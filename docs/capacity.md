@@ -3,9 +3,7 @@
 Reads require explicit startup `--role` and `--session`, with `capacity.snapshot` permission. Neither identity field has a default.
 
 `i247 capacity` uses the factory's TypeScript collectors by default. No Fleet
-checkout or Python executable is needed. Fleet's
-[`agent_capacity.py`](https://github.com/maddevsio/enji-fleet/blob/4753f0562012725bb7a9b4446c2d6cae9a49d3dc/tools/agents/agent_capacity.py)
-is a reference for protocol and normalization, not a runtime dependency.
+checkout or Python executable is needed.
 
 Codex starts `codex app-server --listen stdio://` in the system temporary directory,
 initializes the protocol, then reads the account with `refreshToken: false` and
