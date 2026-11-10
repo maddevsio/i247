@@ -59,8 +59,9 @@ export function observePr(config: ReadinessConfig, number: number) {
   let metadata: BodyState | null = null;
   if (config.pilot) {
     const issue = z.object({ body: z.string().nullable(), html_url: url }).parse(github(`${base}/issues/${config.pilot.rootIssue}`));
-    metadata = readBodyState(issue.body ?? '', issue.html_url);
-    if (metadata && createHash('sha256').update(requirementsText(issue.body ?? '')).digest('hex') !== metadata.requirements.hash) metadata = null;
+    const body = issue.body ?? '';
+    metadata = readBodyState(body, issue.html_url);
+    if (metadata && createHash('sha256').update(requirementsText(body)).digest('hex') !== metadata.requirements.hash) metadata = null;
   }
   return { pull, checks: checks.check_runs, reviews, metadata };
 }
