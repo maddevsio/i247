@@ -20,7 +20,7 @@ export function github(endpoint: string, body?: { body: string }): unknown {
     maxBuffer: 1048576, input: body ? JSON.stringify(body) : undefined, stdio: ['pipe', 'pipe', 'pipe'] }));
 }
 
-function pages<T>(endpoint: string, schema: z.ZodType<T>): T[] {
+export function githubPages<T>(endpoint: string, schema: z.ZodType<T>): T[] {
   const result: T[] = [];
   for (let page = 1; page <= 10; page++) {
     const entries = z.array(schema).parse(github(`${endpoint}?per_page=100&page=${page}`));
@@ -39,7 +39,7 @@ export function observePr(config: ReadinessConfig, number: number) {
   const checks = z.object({ total_count: z.number().int().nonnegative(), check_runs: z.array(checkSchema) })
     .parse(github(`${base}/commits/${pull.head.sha}/check-runs?per_page=100&filter=latest`));
   if (checks.total_count !== checks.check_runs.length) throw new Error('Incomplete CI observation; unknown, no publication');
-  const reviews = pages(`${base}/pulls/${number}/reviews`, reviewSchema);
+  const reviews = githubPages(`${base}/pulls/${number}/reviews`, reviewSchema);
   return { pull, checks: checks.check_runs, reviews };
 }
 
