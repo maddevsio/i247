@@ -85,12 +85,13 @@ describe('self-sufficient startup context', () => {
     config.topology.coordinator = 'director';
     const { coordinationPolicy: policy, tools, profile } = JSON.parse(startupContext(config, 'director', 'sample'));
     expect(policy.scope).toContain('Never implement code, perform domain analysis or review');
-    for (const invariant of ['native T3 schedule tools', 'workers continue', 'Persist the returned schedule ID together with its owning coordinator thread/session', 'reuse that owner-bound schedule ID on resume', 'not delivery or receipt', 'Do not enable the alarm or reset now']) {
+    for (const invariant of ['native T3 schedule tools', 'current configuration and owner instructions', 'Persist the returned schedule ID together with its owning coordinator thread/session', 'reuse that owner-bound schedule ID on resume', 'not delivery or receipt']) {
       expect(policy.wakeup.join(' ')).toContain(invariant);
     }
-    for (const invariant of ['current agent reply/completion event', 'production.overview', 'exact-revision evidence, readiness, blockers and their owners', 'Advance ready configured transitions through the state machine', 'never authorizes polling delegate task_status']) {
+    for (const invariant of ['current agent reply/completion event or tick', 'production.overview', 'exact-revision evidence, readiness, blockers and their owners', 'Advance ready configured transitions through the state machine', 'never authorizes polling delegate task_status', 'free compatible capacity', 'one writer per conflicting checkout', 'near checkpoint', 'A running status is not progress', 'prevent overlapping writers', 'independent verification and required checks', 'do not batch release candidates', 'newly unblocked work and merge opportunities', 'dependency and next trigger']) {
       expect(policy.events.join(' ')).toContain(invariant);
     }
+    expect(JSON.stringify(policy)).not.toMatch(/15 minutes|Do not enable the alarm|its disabled state/);
     expect(policy.handoff).toContain('native T3 dialogue tools');
     expect(policy.handoff).toContain('make context-get ROLE=<configured-role> PROJECT=<project>');
     expect(policy.handoff).toContain('concrete configured selectors');
