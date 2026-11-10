@@ -48,7 +48,10 @@ here. Readiness and verifier contracts are transferable without adopting SQLite.
 ## Startup guidance boundary
 
 `src/bootstrap.ts` composes standard startup policy and capability-specific
-instructions from validated configuration. `context-get` needs only role and
+instructions from validated configuration. Tool descriptions and startup
+instructions share `src/tools.ts` catalog entries; runtime tools bind the
+trusted actor only when `createTools` runs. Startup reads catalog metadata
+without opening a store or constructing a runtime identity. `context-get` needs only role and
 project selectors and returns bounded versioned JSON with relevant process rules,
 profile, tools and context pointers. Optional task input remains subordinate to
 these policies. It neither opens the production store nor claims an assignment;
@@ -67,7 +70,24 @@ analysis starts at the repository root to retain cross-directory import edges,
 includes tests and entry exports, and enables all finding categories. Its normal
 confidence floor remains unchanged. Both scanners reject findings and empty
 scans; the committed negative probe verifies dead-code rejection behavior.
-Generated, vendor and local state files remain gitignored rather than authored
+Clone detection keeps the complete authored `src`, `tests`, Vitest and ESLint
+configuration scope and the stricter 5-line/50-token floor. It enables consistent
+identifier renaming, literal normalization, weak comment treatment, gap merging
+up to 3 lines, and AST similarity at 0.85 with at least 20 nodes. The canonical
+runbooks config and Makefile were read as references; their 8/70 floor, fixture
+exclusion, framework hints and exception machinery are not imported.
+
+Both runs emit compact AI output and machine JSON into separate gitignored
+`dist/code-quality/duplicates` and `dist/code-quality/deadcode` directories.
+AI output lists locations rather than source fragments; JSON retains complete
+findings. Neither reporter limits the findings used by the zero threshold.
+Negative probes run the actual configured CLI flags in temporary directories,
+verify all five clone detectors individually and together, reject empty scans,
+and assert all five dead-code categories including findings inside tests.
+JSCPD retains package-main public exports even with `includeEntryExports` and
+the explicit CLI flag; this is an observed scanner limitation, not a suppression.
+The AST detector's upstream test-file limitation remains; the token detectors
+still scan tests. Generated, vendor and local state files remain gitignored rather than authored
 source. See the [official dead-code guide](https://jscpd.dev/guides/dead-code).
 
 ## Durable execution boundary

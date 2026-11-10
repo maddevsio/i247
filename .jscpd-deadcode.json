@@ -5,7 +5,8 @@
   ],
   "threshold": 0,
   "reporters": [
-    "console"
+    "ai",
+    "json"
   ],
   "gitignore": true,
   "deadCode": {
@@ -18,5 +19,7 @@
       "unused-import",
       "unused-member"
     ]
-  }
+  },
+  "output": "dist/code-quality/deadcode",
+  "failOnEmpty": true
 }

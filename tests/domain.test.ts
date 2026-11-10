@@ -39,11 +39,11 @@ describe('durable factory state machine', () => {
   function work(task: Task): Task {
     factory.claim(implementer, { taskId: task.id });
     factory.submitWork(implementer, { taskId: task.id, revision, summary: 'Implemented' });
-    return factory.recordCheck(implementer, { taskId: task.id, revision, passed: true, command: 'make check' });
+    return factory.recordEvidence(implementer, 'check', { taskId: task.id, revision, passed: true, detail: 'make check' });
   }
   function review(task: Task, actor: Actor = reviewer): Task {
     factory.claim(actor, { taskId: task.id });
-    return factory.recordReview(actor, { taskId: task.id, revision, approved: true, summary: 'Independent review' });
+    return factory.recordEvidence(actor, 'review', { taskId: task.id, revision, passed: true, detail: 'Independent review' });
   }
 
   it('completes an independently verified lifecycle and persists state and audit across restart', () => {
@@ -53,7 +53,7 @@ describe('durable factory state machine', () => {
     task = move(task, 'submit', implementer);
     task = move(review(task), 'approve');
     factory.claim(acceptor, { taskId: task.id });
-    task = factory.recordAcceptance(acceptor, { taskId: task.id, revision, accepted: true, summary: 'Criteria met' });
+    task = factory.recordEvidence(acceptor, 'acceptance', { taskId: task.id, revision, passed: true, detail: 'Criteria met' });
     task = move(task, 'finish');
     expect(task.stage).toBe('done');
     expect(task.assignmentId).toBeNull();
@@ -113,15 +113,15 @@ describe('durable factory state machine', () => {
     expect(() => submit(implementer)).toThrow('ownership');
     factory.claim(implementer, { taskId: task.id });
     expect(() => submit({ ...implementer, sessionId: 'intruder' })).toThrow('ownership');
-    expect(() => factory.recordCheck(implementer, { taskId: task.id, revision, passed: true, command: 'check' })).toThrow('stale or absent');
+    expect(() => factory.recordEvidence(implementer, 'check', { taskId: task.id, revision, passed: true, detail: 'check' })).toThrow('stale or absent');
     expect(() => submit(implementer, '')).toThrow('Revision');
     submit(implementer);
     submit(implementer);
     expect(() => move(task, 'submit')).toThrow('Missing passing check');
-    factory.recordCheck(implementer, { taskId: task.id, revision, passed: false, command: 'failed' });
+    factory.recordEvidence(implementer, 'check', { taskId: task.id, revision, passed: false, detail: 'failed' });
     expect(() => move(task, 'submit')).toThrow('Missing passing check');
-    expect(() => factory.recordCheck(implementer, { taskId: task.id, revision: 'old', passed: true, command: 'check' })).toThrow('stale');
-    factory.recordCheck(implementer, { taskId: task.id, revision, passed: true, command: 'passed' });
+    expect(() => factory.recordEvidence(implementer, 'check', { taskId: task.id, revision: 'old', passed: true, detail: 'check' })).toThrow('stale');
+    factory.recordEvidence(implementer, 'check', { taskId: task.id, revision, passed: true, detail: 'passed' });
     expect(() => factory.advanceTask(coordinator, { taskId: task.id, expectedVersion: 0, transition: 'submit' })).toThrow('Stale task');
     for (const transition of ['missing', 'constructor', '__proto__', 'toString']) {
       expect(() => move(task, transition)).toThrow('Unknown transition');
@@ -148,7 +148,7 @@ describe('durable factory state machine', () => {
   it('requires fresh same-SHA work, check, review and independent acceptance after rework and restart', () => {
     let task = move(review(move(work(create()), 'submit')), 'approve');
     factory.claim(acceptor, { taskId: task.id });
-    task = factory.recordAcceptance(acceptor, { taskId: task.id, revision, accepted: true, summary: 'Initial acceptance' });
+    task = factory.recordEvidence(acceptor, 'acceptance', { taskId: task.id, revision, passed: true, detail: 'Initial acceptance' });
     const history = task.evidence;
     task = move(task, 'rework');
     expect(task.workCycle).toBe(2);
@@ -158,28 +158,28 @@ describe('durable factory state machine', () => {
     store = new Store(join(directory, 'state.db'));
     factory = new Factory(config, store);
     factory.claim(implementer, { taskId: task.id });
-    expect(() => factory.recordCheck(implementer, { taskId: task.id, revision, passed: true, command: 'Old work' })).toThrow('requires submitted work');
+    expect(() => factory.recordEvidence(implementer, 'check', { taskId: task.id, revision, passed: true, detail: 'Old work' })).toThrow('requires submitted work');
     factory.submitWork(implementer, { taskId: task.id, revision, summary: 'Reconfirmed same code' });
     expect(() => move(task, 'submit')).toThrow('Missing passing check');
-    factory.recordCheck(implementer, { taskId: task.id, revision, passed: true, command: 'Fresh declaration' });
+    factory.recordEvidence(implementer, 'check', { taskId: task.id, revision, passed: true, detail: 'Fresh declaration' });
     task = move(task, 'submit');
     expect(() => move(task, 'approve')).toThrow('Missing passing review');
     task = move(review(task), 'approve');
     expect(() => move(task, 'finish')).toThrow('Missing passing acceptance');
     const sameReviewer = { ...acceptor, sessionId: reviewer.sessionId };
     factory.claim(sameReviewer, { taskId: task.id });
-    expect(() => factory.recordAcceptance(sameReviewer, { taskId: task.id, revision, accepted: true, summary: 'Self acceptance' })).toThrow('independent');
+    expect(() => factory.recordEvidence(sameReviewer, 'acceptance', { taskId: task.id, revision, passed: true, detail: 'Self acceptance' })).toThrow('independent');
     factory.stopTask(coordinator, { taskId: task.id, reason: 'Replace conflicted acceptor' });
     factory.resumeTask(coordinator, { taskId: task.id });
     factory.claim({ ...acceptor, sessionId: implementer.sessionId }, { taskId: task.id });
-    expect(() => factory.recordAcceptance({ ...acceptor, sessionId: implementer.sessionId }, { taskId: task.id, revision, accepted: true, summary: 'Author acceptance' })).toThrow('independent');
+    expect(() => factory.recordEvidence({ ...acceptor, sessionId: implementer.sessionId }, 'acceptance', { taskId: task.id, revision, passed: true, detail: 'Author acceptance' })).toThrow('independent');
     factory.stopTask(coordinator, { taskId: task.id, reason: 'Independent session required' });
     factory.resumeTask(coordinator, { taskId: task.id });
     factory.claim(acceptor, { taskId: task.id });
-    factory.recordAcceptance(acceptor, { taskId: task.id, revision, accepted: true, summary: 'Fresh acceptance' });
-    factory.recordAcceptance(acceptor, { taskId: task.id, revision, accepted: false, summary: 'Latest rejection' });
+    factory.recordEvidence(acceptor, 'acceptance', { taskId: task.id, revision, passed: true, detail: 'Fresh acceptance' });
+    factory.recordEvidence(acceptor, 'acceptance', { taskId: task.id, revision, passed: false, detail: 'Latest rejection' });
     expect(() => move(task, 'finish')).toThrow('Missing passing acceptance');
-    factory.recordAcceptance(acceptor, { taskId: task.id, revision, accepted: true, summary: 'Resolved' });
+    factory.recordEvidence(acceptor, 'acceptance', { taskId: task.id, revision, passed: true, detail: 'Resolved' });
     task = move(task, 'finish');
     expect(task.stage).toBe('done');
     expect(task.evidence.slice(0, history.length)).toEqual(history);
@@ -268,7 +268,7 @@ describe('durable factory state machine', () => {
     expect(evidenceReadiness(legacy, { requires: ['work', 'check'] })).toEqual([]);
     expect(legacy.workCycle).toBeUndefined();
     expect(legacy.evidence[0].workCycle).toBeUndefined();
-    expect(factory.recordCheck(implementer, { taskId: task.id, revision, passed: true, command: 'Legacy owner check declaration' }).workCycle).toBe(1);
+    expect(factory.recordEvidence(implementer, 'check', { taskId: task.id, revision, passed: true, detail: 'Legacy owner check declaration' }).workCycle).toBe(1);
     for (const patch of [{ status: 'ended' }, { taskId: 'foreign' }, { stage: 'review' }, { workCycle: 2 }]) {
       store.put('assignment', assignment.id, { ...oldAssignment, ...patch });
       expect(() => factory.claim(implementer, { taskId: task.id })).toThrow('ownership');
@@ -280,7 +280,7 @@ describe('durable factory state machine', () => {
     config.processes.feature.stages.implementation.transitions.submit.to = 'acceptance';
     const task = move(work(create()), 'submit');
     factory.claim(acceptor, { taskId: task.id });
-    factory.recordAcceptance(acceptor, { taskId: task.id, revision, accepted: true, summary: 'Review separately required by finish' });
+    factory.recordEvidence(acceptor, 'acceptance', { taskId: task.id, revision, passed: true, detail: 'Review separately required by finish' });
     expect(() => move(task, 'finish')).toThrow('Missing passing review');
   });
 

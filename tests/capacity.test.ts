@@ -54,12 +54,17 @@ describe('advisory command capacity port', () => {
     expect(execute).toHaveBeenCalledTimes(2);
   });
 
-  it('does not fabricate a quota when no source exists and keeps tools role-bound', () => {
-    delete config.capacitySource;
-    expect(capacitySnapshot(config)).toMatchObject({ source: 'unconnected', status: 'unknown', products: [] });
+  it('shares sanitized command capacity with role-bound tools and keeps absent quota unknown', () => {
     const store = new Store(':memory:');
     try {
       const factory = new Factory(config, store);
+      const result = callTool(createTools(config, actors.observer, factory), 'capacity.snapshot', {});
+      expect(result).toMatchObject({ source: 'command', status: 'available', products: [{ product: 'codex' }] });
+      expect(JSON.stringify(result)).not.toContain('PRIVATE');
+      expect(capacitySnapshot(config).cached).toBe(true);
+      expect(execute).toHaveBeenCalledOnce();
+      delete config.capacitySource;
+      expect(capacitySnapshot(config)).toMatchObject({ source: 'unconnected', status: 'unknown', products: [] });
       expect(callTool(createTools(config, actors.observer, factory), 'capacity.snapshot', {})).toMatchObject({ source: 'unconnected' });
       expect(() => callTool(createTools(config, actors.implementer, factory), 'capacity.snapshot', {})).toThrow('unavailable');
     } finally { store.close(); }
@@ -79,15 +84,15 @@ describe('advisory command capacity port', () => {
     execute.mockImplementationOnce(() => { throw new Error('PRIVATE'); });
     expect(capacitySnapshot(config).reason).toBe('command_failed');
     rmSync(config.capacitySource!.cacheFile);
-    execute.mockReturnValue({ status: 2, stdout: 'PRIVATE', stderr: 'PRIVATE', pid: 1, output: [], signal: null });
-    expect(capacitySnapshot(config).reason).toBe('command_failed');
-    rmSync(config.capacitySource!.cacheFile);
-    execute.mockReturnValue({ status: 0, stdout: '{PRIVATE', stderr: '', pid: 1, output: [], signal: null });
-    expect(capacitySnapshot(config).reason).toBe('malformed');
-    rmSync(config.capacitySource!.cacheFile);
-    for (const document of [{}, { ...external(), local_cli: [] }, { ...external(), local_cli: [...external().local_cli, ...external().local_cli] }]) {
-      execute.mockReturnValue({ status: 0, stdout: JSON.stringify(document), stderr: '', pid: 1, output: [], signal: null });
-      expect(capacitySnapshot(config).reason).toBe('malformed');
+    const failures = [
+      { status: 2, stdout: 'PRIVATE', reason: 'command_failed' },
+      { status: 0, stdout: '{PRIVATE', reason: 'malformed' },
+      ...[{}, { ...external(), local_cli: [] }, { ...external(), local_cli: [...external().local_cli, ...external().local_cli] }]
+        .map(document => ({ status: 0, stdout: JSON.stringify(document), reason: 'malformed' })),
+    ];
+    for (const { status, stdout, reason } of failures) {
+      execute.mockReturnValue({ status, stdout, stderr: 'PRIVATE', pid: 1, output: [], signal: null });
+      expect(capacitySnapshot(config).reason).toBe(reason);
       rmSync(config.capacitySource!.cacheFile);
     }
   });
