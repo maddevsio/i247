@@ -156,6 +156,12 @@ describe('bounded actionable GitHub task status', () => {
     expect(issueRequirements('Header\r\n' + concise)).toBe(concise);
     expect(digest(issueRequirements(concise))).toBe(digest(concise));
     expect(() => issueRequirements('## Outcome\n\n## Acceptance\n\nOnly criteria.')).toThrow('outcome requirements');
+    for (const empty of ['\n\n##\tAcceptance\nCriteria', '\n<!-- only a comment -->\n', '\n<!-- multi\nline -->\n## Acceptance\nCriteria', '\n<!-- unclosed comment']) {
+      expect(() => issueRequirements('## Outcome' + empty)).toThrow('outcome requirements');
+    }
+    const withComment = '## Outcome\n<!-- context -->\nReal outcome.\n\n##\tAcceptance\nCriteria';
+    expect(issueRequirements(withComment)).toBe(withComment);
+    expect(digest(issueRequirements(withComment))).toBe(digest(withComment));
     expect(() => issueRequirements('## Outcome\nText\n\n' + body)).toThrow('Ambiguous');
     expect(() => issueRequirements('```\n## Outcome\nText\n```')).toThrow('unknown');
   });

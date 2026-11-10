@@ -31,6 +31,10 @@ export function requirementsText(body: string): string {
   const headings = markdownLines(body).filter(item => !item.code && /^## Outcome(?: and problem)?[ \t]*\r?$/.test(item.line));
   if (headings.length === 0) throw new Error('Issue lacks canonical Outcome and problem requirements; unknown');
   if (headings.length !== 1) throw new Error('Ambiguous canonical requirements heading');
-  if (/^## Outcome[ \t]*\r?$/.test(headings[0].line) && !body.slice(headings[0].offset + headings[0].line.length).split(/\n## /, 1)[0].trim()) throw new Error('Issue lacks outcome requirements; unknown');
+  if (/^## Outcome[ \t]*\r?$/.test(headings[0].line)) {
+    const content = body.slice(headings[0].offset + headings[0].line.length).replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+    const next = markdownLines(content).find(item => !item.code && /^ {0,3}#{1,6}(?:[ \t]+|\r?$)/.test(item.line));
+    if (!content.slice(0, next?.offset).trim()) throw new Error('Issue lacks outcome requirements; unknown');
+  }
   return body.slice(headings[0].offset);
 }
