@@ -1,0 +1,23 @@
+schema: spec-driven
+context: |
+  This private prototype adds production state and role-bound tools around T3 Code.
+  The coordinator only keeps work moving; specialists work in independent top-level
+  dialogs and can communicate directly with the user. External task intake remains
+  undecided. OpenSpec is for development of this service, not a factory task source.
+  Completion requires make check: tests, 100% statements/branches/functions/lines
+  coverage, zero JSCPD duplication and zero dead-code findings. Do not relax gates,
+  suppress findings or exclude authored runtime code to make checks pass.
+rules:
+  proposal:
+    - State what remains owned by T3 and what this service owns.
+  specs:
+    - Cover invalid transitions, ownership, stale evidence and restart behavior.
+  tasks:
+    - Include real MCP and CLI acceptance plus the complete quality gate.
+operations:
+  apply:
+    guidance:
+      - Fix failures without coverage ignores or scanner suppressions.
+  archive:
+    guidance:
+      - Archive only after make check and independent acceptance succeed.
