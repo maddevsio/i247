@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 const capabilities = [
   'production.overview', 'task.create', 'assignment.claim', 'work.submit',
-  'check.record', 'review.record', 'acceptance.record', 'task.advance',
+  'check.record', 'check.run', 'review.record', 'acceptance.record', 'task.advance',
   'launch.request', 'launch.bind', 'capacity.snapshot', 'context.get', 'task.stop', 'task.resume',
 ] as const;
 const evidenceKinds = ['work', 'check', 'review', 'acceptance'] as const;
@@ -18,6 +18,10 @@ const configSchema = z.strictObject({
   projects: dictionary(z.strictObject({
     root: text,
     context: dictionary(text),
+    verification: dictionary(z.strictObject({
+      target: identifier,
+      timeoutMs: z.number().int().min(1).max(1200000),
+    })).optional(),
     t3ProjectId: text.optional(),
     deliveryAuthority: z.strictObject({
       kind: z.literal('delegated-product-owner'),
@@ -106,7 +110,7 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   }
   for (const role of Object.values(config.roles)) reference(config.profiles, role.profile, 'profile');
   const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role');
-  if (coordinator.tools.some((tool) => ['work.submit', 'check.record', 'review.record', 'acceptance.record'].includes(tool))) {
+  if (coordinator.tools.some((tool) => ['work.submit', 'check.record', 'check.run', 'review.record', 'acceptance.record'].includes(tool))) {
     throw new Error('Coordinator cannot submit specialist evidence');
   }
   for (const observer of config.topology.observers) {

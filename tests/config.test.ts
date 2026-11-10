@@ -93,10 +93,22 @@ describe('configuration', () => {
     expect(() => parseConfig(config)).toThrow(message);
   });
 
-  it('rejects coordinator evidence submission', () => {
+  it.each(['work.submit', 'check.run'] as const)('rejects coordinator evidence capability %s', capability => {
     const config = configuration();
-    config.roles.coordinator.tools.push('work.submit');
+    config.roles.coordinator.tools.push(capability);
     expect(() => parseConfig(config)).toThrow('Coordinator cannot');
+  });
+
+  it.each(['check;touch', '--eval', '../outside', 'check other'])('rejects non-identifier verification target %s', target => {
+    const config = configuration();
+    config.projects.sample.verification!.quality.target = target;
+    expect(() => parseConfig(config)).toThrow();
+  });
+
+  it.each([0, 1200001])('rejects unbounded verification timeout %s', timeoutMs => {
+    const config = configuration();
+    config.projects.sample.verification!.quality.timeoutMs = timeoutMs;
+    expect(() => parseConfig(config)).toThrow();
   });
 
   it.each(['task.create', 'context.get'] as const)('rejects unsupported observer capability %s', (capability) => {
