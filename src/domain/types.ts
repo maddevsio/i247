@@ -6,6 +6,7 @@ export interface Assignment extends Actor {
   taskId: string;
   stage: string;
   status: 'active' | 'ended';
+  workCycle: number;
 }
 export interface Evidence {
   kind: EvidenceKind;
@@ -13,6 +14,7 @@ export interface Evidence {
   passed: boolean;
   sessionId: string;
   detail: string;
+  workCycle: number;
 }
 export interface Task {
   id: string;
@@ -23,6 +25,7 @@ export interface Task {
   stage: string;
   version: number;
   activation: number;
+  workCycle: number;
   revision: string | null;
   workAuthor: string | null;
   assignmentId: string | null;

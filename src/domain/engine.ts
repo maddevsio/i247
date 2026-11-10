@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { evidenceReadiness } from './readiness.js';
 import type { Capability, EvidenceKind, FactoryConfig } from '../config.js';
 import type { Store } from '../storage.js';
 import type { Actor, Assignment, AuditEvent, Evidence, LaunchIntent, Session, Task } from './types.js';
@@ -39,7 +40,7 @@ export class Factory {
       const process = lookup(this.config.processes, input.processId);
       requireCondition(process, 'Unknown process');
       requireCondition(input.requestId.trim() && input.title.trim(), 'Request and title must not be empty');
-      const task: Task = { ...input, id: randomUUID(), stage: process.initial, version: 0, activation: 1,
+      const task: Task = { ...input, id: randomUUID(), stage: process.initial, version: 0, activation: 1, workCycle: 1,
         revision: null, workAuthor: null, assignmentId: null, stopped: false, stopReason: null, evidence: [] };
       return this.save(actor, task, 'created');
     });
@@ -56,7 +57,7 @@ export class Factory {
         requireCondition(existing.sessionId === actor.sessionId, 'Stage already claimed');
         return existing;
       }
-      const assignment: Assignment = { ...actor, id: randomUUID(), taskId: task.id, stage: task.stage, status: 'active' };
+      const assignment: Assignment = { ...actor, id: randomUUID(), taskId: task.id, stage: task.stage, workCycle: task.workCycle, status: 'active' };
       this.store.put('assignment', assignment.id, assignment);
       task.assignmentId = assignment.id;
       this.save(actor, task, 'claimed');
@@ -67,7 +68,6 @@ export class Factory {
   submitWork(actor: Actor, input: { taskId: string; revision: string; summary: string }): Task {
     return this.mutateEvidence(actor, 'work.submit', input.taskId, task => {
       requireCondition(input.revision.trim(), 'Revision must not be empty');
-      if (task.revision !== input.revision) task.evidence = [];
       task.revision = input.revision;
       task.workAuthor = actor.sessionId;
       return { kind: 'work', revision: input.revision, passed: true, detail: input.summary };
@@ -95,10 +95,10 @@ export class Factory {
       requireCondition(task.version === input.expectedVersion, 'Stale task version');
       const transition = lookup(this.stage(task).transitions, input.transition);
       requireCondition(transition, 'Unknown transition');
-      for (const kind of transition.requires) {
-        const evidence = task.evidence.findLast(item => item.kind === kind && item.revision === task.revision);
-        requireCondition(evidence?.passed, `Missing passing ${kind} evidence for current revision`);
-      }
+      const missing = this.readiness(task, input.transition);
+      requireCondition(missing.length === 0, `Missing passing ${missing.join(', ')} evidence for current revision and work cycle`);
+      const destination = this.config.processes[task.processId]!.stages[transition.to]!;
+      if (destination.role && this.config.roles[destination.role]!.tools.includes('work.submit')) task.workCycle++;
       this.endAssignment(task);
       task.stage = transition.to;
       task.activation++;
@@ -195,34 +195,46 @@ export class Factory {
     input: { taskId: string; revision: string }, passed: boolean, detail: string): Task {
     return this.mutateEvidence(actor, tool, input.taskId, task => {
       requireCondition(task.revision !== null && task.revision === input.revision, 'Evidence revision is stale or absent');
+      requireCondition(task.evidence.some(item => item.kind === 'work' && item.revision === task.revision
+        && item.workCycle === task.workCycle), 'Current work cycle requires submitted work');
+      if (kind === 'acceptance') requireCondition(task.workAuthor !== actor.sessionId
+        && task.evidence.findLast(item => item.kind === 'review' && item.revision === task.revision
+          && item.workCycle === task.workCycle)?.sessionId !== actor.sessionId, 'Acceptor must use an independent session');
       if (kind === 'review') requireCondition(task.workAuthor !== actor.sessionId, 'Reviewer must use an independent session');
       return { kind, revision: input.revision, passed, detail };
     });
   }
 
   private mutateEvidence(actor: Actor, tool: Capability, taskId: string,
-    build: (task: Task) => Omit<Evidence, 'sessionId'>): Task {
+    build: (task: Task) => Omit<Evidence, 'sessionId' | 'workCycle'>): Task {
     authorize(this.config, actor, tool);
     return this.store.atomic(() => {
       const task = this.task(taskId);
       this.running(task);
       this.owned(actor, task);
       const evidence = build(task);
-      task.evidence.push({ ...evidence, sessionId: actor.sessionId });
+      task.evidence.push({ ...evidence, sessionId: actor.sessionId, workCycle: task.workCycle });
       return this.save(actor, task, tool);
     });
   }
 
   private owned(actor: Actor, task: Task): void {
     const assignment = task.assignmentId ? this.store.get<Assignment>('assignment', task.assignmentId) : undefined;
-    requireCondition(assignment && assignment.sessionId === actor.sessionId && assignment.role === actor.role
+    requireCondition(assignment && assignment.status === 'active' && assignment.taskId === task.id
+      && assignment.stage === task.stage && (assignment.workCycle ?? 1) === task.workCycle && assignment.sessionId === actor.sessionId && assignment.role === actor.role
       && this.stage(task).role === actor.role, 'Active assignment ownership required');
   }
 
   private task(id: string): Task {
     const task = this.store.get<Task>('task', id);
     requireCondition(task, 'Unknown task');
+    task.workCycle ??= 1;
+    for (const evidence of task.evidence) evidence.workCycle ??= 1;
     return task;
+  }
+
+  readiness(task: Task, transition: string): EvidenceKind[] {
+    return evidenceReadiness(task, this.stage(task).transitions[transition]);
   }
 
   private stage(task: Task) { return this.config.processes[task.processId]!.stages[task.stage]!; }

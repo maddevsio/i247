@@ -140,8 +140,48 @@ describe('durable factory state machine', () => {
     task = move(task, 'rework');
     factory.claim(implementer, { taskId: task.id });
     task = factory.submitWork(implementer, { taskId: task.id, revision: 'commit-b', summary: 'Revised code' });
-    expect(task.evidence.map(item => item.kind)).toEqual(['work']);
+    expect(task.evidence.at(-1)).toMatchObject({ kind: 'work', revision: 'commit-b', workCycle: 3 });
     expect(() => move(task, 'submit')).toThrow('Missing passing check');
+  });
+
+  it('requires fresh same-SHA work, check, review and independent acceptance after rework and restart', () => {
+    let task = move(review(move(work(create()), 'submit')), 'approve');
+    factory.claim(acceptor, { taskId: task.id });
+    task = factory.recordAcceptance(acceptor, { taskId: task.id, revision, accepted: true, summary: 'Initial acceptance' });
+    const history = task.evidence;
+    task = move(task, 'rework');
+    expect(task.workCycle).toBe(2);
+    expect(task.evidence).toEqual(history);
+    expect(() => move(task, 'submit')).toThrow('Missing passing work, check');
+    store.close();
+    store = new Store(join(directory, 'state.db'));
+    factory = new Factory(config, store);
+    factory.claim(implementer, { taskId: task.id });
+    expect(() => factory.recordCheck(implementer, { taskId: task.id, revision, passed: true, command: 'Old work' })).toThrow('requires submitted work');
+    factory.submitWork(implementer, { taskId: task.id, revision, summary: 'Reconfirmed same code' });
+    expect(() => move(task, 'submit')).toThrow('Missing passing check');
+    factory.recordCheck(implementer, { taskId: task.id, revision, passed: true, command: 'Fresh declaration' });
+    task = move(task, 'submit');
+    expect(() => move(task, 'approve')).toThrow('Missing passing review');
+    task = move(review(task), 'approve');
+    expect(() => move(task, 'finish')).toThrow('Missing passing acceptance');
+    const sameReviewer = { ...acceptor, sessionId: reviewer.sessionId };
+    factory.claim(sameReviewer, { taskId: task.id });
+    expect(() => factory.recordAcceptance(sameReviewer, { taskId: task.id, revision, accepted: true, summary: 'Self acceptance' })).toThrow('independent');
+    factory.stopTask(coordinator, { taskId: task.id, reason: 'Replace conflicted acceptor' });
+    factory.resumeTask(coordinator, { taskId: task.id });
+    factory.claim({ ...acceptor, sessionId: implementer.sessionId }, { taskId: task.id });
+    expect(() => factory.recordAcceptance({ ...acceptor, sessionId: implementer.sessionId }, { taskId: task.id, revision, accepted: true, summary: 'Author acceptance' })).toThrow('independent');
+    factory.stopTask(coordinator, { taskId: task.id, reason: 'Independent session required' });
+    factory.resumeTask(coordinator, { taskId: task.id });
+    factory.claim(acceptor, { taskId: task.id });
+    factory.recordAcceptance(acceptor, { taskId: task.id, revision, accepted: true, summary: 'Fresh acceptance' });
+    factory.recordAcceptance(acceptor, { taskId: task.id, revision, accepted: false, summary: 'Latest rejection' });
+    expect(() => move(task, 'finish')).toThrow('Missing passing acceptance');
+    factory.recordAcceptance(acceptor, { taskId: task.id, revision, accepted: true, summary: 'Resolved' });
+    task = move(task, 'finish');
+    expect(task.stage).toBe('done');
+    expect(task.evidence.slice(0, history.length)).toEqual(history);
   });
 
   it('persists launch intent before explicit binding and rejects stale or conflicting bindings', () => {
