@@ -254,8 +254,8 @@ make pr-status-update PR=16
 Rendering is read-only. Publishing replaces only the marked readiness section,
 preserves human prose, checks current observations and exact readback, and skips
 identical updates. The assigned body writer runs it after first PR creation,
-each candidate change and before handing off their own evidence. Only one body
-writer acts at a time; coordinator publishes later facts through this command.
+each candidate change and before handing off their own evidence. Only one writer
+acts on a given body at a time; coordinator publishes later facts through this command.
 Never fill another role's verdict. API failures abort visibly; inspect uncertain
 writes before explicit retry. A concurrent edit can still race GitHub's
 nontransactional update: this is not exactly-once or OS-level role authentication.

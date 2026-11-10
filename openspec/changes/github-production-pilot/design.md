@@ -1,6 +1,6 @@
 # Decision and phased contract
 
-Source: https://github.com/maddevsio/project-24-7/issues/8 MAIN body. Reconciliation: issuecomment-6777681901. One owner/writer: github-pilot-worker under existing assignment issuecomment-6776959867, cycle 1. Publish actual T3 binding as the worker's receipt, never manufacture another assignment.
+Source: https://github.com/maddevsio/project-24-7/issues/8 MAIN body. Reconciliation: issuecomment-6777681901. Historical assignment issuecomment-6776959867 named github-pilot-worker, cycle 1; it does not direct resuming that stopped worker. Publish actual T3 binding as the assigned worker's receipt, never manufacture an assignment.
 
 ## Phase 1: actual command delivery
 
@@ -14,13 +14,13 @@ Each row carries stable ID, meaning, explicit text+symbol status, evidence owner
 
 GitHub lifecycle commands will validate admission/dependencies/ownership; immutable assignment/decision comments carry repository, issue, request, role binding, snapshot/hash, exact SHA and work cycle. Same-SHA rework starts a new cycle; adjacent transitions retain applicable evidence. Changed MAIN requirements fail closed until explicit owner reconciliation. Next delivery is read-only task-status with bounded configured child issues, concrete wait/owner/next trigger and source timestamps/links. Remaining planned names: task-status-update, task-assign, task-reconcile, task-decision. These names are design only until implemented and tested. Do not advertise availability from this document.
 
-Queue is a few real linked issues with header readiness/dependencies/owner/stop/next, RS/AC references to parent #8 and labels. ready is not proof or a duplicate assignment trigger. Root writes none; worker is sole queue writer. PR7/10 get finishing links only; no duplicate implementation/assignment.
+Queue is a few real linked issues with header readiness/dependencies/owner/stop/next, RS/AC references to parent #8 and labels. Ready is not proof or a duplicate assignment trigger. Route updates through the implemented harness and assigned owners, with one writer per conflicting resource; missing commands become bounded owned tasks. PR7/10 get finishing links only; no duplicate implementation/assignment.
 
 ## Routing and safe restart
 
-Coordinator capability detection uses configured topology, including renamed roles. Status/dispatch/steer/permitted transition/implemented publisher/schedule ownership/root routing/yield only. No implementation/domain analysis/review/acceptance/manual issue or PR assembly/broad PATCH fallback. Missing tools route to the existing worker-owned gap. This is instruction/capability enforcement, not an OS sandbox.
+Coordinator capability detection uses configured topology, including renamed roles. Status/dispatch/steer/permitted transition/implemented publisher/schedule ownership/root routing/yield only. No implementation/domain analysis/review/acceptance/manual issue or PR assembly/broad PATCH fallback. Route missing tools as bounded work to an appropriate available or new owner, releasing conflicting writers before reassignment; do not revive a stopped worker. This is instruction/capability enforcement, not an OS sandbox.
 
-Bound each reconciliation, dispatch eligible independent work, yield without waiting for all workers, and resume on replies. Root disabled the owner-bound alarm after eight accumulated ticks; workers continue. No enable/reset now, no replay of launches/approvals/reports on stale reminders. Root later decides reuse of the SAME alarm ID with ~15-minute fallback and stale-delivery bound if supported. No custom scheduler. SAFE-RESTART is written only after side effects settle: canonical facts, active owners, actual T3 references and one owned alarm with disabled state. Root later requests fresh context in the SAME thread; never new top-level/copy transcript/reset now. Independent observer must record actual dispatch/yield/resume pass/fail; instruction tests alone do not prove live behavior. Current run's model is not changed by future root selection.
+Bound each reconciliation, dispatch eligible independent work, yield without waiting for all workers, and resume on replies. Inspect the existing owner-bound alarm and reuse it under current configuration and owner instructions, including the configured fallback cadence and stale-delivery bound if supported. Never replay launches/approvals/reports on stale reminders or create a duplicate schedule. No custom scheduler. SAFE-RESTART is written only after side effects settle: canonical facts, active owners, actual T3 references and one owned alarm with its actual state. Resume from fresh context in the same thread when authorized, without copying the transcript. Independent observer must record actual dispatch/yield/resume pass/fail; instruction tests alone do not prove live behavior. Current run's model is not changed by future root selection.
 
 ## Acceptance boundary
 
