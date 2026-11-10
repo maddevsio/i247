@@ -6,13 +6,12 @@ import { loadConfig } from './config-file.js';
 import { capacitySnapshot } from './capacity.js';
 import { authorize, Factory } from './domain/engine.js';
 import { runDemo } from './demo.js';
-import { startMcp } from './stdio.js';
 import { Store } from './storage.js';
 import { callTool, createTools, createGithubTools } from './tools.js';
 import { startupContext } from './bootstrap.js';
 import { runGithubCommand } from './github-cli.js';
 
-/** CLI and MCP use the same schemas, identity binding and domain authorization. */
+/** CLI commands use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, contract: { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
@@ -22,20 +21,15 @@ export function runCli(args: string[], write: (text: string) => void): void {
   } });
   const [command, name, input] = positionals;
   if (command !== 'verify' && [values.task, values.revision, values.check, values.checkout].some(value => value !== undefined)) throw new Error('Verification selectors require verify');
-  if (command === 'github-call' || command === 'github-serve') {
+  if (command === 'github-call') {
     if (!values.config || !values.role || !values.session || values.db !== undefined) throw new Error('GitHub process requires configured immutable startup role/session; no database');
     const tools = createGithubTools(loadConfig(values.config), { role: values.role, sessionId: values.session });
-    if (command === 'github-serve') {
-      if (positionals.length !== 1 || values['input-file'] !== undefined) throw new Error('github-serve accepts no tool input');
-      startMcp(tools, () => undefined);
-    } else {
-      if (positionals.length !== 2 || !values['input-file']) throw new Error('github-call requires tool and input-file');
-      const source = fs.readFileSync(values['input-file'], 'utf8');
-      if (Buffer.byteLength(source) > 65536) throw new Error('GitHub tool input exceeds 65536 bytes');
-      const result = callTool(tools, name!, JSON.parse(source));
-      write(`${JSON.stringify(result, null, 2)}\n`);
-      if (result && typeof result === 'object' && 'ready' in result && result.ready === false) throw new Error('Result recorded/published; delivery remains blocked');
-    }
+    if (positionals.length !== 2 || !values['input-file']) throw new Error('github-call requires tool and input-file');
+    const source = fs.readFileSync(values['input-file'], 'utf8');
+    if (Buffer.byteLength(source) > 65536) throw new Error('GitHub tool input exceeds 65536 bytes');
+    const result = callTool(tools, name!, JSON.parse(source));
+    write(`${JSON.stringify(result, null, 2)}\n`);
+    if (result && typeof result === 'object' && 'ready' in result && result.ready === false) throw new Error('Result recorded/published; delivery remains blocked');
     return;
   }
   if (['pr-status', 'pr-status-update', 'task-status', 'pr-check', 'task-deliver'].includes(command)) {
@@ -67,12 +61,11 @@ export function runCli(args: string[], write: (text: string) => void): void {
     return;
   }
   if (!values.config || !values.db || !values.role || !values.session) throw new Error('Required: --config PATH --db PATH --role ROLE --session SESSION');
-  if (command !== 'serve' && command !== 'call' && command !== 'tools' && command !== 'verify') throw new Error('Expected serve, tools, verify, or call TOOL JSON');
+  if (command !== 'call' && command !== 'tools' && command !== 'verify') throw new Error('Expected tools, verify, or call TOOL JSON');
   if (command === 'call' && (name === undefined || input === undefined)) throw new Error('call requires a tool name and JSON arguments');
   const config = loadConfig(values.config);
   fs.mkdirSync(path.dirname(values.db), { recursive: true });
   const store = new Store(values.db);
-  let serving = false;
   try {
     const tools = createTools(config, { role: values.role, sessionId: values.session }, new Factory(config, store));
     if (command === 'verify') {
@@ -80,14 +73,11 @@ export function runCli(args: string[], write: (text: string) => void): void {
       const result = callTool(tools, 'check.run', { taskId: values.task, revision: values.revision, check: values.check, checkout: values.checkout }) as { result: { passed: boolean } };
       write(`${JSON.stringify(result, null, 2)}\n`);
       if (!result.result.passed) throw new Error('Verification failed; attempt and bounded result recorded');
-    } else if (command === 'serve') {
-      startMcp(tools, () => store.close());
-      serving = true;
     } else {
       const result = command === 'tools' ? tools.map(({ name: toolName, description }) => ({ name: toolName, description })) : callTool(tools, name!, JSON.parse(input!));
       write(`${JSON.stringify(result, null, 2)}\n`);
     }
   } finally {
-    if (!serving) store.close();
+    store.close();
   }
 }

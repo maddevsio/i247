@@ -100,7 +100,7 @@ state and is not committed.
    must include typechecking, lint, tests, all four 100% coverage thresholds,
    zero duplication, zero dead code and build.
 2. Use CLI manual intake and reopen the database to inspect persisted state.
-3. Connect a real MCP stdio client; verify role-filtered discovery and rejection
+3. Invoke CLI tools and calls; verify role-filtered discovery and rejection
    of unavailable tools, malformed payloads and forged identity fields.
 4. Exercise competing claims, assignment ownership, stale task versions,
    evidence invalidation after revision changes, and independent review.
