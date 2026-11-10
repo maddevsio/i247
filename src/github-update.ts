@@ -32,6 +32,12 @@ type Decision = Exclude<z.infer<typeof githubDecisionInput>, { action: 'retry' }
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const requirements = (body: string) => { const snapshot = issueRequirements(body); return { algorithm: 'sha256' as const, hash: createHash('sha256').update(snapshot).digest('hex'), snapshot }; };
 
+function refreshRequirements(state: BodyState, body: string) {
+  const next = requirements(body);
+  if (state.requirements.hash !== next.hash) state.requirementsHistory.push({ requirements: state.requirements, reference: state.issue, at: state.updatedAt });
+  state.requirements = next;
+}
+
 function owned(state: BodyState, actor: Actor) {
   if (!state.assignment?.active || state.assignment.role !== actor.role || state.assignment.sessionId !== actor.sessionId) throw new Error('Active GitHub assignment ownership required');
   return state.assignment;
@@ -43,7 +49,7 @@ function parentScope(config: ReadinessConfig, actor: Actor, issue: number): void
   owned(parent, actor);
 }
 
-function initialState(config: ReadinessConfig, actor: Actor, issue: number, body: string, url: string, now: string, allowAssign: boolean): BodyState {
+function initialState(config: ReadinessConfig, parent: ReadinessConfig, actor: Actor, issue: number, body: string, url: string, now: string, allowAssign: boolean): BodyState {
   const observed = observeTask(config, issue);
   const assignments = observed.records.filter(r => r.record.kind === 'assignment');
   if (assignments.length > 1) throw new Error('Legacy ownership is ambiguous; no migration');
@@ -53,7 +59,7 @@ function initialState(config: ReadinessConfig, actor: Actor, issue: number, body
   const binding = related.findLast(r => r.record.kind === 'binding-receipt');
   if (assignment?.kind === 'assignment') {
     if (assignment.issue !== url || assignment.role !== actor.role || binding?.record.kind !== 'binding-receipt' || binding.record.threadId !== actor.sessionId) throw new Error('Legacy migration requires the actual existing owner role/session binding');
-  } else if (!allowAssign) parentScope(config, actor, issue);
+  } else if (!allowAssign) parentScope(parent, actor, issue);
   const old = related.findLast(r => r.record.kind === 'requirements-reconcile') ?? entry;
   const oldRequirements = old?.record.kind === 'requirements-reconcile' || old?.record.kind === 'assignment' ? old.record.requirements : null;
   return { schemaVersion: 1, version: 1, issue: url, updatedAt: now, requirements: requirements(body),
@@ -125,10 +131,9 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     receipt.publication!.status = 'published'; receipt.publication!.error = null;
     state.version++; state.updatedAt = new Date().toISOString();
     writeIssue(endpoint, observed, state, settings);
-    let confirmed = prCheck(settings, receipt.publication!.pr, receipt.publication!.sha);
-    if (!confirmed.ready && confirmed.criteriaReady) confirmed = prCheck(settings, receipt.publication!.pr, receipt.publication!.sha);
+    const confirmed = prCheck(settings, receipt.publication!.pr, receipt.publication!.sha);
     if (!confirmed.published || confirmed.head !== receipt.publication!.sha) throw new Error('Confirmed candidate changed');
-    return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: confirmed.ready, complete: confirmed.ready, blockers: confirmed.blockers };
+    return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: published.ready && confirmed.ready, complete: published.ready && confirmed.ready, blockers: [...published.blockers, ...confirmed.blockers] };
   } catch {
     try {
       const latest = issueResponse.parse(github(endpoint));
@@ -212,9 +217,10 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   if ((current?.version ?? 0) !== input.expectedVersion) throw new Error('Stale BODY version; reconcile before explicit retry');
   const now = new Date().toISOString();
   if (!current && input.action !== 'reconcile' && input.action !== 'assign') throw new Error('Reconcile/migrate BODY before ordinary updates');
-  if (current && input.action !== 'reconcile' && current.requirements.hash !== requirements(before.body).hash) throw new Error('Current MAIN requirements changed; reconcile first');
-  const state = current ? structuredClone(current) : initialState(settings, actor, input.issue, before.body, before.html_url, now, input.action === 'assign' && actor.role === config.topology.coordinator);
+  if (current && input.action !== 'reconcile' && input.action !== 'assign' && current.requirements.hash !== requirements(before.body).hash) throw new Error('Current MAIN requirements changed; reconcile first');
+  const state = current ? structuredClone(current) : initialState(settings, project.githubReadiness, actor, input.issue, before.body, before.html_url, now, input.action === 'assign' && actor.role === config.topology.coordinator);
   operation(state, settings, now);
+  if (input.action === 'assign') refreshRequirements(state, before.body);
   state.version = (current?.version ?? 0) + 1; state.updatedAt = now;
   let publication: BodyState['requests'][number]['publication'] = null;
   if (input.action === 'record' || input.action === 'progress') publication = { pr: input.pr, sha: input.action === 'record' ? input.sha : input.progress.sha, workCycle: input.workCycle, status: 'pending', error: null };
@@ -234,8 +240,10 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
       if (actor.role !== config.topology.coordinator || state.assignment?.active) throw new Error('Only coordinator may assign an unassigned issue; no duplicate ownership');
       authorize(config, { role: input.targetRole, sessionId: input.targetSession }, 'work.submit');
       if (input.scope.some(id => !settings.outcomes.some(row => row.id === id))) throw new Error('Assignment outside configured scoped criteria');
-      state.assignment = { id: input.targetId, owner: input.targetOwner, role: input.targetRole, sessionId: input.targetSession, workCycle: 1, scope: input.scope, reference: state.issue, at: now, active: true };
+      state.assignment = { id: input.targetId, owner: input.targetOwner, role: input.targetRole, sessionId: input.targetSession, workCycle: (state.assignment?.workCycle ?? 0) + 1, scope: input.scope, reference: state.issue, at: now, active: true };
       state.binding = { threadId: input.targetSession, link: input.targetReference, reference: input.targetReference };
+      state.progress = null;
+      state.decisionAssignments.forEach(assignment => { assignment.active = false; });
     } else if (input.action === 'assign-decision' || input.action === 'rework') {
       if (actor.role !== config.topology.coordinator) throw new Error('Only configured coordinator can assign or rework');
       if (!state.assignment?.active) throw new Error('Active primary assignment required');
@@ -254,7 +262,7 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
       }
     } else {
       if (actor.role === config.topology.coordinator) throw new Error('Coordinator cannot author specialist progress/reconciliation');
-      if (state.assignment) owned(state, actor); else parentScope(settings, actor, input.issue);
+      if (state.assignment) owned(state, actor); else parentScope(config.projects[input.projectId].githubReadiness!, actor, input.issue);
       if (input.action === 'progress') {
         const assignment = owned(state, actor);
         if (assignment.workCycle !== input.workCycle) throw new Error('Stale work cycle');
@@ -263,11 +271,8 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
         if (input.progress.outcomes?.some(result => !assignment.scope.includes(result.id) || !settings.outcomes.some(row => row.id === result.id && row.source === 'result'))) throw new Error('Result outside owned configured criterion scope');
         state.progress = { ...input.progress, at: now, role: actor.role, sessionId: actor.sessionId, assignmentId: assignment.id, workCycle: assignment.workCycle, operationId: input.requestId, requirementsHash: state.requirements.hash };
       } else {
-        const before = state.requirements;
         const current = observeTask(settings, input.issue).issue;
-        const next = requirements(current.body ?? '');
-        if (before.hash !== next.hash) state.requirementsHistory.push({ requirements: before, reference: state.issue, at: state.updatedAt });
-        state.requirements = next;
+        refreshRequirements(state, current.body ?? '');
       }
     }
   });

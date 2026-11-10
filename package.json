@@ -20,19 +20,18 @@
     "check": "npm run typecheck && npm run lint && npm test && npm run duplicates && npm run deadcode && npm run build && npm run specs"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "2.4.0",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@fission-ai/openspec": "1.17.0",
-    "@modelcontextprotocol/client": "2.4.0",
     "@rolldown/binding-wasm32-wasi": "1.2.18",
     "@types/node": "22.20.5",
     "@vitest/coverage-v8": "5.1.0",
     "eslint": "10.14.0",
     "jscpd": "5.4.3",
+    "tsx": "4.23.15",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2",
     "vitest": "5.1.0"

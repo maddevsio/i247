@@ -11,7 +11,7 @@ any specialist dialog; the specialist reports a structured outcome afterwards.
 Configuration is versioned in git. SQLite keeps mutable task and assignment
 state, evidence, events and pending launch intents. A coordinator conversation
 can be compacted or replaced without losing production state. Actor identity is
-fixed at MCP startup; a tool caller cannot select another role in its payload.
+fixed at CLI startup; a tool caller cannot select another role in its payload.
 This protects service operations, not an unrestricted external shell.
 
 ## Configuration topology
@@ -55,7 +55,7 @@ without opening a store or constructing a runtime identity. `context-get` needs 
 project selectors and returns bounded versioned JSON with relevant process rules,
 profile, tools and context pointers. Optional task input remains subordinate to
 these policies. It neither opens the production store nor claims an assignment;
-MCP actor identity and domain authorization are separate. The configured
+CLI actor identity and domain authorization are separate. The configured
 coordinator additionally receives `src/coordinator-policy.ts`: one owned native
 T3 wakeup, event-driven production reconciliation/advancement, short specialist
 handoffs and user intervention. Schedule registration/ownership bookkeeping stays
@@ -94,7 +94,7 @@ source. See the [official dead-code guide](https://jscpd.dev/guides/dead-code).
 
 Projects may configure `deliveryAuthority` with a delegated product-owner thread
 and explicit scope. Startup emits that decision route for every role; absent a
-delegation, the owner is the user. It never grants MCP capabilities or replaces
+delegation, the owner is the user. It never grants tool capabilities or replaces
 assignment/revision enforcement. The operator persists owner/scope with its alarm
 context for resume and applies exact-revision acceptance and expected-head merge
 guards. Delegated decisions are not human actions. This is narrow instruction
@@ -127,7 +127,7 @@ Task intake is also a port, initially represented by manual creation.
 | Configuration | `src/config.ts` | Types, structured YAML parsing, reference validation and example config |
 | Core | `src/domain/`, `src/storage.ts` | Task state machine, actor/assignment ownership, revision evidence and transactional SQLite |
 | Boundary contracts | `src/ports.ts` | Runtime launch intents, thread bindings, capacity and intake interfaces |
-| Agent tools | `src/tools.ts`, `src/mcp.ts` | Role-scoped tool discovery and dispatch, validated MCP stdio server |
+| Agent tools | `src/tools.ts` | Role-scoped tool discovery and dispatch, validated CLI calls |
 | Operator entry | `src/cli.ts` | Thin CLI for config validation, inspection and lifecycle demonstration |
 | Verification | `tests/`, tool config, Makefile | Lifecycle and boundary tests plus uncompromised quality gates |
 

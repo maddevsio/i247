@@ -12,7 +12,7 @@ moving; specialists perform analysis, implementation, review or monitoring.
 ## Status
 
 The local prototype implements YAML configuration, SQLite workflow state,
-role-bound MCP stdio tools and a CLI lifecycle demonstration. Independent review,
+role-bound CLI tools and a CLI lifecycle demonstration. Independent review,
 the demo, a live T3 handoff and the final post-hardening quality gate passed.
 See [acceptance](docs/acceptance.md) for evidence and limitations.
 T3 session launches use an explicit coordinator handoff, not an automatic adapter.
@@ -28,7 +28,7 @@ make check
 make demo
 ```
 
-`make setup` installs pinned dependencies with `npm ci`. `make demo` builds and
+`make setup` installs pinned dependencies with `npm ci`. `make demo` directly
 exercises implementation, checks, independent review and acceptance against a
 temporary database, then removes it. Its check evidence is a labelled fixture;
 no target-project command is executed. `make help` lists the individual gates.
@@ -85,8 +85,8 @@ prove reminder delivery. This is operator-executed policy, not a factory
 scheduler, and running context-get does not create a schedule.
 
 Startup is read-only with respect to production state: it does not open SQLite,
-claim work, grant tools or change the immutable identity of a running MCP server.
-The Make target compiles generated runtime files and keeps build logs on stderr;
+claim work, grant tools or change the startup-bound CLI identity.
+Runtime Make commands execute source through pinned local `tsx` without compiling;
 stdout is one JSON document, bounded to 16384 UTF-8 bytes. See the
 [startup contract](docs/interfaces.md#read-only-startup-context) for failures and
 how this differs from assignment-owned `context.get`.
@@ -117,10 +117,10 @@ the actual source verification.
 
 ## Manual intake and agent connections
 
-After `make build`, create a task in the sample project:
+Create a task in the sample project:
 
 ```sh
-node dist/main.js --config examples/factory.yaml --db .state/factory.sqlite \
+node --import tsx src/main.ts --config examples/factory.yaml --db .state/factory.sqlite \
   --role coordinator --session director call task.create \
   '{"requestId":"first-task","projectId":"sample","processId":"feature","title":"Prototype task"}'
 ```
@@ -131,36 +131,14 @@ Project roots resolve relative to the configuration file; context pointers
 resolve inside that project root. Execution profiles name the intended T3
 provider/model and do not install or authenticate them.
 
-Start an MCP stdio connection for the coordinator:
-
-```sh
-make mcp CONFIG=examples/factory.yaml DB=.state/factory.sqlite \
-  ROLE=coordinator SESSION=director
-```
-
-Each specialist needs a separately configured MCP process with its assigned role
-and session ID. For a client that accepts command/arguments, the equivalent is:
-
-```json
-{
-  "command": "node",
-  "args": [
-    "dist/main.js", "--config", "examples/factory.yaml",
-    "--db", ".state/factory.sqlite", "--role", "implementer",
-    "--session", "worker-session-id", "serve"
-  ]
-}
-```
-
-These relative paths assume the client starts in the repository root. Otherwise
-resolve the script, config and database paths in the client configuration. The
-operator binds role/session at startup; tool arguments cannot impersonate another
-identity. All connections for a factory must use the same config and database.
+The operator supplies role/session at CLI startup; tool arguments cannot select
+another identity. Factory calls use the same config and database. Inspect a
+role's tools by replacing `call task.create '{...}'` with `tools`.
 See [tool contracts and T3 handoff](docs/interfaces.md) for the complete protocol.
 
 ## Scope
 
-The first prototype provides durable workflow state, role-specific MCP stdio
+The first prototype provides durable workflow state, role-specific CLI
 tools, project context pointers, revision-bound verification and a runnable CLI
 scenario. T3 session creation can use a durable launch intent followed by an
 explicit binding to the top-level thread created through T3's real tools.
@@ -260,9 +238,10 @@ Never fill another role's verdict. API failures abort visibly; inspect uncertain
 writes before explicit retry. A concurrent edit can still race GitHub's
 nontransactional update: this is not exactly-once or OS-level role authentication.
 
-Current output observes native exact-head CI/reviews. Work cycle and independent
-acceptance remain unknown pending the GitHub lifecycle phase; native CI pass alone
-is not overall readiness. Assignment and decision mutation commands are not implemented by this phase. See [pilot design](openspec/changes/github-production-pilot/design.md),
+Current output combines native exact-head CI/reviews with canonical managed BODY
+results and independent decisions. Native CI pass alone is not overall readiness.
+Use the [worker completion protocol](docs/worker-protocol.md) for assignment,
+result publication, explicit retry, CI and delivery. See [pilot design](openspec/changes/github-production-pilot/design.md),
 [coordinator entry](docs/coordinator-entry.md) and [filled example](docs/examples/pr-readiness.md).
 
 The dependent task-status slice adds `make task-status ISSUE=8 FORMAT=markdown`

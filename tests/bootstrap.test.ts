@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
@@ -48,6 +47,20 @@ describe('self-sufficient startup context', () => {
     expect(JSON.parse(startupContext(config, 'builder', 'sample')).instructions.join(' ')).toContain('Implement assigned work');
   });
 
+  it('routes worker results and independent decisions to their own role-bound commands', () => {
+    const config = configuration();
+    const worker = JSON.parse(startupContext(config, 'implementer', 'sample')).prReadiness;
+    expect(worker.completion).toContain('task-update');
+    for (const role of ['reviewer', 'acceptor']) {
+      const context = JSON.parse(startupContext(config, role, 'sample'));
+      expect(context.prReadiness.completion).toContain('task-decision');
+      expect(context.prReadiness.completion).not.toContain('task-update');
+      expect(context.tools).toContain('github.decision');
+      expect(context.prReadiness.check).toContain('CONTRACT=');
+    }
+    expect(JSON.parse(startupContext(config, 'coordinator', 'sample')).prReadiness.completion).toBeNull();
+  });
+
   it('rejects unknown and inherited registry names and fails oversized context without truncating policies', () => {
     const config = configuration();
     for (const name of ['missing', 'constructor', '__proto__', 'toString']) {
@@ -95,7 +108,7 @@ describe('self-sufficient startup context', () => {
     expect(policy.events.join(' ')).toContain('appropriate available or new owner');
     expect(policy.events.join(' ')).toContain('Release any conflicting writer before reassignment; do not revive a stopped worker');
     expect(JSON.stringify(policy)).not.toContain('existing worker owner');
-    expect(JSON.parse(startupContext(config, 'director', 'sample')).prReadiness.when).toContain('only one writer acts on a given body at a time');
+    expect(JSON.parse(startupContext(config, 'director', 'sample')).prReadiness.when).toContain('Only the assigned writer publishes');
     expect(policy.handoff).toContain('native T3 dialogue tools');
     expect(policy.handoff).toContain('make context-get ROLE=<configured-role> PROJECT=<project>');
     expect(policy.handoff).toContain('concrete configured selectors');
@@ -126,7 +139,7 @@ describe('self-sufficient startup context', () => {
     expect(outputs).toHaveLength(1);
   });
 
-  it('bootstraps through Make with a configured arbitrary role and no runtime state writes', () => {
+  it('bootstraps through the CLI with a configured arbitrary role and no runtime state writes', () => {
     const directory = fs.mkdtempSync(path.join(tmpdir(), 'bootstrap-readonly-'));
     try {
       const config = configuration();
@@ -135,12 +148,12 @@ describe('self-sufficient startup context', () => {
       const configPath = path.join(directory, 'factory.yaml');
       fs.writeFileSync(configPath, stringify(config));
       const before = fs.readFileSync(configPath, 'utf8');
-      const result = execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=worker', 'PROJECT=sample', `CONFIG=${configPath}`, `DB=${path.join(directory, 'forbidden.sqlite')}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      const outputs: string[] = [];
+      runCli(['--config', configPath, '--role', 'worker', '--project', 'sample', 'context-get'], value => outputs.push(value));
+      const result = outputs[0];
       expect(JSON.parse(result)).toMatchObject({ role: 'worker', tools: config.roles.worker.tools });
       expect(fs.readFileSync(configPath, 'utf8')).toBe(before);
       expect(fs.existsSync(path.join(directory, 'forbidden.sqlite'))).toBe(false);
-      expect(() => execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=worker', 'PROJECT='], { stdio: 'pipe' })).toThrow();
-      expect(() => execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=', 'PROJECT=sample'], { stdio: 'pipe' })).toThrow();
     } finally {
       fs.rmSync(directory, { recursive: true });
     }
