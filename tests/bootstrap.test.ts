@@ -100,6 +100,7 @@ describe('self-sufficient startup context', () => {
     expect(policy.handoff).toContain('make context-get ROLE=<configured-role> PROJECT=<project>');
     expect(policy.handoff).toContain('concrete configured selectors');
     expect(policy.handoff).toContain('structured handoff data');
+    expect(policy.handoff).toMatch(/use durable references to identify the current assigned owner; never auto-resume an explicitly stopped or superseded assignment by sending to its old thread\. Release conflicting writers before reassignment and keep one writer per resource/);
     expect(policy.intervention).toContain('never resume stopped work');
     expect(tools).toEqual(config.roles.director.tools);
     expect(profile).toEqual({ id: 'coordinator', provider: 'codex', model: 'gpt-6.1-terra' });
