@@ -25,3 +25,24 @@ A large configured role/project fails the bounded output contract instead of
 silently truncating policy. Guidance is not an OS sandbox. Static dead-code
 analysis is confidence-based; its normal limits are not runtime guarantees.
 Native agents may use the standard bootstrap while coordination remains manual.
+
+## Coordinator instruction policy
+
+Select the coordinator by `topology.coordinator`, never a reserved role name.
+Only its startup receives the coordinator policy: arrange one owned T3 schedule
+wakeup; reconcile SQLite production on ticks or agent replies/completion;
+advance ready configured transitions and launch specialists through native T3
+conversation tools with short directions and reproducible context-get commands.
+Handle user intervention and never implement, analyse the domain or review work.
+
+Persist/reuse the schedule ID with its owning coordinator thread/session in
+durable operator coordination context. Resume inspects and reuses it rather than
+creating another. Explicit pause/stop/completion permits owned cleanup. Creation
+is registration, not delivery/receipt evidence. Native completion events remain
+the source of agent completion; ticks never authorize delegate task_status polling.
+SQLite is production truth. This iteration adds policy only, no real schedule,
+runtime scheduler state, automatic API adapter or agent-start command.
+
+The accepted Fleet salvage records sources and gaps. Only the user's narrow
+coordinator override enters current bootstrap policy; its unsupported overlay
+and other future integrations remain proposals.

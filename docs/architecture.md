@@ -34,7 +34,14 @@ instructions from validated configuration. `context-get` needs only role and
 project selectors and returns bounded versioned JSON with relevant process rules,
 profile, tools and context pointers. Optional task input remains subordinate to
 these policies. It neither opens the production store nor claims an assignment;
-MCP actor identity and domain authorization are separate. No automatic T3 client,
+MCP actor identity and domain authorization are separate. The configured
+coordinator additionally receives `src/coordinator-policy.ts`: one owned native
+T3 wakeup, event-driven production reconciliation/advancement, short specialist
+handoffs and user intervention. Schedule registration/ownership bookkeeping stays
+with the operator; SQLite remains production truth. This adds instruction policy,
+not schedule storage or execution. Implementation, domain analysis and review stay
+with specialists. Accepted [Fleet salvage](salvage/fleet-process.md) is provenance;
+its future overlay is not a schema extension in this iteration. No automatic T3 client,
 scheduler, model-routing heuristic or task-source integration is added.
 
 The quality gate uses separate JSCPD 5.4.3 clone and dead-code runs. Dead-code

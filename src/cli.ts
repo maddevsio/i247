@@ -17,7 +17,7 @@ export function runCli(args: string[], write: (text: string) => void): void {
   const [command, name, input] = positionals;
   if (command === 'context-get') {
     if (!values.config || !values.role || !values.project) throw new Error('context-get requires --config PATH --role ROLE --project PROJECT');
-    if (positionals.length !== 1 || values.db || values.session) throw new Error('context-get accepts only --config, --role and --project; task context is optional separate input');
+    if (positionals.length !== 1 || values.db !== undefined || values.session !== undefined) throw new Error('context-get accepts only --config, --role and --project; task context is optional separate input');
     write(startupContext(loadConfig(values.config), values.role, values.project));
     return;
   }

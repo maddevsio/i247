@@ -43,6 +43,35 @@ describe('self-sufficient startup context', () => {
     expect(() => startupContext(config, 'implementer', 'sample')).toThrow('exceeds 16384 bytes');
   });
 
+  it('assigns event-driven coordination duties only to the configured coordinator, including after rename', () => {
+    const config = configuration();
+    config.roles.director = config.roles.coordinator;
+    delete config.roles.coordinator;
+    config.topology.coordinator = 'director';
+    const { coordinationPolicy: policy, tools } = JSON.parse(startupContext(config, 'director', 'sample'));
+    expect(policy.scope).toContain('Never implement code, perform domain analysis or review');
+    expect(policy.wakeup.join(' ')).toContain('native T3 schedule tools');
+    expect(policy.wakeup.join(' ')).toContain('SQLite is the source of truth');
+    expect(policy.wakeup.join(' ')).toContain('Persist the returned schedule ID together with its owning coordinator thread/session');
+    expect(policy.wakeup.join(' ')).toContain('reuse that owner-bound schedule ID on resume');
+    expect(policy.wakeup.join(' ')).toContain('not delivery or receipt');
+    expect(policy.wakeup.join(' ')).toContain('pause, stop or production completion permits cleanup');
+    expect(policy.events.join(' ')).toContain('tick OR agent reply/completion event');
+    expect(policy.events.join(' ')).toContain('production.overview');
+    expect(policy.events.join(' ')).toContain('exact-revision evidence, readiness, blockers and their owners');
+    expect(policy.events.join(' ')).toContain('Advance ready configured transitions through the state machine');
+    expect(policy.events.join(' ')).toContain('never authorizes polling delegate task_status');
+    expect(policy.handoff).toContain('native T3 dialogue tools');
+    expect(policy.handoff).toContain('make context-get ROLE=<configured-role> PROJECT=<project>');
+    expect(policy.handoff).toContain('concrete configured selectors');
+    expect(policy.handoff).toContain('structured handoff data');
+    expect(policy.intervention).toContain('never resume stopped work');
+    expect(tools).toEqual(config.roles.director.tools);
+    for (const role of ['implementer', 'reviewer', 'acceptor', 'observer']) {
+      expect(JSON.parse(startupContext(config, role, 'sample')).coordinationPolicy).toBeNull();
+    }
+  });
+
   it('has a read-only CLI contract with no DB, session, task or free prompt argument', () => {
     const outputs: string[] = [];
     const write = (text: string) => { outputs.push(text); };
@@ -54,7 +83,7 @@ describe('self-sufficient startup context', () => {
       incomplete.splice(incomplete.indexOf(flag), 2);
       expect(() => runCli(incomplete, write)).toThrow('requires --config');
     }
-    for (const extra of [['--db', '/unused.sqlite'], ['--session', 'forged'], ['free prompt'], ['--task', 'guess']]) {
+    for (const extra of [['--db', '/unused.sqlite'], ['--session', 'forged'], ['--db', ''], ['--session', ''], ['free prompt'], ['--task', 'guess']]) {
       expect(() => runCli([...args, ...extra], write)).toThrow();
     }
     expect(outputs).toHaveLength(1);

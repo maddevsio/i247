@@ -29,7 +29,8 @@ node dist/main.js --config examples/factory.yaml --role reviewer --project sampl
 ```
 
 The CLI requires exactly the config, role and project selectors. It rejects
-additional positional prompts, DB/session selectors and unsupported options.
+additional positional prompts, DB/session selectors (including empty-string
+values) and unsupported options.
 `CONFIG` defaults to `examples/factory.yaml`; startup requires an explicit `ROLE`
 and `PROJECT` (the existing MCP coordinator default does not select a bootstrap
 role). Role names are looked up in the strict configuration, not hardcoded.
@@ -57,6 +58,43 @@ startup-bound identity and owned assignment. Version 1 accepts no `TASK` or
 `ASSIGNMENT` selector: provide explicit structured references from an actual
 assignment handoff before task operations, never infer them from prose. Build
 output goes to stderr; compilation may update `dist/`, not production state.
+
+## Coordinator operating policy
+
+The standard startup JSON includes `coordinationPolicy` only for
+`topology.coordinator`; it is `null` for specialists and topology observers.
+Renaming that role preserves the contract. This is generated instruction/prompt
+policy; it neither creates a schedule nor adds scheduler state or an API client.
+
+The coordinator has three production duties, plus user intervention:
+
+1. Arrange a wakeup using native T3 schedule tools. Persist the returned schedule
+   ID with its owning coordinator thread/session in durable operator coordination
+   context. Inspect and reuse that owner-bound ID on resume; do not duplicate or
+   take over another owner's schedule. Registration proves creation, not delivery
+   or receipt. Explicit pause, stop or production completion permits cleanup of
+   the owned schedule, with ownership and operation-result verification.
+2. On a tick **or** an agent reply/completion event, read `production.overview`.
+   Reconcile persisted state/version, exact-revision evidence, readiness, blockers
+   and their owners. Advance ready configured transitions through factory tools;
+   send blocked work to its owning specialist, or a required decision to the user.
+   SQLite remains production truth. A tick does not authorize delegate
+   `task_status` polling or replacing native completion events with a local loop.
+3. Launch needed specialists through native T3 dialogue tools with a short work
+   direction and a reproducible `make context-get ROLE=... PROJECT=... CONFIG=...`
+   containing concrete selectors. Task/assignment/revision references are
+   structured handoff data; extra task prose is optional and subordinate.
+
+The coordinator performs no implementation, domain analysis or specialist review.
+Direct user intervention may pause or stop production; late events cannot resume
+persisted holds without an explicit authorized resume. T3 supplies the wakeup and
+execution runtime. This factory does not implement a scheduler or `agent-start`
+command. Schedule ID bookkeeping is an operator responsibility, not a new
+SQLite production entity in this iteration.
+
+The accepted [Fleet salvage](salvage/fleet-process.md) supplies provenance and
+future gap proposals. Its unsupported overlay, quota adapter, model selection,
+resource and finding extensions are not implemented by this bootstrap change.
 
 ## Tools
 

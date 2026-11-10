@@ -7,6 +7,9 @@
 - [x] 1.5 Add no-extra-context baseline, interface rejection and scanner failure tests.
 - [x] 1.6 Pass the complete make check with all required metrics and document actual limits.
 
+- [x] 1.7 Reject empty DB/session selectors and encode the narrow event-driven coordinator policy with configured-role tests.
+- [x] 1.8 Include accepted Fleet salvage as provenance without importing its future overlay.
+
 ## 2. Dogfood and review
 
 - [x] 2.1 Register manual intake and claim through the existing factory lifecycle.

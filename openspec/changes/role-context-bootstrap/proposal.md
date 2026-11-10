@@ -11,6 +11,8 @@ and should replace the separate previous scanner without weakening acceptance.
 - Add self-sufficient read-only `make context-get ROLE=... PROJECT=... [CONFIG=...]`.
 - Generate bounded role instructions, policies, tools, process rules and context pointers.
 - Treat extra task context as optional subordinate input without authority.
+- Encode the narrow coordinator operating policy: owned native T3 wakeup, event-driven reconciliation and advancement, short specialist bootstrap handoffs, and user intervention.
+- Preserve accepted Fleet process salvage as provenance without implementing its proposed overlay.
 - Replace the previous scanner with a separate JSCPD dead-code run rejecting any finding and empty scans.
 
 ## Capabilities

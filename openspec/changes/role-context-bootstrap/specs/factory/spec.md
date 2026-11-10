@@ -23,7 +23,7 @@ Task operations SHALL require explicit structured task/assignment references;
 startup SHALL NOT invent or infer an assignment.
 
 #### Scenario: Authority and output rejection
-- **WHEN** startup is given unknown selectors, DB/session overrides, a positional prompt or oversized configured context
+- **WHEN** startup is given unknown selectors, DB/session overrides including empty-string values, a positional prompt or oversized configured context
 - **THEN** the command fails without partial JSON or production-state changes
 
 ### Requirement: Fail-closed JSCPD scans
@@ -36,3 +36,30 @@ SHALL include authored runtime, tests and executable tooling.
 #### Scenario: Failed metric or empty scan
 - **WHEN** coverage is below 100%, either scanner finds an issue, or a scan is empty
 - **THEN** make check fails and the change cannot be accepted
+
+### Requirement: Event-driven coordinator policy
+The configured coordinator startup SHALL instruct only native T3 wakeup setup,
+production reconciliation and advancement, specialist launches, and handling
+user intervention. It SHALL forbid coordinator implementation, domain analysis
+and specialist review. The policy SHALL follow topology.coordinator after rename
+and SHALL NOT assign coordinator duties to specialists or observers.
+
+#### Scenario: Tick or specialist outcome
+- **WHEN** a T3 wakeup tick or agent reply/completion arrives
+- **THEN** the coordinator reads production.overview, reconciles SQLite state/version, exact-revision readiness, blockers and owners, advances ready configured transitions and routes blocked work to its owner or a required user decision
+
+#### Scenario: Owned wakeup lifecycle
+- **WHEN** a coordinator creates or resumes its T3 wakeup
+- **THEN** it persists the returned schedule ID with its owner thread/session, inspects and reuses that owned schedule instead of duplicating it, and treats creation as registration rather than delivery or receipt
+
+#### Scenario: Intervention and cleanup
+- **WHEN** the user explicitly pauses or stops production, or production completes
+- **THEN** owned schedule cleanup is permitted after ownership/result verification, and late ticks or replies cannot resume a persisted hold without explicit authorized resume
+
+#### Scenario: Short reproducible specialist handoff
+- **WHEN** a specialist is needed
+- **THEN** the coordinator uses native T3 dialogue tools with a short direction, a reproducible make context-get command containing concrete ROLE/PROJECT/CONFIG selectors and structured task/assignment/revision references, while extra task prose stays optional
+
+#### Scenario: Runtime boundary
+- **WHEN** the bootstrap emits coordinator policy
+- **THEN** no actual schedule is created, SQLite remains production truth, T3 owns wakeups and completion events, delegate task_status polling is forbidden and no factory scheduler, automatic API client or agent-start command is added

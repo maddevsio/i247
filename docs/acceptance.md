@@ -36,9 +36,9 @@ tests verify rejection without production-state writes.
 
 ## Startup and JSCPD iteration
 
-Implementation verification: `make check` passed with 53 tests, 100% of
-378 statements, 131 branches, 97 functions and 328 lines, zero JSCPD clones
-(20 authored files) and zero JSCPD dead-code findings (21 analyzed files).
+Implementation verification: `make check` passed with 54 tests, 100% of
+379 statements, 133 branches, 97 functions and 329 lines, zero JSCPD clones
+(20 analyzed files) and zero JSCPD dead-code findings (22 analyzed files).
 Independent review of this iteration is a separate pending process step; the
 prototype's earlier review above is not acceptance of these new changes.
 
@@ -46,9 +46,19 @@ The real Make subprocess bootstraps a configured `worker` role with only
 `ROLE`, `PROJECT` and optional `CONFIG`, producing valid bounded JSON without
 opening or creating a runtime database. Tests cover the standard no-extra-context
 baseline, arbitrary role names, process evidence rules, unknown/inherited keys,
-missing selectors, attempted DB/session/free-prompt arguments and UTF-8 output
+missing selectors, attempted DB/session/free-prompt arguments (including empty
+DB/session strings found during independent review) and UTF-8 output
 size rejection. Existing lifecycle/restart/ownership/invalid-transition tests
 remain mandatory and pass unchanged.
+
+Coordinator role tests cover topology-based selection after rename, exclusion
+of coordination duties from specialists/observers, native owned wakeup setup,
+schedule ID persistence/reuse/cleanup, registration versus delivery/receipt,
+ticks or agent replies triggering SQLite overview/readiness/blocker-owner checks,
+state-machine advancement, short reproducible specialist handoffs and user holds.
+No real schedule was created, no runtime scheduler state was added and no
+completion polling was introduced. The accepted Fleet salvage is included as
+provenance; its broader proposed overlay is not implemented.
 
 The dead-code gate runs the pinned JSCPD 5.4.3 binary with `--dead-code`,
 `--exit-code 1` and `--fail-on-empty`, using a separate root-scan config.
