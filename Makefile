@@ -1,4 +1,4 @@
-.PHONY: help setup build typecheck lint test duplicates deadcode specs check demo mcp context-get
+.PHONY: help setup build typecheck lint test duplicates deadcode specs check demo mcp context-get capacity
 
 CONFIG ?= examples/factory.yaml
 DB ?= .state/factory.sqlite
@@ -8,7 +8,7 @@ PROJECT ?=
 
 help:
 	@printf '%s\n' 'project-24-7 commands' '  make setup       Install pinned dependencies' '  make check       Required complete quality gate' '  make test        Tests and 100% coverage gate' '  make duplicates  Zero JSCPD findings' '  make deadcode    Zero dead-code findings' '  make specs       Validate OpenSpec requirements' '  make build       Compile runtime' '  make demo        Run lifecycle demonstration' '  make mcp         Start role-bound MCP stdio server' '  CONFIG=path DB=path ROLE=id SESSION=id configure runtime commands'
-	@printf '%s\n' '  make context-get ROLE=id PROJECT=id [CONFIG=path]  Read-only specialist bootstrap'
+	@printf '%s\n' '  make context-get ROLE=id PROJECT=id [CONFIG=path]  Read-only specialist bootstrap' '  make capacity [CONFIG=path]  Advisory command-backed capacity snapshot'
 
 setup:
 	npm ci
@@ -31,3 +31,7 @@ context-get:
 	@test -n "$(PROJECT)" || { echo 'context-get requires PROJECT=id' >&2; exit 1; }
 	@$(MAKE) --no-print-directory build >&2
 	@node dist/main.js --config "$(CONFIG)" --role "$(ROLE)" --project "$(PROJECT)" context-get
+
+capacity:
+	@$(MAKE) --no-print-directory build >&2
+	@node dist/main.js --config "$(CONFIG)" --role "$(ROLE)" --session "$(SESSION)" capacity

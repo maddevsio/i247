@@ -1,0 +1,44 @@
+import { z } from 'zod';
+
+const timestamp = z.iso.datetime();
+const status = z.enum(['available', 'unknown', 'unavailable']);
+const source = z.enum(['codex.app_server.account_rate_limits_read', 'claude.oauth_usage', 'opencode.zen_go_usage', 'kimi.code_usages', 'kimi.code_usages_api_key', 'kimi.api_key_env', 'kimi.credential_store']);
+const reason = z.enum(['timeout', 'output_limit', 'cli_not_found', 'not_logged_in', 'credentials_unavailable', 'token_expired', 'provider_unauthorized', 'provider_forbidden', 'provider_rate_limited', 'rate_limit_backoff', 'api_key_auth_no_subscription_quota', 'exec_failed', 'protocol_error', 'rpc_error', 'schema_mismatch', 'no_supported_on_demand_interface', 'ambiguous_account', 'provider_error', 'edge_blocked', 'credential_changed', 'network_error', 'invalid_response']);
+const window = z.object({
+  window_minutes: z.number().int().positive().max(5259600).nullable(),
+  used_percent: z.number().int().min(0).max(1000).nullable(),
+  remaining_percent: z.number().int().min(0).max(100).nullable(),
+  resets_at: timestamp.nullable(),
+  state: z.enum(['open', 'exhausted', 'expired_window']),
+});
+const quota = z.object({
+  status,
+  reason: z.unknown().transform(value => reason.safeParse(value).success ? value as z.infer<typeof reason> : null),
+  source: z.unknown().transform(value => source.safeParse(value).success ? value as z.infer<typeof source> : null),
+  observed_at: timestamp.nullable(),
+  ordinary_usage_allowed: z.boolean().nullable(),
+  freshness: z.enum(['live', 'cache_fresh', 'last_known']).nullable().optional(),
+  pools: z.array(z.object({ windows: z.array(window).max(8) })).max(32),
+});
+
+/** Strip identities, account/catalog metadata, labels and arbitrary source/error strings. */
+export const externalCapacitySchema = z.object({
+  schema_version: z.literal(1), kind: z.literal('agent_capacity_snapshot'), advisory: z.literal(true),
+  generated_at: timestamp,
+  local_cli: z.array(z.object({ product: z.enum(['codex', 'claude', 'opencode', 'kimi']), quota })).min(1).max(4)
+    .refine(entries => new Set(entries.map(entry => entry.product)).size === entries.length, 'Duplicate capacity products'),
+});
+
+export const capacityResultSchema = z.object({
+  source: z.enum(['unconnected', 'command']),
+  status: z.enum(['available', 'unknown']),
+  reason: z.enum(['unconnected', 'timeout', 'output_limit', 'command_failed', 'malformed', 'stale']).nullable(),
+  observed_at: timestamp.nullable(),
+  freshness: z.enum(['fresh', 'stale', 'unknown']),
+  cached: z.boolean(),
+  products: z.array(z.object({
+    product: z.enum(['codex', 'claude', 'opencode', 'kimi']),
+    quota: quota.extend({ freshness: z.enum(['live', 'cache_fresh', 'last_known']).nullable(), age_seconds: z.number().nullable() }),
+  })).max(4),
+});
+export type CapacitySnapshot = z.infer<typeof capacityResultSchema>;

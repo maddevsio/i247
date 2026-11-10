@@ -5,7 +5,7 @@ projects:
     deliveryAuthority:
       kind: delegated-product-owner
       threadId: d69972c8-156d-496e-a796-b03d90d7ad44
-      scope: project-24-7 prototype tasks prototype-owner-01 through prototype-owner-06 until prototype acceptance
+      scope: project-24-7 prototype tasks prototype-owner-01 through prototype-owner-09 until prototype acceptance
     context:
       product: README.md
       architecture: docs/architecture.md
