@@ -14,9 +14,13 @@ projects:
       repository: maddevsio/project-24-7
       bodyWriter: blitz-1306
       requiredChecks: [check]
+      decisionRoles:
+        review: [reviewer]
+        acceptance: [acceptor]
       pilot:
         rootIssue: 8
         children: [11, 12, 13, 14, 15]
+      scopeLabel: Pilot command slice; parent live outcomes are deferred
       outcomes:
         - id: P8-OUTPUT
           meaning: Readable stable criteria and prose preservation (parent AC08–10/15–18)
@@ -31,9 +35,59 @@ projects:
           source: review
           next: Coordinator routes review; reviewer verifies current cycle
         - id: P8-LIVE
+          requiredForDelivery: false
           meaning: Live pilot and product acceptance (parent AC12/14/19/20)
           source: decision
           next: Independent observer and acceptor run live acceptance after lifecycle delivery
+      contracts:
+        ci-cache:
+          issue: 18
+          scopeLabel: CI18 local npm cache first and conditional cloud fallback
+          outcomes:
+            - id: CACHE-01
+              meaning: Actual persistence and trust boundary verified
+              source: result
+              next: CI18 owner records scoped observation evidence
+            - id: CACHE-02
+              meaning: Local warm path and successful-install marker verified
+              source: result
+              next: CI18 owner records exact-SHA warm evidence
+            - id: CACHE-03
+              meaning: Missing, partial and changed-lock registry fallback verified
+              source: result
+              next: CI18 owner records cold/miss/partial/changed-lock evidence
+            - id: CACHE-04
+              meaning: Conditional cloud restore/save path verified
+              source: result
+              next: CI18 owner records isolated cloud-hit and visibility evidence
+            - id: CACHE-05
+              meaning: Real cache-path tests cover failure and retry behavior
+              source: result
+              next: CI18 owner records test/run references for each path
+            - id: CACHE-06
+              meaning: Actual fleet-ci smoke and durations verified
+              source: result
+              next: CI18 owner records current runner and smoke references
+            - id: CACHE-07
+              meaning: Integrity and authorized repository-only boundary preserved
+              source: result
+              next: CI18 owner records integrity and change-scope evidence
+            - id: CACHE-08
+              meaning: Required native CI passes at the exact candidate
+              source: ci
+              next: Observe real GitHub Actions checks
+            - id: CI18-REVIEW
+              meaning: Independent review of current cache candidate
+              source: review
+              next: Assigned reviewer records own current decision
+            - id: CI18-ROOT
+              meaning: Product acceptance for this exact cache candidate
+              source: decision
+              next: Assigned acceptor records applicable root decision; never reuse 7dd acceptance
+            - id: CI18-MERGE
+              meaning: Independent expected merge-tree identity and scoped delivery permission
+              source: decision
+              next: Assigned acceptor records exact identity evidence and scope
     context:
       product: README.md
       architecture: docs/architecture.md
@@ -52,6 +106,7 @@ roles:
   coordinator:
     profile: coordinator
     tools:
+      - github.update
       - production.overview
       - task.create
       - task.advance
@@ -62,13 +117,13 @@ roles:
       - capacity.snapshot
   implementer:
     profile: default
-    tools: [assignment.claim, work.submit, check.record, check.run, context.get, task.stop]
+    tools: [github.update, assignment.claim, work.submit, check.record, check.run, context.get, task.stop]
   reviewer:
     profile: default
-    tools: [assignment.claim, review.record, context.get, task.stop]
+    tools: [github.decision, assignment.claim, review.record, context.get, task.stop]
   acceptor:
     profile: default
-    tools: [assignment.claim, acceptance.record, context.get, task.stop]
+    tools: [github.decision, assignment.claim, acceptance.record, context.get, task.stop]
   observer:
     profile: default
     tools: [production.overview, capacity.snapshot]

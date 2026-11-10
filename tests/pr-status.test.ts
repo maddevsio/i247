@@ -11,7 +11,7 @@ vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 const prUrl = 'https://github.com/maddevsio/project-24-7/pull/16';
 const sample = () => loadConfig('examples/factory.yaml').projects.sample.githubReadiness!;
 function pull(body: string | null = 'Human introduction.\n\nClosing notes.\n') {
-  return { number: 16, body, html_url: prUrl, head: { sha: head }, user: { login: 'writer' } };
+  return { draft: true, state: 'open', merged: false, merge_commit_sha: null, number: 16, body, html_url: prUrl, head: { sha: head }, user: { login: 'writer' } };
 }
 function check(id = 1, name = 'check', status = 'completed', conclusion: string | null = 'success', revision = head) {
   return { id, name, app: { slug: 'github-actions' }, head_sha: revision, status, conclusion, html_url: `${prUrl}/checks?check_run_id=${id}` };

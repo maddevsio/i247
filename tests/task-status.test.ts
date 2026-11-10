@@ -28,16 +28,18 @@ const progress = () => ({ ...relation, kind: 'worker-progress', requestId: 'own-
 const settings = () => loadConfig('examples/factory.yaml').projects.sample.githubReadiness!;
 let currentBody: string | null;
 let records: ReturnType<typeof comment>[];
+let childRecords: Map<number, ReturnType<typeof comment>[]>;
+let childBodies: Map<number, string>;
 function install() {
   vi.mocked(execFileSync).mockImplementation((_cmd, args) => {
     const endpoint = args![1];
-    if (endpoint.includes('/comments')) return JSON.stringify(endpoint.includes('/issues/8/') ? records : []);
-    const number = Number(endpoint.split('/').at(-1));
-    return JSON.stringify({ number, title: `Issue ${number}`, body: currentBody, html_url: `https://github.com/maddevsio/project-24-7/issues/${number}`, updated_at: now,
+    const number = Number(endpoint.match(/\/issues\/(\d+)/)![1]);
+    if (endpoint.includes('/comments')) return JSON.stringify(number === 8 ? records : childRecords.get(number) ?? []);
+    return JSON.stringify({ number, title: `Issue ${number}`, body: childBodies.get(number) ?? currentBody, html_url: `https://github.com/maddevsio/project-24-7/issues/${number}`, updated_at: now,
       state: 'open', labels: [{ name: 'ready' }] });
   });
 }
-beforeEach(() => { currentBody = body; records = [comment(1, assignment)]; vi.mocked(execFileSync).mockReset(); install(); });
+beforeEach(() => { childRecords = new Map(); childBodies = new Map(); currentBody = body; records = [comment(1, assignment)]; vi.mocked(execFileSync).mockReset(); install(); });
 const status = () => taskStatus(observeTask(settings(), 8));
 
 describe('bounded actionable GitHub task status', () => {
@@ -81,17 +83,71 @@ describe('bounded actionable GitHub task status', () => {
     expect(result).toMatchObject({ owner: 'github-pilot-worker', thread: 't3-thread://v2/environment/thread',
       sourceTimestamp: now, reason: expect.stringContaining('independent reviewer'), trigger: 'Candidate gate and independent review reply',
       progress: { revision: 'a'.repeat(40), timestamp: now } });
-    expect(result.children[1]).toMatchObject({ owner: 'Unassigned', parentOwner: 'github-pilot-worker', trigger: 'Exact candidate gate',
-      reason: expect.stringContaining('lifecycle not delivered'), sourceTimestamp: now });
+    expect(result.children[1]).toMatchObject({ owner: 'Unassigned', parentOwner: 'github-pilot-worker',
+      parentScopedProgress: { trigger: 'Exact candidate gate', reason: expect.stringContaining('lifecycle not delivered') },
+      sourceTimestamp: null, parentReportTimestamp: now });
     expect(result.children[2].parentScopedProgress).toBeNull();
     const markdown = taskStatusMarkdown(result);
-    for (const expected of ['Wait reason:', 'Next permitted action:', 'Trigger:', now, 'issuecomment-3']) expect(markdown).toContain(expected);
+    for (const expected of ['**Wait:**', '**Next:**', '**Trigger:**', now, 'issuecomment-3']) expect(markdown).toContain(expected);
     expect(vi.mocked(execFileSync).mock.calls.every(call => !call[1]!.includes('PATCH'))).toBe(true);
     // Same SHA in a different cycle and foreign owner never supplies current progress.
     records.push(comment(4, { ...progress(), owner: 'someone-else' }), comment(5, { ...progress(), workCycle: 2 }));
     expect(status().sourceRefs.at(-1)).toBe(`${root}#issuecomment-3`);
     records = [comment(3, progress()), comment(10, assignment)];
     expect(status().phase).toContain('execution unverified');
+  });
+
+  it('keeps an assigned child reconciliation blocker and timestamp despite conflicting parent progress', () => {
+    const childUrl = root.replace('/8', '/12');
+    const childTime = '2026-11-10T20:01:00Z';
+    const child = comment(21, { ...assignment, issue: childUrl, owner: 'child-owner', requestId: 'child-assignment' });
+    child.created_at = childTime; child.html_url = `${childUrl}#issuecomment-21`;
+    childRecords.set(12, [child]);
+    childBodies.set(12, body + 'Changed child requirements.');
+    records.push(comment(3, progress()));
+    const result = projectTaskStatus(settings(), 8);
+    const blocked = result.children[1];
+    expect(blocked).toMatchObject({ phase: '⛔ blocked — requirements changed', owner: 'child-owner', sourceTimestamp: childTime,
+      trigger: 'New matching owner/cycle requirements-reconcile record', parentReportTimestamp: now });
+    expect(blocked.next).toContain('child-owner reconciles');
+    expect(blocked.parentScopedProgress?.next).toBe('Deliver read-only candidate.');
+    const row = taskStatusMarkdown(result).split('\n').find(line => line.startsWith('| [#12]'))!;
+    expect(row).toContain('child-owner reconciles');
+    expect(row).not.toContain('Deliver read-only candidate');
+  });
+
+  it('hashes an actual heading outside projections, quotes and code fences while preserving MAIN bytes', () => {
+    const start = '<!-- project-24-7:execution:start -->';
+    const end = '<!-- project-24-7:execution:end -->';
+    for (const header of [
+      'Projected header quotes "## Outcome and problem" as prose.',
+      `${start}\n## Outcome and problem\nGenerated text\n${end}`,
+      '> ## Outcome and problem\nQuoted example',
+      `\`\`\`md\n## Outcome and problem\n${start}\n\`\`\``,
+      '~~~~md\n## Outcome and problem\nnot closed here\n~~~~',
+      '\`\`\`\`md\n\`\`\`\n~~~~\n\`\`\`\` not a closing fence\n\`\`\`\`',
+    ]) expect(issueRequirements(header + '\n' + body)).toBe(body);
+    const windows = body.replaceAll('\n', '\r\n');
+    expect(issueRequirements('Header\r\n' + windows)).toBe(windows);
+    const fencedMain = body + '\n\`\`\`md\n## Outcome and problem\n\`\`\`\n';
+    expect(issueRequirements(fencedMain)).toBe(fencedMain);
+    for (const broken of [start + '\n' + start, start + '\n' + end + '\n' + start, end, start + '\n' + body]) {
+      expect(() => issueRequirements(broken)).toThrow('managed metadata markers');
+    }
+    expect(() => issueRequirements(body + body)).toThrow('Ambiguous');
+  });
+
+  it('keeps narrative and repeated provenance out of the compact view while retaining full historical detail', () => {
+    const report = progress(); report.reason = 'Old alarm disabled report. '.repeat(30); report.next = 'Next step. '.repeat(30);
+    records.push(comment(3, report));
+    const markdown = taskStatusMarkdown(projectTaskStatus(settings(), 8));
+    const visible = markdown.split('<details>')[0];
+    expect(visible).not.toContain(report.reason);
+    expect(visible).toContain('not current native T3/alarm facts');
+    expect(visible.split('Sources:')).toHaveLength(2);
+    expect(visible).not.toContain('cycle: null');
+    expect(markdown).toContain(JSON.stringify(report.reason));
+    expect(markdown).toContain('<summary>Full details and timestamped historical owner reports</summary>');
   });
 
   it('rejects malformed marked records, forged snapshots and kind mismatches while ignoring unrelated/untrusted prose', () => {
@@ -122,7 +178,7 @@ describe('bounded actionable GitHub task status', () => {
     runCli(args, writer);
     expect(JSON.parse(writer.mock.calls[0][0]).children).toHaveLength(5);
     runCli([...args, '--format', 'markdown'], writer);
-    expect(writer.mock.calls[1][0]).toContain('Next permitted action:');
+    expect(writer.mock.calls[1][0]).toContain('**Next:**');
     expect(() => runCli([...args, '--pr', '16'], writer)).toThrow('requires');
     expect(() => runCli(args.filter(v => v !== '--issue' && v !== '8'), writer)).toThrow('requires');
     const mixed = [...args.slice(0, -1), '--pr', '16', 'pr-status'];

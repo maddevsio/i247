@@ -8,21 +8,37 @@ import { authorize, Factory } from './domain/engine.js';
 import { runDemo } from './demo.js';
 import { startMcp } from './stdio.js';
 import { Store } from './storage.js';
-import { callTool, createTools } from './tools.js';
+import { callTool, createTools, createGithubTools } from './tools.js';
 import { startupContext } from './bootstrap.js';
 import { runGithubCommand } from './github-cli.js';
 
 /** CLI and MCP use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
-    format: { type: 'string' }, issue: { type: 'string' },
+    'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, contract: { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
     sha: { type: 'string' }, run: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
     task: { type: 'string' }, revision: { type: 'string' }, check: { type: 'string' }, checkout: { type: 'string' },
   } });
   const [command, name, input] = positionals;
   if (command !== 'verify' && [values.task, values.revision, values.check, values.checkout].some(value => value !== undefined)) throw new Error('Verification selectors require verify');
-  if (['pr-status', 'pr-status-update', 'task-status'].includes(command)) {
+  if (command === 'github-call' || command === 'github-serve') {
+    if (!values.config || !values.role || !values.session || values.db !== undefined) throw new Error('GitHub process requires configured immutable startup role/session; no database');
+    const tools = createGithubTools(loadConfig(values.config), { role: values.role, sessionId: values.session });
+    if (command === 'github-serve') {
+      if (positionals.length !== 1 || values['input-file'] !== undefined) throw new Error('github-serve accepts no tool input');
+      startMcp(tools, () => undefined);
+    } else {
+      if (positionals.length !== 2 || !values['input-file']) throw new Error('github-call requires tool and input-file');
+      const source = fs.readFileSync(values['input-file'], 'utf8');
+      if (Buffer.byteLength(source) > 65536) throw new Error('GitHub tool input exceeds 65536 bytes');
+      const result = callTool(tools, name!, JSON.parse(source));
+      write(`${JSON.stringify(result, null, 2)}\n`);
+      if (result && typeof result === 'object' && 'ready' in result && result.ready === false) throw new Error('Result recorded/published; delivery remains blocked');
+    }
+    return;
+  }
+  if (['pr-status', 'pr-status-update', 'task-status', 'pr-check', 'task-deliver'].includes(command)) {
     runGithubCommand(command, values, positionals, write);
     return;
   }
