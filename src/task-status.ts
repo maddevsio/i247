@@ -1,3 +1,4 @@
+import { currentDecision } from './github-body.js';
 import { createHash } from 'node:crypto';
 import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
 import type { ReadinessConfig } from './pr-observation.js';
@@ -8,13 +9,13 @@ export function taskStatus(facts: TaskObservation) {
   if (assignments.length > 1) throw new Error('Multiple assignments require explicit reconciliation; ownership unknown');
   const assigned = assignments[0];
   const assignment = assigned?.record;
-  const baseline = { version: 1, kind: 'task-status', issue: facts.issue.number, url: facts.issue.html_url,
-    labels: facts.issue.labels.map(l => l.name), phase: '❔ unknown — execution unverified', owner: 'Unassigned', cycle: null as number | null,
+  const baseline = { version: 1, kind: 'task-status', issue: facts.issue.number, title: facts.issue.title, url: facts.issue.html_url,
+    source: facts.source, labels: facts.issue.labels.map(l => l.name), phase: '❔ unknown — execution unverified', owner: 'Unassigned', cycle: null as number | null,
     thread: '❔ unknown — no binding receipt', reason: 'No canonical assignment; labels and header prose do not prove execution.',
     next: 'Coordinator verifies admission and existing parent scope before assigning; do not duplicate an existing assignment.',
     trigger: 'Canonical assignment with reconciled requirements and actual worker receipt',
     sourceTimestamp: null as string | null, sourceRefs: [facts.issue.html_url],
-    requirements: 'Unknown — no assigned snapshot', progress: null as null | { revision: string; timestamp: string; refs: string[] },
+    requirementsCurrent: false, requirements: 'Unknown — no assigned snapshot', progress: null as null | { revision: string; timestamp: string; refs: string[] },
     slices: [] as Extract<TaskObservation['records'][number]['record'], { kind: 'worker-progress' }>['slices'] };
   if (!assigned || assignment?.kind !== 'assignment') return baseline;
   if (assignment.issue !== facts.issue.html_url) throw new Error('Assignment names a different canonical issue');
@@ -38,8 +39,8 @@ export function taskStatus(facts: TaskObservation) {
   if (reported?.record.kind !== 'worker-progress') return { ...common, phase: '⏳ pending — assigned; execution unverified',
     reason: 'Assignment exists; no current owner/cycle progress record proves execution started.',
     next: `${assignment.owner} publishes own actual progress/stop/next trigger; coordinator does not invent running state.`,
-    trigger: 'Worker-authored progress record for this assignment/cycle', requirements: 'Matched — current MAIN snapshot' };
-  return { ...common, phase: '⏳ pending — reported work; independent verification required', requirements: 'Matched — current MAIN snapshot',
+    trigger: 'Worker-authored progress record for this assignment/cycle', requirementsCurrent: true, requirements: 'Matched — current MAIN snapshot' };
+  return { ...common, phase: '⏳ pending — reported work; independent verification required', requirementsCurrent: true, requirements: 'Matched — current MAIN snapshot',
     reason: reported.record.reason, next: reported.record.next, trigger: reported.record.trigger,
     sourceTimestamp: reported.timestamp, sourceRefs: [...common.sourceRefs, reported.url],
     progress: { revision: reported.record.revision, timestamp: reported.timestamp, refs: reported.record.evidence }, slices: reported.record.slices };
@@ -47,27 +48,47 @@ export function taskStatus(facts: TaskObservation) {
 
 /** Bounded configured child reads show assignment uncertainty and concrete parent-scoped blockers. */
 export function projectTaskStatus(config: ReadinessConfig, number: number) {
-  const parent = taskStatus(observeTask(config, number));
+  const observation = observeTask(config, number);
+  const parent = taskStatus(observation);
   const children = config.pilot?.rootIssue === number ? config.pilot.children.map(child => {
     const state = taskStatus(observeTask(config, child));
     const scoped = parent.slices.find(slice => slice.issue === child);
     return { ...state, parentOwner: parent.owner, parentScopedProgress: scoped ?? null,
-      ...(scoped ? { reason: `${state.reason} Parent owner reports ${scoped.phase}: ${scoped.reason}`,
-        next: `${parent.owner} (existing parent scope): ${scoped.next}`, trigger: scoped.trigger,
-        sourceTimestamp: parent.sourceTimestamp, sourceRefs: [...state.sourceRefs, ...parent.sourceRefs] } : {}) };
+      parentReportTimestamp: scoped ? parent.sourceTimestamp : null };
   }) : [];
-  return { ...parent, children };
+  const metadata = observation.metadata;
+  const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
+    const purpose = row.source === 'review' ? 'review' as const : 'acceptance' as const;
+    return { scope: row.id, purpose, decision: currentDecision(parent.requirementsCurrent ? metadata : null, purpose, row.id, parent.progress?.revision ?? '', config.decisionRoles?.[purpose]) };
+  });
+  const publication = metadata?.requests.filter(r => r.publication?.status === 'pending').map(r => ({ requestId: r.id, ...r.publication })) ?? [];
+  const failed = publication.filter(r => r.error !== null);
+  const screen = parent.requirementsCurrent && failed.length ? { ...parent, phase: '⏳ pending — result recorded; publication incomplete',
+    reason: 'Canonical result retained; publication failed or uncertain.', next: `${parent.owner} retries the same command/request: ${failed.map(r => r.requestId).join(', ')}`,
+    trigger: 'Observe current SHA/cycle/requirements, then retry the existing operation; do not create another verdict' } : parent;
+  return { ...screen, bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, decisionAssignments: metadata?.decisionAssignments ?? [], children, decisions, publication };
 }
 
+/** Compact view; the full source-rich projection stays in JSON and collapsed details. */
 export function taskStatusMarkdown(status: ReturnType<typeof projectTaskStatus>): string {
-  // Values are serialized as readable quoted text so source prose cannot inject table structure.
-  const text = (value: unknown) => JSON.stringify(value).replaceAll('|', '&#124;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
+  const short = (value: string) => escape(value.length > 140 ? value.slice(0, 137) + '...' : value);
+  const refs = [...new Set([...status.sourceRefs, ...(status.progress?.refs ?? [])])];
   const lines = [`# Issue #${status.issue} — ${status.phase}`, '',
-    `Owner: ${text(status.owner)}; cycle: ${text(status.cycle)}; T3: ${text(status.thread)}`, '',
-    `Wait reason: ${text(status.reason)}`, `Next permitted action: ${text(status.next)}`, `Trigger: ${text(status.trigger)}`,
-    `Source timestamp: ${status.sourceTimestamp ?? 'unknown — no canonical progress'}`, `Sources: ${status.sourceRefs.join(' ')}`, '',
-    '| Child | Assignment / owner | Concrete wait reason | Next permitted action / trigger | Source timestamp / references |',
-    '| --- | --- | --- | --- | --- |'];
-  for (const child of status.children) lines.push(`| #${child.issue} | ${text(child.phase)}; ${text(child.owner)}; parent scope ${text(child.parentOwner)} | ${text(child.reason)} | ${text(child.next)}; trigger ${text(child.trigger)} | ${child.sourceTimestamp ?? 'unknown'}; ${child.sourceRefs.join(' ')} |`);
+    `**Next:** ${short(status.next)}`, `**Owner:** ${escape(status.owner)}; cycle: ${status.cycle ?? 'unknown'}.`,
+    `**Wait:** ${short(status.reason)}`, `**Trigger:** ${short(status.trigger)}`,
+    `**Decisions:** ${status.decisions.map(d => `${d.scope}/${d.purpose}: ${d.decision ? d.decision.verdict === 'passed' ? '✅ passed' : d.decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked' : '❔ unknown'}`).join('; ') || '❔ unknown'}`,
+    `GitHub source: ${status.sourceTimestamp ?? 'unknown — no canonical progress'}. Owner reports are historical declarations, not current native T3/alarm facts.`, '',
+    '| Child / title | State | Owner | Wait | Next |', '| --- | --- | --- | --- | --- |'];
+  for (const child of status.children) {
+    const report = child.parentScopedProgress;
+    const unassigned = child.owner === 'Unassigned';
+    const wait = unassigned && report ? `Parent report: ${short(report.reason)}` : short(child.reason);
+    const next = unassigned && report ? `Parent scope: ${short(report.next)}` : short(child.next);
+    lines.push(`| [#${child.issue}](${child.url}) ${short(child.title)} | ${escape(child.phase)} | ${escape(child.owner)} | ${wait} | ${next} |`);
+  }
+  lines.push('', `Sources: ${refs.map((ref, i) => `[${i + 1}](${ref})`).join(' ')}`, '',
+    '<details><summary>Full details and timestamped historical owner reports</summary>', '',
+    '```json', JSON.stringify(status, null, 2), '```', '</details>');
   return lines.join('\n');
 }

@@ -1,0 +1,77 @@
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { managedSection } from './markdown-source.js';
+
+export const metadataStart = '<!-- project-24-7:metadata:start -->';
+export const metadataEnd = '<!-- project-24-7:metadata:end -->';
+const text = z.string().trim().min(1).max(4096);
+const sha = z.string().regex(/^[a-f0-9]{40}$/);
+const reference = z.url();
+export const requirementsSchema = z.object({ algorithm: z.literal('sha256'), hash: z.string().regex(/^[a-f0-9]{64}$/), snapshot: z.string() })
+  .refine(value => createHash('sha256').update(value.snapshot).digest('hex') === value.hash, 'Invalid requirements snapshot hash');
+export const sliceSchema = z.object({ issue: z.number().int().positive(), phase: z.enum(['not-started', 'implementing', 'blocked', 'reported-complete']),
+  reason: text, next: text, trigger: text });
+const resultSchema = z.strictObject({ id: text, verdict: z.enum(['passed', 'failed', 'pending', 'blocked', 'unknown']), summary: text,
+  evidence: z.array(reference).max(20) }).refine(result => result.verdict !== 'passed' || result.evidence.length > 0, 'Passed result requires evidence');
+export const progressSchema = z.strictObject({ sha, reason: text, next: text, trigger: text, evidence: z.array(reference).max(20),
+  requirementsHash: z.string().regex(/^[a-f0-9]{64}$/).optional(), role: text.optional(), sessionId: text.optional(), assignmentId: text.optional(), operationId: text.optional(), workCycle: z.number().int().positive().optional(), outcomes: z.array(resultSchema).max(30).optional(),
+  slices: z.array(sliceSchema).max(5).refine(values => new Set(values.map(v => v.issue)).size === values.length, 'Duplicate progress slice'), at: z.iso.datetime() });
+const assignmentSchema = z.strictObject({ id: text, owner: text, role: text, sessionId: text, workCycle: z.number().int().positive(),
+  scope: z.array(text).min(1).max(30), reference, at: z.iso.datetime(), active: z.boolean() });
+const decisionSchema = z.strictObject({ id: text, pr: z.number().int().positive(), assignmentId: text, purpose: z.enum(['review', 'acceptance']), role: text, sessionId: text,
+  sha, requirementsHash: z.string().regex(/^[a-f0-9]{64}$/), workCycle: z.number().int().positive(), scope: z.array(text).min(1).max(30), verdict: z.enum(['passed', 'failed', 'blocked']),
+  evidence: z.array(reference).min(1).max(20), reason: text, at: z.iso.datetime(), revokedAt: z.iso.datetime().nullable() });
+export const bodyStateSchema = z.strictObject({ schemaVersion: z.literal(1), version: z.number().int().positive(), issue: reference, updatedAt: z.iso.datetime(),
+  requirements: requirementsSchema, assignment: assignmentSchema.nullable(), decisionAssignments: z.array(assignmentSchema).max(10),
+  binding: z.strictObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(), progress: progressSchema.nullable(),
+  decisions: z.array(decisionSchema).max(30), requirementsHistory: z.array(z.object({ requirements: requirementsSchema, reference, at: z.iso.datetime() })).max(8),
+  legacy: z.strictObject({ disposition: z.literal('historical-provenance-only'), references: z.array(reference).max(30) }),
+  requests: z.array(z.strictObject({ id: text, digest: z.string().regex(/^[a-f0-9]{64}$/), tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(16384).optional(), publication: z.strictObject({ pr: z.number().int().positive(), sha, workCycle: z.number().int().positive(), status: z.enum(['pending', 'published']), error: text.nullable() }).nullable() })).max(30),
+});
+export type BodyState = z.infer<typeof bodyStateSchema>;
+
+/** One bounded BODY protocol. Human tables and review-comment JSON are never parsed as evidence. */
+export function readBodyState(body: string, issue: string): BodyState | null {
+  const located = managedSection(body, metadataStart, metadataEnd);
+  if (!located) return null;
+  const section = located.content;
+  if (Buffer.byteLength(section, 'utf8') > 65536) throw new Error('Production metadata exceeds 65536 bytes');
+  const match = /```json\n([\s\S]*?)\n```/.exec(section);
+  if (!match) throw new Error('Missing production metadata JSON');
+  const state = bodyStateSchema.parse(JSON.parse(match[1]));
+  if (state.issue !== issue) throw new Error('Production metadata names a different issue');
+  return state;
+}
+
+export function replaceBodyState(body: string, state: BodyState): string {
+  const value = bodyStateSchema.parse(state);
+  const section = [metadataStart, '<details><summary>Production metadata v1 (managed)</summary>', '', '```json', JSON.stringify(value, null, 2), '```', '</details>', metadataEnd].join('\n');
+  if (Buffer.byteLength(section, 'utf8') > 65536) throw new Error('Production metadata exceeds 65536 bytes');
+  readBodyState(body, state.issue);
+  const current = managedSection(body, metadataStart, metadataEnd);
+  return current ? body.slice(0, current.start) + section + body.slice(current.end)
+    : `${section}\n\n${body}`;
+}
+
+/** Exact SHA/cycle/scope and active independent assignment are mandatory for a current decision. */
+export function currentDecision(state: BodyState | null, purpose: 'review' | 'acceptance', scope: string, revision: string, roles: readonly string[] | undefined) {
+  if (!state?.assignment?.active || !roles) return null;
+  return state.decisions.findLast(decision => {
+    const assigned = state.decisionAssignments.find(assignment => assignment.id === decision.assignmentId);
+    return state.requests.some(r => r.id === decision.id && r.publication?.status === 'published' && r.publication.error === null && r.publication.sha === decision.sha && r.publication.workCycle === decision.workCycle) && decision.requirementsHash === state.requirements.hash && decision.purpose === purpose && decision.sha === revision && decision.workCycle === state.assignment!.workCycle
+      && decision.scope.includes(scope) && decision.revokedAt === null && roles.includes(decision.role)
+      && assigned?.active === true && assigned.role === decision.role && assigned.sessionId === decision.sessionId
+      && assigned.workCycle === decision.workCycle && assigned.scope.includes(scope)
+      && decision.sessionId !== state.assignment!.sessionId;
+  }) ?? null;
+}
+
+/** Worker results are scoped declarations, distinct from independent reviewer/acceptor decisions. */
+export function currentResult(state: BodyState | null, scope: string, revision: string) {
+  const assignment = state?.assignment;
+  const result = state?.progress;
+  if (!assignment?.active || !result || result.requirementsHash !== state!.requirements.hash || result.sha !== revision || result.workCycle !== assignment.workCycle || result.assignmentId !== assignment.id
+    || result.role !== assignment.role || result.sessionId !== assignment.sessionId || !assignment.scope.includes(scope)
+    || !state!.requests.some(r => r.id === result.operationId && r.publication?.status === 'published' && r.publication.error === null && r.publication.sha === revision && r.publication.workCycle === assignment.workCycle)) return null;
+  return result.outcomes?.find(outcome => outcome.id === scope) ?? null;
+}

@@ -55,12 +55,32 @@ FORMAT ?= markdown
 .PHONY: pr-status pr-status-update
 pr-status pr-status-update:
 	@test -n "$(PR)" || { echo 'requires PR=number' >&2; exit 1; }
-	@$(MAKE) --no-print-directory build >&2
-	@node dist/main.js --config "$(CONFIG)" --project "$(if $(PROJECT),$(PROJECT),sample)" --pr "$(PR)" --format "$(FORMAT)" $@
+	@$(MAKE) --silent --no-print-directory dist/main.js >&2
+	@node dist/main.js --config "$(CONFIG)" --project "$(if $(PROJECT),$(PROJECT),sample)" --pr "$(PR)" --format "$(FORMAT)" $(if $(CONTRACT),--contract "$(CONTRACT)") $(if $(PROSE_FILE),--prose-file "$(PROSE_FILE)" --expected-body-hash "$(EXPECT_BODY_HASH)") $@
 
 ISSUE ?=
 .PHONY: task-status
 task-status:
 	@test -n "$(ISSUE)" || { echo 'requires ISSUE=number' >&2; exit 1; }
-	@$(MAKE) --no-print-directory build >&2
+	@$(MAKE) --silent --no-print-directory dist/main.js >&2
 	@node dist/main.js --config "$(CONFIG)" --project "$(if $(PROJECT),$(PROJECT),sample)" --issue "$(ISSUE)" --format "$(FORMAT)" task-status
+
+# Reuse generated runtime only while every authored TypeScript input is current.
+dist/main.js: $(shell find src -type f -name '*.ts') tsconfig.build.json tsconfig.json package-lock.json
+	@npm run build >&2
+
+INPUT ?=
+.PHONY: task-update task-decision github-mcp
+task-update task-decision github-mcp:
+	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n "$(ROLE)" && test -n "$(SESSION)" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@$(MAKE) --silent --no-print-directory dist/main.js >&2
+	@node dist/main.js --config "$(CONFIG)" --role "$(ROLE)" --session "$(SESSION)" $(if $(filter github-mcp,$@),github-serve,--input-file "$(INPUT)" github-call $(if $(filter task-decision,$@),github.decision,github.update))
+
+CONTRACT ?=
+PROSE_FILE ?=
+EXPECT_BODY_HASH ?=
+.PHONY: pr-check task-deliver
+pr-check task-deliver:
+	@test -n "$(PR)" || { echo 'requires PR=number' >&2; exit 1; }
+	@$(MAKE) --silent --no-print-directory dist/main.js >&2
+	@node dist/main.js --config "$(CONFIG)" --project "$(if $(PROJECT),$(PROJECT),sample)" --pr "$(PR)" --format json $(if $(CONTRACT),--contract "$(CONTRACT)") $(if $(SHA),--sha "$(SHA)") $@
