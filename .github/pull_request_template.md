@@ -8,5 +8,5 @@ Name exact candidate checks and material gaps. Missing CI/review/acceptance is n
 <!-- project-24-7:readiness:start -->
 ## Readiness
 
-? Unknown — run the implemented publisher against current GitHub facts.
+❔ unknown — run the implemented publisher against current GitHub facts.
 <!-- project-24-7:readiness:end -->

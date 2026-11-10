@@ -51,12 +51,13 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
   it('keeps all configured outcomes, unknown cycle/decisions, exact head and self-explanatory native statuses', () => {
     const result = status();
     expect(result.rows.map(r => r.id)).toEqual(sample().outcomes.map(r => r.id));
-    expect(result).toMatchObject({ head, cycle: 'unknown', readiness: expect.stringContaining('Unknown') });
-    expect(result.rows[1]).toMatchObject({ status: '✓ Passed — native CI at this SHA', sha: head });
+    expect(result).toMatchObject({ head, cycle: 'unknown', readiness: expect.stringContaining('unknown') });
+    expect(result.rows[1]).toMatchObject({ status: '✅ passed — native CI at this SHA', sha: head });
     expect(result.rows[2].status).toContain('independent review missing');
     expect(result.rows[3].refs).toEqual([]);
     const markdown = readinessMarkdown(result);
     expect(markdown).toContain('cycle unknown');
+    expect(markdown).toContain('❔ unknown — independent decision required');
     expect(markdown).not.toMatch(/legend|<details|Статусы/i);
     expect(writes).toEqual([]);
     const hostile = sample();
@@ -66,33 +67,33 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
 
   it('fails closed on missing, foreign-SHA, running, failed or cancelled CI, selects newest named result', () => {
     const cases = [
-      { checks: [], expected: 'Unknown' },
-      { checks: [check(1, 'unrelated')], expected: 'Unknown' },
-      { checks: [check(1, 'check', 'completed', 'success', other)], expected: 'Unknown' },
-      { checks: [check(1, 'check', 'in_progress', null)], expected: 'Pending' },
-      { checks: [check(1, 'check', 'completed', 'failure')], expected: 'Failed' },
-      { checks: [check(1, 'check', 'completed', 'cancelled')], expected: 'Failed' },
-      { checks: [check(1, 'check', 'completed', 'failure'), check(2)], expected: 'Passed' },
+      { checks: [], expected: '❔ unknown' },
+      { checks: [check(1, 'unrelated')], expected: '❔ unknown' },
+      { checks: [check(1, 'check', 'completed', 'success', other)], expected: '❔ unknown' },
+      { checks: [check(1, 'check', 'in_progress', null)], expected: '⏳ pending' },
+      { checks: [check(1, 'check', 'completed', 'failure')], expected: '❌ failed' },
+      { checks: [check(1, 'check', 'completed', 'cancelled')], expected: '❌ failed' },
+      { checks: [check(1, 'check', 'completed', 'failure'), check(2)], expected: '✅ passed' },
     ];
     for (const item of cases) {
       checks = item.checks;
       expect(status().rows[1].status).toContain(item.expected);
     }
     checks = [{ ...check(), app: { slug: 'untrusted-provider' } }];
-    expect(status().rows[1].status).toContain('Unknown');
+    expect(status().rows[1].status).toContain('unknown');
     const configured = sample(); configured.requiredChecks.push('security');
-    expect(status(configured).rows[1].status).toContain('Unknown');
+    expect(status(configured).rows[1].status).toContain('unknown');
   });
 
   it('ignores author, foreign revision and comments, respects latest independent review without inventing cycle acceptance', () => {
     reviews = [review(1, 'APPROVED', 'writer'), review(2, 'APPROVED', 'old', other), review(3, 'COMMENTED')];
     expect(status().rows[2].status).toContain('missing');
     reviews.push(review(4, 'CHANGES_REQUESTED'));
-    expect(status().rows[2]).toMatchObject({ status: '✗ Blocked — reviewer requests changes', owner: 'reviewer' });
+    expect(status().rows[2]).toMatchObject({ status: '⛔ blocked — reviewer requests changes', owner: 'reviewer' });
     reviews.push(review(6, 'APPROVED'), review(5, 'CHANGES_REQUESTED'));
     expect(status().rows[2].status).toContain('cycle freshness unverified');
     reviews.push(review(7, 'DISMISSED'));
-    expect(status().rows[2].status).toContain('Pending');
+    expect(status().rows[2].status).toContain('pending');
   });
 
   it('preserves prose through update/readback and makes identical retries read-only, including empty bodies', () => {

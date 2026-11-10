@@ -25,3 +25,7 @@ Bound each reconciliation, dispatch eligible independent work, yield without wai
 ## Acceptance boundary
 
 Exact final candidate needs make check with 100% statements/branches/functions/lines, JSCPD zero clones/dead code, independent review/acceptor and real CI. Current phase is not overall pilot readiness. Live pilot includes requirements edits, restart, same-SHA rework, fresh independent acceptance and prose preservation. After success, document removable SQLite-specific task/claim/evidence paths; deletion remains a later decision.
+
+## Presentation reconciliation v2
+
+Current MAIN icon correction reconciled in issuecomment-6778078815 (SHA-256 4de1a76298ef44057061a732d9b75350a4d1d852f38be074c10827a6c5de041f). Markdown statuses retain ✅ passed / ❌ failed / ⏳ pending / ⛔ blocked / ❔ unknown plus short explicit text. ASCII substitutes are not permitted. No expanded legend; readiness facts are unchanged by presentation. Frozen source changes require a new exact SHA, full gate and independent re-review.

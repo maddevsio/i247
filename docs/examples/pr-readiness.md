@@ -19,10 +19,10 @@ independent reviewer after worker checks; coordinator routes the handoff.
 
 | Criterion | Status | Evidence owner / revision / cycle / references | Next action |
 | --- | --- | --- | --- |
-| P8-OUTPUT — Readable rows and prose preservation | ? Unknown — independent decision required | Independent acceptor; SHA missing; cycle unknown; missing | Inspect actual issue and PR |
-| P8-CHECK — Candidate quality and native CI | … Pending — CI running | GitHub Actions; SHA from live command; cycle unknown; run link pending | Wait for actual CI completion event |
-| P8-REVIEW — Independent review | ? Unknown — independent review missing | Independent reviewer; SHA from live command; cycle unknown; missing | Coordinator dispatches reviewer |
-| P8-LIVE — Live pilot and product acceptance | ? Unknown — independent decision required | Independent observer/acceptor; cycle unknown; missing | Complete #12–15, record actual pass/fail |
+| P8-OUTPUT — Readable rows and prose preservation | ❔ unknown — independent decision required | Independent acceptor; SHA missing; cycle unknown; missing | Inspect actual issue and PR |
+| P8-CHECK — Candidate quality and native CI | ⏳ pending — CI running | GitHub Actions; SHA from live command; cycle unknown; run link pending | Wait for actual CI completion event |
+| P8-REVIEW — Independent review | ❔ unknown — independent review missing | Independent reviewer; SHA from live command; cycle unknown; missing | Coordinator dispatches reviewer |
+| P8-LIVE — Live pilot and product acceptance | ❔ unknown — independent decision required | Independent observer/acceptor; cycle unknown; missing | Complete #12–15, record actual pass/fail |
 <!-- project-24-7:readiness:end -->
 
 Human explanation after the managed section is preserved. No expanded legend.
