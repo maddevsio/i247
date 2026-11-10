@@ -1,11 +1,27 @@
+import { readBodyState, type BodyState } from './github-body.js';
+import { requirementsText } from './markdown-source.js';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 
 export type ReadinessConfig = NonNullable<FactoryConfig['projects'][string]['githubReadiness']>;
+/** Explicit configured scope selection, never a routing/model heuristic. */
+export function selectReadiness(config: ReadinessConfig, name?: string): ReadinessConfig {
+  if (name === undefined || name === '') return config;
+  if (!config.contracts || !Object.hasOwn(config.contracts, name)) throw new Error('Unknown configured readiness contract');
+  const contract = config.contracts[name];
+  return { ...config, outcomes: contract.outcomes, scopeLabel: contract.scopeLabel, pilot: { rootIssue: contract.issue, children: [] } };
+}
+export function readinessForIssue(config: ReadinessConfig, issue: number): ReadinessConfig {
+  const matches = Object.entries(config.contracts ?? {}).filter(([, contract]) => contract.issue === issue);
+  if (matches.length > 1) throw new Error('Ambiguous configured issue contract');
+  return matches.length ? selectReadiness(config, matches[0][0]) : config;
+}
+
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const url = z.url().startsWith('https://github.com/');
-const pullSchema = z.object({ number: z.number().int().positive(), body: z.string().nullable(),
+const pullSchema = z.object({ draft: z.boolean(), state: z.enum(['open', 'closed']), merged: z.boolean(), merge_commit_sha: sha.nullable(), number: z.number().int().positive(), body: z.string().nullable(),
   html_url: url, head: z.object({ sha }), user: z.object({ login: z.string().min(1) }) });
 const checkSchema = z.object({ id: z.number(), name: z.string(), head_sha: sha,
   status: z.string(), conclusion: z.string().nullable(), html_url: url, app: z.object({ slug: z.string() }) });
@@ -20,7 +36,7 @@ export function github(endpoint: string, body?: { body: string }): unknown {
     maxBuffer: 1048576, input: body ? JSON.stringify(body) : undefined, stdio: ['pipe', 'pipe', 'pipe'] }));
 }
 
-function pages<T>(endpoint: string, schema: z.ZodType<T>): T[] {
+export function githubPages<T>(endpoint: string, schema: z.ZodType<T>): T[] {
   const result: T[] = [];
   for (let page = 1; page <= 10; page++) {
     const entries = z.array(schema).parse(github(`${endpoint}?per_page=100&page=${page}`));
@@ -39,8 +55,14 @@ export function observePr(config: ReadinessConfig, number: number) {
   const checks = z.object({ total_count: z.number().int().nonnegative(), check_runs: z.array(checkSchema) })
     .parse(github(`${base}/commits/${pull.head.sha}/check-runs?per_page=100&filter=latest`));
   if (checks.total_count !== checks.check_runs.length) throw new Error('Incomplete CI observation; unknown, no publication');
-  const reviews = pages(`${base}/pulls/${number}/reviews`, reviewSchema);
-  return { pull, checks: checks.check_runs, reviews };
+  const reviews = githubPages(`${base}/pulls/${number}/reviews`, reviewSchema);
+  let metadata: BodyState | null = null;
+  if (config.pilot) {
+    const issue = z.object({ body: z.string().nullable(), html_url: url }).parse(github(`${base}/issues/${config.pilot.rootIssue}`));
+    metadata = readBodyState(issue.body ?? '', issue.html_url);
+    if (metadata && createHash('sha256').update(requirementsText(issue.body ?? '')).digest('hex') !== metadata.requirements.hash) metadata = null;
+  }
+  return { pull, checks: checks.check_runs, reviews, metadata };
 }
 
 export type PrObservation = ReturnType<typeof observePr>;

@@ -1,0 +1,35 @@
+/** Locate structural lines while keeping original byte-for-byte text and offsets. */
+export function markdownLines(body: string) {
+  let fence: { character: string; width: number } | null = null;
+  let offset = 0;
+  return body.split('\n').map(line => {
+    const delimiter = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    const code = fence !== null || delimiter !== null;
+    if (fence) {
+      if (delimiter && delimiter[1][0] === fence.character && delimiter[1].length >= fence.width && delimiter[2].trim() === '') fence = null;
+    } else if (delimiter) fence = { character: delimiter[1][0], width: delimiter[1].length };
+    const result = { line, offset, code };
+    offset += line.length + 1;
+    return result;
+  });
+}
+
+export function managedSection(body: string, start: string, end: string) {
+  const markers = markdownLines(body).filter(item => !item.code && [start, end].includes(item.line.trim()));
+  if (markers.length === 0) return null;
+  if (markers.length !== 2 || markers[0].line.trim() !== start || markers[1].line.trim() !== end) throw new Error('Malformed or duplicate managed metadata markers');
+  return { start: markers[0].offset, end: markers[1].offset + markers[1].line.length,
+    content: body.slice(markers[0].offset + markers[0].line.length, markers[1].offset) };
+}
+
+/** Canonical requirements begin at one real heading, outside managed views and code fences. */
+export function requirementsText(body: string): string {
+  for (const [start, end] of [['<!-- project-24-7:metadata:start -->', '<!-- project-24-7:metadata:end -->'], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]) {
+    const section = managedSection(body, start, end);
+    if (section) body = body.slice(0, section.start) + body.slice(section.end);
+  }
+  const headings = markdownLines(body).filter(item => !item.code && /^## Outcome and problem[ \t]*\r?$/.test(item.line));
+  if (headings.length === 0) throw new Error('Issue lacks canonical Outcome and problem requirements; unknown');
+  if (headings.length !== 1) throw new Error('Ambiguous canonical requirements heading');
+  return body.slice(headings[0].offset);
+}

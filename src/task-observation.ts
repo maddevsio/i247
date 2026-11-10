@@ -1,0 +1,67 @@
+import { z } from 'zod';
+import { requirementsText } from './markdown-source.js';
+import { readBodyState, requirementsSchema, type BodyState } from './github-body.js';
+import { github, githubPages, type ReadinessConfig } from './pr-observation.js';
+
+const reference = z.string().url();
+const base = { schemaVersion: z.literal(1), requestId: z.string().min(1), owner: z.string().min(1), workCycle: z.number().int().positive() };
+const related = { ...base, assignmentRequestId: z.string().min(1) };
+const next = { reason: z.string().min(1), next: z.string().min(1), trigger: z.string().min(1) };
+const slice = z.object({ issue: z.number().int().positive(), phase: z.enum(['not-started', 'implementing', 'blocked', 'reported-complete']), ...next });
+const recordSchema = z.discriminatedUnion('kind', [
+  z.object({ ...base, kind: z.literal('assignment'), issue: reference, role: z.string().min(1), requirements: requirementsSchema }),
+  z.object({ ...related, kind: z.literal('requirements-reconcile'), requirements: requirementsSchema }),
+  z.object({ ...related, kind: z.literal('binding-receipt'), threadId: z.string().min(1), link: z.string().startsWith('t3-thread://') }),
+  z.object({ ...related, kind: z.literal('worker-progress'), revision: z.string().regex(/^[a-f0-9]{40}$/), ...next,
+    evidence: z.array(reference), slices: z.array(slice).max(5).refine(values => new Set(values.map(v => v.issue)).size === values.length, 'Duplicate progress slice') }),
+]);
+const commentSchema = z.object({ id: z.number(), body: z.string(), html_url: reference,
+  created_at: z.iso.datetime(), user: z.object({ login: z.string() }) });
+const issueSchema = z.object({ number: z.number().int().positive(), title: z.string(), body: z.string().nullable(),
+  html_url: reference, updated_at: z.iso.datetime(), state: z.enum(['open', 'closed']), labels: z.array(z.object({ name: z.string() })) });
+
+export { requirementsText as issueRequirements };
+
+type SourceRecord = { record: z.infer<typeof recordSchema>; url: string; timestamp: string; id: number };
+
+function bodyRecords(state: BodyState): SourceRecord[] {
+  const assignment = state.assignment;
+  if (!assignment?.active) return [];
+  const relation = { schemaVersion: 1 as const, owner: assignment.owner, workCycle: assignment.workCycle, assignmentRequestId: assignment.id };
+  const records: SourceRecord[] = [{ record: { schemaVersion: 1, kind: 'assignment', requestId: assignment.id,
+    issue: state.issue, owner: assignment.owner, workCycle: assignment.workCycle, role: assignment.role, requirements: state.requirements },
+    url: assignment.reference, timestamp: assignment.at, id: 0 },
+  { record: { ...relation, kind: 'requirements-reconcile', requestId: `body-${state.version}-requirements`, requirements: state.requirements },
+    url: state.issue, timestamp: state.updatedAt, id: 1 }];
+  if (state.binding) records.push({ record: { ...relation, kind: 'binding-receipt', requestId: `body-${state.version}-binding`, ...state.binding },
+    url: state.binding.reference, timestamp: assignment.at, id: 2 });
+  if (state.progress) records.push({ record: { ...relation, kind: 'worker-progress', requestId: `body-${state.version}-progress`,
+    revision: state.progress.sha, reason: state.progress.reason, next: state.progress.next, trigger: state.progress.trigger,
+    evidence: state.progress.evidence, slices: state.progress.slices }, url: state.issue, timestamp: state.progress.at, id: 3 });
+  return records;
+}
+
+/** Read bounded, authored source records. Generated headers/labels are never assignment evidence. */
+export function observeTask(config: ReadinessConfig, number: number) {
+  const endpoint = `repos/${config.repository}/issues/${number}`;
+  const issue = issueSchema.parse(github(endpoint));
+  if (issue.number !== number) throw new Error('GitHub returned a different issue');
+  const metadata = readBodyState(issue.body ?? '', issue.html_url);
+  if (metadata) return { issue, records: bodyRecords(metadata), metadata, source: 'managed-body' as const };
+  const comments = githubPages(`${endpoint}/comments`, commentSchema);
+  const records: SourceRecord[] = [];
+  for (const comment of comments) {
+    if (comment.user.login !== config.bodyWriter) continue;
+    const marker = /<!-- project-24-7:(assignment|requirements-reconcile|binding-receipt|worker-progress):v1 -->/g;
+    const matches = [...comment.body.matchAll(marker)];
+    if (matches.length === 0) continue;
+    const json = comment.body.match(/```json\n([\s\S]*?)\n```/);
+    if (matches.length !== 1 || !json) throw new Error(`Malformed canonical record ${comment.html_url}; unknown`);
+    const record = recordSchema.parse(JSON.parse(json[1]));
+    if (record.kind !== matches[0][1]) throw new Error(`Canonical marker/kind mismatch ${comment.html_url}`);
+    records.push({ record, url: comment.html_url, timestamp: comment.created_at, id: comment.id });
+  }
+  records.sort((a, b) => a.id - b.id);
+  return { issue, records, metadata: null, source: 'legacy-comments-read-only' as const };
+}
+export type TaskObservation = ReturnType<typeof observeTask>;
