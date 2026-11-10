@@ -2,6 +2,8 @@ version: 1
 projects:
   sample:
     root: ..
+    supervisor:
+      threadId: mcp:launch:2bd92e23eadc725af5f2ac10541284ba15aef4379b81b70e2d9c661a446f4e5a
     deliveryAuthority:
       kind: delegated-product-owner
       threadId: d69972c8-156d-496e-a796-b03d90d7ad44

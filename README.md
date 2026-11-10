@@ -83,7 +83,10 @@ scheduler, and running context-get does not create a schedule.
 
 Startup is read-only with respect to production state: it does not open SQLite,
 claim work, grant tools or change the immutable identity of a running MCP server.
-The Make target compiles generated runtime files and keeps build logs on stderr;
+Optional TASK/ASSIGNMENT selectors with DB resolve bounded current task guidance;
+`make status` and `make next` provide compact production diagnostics. See the
+[task interface](docs/interfaces.md#task-startup-and-compact-diagnostics).
+The Make target refreshes stale or missing generated runtime files and keeps build logs on stderr;
 stdout is one JSON document, bounded to 16384 UTF-8 bytes. See the
 [startup contract](docs/interfaces.md#read-only-startup-context) for failures and
 how this differs from assignment-owned `context.get`.

@@ -218,3 +218,62 @@ provider cache/backoff. The adapter neither copies collectors nor bypasses that
 backoff, polls endpoints, refreshes tokens or selects paid fallback. No source
 means unknown, never invented quota. Fixed command failure reasons are timeout,
 output_limit, command_failed or malformed; stale observations report stale.
+
+## Task startup and compact diagnostics
+
+```sh
+make context-get ROLE=implementer PROJECT=sample TASK=<task-id> DB=<existing.sqlite>
+make context-get ROLE=implementer PROJECT=sample ASSIGNMENT=<assignment-id> DB=<existing.sqlite>
+make status ROLE=coordinator PROJECT=sample DB=<existing.sqlite>
+make next ROLE=coordinator PROJECT=sample TASK=<task-id> DB=<existing.sqlite>
+```
+
+All accept CONFIG. ROLE+PROJECT alone remains database-free startup guidance.
+TASK and ASSIGNMENT may be combined to assert their relationship. These commands
+open the existing database read-only, do not create directories or records, and
+never claim an assignment, authenticate a session or grant MCP capabilities.
+Assignment references must match task, project, role and current active stage;
+ended or superseded references fail. Task-only input can precede a claim.
+Config/database paths and objective are included in scoped startup; expectedResult
+currently repeats the canonical task title because intake has no separate DoD
+field. It does not manufacture acceptance criteria.
+
+`status` exposes compact task state; `next` projects owner/action/evidence fields
+without repeating task objectives and assignment details. Both include current
+owner, revision, next owner action,
+configured transition/version/requirements and latest current-revision evidence
+references. They do not load the audit/history. Project output is limited to 20
+tasks with `truncated`; use TASK to narrow. Configured terminal stages are omitted
+unless explicitly selected; stopped tasks remain visible. Each command returns
+one JSON document at most 16384 UTF-8 bytes; an oversized snapshot fails before
+output. Error/build diagnostics go to stderr.
+
+Transition `missing` is diagnostic, not a readiness verdict: candidates remain
+`unverified`, including where old same-SHA evidence survives a rework cycle.
+The state machine must verify the current work cycle and independent content
+acceptor verdict before any allowed transition. This interface grants no authority
+to bypass that check. New revision/failed latest checks cannot become passing
+through earlier evidence. Task 05 owns work-cycle enforcement; status does not
+implement a second transition engine.
+
+`reportTo` names the configured coordinator and optional project
+`supervisor.threadId` for routine questions/results. `deliveryAuthority` remains
+the separate scope/product-acceptance/external-rights route. Neither is an actor
+credential. SQLite remains current truth; do not copy task lists into alarm files.
+
+After `make setup`, runtime commands reuse compiled JS. Make tracks runtime
+sources, compiler config, package manifests and installation metadata, rebuilding
+on newer inputs or missing emitted JS. Full gates still build explicitly. Callers
+that invoke `node dist/main.js` directly must run `make build` themselves.
+
+Measured operator smoke is recorded in [task-context measurements](task-context-measurements.json).
+Task startup required two commands/two output reads before (bootstrap plus a
+manual task read), now one command/one output read. Initial repeated-build
+bootstrap took 2801 ms; the first warm scoped command took 276 ms, with 7985
+stdout bytes versus 4023 baseline bytes plus 973 task-read bytes. Startup is more
+self-contained, not smaller. The bounded status/next smoke produced 9309/4504
+bytes versus 63742 bytes for a read-only SQL reproduction of the legacy overview.
+A missing imported JS module and a touched source both rebuilt successfully;
+subsequent warm invocation did not compile. Single local samples are not latency
+guarantees; production can change between reads. SQLite experimental warnings
+remain on stderr and every successful stdout parsed as one JSON document.

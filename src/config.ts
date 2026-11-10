@@ -19,6 +19,7 @@ const configSchema = z.strictObject({
     root: text,
     context: dictionary(text),
     t3ProjectId: text.optional(),
+    supervisor: z.strictObject({ threadId: z.string().trim().min(1) }).optional(),
     deliveryAuthority: z.strictObject({
       kind: z.literal('delegated-product-owner'),
       threadId: z.string().trim().min(1),

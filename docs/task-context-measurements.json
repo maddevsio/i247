@@ -1,0 +1,128 @@
+{
+  "initialBaselineBootstrap": {
+    "commands": 1,
+    "additionalStateReads": 1,
+    "stdoutBytes": 4023,
+    "stderrBytes": 242,
+    "elapsedMs": 2801,
+    "exitCode": 0
+  },
+  "taskContext": {
+    "command": [
+      "make",
+      "context-get",
+      "ROLE=implementer",
+      "PROJECT=sample",
+      "TASK=25f91cdf-3b21-4176-b78b-6f65746bb73f",
+      "ASSIGNMENT=f6df1995-556e-4965-90e6-d6dabaed61f9",
+      "DB=/media/blitz/hdd/development/project-24-7/.state/iteration-context.sqlite"
+    ],
+    "exitCode": 0,
+    "stdoutBytes": 7985,
+    "stderrBytes": 170,
+    "elapsedMs": 276,
+    "jsonStdout": true,
+    "buildExecuted": false
+  },
+  "warmBaseline": {
+    "command": [
+      "make",
+      "context-get",
+      "ROLE=implementer",
+      "PROJECT=sample"
+    ],
+    "exitCode": 0,
+    "stdoutBytes": 5036,
+    "stderrBytes": 170,
+    "elapsedMs": 267,
+    "jsonStdout": true,
+    "buildExecuted": false
+  },
+  "status": {
+    "stdoutBytes": 9309,
+    "stderrBytes": 170,
+    "elapsedMs": 445,
+    "exitCode": 0,
+    "jsonStdout": true,
+    "buildExecuted": false
+  },
+  "next": {
+    "stdoutBytes": 4504,
+    "stderrBytes": 170,
+    "elapsedMs": 350,
+    "exitCode": 0,
+    "jsonStdout": true,
+    "buildExecuted": false
+  },
+  "missingModule": {
+    "command": [
+      "make",
+      "context-get",
+      "ROLE=implementer",
+      "PROJECT=sample"
+    ],
+    "exitCode": 0,
+    "stdoutBytes": 5036,
+    "stderrBytes": 228,
+    "elapsedMs": 3407,
+    "jsonStdout": true,
+    "buildExecuted": true
+  },
+  "staleSource": {
+    "command": [
+      "make",
+      "context-get",
+      "ROLE=implementer",
+      "PROJECT=sample"
+    ],
+    "exitCode": 0,
+    "stdoutBytes": 5036,
+    "stderrBytes": 228,
+    "elapsedMs": 4443,
+    "jsonStdout": true,
+    "buildExecuted": true
+  },
+  "warmAgain": {
+    "command": [
+      "make",
+      "context-get",
+      "ROLE=implementer",
+      "PROJECT=sample"
+    ],
+    "exitCode": 0,
+    "stdoutBytes": 5036,
+    "stderrBytes": 170,
+    "elapsedMs": 359,
+    "jsonStdout": true,
+    "buildExecuted": false
+  },
+  "legacyOverviewReadOnlyEquivalent": {
+    "stdoutBytes": 63742,
+    "stderrBytes": 170,
+    "elapsedMs": 44,
+    "exitCode": 0,
+    "jsonStdout": true,
+    "buildExecuted": false
+  },
+  "baselineAdditionalTaskRead": {
+    "stdoutBytes": 973,
+    "stderrBytes": 170,
+    "elapsedMs": 50,
+    "exitCode": 0,
+    "jsonStdout": true,
+    "buildExecuted": false
+  },
+  "operatorEffort": {
+    "beforeTaskBootstrap": {
+      "commands": 2,
+      "outputDocumentsToRead": 2,
+      "additionalStateCommands": 1
+    },
+    "afterTaskBootstrap": {
+      "commands": 1,
+      "outputDocumentsToRead": 1,
+      "additionalStateCommands": 0
+    },
+    "note": "One sample per command, same live SQLite, not a benchmark. Before bootstrap measured before edits; legacy overview reproduced with read-only SQL to avoid assuming another runtime identity. Each snapshot uses one SQLite transaction; command counts are operator actions, not SQL statement counts."
+  }
+}

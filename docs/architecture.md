@@ -52,6 +52,11 @@ scans; the committed negative probe verifies dead-code rejection behavior.
 Generated, vendor and local state files remain gitignored rather than authored
 source. See the [official dead-code guide](https://jscpd.dev/guides/dead-code).
 
+`src/production-context.ts` adds a separate read-only SQLite snapshot for explicit
+TASK/ASSIGNMENT bootstrap and bounded status/next diagnostics. It does not change
+MCP capabilities, claim ownership or establish content readiness. Supervisor
+reporting is distinct from delegated delivery decisions.
+
 ## Durable execution boundary
 
 Projects may configure `deliveryAuthority` with a delegated product-owner thread
