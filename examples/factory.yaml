@@ -10,6 +10,27 @@ projects:
       quality:
         target: check
         timeoutMs: 1200000
+    githubReadiness:
+      repository: maddevsio/project-24-7
+      bodyWriter: blitz-1306
+      requiredChecks: [check]
+      outcomes:
+        - id: P8-OUTPUT
+          meaning: Readable stable criteria and prose preservation (parent AC08–10/15–18)
+          source: decision
+          next: Independent acceptor inspects actual generated PR and issue
+        - id: P8-CHECK
+          meaning: Exact candidate quality gate and real hosted CI (parent AC13)
+          source: ci
+          next: Worker supplies make check log; reviewer verifies native CI and exact revision
+        - id: P8-REVIEW
+          meaning: Independent review at exact SHA and work cycle (parent AC06/07/13)
+          source: review
+          next: Coordinator routes review; reviewer verifies current cycle
+        - id: P8-LIVE
+          meaning: Live pilot and product acceptance (parent AC12/14/19/20)
+          source: decision
+          next: Independent observer and acceptor run live acceptance after lifecycle delivery
     context:
       product: README.md
       architecture: docs/architecture.md
