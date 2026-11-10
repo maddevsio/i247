@@ -14,7 +14,7 @@ Each row carries stable ID, meaning, explicit text+symbol status, evidence owner
 
 GitHub lifecycle commands will validate admission/dependencies/ownership; immutable assignment/decision comments carry repository, issue, request, role binding, snapshot/hash, exact SHA and work cycle. Same-SHA rework starts a new cycle; adjacent transitions retain applicable evidence. Changed MAIN requirements fail closed until explicit owner reconciliation. Next delivery is read-only task-status with bounded configured child issues, concrete wait/owner/next trigger and source timestamps/links. Remaining planned names: task-status-update, task-assign, task-reconcile, task-decision. These names are design only until implemented and tested. Do not advertise availability from this document.
 
-Queue is a few real linked issues with header readiness/dependencies/owner/stop/next, RS/AC references to parent #8 and labels. ready is not proof or a duplicate assignment trigger. Root writes none; worker is sole queue writer. PR7/10 get finishing links only; no duplicate implementation/assignment.
+Queue is a few real linked issues with header readiness/dependencies/owner/stop/next, RS/AC references to parent #8 and labels. Ready is not proof or a duplicate assignment trigger. Route updates through the implemented harness and assigned owners, with one writer per conflicting resource; missing commands become bounded owned tasks. PR7/10 get finishing links only; no duplicate implementation/assignment.
 
 ## Routing and safe restart
 
