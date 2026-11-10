@@ -34,3 +34,8 @@ Inspect the existing owner-bound alarm and follow current ownership and cadence
 instructions. Route missing commands as bounded tasks to an appropriate available
 or new owner; release conflicting writers first and do not revive stopped workers.
 No manual issue/PR body fallback.
+
+For the GitHub pilot worker completion route, follow `docs/worker-protocol.md`
+from current assignment/context through result publication, CI, independent
+decisions and guarded delivery. Authorized workers may explicitly execute the
+harness-suggested CI command for their assigned candidate.
