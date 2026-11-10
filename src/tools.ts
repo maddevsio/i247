@@ -1,3 +1,4 @@
+import { githubUpdateInput, githubDecisionInput, updateGithubTask, recordGithubDecision } from './github-update.js';
 import { createHash } from 'node:crypto';
 import { openSync, closeSync, readSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
@@ -20,10 +21,10 @@ export interface FactoryTool {
   execute(input: unknown): unknown;
 }
 
-type ToolDefinition = Omit<FactoryTool, 'execute'> & { execute(config: FactoryConfig, actor: Actor, factory: Factory, input: unknown): unknown };
+type ToolDefinition = Omit<FactoryTool, 'execute'> & { execute(config: FactoryConfig, actor: Actor, factory: Factory | undefined, input: unknown): unknown };
 
 function tool<T>(name: Capability, description: string, schema: z.ZodType<T>, action: (config: FactoryConfig, actor: Actor, factory: Factory, input: T) => unknown): ToolDefinition {
-  return { name, description, inputSchema: schema, execute: (config, actor, factory, input) => action(config, actor, factory, schema.parse(input)) };
+  return { name, description, inputSchema: schema, execute: (config, actor, factory, input) => action(config, actor, factory!, schema.parse(input)) };
 }
 
 function inside(root: string, target: string): void {
@@ -65,6 +66,8 @@ function readContext(project: FactoryConfig['projects'][string], topic: string, 
 }
 
 export const toolCatalog = [
+  tool('github.update', 'Update only owned pilot state through canonical managed BODY; coordinator may assign/rework, specialists own progress/reconciliation. Never publish operational JSON comments.', githubUpdateInput, (config, actor, _factory, input) => updateGithubTask(config, actor, input)),
+  tool('github.decision', 'Record or revoke only your own independently assigned exact-SHA/cycle/scope decision in canonical managed BODY; no actor identity fields in input.', githubDecisionInput, (config, actor, _factory, input) => recordGithubDecision(config, actor, input)),
   tool('production.overview', 'Inspect persisted production state before coordinating the next action.', z.object({}).strict(), (_config, actor, factory) => factory.overview(actor)),
   tool('task.create', 'Create manual tasks with stable request IDs; no external task source is selected.', z.object({ requestId: text, projectId: text, processId: text, title: text }).strict(), (_config, actor, factory, input) => factory.createTask(actor, input)),
   tool('assignment.claim', 'Claim the explicit task under your runtime role/session before performing assigned work.', taskId, (_config, actor, factory, input) => factory.claim(actor, input)),
@@ -86,14 +89,22 @@ export const toolCatalog = [
 ];
 
 /** Bind identity once; callers provide only validated operation input. */
-export function createTools(config: FactoryConfig, actor: Actor, factory: Factory): FactoryTool[] {
+function bindTools(config: FactoryConfig, actor: Actor, factory: Factory | undefined, githubOnly: boolean): FactoryTool[] {
   const role = config.roles[actor.role];
   if (!role || !actor.sessionId.trim()) throw new Error('Unknown role or empty session identity');
-  return toolCatalog.filter(definition => role.tools.includes(definition.name))
+  return toolCatalog.filter(definition => role.tools.includes(definition.name) && (!githubOnly || definition.name.startsWith('github.')))
     .map(definition => ({ ...definition, execute: (input: unknown) => definition.execute(config, actor, factory, input) }));
 }
 export function callTool(tools: FactoryTool[], name: string, input: unknown): unknown {
   const selected = tools.find((candidate) => candidate.name === name);
   if (!selected) throw new Error(`Tool unavailable for this identity: ${name}`);
   return selected.execute(input);
+}
+
+/** Pilot-only role-bound process; no Store is constructed. */
+export function createGithubTools(config: FactoryConfig, actor: Actor): FactoryTool[] {
+  return bindTools(config, actor, undefined, true);
+}
+export function createTools(config: FactoryConfig, actor: Actor, factory: Factory): FactoryTool[] {
+  return bindTools(config, actor, factory, false);
 }
