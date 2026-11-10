@@ -49,9 +49,9 @@ projects:
               source: result
               next: Owner reports exact revision and requirement preservation evidence
             - id: RETIRE-CHECK
-              meaning: Complete quality gate and hosted CI at the candidate
+              meaning: Required native hosted CI at the exact candidate
               source: ci
-              next: Owner runs make check; observe exact-head hosted CI
+              next: Observe the required exact-head GitHub Actions check
             - id: RETIRE-REVIEW
               meaning: Independent review of the current candidate
               source: review

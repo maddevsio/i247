@@ -154,6 +154,40 @@ function retryGithub(config: FactoryConfig, actor: Actor, input: z.infer<typeof 
   return tool === 'github.update' ? updateGithubTask(config, actor, original) : recordGithubDecision(config, actor, original);
 }
 
+function runMutation<T extends Update | Decision>(config: FactoryConfig, actor: Actor, raw: unknown,
+  tool: 'github.update' | 'github.decision', schema: z.ZodType<T | z.infer<typeof retryInput>>,
+  operation: (input: T, state: BodyState, settings: ReadinessConfig, now: string) => void): unknown {
+  authorize(config, actor, tool);
+  const input = schema.parse(raw);
+  if (input.action === 'retry') return retryGithub(config, actor, input, tool);
+  return mutate(config, actor, input, (state, settings, now) => operation(input as T, state, settings, now));
+}
+
+export function recordGithubDecision(config: FactoryConfig, actor: Actor, raw: unknown): unknown {
+  return runMutation(config, actor, raw, 'github.decision', githubDecisionInput, decisionOperation(config, actor));
+}
+
+function decisionOperation(config: FactoryConfig, actor: Actor) {
+  return (input: Decision, state: BodyState, settings: ReadinessConfig, now: string) => {
+    if (input.action === 'revoke') {
+      const decision = state.decisions.find(d => d.id === input.decisionId);
+      if (!decision || decision.role !== actor.role || decision.sessionId !== actor.sessionId) throw new Error('Own decision required for revocation');
+      authorize(config, actor, `${decision.purpose}.record`);
+      decision.revokedAt = now;
+      return;
+    }
+    authorize(config, actor, `${input.purpose}.record`);
+    const assigned = state.decisionAssignments.find(a => a.id === input.assignmentId);
+    if (!settings.decisionRoles?.[input.purpose].includes(actor.role) || !assigned?.active || assigned.role !== actor.role || assigned.sessionId !== actor.sessionId
+      || assigned.workCycle !== input.workCycle || state.assignment?.workCycle !== input.workCycle || !state.assignment.active
+      || state.assignment.sessionId === actor.sessionId || input.scope.some(s => !assigned.scope.includes(s))) throw new Error('Current independent decision assignment/cycle/scope required');
+    const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
+    if (head.head.sha !== input.sha) throw new Error('Decision SHA differs from actual PR head');
+    state.decisions.push({ id: input.requestId, assignmentId: assigned.id, purpose: input.purpose, role: actor.role, sessionId: actor.sessionId,
+      pr: input.pr, sha: input.sha, requirementsHash: state.requirements.hash, workCycle: input.workCycle, scope: input.scope, verdict: input.verdict, evidence: input.evidence, reason: input.reason, at: now, revokedAt: null });
+  };
+}
+
 function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, operation: (state: BodyState, settings: ReadinessConfig, now: string) => void) {
   const project = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no GitHub BODY contract');
@@ -195,10 +229,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
 }
 
 export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unknown): unknown {
-  authorize(config, actor, 'github.update');
-  const input = githubUpdateInput.parse(raw);
-  if (input.action === 'retry') return retryGithub(config, actor, input, 'github.update');
-  return mutate(config, actor, input, (state, settings, now) => {
+  return runMutation(config, actor, raw, 'github.update', githubUpdateInput, (input, state, settings, now) => {
     if (input.action === 'assign') {
       if (actor.role !== config.topology.coordinator || state.assignment?.active) throw new Error('Only coordinator may assign an unassigned issue; no duplicate ownership');
       authorize(config, { role: input.targetRole, sessionId: input.targetSession }, 'work.submit');
@@ -239,29 +270,5 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
         state.requirements = next;
       }
     }
-  });
-}
-
-export function recordGithubDecision(config: FactoryConfig, actor: Actor, raw: unknown): unknown {
-  authorize(config, actor, 'github.decision');
-  const input = githubDecisionInput.parse(raw);
-  if (input.action === 'retry') return retryGithub(config, actor, input, 'github.decision');
-  return mutate(config, actor, input, (state, settings, now) => {
-    if (input.action === 'revoke') {
-      const decision = state.decisions.find(d => d.id === input.decisionId);
-      if (!decision || decision.role !== actor.role || decision.sessionId !== actor.sessionId) throw new Error('Own decision required for revocation');
-      authorize(config, actor, `${decision.purpose}.record`);
-      decision.revokedAt = now;
-      return;
-    }
-    authorize(config, actor, `${input.purpose}.record`);
-    const assigned = state.decisionAssignments.find(a => a.id === input.assignmentId);
-    if (!settings.decisionRoles?.[input.purpose].includes(actor.role) || !assigned?.active || assigned.role !== actor.role || assigned.sessionId !== actor.sessionId
-      || assigned.workCycle !== input.workCycle || state.assignment?.workCycle !== input.workCycle || !state.assignment.active
-      || state.assignment.sessionId === actor.sessionId || input.scope.some(s => !assigned.scope.includes(s))) throw new Error('Current independent decision assignment/cycle/scope required');
-    const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
-    if (head.head.sha !== input.sha) throw new Error('Decision SHA differs from actual PR head');
-    state.decisions.push({ id: input.requestId, assignmentId: assigned.id, purpose: input.purpose, role: actor.role, sessionId: actor.sessionId,
-      pr: input.pr, sha: input.sha, requirementsHash: state.requirements.hash, workCycle: input.workCycle, scope: input.scope, verdict: input.verdict, evidence: input.evidence, reason: input.reason, at: now, revokedAt: null });
   });
 }

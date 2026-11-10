@@ -48,6 +48,12 @@ function status(config: ReadinessConfig = sample()) {
 }
 
 describe('GitHub PR outcome rendering and explicit publisher', () => {
+  it('describes the retirement CI criterion only as the native check it observes', () => {
+    const row = sample().contracts!['openspec-retirement'].outcomes.find(outcome => outcome.id === 'RETIRE-CHECK');
+    expect(row).toMatchObject({ source: 'ci', meaning: 'Required native hosted CI at the exact candidate' });
+    expect(row!.next).toContain('GitHub Actions');
+  });
+
   it('keeps all configured outcomes, unknown cycle/decisions, exact head and self-explanatory native statuses', () => {
     const result = status();
     expect(result.rows.map(r => r.id)).toEqual(sample().outcomes.map(r => r.id));

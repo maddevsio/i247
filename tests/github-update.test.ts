@@ -59,6 +59,16 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(f.state().requests.filter(r => r.id === 'own-result')).toHaveLength(1);
   });
 
+  it('reports a changed publication when native facts change during confirmation', () => {
+    settings().outcomes[0].source = 'ci';
+    const input = result(); input.progress.outcomes = [];
+    update(input);
+    const state = f.state(); state.requests.at(-1)!.publication!.status = 'pending'; f.setState(state);
+    f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.checks[0].conclusion = 'failure'; });
+    expect(update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: true, ready: false });
+    expect(f.pull.body).toContain('❌ failed');
+  });
+
   it('reports uncertain target readback, tolerates unavailable error persistence, and never claims rollback', () => {
     f.afterWrite(endpoint => { if (endpoint.endsWith('/pulls/17')) f.pull.body = 'Concurrent prose after write'; });
     expect(() => update(result())).toThrow('Publication pending');
@@ -91,6 +101,9 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
 
   it('preserves result and stable operation when source preflight/readback is uncertain', () => {
     let reads = 0;
+    f.hook((endpoint, patch) => { if (endpoint.endsWith('/issues/8') && !patch && ++reads === 2) f.issues.get(8)!.body += 'Concurrent edit'; });
+    expect(() => update(result())).toThrow('Canonical write failed or uncertain');
+    f.hook(); f.setState(canonicalState()); reads = 0;
     f.hook((endpoint, patch) => { if (endpoint.endsWith('/issues/8') && !patch && ++reads === 3) f.issues.get(8)!.body += 'Human concurrent change'; });
     expect(() => update(result())).toThrow('Canonical write failed or uncertain');
     f.hook(); f.setState(canonicalState());
@@ -121,6 +134,7 @@ describe('independent decisions and permitted coordinator transitions', () => {
     assign();
     expect(() => assign('accept-assignment', 'acceptance', 'duplicate-assignment')).toThrow('already assigned');
     expect(decide(decision())).toMatchObject({ ready: true });
+    expect(decide({ projectId: 'sample', issue: 8, requestId: 'decision', action: 'retry' })).toMatchObject({ changed: false });
     const status = prStatus(settings(), observePr(settings(), 17));
     expect(status.rows[0]).toMatchObject({ verdict: 'passed', owner: expect.stringContaining('acceptor') });
     const state = f.state(); state.progress = { sha: candidateSha, reason: 'Worker handoff', next: 'Observe', trigger: 'Event', evidence: [], slices: [], at: bodyTime }; f.setState(state);
@@ -136,6 +150,20 @@ describe('independent decisions and permitted coordinator transitions', () => {
     expect(() => decide({ ...decision('wrong-head'), sha: previousSha })).toThrow('actual PR head');
     expect(() => decide({ ...decision('wrong-cap'), purpose: 'review' })).toThrow('Forbidden');
     expect(() => decide({ ...decision('role-spoof'), sessionId: 'forged' })).toThrow();
+  });
+
+  it('marks an old decision unknown when upgrading its receipt after requirements change', () => {
+    settings().outcomes[0].source = 'decision';
+    assign();
+    const input = decision(); decide(input);
+    const state = f.state();
+    const receipt = state.requests.find(r => r.id === input.requestId)!;
+    receipt.operation = undefined; receipt.tool = undefined;
+    f.setState(state);
+    f.issues.get(8)!.body += '\nNew requirement.\n';
+    expect(() => decide(input)).toThrow('Publication pending');
+    expect(f.issues.get(8)!.body).toContain('Requirements changed; explicit reconciliation required');
+    expect(f.issues.get(8)!.body).toContain('unknown — stale, revoked or publication pending');
   });
 
   it('invalidates same-SHA acceptance on rework, retains old decisions, and allows fresh independent cycle evidence', () => {
@@ -157,10 +185,16 @@ describe('independent decisions and permitted coordinator transitions', () => {
     const state = f.state(); state.assignment!.active = false; f.setState(state);
     expect(() => update(assignment, actors.coordinator)).toThrow('Active primary');
     const newAssignment = { projectId: 'sample', issue: 18, expectedVersion: 0, requestId: 'cache-assignment', action: 'assign', targetId: 'ci18-owner', targetOwner: 'ci07', targetRole: 'implementer', targetSession: 'actual-ci-thread', targetReference: 't3-thread://v2/env/ci', scope: ['CACHE-01'] };
+    expect(() => update({ ...newAssignment, scope: ['FOREIGN'] }, actors.coordinator)).toThrow('outside configured');
     expect(update(newAssignment, actors.coordinator).status).toBe('recorded');
     expect(f.state(18).assignment).toMatchObject({ owner: 'ci07', workCycle: 1 });
     expect(() => update({ ...newAssignment, expectedVersion: f.state(18).version, requestId: 'duplicate' }, actors.coordinator)).toThrow('no duplicate');
     expect(() => update({ ...base('own-assign', 'assign'), ...newAssignment, issue: 8, expectedVersion: f.state().version, requestId: 'own-assign' })).toThrow('Only coordinator');
+  });
+
+  it('rejects overlapping decision scopes even when assignment identifiers differ', () => {
+    assign();
+    expect(() => assign('another-assignment')).toThrow('Decision scope already assigned');
   });
 
   it('fails closed on malformed/current requirements and context configuration rather than guessing role or source', () => {
@@ -313,6 +347,21 @@ it('reconciles unassigned child scope without inventing ownership and enforces p
   expect(() => update({ ...input, issue: 18 })).toThrow('outside existing parent scope');
   f.issues.get(8)!.number = 99;
   expect(() => update(base('wrong-issue-response', 'reconcile'))).toThrow('another issue');
+});
+
+it('handles an empty native body observed during reconciliation without inventing requirements', () => {
+  let reads = 0;
+  const issue = f.issues.get(8)!;
+  const original = issue.body;
+  f.hook((endpoint, patch) => {
+    if (!patch && endpoint.endsWith('/issues/8')) {
+      reads++;
+      if (reads === 2) Object.assign(issue, { body: null });
+      if (reads === 3) issue.body = original;
+    }
+  });
+  expect(() => update(base('empty-observation', 'reconcile'))).toThrow('lacks canonical');
+  expect(f.calls.some(call => call.patch)).toBe(false);
 });
 
 it('preserves pending result when candidate/cycle/requirements change during publication', () => {
