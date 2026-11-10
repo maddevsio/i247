@@ -1,3 +1,4 @@
+import { ciSnapshot } from './ci.js';
 import { parseArgs } from 'node:util';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -13,9 +14,15 @@ import { startupContext } from './bootstrap.js';
 /** CLI and MCP use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
+    sha: { type: 'string' }, run: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
   } });
   const [command, name, input] = positionals;
+  if (command === 'ci-status') {
+    if (!values.config || values.db !== undefined || positionals.length !== 1) throw new Error('ci-status requires config; no database or extra arguments');
+    write(`${JSON.stringify(ciSnapshot(loadConfig(values.config), { sha: values.sha, run: values.run, mode: values.mode, pr: values.pr }), null, 2)}\n`);
+    return;
+  }
   if (command === 'capacity') {
     if (!values.config || !values.role || !values.session || values.db !== undefined || positionals.length !== 1) throw new Error('capacity requires config, role and session; no database or extra arguments');
     const config = loadConfig(values.config);
