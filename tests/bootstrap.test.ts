@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { stringify } from 'yaml';
 import { startupContext } from '../src/bootstrap.js';
@@ -70,17 +70,12 @@ describe('self-sufficient startup context', () => {
     config.topology.coordinator = 'director';
     const { coordinationPolicy: policy, tools } = JSON.parse(startupContext(config, 'director', 'sample'));
     expect(policy.scope).toContain('Never implement code, perform domain analysis or review');
-    expect(policy.wakeup.join(' ')).toContain('native T3 schedule tools');
-    expect(policy.wakeup.join(' ')).toContain('SQLite is the source of truth');
-    expect(policy.wakeup.join(' ')).toContain('Persist the returned schedule ID together with its owning coordinator thread/session');
-    expect(policy.wakeup.join(' ')).toContain('reuse that owner-bound schedule ID on resume');
-    expect(policy.wakeup.join(' ')).toContain('not delivery or receipt');
-    expect(policy.wakeup.join(' ')).toContain('pause, stop or production completion permits cleanup');
-    expect(policy.events.join(' ')).toContain('tick OR agent reply/completion event');
-    expect(policy.events.join(' ')).toContain('production.overview');
-    expect(policy.events.join(' ')).toContain('exact-revision evidence, readiness, blockers and their owners');
-    expect(policy.events.join(' ')).toContain('Advance ready configured transitions through the state machine');
-    expect(policy.events.join(' ')).toContain('never authorizes polling delegate task_status');
+    for (const invariant of ['native T3 schedule tools', 'SQLite is the source of truth', 'Persist the returned schedule ID together with its owning coordinator thread/session', 'reuse that owner-bound schedule ID on resume', 'not delivery or receipt', 'pause, stop or production completion permits cleanup']) {
+      expect(policy.wakeup.join(' ')).toContain(invariant);
+    }
+    for (const invariant of ['tick OR agent reply/completion event', 'production.overview', 'exact-revision evidence, readiness, blockers and their owners', 'Advance ready configured transitions through the state machine', 'never authorizes polling delegate task_status']) {
+      expect(policy.events.join(' ')).toContain(invariant);
+    }
     expect(policy.handoff).toContain('native T3 dialogue tools');
     expect(policy.handoff).toContain('make context-get ROLE=<configured-role> PROJECT=<project>');
     expect(policy.handoff).toContain('concrete configured selectors');
@@ -110,22 +105,22 @@ describe('self-sufficient startup context', () => {
   });
 
   it('bootstraps through Make with a configured arbitrary role and no runtime state writes', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'bootstrap-readonly-'));
+    const directory = fs.mkdtempSync(path.join(tmpdir(), 'bootstrap-readonly-'));
     try {
       const config = configuration();
       config.roles.worker = config.roles.reviewer;
       config.processes.feature.stages.review.role = 'worker';
-      const path = join(directory, 'factory.yaml');
-      writeFileSync(path, stringify(config));
-      const before = readFileSync(path, 'utf8');
-      const result = execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=worker', 'PROJECT=sample', `CONFIG=${path}`, `DB=${join(directory, 'forbidden.sqlite')}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      const configPath = path.join(directory, 'factory.yaml');
+      fs.writeFileSync(configPath, stringify(config));
+      const before = fs.readFileSync(configPath, 'utf8');
+      const result = execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=worker', 'PROJECT=sample', `CONFIG=${configPath}`, `DB=${path.join(directory, 'forbidden.sqlite')}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
       expect(JSON.parse(result)).toMatchObject({ role: 'worker', tools: config.roles.worker.tools });
-      expect(readFileSync(path, 'utf8')).toBe(before);
-      expect(existsSync(join(directory, 'forbidden.sqlite'))).toBe(false);
+      expect(fs.readFileSync(configPath, 'utf8')).toBe(before);
+      expect(fs.existsSync(path.join(directory, 'forbidden.sqlite'))).toBe(false);
       expect(() => execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=worker', 'PROJECT='], { stdio: 'pipe' })).toThrow();
       expect(() => execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=', 'PROJECT=sample'], { stdio: 'pipe' })).toThrow();
     } finally {
-      rmSync(directory, { recursive: true });
+      fs.rmSync(directory, { recursive: true });
     }
   }, 30000);
 });
