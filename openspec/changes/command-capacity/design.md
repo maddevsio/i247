@@ -22,7 +22,8 @@ cache/backoff; this wrapper never passes a no-cache override or selects an auth
 fallback itself. No command executes until an explicit capacity request.
 
 Snapshot and provider observation ages are calculated from their real timestamps.
-A future or older-than-five-minute observation is unknown; source `last_known`
+Freshness compares raw milliseconds before display rounding: 300000 ms is fresh,
+300001 ms is stale. A future or older-than-five-minute observation is unknown; source `last_known`
 remains unknown. Cached quota windows that have reset become expired with null
 percentages. Neither unknown data nor exhausted quota creates a workflow gate.
 No profile-to-subscription inference is introduced; explicit role routing is a

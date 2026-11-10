@@ -112,6 +112,21 @@ describe('advisory command capacity port', () => {
     expect(capacitySnapshot(config).products[0].quota).toMatchObject({ status: 'unknown', source: null, freshness: 'last_known', age_seconds: null });
   });
 
+  it.each([
+    ['snapshot', 300000], ['snapshot', 300001], ['provider', 300000], ['provider', 300001],
+  ] as const)('compares raw milliseconds at the %s freshness boundary %i', (level, milliseconds) => {
+    const raw = external();
+    const timestamp = new Date(Date.parse(observed) - milliseconds).toISOString();
+    if (level === 'snapshot') raw.generated_at = timestamp;
+    else raw.local_cli[0].quota.observed_at = timestamp;
+    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    const result = capacitySnapshot(config);
+    expect(result.status).toBe(level === 'snapshot' && milliseconds > 300000 ? 'unknown' : 'available');
+    expect(result.products[0].quota.status).toBe(milliseconds > 300000 ? 'unknown' : 'available');
+    if (level === 'provider') expect(result.products[0].quota.age_seconds).toBe(300);
+    expect(capacitySnapshot(config).products[0].quota.status).toBe(result.products[0].quota.status);
+  });
+
   it('ages each provider independently and expires elapsed quota windows', () => {
     const raw = external();
     for (const observedAt of ['2026-11-10T11:54:00Z', '2026-11-10T12:01:00Z']) {

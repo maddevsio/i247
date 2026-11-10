@@ -15,18 +15,19 @@ function unknown(source: CapacitySnapshot['source'], reason: CapacitySnapshot['r
 }
 
 function age(observed: string | null, now: number): number | null {
-  return observed === null ? null : Math.floor((now - Date.parse(observed)) / 1000);
+  return observed === null ? null : now - Date.parse(observed);
 }
 
 function current(snapshot: CapacitySnapshot, now: number): CapacitySnapshot {
   const snapshotAge = age(snapshot.observed_at, now);
-  if (snapshotAge !== null && (snapshotAge < 0 || snapshotAge * 1000 > freshMilliseconds)) {
+  if (snapshotAge !== null && (snapshotAge < 0 || snapshotAge > freshMilliseconds)) {
     snapshot.status = 'unknown'; snapshot.reason = 'stale'; snapshot.freshness = 'stale';
   }
   for (const { quota } of snapshot.products) {
-    quota.age_seconds = age(quota.observed_at, now);
-    if (quota.status !== 'unavailable' && (snapshot.freshness === 'stale' || quota.age_seconds === null || quota.age_seconds < 0
-      || quota.age_seconds * 1000 > freshMilliseconds || quota.freshness === 'last_known')) {
+    const providerAge = age(quota.observed_at, now);
+    quota.age_seconds = providerAge === null ? null : Math.floor(providerAge / 1000);
+    if (quota.status !== 'unavailable' && (snapshot.freshness === 'stale' || providerAge === null || providerAge < 0
+      || providerAge > freshMilliseconds || quota.freshness === 'last_known')) {
       quota.status = 'unknown';
       quota.freshness = 'last_known';
     }
