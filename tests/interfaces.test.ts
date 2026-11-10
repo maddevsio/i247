@@ -242,7 +242,7 @@ describe('allowlisted Make verification', () => {
     taskId = factory.createTask(coordinator, { requestId: 'verification-fixture', projectId: 'sample', processId: 'feature', title: 'Exercise real disposable Make commands' }).id;
     factory.claim(implementer, { taskId }); submit();
   });
-  afterEach(() => { vi.restoreAllMocks(); vi.mocked(childProcess.spawnSync).mockReset(); store.close(); rmSync(directory, { recursive: true }); });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.mocked(childProcess.spawnSync).mockReset(); store.close(); rmSync(directory, { recursive: true }); });
 
   it('persists intent before execution, records automatic exact-revision evidence, and rejects a later failure', () => {
     const script = `import { DatabaseSync } from 'node:sqlite';\nconst db = new DatabaseSync(${JSON.stringify(db)});\nconst rows = db.prepare("SELECT value FROM records WHERE kind = 'verification'").all();\nif (!rows.some(row => JSON.parse(row.value).status === 'running')) process.exit(2);\nconsole.log('durable-running-attempt');\ndb.close();\n`;
@@ -310,6 +310,16 @@ describe('allowlisted Make verification', () => {
     expect(result.exitCode).toBe(0);
     expect(result.error).toMatch(/changed during|Unable to inspect/);
     expect(() => advance()).toThrow('Missing passing check');
+  });
+
+  it('isolates target Make commands from factory selectors and recursive Make control variables', () => {
+    for (const key of ['CONFIG', 'DB', 'ROLE', 'SESSION', 'TASK', 'REVISION', 'CHECK', 'CHECKOUT', 'PROJECT']) vi.stubEnv(key, 'foreign-factory-selector');
+    vi.stubEnv('MAKEFLAGS', ' -- ROLE=intruder TASK=foreign');
+    vi.stubEnv('MAKEOVERRIDES', 'ROLE=intruder');
+    vi.stubEnv('GNUMAKEFLAGS', '--silent');
+    vi.stubEnv('MFLAGS', '-s');
+    recipe('environment', 'test -z "$$ROLE$$TASK$$CONFIG$$DB$$SESSION$$REVISION$$CHECK$$CHECKOUT$$PROJECT"');
+    expect(run().result).toMatchObject({ passed: true, exitCode: 0 });
   });
 
   it('bounds command runtime and output and keeps failures nonpassing', () => {

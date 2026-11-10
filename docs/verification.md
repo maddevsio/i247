@@ -49,7 +49,11 @@ verification:
 `check.run` accepts `taskId`, `revision`, `check` (allowlist key) and `checkout`.
 Only `make --no-print-directory TARGET` runs: target names are validated
 identifiers, configuration controls them, and input cannot supply a command,
-arguments or environment. Runtime capability and assignment ownership are
+arguments or environment. Target execution strips recursive Make control variables
+and factory selectors (`CONFIG`, `DB`, `ROLE`, `SESSION`, `TASK`, `REVISION`,
+`CHECK`, `CHECKOUT`, `PROJECT`) so the outer bootstrap cannot override nested
+project Make behavior; other operator environment, such as the CI binding choice,
+is preserved. Runtime capability and assignment ownership are
 checked before creating an attempt. The coordinator cannot receive `check.run`.
 
 After submitting exact-revision work, run:

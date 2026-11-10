@@ -24,8 +24,11 @@ export function runVerification(factory: Pick<Factory, 'beginVerification' | 'fi
     if (result.before !== input.revision || git(actual, ['status', '--porcelain']) !== '') {
       throw new Error('Verification requires the exact revision and a clean checkout before execution');
     }
+    const environment = { ...process.env };
+    for (const key of ['MAKEFLAGS', 'MFLAGS', 'MAKEOVERRIDES', 'GNUMAKEFLAGS', 'MAKELEVEL',
+      'CONFIG', 'DB', 'ROLE', 'SESSION', 'TASK', 'REVISION', 'CHECK', 'CHECKOUT', 'PROJECT']) delete environment[key];
     const execution = spawnSync(result.command[0], result.command.slice(1), { cwd: actual, encoding: 'utf8',
-      timeout: check.timeoutMs, maxBuffer: 65536, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });
+      env: environment, timeout: check.timeoutMs, maxBuffer: 65536, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });
     result.exitCode = execution.status;
     result.signal = execution.signal;
     result.stdout = (execution.stdout ?? '').slice(0, 8192);
