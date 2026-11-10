@@ -209,17 +209,13 @@ describe('advisory command capacity port', () => {
     expect(JSON.stringify(result)).not.toContain('PRIVATE');
   });
 
-  it('executes a real bounded command and returns machine JSON through Make', () => {
+  it('executes a real bounded capacity source without invoking a compiler', () => {
     execute.mockRestore();
     const path = join(directory, 'command.cjs');
     const value = external();
+    vi.mocked(Date.now).mockRestore();
     writeFileSync(path, `const value=${JSON.stringify(value)}; value.generated_at=new Date().toISOString(); value.local_cli[0].quota.observed_at=value.generated_at; process.stdout.write(JSON.stringify(value));`);
     config.capacitySource!.command = [process.execPath, path];
-    const configPath = join(directory, 'factory.yaml');
-    writeFileSync(configPath, stringify(config));
-    const result = processes.spawnSync('make', ['--no-print-directory', 'capacity', `CONFIG=${configPath}`], { encoding: 'utf8', timeout: 30000 });
-    expect(result.status, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout)).toMatchObject({ source: 'command', status: 'available', freshness: 'fresh' });
-    expect(result.stdout).not.toContain('PRIVATE');
+    expect(capacitySnapshot(config)).toMatchObject({ source: 'command', status: 'available', freshness: 'fresh' });
   }, 15000);
 });

@@ -1,38 +1,40 @@
 # Agent and operator interfaces
 
-Build with `make build`. Start a role-bound MCP process with `make mcp` and
-`CONFIG`, `DB`, `ROLE`, `SESSION` Make variables. Its stdout contains MCP only;
-the build output goes to stderr. The operator chooses the identity at process
-startup. Calls have no role/session override. An unrestricted external shell is
-outside this local trust boundary.
-
-Equivalent direct command:
+Invoke a role-bound CLI command using the pinned local TypeScript runner:
 
 ```sh
-node dist/main.js --config examples/factory.yaml --db .state/factory.sqlite \
-  --role coordinator --session director serve
+node --import tsx src/main.ts --config examples/factory.yaml --db .state/factory.sqlite \
+  --role coordinator --session director tools
 ```
 
-Replace `serve` with `tools` to inspect that identity's tools, or with
-`call TOOL 'JSON'` to execute one. CLI and MCP share input schemas and domain
-authorization. Run `make demo` for a temporary-database lifecycle through the
+Use `call TOOL 'JSON'` instead of `tools` to execute one tool. The operator
+chooses role/session at process startup; calls cannot override identity.
+Shared input schemas and domain authorization enforce the boundary. An
+unrestricted external shell is outside this local trust boundary.
+
+Runtime Make commands execute source through pinned local `tsx`; they do not
+compile or depend on generated `dist/` files. Source changes take effect on the
+next invocation. Explicit `make build` remains the complete compiler gate for
+distribution. Successful command stdout remains JSON.
+
+Run `make demo` for a temporary-database lifecycle through the
 sample process; its check evidence is explicitly a demonstration fixture, not a
 claim that an external project command ran.
 
 ## Read-only startup context
 
-`make context-get ROLE=<configured-role> PROJECT=<project> [CONFIG=path]` builds
-the runtime and runs the equivalent CLI:
+`make context-get ROLE=<configured-role> PROJECT=<project> [CONFIG=path]` runs
+the equivalent CLI directly from source:
 
 ```sh
-node dist/main.js --config examples/factory.yaml --role reviewer --project sample context-get
+node --import tsx src/main.ts --config examples/factory.yaml --role reviewer --project sample context-get
 ```
 
 The CLI requires exactly the config, role and project selectors. It rejects
 additional positional prompts, DB/session selectors (including empty-string
 values) and unsupported options.
 `CONFIG` defaults to `examples/factory.yaml`; startup requires an explicit `ROLE`
-and `PROJECT` (the existing MCP coordinator default does not select a bootstrap
+and `PROJECT` (the existing coordinator default does not select a bootstrap
 role). Role names are looked up in the strict configuration, not hardcoded.
 
 Successful stdout is a single JSON document with `version: 1`,
@@ -52,12 +54,11 @@ project root. Assignment-bound content retrieval still uses `context.get` and
 its path containment checks; startup pointers do not authorize outside reads.
 
 Startup opens no database, creates no assignment and grants no runtime role.
-It can run before a specialist's MCP connection exists. Tool names describe the
+It can run before a specialist starts task operations. Tool names describe the
 configured role's surface; actual dispatch still authorizes the immutable
 startup-bound identity and owned assignment. Version 1 accepts no `TASK` or
 `ASSIGNMENT` selector: provide explicit structured references from an actual
-assignment handoff before task operations, never infer them from prose. Build
-output goes to stderr; compilation may update `dist/`, not production state.
+assignment handoff before task operations, never infer them from prose. Runtime diagnostics go to stderr; startup does not write production state.
 
 ## Coordinator operating policy
 
@@ -166,13 +167,13 @@ tree, not a filesystem sandbox.
    delegate. Retry an uncertain launch with the same request ID.
 3. It calls `launch.bind` with the returned thread ID and raw `t3-thread://` URI.
    T3 may return a Markdown link; pass its URI target as `link`.
-4. The specialist uses the intent's role and session ID for its factory MCP
-   connection, claims the assignment and reports its result. The user can speak
+4. The specialist uses the intent's role and session ID for its factory CLI
+   calls, claims the assignment and reports its result. The user can speak
    directly in that dialogue.
 
 SQLite persists the intent before T3 is contacted. Repeated binding is
 idempotent. The factory does not pretend it launched a thread or guarantee
-exactly-once external effects. Configure T3/MCP credentials in the operator's
+exactly-once external effects. Configure T3 credentials in the operator's
 runtime; this repository never stores them.
 
 ## Advisory capacity command
@@ -182,9 +183,9 @@ make capacity
 make capacity CONFIG=/path/to/factory.yaml
 ```
 
-This prints one JSON document on stdout; build diagnostics go to stderr. It uses
+This prints one JSON document on stdout; runtime diagnostics go to stderr. It uses
 ROLE/SESSION startup configuration (sample defaults: coordinator/operator), checks
-`capacity.snapshot` authority, and does not open the production DB. MCP
+`capacity.snapshot` authority, and does not open the production DB. Tool
 `capacity.snapshot` uses the same adapter. Startup context points to this command
 without executing it. Profile quota remains unknown until explicit routing binds
 an allowed profile to observed source data; product names do not imply model fit.
