@@ -11,6 +11,11 @@ moving; specialists perform analysis, implementation, review or monitoring.
 
 ## Status
 
+The new pilot uses GitHub as its sole durable source of production facts. SQLite
+interfaces below remain for inflight legacy work only. There is no mass migration
+or dual authority. Direction 04’s [legacy handoff](docs/task-context-legacy-handoff.md)
+records reusable contracts and its boundary; it does not claim pilot readiness.
+
 The local prototype implements YAML configuration, SQLite workflow state,
 role-bound MCP stdio tools and a CLI lifecycle demonstration. Independent review,
 the demo, a live T3 handoff and the final post-hardening quality gate passed.

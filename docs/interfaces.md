@@ -221,6 +221,10 @@ output_limit, command_failed or malformed; stale observations report stale.
 
 ## Task startup and compact diagnostics
 
+These commands finish the inflight SQLite legacy interface. The new pilot uses
+GitHub as sole durable production truth; do not mirror pilot tasks here. See the
+[legacy handoff](task-context-legacy-handoff.md) for transferable contracts.
+
 ```sh
 make context-get ROLE=implementer PROJECT=sample TASK=<task-id> DB=<existing.sqlite>
 make context-get ROLE=implementer PROJECT=sample ASSIGNMENT=<assignment-id> DB=<existing.sqlite>

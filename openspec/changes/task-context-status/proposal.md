@@ -2,6 +2,11 @@
 
 ## Why
 
+Scope update: this change finishes only the inflight SQLite legacy interface.
+The new pilot uses GitHub as sole durable production truth, with no mass migration
+or dual authority. Its single owner owns task/status, issue/PR projection and
+templates. This delivery is not pilot readiness.
+
 A role bootstrap alone needs manual state reads, repeated compilation and long
 CLI calls to recover a task objective and its current owner.
 

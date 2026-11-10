@@ -2,6 +2,12 @@
 
 ## Boundaries
 
+The following SQLite service describes the legacy inflight system. The new pilot
+uses GitHub as its sole durable production-fact source, with no mass migration or
+dual authority. See [direction 04 handoff](task-context-legacy-handoff.md) for the
+reusable context/projection boundary. GitHub projection/templates belong to the
+single pilot owner, outside this change.
+
 T3 owns agent loops, model/provider authentication, top-level dialogs, schedules
 and remote access. This service owns production state and role-bound operations.
 A coordinator observes work and arranges the next assignment. Domain specialists
