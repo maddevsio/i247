@@ -9,13 +9,27 @@ import { startMcp } from './stdio.js';
 import { Store } from './storage.js';
 import { callTool, createTools } from './tools.js';
 import { startupContext } from './bootstrap.js';
+import { observePr } from './pr-observation.js';
+import { prStatus, readinessMarkdown, publishReadiness } from './pr-status.js';
 
 /** CLI and MCP use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
+    pr: { type: 'string' }, format: { type: 'string' },
   } });
   const [command, name, input] = positionals;
+  if (command === 'pr-status' || command === 'pr-status-update') {
+    if (!values.config || !values.project || !values.pr || !/^[1-9][0-9]*$/.test(values.pr) || !Number.isSafeInteger(Number(values.pr)) || positionals.length !== 1 || values.db !== undefined || values.role !== undefined || values.session !== undefined) throw new Error('PR status requires config, project and positive PR number; no database, role, session or extra arguments');
+    if (values.format !== 'markdown' && values.format !== 'json') throw new Error('PR status format must be markdown or json');
+    const config = loadConfig(values.config);
+    const project = Object.hasOwn(config.projects, values.project) ? config.projects[values.project] : undefined;
+    if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
+    const settings = project.githubReadiness;
+    const result = command === 'pr-status-update' ? publishReadiness(settings, Number(values.pr)) : prStatus(settings, observePr(settings, Number(values.pr)));
+    write(`${command === 'pr-status' && values.format === 'markdown' ? readinessMarkdown(result as ReturnType<typeof prStatus>) : JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
   if (command === 'capacity') {
     if (!values.config || !values.role || !values.session || values.db !== undefined || positionals.length !== 1) throw new Error('capacity requires config, role and session; no database or extra arguments');
     const config = loadConfig(values.config);

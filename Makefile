@@ -35,3 +35,12 @@ context-get:
 capacity:
 	@$(MAKE) --no-print-directory build >&2
 	@node dist/main.js --config "$(CONFIG)" --role "$(ROLE)" --session "$(SESSION)" capacity
+
+PR ?=
+FORMAT ?= markdown
+
+.PHONY: pr-status pr-status-update
+pr-status pr-status-update:
+	@test -n "$(PR)" || { echo 'requires PR=number' >&2; exit 1; }
+	@$(MAKE) --no-print-directory build >&2
+	@node dist/main.js --config "$(CONFIG)" --project "$(if $(PROJECT),$(PROJECT),sample)" --pr "$(PR)" --format "$(FORMAT)" $@

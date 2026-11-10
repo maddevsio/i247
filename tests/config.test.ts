@@ -93,9 +93,12 @@ describe('configuration', () => {
     expect(() => parseConfig(config)).toThrow(message);
   });
 
-  it('rejects coordinator evidence submission', () => {
+  it.each(['assignment.claim', 'context.get', 'work.submit', 'check.record', 'review.record', 'acceptance.record'] as const)('rejects specialist capability %s for a renamed coordinator', (capability) => {
     const config = configuration();
-    config.roles.coordinator.tools.push('work.submit');
+    config.roles.dispatcher = config.roles.coordinator;
+    delete config.roles.coordinator;
+    config.topology.coordinator = 'dispatcher';
+    config.roles.dispatcher.tools.push(capability);
     expect(() => parseConfig(config)).toThrow('Coordinator cannot');
   });
 

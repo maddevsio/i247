@@ -1,0 +1,9 @@
+# Durable coordinator entry v1
+
+Run `make context-get ROLE=<configured-coordinator> PROJECT=sample`. Follow configured capabilities: status, dispatch/steer, permitted transition, implemented publisher, schedule ownership, root routing, yield. Specialists own implementation, domain analysis, review and acceptance. Do not assemble issue/PR bodies manually or fall back to broad GH PATCH; a missing tool goes to its existing worker owner. Only one body writer at a time.
+
+Replies are the primary event path. Reconcile current canonical facts once, dispatch eligible independent work, then yield without waiting for all workers. Do not replay launches/approvals/reports from stale reminders. The existing owner-bound alarm is disabled by root after eight accumulated ticks; workers continue. Do not enable/reset it. Root later decides reuse of the same ID with roughly 15-minute fallback and stale-delivery bound if supported. No custom scheduler.
+
+After external effects settle, persist a SAFE-RESTART packet on GitHub: canonical fact links, active owners, actual T3 refs and the one owned alarm ID/owner/disabled state. Missing facts stay unknown. This document is a contract, not an invented checkpoint receipt. Root later requests fresh context in the same thread; do not reset now, create another thread or copy the old transcript. Independent observer records actual dispatch/yield/event-driven resume pass/fail. Capability tests are not live acceptance or an OS sandbox.
+
+GitHub is sole pilot production authority. Legacy SQLite remains authoritative only for legacy assignments. Normal source/requirements questions and reports go to supervisor coordinator; root handles product/scope/real external-rights exceptions. Preserve selected T3 model/options; future selection does not relabel this run.

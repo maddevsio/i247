@@ -199,3 +199,31 @@ repo-local structure was initialized with OpenSpec 1.17.0. The proposed design
 draws on the supplied DeepSeek Super-agent article; direct specialist dialogs
 and role-specific state-machine tools are explicit user requirements that differ
 from the article's centralized external interaction.
+
+## GitHub pilot PR readiness
+
+The issue #8 pilot uses GitHub as sole production authority; legacy SQLite work
+continues separately. Project `githubReadiness` configuration defines repository,
+sole body-writer account, required native check names and stable outcome rows.
+
+```sh
+make pr-status PR=16 FORMAT=markdown
+make pr-status PR=16 FORMAT=json
+make pr-status-update PR=16
+# Optional configured project/config: PROJECT=sample CONFIG=examples/factory.yaml
+```
+
+Rendering is read-only. Publishing replaces only the marked readiness section,
+preserves human prose, checks current observations and exact readback, and skips
+identical updates. The assigned body writer runs it after first PR creation,
+each candidate change and before handing off their own evidence. Only one body
+writer acts at a time; coordinator publishes later facts through this command.
+Never fill another role's verdict. API failures abort visibly; inspect uncertain
+writes before explicit retry. A concurrent edit can still race GitHub's
+nontransactional update: this is not exactly-once or OS-level role authentication.
+
+Current output observes native exact-head CI/reviews. Work cycle and independent
+acceptance remain unknown pending the GitHub lifecycle phase; native CI pass alone
+is not overall readiness. `task-status`, assignment and decision commands are
+not implemented by this phase. See [pilot design](openspec/changes/github-production-pilot/design.md),
+[coordinator entry](docs/coordinator-entry.md) and [filled example](docs/examples/pr-readiness.md).

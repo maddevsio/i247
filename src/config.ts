@@ -19,6 +19,17 @@ const configSchema = z.strictObject({
     root: text,
     context: dictionary(text),
     t3ProjectId: text.optional(),
+    githubReadiness: z.strictObject({
+      repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+      bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/),
+      requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique'),
+      outcomes: z.array(z.strictObject({
+        id: z.string().regex(/^[A-Z][A-Z0-9-]+$/),
+        meaning: z.string().trim().min(1),
+        source: z.enum(['ci', 'review', 'decision']),
+        next: z.string().trim().min(1),
+      })).min(1).refine(rows => unique(rows.map(row => row.id)), 'Outcome IDs must be unique'),
+    }).optional(),
     deliveryAuthority: z.strictObject({
       kind: z.literal('delegated-product-owner'),
       threadId: z.string().trim().min(1),
@@ -106,8 +117,8 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   }
   for (const role of Object.values(config.roles)) reference(config.profiles, role.profile, 'profile');
   const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role');
-  if (coordinator.tools.some((tool) => ['work.submit', 'check.record', 'review.record', 'acceptance.record'].includes(tool))) {
-    throw new Error('Coordinator cannot submit specialist evidence');
+  if (coordinator.tools.some((tool) => ['assignment.claim', 'context.get', 'work.submit', 'check.record', 'review.record', 'acceptance.record'].includes(tool))) {
+    throw new Error('Coordinator cannot own specialist assignments, read domain context or submit specialist evidence');
   }
   for (const observer of config.topology.observers) {
     const role = reference(config.roles, observer, 'observer role');
