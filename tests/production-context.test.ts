@@ -57,7 +57,7 @@ it('rejects foreign, missing, wrong-stage and ended selectors without mutation',
   expect(() => read('context-get', 'reviewer')).toThrow('Role does not own');
   const other = factory.createTask(actors.coordinator, { requestId: 'other', projectId: 'sample', processId: 'feature', title: 'Other' });
   expect(() => read('context-get', 'implementer', ['--task', other.id, '--assignment', assignment.id])).toThrow('Foreign or stale');
-  for (const patch of [{ status: 'ended' }, { stage: 'review' }, { role: 'reviewer' }]) {
+  for (const patch of [{ status: 'ended' }, { stage: 'review' }, { role: 'reviewer' }, { workCycle: 2 }]) {
     store.put('assignment', assignment.id, { ...assignment, ...patch });
     expect(() => read('context-get', 'implementer', ['--assignment', assignment.id])).toThrow('stale');
   }
@@ -99,16 +99,17 @@ it('bounds status to active tasks, omits audit/history, and never infers readine
   expect(result.tasks[1].nextAction).toContain('Claim or launch');
 });
 
-it('uses configured terminal stages and reports independent acceptance as unverified guidance', () => {
+it('uses configured terminal stages and shared work-cycle readiness without claiming content readiness', () => {
   const current = store.get<Task>('task', task.id)!;
   current.stage = 'acceptance';
   current.revision = 'sha';
   current.workAuthor = 'builder';
   current.assignmentId = null;
-  current.evidence = [{ kind: 'acceptance', revision: 'sha', passed: true, sessionId: 'builder', detail: 'Self' }];
+  current.evidence = [{ kind: 'acceptance', revision: 'sha', workCycle: 1, passed: true, sessionId: 'acceptor', detail: 'Independent acceptance' }];
+  current.workCycle = 2;
   store.put('task', task.id, current);
   expect(read('next', 'coordinator', []).tasks[0].actions[1].missing).toContain('acceptance');
-  current.evidence[0].sessionId = 'acceptor';
+  current.workCycle = 1;
   store.put('task', task.id, current);
   expect(read('next', 'coordinator', []).tasks[0].actions[1].missing).not.toContain('acceptance');
   current.stage = 'done';
@@ -118,4 +119,50 @@ it('uses configured terminal stages and reports independent acceptance as unveri
   current.title = 'x'.repeat(17000);
   store.put('task', task.id, current);
   expect(() => read('context-get', 'coordinator')).toThrow('exceeds 16384');
+});
+
+it('shows retained same-SHA evidence as insufficient after an actual rework transition', () => {
+  const input = { taskId: task.id, revision: 'same-sha' };
+  factory.submitWork(actors.implementer, { ...input, summary: 'Work' });
+  factory.recordCheck(actors.implementer, { ...input, passed: true, command: 'make check' });
+  let current = store.get<Task>('task', task.id)!;
+  factory.advanceTask(actors.coordinator, { taskId: task.id, expectedVersion: current.version, transition: 'submit' });
+  factory.claim(actors.reviewer, { taskId: task.id });
+  factory.recordReview(actors.reviewer, { ...input, approved: true, summary: 'Review' });
+  current = store.get<Task>('task', task.id)!;
+  factory.advanceTask(actors.coordinator, { taskId: task.id, expectedVersion: current.version, transition: 'approve' });
+  factory.claim(actors.acceptor, { taskId: task.id });
+  factory.recordAcceptance(actors.acceptor, { ...input, accepted: true, summary: 'Accepted' });
+  const before = read('next', 'coordinator').tasks[0];
+  expect(before.actions[1]).toMatchObject({ missing: [], evidenceSatisfied: true, readiness: 'unverified' });
+  current = store.get<Task>('task', task.id)!;
+  factory.advanceTask(actors.coordinator, { taskId: task.id, expectedVersion: current.version, transition: 'rework' });
+  const result = read('context-get', 'implementer').production.tasks[0];
+  expect(result).toMatchObject({ revision: 'same-sha', workCycle: 2 });
+  expect(result.actions[0]).toMatchObject({ missing: ['work', 'check'], evidenceSatisfied: false });
+  expect(result.evidenceRefs).toHaveLength(4);
+  expect(result.evidenceRefs.every((item: {workCycle: number}) => item.workCycle === 1)).toBe(true);
+});
+
+it('interprets legacy task and evidence cycles as one without writing normalization to SQLite', () => {
+  factory.submitWork(actors.implementer, { taskId: task.id, revision: 'legacy-sha', summary: 'Work' });
+  factory.recordCheck(actors.implementer, { taskId: task.id, revision: 'legacy-sha', passed: true, command: 'make check' });
+  const current = store.get<Task>('task', task.id)!;
+  const legacy = JSON.parse(JSON.stringify(current));
+  delete legacy.workCycle;
+  for (const evidence of legacy.evidence) delete evidence.workCycle;
+  const legacyAssignment = JSON.parse(JSON.stringify(assignment));
+  delete legacyAssignment.workCycle;
+  store.put('task', task.id, legacy);
+  store.put('assignment', assignment.id, legacyAssignment);
+  const before = readFileSync(path);
+  const result = read('context-get', 'implementer', ['--assignment', assignment.id]).production.tasks[0];
+  expect(result.workCycle).toBe(1);
+  expect(result.actions[0].missing).toEqual([]);
+  expect(result.evidenceRefs.every((item: {workCycle: number}) => item.workCycle === 1)).toBe(true);
+  expect(readFileSync(path)).toEqual(before);
+  expect(store.get<Task>('task', task.id)).not.toHaveProperty('workCycle');
+  const updated = factory.recordCheck(actors.implementer, { taskId: task.id, revision: 'legacy-sha', passed: false, command: 'make check' });
+  expect(updated.evidence.at(-1)).toMatchObject({ workCycle: 1, passed: false });
+  expect(read().production.tasks[0].actions[0].missing).toEqual(['check']);
 });

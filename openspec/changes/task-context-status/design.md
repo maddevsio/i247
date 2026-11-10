@@ -9,15 +9,17 @@ read before a claim; stage role must match except for the configured coordinator
 
 Status/next query at most 21 project task records, emit at most 20 and a truncated
 flag. Terminal stages come from configuration. Stopped tasks remain visible.
-Only the latest evidence reference per kind at the current revision is emitted;
+Only the latest evidence reference per kind is emitted with its revision/cycle;
 no audit, launch or session history is loaded. JSON has a hard 16384-byte limit;
 oversize fails before stdout is written. TASK narrows oversized project output.
 
-Transition requirements and missing-evidence diagnostics do not establish work
-cycle readiness. In particular retained same-SHA evidence after rework is not a
+Transition diagnostics consume task 05’s pure `evidenceReadiness` helper, the
+same predicate used by Factory.advanceTask. No duplicate freshness logic.
+Task and assignment cycle selectors normalize legacy missing cycles to one
+without writes. Diagnostics do not establish content or authority readiness. In particular retained same-SHA evidence after rework is not a
 fresh verdict. All candidates remain unverified until checked by the existing
 state-machine/content-readiness owner. Task 05 owns that engine contract; this
-change does not duplicate its fix. The existing independent acceptor owns content
+change imports its helper and does not duplicate its fix. The existing independent acceptor owns content
 readiness; coordinator observes and follows verified permitted transitions.
 
 Project supervisor.threadId emits reportTo with the configured coordinator role,

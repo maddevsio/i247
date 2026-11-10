@@ -35,10 +35,10 @@ export function runCli(args: string[], write: (text: string) => void): void {
     const snapshot = scoped ? productionContext(config, values.role, values.project, values.db!, values.task, values.assignment) : undefined;
     const result = command === 'context-get' ? { ...baseline, ...snapshot && { configuration: values.config, production: snapshot } }
       : { version: 1, kind: command, authority: baseline.authority, reportTo: baseline.reportTo, ...snapshot,
-        ...command === 'status' && { tasks: snapshot!.tasks.map(({ id, objective, stage, version, revision, stopped, stopReason, owner, nextAction, actions, evidenceRefs }) =>
-          ({ id, objective, stage, version, revision, stopped, stopReason, owner, nextAction, actions, evidenceRefs })) },
-        ...command === 'next' && { tasks: snapshot!.tasks.map(({ id, version, revision, owner, nextAction, actions, evidenceRefs }) =>
-          ({ id, version, revision, owner, nextAction, actions, evidenceRefs })) } };
+        ...command === 'status' && { tasks: snapshot!.tasks.map(({ id, objective, stage, version, workCycle, revision, stopped, stopReason, owner, nextAction, actions, evidenceRefs }) =>
+          ({ id, objective, stage, version, workCycle, revision, stopped, stopReason, owner, nextAction, actions, evidenceRefs })) },
+        ...command === 'next' && { tasks: snapshot!.tasks.map(({ id, version, workCycle, revision, owner, nextAction, actions, evidenceRefs }) =>
+          ({ id, version, workCycle, revision, owner, nextAction, actions, evidenceRefs })) } };
     const output = JSON.stringify(result, null, command === 'context-get' ? 2 : undefined) + '\n';
     if (Buffer.byteLength(output) > 16384) throw new Error('Context exceeds 16384 bytes; select a TASK/ASSIGNMENT');
     write(output);

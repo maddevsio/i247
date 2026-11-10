@@ -124,5 +124,33 @@
       "additionalStateCommands": 0
     },
     "note": "One sample per command, same live SQLite, not a benchmark. Before bootstrap measured before edits; legacy overview reproduced with read-only SQL to avoid assuming another runtime identity. Each snapshot uses one SQLite transaction; command counts are operator actions, not SQL statement counts."
+  },
+  "integratedCycleContract": {
+    "dependencyCommit": "31a7a65f0a71c5f062425f625783ac3b34554a22",
+    "taskContext": {
+      "stdoutBytes": 8049,
+      "stderrBytes": 170,
+      "elapsedMs": 219,
+      "exitCode": 0,
+      "jsonStdout": true,
+      "buildExecuted": false
+    },
+    "status": {
+      "stdoutBytes": 11808,
+      "stderrBytes": 170,
+      "elapsedMs": 220,
+      "exitCode": 0,
+      "jsonStdout": true,
+      "buildExecuted": false
+    },
+    "next": {
+      "stdoutBytes": 5667,
+      "stderrBytes": 170,
+      "elapsedMs": 204,
+      "exitCode": 0,
+      "jsonStdout": true,
+      "buildExecuted": false
+    },
+    "note": "Previous entries are original pre-cycle integration smoke; live task counts/evidence can change between reads."
   }
 }

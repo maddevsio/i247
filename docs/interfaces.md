@@ -241,20 +241,23 @@ field. It does not manufacture acceptance criteria.
 `status` exposes compact task state; `next` projects owner/action/evidence fields
 without repeating task objectives and assignment details. Both include current
 owner, revision, next owner action,
-configured transition/version/requirements and latest current-revision evidence
-references. They do not load the audit/history. Project output is limited to 20
+configured transition/version/requirements and latest-per-kind evidence
+references (each labelled with revision and workCycle). They do not load the audit/history. Project output is limited to 20
 tasks with `truncated`; use TASK to narrow. Configured terminal stages are omitted
 unless explicitly selected; stopped tasks remain visible. Each command returns
 one JSON document at most 16384 UTF-8 bytes; an oversized snapshot fails before
 output. Error/build diagnostics go to stderr.
 
-Transition `missing` is diagnostic, not a readiness verdict: candidates remain
-`unverified`, including where old same-SHA evidence survives a rework cycle.
-The state machine must verify the current work cycle and independent content
-acceptor verdict before any allowed transition. This interface grants no authority
+Transition `missing` comes from the shared pure `evidenceReadiness` helper used
+by the state machine: exact revision, exact work cycle, latest result per kind.
+Legacy missing cycles read as one without writing normalization to SQLite.
+`evidenceSatisfied` reports only this evidence test plus the stop flag; candidates
+remain `unverified` for content/authority and require live state-machine
+revalidation before acting. Retained same-SHA evidence from a previous rework
+cycle stays visible with its old cycle but does not satisfy requirements. This interface grants no authority
 to bypass that check. New revision/failed latest checks cannot become passing
-through earlier evidence. Task 05 owns work-cycle enforcement; status does not
-implement a second transition engine.
+through earlier evidence. Task 05 owns work-cycle enforcement and the shared helper; status does not
+implement a second freshness predicate or transition engine.
 
 `reportTo` names the configured coordinator and optional project
 `supervisor.threadId` for routine questions/results. `deliveryAuthority` remains
