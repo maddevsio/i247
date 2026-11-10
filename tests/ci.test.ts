@@ -1,7 +1,7 @@
-import { spawnSync } from 'node:child_process';
+import * as childProcess from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ciSnapshot } from '../src/ci.js';
-import { loadConfig } from '../src/config-file.js';
+import { configuration as config } from './fixture.js';
 import { parseConfig } from '../src/config.js';
 import { runCli } from '../src/cli.js';
 
@@ -13,9 +13,8 @@ const run = { id: 42, head_sha: head, path: '.github/workflows/check.yml', event
   status: 'completed', conclusion: 'success', created_at: time, updated_at: time, html_url: 'https://github.com/run/42' };
 const job = { id: 100, run_id: 42, run_attempt: 1, head_sha: head, name: 'check', status: 'completed', conclusion: 'success',
   started_at: time, completed_at: time, html_url: 'https://github.com/job/100', runner_name: 'fleet-ci-01', labels: ['linux', 'fleet-ci'] };
-const config = () => loadConfig('examples/factory.yaml');
 function reply(...values: unknown[]) {
-  for (const value of values) vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof spawnSync>);
+  for (const value of values) vi.mocked(childProcess.spawnSync).mockReturnValueOnce({ status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof childProcess.spawnSync>);
 }
 function observe(runChanges = {}, jobs: unknown[] = [job], count = jobs.length) {
   reply({ ...run, ...runChanges }, { total_count: count, jobs });
@@ -27,14 +26,14 @@ describe('direct authenticated CI observation', () => {
   it('preserves run/job/source identity and terminal evidence', () => {
     expect(observe()).toMatchObject({ status: 'success', candidate_sha: head, tested_sha: head, identity: 'head',
       source: 'github-actions/gh-api', run, jobs: [job], observed_at: expect.any(String) });
-    expect(spawnSync).toHaveBeenNthCalledWith(1, 'gh', ['api', '--hostname', 'github.com', 'repos/maddevsio/project-24-7/actions/runs/42'], expect.objectContaining({ timeout: 30000, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'] }));
-    expect(vi.mocked(spawnSync).mock.calls[1][1]).toContain('repos/maddevsio/project-24-7/actions/runs/42/attempts/1/jobs?per_page=100');
+    expect(childProcess.spawnSync).toHaveBeenNthCalledWith(1, 'gh', ['api', '--hostname', 'github.com', 'repos/maddevsio/project-24-7/actions/runs/42'], expect.objectContaining({ timeout: 30000, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'] }));
+    expect(vi.mocked(childProcess.spawnSync).mock.calls[1][1]).toContain('repos/maddevsio/project-24-7/actions/runs/42/attempts/1/jobs?per_page=100');
   });
 
   it('discovers only the latest run for the explicit full SHA and configured workflow', () => {
     reply({ workflow_runs: [run] }, run, { total_count: 1, jobs: [job] });
     expect(ciSnapshot(config(), { sha: head }).status).toBe('success');
-    expect(vi.mocked(spawnSync).mock.calls[0][1]).toContain(`repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=${head}&event=push&per_page=1`);
+    expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain(`repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=${head}&event=push&per_page=1`);
   });
 
   it('never treats empty discovery, empty jobs or missing required jobs as success', () => {
@@ -95,12 +94,12 @@ describe('direct authenticated CI observation', () => {
     const absent = config();
     delete absent.ciSource;
     expect(ciSnapshot(absent, { sha: head }).reason).toBe('unconfigured');
-    expect(spawnSync).not.toHaveBeenCalled();
+    expect(childProcess.spawnSync).not.toHaveBeenCalled();
     for (const result of [{ status: 1, stderr: 'secret' }, { status: 0, error: new Error('timeout') }, { status: 0, stdout: 'invalid' }, { status: 0, stdout: '{}' }]) {
-      vi.mocked(spawnSync).mockReturnValueOnce(result as unknown as ReturnType<typeof spawnSync>);
+      vi.mocked(childProcess.spawnSync).mockReturnValueOnce(result as unknown as ReturnType<typeof childProcess.spawnSync>);
       expect(ciSnapshot(config(), { sha: head, run: '42' })).toMatchObject({ status: 'unavailable', reason: 'github_or_payload_unavailable' });
     }
-    vi.mocked(spawnSync).mockImplementationOnce(() => { throw new Error('spawn unavailable'); });
+    vi.mocked(childProcess.spawnSync).mockImplementationOnce(() => { throw new Error('spawn unavailable'); });
     expect(ciSnapshot(config(), { sha: head }).status).toBe('unavailable');
     reply(run, {});
     expect(ciSnapshot(config(), { sha: head, run: '42' }).status).toBe('unavailable');
@@ -117,7 +116,7 @@ describe('direct authenticated CI observation', () => {
       { sha: head, mode: 'pr-merge' }, { sha: head, mode: 'pr-merge', run: '42' }, { sha: head, mode: 'other' }]) {
       expect(() => ciSnapshot(config(), request)).toThrow();
     }
-    expect(spawnSync).not.toHaveBeenCalled();
+    expect(childProcess.spawnSync).not.toHaveBeenCalled();
   });
 
   it('exposes a DB-free JSON CLI and rejects invalid invocation', () => {
