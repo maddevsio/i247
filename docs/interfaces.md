@@ -230,7 +230,7 @@ belongs to the installed `gh` CLI; credentials and raw command stderr are never
 returned. Requests explicitly target github.com, use no shell or stdin, and have
 30-second and 1-MiB limits each. No request is made until explicit invocation.
 
-Without RUN, a workflow query selects the newest run for the exact SHA; empty
+Without RUN, a workflow query selects the newest push run for the exact SHA; empty
 results are `no-run`, even if another revision passed. With RUN, that run must
 match the full SHA and workflow path. Jobs come from its explicit run attempt.
 All returned jobs must match run/attempt/SHA, and all must finish successfully;

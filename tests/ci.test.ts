@@ -34,7 +34,7 @@ describe('direct authenticated CI observation', () => {
   it('discovers only the latest run for the explicit full SHA and configured workflow', () => {
     reply({ workflow_runs: [run] }, run, { total_count: 1, jobs: [job] });
     expect(ciSnapshot(config(), { sha: head }).status).toBe('success');
-    expect(vi.mocked(spawnSync).mock.calls[0][1]).toContain(`repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=${head}&per_page=1`);
+    expect(vi.mocked(spawnSync).mock.calls[0][1]).toContain(`repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=${head}&event=push&per_page=1`);
   });
 
   it('never treats empty discovery, empty jobs or missing required jobs as success', () => {

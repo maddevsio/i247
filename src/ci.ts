@@ -54,7 +54,7 @@ export function ciSnapshot(config: FactoryConfig, request: { sha?: string; run?:
     evidence.tested_sha = testedSha;
     let runId = input.run;
     if (!runId) {
-      const list = z.object({ workflow_runs: z.array(runSchema) }).parse(api(`${root}/actions/workflows/${source.workflow}/runs?head_sha=${testedSha}&per_page=1`));
+      const list = z.object({ workflow_runs: z.array(runSchema) }).parse(api(`${root}/actions/workflows/${source.workflow}/runs?head_sha=${testedSha}&event=push&per_page=1`));
       if (list.workflow_runs.length === 0) return finish('no-run', 'no_matching_run');
       runId = String(list.workflow_runs[0].id);
     }

@@ -204,7 +204,7 @@ For a direct authenticated CI observation independent of T3's watcher:
 
 ```sh
 make ci-status SHA=76b1764c505af8abcd314692e0bc66a14c036279 RUN=42880436956
-# Omit RUN to discover the latest configured workflow run for the exact SHA.
+# Omit RUN to discover the latest configured workflow push run for the exact SHA.
 ```
 
 Read JSON `status`, not the command exit code, as the CI result. Required jobs,
