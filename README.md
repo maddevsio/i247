@@ -260,9 +260,10 @@ Never fill another role's verdict. API failures abort visibly; inspect uncertain
 writes before explicit retry. A concurrent edit can still race GitHub's
 nontransactional update: this is not exactly-once or OS-level role authentication.
 
-Current output observes native exact-head CI/reviews. Work cycle and independent
-acceptance remain unknown pending the GitHub lifecycle phase; native CI pass alone
-is not overall readiness. Assignment and decision mutation commands are not implemented by this phase. See [pilot design](openspec/changes/github-production-pilot/design.md),
+Current output combines native exact-head CI/reviews with canonical managed BODY
+results and independent decisions. Native CI pass alone is not overall readiness.
+Use the [worker completion protocol](docs/worker-protocol.md) for assignment,
+result publication, explicit retry, CI and delivery. See [pilot design](openspec/changes/github-production-pilot/design.md),
 [coordinator entry](docs/coordinator-entry.md) and [filled example](docs/examples/pr-readiness.md).
 
 The dependent task-status slice adds `make task-status ISSUE=8 FORMAT=markdown`
