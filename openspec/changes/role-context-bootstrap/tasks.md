@@ -16,3 +16,12 @@
 - [ ] 2.2 Record exact-revision work/check evidence after the real gate.
 - [ ] 2.3 Bootstrap the next reviewer through context-get and obtain independent review.
 - [ ] 2.4 Publish a linked feature PR without merging automatically.
+
+## 3. JSCPD parity follow-up
+
+- [x] 3.1 Read canonical runbooks config and Makefile without modifying them.
+- [x] 3.2 Enable consistent identifiers, literals, weak comments, 3-line gaps and 0.85/20-node AST detection; preserve authored scope and 5/50 floors.
+- [x] 3.3 Keep zero thresholds, empty-scan rejection and all five dead-code categories with tests and entry exports.
+- [x] 3.4 Consolidate six genuine baseline clone findings without suppressions, exclusions or exception registries.
+- [x] 3.5 Emit compact AI plus full JSON reports in gitignored build output; add permanent real-CLI detector/category probes.
+- [x] 3.6 Pass the complete make check with 100% in all four coverage dimensions, zero clones and zero dead code.

@@ -1,7 +1,28 @@
 {
-  "path": ["src", "tests", "vitest.config.ts", "eslint.config.js"],
-  "format": ["typescript", "javascript"],
+  "path": [
+    "src",
+    "tests",
+    "vitest.config.ts",
+    "eslint.config.js"
+  ],
+  "format": [
+    "typescript",
+    "javascript"
+  ],
   "threshold": 0,
-  "reporters": ["console"],
-  "gitignore": true
+  "reporters": [
+    "ai",
+    "json"
+  ],
+  "gitignore": true,
+  "output": "dist/code-quality/duplicates",
+  "failOnEmpty": true,
+  "minLines": 5,
+  "minTokens": 50,
+  "mode": "weak",
+  "ignoreIdentifiers": "consistent",
+  "ignoreLiterals": true,
+  "similarity": 0.85,
+  "minNodes": 20,
+  "maxGapLines": 3
 }

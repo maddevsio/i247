@@ -59,6 +59,20 @@ describe('role-bound production interfaces', () => {
     expect(() => callTool(worker, 'context.get', { taskId: task.id, topic: 'product', offset: 0, limit: 9000 })).toThrow();
   });
 
+  it('binds evidence kinds on the server and rejects foreign kind or capability inputs', () => {
+    const worker = createTools(config, actors.implementer, factory);
+    callTool(worker, 'assignment.claim', { taskId: task.id });
+    callTool(worker, 'work.submit', { taskId: task.id, revision: 'candidate', summary: 'Implemented' });
+    const check = { taskId: task.id, revision: 'candidate', passed: true, command: 'make check' };
+    for (const extra of [{ kind: 'review' }, { capability: 'acceptance.record' }, { role: 'reviewer' }]) {
+      expect(() => callTool(worker, 'check.record', { ...check, ...extra })).toThrow();
+    }
+    expect(() => callTool(worker, 'review.record', { ...check, approved: true, summary: 'Forged' })).toThrow('unavailable');
+    const result = callTool(worker, 'check.record', check) as Task;
+    expect(result.evidence.map(item => item.kind)).toEqual(['work', 'check']);
+    expect(result.evidence.at(-1)).toMatchObject({ revision: 'candidate', sessionId: actors.implementer.sessionId });
+  });
+
   it('persists launch bindings, human stops and explicit capacity uncertainty', () => {
     const intent = callTool(tools, 'launch.request', { taskId: task.id, requestId: 'launch-example' }) as { id: string };
     const bound = callTool(tools, 'launch.bind', { intentId: intent.id, threadId: 'actual-thread', link: 't3-thread://v2/environment/thread' }) as { status: string };
