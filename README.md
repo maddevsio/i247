@@ -37,6 +37,15 @@ Every completed implementation must pass `make check`: tests with 100% coverage
 in all four dimensions, zero JSCPD duplication and zero JSCPD dead-code findings,
 alongside typechecking and build validation. See [agent rules](AGENTS.md).
 
+GitHub Actions runs `npm ci` and `make check` for pushes and pull requests on
+the Fleet self-hosted runner labels `[linux, fleet-ci]`. The runner group must
+allow this repository; enabling Actions alone does not grant runner access.
+The check job has a 20-minute execution timeout and retains its command log as
+an artifact for seven days, including when a command fails. Bash pipe failure
+propagation keeps a failed installation or gate red even when the log uploads.
+Verify the actual run's commit SHA, job runner and conclusion before treating
+hosted CI as passing. A queued job or an empty check list is not success.
+
 ## Specialist startup
 
 Give a specialist one command, with any configured role name:
