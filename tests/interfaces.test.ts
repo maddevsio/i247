@@ -85,6 +85,39 @@ describe('role-bound production interfaces', () => {
     expect(callTool(tools, 'task.resume', { taskId: task.id })).toMatchObject({ stopped: false });
   });
 
+  it('dispatches independent legacy work, yields by closing the process, and resumes on evidence without duplicate transitions', () => {
+    // Real capability/store behavior; not a claim of live T3 alarm delivery or pilot acceptance.
+    config.roles.router = config.roles.coordinator;
+    delete config.roles.coordinator;
+    config.topology.coordinator = 'router';
+    const router = { role: 'router', sessionId: 'same-coordinator' };
+    tools = createTools(config, router, factory);
+    const independent = callTool(tools, 'task.create', { requestId: 'independent', projectId: 'sample', processId: 'feature', title: 'Independent worker continues' }) as Task;
+    const request = { taskId: task.id, requestId: 'bounded-dispatch' };
+    const launched = callTool(tools, 'launch.request', request);
+    const beforeYield = factory.overview(router);
+    for (const forbidden of ['work.submit', 'review.record', 'acceptance.record', 'context.get']) {
+      expect(() => callTool(tools, forbidden, { taskId: task.id })).toThrow('unavailable');
+    }
+    store.close(); // Yield does not wait for all workers; no schedule is enabled or reset.
+    store = new Store(join(directory, 'state.sqlite'));
+    factory = new Factory(config, store);
+    tools = createTools(config, router, factory);
+    expect(callTool(tools, 'launch.request', request)).toEqual(launched);
+    expect(factory.overview(router)).toEqual(beforeYield);
+    const worker = createTools(config, actors.implementer, factory);
+    callTool(worker, 'assignment.claim', { taskId: task.id });
+    callTool(worker, 'work.submit', { taskId: task.id, revision: 'event-candidate', summary: 'Worker reply' });
+    const reported = callTool(worker, 'check.record', { taskId: task.id, revision: 'event-candidate', passed: true, command: 'fixture gate, not pilot proof' }) as Task;
+    const transition = { taskId: task.id, expectedVersion: reported.version, transition: 'submit' };
+    expect(callTool(tools, 'task.advance', transition)).toMatchObject({ stage: 'review' });
+    const afterResume = factory.overview(router);
+    expect(afterResume.tasks.find(t => t.id === independent.id)).toMatchObject({ stage: 'implementation', stopped: false });
+    expect(() => callTool(tools, 'task.advance', transition)).toThrow('Stale task version');
+    expect(() => callTool(tools, 'launch.request', request)).toThrow('earlier stage activation');
+    expect(factory.overview(router)).toEqual(afterResume);
+  });
+
   function contextTools(): FactoryTool[] {
     const worker = createTools(config, actors.implementer, factory);
     callTool(worker, 'assignment.claim', { taskId: task.id });

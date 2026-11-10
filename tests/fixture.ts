@@ -23,3 +23,7 @@ export function verificationWorkspace() {
   mkdirSync(root);
   return { directory, root, db: join(directory, 'production.sqlite') };
 }
+
+/** Shared exact-revision identities for native CI and PR observation tests. */
+export const candidateSha = 'a'.repeat(40);
+export const previousSha = 'b'.repeat(40);

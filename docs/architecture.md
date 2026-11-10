@@ -145,3 +145,15 @@ for duplication and dead code; generated/build/vendor output is not source.
 The supplied article is design inspiration, not a claim of available product
 features. This version deliberately omits autonomous infrastructure repair,
 cross-machine execution, speculative work and automatic merge.
+
+## GitHub pilot projection boundary
+
+The explicit issue #8 experiment uses GitHub alone for new pilot facts; the
+SQLite core above remains legacy authority only. `src/pr-observation.ts` reads
+bounded native PR/check/review observations through the installed authenticated
+`gh api`; `src/pr-status.ts` projects versioned project-configured outcomes and
+publishes a single managed section. There is no task import, pilot DB, automatic
+T3 client or lifecycle verdict inference. API or incomplete-observation failures
+abort; missing facts remain unknown. The publisher checks the configured account,
+observes twice before writing and verifies readback, but cannot make GitHub writes
+transactional. Its body-writer account convention does not authenticate a T3 role.

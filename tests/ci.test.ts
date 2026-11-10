@@ -1,13 +1,11 @@
 import * as childProcess from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ciSnapshot } from '../src/ci.js';
-import { configuration as config } from './fixture.js';
+import { configuration as config, candidateSha as head, previousSha as merge } from './fixture.js';
 import { parseConfig } from '../src/config.js';
 import { runCli } from '../src/cli.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
-const head = 'a'.repeat(40);
-const merge = 'b'.repeat(40);
 const time = '2026-11-10T18:59:36Z';
 const run = { id: 42, head_sha: head, path: '.github/workflows/check.yml', event: 'push', run_attempt: 1,
   status: 'completed', conclusion: 'success', created_at: time, updated_at: time, html_url: 'https://github.com/run/42' };
