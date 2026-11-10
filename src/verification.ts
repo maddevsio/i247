@@ -25,7 +25,7 @@ export function runVerification(factory: Pick<Factory, 'beginVerification' | 'fi
       throw new Error('Verification requires the exact revision and a clean checkout before execution');
     }
     const environment = { ...process.env };
-    for (const key of ['MAKEFLAGS', 'MFLAGS', 'MAKEOVERRIDES', 'GNUMAKEFLAGS', 'MAKELEVEL',
+    for (const key of ['MAKEFILES', 'MAKE', 'MAKE_COMMAND', 'MAKEFLAGS', 'MFLAGS', 'MAKEOVERRIDES', 'GNUMAKEFLAGS', 'MAKELEVEL',
       'CONFIG', 'DB', 'ROLE', 'SESSION', 'TASK', 'REVISION', 'CHECK', 'CHECKOUT', 'PROJECT']) delete environment[key];
     const execution = spawnSync(result.command[0], result.command.slice(1), { cwd: actual, encoding: 'utf8',
       env: environment, timeout: check.timeoutMs, maxBuffer: 65536, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });

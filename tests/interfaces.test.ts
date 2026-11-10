@@ -322,6 +322,21 @@ describe('allowlisted Make verification', () => {
     expect(run().result).toMatchObject({ passed: true, exitCode: 0 });
   });
 
+  it.each(['MAKEFILES', 'MAKE', 'MAKE_COMMAND'])('does not let inherited %s mask a failing configured check', control => {
+    recipe('quality', control === 'MAKEFILES' ? '@exit 7' : '@$(MAKE) child\nchild:\n\t@exit 7');
+    const baseline = run();
+    expect(baseline.result).toMatchObject({ passed: false, exitCode: 2 });
+    const injected = join(directory, 'injected.mk');
+    writeFileSync(injected, 'SHELL := /bin/true\n');
+    vi.stubEnv(control, control === 'MAKEFILES' ? injected : '/bin/true');
+    const polluted = run();
+    expect(polluted.result).toMatchObject({ passed: false, exitCode: 2, before: revision, after: revision });
+    expect(git('status', '--porcelain')).toBe('');
+    expect(git('rev-parse', 'HEAD')).toBe(revision);
+    expect(factory.readiness(current(), 'submit')).toEqual(['check']);
+    expect(current().evidence.filter(item => item.kind === 'check').map(item => item.passed)).toEqual([false, false]);
+  });
+
   it('bounds command runtime and output and keeps failures nonpassing', () => {
     recipe('timeout', `${process.execPath} -e "setTimeout(() => {}, 20000)"`);
     config.projects.sample.verification!.quality.timeoutMs = 100;
