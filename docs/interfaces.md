@@ -173,3 +173,48 @@ SQLite persists the intent before T3 is contacted. Repeated binding is
 idempotent. The factory does not pretend it launched a thread or guarantee
 exactly-once external effects. Configure T3/MCP credentials in the operator's
 runtime; this repository never stores them.
+
+## Advisory capacity command
+
+```sh
+make capacity
+make capacity CONFIG=/path/to/factory.yaml
+```
+
+This prints one JSON document on stdout; build diagnostics go to stderr. It uses
+ROLE/SESSION startup configuration (sample defaults: coordinator/operator), checks
+`capacity.snapshot` authority, and does not open the production DB. MCP
+`capacity.snapshot` uses the same adapter. Startup context points to this command
+without executing it. Profile quota remains unknown until explicit routing binds
+an allowed profile to observed source data; product names do not imply model fit.
+
+An optional top-level configuration connects the existing Fleet source:
+
+```yaml
+capacitySource:
+  command: [make, -s, agent-capacity, FORMAT=json]
+  cwd: /path/to/enji-fleet
+  cacheFile: ../.state/capacity.json
+```
+
+Paths resolve against the YAML file. The example factory stays portable and
+unconnected by default. The command runs without a shell, with ignored stdin,
+a fixed 30-second timeout and 64-KiB stream bounds. Raw stderr/errors, account,
+provider labels, pool IDs and model metadata are discarded. Output keeps only
+allowlisted product/source/reason enums, booleans, numeric windows and timestamps;
+unrecognized source/reason strings become null.
+
+`source` distinguishes command/unconnected; top-level status says whether a
+usable snapshot was collected, **not** that any provider can run work. Inspect
+`products[].quota.status`, `observed_at`, `age_seconds`, `freshness` and windows.
+Unknown/unavailable source quotas remain so. Future or older-than-five-minute
+observations and `last_known` quotas are unknown. Expired window percentages are
+null. No automatic model choice or workflow readiness gate is added.
+
+A sanitized cache reuses the same command/cwd result for 60 seconds, including
+failure results, for a dispatch wave. Cache misses recover on explicit request;
+cache-write failures do not block unrelated work. Fleet retains its own longer
+provider cache/backoff. The adapter neither copies collectors nor bypasses that
+backoff, polls endpoints, refreshes tokens or selects paid fallback. No source
+means unknown, never invented quota. Fixed command failure reasons are timeout,
+output_limit, command_failed or malformed; stale observations report stale.

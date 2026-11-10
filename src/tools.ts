@@ -3,6 +3,7 @@ import { openSync, closeSync, readSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import type { Capability, FactoryConfig } from './config.js';
+import { capacitySnapshot } from './capacity.js';
 import { authorize, Factory } from './domain/engine.js';
 import type { Actor } from './domain/types.js';
 
@@ -75,9 +76,9 @@ export const toolCatalog = [
   tool('task.resume', 'Resume stopped production only under coordinator authority.', taskId, (_config, actor, factory, input) => factory.resumeTask(actor, input)),
   tool('launch.request', 'Persist a launch intent before arranging execution with native T3 dialogue tools.', taskId.extend({ requestId: text }), (_config, actor, factory, input) => factory.requestLaunch(actor, input)),
   tool('launch.bind', 'Bind only an actual returned T3 dialogue; do not fabricate a launch or exactly-once execution.', z.object({ intentId: text, threadId: text, link: z.string().url().startsWith('t3-thread://') }).strict(), (_config, actor, factory, input) => factory.bindLaunch(actor, input)),
-  tool('capacity.snapshot', 'Read observed capacity; keep quota unknown while its source is unconnected.', z.object({}).strict(), (config, actor) => {
+  tool('capacity.snapshot', 'Read advisory external command capacity or explicit unknown; never choose a model.', z.object({}).strict(), (config, actor) => {
     authorize(config, actor, 'capacity.snapshot');
-    return { source: 'unconnected', profiles: Object.entries(config.profiles).map(([id, profile]) => ({ id, ...profile, quota: 'unknown' })) };
+    return { ...capacitySnapshot(config), profiles: Object.entries(config.profiles).map(([id, profile]) => ({ id, ...profile, quota: 'unknown' })) };
   }),
   tool('context.get', 'Read declared context on demand through an owned assignment with bounded ranges and source hashes.', taskId.extend({ topic: text, offset: z.number().int().nonnegative(), limit: z.number().int().min(1).max(8192) }), (_config, actor, factory, input) => readContext(factory.contextProject(actor, input), input.topic, input.offset, input.limit)),
 ];

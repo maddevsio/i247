@@ -95,8 +95,11 @@ versions and persistent history guard against stale reports. Restart preserves
 unfinished assignments, launch intents and evidence; it does not mean that a
 running OS process survives or an external side effect is exactly-once.
 
-Capacity is a port: return observed values with freshness, or explicit unknown.
-There is no invented quota estimate or account-switching policy in this version.
+Capacity uses a bounded optional command port in `src/capacity.ts` with a
+sanitized schema projection in `src/capacity-schema.ts`. Explicit requests reuse
+a fresh sanitized result, preserve external collector cache/backoff, and return
+observed values with freshness or explicit unknown. There is no model-selection
+heuristic, invented estimate or account-switching policy.
 Task intake is also a port, initially represented by manual creation.
 
 ## Implementation ownership

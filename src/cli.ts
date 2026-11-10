@@ -2,7 +2,8 @@ import { parseArgs } from 'node:util';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { loadConfig } from './config-file.js';
-import { Factory } from './domain/engine.js';
+import { capacitySnapshot } from './capacity.js';
+import { authorize, Factory } from './domain/engine.js';
 import { runDemo } from './demo.js';
 import { startMcp } from './stdio.js';
 import { Store } from './storage.js';
@@ -15,6 +16,13 @@ export function runCli(args: string[], write: (text: string) => void): void {
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
   } });
   const [command, name, input] = positionals;
+  if (command === 'capacity') {
+    if (!values.config || !values.role || !values.session || values.db !== undefined || positionals.length !== 1) throw new Error('capacity requires config, role and session; no database or extra arguments');
+    const config = loadConfig(values.config);
+    authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
+    write(`${JSON.stringify(capacitySnapshot(config), null, 2)}\n`);
+    return;
+  }
   if (command === 'context-get') {
     if (!values.config || !values.role || !values.project) throw new Error('context-get requires --config PATH --role ROLE --project PROJECT');
     if (positionals.length !== 1 || values.db !== undefined || values.session !== undefined) throw new Error('context-get accepts only --config, --role and --project; task context is optional separate input');
