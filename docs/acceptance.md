@@ -5,8 +5,8 @@
 The accepted scope is a configurable process service around T3, independent
 specialist dialogs, role-specific tools, durable state and revision-bound
 verification. Task-source selection, automatic T3 integration and quota-provider
-selection remain deferred. Requirements are recorded in the active OpenSpec
-change; this file records verification rather than adding product scope.
+selection remain deferred. Current requirements are maintained in GitHub issues and permanent documentation;
+this file records verification rather than adding product scope.
 
 ## Verification record
 
@@ -97,7 +97,7 @@ state and is not committed.
 
 1. Run `make setup`, `make check` and `make demo` in the integrated tree. The gate
    must include typechecking, lint, tests, all four 100% coverage thresholds,
-   zero duplication, zero dead code, build and strict OpenSpec validation.
+   zero duplication, zero dead code and build.
 2. Use CLI manual intake and reopen the database to inspect persisted state.
 3. Connect a real MCP stdio client; verify role-filtered discovery and rejection
    of unavailable tools, malformed payloads and forged identity fields.

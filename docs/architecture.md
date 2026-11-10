@@ -140,7 +140,7 @@ for duplication and dead code; generated/build/vendor output is not source.
 
 - [DeepSeek Super-agent prototype](https://github.com/deepseek-ai/dsh-superagent-prototype): separate work state, assignments and runtime adapters.
 - [T3 external agents](https://github.com/pingdotgg/t3code/blob/main/docs/user/outside-agents.md): supported external MCP integration.
-- [OpenSpec configuration](https://openspec.dev/docs/configuration/config-yaml) and [CLI](https://openspec.dev/docs/cli): repo-local spec-driven change artifacts.
+- [GitHub pilot requirements](https://github.com/maddevsio/project-24-7/issues/8): authoritative scope for the pilot.
 
 The supplied article is design inspiration, not a claim of available product
 features. This version deliberately omits autonomous infrastructure repair,

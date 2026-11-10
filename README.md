@@ -202,18 +202,13 @@ allowlisted verification are reusable contracts for the separate pilot owner.
 
 - [Architecture and module boundaries](docs/architecture.md)
 - [Accepted Fleet process provenance](docs/salvage/fleet-process.md)
-- [Active startup and quality-gate change](openspec/changes/role-context-bootstrap/proposal.md)
-- [Scoped delegated delivery change](openspec/changes/scoped-delivery-authority/proposal.md)
-- [Prototype change](openspec/changes/bootstrap-factory/proposal.md)
-- [Acceptance requirements](openspec/changes/bootstrap-factory/specs/factory/spec.md)
-- [Implementation checklist](openspec/changes/bootstrap-factory/tasks.md)
+- [GitHub pilot requirements](https://github.com/maddevsio/project-24-7/issues/8)
 - [Verification record](docs/acceptance.md)
 
-OpenSpec is used to develop this repository, not to feed factory work. Its
-repo-local structure was initialized with OpenSpec 1.17.0. The proposed design
-draws on the supplied DeepSeek Super-agent article; direct specialist dialogs
-and role-specific state-machine tools are explicit user requirements that differ
-from the article's centralized external interaction.
+GitHub issues are the task source. The proposed design draws on the supplied
+DeepSeek Super-agent article; direct specialist dialogs and role-specific
+state-machine tools are explicit user requirements that differ from the article's
+centralized external interaction.
 
 For a direct authenticated CI observation independent of T3's watcher:
 
@@ -252,7 +247,7 @@ nontransactional update: this is not exactly-once or OS-level role authenticatio
 
 Current output observes native exact-head CI/reviews. Work cycle and independent
 acceptance remain unknown pending the GitHub lifecycle phase; native CI pass alone
-is not overall readiness. Assignment and decision mutation commands are not implemented by this phase. See [pilot design](openspec/changes/github-production-pilot/design.md),
+is not overall readiness. Assignment and decision mutation commands are not implemented by this phase. See [pilot requirements](https://github.com/maddevsio/project-24-7/issues/8),
 [coordinator entry](docs/coordinator-entry.md) and [filled example](docs/examples/pr-readiness.md).
 
 The dependent task-status slice adds `make task-status ISSUE=8 FORMAT=markdown`
