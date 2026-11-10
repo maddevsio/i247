@@ -43,6 +43,21 @@ describe('configuration', () => {
     expect(parseConfig(config, '/tmp/factory').projects.sample.root).toBe('/tmp/factory/target');
   });
 
+  it('validates optional delegated owner identity and scope as trusted configuration, not tool authority', () => {
+    const config = configuration();
+    const owner = config.projects.sample.deliveryAuthority!;
+    expect(parseConfig(config).projects.sample.deliveryAuthority).toEqual(owner);
+    config.projects.sample.deliveryAuthority = { ...owner, threadId: ` \t${owner.threadId}\n`, scope: `\n${owner.scope}  ` };
+    expect(parseConfig(config).projects.sample.deliveryAuthority).toEqual(owner);
+    for (const invalid of [{ ...owner, threadId: '' }, { ...owner, scope: '' },
+      { ...owner, threadId: ' \t\n ' }, { ...owner, scope: ' \t\n ' },
+      { ...owner, kind: 'human' }, { ...owner, bypass: true }]) {
+      expect(() => parseConfig({ ...config, projects: { sample: { ...config.projects.sample, deliveryAuthority: invalid } } })).toThrow();
+    }
+    delete config.projects.sample.deliveryAuthority;
+    expect(parseConfig(config).projects.sample.deliveryAuthority).toBeUndefined();
+  });
+
   it.each(['projects', 'profiles', 'roles', 'processes'] as const)('requires a nonempty %s registry', (key) => {
     const config = configuration();
     config[key] = {};
