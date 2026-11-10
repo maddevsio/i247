@@ -1,6 +1,6 @@
 # Decision and phased contract
 
-Source: https://github.com/maddevsio/project-24-7/issues/8 MAIN body. Reconciliation: issuecomment-6777681901. One owner/writer: github-pilot-worker under existing assignment issuecomment-6776959867, cycle 1. Publish actual T3 binding as the worker's receipt, never manufacture another assignment.
+Source: https://github.com/maddevsio/project-24-7/issues/8 MAIN body. Reconciliation: issuecomment-6777681901. Historical assignment issuecomment-6776959867 named github-pilot-worker, cycle 1; it does not direct resuming that stopped worker. Publish actual T3 binding as the assigned worker's receipt, never manufacture an assignment.
 
 ## Phase 1: actual command delivery
 
@@ -18,7 +18,7 @@ Queue is a few real linked issues with header readiness/dependencies/owner/stop/
 
 ## Routing and safe restart
 
-Coordinator capability detection uses configured topology, including renamed roles. Status/dispatch/steer/permitted transition/implemented publisher/schedule ownership/root routing/yield only. No implementation/domain analysis/review/acceptance/manual issue or PR assembly/broad PATCH fallback. Missing tools route to the existing worker-owned gap. This is instruction/capability enforcement, not an OS sandbox.
+Coordinator capability detection uses configured topology, including renamed roles. Status/dispatch/steer/permitted transition/implemented publisher/schedule ownership/root routing/yield only. No implementation/domain analysis/review/acceptance/manual issue or PR assembly/broad PATCH fallback. Route missing tools as bounded work to an appropriate available or new owner, releasing conflicting writers before reassignment; do not revive a stopped worker. This is instruction/capability enforcement, not an OS sandbox.
 
 Bound each reconciliation, dispatch eligible independent work, yield without waiting for all workers, and resume on replies. Inspect the existing owner-bound alarm and reuse it under current configuration and owner instructions, including the configured fallback cadence and stale-delivery bound if supported. Never replay launches/approvals/reports on stale reminders or create a duplicate schedule. No custom scheduler. SAFE-RESTART is written only after side effects settle: canonical facts, active owners, actual T3 references and one owned alarm with its actual state. Resume from fresh context in the same thread when authorized, without copying the transcript. Independent observer must record actual dispatch/yield/resume pass/fail; instruction tests alone do not prove live behavior. Current run's model is not changed by future root selection.
 
