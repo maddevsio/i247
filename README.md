@@ -46,6 +46,15 @@ propagation keeps a failed installation or gate red even when the log uploads.
 Verify the actual run's commit SHA, job runner and conclusion before treating
 hosted CI as passing. A queued job or an empty check list is not success.
 
+CI selects Rolldown's pinned WASI binding with `NAPI_RS_FORCE_WASI=error` to
+avoid the native binding during Vitest startup. This retains the same Vitest
+and V8 coverage gates and fails if the WASI binding cannot load. Reproduce that
+CI path locally with `NAPI_RS_FORCE_WASI=error make check`. The previous native
+path on candidate `1d819018` failed before tests with SIGILL (exit 132) on
+`fleet-ci-01` in runs `42879409628` and `42879453849`; these runs demonstrated
+failure propagation, not a passing quality gate. CPU incompatibility is a
+working hypothesis, not a confirmed diagnosis.
+
 ## Specialist startup
 
 Give a specialist one command, with any configured role name:

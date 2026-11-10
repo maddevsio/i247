@@ -14,6 +14,8 @@ jobs:
           cache: npm
       - name: Install and check
         shell: bash
+        env:
+          NAPI_RS_FORCE_WASI: error
         run: |
           set -euo pipefail
           { npm ci && make check; } 2>&1 | tee "$RUNNER_TEMP/check.log"
