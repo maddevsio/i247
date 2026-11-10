@@ -7,7 +7,7 @@ import type { Task } from './domain/types.js';
 import { Store } from './storage.js';
 import { callTool, createTools } from './tools.js';
 
-/** Exercise the documented sample process through the same tools exposed over MCP. */
+/** Exercise the documented sample process through the same tools exposed through the CLI. */
 export function runDemo(config: FactoryConfig): unknown {
   const directory = mkdtempSync(join(tmpdir(), 'project-24-7-demo-'));
   const store = new Store(join(directory, 'factory.sqlite'));

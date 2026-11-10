@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
-import { observePr, selectReadiness } from './pr-observation.js';
+import { observePr, readinessForIssue, selectReadiness } from './pr-observation.js';
 import { prStatus, readinessMarkdown, publishReadiness, prCheck, observeCi } from './pr-status.js';
 import { projectTaskStatus, taskStatusMarkdown } from './task-status.js';
 
@@ -18,7 +18,7 @@ export function runGithubCommand(command: string, values: Record<string, string 
   const config = loadConfig(values.config);
   const project = Object.hasOwn(config.projects, values.project) ? config.projects[values.project] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-  const settings = selectReadiness(project.githubReadiness, values.contract);
+  const settings = task && !values.contract ? readinessForIssue(project.githubReadiness, Number(selector)) : selectReadiness(project.githubReadiness, values.contract);
   if (task) {
     const status = projectTaskStatus(settings, Number(selector));
     write(`${values.format === 'markdown' ? taskStatusMarkdown(status) : JSON.stringify(status, null, 2)}\n`);

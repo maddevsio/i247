@@ -4,22 +4,15 @@ import { stringify } from 'yaml';
 import { createHash } from 'node:crypto';
 import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Client } from '@modelcontextprotocol/client';
-import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCli } from '../src/cli.js';
 import { runDemo } from '../src/demo.js';
 import { Factory } from '../src/domain/engine.js';
 import type { Task, VerificationAttempt } from '../src/domain/types.js';
-import { createMcpServer } from '../src/mcp.js';
-import { startMcp } from '../src/stdio.js';
 import { Store } from '../src/storage.js';
 import { callTool, createTools, type FactoryTool } from '../src/tools.js';
 import { actors, configuration, verificationWorkspace } from './fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
-
-const stdio = vi.hoisted(() => ({ serve: vi.fn() }));
-vi.mock('@modelcontextprotocol/server/stdio', () => ({ serveStdio: stdio.serve }));
 
 describe('role-bound production interfaces', () => {
   let directory: string;
@@ -46,7 +39,6 @@ describe('role-bound production interfaces', () => {
     store.close();
     removeDirectory();
     vi.restoreAllMocks();
-    stdio.serve.mockReset();
   });
 
   it('runs the sample lifecycle through production tools', () => {
@@ -158,34 +150,6 @@ describe('role-bound production interfaces', () => {
     expect(() => context(worker, 0, 1)).toThrow();
   });
 
-  it('serves real MCP discovery, validated calls and domain errors', async () => {
-    const server = createMcpServer(tools);
-    const client = new Client({ name: 'factory-test', version: '1' });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    try {
-      expect((await client.listTools()).tools.map((tool) => tool.name)).toContain('launch.request');
-      const result = await client.callTool({ name: 'production.overview', arguments: {} });
-      expect(result.isError).not.toBe(true);
-      expect(await client.callTool({ name: 'launch.request', arguments: { taskId: 'absent', requestId: 'bad' } })).toMatchObject({ isError: true });
-      expect(await client.callTool({ name: 'task.create', arguments: { role: 'spoof' } })).toMatchObject({ isError: true });
-      await expect(client.callTool({ name: 'review.record', arguments: {} })).rejects.toThrow();
-    } finally {
-      await client.close();
-      await server.close();
-    }
-  });
-
-  it('wires stdio lifecycle cleanup to the underlying MCP session', () => {
-    const close = vi.fn();
-    stdio.serve.mockImplementation((build: () => ReturnType<typeof createMcpServer>) => {
-      build().server.onclose!();
-    });
-    startMcp(tools, close);
-    expect(close).toHaveBeenCalledOnce();
-  });
-
   function cliArgs(): string[] {
     return ['--config', 'examples/factory.yaml', '--db', join(directory, 'nested', 'cli.sqlite'), '--role', 'coordinator', '--session', 'operator'];
   }
@@ -212,7 +176,7 @@ describe('role-bound production interfaces', () => {
     expect(() => runCli([...cliArgs(), 'call', 'work.submit', '{}'], write)).toThrow('unavailable');
   });
 
-  it('runs the actual entry module and serve command without writing nonprotocol stdout', async () => {
+  it('runs the actual entry module with JSON stdout', async () => {
     const previous = process.argv;
     const output = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     process.argv = ['node', 'main.js', ...cliArgs(), 'tools'];
@@ -223,10 +187,6 @@ describe('role-bound production interfaces', () => {
       process.argv = previous;
       output.mockRestore();
     }
-    stdio.serve.mockImplementation((build: () => ReturnType<typeof createMcpServer>) => { build().server.onclose!(); });
-    const write = vi.fn();
-    runCli([...cliArgs(), 'serve'], write);
-    expect(write).not.toHaveBeenCalled();
   });
 
   it('cleans demonstration state when a configured role cannot execute its assignment', () => {

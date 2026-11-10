@@ -44,6 +44,26 @@ projects:
           source: decision
           next: Independent observer and acceptor run live acceptance after lifecycle delivery
       contracts:
+        worker-protocol:
+          issue: 12
+          scopeLabel: Issue 12 executable worker protocol and status gate
+          outcomes:
+            - id: P12-RESULT
+              meaning: Worker protocol and current status gate verified at the candidate
+              source: result
+              next: Assigned worker records scoped exact-revision evidence
+            - id: P12-CI
+              meaning: Configured hosted CI passes at the candidate SHA
+              source: ci
+              next: Reuse green or wait pending; otherwise follow the explicit CI action
+            - id: P12-REVIEW
+              meaning: Independent review of this exact candidate and cycle
+              source: review
+              next: Assigned reviewer records their own decision
+            - id: P12-ACCEPTANCE
+              meaning: Independent scoped acceptance of the worker protocol
+              source: decision
+              next: Assigned acceptor records their own decision
         manual-ci:
           issue: 33
           scopeLabel: Explicit SHA-bound candidate CI and observation-only dispatch guidance
