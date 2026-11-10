@@ -199,6 +199,69 @@ describe('independent decisions and permitted coordinator transitions', () => {
     expect(() => assign('another-assignment')).toThrow('Decision scope already assigned');
   });
 
+  it('assigns changed requirements on an unassigned child atomically without reviving its parent owner', () => {
+    const state = canonicalState(12); state.assignment = null; state.binding = null; f.setState(state);
+    const parent = f.state(); parent.assignment!.active = false; f.setState(parent);
+    const issue = f.issues.get(12)!;
+    issue.body = replaceBodyState('## Outcome and problem\n\nCurrent child requirements after manual refinement.\n', state);
+    const untouched = issue.body;
+    const input = { projectId: 'sample', issue: 12, expectedVersion: state.version, requestId: 'fresh-child-owner', action: 'assign',
+      targetId: 'child-implementation', targetOwner: 'fresh-worker', targetRole: 'implementer', targetSession: actors.implementer.sessionId,
+      targetReference: 't3-thread://v2/environment/fresh-worker', scope: ['P12-RESULT'] };
+    expect(() => update(input)).toThrow('Only coordinator');
+    expect(() => update({ ...input, scope: ['FOREIGN'] }, actors.coordinator)).toThrow('outside configured');
+    expect(() => update({ ...input, expectedVersion: 0 }, actors.coordinator)).toThrow('Stale BODY version');
+    expect(issue.body).toBe(untouched);
+    expect(update(input, actors.coordinator)).toMatchObject({ status: 'recorded', version: 2 });
+    const assigned = f.state(12);
+    expect(assigned.requirements.snapshot).toContain('Current child requirements after manual refinement.');
+    expect(assigned.requirementsHistory).toEqual([{ requirements: state.requirements, reference: taskUrl(12), at: state.updatedAt }]);
+    expect(assigned.assignment).toMatchObject({ id: input.targetId, sessionId: actors.implementer.sessionId, workCycle: 1, scope: input.scope });
+    expect(assigned.binding?.link).toBe(input.targetReference);
+    expect(assigned.progress).toBeNull(); expect(assigned.decisions).toEqual([]);
+    expect(update(input, actors.coordinator)).toMatchObject({ changed: false, version: 2 });
+    expect(f.state(12)).toEqual(assigned);
+    expect(() => update({ ...input, requestId: 'duplicate-child-owner', expectedVersion: assigned.version }, actors.coordinator)).toThrow('no duplicate ownership');
+    const progress = { ...result('fresh-child-result'), issue: 12, expectedVersion: assigned.version,
+      progress: { ...result().progress, outcomes: [{ id: 'P12-RESULT', verdict: 'passed', summary: 'Own current result', evidence: [taskUrl(12)] }] } };
+    expect(update(progress)).toMatchObject({ status: 'published' });
+    expect(f.state(12).progress).toMatchObject({ assignmentId: input.targetId, requirementsHash: assigned.requirements.hash, sessionId: actors.implementer.sessionId });
+    expect(f.state().assignment?.active).toBe(false);
+  });
+
+  it('does not assign a child when requirements change between observation and write', () => {
+    const state = canonicalState(12); state.assignment = null; state.binding = null; f.setState(state);
+    const issue = f.issues.get(12)!;
+    issue.body += '\nCurrent human requirements before assignment.\n';
+    let reads = 0;
+    f.hook((endpoint, patch) => {
+      if (!patch && endpoint.endsWith('/issues/12') && ++reads === 2) issue.body += '\nConcurrent human requirement.\n';
+    });
+    expect(() => update({ projectId: 'sample', issue: 12, expectedVersion: state.version, requestId: 'racing-child-owner', action: 'assign',
+      targetId: 'child-owner', targetOwner: 'worker', targetRole: 'implementer', targetSession: actors.implementer.sessionId,
+      targetReference: 't3-thread://v2/environment/worker', scope: ['P12-RESULT'] }, actors.coordinator)).toThrow('Canonical write failed or uncertain');
+    expect(f.calls.some(call => call.patch)).toBe(false);
+    expect(f.state(12)).toEqual(state);
+    expect(issue.body).toContain('Concurrent human requirement.');
+  });
+
+  it('starts a later cycle for replacement ownership without reviving old results or independent decisions', () => {
+    update(result());
+    settings().outcomes[0].source = 'decision'; assign(); decide(decision());
+    expect(prStatus(settings(), observePr(settings(), 17)).rows[0].verdict).toBe('passed');
+    const retired = f.state(); retired.assignment!.active = false; f.setState(retired);
+    update({ ...base('replacement-owner', 'assign'), targetId: 'replacement', targetOwner: 'replacement-worker', targetRole: 'implementer',
+      targetSession: 'replacement-session', targetReference: 't3-thread://v2/environment/replacement', scope: ['SCOPE'] }, actors.coordinator);
+    const replaced = f.state();
+    expect(replaced.assignment).toMatchObject({ id: 'replacement', workCycle: retired.assignment!.workCycle + 1 });
+    expect(replaced.progress).toBeNull();
+    expect(replaced.decisionAssignments.every(assignment => !assignment.active)).toBe(true);
+    expect(replaced.decisions).toEqual(retired.decisions);
+    expect(replaced.requirementsHistory).toEqual(retired.requirementsHistory);
+    expect(prStatus(settings(), observePr(settings(), 17)).rows[0].verdict).toBe('unknown');
+    expect(() => decide(decision('retired-decision'))).toThrow('assignment/cycle/scope');
+  });
+
   it('fails closed on malformed/current requirements and context configuration rather than guessing role or source', () => {
     expect(() => selectReadiness(settings(), 'constructor')).toThrow('Unknown');
     expect(selectReadiness(settings(), '').scopeLabel).toBe(settings().scopeLabel);
