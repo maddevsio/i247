@@ -28,8 +28,9 @@ export function requirementsText(body: string): string {
     const section = managedSection(body, start, end);
     if (section) body = body.slice(0, section.start) + body.slice(section.end);
   }
-  const headings = markdownLines(body).filter(item => !item.code && /^## Outcome and problem[ \t]*\r?$/.test(item.line));
+  const headings = markdownLines(body).filter(item => !item.code && /^## Outcome(?: and problem)?[ \t]*\r?$/.test(item.line));
   if (headings.length === 0) throw new Error('Issue lacks canonical Outcome and problem requirements; unknown');
   if (headings.length !== 1) throw new Error('Ambiguous canonical requirements heading');
+  if (/^## Outcome[ \t]*\r?$/.test(headings[0].line) && !body.slice(headings[0].offset + headings[0].line.length).split(/\n## /, 1)[0].trim()) throw new Error('Issue lacks outcome requirements; unknown');
   return body.slice(headings[0].offset);
 }

@@ -151,6 +151,15 @@ describe('bounded actionable GitHub task status', () => {
     expect(() => issueRequirements(body + body)).toThrow('Ambiguous');
   });
 
+  it('accepts the concise outcome heading without changing its bytes or guessing missing content', () => {
+    const concise = '## Outcome\r\n\r\nRemove the old workflow.\r\n\r\n## Acceptance\r\n\r\nVerify the result.\r\n';
+    expect(issueRequirements('Header\r\n' + concise)).toBe(concise);
+    expect(digest(issueRequirements(concise))).toBe(digest(concise));
+    expect(() => issueRequirements('## Outcome\n\n## Acceptance\n\nOnly criteria.')).toThrow('outcome requirements');
+    expect(() => issueRequirements('## Outcome\nText\n\n' + body)).toThrow('Ambiguous');
+    expect(() => issueRequirements('```\n## Outcome\nText\n```')).toThrow('unknown');
+  });
+
   it('keeps narrative and repeated provenance out of the compact view while retaining full historical detail', () => {
     const report = progress(); report.reason = 'Old alarm disabled report. '.repeat(30); report.next = 'Next step. '.repeat(30);
     records.push(comment(3, report));
