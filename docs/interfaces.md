@@ -15,9 +15,7 @@ node dist/main.js --config examples/factory.yaml --db .state/factory.sqlite \
 
 Replace `serve` with `tools` to inspect that identity's tools, or with
 `call TOOL 'JSON'` to execute one. CLI and MCP share input schemas and domain
-authorization. Run `make demo` for a temporary-database lifecycle through the
-sample process; its check evidence is explicitly a demonstration fixture, not a
-claim that an external project command ran.
+authorization.
 
 ## Read-only startup context
 

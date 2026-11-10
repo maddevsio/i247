@@ -21,7 +21,7 @@ post-hardening quality gate passed.
 | JSCPD | Zero findings across 17 authored source/test files |
 | Dead-code analysis | Zero findings in the original full and strict production scans (prototype baseline) |
 | Gate failure probes | Quality agent verified rejection of an injected clone and unused files; probes removed |
-| Lead `make demo` | Passed; configured lifecycle reached `done` |
+| Historical lead `make demo` | Passed at the prototype snapshot; configured lifecycle reached `done`. The command has since been retired. |
 | Live T3 top-level launch and factory binding | Passed; bound before specialist execution |
 | Dependency audit | Zero runtime findings; 10 moderate development findings in the pinned lint dependency chain |
 | Final `make check` after observer-capability hardening | Passed all gates; impossible observer context capability rejected |
@@ -86,8 +86,9 @@ and reported back to the coordinating dialog through T3.
 
 The persisted task was stopped, with no evidence, no implementation revision and
 no active assignment. This verifies the stop/report path without misrepresenting
-an unfinished task as successful implementation. The demo separately verifies
-the successful configured lifecycle with explicitly labelled fixture evidence.
+an unfinished task as successful implementation. At the prototype snapshot, the
+now-retired demo separately exercised the successful configured lifecycle with
+explicitly labelled fixture evidence.
 
 Local evidence identifiers: task `afed5ead-85f7-4ee5-8f25-02543211f7cf` and launch
 intent `9b25f5b1-3447-47d7-b743-1961197836eb`. The live database is local runtime
@@ -95,7 +96,7 @@ state and is not committed.
 
 ## Reproduction and final checks
 
-1. Run `make setup`, `make check` and `make demo` in the integrated tree. The gate
+1. Run `make setup` and `make check` in the integrated tree. The gate
    must include typechecking, lint, tests, all four 100% coverage thresholds,
    zero duplication, zero dead code, build and strict OpenSpec validation.
 2. Use CLI manual intake and reopen the database to inspect persisted state.
@@ -129,7 +130,7 @@ prove runtime enforcement or receipt of an alarm tick.
 `check.record` records an agent declaration; it does not execute a command or
 prove external CI authenticity. Gate tests establish that the factory requires
 the configured records for the current revision, not that an agent's statement
-is true. The demo marks its check result as a fixture.
+is true. The historical demo marked its check result as a fixture.
 
 Roles are trusted local process identities selected by the operator at startup.
 They cannot be overridden in tool arguments, but an unrestricted external shell
