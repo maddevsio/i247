@@ -37,8 +37,11 @@ Every completed implementation must pass `make check`: tests with 100% coverage
 in all four dimensions, zero JSCPD duplication and zero JSCPD dead-code findings,
 alongside typechecking and build validation. See [agent rules](AGENTS.md).
 
-GitHub Actions runs `npm ci` and `make check` for pushes and pull requests on
-the Fleet self-hosted runner labels `[linux, fleet-ci]`. The runner group must
+GitHub Actions runs `npm ci` and `make check` automatically for pushes to `main`
+and explicitly for feature candidates through `workflow_dispatch`, on the Fleet
+self-hosted runner labels `[linux, fleet-ci]`. Feature pushes and pull requests
+do not submit jobs. Dispatch supplies `expected_sha`; the job rejects a mismatch
+between requested SHA, run SHA and checkout before installing. The runner group must
 allow this repository; enabling Actions alone does not grant runner access.
 The check job has a 20-minute execution timeout and retains its command log as
 an artifact for seven days, including when a command fails. Bash pipe failure
@@ -223,8 +226,8 @@ from the article's centralized external interaction.
 For a direct authenticated CI observation independent of T3's watcher:
 
 ```sh
-make ci-status SHA=76b1764c505af8abcd314692e0bc66a14c036279 RUN=42880436956
-# Omit RUN to discover the latest configured workflow push run for the exact SHA.
+make ci-status SHA=<full-current-sha> REF=<current-feature-ref>
+# Optional RUN=<id> observes only that run's current attempt.
 ```
 
 Read JSON `status`, not the command exit code, as the CI result. Required jobs,
@@ -232,6 +235,13 @@ run and job conclusions must all be terminal successful. See the
 [direct CI contract](docs/interfaces.md#direct-github-ci-snapshot) for configuration,
 negative states, execution bounds and explicit PR merge identity. Call once after
 relevant events/ticks; empty checks and watcher silence are never green.
+Existing verified green at the current SHA is sufficient, including across PR
+stage changes. Pending means wait for its existing run; no duplicate submission.
+Missing/stale evidence returns an explicit SHA-bound manual dispatch suggestion;
+failed/cancelled evidence requires inspection and an explicit current-SHA retry.
+`pr-check` does not dispatch or rerun CI. An authorized agent/operator executes
+the separate suggested GitHub command after the final local gate without a new
+human permission prompt. See the [manual candidate policy](docs/manual-ci.md).
 
 ## GitHub pilot PR readiness
 
@@ -249,14 +259,29 @@ make pr-status-update PR=16
 Rendering is read-only. Publishing replaces only the marked readiness section,
 preserves human prose, checks current observations and exact readback, and skips
 identical updates. The assigned body writer runs it after first PR creation,
-each candidate change and before handing off their own evidence. Only one body
-writer acts at a time; coordinator publishes later facts through this command.
+each candidate change and before handing off their own evidence. Only one writer
+acts on a given body at a time; coordinator publishes later facts through this command.
 Never fill another role's verdict. API failures abort visibly; inspect uncertain
 writes before explicit retry. A concurrent edit can still race GitHub's
 nontransactional update: this is not exactly-once or OS-level role authentication.
 
 Current output observes native exact-head CI/reviews. Work cycle and independent
 acceptance remain unknown pending the GitHub lifecycle phase; native CI pass alone
-is not overall readiness. `task-status`, assignment and decision commands are
-not implemented by this phase. See [pilot design](openspec/changes/github-production-pilot/design.md),
+is not overall readiness. Assignment and decision mutation commands are not implemented by this phase. See [pilot design](openspec/changes/github-production-pilot/design.md),
 [coordinator entry](docs/coordinator-entry.md) and [filled example](docs/examples/pr-readiness.md).
+
+The dependent task-status slice adds `make task-status ISSUE=8 FORMAT=markdown`
+(or `FORMAT=json`). It reads canonical GitHub assignment/reconciliation/binding
+and worker-progress comments plus configured children #11–15. Output names the
+wait reason, assigned owner or explicit unassigned, next permitted action/trigger,
+source timestamp and references. Parent-scoped child progress is a declaration,
+not a fabricated child assignment or independent readiness verdict. Current MAIN
+requirements are hashed; changed requirements block work until reconciliation.
+Rendering, labels and managed headers never create progress or ownership. This
+slice does not implement assignment/decision mutation or live acceptance.
+
+The sample coordinator uses its separate `coordinator` profile declaring
+`codex` / `gpt-6.1-terra`; shared `default` and specialist role profiles are
+unchanged. This declaration does not apply a model to an existing T3 thread.
+T3 runtime selects the actual model and medium reasoning effort. There is no
+automatic adapter or reasoning-options schema in the factory.

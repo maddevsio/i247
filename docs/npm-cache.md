@@ -71,12 +71,23 @@ duration and tarball download counts without credentials into
 `dist/npm-cache-scenarios.json`, also printed and retained by CI. Real cloud/run/runner
 evidence must be observed separately before declaring the issue complete.
 
-The branch-scoped `npm-cache-smoke.yml` is a bounded real-cloud validation for
-issue18. It binds checkout to the triggering SHA, extracts the shipped Check
-scripts and selects an isolated run-specific HOME as a cold local namespace.
-It requires an actual visible GitHub archive hit before importing and running
-real npm ci and make check; a miss fails the smoke rather than falling back and
-claiming hit evidence. Only its own smoke HOME is removed afterward. The normal
-same-ref Check run separately exercises warm-hint selection. Neither workflow
-changes runner services or globally clears npm content. The smoke is triggered
-only by pushes to the issue18 implementation branch, not by PR or main events.
+## Reconciled candidate policy
+
+The Check workflow retains current main's `push` trigger for `main` only and
+manual `workflow_dispatch` with required `expected_sha`. The exact checkout/run/
+requested candidate guard runs before Node setup, cache selection or installation.
+Feature pushes and pull requests do not submit jobs. Cache selection cannot
+skip the mandatory locked install or complete WASI quality gate.
+
+The one-off `npm-cache-smoke.yml` source is removed. Historical registered smoke
+and discovery workflows remain disabled; their runs and refs are retained as
+evidence. This change does not dispatch a replacement smoke or change runner
+settings. New hosted evidence requires an authorized manual Check dispatch at
+the final candidate SHA, under the [manual CI policy](manual-ci.md).
+
+The [historical issue18 receipt](https://github.com/maddevsio/project-24-7/issues/18#issuecomment-6779067673)
+records warm restore-skip and isolated actual cloud HIT at `7dd0f95`.
+Those observations do not prove a new candidate. Local fixture archive copies
+remain integrity/recovery tests, not GitHub cloud evidence. Exact candidate
+local gates, independent review and applicable hosted evidence are required
+before renewed scoped acceptance.

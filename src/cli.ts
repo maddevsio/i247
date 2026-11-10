@@ -1,4 +1,4 @@
-import { ciSnapshot } from './ci.js';
+import { ciNext, ciSnapshot } from './ci.js';
 import { parseArgs } from 'node:util';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -8,35 +8,44 @@ import { authorize, Factory } from './domain/engine.js';
 import { runDemo } from './demo.js';
 import { startMcp } from './stdio.js';
 import { Store } from './storage.js';
-import { callTool, createTools } from './tools.js';
+import { callTool, createTools, createGithubTools } from './tools.js';
 import { startupContext } from './bootstrap.js';
-import { observePr } from './pr-observation.js';
-import { prStatus, readinessMarkdown, publishReadiness } from './pr-status.js';
+import { runGithubCommand } from './github-cli.js';
 
 /** CLI and MCP use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
-    format: { type: 'string' },
-    sha: { type: 'string' }, run: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
+    'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, contract: { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
+    sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
     task: { type: 'string' }, revision: { type: 'string' }, check: { type: 'string' }, checkout: { type: 'string' },
   } });
   const [command, name, input] = positionals;
   if (command !== 'verify' && [values.task, values.revision, values.check, values.checkout].some(value => value !== undefined)) throw new Error('Verification selectors require verify');
-  if (command === 'pr-status' || command === 'pr-status-update') {
-    if (!values.config || !values.project || !values.pr || !/^[1-9][0-9]*$/.test(values.pr) || !Number.isSafeInteger(Number(values.pr)) || positionals.length !== 1 || values.db !== undefined || values.role !== undefined || values.session !== undefined) throw new Error('PR status requires config, project and positive PR number; no database, role, session or extra arguments');
-    if (values.format !== 'markdown' && values.format !== 'json') throw new Error('PR status format must be markdown or json');
-    const config = loadConfig(values.config);
-    const project = Object.hasOwn(config.projects, values.project) ? config.projects[values.project] : undefined;
-    if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-    const settings = project.githubReadiness;
-    const result = command === 'pr-status-update' ? publishReadiness(settings, Number(values.pr)) : prStatus(settings, observePr(settings, Number(values.pr)));
-    write(`${command === 'pr-status' && values.format === 'markdown' ? readinessMarkdown(result as ReturnType<typeof prStatus>) : JSON.stringify(result, null, 2)}\n`);
+  if (command === 'github-call' || command === 'github-serve') {
+    if (!values.config || !values.role || !values.session || values.db !== undefined) throw new Error('GitHub process requires configured immutable startup role/session; no database');
+    const tools = createGithubTools(loadConfig(values.config), { role: values.role, sessionId: values.session });
+    if (command === 'github-serve') {
+      if (positionals.length !== 1 || values['input-file'] !== undefined) throw new Error('github-serve accepts no tool input');
+      startMcp(tools, () => undefined);
+    } else {
+      if (positionals.length !== 2 || !values['input-file']) throw new Error('github-call requires tool and input-file');
+      const source = fs.readFileSync(values['input-file'], 'utf8');
+      if (Buffer.byteLength(source) > 65536) throw new Error('GitHub tool input exceeds 65536 bytes');
+      const result = callTool(tools, name!, JSON.parse(source));
+      write(`${JSON.stringify(result, null, 2)}\n`);
+      if (result && typeof result === 'object' && 'ready' in result && result.ready === false) throw new Error('Result recorded/published; delivery remains blocked');
+    }
+    return;
+  }
+  if (['pr-status', 'pr-status-update', 'task-status', 'pr-check', 'task-deliver'].includes(command)) {
+    runGithubCommand(command, values, positionals, write);
     return;
   }
   if (command === 'ci-status') {
     if (!values.config || values.db !== undefined || positionals.length !== 1) throw new Error('ci-status requires config; no database or extra arguments');
-    write(`${JSON.stringify(ciSnapshot(loadConfig(values.config), { sha: values.sha, run: values.run, mode: values.mode, pr: values.pr }), null, 2)}\n`);
+    const snapshot = ciSnapshot(loadConfig(values.config), { sha: values.sha, run: values.run, mode: values.mode, pr: values.pr });
+    write(`${JSON.stringify({ ...snapshot, ...(values.ref === undefined ? {} : { next: ciNext(snapshot, values.ref) }) }, null, 2)}\n`);
     return;
   }
   if (command === 'capacity') {

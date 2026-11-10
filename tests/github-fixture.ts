@@ -1,0 +1,61 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { vi } from 'vitest';
+import * as ci from '../src/ci.js';
+import { readBodyState, replaceBodyState, type BodyState } from '../src/github-body.js';
+import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
+
+export const bodyTime = '2026-11-10T20:00:00Z';
+export const canonicalText = '## Outcome and problem\n\nA bounded, verifiable result.\n';
+export const taskUrl = (number = 8) => `https://github.com/maddevsio/project-24-7/issues/${number}`;
+export function canonicalState(number = 8): BodyState {
+  return { schemaVersion: 1, version: 1, issue: taskUrl(number), updatedAt: bodyTime,
+    requirements: { algorithm: 'sha256', hash: createHash('sha256').update(canonicalText).digest('hex'), snapshot: canonicalText },
+    assignment: { id: 'owned-work', owner: 'worker', role: 'implementer', sessionId: actors.implementer.sessionId, workCycle: 1, scope: ['SCOPE'], reference: taskUrl(number), at: bodyTime, active: true },
+    binding: { threadId: actors.implementer.sessionId, link: 't3-thread://v2/environment/worker', reference: taskUrl(number) },
+    progress: null, decisionAssignments: [], decisions: [], requirementsHistory: [], legacy: { disposition: 'historical-provenance-only', references: [] }, requests: [] };
+}
+
+export function githubFixture() {
+  const config = configuration();
+  config.projects.sample.githubReadiness!.outcomes = [{ id: 'SCOPE', meaning: 'Bounded proof', source: 'result', next: 'Owner supplies proof', requiredForDelivery: true }];
+  const issues = new Map<number, { number: number; body: string; html_url: string; title: string; updated_at: string; state: string; labels: { name: string }[] }>();
+  const issue = (number: number, body: string) => ({ number, body, html_url: taskUrl(number), title: `Task ${number}`, updated_at: bodyTime, state: 'open', labels: [{ name: 'ready' }] });
+  issues.set(8, issue(8, replaceBodyState(canonicalText, canonicalState())));
+  for (const number of [11, 12, 13, 14, 15, 18]) issues.set(number, issue(number, canonicalText));
+  const pull = { number: 17, body: 'Human context before readiness.\n', html_url: 'https://github.com/maddevsio/project-24-7/pull/17',
+    draft: true, state: 'open', merged: false, merge_commit_sha: null as string | null, head: { sha: candidateSha }, user: { login: 'author' } };
+  const checks = [{ id: 1, name: 'check', head_sha: candidateSha, status: 'completed', conclusion: 'success', html_url: 'https://github.com/maddevsio/project-24-7/actions/runs/1', app: { slug: 'github-actions' } }];
+  const ciSpy = vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => {
+    const evidence = nativeCiEvidence();
+    evidence.run.status = checks[0].status;
+    evidence.run.conclusion = checks[0].conclusion;
+    return { ...evidence, status: checks[0].status !== 'completed' ? 'pending' : checks[0].conclusion === 'success' ? 'success' : 'failure' };
+  });
+  const reviews: unknown[] = [];
+  const calls: { endpoint: string; patch: boolean }[] = [];
+  let hook: ((endpoint: string, patch: boolean) => void) | undefined;
+  let afterWrite: ((endpoint: string) => void) | undefined;
+  const comments = new Map<number, unknown[]>();
+  vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
+    const endpoint = args![1]; const patch = args!.includes('PATCH');
+    calls.push({ endpoint, patch }); hook?.(endpoint, patch);
+    if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });
+    if (endpoint.includes('/check-runs')) return JSON.stringify({ total_count: checks.length, check_runs: checks });
+    if (endpoint.includes('/reviews')) return JSON.stringify(reviews);
+    const match = /\/issues\/(\d+)/.exec(endpoint);
+    if (match) {
+      const number = Number(match[1]);
+      if (endpoint.includes('/comments')) return JSON.stringify(comments.get(number) ?? []);
+      const entry = issues.get(number)!;
+      if (patch) { entry.body = JSON.parse(String((options as { input: string }).input)).body; afterWrite?.(endpoint); }
+      return JSON.stringify(entry);
+    }
+    if (patch) { pull.body = JSON.parse(String((options as { input: string }).input)).body; afterWrite?.(endpoint); }
+    return JSON.stringify(pull);
+  });
+  return { config, issues, pull, checks, reviews, calls, comments, ciSpy,
+    state: (number = 8) => readBodyState(issues.get(number)!.body, taskUrl(number))!,
+    setState: (state: BodyState) => { issues.get(Number(state.issue.split('/').at(-1)))!.body = replaceBodyState(canonicalText, state); },
+    hook: (value?: typeof hook) => { hook = value; }, afterWrite: (value?: typeof afterWrite) => { afterWrite = value; } };
+}

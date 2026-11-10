@@ -2,8 +2,7 @@ import { execFileSync } from 'node:child_process';
 import * as childProcess from 'node:child_process';
 import { stringify } from 'yaml';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
@@ -17,19 +16,23 @@ import { startMcp } from '../src/stdio.js';
 import { Store } from '../src/storage.js';
 import { callTool, createTools, type FactoryTool } from '../src/tools.js';
 import { actors, configuration, verificationWorkspace } from './fixture.js';
+import { temporaryDirectory } from './temp-directory.js';
 
 const stdio = vi.hoisted(() => ({ serve: vi.fn() }));
 vi.mock('@modelcontextprotocol/server/stdio', () => ({ serveStdio: stdio.serve }));
 
 describe('role-bound production interfaces', () => {
   let directory: string;
+  let removeDirectory: () => void;
   let config: ReturnType<typeof configuration>;
   let store: Store;
   let factory: Factory;
   let tools: FactoryTool[];
   let task: Task;
   beforeEach(() => {
-    directory = mkdtempSync(join(tmpdir(), 'factory-interface-'));
+    const temp = temporaryDirectory('factory-interface-');
+    directory = temp.path;
+    removeDirectory = temp.remove;
     config = configuration();
     config.projects.sample.root = directory;
     config.projects.sample.context = { product: 'context.txt' };
@@ -41,7 +44,7 @@ describe('role-bound production interfaces', () => {
   });
   afterEach(() => {
     store.close();
-    rmSync(directory, { recursive: true });
+    removeDirectory();
     vi.restoreAllMocks();
     stdio.serve.mockReset();
   });
@@ -80,7 +83,7 @@ describe('role-bound production interfaces', () => {
     const intent = callTool(tools, 'launch.request', { taskId: task.id, requestId: 'launch-example' }) as { id: string };
     const bound = callTool(tools, 'launch.bind', { intentId: intent.id, threadId: 'actual-thread', link: 't3-thread://v2/environment/thread' }) as { status: string };
     expect(bound.status).toBe('bound');
-    expect(callTool(tools, 'capacity.snapshot', {})).toMatchObject({ source: 'unconnected', profiles: [{ quota: 'unknown' }] });
+    expect(callTool(tools, 'capacity.snapshot', {})).toMatchObject({ source: 'unconnected', profiles: [{ id: 'coordinator', model: 'gpt-6.1-terra', quota: 'unknown' }, { id: 'default', model: 'configured-in-t3', quota: 'unknown' }] });
     callTool(tools, 'task.stop', { taskId: task.id, reason: 'Human stopped this experiment' });
     expect(callTool(tools, 'task.resume', { taskId: task.id })).toMatchObject({ stopped: false });
   });

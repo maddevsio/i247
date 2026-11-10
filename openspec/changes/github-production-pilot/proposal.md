@@ -1,7 +1,7 @@
 # GitHub production pilot
 
 ## Why
-Issue #8 explicitly replaces the proposed SQLite import for this pilot. The current MAIN body, including AC-16–20, is authoritative; assignment comment 6776959867 remains owned by github-pilot-worker, cycle 1. Requirements reconciliation preserves older snapshots.
+Issue #8 explicitly replaces the proposed SQLite import for this pilot. The current MAIN body, including AC-16–20, is authoritative; historical assignment comment 6776959867 named github-pilot-worker, cycle 1, and does not direct resuming that stopped worker. Requirements reconciliation preserves older snapshots.
 
 ## What Changes
 - Deliver read-only PR readiness rendering and an explicit managed-section publisher first.

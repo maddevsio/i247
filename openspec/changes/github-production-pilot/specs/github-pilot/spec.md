@@ -23,12 +23,25 @@ The system SHALL render project-configured stable outcome rows through read-only
 ### Requirement: Event-driven bounded coordination
 The configured coordinator SHALL reconcile, dispatch and yield using replies as the primary path, including after role rename.
 
-#### Scenario: Disabled alarm and stale reminders
-- **WHEN** root disables the owner-bound alarm after accumulated ticks
-- **THEN** workers continue, no enable/reset occurs and stale reminders do not repeat launches/approvals/reports
-- **AND** root alone later decides reuse of the same alarm after a settled safe checkpoint
+#### Scenario: Independent ready work
+- **WHEN** bounded independent tasks are ready
+- **THEN** dispatch them in parallel within actual provider/runtime availability and configured capacity, keeping unknown capacity unknown and using isolated checkouts
+- **AND** assign one writer per conflicting resource, avoid duplicate overlapping implementation, serialize only conflicting integration and require independent review
+
+#### Scenario: Owned alarm and stale reminders
+- **WHEN** the coordinator reconciles a tick or resumes
+- **THEN** it inspects the existing owner-bound alarm and follows current configuration and owner instructions for its state and cadence, without creating a duplicate
+- **AND** stale reminders do not repeat launches/approvals/reports
 
 #### Scenario: Recovery acceptance
-- **WHEN** root later requests fresh context in the same thread
-- **THEN** canonical facts, active owners, actual T3 refs and the disabled owned alarm are recoverable without copying old chat
+- **WHEN** authorized resume requests fresh context in the same thread after side effects settle
+- **THEN** canonical facts, active owners, actual T3 refs and the owned alarm's actual state are recoverable without copying old chat
 - **AND** an independent observer records actual dispatch/yield/resume pass or fail
+
+### Requirement: Separate coordinator declaration
+The sample configuration SHALL bind the configured coordinator role to a separate codex/gpt-6.1-terra profile without changing shared default/specialist profiles or introducing an options framework.
+
+#### Scenario: Bootstrap with renamed coordinator
+- **WHEN** the coordinator role is renamed through configured topology
+- **THEN** bootstrap retains the separate declared Terra profile and specialists retain their default profile
+- **AND** actual model application and medium reasoning effort remain T3 runtime responsibilities with no automatic adapter
