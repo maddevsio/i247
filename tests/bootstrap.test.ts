@@ -9,6 +9,21 @@ import { runCli } from '../src/cli.js';
 import { configuration } from './fixture.js';
 
 describe('self-sufficient startup context', () => {
+  it('declares a separate Terra coordinator while preserving worker defaults and T3 runtime selection', () => {
+    const config = configuration();
+    expect(config.profiles.default).toEqual({ provider: 'codex', model: 'configured-in-t3' });
+    expect(config.profiles.coordinator).toEqual({ provider: 'codex', model: 'gpt-6.1-terra' });
+    for (const specialist of ['implementer', 'reviewer', 'acceptor', 'observer']) {
+      expect(config.roles[specialist].profile).toBe('default');
+      expect(JSON.parse(startupContext(config, specialist, 'sample')).profile.model).toBe('configured-in-t3');
+    }
+    const startup = JSON.parse(startupContext(config, 'coordinator', 'sample'));
+    expect(startup.profile).toEqual({ id: 'coordinator', provider: 'codex', model: 'gpt-6.1-terra' });
+    expect(startup.authority).toContain('Guidance only');
+    expect(startup.coordinationPolicy.handoff).toContain('Preserve selected T3 model/options');
+    expect(startup.profile).not.toHaveProperty('options');
+  });
+
   it('derives each configured role instruction and process from capabilities without a task prompt', () => {
     const config = configuration();
     for (const [roleId, role] of Object.entries(config.roles)) {
@@ -68,7 +83,7 @@ describe('self-sufficient startup context', () => {
     config.roles.director = config.roles.coordinator;
     delete config.roles.coordinator;
     config.topology.coordinator = 'director';
-    const { coordinationPolicy: policy, tools } = JSON.parse(startupContext(config, 'director', 'sample'));
+    const { coordinationPolicy: policy, tools, profile } = JSON.parse(startupContext(config, 'director', 'sample'));
     expect(policy.scope).toContain('Never implement code, perform domain analysis or review');
     for (const invariant of ['native T3 schedule tools', 'workers continue', 'Persist the returned schedule ID together with its owning coordinator thread/session', 'reuse that owner-bound schedule ID on resume', 'not delivery or receipt', 'Do not enable the alarm or reset now']) {
       expect(policy.wakeup.join(' ')).toContain(invariant);
@@ -82,6 +97,7 @@ describe('self-sufficient startup context', () => {
     expect(policy.handoff).toContain('structured handoff data');
     expect(policy.intervention).toContain('never resume stopped work');
     expect(tools).toEqual(config.roles.director.tools);
+    expect(profile).toEqual({ id: 'coordinator', provider: 'codex', model: 'gpt-6.1-terra' });
     for (const role of ['implementer', 'reviewer', 'acceptor', 'observer']) {
       expect(JSON.parse(startupContext(config, role, 'sample')).coordinationPolicy).toBeNull();
     }
