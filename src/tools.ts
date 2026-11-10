@@ -3,6 +3,7 @@ import { openSync, closeSync, readSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import type { Capability, FactoryConfig } from './config.js';
+import { runVerification } from './verification.js';
 import { capacitySnapshot } from './capacity.js';
 import { authorize, Factory } from './domain/engine.js';
 import type { Actor } from './domain/types.js';
@@ -71,6 +72,7 @@ export function createTools(config: FactoryConfig, actor: Actor, factory: Factor
     tool('assignment.claim', 'Claim the current stage for this role and session atomically.', taskId, (input) => factory.claim(actor, input)),
     tool('work.submit', 'Submit implementation evidence for an exact code revision.', summary, (input) => factory.submitWork(actor, input)),
     tool('check.record', 'Record checks for the current revision; this records evidence, not command execution.', revision.extend({ passed: z.boolean(), command: text }), (input) => factory.recordCheck(actor, input)),
+    tool('check.run', 'Execute a configured Make verification on the expected clean checkout and exact revision.', revision.extend({ check: text, checkout: text }), (input) => runVerification(factory, actor, input)),
     tool('review.record', 'Submit independent review of the exact current revision.', summary.extend({ approved: z.boolean() }), (input) => factory.recordReview(actor, input)),
     tool('acceptance.record', 'Submit acceptance evidence for the current revision.', summary.extend({ accepted: z.boolean() }), (input) => factory.recordAcceptance(actor, input)),
     tool('task.advance', 'Apply a configured transition after checking its evidence and optimistic version.', taskId.extend({ expectedVersion: z.number().int().nonnegative(), transition: text }), (input) => factory.advanceTask(actor, input)),

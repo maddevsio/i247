@@ -25,7 +25,25 @@ and identified by source, rather than concatenated into every agent prompt.
 An example process is implementation -> review -> acceptance with a rework
 route. It demonstrates mechanics, not an imposed universal product process.
 Revision-bound evidence becomes stale when the task's target revision changes.
-Acceptance requires configured checks and independent review for that revision.
+Acceptance requires configured checks and independent review for that revision
+and the current work cycle. Returning to a stage whose role can submit work
+starts a new cycle; ordinary review/acceptance transitions retain it. Evidence
+history remains intact. `src/domain/readiness.ts` provides the shared pure
+projection, including legacy cycle-1 normalization. Assignment ownership checks
+also require an active matching task, stage and cycle. Acceptance uses a session
+independent of both the work author and current reviewer.
+
+`src/verification.ts` executes only a trusted configured Make target at the
+expected clean Git root and exact HEAD, checked before and after execution.
+A durable attempt precedes execution; completion rechecks task ownership,
+revision and cycle. Failed or stale runs cannot provide passing check evidence.
+An interrupted run remains visibly running; an explicit retry is a new attempt.
+This is local verification, not a universal CI framework or exactly-once runner.
+See [the verification contract](verification.md).
+
+The new pilot's canonical facts live solely in GitHub under its separate owner.
+SQLite keeps legacy in-flight work/history; no dual store or migration is added
+here. Readiness and verifier contracts are transferable without adopting SQLite.
 
 ## Startup guidance boundary
 

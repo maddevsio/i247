@@ -6,6 +6,7 @@ const instructions: Record<Capability, string> = {
   'task.create': 'Create manual tasks with stable request IDs; no external task source is selected.',
   'assignment.claim': 'Claim the explicit task under your runtime role/session before performing assigned work.',
   'work.submit': 'Implement assigned work and report a structured outcome naming its exact revision.',
+  'check.run': 'Execute only a configured Make check on its expected clean checkout and exact revision; runner evidence is automatic.',
   'check.record': 'Run the real required gate before recording its command and result for that revision; recording does not execute it.',
   'review.record': 'Independently review the exact task revision; reject self-review and report concrete findings.',
   'acceptance.record': 'Verify the configured acceptance criteria and evidence for the exact revision before acceptance.',

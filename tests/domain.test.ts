@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { authorize, Factory } from '../src/domain/engine.js';
-import type { Actor, Task } from '../src/domain/types.js';
+import { evidenceReadiness } from '../src/domain/readiness.js';
+import type { Actor, Task, Assignment } from '../src/domain/types.js';
 import { Store } from '../src/storage.js';
 import { actors, configuration } from './fixture.js';
 
@@ -252,6 +253,35 @@ describe('durable factory state machine', () => {
     expect(() => factory.requestLaunch(coordinator, { taskId: task.id, requestId: launch.requestId })).toThrow('earlier stage activation');
     const replacement = factory.requestLaunch(coordinator, { taskId: task.id, requestId: 'replacement' });
     expect(replacement.activation).toBe(reworking.activation);
+  });
+
+  it('loads legacy active ownership and evidence without mutating read-only projections', () => {
+    const task = work(create());
+    const assignment = store.get<Assignment>('assignment', current(task.id).assignmentId!)!;
+    const legacy = JSON.parse(JSON.stringify(task));
+    delete legacy.workCycle;
+    for (const evidence of legacy.evidence) delete evidence.workCycle;
+    const oldAssignment = JSON.parse(JSON.stringify(assignment));
+    delete oldAssignment.workCycle;
+    store.put('task', task.id, legacy);
+    store.put('assignment', assignment.id, oldAssignment);
+    expect(evidenceReadiness(legacy, { requires: ['work', 'check'] })).toEqual([]);
+    expect(legacy.workCycle).toBeUndefined();
+    expect(legacy.evidence[0].workCycle).toBeUndefined();
+    expect(factory.recordCheck(implementer, { taskId: task.id, revision, passed: true, command: 'Legacy owner check declaration' }).workCycle).toBe(1);
+    for (const patch of [{ status: 'ended' }, { taskId: 'foreign' }, { stage: 'review' }, { workCycle: 2 }]) {
+      store.put('assignment', assignment.id, { ...oldAssignment, ...patch });
+      expect(() => factory.claim(implementer, { taskId: task.id })).toThrow('ownership');
+      expect(() => factory.submitWork(implementer, { taskId: task.id, revision, summary: 'Invalid ownership' })).toThrow('ownership');
+    }
+  });
+
+  it('permits independently authored acceptance without optional review but still reports required review missing', () => {
+    config.processes.feature.stages.implementation.transitions.submit.to = 'acceptance';
+    const task = move(work(create()), 'submit');
+    factory.claim(acceptor, { taskId: task.id });
+    factory.recordAcceptance(acceptor, { taskId: task.id, revision, accepted: true, summary: 'Review separately required by finish' });
+    expect(() => move(task, 'finish')).toThrow('Missing passing review');
   });
 
   it('rolls back an atomic unit after failure', () => {

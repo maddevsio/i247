@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { evidenceReadiness } from './readiness.js';
 import type { Capability, EvidenceKind, FactoryConfig } from '../config.js';
 import type { Store } from '../storage.js';
-import type { Actor, Assignment, AuditEvent, Evidence, LaunchIntent, Session, Task } from './types.js';
+import type { Actor, Assignment, AuditEvent, Evidence, LaunchIntent, Session, Task, VerificationAttempt, VerificationResult } from './types.js';
 
 function requireCondition(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -55,6 +55,7 @@ export class Factory {
       if (task.assignmentId) {
         const existing = this.store.get<Assignment>('assignment', task.assignmentId)!;
         requireCondition(existing.sessionId === actor.sessionId, 'Stage already claimed');
+        this.owned(actor, task);
         return existing;
       }
       const assignment: Assignment = { ...actor, id: randomUUID(), taskId: task.id, stage: task.stage, workCycle: task.workCycle, status: 'active' };
@@ -76,6 +77,47 @@ export class Factory {
 
   recordCheck(actor: Actor, input: { taskId: string; revision: string; passed: boolean; command: string }): Task {
     return this.revisionEvidence(actor, 'check.record', 'check', input, input.passed, input.command);
+  }
+
+  beginVerification(actor: Actor, input: { taskId: string; revision: string; check: string }) {
+    authorize(this.config, actor, 'check.run');
+    return this.store.atomic(() => {
+      const task = this.task(input.taskId);
+      this.running(task);
+      this.owned(actor, task);
+      requireCondition(task.revision === input.revision && task.revision !== null, 'Evidence revision is stale or absent');
+      requireCondition(task.evidence.some(item => item.kind === 'work' && item.revision === task.revision && item.workCycle === task.workCycle), 'Current work cycle requires submitted work');
+      const project = this.config.projects[task.projectId]!;
+      const check = project.verification && lookup(project.verification, input.check);
+      requireCondition(check, 'Unknown configured verification check');
+      const attempt: VerificationAttempt = { ...input, id: randomUUID(), workCycle: task.workCycle,
+        assignmentId: task.assignmentId!, ...actor, status: 'running', result: null, evidenceRecorded: false };
+      this.store.put('verification', attempt.id, attempt);
+      this.save(actor, task, 'check.started');
+      return { attempt, root: project.root, check };
+    });
+  }
+
+  finishVerification(actor: Actor, id: string, result: VerificationResult): VerificationAttempt {
+    authorize(this.config, actor, 'check.run');
+    return this.store.atomic(() => {
+      const attempt = this.store.get<VerificationAttempt>('verification', id);
+      requireCondition(attempt && attempt.role === actor.role && attempt.sessionId === actor.sessionId && attempt.status === 'running', 'Active verification ownership required');
+      const task = this.task(attempt.taskId);
+      let current = !task.stopped && task.assignmentId === attempt.assignmentId && task.revision === attempt.revision
+        && task.workCycle === attempt.workCycle;
+      try { this.owned(actor, task); } catch { current = false; }
+      attempt.status = 'completed';
+      attempt.result = current ? result : { ...result, passed: false, error: 'Task ownership, revision or cycle changed during verification' };
+      attempt.evidenceRecorded = current;
+      this.store.put('verification', id, attempt);
+      if (current) {
+        task.evidence.push({ kind: 'check', revision: attempt.revision, workCycle: attempt.workCycle,
+          sessionId: actor.sessionId, passed: result.passed, detail: JSON.stringify({ source: 'runner', attemptId: id, ...result }) });
+      }
+      this.save(actor, task, 'check.completed');
+      return attempt;
+    });
   }
 
   recordReview(actor: Actor, input: { taskId: string; revision: string; approved: boolean; summary: string }): Task {
