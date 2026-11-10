@@ -1,13 +1,29 @@
 name: Check
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: [linux, fleet-ci]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
-      - run: make check
+      - name: Install and check
+        shell: bash
+        env:
+          NAPI_RS_FORCE_WASI: error
+        run: |
+          set -euo pipefail
+          { npm ci && make check; } 2>&1 | tee "$RUNNER_TEMP/check.log"
+      - name: Retain check log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/check.log
+          if-no-files-found: ignore
+          retention-days: 7
