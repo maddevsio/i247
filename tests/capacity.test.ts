@@ -1,0 +1,220 @@
+import * as processes from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { stringify } from 'yaml';
+import { capacitySnapshot } from '../src/capacity.js';
+import { startupContext } from '../src/bootstrap.js';
+import { runCli } from '../src/cli.js';
+import { parseConfig } from '../src/config.js';
+import { actors, configuration } from './fixture.js';
+import { createTools, callTool } from '../src/tools.js';
+import { Factory } from '../src/domain/engine.js';
+import { Store } from '../src/storage.js';
+
+vi.mock('node:child_process', { spy: true });
+
+const observed = '2026-11-10T12:00:00Z';
+function external() {
+  return { schema_version: 1, kind: 'agent_capacity_snapshot', advisory: true, generated_at: observed,
+    local_cli: [{ product: 'codex', account: { token: 'PRIVATE_ACCOUNT' }, quota: {
+      status: 'available', reason: null, source: 'codex.app_server.account_rate_limits_read', observed_at: observed,
+      ordinary_usage_allowed: null, freshness: 'live', pools: [{ id: 'PRIVATE_POOL', windows: [{
+        label: 'PRIVATE_LABEL', window_minutes: 300, used_percent: 30, remaining_percent: 70,
+        resets_at: '2026-11-10T14:00:00Z', state: 'open',
+      }] }],
+    } }], errors: [{ reason: 'PRIVATE_ERROR' }], token: 'PRIVATE_TOKEN' };
+}
+
+describe('advisory command capacity port', () => {
+  let directory: string;
+  let config: ReturnType<typeof configuration>;
+  let execute: MockInstance<typeof processes.spawnSync>;
+  beforeEach(() => {
+    directory = mkdtempSync(join(tmpdir(), 'factory-capacity-'));
+    config = configuration();
+    config.capacitySource = { command: ['capacity-command', '--json'], cwd: directory, cacheFile: join(directory, 'cache.json') };
+    execute = vi.spyOn(processes, 'spawnSync').mockReturnValue({ status: 0, stdout: JSON.stringify(external()), stderr: '', pid: 1, output: [], signal: null });
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(observed));
+  });
+  afterEach(() => { vi.restoreAllMocks(); rmSync(directory, { recursive: true, force: true }); });
+
+  it('projects only safe observed quota fields and reuses one fresh snapshot across calls', () => {
+    const result = capacitySnapshot(config);
+    expect(result).toMatchObject({ source: 'command', status: 'available', freshness: 'fresh', cached: false,
+      products: [{ product: 'codex', quota: { status: 'available', age_seconds: 0, pools: [{ windows: [{ remaining_percent: 70 }] }] } }] });
+    expect(execute).toHaveBeenCalledWith('capacity-command', ['--json'], expect.objectContaining({ timeout: 30000, maxBuffer: 65536, cwd: directory }));
+    expect(JSON.stringify(result)).not.toContain('PRIVATE');
+    expect(readFileSync(config.capacitySource!.cacheFile, 'utf8')).not.toContain('PRIVATE');
+    expect(capacitySnapshot(config).cached).toBe(true);
+    expect(execute).toHaveBeenCalledOnce();
+    vi.mocked(Date.now).mockReturnValue(Date.parse(observed) + 60000);
+    expect(capacitySnapshot(config).cached).toBe(false);
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not fabricate a quota when no source exists and keeps tools role-bound', () => {
+    delete config.capacitySource;
+    expect(capacitySnapshot(config)).toMatchObject({ source: 'unconnected', status: 'unknown', products: [] });
+    const store = new Store(':memory:');
+    try {
+      const factory = new Factory(config, store);
+      expect(callTool(createTools(config, actors.observer, factory), 'capacity.snapshot', {})).toMatchObject({ source: 'unconnected' });
+      expect(() => callTool(createTools(config, actors.implementer, factory), 'capacity.snapshot', {})).toThrow('unavailable');
+    } finally { store.close(); }
+  });
+
+  it.each(['ETIMEDOUT', 'ENOBUFS', 'ENOENT'])('bounds source failures and backs off repeated %s', (code) => {
+    execute.mockReturnValue({ status: null, stdout: '', stderr: 'PRIVATE_SECRET', error: Object.assign(new Error('PRIVATE_SECRET'), { code }), pid: 1, output: [], signal: null });
+    const result = capacitySnapshot(config);
+    expect(result.reason).toBe(({ ETIMEDOUT: 'timeout', ENOBUFS: 'output_limit', ENOENT: 'command_failed' })[code]);
+    expect(result.status).toBe('unknown');
+    expect(JSON.stringify(result)).not.toContain('PRIVATE');
+    expect(capacitySnapshot(config).cached).toBe(true);
+    expect(execute).toHaveBeenCalledOnce();
+  });
+
+  it('treats unsuccessful or malformed commands as unknown without exposing output', () => {
+    execute.mockImplementationOnce(() => { throw new Error('PRIVATE'); });
+    expect(capacitySnapshot(config).reason).toBe('command_failed');
+    rmSync(config.capacitySource!.cacheFile);
+    execute.mockReturnValue({ status: 2, stdout: 'PRIVATE', stderr: 'PRIVATE', pid: 1, output: [], signal: null });
+    expect(capacitySnapshot(config).reason).toBe('command_failed');
+    rmSync(config.capacitySource!.cacheFile);
+    execute.mockReturnValue({ status: 0, stdout: '{PRIVATE', stderr: '', pid: 1, output: [], signal: null });
+    expect(capacitySnapshot(config).reason).toBe('malformed');
+    rmSync(config.capacitySource!.cacheFile);
+    for (const document of [{}, { ...external(), local_cli: [] }, { ...external(), local_cli: [...external().local_cli, ...external().local_cli] }]) {
+      execute.mockReturnValue({ status: 0, stdout: JSON.stringify(document), stderr: '', pid: 1, output: [], signal: null });
+      expect(capacitySnapshot(config).reason).toBe('malformed');
+      rmSync(config.capacitySource!.cacheFile);
+    }
+  });
+
+  it('keeps stale, future, absent and last-known observations unknown', () => {
+    const raw = external();
+    raw.local_cli[0].quota.freshness = 'last_known';
+    raw.local_cli[0].quota.reason = 'rate_limit_backoff' as never;
+    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    expect(capacitySnapshot(config).products[0].quota).toMatchObject({ status: 'unknown', reason: 'rate_limit_backoff' });
+    for (const delta of [301000, -1000]) {
+      rmSync(config.capacitySource!.cacheFile);
+      vi.mocked(Date.now).mockReturnValue(Date.parse(observed) + delta);
+      expect(capacitySnapshot(config)).toMatchObject({ status: 'unknown', reason: 'stale', products: [{ quota: { status: 'unknown' } }] });
+    }
+    rmSync(config.capacitySource!.cacheFile);
+    vi.mocked(Date.now).mockReturnValue(Date.parse(observed));
+    raw.local_cli[0].quota.observed_at = null as never;
+    raw.local_cli[0].quota.source = 'PRIVATE_SOURCE';
+    delete (raw.local_cli[0].quota as { freshness?: string }).freshness;
+    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    expect(capacitySnapshot(config).products[0].quota).toMatchObject({ status: 'unknown', source: null, freshness: 'last_known', age_seconds: null });
+  });
+
+  it.each([
+    ['snapshot', 300000], ['snapshot', 300001], ['provider', 300000], ['provider', 300001],
+  ] as const)('compares raw milliseconds at the %s freshness boundary %i', (level, milliseconds) => {
+    const raw = external();
+    const timestamp = new Date(Date.parse(observed) - milliseconds).toISOString();
+    if (level === 'snapshot') raw.generated_at = timestamp;
+    else raw.local_cli[0].quota.observed_at = timestamp;
+    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    const result = capacitySnapshot(config);
+    expect(result.status).toBe(level === 'snapshot' && milliseconds > 300000 ? 'unknown' : 'available');
+    expect(result.products[0].quota.status).toBe(milliseconds > 300000 ? 'unknown' : 'available');
+    if (level === 'provider') expect(result.products[0].quota.age_seconds).toBe(300);
+    expect(capacitySnapshot(config).products[0].quota.status).toBe(result.products[0].quota.status);
+  });
+
+  it('ages each provider independently and expires elapsed quota windows', () => {
+    const raw = external();
+    for (const observedAt of ['2026-11-10T11:54:00Z', '2026-11-10T12:01:00Z']) {
+      raw.local_cli[0].quota.observed_at = observedAt;
+      execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+      expect(capacitySnapshot(config).products[0].quota.status).toBe('unknown');
+      rmSync(config.capacitySource!.cacheFile);
+    }
+    raw.local_cli[0].quota.observed_at = observed;
+    const windows = raw.local_cli[0].quota.pools[0].windows;
+    windows[0].resets_at = observed;
+    windows.push({ ...windows[0], resets_at: null as never });
+    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    const quota = capacitySnapshot(config).products[0].quota;
+    expect(quota.pools[0].windows[0]).toMatchObject({ state: 'expired_window', remaining_percent: null, used_percent: null });
+    expect(quota.pools[0].windows[1].state).toBe('open');
+  });
+
+  it('preserves unavailable source status without inventing observations', () => {
+    const raw = external();
+    raw.local_cli[0].quota.status = 'unavailable';
+    raw.local_cli[0].quota.observed_at = null as never;
+    raw.local_cli[0].quota.pools = [];
+    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    expect(capacitySnapshot(config).products[0].quota).toMatchObject({ status: 'unavailable', observed_at: null, age_seconds: null, pools: [] });
+  });
+
+  it('recomputes cached freshness and refuses foreign, future, corrupt or unwritable caches', () => {
+    const initial = capacitySnapshot(config);
+    const path = config.capacitySource!.cacheFile;
+    const cache = JSON.parse(readFileSync(path, 'utf8'));
+    initial.products[0].quota.observed_at = '2026-11-10T11:55:00Z';
+    writeFileSync(path, JSON.stringify({ ...cache, snapshot: initial }));
+    vi.mocked(Date.now).mockReturnValue(Date.parse(observed) + 1000);
+    expect(capacitySnapshot(config).products[0].quota.status).toBe('unknown');
+    for (const change of [{ key: 'other' }, { stored_at: Date.parse(observed) + 50000 }]) {
+      writeFileSync(path, JSON.stringify({ ...cache, ...change }));
+      expect(capacitySnapshot(config).cached).toBe(false);
+    }
+    writeFileSync(path, 'bad JSON');
+    expect(capacitySnapshot(config).cached).toBe(false);
+    config.capacitySource!.cacheFile = join(directory, 'blocked', 'cache');
+    writeFileSync(join(directory, 'blocked'), 'not a directory');
+    expect(capacitySnapshot(config).status).toBe('available');
+  });
+
+  it('validates configured argv and relative source paths before command execution', () => {
+    const configured = parseConfig({ ...config, capacitySource: { command: ['make', '-s', 'agent-capacity'], cwd: 'fleet', cacheFile: 'cache.json' } }, directory);
+    expect(JSON.parse(startupContext(configured, 'coordinator', 'sample')).capacity).toEqual({ source: 'command', quota: 'unknown', command: 'make capacity' });
+    expect(execute).not.toHaveBeenCalled();
+    expect(configured.capacitySource).toMatchObject({ cwd: join(directory, 'fleet'), cacheFile: join(directory, 'cache.json') });
+    for (const bad of [{ command: [] }, { cwd: ' ' }, { cacheFile: '' }, { unknown: true }]) {
+      expect(() => parseConfig({ ...config, capacitySource: { ...config.capacitySource, ...bad } })).toThrow();
+    }
+  });
+
+  it('provides a concise authorized CLI command with JSON only and no database', () => {
+    const path = join(directory, 'factory.yaml');
+    writeFileSync(path, stringify(config));
+    const output: string[] = [];
+    const args = ['--config', path, '--role', 'coordinator', '--session', 'capacity-operator'];
+    runCli([...args, 'capacity'], value => { output.push(value); });
+    expect(JSON.parse(output[0])).toMatchObject({ source: 'command', products: [{ product: 'codex' }] });
+    for (const invalid of [[], [...args, '--db', '', 'capacity'], [...args, 'capacity', 'extra']]) {
+      expect(() => runCli(invalid.length === 0 ? ['capacity'] : invalid, () => {})).toThrow('capacity requires');
+    }
+    expect(() => runCli(['--config', path, '--role', 'implementer', '--session', 'worker', 'capacity'], () => {})).toThrow('Forbidden');
+  });
+
+  it('enforces the real subprocess output limit without returning emitted secrets', () => {
+    execute.mockRestore();
+    config.capacitySource!.command = [process.execPath, '-e', "process.stdout.write('PRIVATE'.repeat(20000))"];
+    const result = capacitySnapshot(config);
+    expect(result).toMatchObject({ status: 'unknown', reason: 'output_limit', products: [] });
+    expect(JSON.stringify(result)).not.toContain('PRIVATE');
+  });
+
+  it('executes a real bounded command and returns machine JSON through Make', () => {
+    execute.mockRestore();
+    const path = join(directory, 'command.cjs');
+    const value = external();
+    writeFileSync(path, `const value=${JSON.stringify(value)}; value.generated_at=new Date().toISOString(); value.local_cli[0].quota.observed_at=value.generated_at; process.stdout.write(JSON.stringify(value));`);
+    config.capacitySource!.command = [process.execPath, path];
+    const configPath = join(directory, 'factory.yaml');
+    writeFileSync(configPath, stringify(config));
+    const result = processes.spawnSync('make', ['--no-print-directory', 'capacity', `CONFIG=${configPath}`], { encoding: 'utf8', timeout: 30000 });
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ source: 'command', status: 'available', freshness: 'fresh' });
+    expect(result.stdout).not.toContain('PRIVATE');
+  }, 15000);
+});
