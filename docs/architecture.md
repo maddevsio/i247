@@ -27,6 +27,24 @@ route. It demonstrates mechanics, not an imposed universal product process.
 Revision-bound evidence becomes stale when the task's target revision changes.
 Acceptance requires configured checks and independent review for that revision.
 
+## Startup guidance boundary
+
+`src/bootstrap.ts` composes standard startup policy and capability-specific
+instructions from validated configuration. `context-get` needs only role and
+project selectors and returns bounded versioned JSON with relevant process rules,
+profile, tools and context pointers. Optional task input remains subordinate to
+these policies. It neither opens the production store nor claims an assignment;
+MCP actor identity and domain authorization are separate. No automatic T3 client,
+scheduler, model-routing heuristic or task-source integration is added.
+
+The quality gate uses separate JSCPD 5.4.3 clone and dead-code runs. Dead-code
+analysis starts at the repository root to retain cross-directory import edges,
+includes tests and entry exports, and enables all finding categories. Its normal
+confidence floor remains unchanged. Both scanners reject findings and empty
+scans; the committed negative probe verifies dead-code rejection behavior.
+Generated, vendor and local state files remain gitignored rather than authored
+source. See the [official dead-code guide](https://jscpd.dev/guides/dead-code).
+
 ## Durable execution boundary
 
 A launch intent records assignment, role, profile, project and task context.

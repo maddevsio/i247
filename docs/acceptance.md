@@ -19,7 +19,7 @@ post-hardening quality gate passed.
 | Unit and integration suite | 48 tests passed after observer-capability and runtime-lookup hardening |
 | Coverage | 100%: 355/355 statements, 113/113 branches, 92/92 functions and 311/311 lines |
 | JSCPD | Zero findings across 17 authored source/test files |
-| Dead-code analysis | Zero findings in full and strict production Knip scans |
+| Dead-code analysis | Zero findings in the original full and strict production scans (prototype baseline) |
 | Gate failure probes | Quality agent verified rejection of an injected clone and unused files; probes removed |
 | Lead `make demo` | Passed; configured lifecycle reached `done` |
 | Live T3 top-level launch and factory binding | Passed; bound before specialist execution |
@@ -33,6 +33,37 @@ or scanner suppression was introduced. Review found and fixed a runtime lookup
 defect: inherited keys such as `constructor`, `__proto__` and `toString` cannot
 stand in for configured projects, processes, roles or transitions. Regression
 tests verify rejection without production-state writes.
+
+## Startup and JSCPD iteration
+
+Implementation verification: `make check` passed with 53 tests, 100% of
+378 statements, 131 branches, 97 functions and 328 lines, zero JSCPD clones
+(20 authored files) and zero JSCPD dead-code findings (21 analyzed files).
+Independent review of this iteration is a separate pending process step; the
+prototype's earlier review above is not acceptance of these new changes.
+
+The real Make subprocess bootstraps a configured `worker` role with only
+`ROLE`, `PROJECT` and optional `CONFIG`, producing valid bounded JSON without
+opening or creating a runtime database. Tests cover the standard no-extra-context
+baseline, arbitrary role names, process evidence rules, unknown/inherited keys,
+missing selectors, attempted DB/session/free-prompt arguments and UTF-8 output
+size rejection. Existing lifecycle/restart/ownership/invalid-transition tests
+remain mandatory and pass unchanged.
+
+The dead-code gate runs the pinned JSCPD 5.4.3 binary with `--dead-code`,
+`--exit-code 1` and `--fail-on-empty`, using a separate root-scan config.
+Tests exercise those exact configured flags against an empty scan (exit 1), a
+reachable entry fixture (exit 0), and an added orphan source (exit 1). The scan
+includes tests, entry exports and all categories without confidence threshold
+relaxation or per-file suppressions. Static analysis retains JSCPD's documented
+confidence and language limitations; zero findings does not prove unreachable
+code is impossible. The duplicate gate remains independent.
+
+The iteration uses manual `task.create`, specialist claim and revision-bound
+work/check declarations in an ignored local database. The check declaration is
+recorded only after a real `make check`; no automatic executor or T3 adapter is
+claimed. A subsequent reviewer must use the newly implemented bootstrap and
+record their own exact-revision review.
 
 ## Live T3 acceptance
 

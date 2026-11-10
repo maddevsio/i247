@@ -19,6 +19,45 @@ authorization. Run `make demo` for a temporary-database lifecycle through the
 sample process; its check evidence is explicitly a demonstration fixture, not a
 claim that an external project command ran.
 
+## Read-only startup context
+
+`make context-get ROLE=<configured-role> PROJECT=<project> [CONFIG=path]` builds
+the runtime and runs the equivalent CLI:
+
+```sh
+node dist/main.js --config examples/factory.yaml --role reviewer --project sample context-get
+```
+
+The CLI requires exactly the config, role and project selectors. It rejects
+additional positional prompts, DB/session selectors and unsupported options.
+`CONFIG` defaults to `examples/factory.yaml`; startup requires an explicit `ROLE`
+and `PROJECT` (the existing MCP coordinator default does not select a bootstrap
+role). Role names are looked up in the strict configuration, not hardcoded.
+
+Successful stdout is a single JSON document with `version: 1`,
+`kind: startup-context`, role, project/root/context pointers, profile, authority
+boundary, stable policies, capability-derived instructions, tools, relevant
+process/stage transitions and required evidence, and explicit unknown quota.
+No additional prompt or optional task context is needed for the standard
+bootstrap. Any task-specific context may accompany the command as separate
+subordinate input; it cannot override policy or supply runtime authority.
+
+The whole response, including its newline, is limited to 16384 UTF-8 bytes. An
+oversized configuration fails as a whole without truncating instructions.
+Unknown/inherited role or project keys, malformed config and missing selectors
+fail without returning partial context. No source file content is concatenated:
+context pointers identify relevant product/technical documents relative to the
+project root. Assignment-bound content retrieval still uses `context.get` and
+its path containment checks; startup pointers do not authorize outside reads.
+
+Startup opens no database, creates no assignment and grants no runtime role.
+It can run before a specialist's MCP connection exists. Tool names describe the
+configured role's surface; actual dispatch still authorizes the immutable
+startup-bound identity and owned assignment. Version 1 accepts no `TASK` or
+`ASSIGNMENT` selector: provide explicit structured references from an actual
+assignment handoff before task operations, never infer them from prose. Build
+output goes to stderr; compilation may update `dist/`, not production state.
+
 ## Tools
 
 | Tool | Arguments | Responsibility |
@@ -59,7 +98,9 @@ tree, not a filesystem sandbox.
 1. Coordinator calls `launch.request` with a stable request ID.
 2. It calls T3's real `t3_thread_launch`, using the intent ID as
    `clientRequestId`, the configured T3 project and execution profile, and a
-   focused task/context prompt. This creates a top-level dialogue, not a child
+   bootstrap command (`make context-get ROLE=... PROJECT=... CONFIG=...`).
+   Explicit task/assignment references accompany it as structured handoff data;
+   additional task prose is optional and cannot override generated policies. This creates a top-level dialogue, not a child
    delegate. Retry an uncertain launch with the same request ID.
 3. It calls `launch.bind` with the returned thread ID and raw `t3-thread://` URI.
    T3 may return a Markdown link; pass its URI target as `link`.

@@ -7,13 +7,20 @@ import { runDemo } from './demo.js';
 import { startMcp } from './stdio.js';
 import { Store } from './storage.js';
 import { callTool, createTools } from './tools.js';
+import { startupContext } from './bootstrap.js';
 
 /** CLI and MCP use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
-    config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' },
+    config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
   } });
   const [command, name, input] = positionals;
+  if (command === 'context-get') {
+    if (!values.config || !values.role || !values.project) throw new Error('context-get requires --config PATH --role ROLE --project PROJECT');
+    if (positionals.length !== 1 || values.db || values.session) throw new Error('context-get accepts only --config, --role and --project; task context is optional separate input');
+    write(startupContext(loadConfig(values.config), values.role, values.project));
+    return;
+  }
   if (command === 'demo') {
     if (!values.config) throw new Error('demo requires --config PATH');
     write(`${JSON.stringify(runDemo(loadConfig(values.config)), null, 2)}\n`);
