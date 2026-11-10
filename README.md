@@ -34,8 +34,41 @@ temporary database, then removes it. Its check evidence is a labelled fixture;
 no target-project command is executed. `make help` lists the individual gates.
 
 Every completed implementation must pass `make check`: tests with 100% coverage
-in all four dimensions, zero JSCPD duplication and zero dead-code findings,
+in all four dimensions, zero JSCPD duplication and zero JSCPD dead-code findings,
 alongside typechecking and build validation. See [agent rules](AGENTS.md).
+
+## Specialist startup
+
+Give a specialist one command, with any configured role name:
+
+```sh
+make context-get ROLE=implementer PROJECT=sample
+# Optional alternative factory configuration:
+make context-get ROLE=reviewer PROJECT=sample CONFIG=examples/factory.yaml
+```
+
+This is a self-sufficient standard bootstrap; a coordinator-written prompt is
+not required. It returns versioned JSON with stable policy and capability-based
+role instructions, available tools, execution profile, configured stage transitions
+and evidence requirements, and product/technical context pointers. Additional
+context for a particular task is optional separate input and cannot override the
+factory policies. `worker` is an example role name, not a reserved built-in role.
+
+For the configured coordinator, the same bootstrap includes its complete narrow
+contract: arrange one owned T3 wakeup schedule, reconcile SQLite production on
+ticks or agent replies, advance ready state-machine transitions and launch the
+needed specialists with a short direction plus their reproducible bootstrap
+command. It handles user intervention and delegates implementation, domain
+analysis and review. Resume reuses the owned schedule ID; registration does not
+prove reminder delivery. This is operator-executed policy, not a factory
+scheduler, and running context-get does not create a schedule.
+
+Startup is read-only with respect to production state: it does not open SQLite,
+claim work, grant tools or change the immutable identity of a running MCP server.
+The Make target compiles generated runtime files and keeps build logs on stderr;
+stdout is one JSON document, bounded to 16384 UTF-8 bytes. See the
+[startup contract](docs/interfaces.md#read-only-startup-context) for failures and
+how this differs from assignment-owned `context.get`.
 
 ## Manual intake and agent connections
 
@@ -110,6 +143,8 @@ T3 already owns sessions, schedules and model execution. We do not replace them.
 ## Design and requirements
 
 - [Architecture and module boundaries](docs/architecture.md)
+- [Accepted Fleet process provenance](docs/salvage/fleet-process.md)
+- [Active startup and quality-gate change](openspec/changes/role-context-bootstrap/proposal.md)
 - [Prototype change](openspec/changes/bootstrap-factory/proposal.md)
 - [Acceptance requirements](openspec/changes/bootstrap-factory/specs/factory/spec.md)
 - [Implementation checklist](openspec/changes/bootstrap-factory/tasks.md)

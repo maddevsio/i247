@@ -1,0 +1,22 @@
+{
+  "format": [
+    "typescript",
+    "javascript"
+  ],
+  "threshold": 0,
+  "reporters": [
+    "console"
+  ],
+  "gitignore": true,
+  "deadCode": {
+    "includeTests": true,
+    "includeEntryExports": true,
+    "categories": [
+      "unused-file",
+      "unused-export",
+      "unused-symbol",
+      "unused-import",
+      "unused-member"
+    ]
+  }
+}

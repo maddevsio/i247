@@ -1,12 +1,14 @@
-.PHONY: help setup build typecheck lint test duplicates deadcode specs check demo mcp
+.PHONY: help setup build typecheck lint test duplicates deadcode specs check demo mcp context-get
 
 CONFIG ?= examples/factory.yaml
 DB ?= .state/factory.sqlite
 ROLE ?= coordinator
 SESSION ?= operator
+PROJECT ?=
 
 help:
 	@printf '%s\n' 'project-24-7 commands' '  make setup       Install pinned dependencies' '  make check       Required complete quality gate' '  make test        Tests and 100% coverage gate' '  make duplicates  Zero JSCPD findings' '  make deadcode    Zero dead-code findings' '  make specs       Validate OpenSpec requirements' '  make build       Compile runtime' '  make demo        Run lifecycle demonstration' '  make mcp         Start role-bound MCP stdio server' '  CONFIG=path DB=path ROLE=id SESSION=id configure runtime commands'
+	@printf '%s\n' '  make context-get ROLE=id PROJECT=id [CONFIG=path]  Read-only specialist bootstrap'
 
 setup:
 	npm ci
@@ -23,3 +25,9 @@ demo: build
 mcp:
 	@$(MAKE) --no-print-directory build >&2
 	@node dist/main.js --config "$(CONFIG)" --db "$(DB)" --role "$(ROLE)" --session "$(SESSION)" serve
+
+context-get:
+	@test "$(origin ROLE)" != file && test -n "$(ROLE)" || { echo 'context-get requires explicit ROLE=id' >&2; exit 1; }
+	@test -n "$(PROJECT)" || { echo 'context-get requires PROJECT=id' >&2; exit 1; }
+	@$(MAKE) --no-print-directory build >&2
+	@node dist/main.js --config "$(CONFIG)" --role "$(ROLE)" --project "$(PROJECT)" context-get
