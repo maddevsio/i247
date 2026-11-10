@@ -59,6 +59,9 @@ processes:
       acceptance:
         role: acceptor
         transitions:
+          rework:
+            to: implementation
+            requires: []
           finish:
             to: done
             requires: [work, check, review, acceptance]

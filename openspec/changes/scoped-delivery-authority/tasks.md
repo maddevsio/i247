@@ -5,6 +5,8 @@
 - [x] 1.3 Document delegated decisions, resume routing and unchanged quality/merge guards.
 - [x] 1.4 Test project isolation, absent/invalid owner and role policy invariants.
 - [x] 1.5 Pass make check; record final exact-revision worker evidence after the committed-tree gate.
+- [x] 1.6 Normalize delegated owner/scope and reject whitespace-only values.
+- [x] 1.7 Configure sample acceptance rework and verify CLI correction, history and revision evidence invalidation.
 
 ## 2. Acceptance
 

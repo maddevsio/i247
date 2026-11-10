@@ -16,3 +16,9 @@ The coordinator stores owner/scope in existing operator alarm context and reuses
 its owned alarm on ticks/resume; this change does not create or mutate schedules.
 Questions and acceptance packets route to the configured owner. No authority is
 invented if scope or evidence is absent. Direct user intervention still wins.
+
+The sample feature process adds acceptance.rework to implementation with no
+required evidence. Operators use existing task.advance, preserving ended
+assignment records, activation and audit history. A new submitted revision still
+invalidates old checks/reviews. CLI regression exercises the complete correction
+route against a temporary database; no process-engine or storage change is needed.

@@ -25,3 +25,12 @@ Merges SHALL use feature PRs and expected-head guards without admin or bypass.
 #### Scenario: Missing evidence or authority
 - **WHEN** authority or revision evidence is absent or hosted checks have an empty rollup
 - **THEN** missing hosted checks are not reported green, local gates require explicit owner acceptance, and unresolved authority or evidence is routed to the decision owner rather than invented
+
+### Requirement: Sample acceptance correction route
+The sample feature process SHALL permit acceptance rework to implementation
+through its configured transition and existing task.advance command, preserving
+assignment history and audit without direct state edits or engine extensions.
+
+#### Scenario: Corrected revision after acceptance finding
+- **WHEN** the coordinator advances acceptance through rework and an implementer submits a different revision
+- **THEN** the previous assignment ends, activation/version advance, audit/history persist, and old check/review evidence cannot satisfy readiness for the new revision

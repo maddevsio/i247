@@ -114,6 +114,13 @@ resource and finding extensions are not implemented by this bootstrap change.
 
 ## Tools
 
+The sample `feature` process permits `rework` from both review and acceptance
+to implementation, requiring no passing evidence for that correction route.
+Use ordinary `task.advance` with the observed version. The existing engine ends
+the active assignment, increments activation/version and retains audit/history;
+submitting a different revision clears old evidence and requires fresh checks
+and independent review. This is a configured edge, not a new engine operation.
+
 | Tool | Arguments | Responsibility |
 | --- | --- | --- |
 | `production.overview` | `{}` | Read tasks, launches, sessions and audit events |

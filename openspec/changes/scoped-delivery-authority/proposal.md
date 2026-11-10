@@ -12,6 +12,7 @@ work and misrepresents who is accepting it.
 - Emit owner/scope and narrow exact-task, exact-revision delivery policy at startup.
 - Route questions and acceptance to that owner and preserve the mandate on resume.
 - Keep independent specialists, real quality gates and guarded feature-PR merges.
+- Permit sample acceptance-to-implementation rework through an existing configured transition.
 
 ## Capabilities
 
