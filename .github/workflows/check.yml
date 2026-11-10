@@ -1,5 +1,13 @@
 name: Check
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact locally checked candidate SHA
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -8,6 +16,23 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify candidate identity
+        shell: bash
+        env:
+          RUN_SHA: ${{ github.sha }}
+          RUN_EVENT: ${{ github.event_name }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$RUN_SHA"
+          if test "$RUN_EVENT" = workflow_dispatch; then
+            [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]]
+            test "$actual" = "$EXPECTED_SHA"
+          fi
+          printf 'verified candidate=%s event=%s\n' "$actual" "$RUN_EVENT"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

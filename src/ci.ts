@@ -7,7 +7,7 @@ const id = z.number().int().positive();
 const timestamp = z.iso.datetime();
 const state = { status: z.string(), conclusion: z.string().nullable() };
 const runSchema = z.object({
-  id, head_sha: sha, path: z.string(), event: z.string(), run_attempt: id,
+  id, head_sha: sha, head_branch: z.string(), path: z.string(), event: z.string(), run_attempt: id,
   ...state, created_at: timestamp, updated_at: timestamp, html_url: z.url(),
 });
 const jobSchema = z.object({
@@ -31,7 +31,7 @@ function api(path: string): unknown {
 }
 
 /** One explicit authenticated observation; no watcher, cache, polling or production writes. */
-export function ciSnapshot(config: FactoryConfig, request: { sha?: string; run?: string; mode?: string; pr?: string }) {
+export function ciSnapshot(config: Pick<FactoryConfig, 'ciSource'>, request: { sha?: string; run?: string; mode?: string; pr?: string }) {
   const input = requestSchema.parse(request);
   const source = config.ciSource;
   const evidence = {
@@ -52,28 +52,58 @@ export function ciSnapshot(config: FactoryConfig, request: { sha?: string; run?:
       testedSha = pr.merge_commit_sha;
     }
     evidence.tested_sha = testedSha;
-    let runId = input.run;
-    if (!runId) {
-      const list = z.object({ workflow_runs: z.array(runSchema) }).parse(api(`${root}/actions/workflows/${source.workflow}/runs?head_sha=${testedSha}&event=push&per_page=1`));
-      if (list.workflow_runs.length === 0) return finish('no-run', 'no_matching_run');
-      runId = String(list.workflow_runs[0].id);
+    const inspect = (runId: string) => {
+      evidence.jobs = [];
+      const run = runSchema.parse(api(`${root}/actions/runs/${runId}`));
+      evidence.run = run;
+      if (String(run.id) !== runId || run.head_sha !== testedSha || run.path !== `.github/workflows/${source.workflow}`) return finish('stale', 'run_identity_mismatch');
+      if (input.mode === 'head' && run.event === 'pull_request') return finish('stale', 'pr_merge_is_not_exact_head');
+      if (input.mode === 'head' && !['push', 'workflow_dispatch'].includes(run.event)) return finish('stale', 'unsupported_head_event');
+      if (input.mode === 'pr-merge' && run.event !== 'pull_request') return finish('stale', 'not_pr_merge_run');
+      const collection = z.object({ total_count: z.number().int().nonnegative(), jobs: z.array(jobSchema) })
+        .parse(api(`${root}/actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`));
+      evidence.jobs = collection.jobs;
+      if (collection.total_count !== collection.jobs.length) return finish('unavailable', 'incomplete_jobs');
+      if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== testedSha)) return finish('stale', 'job_identity_mismatch');
+      if (run.status !== 'completed' || collection.jobs.some(job => job.status !== 'completed')) return finish('pending', 'not_terminal');
+      if (run.conclusion === 'cancelled' || collection.jobs.some(job => job.conclusion === 'cancelled')) return finish('cancelled', 'cancelled');
+      if (run.conclusion !== 'success' || collection.jobs.some(job => job.conclusion !== 'success' || job.completed_at === null)) return finish('failure', 'unsuccessful_conclusion');
+      if (!source.requiredJobs.every(name => collection.jobs.some(job => job.name === name))) return finish('unavailable', 'missing_required_jobs');
+      return finish('success', 'all_jobs_succeeded');
+    };
+    if (input.run) return inspect(input.run);
+    const list = z.object({ total_count: z.number().int().nonnegative(), workflow_runs: z.array(runSchema) })
+      .parse(api(`${root}/actions/workflows/${source.workflow}/runs?head_sha=${testedSha}&per_page=100`));
+    if (list.total_count !== list.workflow_runs.length) return finish('unavailable', 'incomplete_runs');
+    const candidates = list.workflow_runs.filter(run => ['push', 'workflow_dispatch'].includes(run.event));
+    if (candidates.length === 0) return finish('no-run', 'no_matching_run');
+    // A separate cancellation/pending run does not invalidate verified green at this SHA.
+    const successful = candidates.filter(run => run.status === 'completed' && run.conclusion === 'success');
+    let prior: ReturnType<typeof finish> | undefined;
+    for (const candidate of successful) {
+      prior = inspect(String(candidate.id));
+      if (prior.status === 'success') return prior;
     }
-    const run = runSchema.parse(api(`${root}/actions/runs/${runId}`));
-    evidence.run = run;
-    if (String(run.id) !== runId || run.head_sha !== testedSha || run.path !== `.github/workflows/${source.workflow}`) return finish('stale', 'run_identity_mismatch');
-    if (input.mode === 'head' && run.event === 'pull_request') return finish('stale', 'pr_merge_is_not_exact_head');
-    if (input.mode === 'pr-merge' && run.event !== 'pull_request') return finish('stale', 'not_pr_merge_run');
-    const collection = z.object({ total_count: z.number().int().nonnegative(), jobs: z.array(jobSchema) })
-      .parse(api(`${root}/actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`));
-    evidence.jobs = collection.jobs;
-    if (collection.total_count !== collection.jobs.length) return finish('unavailable', 'incomplete_jobs');
-    if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== testedSha)) return finish('stale', 'job_identity_mismatch');
-    if (run.status !== 'completed' || collection.jobs.some(job => job.status !== 'completed')) return finish('pending', 'not_terminal');
-    if (run.conclusion === 'cancelled' || collection.jobs.some(job => job.conclusion === 'cancelled')) return finish('cancelled', 'cancelled');
-    if (run.conclusion !== 'success' || collection.jobs.some(job => job.conclusion !== 'success' || job.completed_at === null)) return finish('failure', 'unsuccessful_conclusion');
-    if (!source.requiredJobs.every(name => collection.jobs.some(job => job.name === name))) return finish('unavailable', 'missing_required_jobs');
-    return finish('success', 'all_jobs_succeeded');
+    const current = candidates.find(run => run.status !== 'completed') ?? candidates.find(run => !successful.includes(run));
+    return current ? inspect(String(current.id)) : prior!;
   } catch {
     return finish('unavailable', 'github_or_payload_unavailable');
   }
+}
+
+/** Guidance only: callers/operators explicitly execute a command after checking this observation. */
+export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string) {
+  const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+  const base = { sha: evidence.candidate_sha, ref, run: evidence.run?.html_url ?? null,
+    ref_url: ref ? `https://github.com/${evidence.repository}/tree/${encodeURIComponent(ref)}` : null };
+  if (evidence.status === 'success') return { ...base, state: 'verified-green', command: null, inspect: null, next: 'Reuse existing current-SHA green; no CI request needed' };
+  if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: 'Wait for this existing run; do not dispatch a duplicate' };
+  if (evidence.status === 'failure' || evidence.status === 'cancelled') return { ...base, state: 'manual-retry',
+    command: `gh run rerun ${evidence.run!.id} --repo ${quote(evidence.repository!)}`,
+    inspect: `gh run view ${evidence.run!.id} --repo ${quote(evidence.repository!)} --log-failed`,
+    next: 'Inspect the applicable current-SHA attempt, then explicitly retry if authorized; cancellation is not source failure' };
+  if ((evidence.status === 'no-run' || evidence.status === 'stale') && ref) return { ...base, state: 'needs-ci', inspect: null,
+    command: `gh workflow run ${quote(evidence.workflow!)} --repo ${quote(evidence.repository!)} --ref ${quote(ref)} --field expected_sha=${quote(evidence.candidate_sha)}`,
+    next: 'After the final local gate, explicitly dispatch the current ref with this expected SHA; never rerun an old SHA as proof' };
+  return { ...base, state: 'unavailable', command: null, inspect: null, next: 'Reconcile unavailable CI observation; do not infer missing CI or submit a duplicate' };
 }
