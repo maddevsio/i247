@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { loadConfig } from './config-file.js';
 import { Factory } from './domain/engine.js';
 import { runDemo } from './demo.js';
@@ -30,7 +30,7 @@ export function runCli(args: string[], write: (text: string) => void): void {
   if (command !== 'serve' && command !== 'call' && command !== 'tools') throw new Error('Expected serve, tools, or call TOOL JSON');
   if (command === 'call' && (name === undefined || input === undefined)) throw new Error('call requires a tool name and JSON arguments');
   const config = loadConfig(values.config);
-  mkdirSync(dirname(values.db), { recursive: true });
+  fs.mkdirSync(path.dirname(values.db), { recursive: true });
   const store = new Store(values.db);
   let serving = false;
   try {
