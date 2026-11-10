@@ -37,15 +37,16 @@ Every completed implementation must pass `make check`: tests with 100% coverage
 in all four dimensions, zero JSCPD duplication and zero JSCPD dead-code findings,
 alongside typechecking and build validation. See [agent rules](AGENTS.md).
 
-GitHub Actions runs `npm ci` and `make check` automatically for pushes to `main`
+GitHub Actions runs `npm ci` and every stage of `make check` for pushes to `main`
 and explicitly for feature candidates through `workflow_dispatch`, on the Fleet
 self-hosted runner labels `[linux, fleet-ci]`. Feature pushes and pull requests
 do not submit jobs. Dispatch supplies `expected_sha`; the job rejects a mismatch
 between requested SHA, run SHA and checkout before installing. The runner group must
 allow this repository; enabling Actions alone does not grant runner access.
-The check job has a 20-minute execution timeout and retains its command log as
-an artifact for seven days, including when a command fails. Bash pipe failure
-propagation keeps a failed installation or gate red even when the log uploads.
+The check job has a 20-minute execution timeout. Its dependency-free phase
+runner records actual stage exits and bounded diagnostics before generating one
+Actions summary and retaining the structured result and command log for seven
+days. Installation or gate failure keeps the job red even when evidence uploads.
 Verify the actual run's commit SHA, job runner and conclusion before treating
 hosted CI as passing. A queued job or an empty check list is not success.
 
@@ -203,7 +204,10 @@ make ci-status SHA=<full-current-sha> REF=<current-feature-ref>
 # Optional RUN=<id> observes only that run's current attempt.
 ```
 
-Read JSON `status`, not the command exit code, as the CI result. Required jobs,
+Read JSON `status`, not the command exit code, as the native CI result. The
+additive `brief` immediately names the exact SHA/run/attempt, failed stage,
+available diagnostic, stage metrics, evidence links and next action. Its shared
+[check-result formatter](docs/ci-brief.md) also generates the Actions summary. Required jobs,
 run and job conclusions must all be terminal successful. See the
 [direct CI contract](docs/interfaces.md#direct-github-ci-snapshot) for configuration,
 negative states, execution bounds and explicit PR merge identity. Call once after

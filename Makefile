@@ -8,7 +8,7 @@ PROJECT ?=
 
 help:
 	@printf '%s\n' 'project-24-7 commands' '  make setup       Install pinned dependencies' '  make check       Required complete quality gate' '  make test        Tests and 100% coverage gate' '  make duplicates  Zero JSCPD findings' '  make deadcode    Zero dead-code findings' '  make verify TASK=id REVISION=sha CHECK=quality CHECKOUT=path ROLE=id SESSION=id  Run configured verification' '  make specs       Validate OpenSpec requirements' '  make build       Compile runtime' '  make demo        Run lifecycle demonstration' '  CONFIG=path DB=path ROLE=id SESSION=id configure runtime commands'
-	@printf '%s\n' '  make context-get ROLE=id PROJECT=id [CONFIG=path]  Read-only specialist bootstrap' '  make capacity [CONFIG=path]  Advisory command-backed capacity snapshot' '  make ci-status SHA=full-sha [RUN=id]  Direct GitHub CI snapshot (MODE=head or pr-merge PR=id RUN=id)' '  make pr-status PR=N FORMAT=markdown|json  Read-only PR readiness' '  make pr-status-update PR=N  Explicit managed-section publisher' '  make task-status ISSUE=N FORMAT=markdown|json  Read-only actionable GitHub task status' '  Worker completion: docs/worker-protocol.md (assignment, INPUT, retry, CI, decisions, delivery)' '  make task-update ROLE=id SESSION=id INPUT=file; make task-decision ROLE=id SESSION=id INPUT=file' '  make pr-check PR=N SHA=full-sha; make task-deliver PR=N SHA=full-sha'
+	@printf '%s\n' '  make context-get ROLE=id PROJECT=id [CONFIG=path]  Read-only specialist bootstrap' '  make capacity [CONFIG=path]  Advisory command-backed capacity snapshot' '  make ci-check PHASE=identity|install|gates|summary  Structured hosted check' '  make ci-status SHA=full-sha [RUN=id]  Direct GitHub CI snapshot (MODE=head or pr-merge PR=id RUN=id)' '  make pr-status PR=N FORMAT=markdown|json  Read-only PR readiness' '  make pr-status-update PR=N  Explicit managed-section publisher' '  make task-status ISSUE=N FORMAT=markdown|json  Read-only actionable GitHub task status' '  Worker completion: docs/worker-protocol.md (assignment, INPUT, retry, CI, decisions, delivery)' '  make task-update ROLE=id SESSION=id INPUT=file; make task-decision ROLE=id SESSION=id INPUT=file' '  make pr-check PR=N SHA=full-sha; make task-deliver PR=N SHA=full-sha'
 
 setup:
 	npm ci
@@ -69,3 +69,9 @@ EXPECT_BODY_HASH ?=
 pr-check task-deliver:
 	@test -n "$(PR)" || { echo 'requires PR=number' >&2; exit 1; }
 	@node --import tsx src/main.ts --config "$(CONFIG)" --project "$(if $(PROJECT),$(PROJECT),sample)" --pr "$(PR)" --format json $(if $(CONTRACT),--contract "$(CONTRACT)") $(if $(SHA),--sha "$(SHA)") $@
+
+# Node's dependency-free type stripper works even when npm installation fails.
+PHASE ?= gates
+.PHONY: ci-check
+ci-check:
+	@node --experimental-strip-types src/ci-runner-main.ts "$(PHASE)"

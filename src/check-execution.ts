@@ -1,0 +1,63 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import type { CheckResult, CheckStage } from './check-result.ts';
+
+type Execute = (command: string, args: string[]) => { status: number | null; stdout?: string; stderr?: string; error?: Error };
+
+export function boundedDiagnostic(output: string): string {
+  return output.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), '').trim().slice(-1200) || 'Diagnostic unavailable';
+}
+
+/** Exit status determines success; output is diagnostic only. Every stage persists before the next command. */
+export function executeStages(result: CheckResult, commands: { name: string; command: string; args: string[] }[], persist: (value: CheckResult) => void,
+  execute: Execute = (command, args) => spawnSync(command, args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, timeout: 1200000 }), now = Date.now) {
+  let failed = false;
+  for (const command of commands) {
+    const stage: CheckStage = { name: command.name, status: 'skipped', duration_ms: null, diagnostic: null, metrics: {} };
+    result.stages.push(stage);
+    if (!failed) {
+      stage.status = 'unknown';
+      persist(result);
+      const start = now();
+      const observed = execute(command.command, command.args);
+      stage.duration_ms = now() - start;
+      stage.status = observed.status === 0 && !observed.error ? 'passed' : 'failed';
+      stage.diagnostic = stage.status === 'failed' ? boundedDiagnostic(`${observed.stdout ?? ''}\n${observed.stderr ?? ''}\n${observed.error?.message ?? ''}`) : null;
+      failed = stage.status === 'failed';
+    }
+    persist(result);
+  }
+  return !failed;
+}
+
+/** Reports are optional data, never an alternative success signal. */
+export function collectMetrics(result: CheckResult, directory: string, read = (path: string) => JSON.parse(readFileSync(path, 'utf8'))): void {
+  for (const stage of result.stages) {
+    try {
+      if (stage.duration_ms === null) continue;
+      if (stage.name === 'tests') {
+        stage.metrics = { statements: 'unavailable', branches: 'unavailable', functions: 'unavailable', lines: 'unavailable' };
+        const tests = read(`${directory}/tests.json`);
+        stage.metrics = { ...stage.metrics, tests: metric(tests.numTotalTests), passed: metric(tests.numPassedTests), failed: metric(tests.numFailedTests) };
+      } else if (stage.name === 'duplicates') {
+        stage.metrics = { findings: metric(read('dist/code-quality/duplicates/jscpd-report.json').duplicates.length) };
+      } else if (stage.name === 'deadcode') {
+        stage.metrics = { findings: metric(read('dist/code-quality/deadcode/basta-report.json').findings.length) };
+      }
+    } catch { /* Absent/malformed reports remain explicitly unavailable in the renderer. */ }
+    if (stage.name === 'tests') {
+      try {
+        const coverage = read('coverage/coverage-summary.json').total;
+        for (const name of ['statements', 'branches', 'functions', 'lines']) stage.metrics[name] = metric(coverage[name].pct);
+      } catch { /* Keep available test counts even when coverage is absent. */ }
+    }
+  }
+}
+
+export function persistCheck(path: string, result: CheckResult): void {
+  writeFileSync(path, JSON.stringify(result, null, 2));
+}
+
+function metric(value: unknown): string | number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 'unavailable';
+}

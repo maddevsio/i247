@@ -1,4 +1,6 @@
 name: Check
+# Push events have no generated short-SHA input; retain their honest full SHA.
+run-name: "${{ inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name }} · ${{ inputs.candidate_short_sha || github.sha }} · Checks"
 on:
   push:
     branches: [main]
@@ -8,42 +10,57 @@ on:
         description: Exact locally checked candidate SHA
         required: true
         type: string
+      candidate_short_sha:
+        description: Generated from expected_sha by ci-status/pr-check
+        required: true
+        type: string
+      candidate_ref:
+        description: Generated candidate ref (validated against actual run)
+        required: true
+        type: string
+      candidate_pr:
+        description: Actual PR number if available (validated against GitHub)
+        required: false
+        type: string
 permissions:
   contents: read
+  pull-requests: read
 jobs:
   check:
     runs-on: [linux, fleet-ci]
     timeout-minutes: 20
+    env:
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+      CANDIDATE_SHORT_SHA: ${{ inputs.candidate_short_sha }}
+      CANDIDATE_REF: ${{ inputs.candidate_ref }}
+      CANDIDATE_PR: ${{ inputs.candidate_pr }}
+      GH_TOKEN: ${{ github.token }}
+      NAPI_RS_FORCE_WASI: error
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: Verify candidate identity
-        shell: bash
-        env:
-          RUN_SHA: ${{ github.sha }}
-          RUN_EVENT: ${{ github.event_name }}
-          EXPECTED_SHA: ${{ inputs.expected_sha }}
-        run: |
-          set -euo pipefail
-          actual=$(git rev-parse HEAD)
-          test "$actual" = "$RUN_SHA"
-          if test "$RUN_EVENT" = workflow_dispatch; then
-            [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]]
-            test "$actual" = "$EXPECTED_SHA"
-          fi
-          printf 'verified candidate=%s event=%s\n' "$actual" "$RUN_EVENT"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-      - name: Install and check
-        shell: bash
-        env:
-          NAPI_RS_FORCE_WASI: error
-        run: |
-          set -euo pipefail
-          { npm ci && make check; } 2>&1 | tee "$RUNNER_TEMP/check.log"
+      - name: Verify candidate identity
+        run: make ci-check PHASE=identity
+      - name: Install locked dependencies
+        run: make ci-check PHASE=install
+      - name: Required gate
+        run: make ci-check PHASE=gates
+      - name: Generated check summary
+        if: always()
+        run: make ci-check PHASE=summary
+      - name: Retain structured result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-result-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-result.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Retain check log
         if: always()
         uses: actions/upload-artifact@v4

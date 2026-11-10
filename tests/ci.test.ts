@@ -161,7 +161,8 @@ describe('direct authenticated CI observation', () => {
     const missing = ciSnapshot(config(), { sha: head });
     const suggestion = ciNext(missing, "feat/a'$(id)");
     expect(suggestion).toMatchObject({ state: 'needs-ci', sha: head, ref: "feat/a'$(id)", inspect: null });
-    expect(suggestion.command).toBe(`gh workflow run 'check.yml' --repo 'maddevsio/project-24-7' --ref 'feat/a'\\''$(id)' --field expected_sha='${head}'`);
+    expect(suggestion.command).toContain(`--field expected_sha='${head}' --field candidate_short_sha='aaaaaaa'`);
+    expect(suggestion.command).toContain("--field candidate_pr=''");
     expect(suggestion.ref_url).toContain('feat%2Fa');
     expect(ciNext(missing, '')).toMatchObject({ state: 'unavailable', command: null, ref_url: null });
     reply({ ...run, head_sha: merge });

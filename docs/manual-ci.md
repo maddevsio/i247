@@ -29,12 +29,15 @@ An agent authorized for the task can execute the separate manual command without
 asking the human again. For example:
 
 ```sh
-gh workflow run check.yml --repo maddevsio/project-24-7 \
-  --ref <current-feature-ref> --field expected_sha=<full-current-sha>
+make ci-status SHA=<full-current-sha> REF=<current-feature-ref>
+# Execute the returned next.command only when authorized; it includes generated title inputs.
 ```
 
 The workflow checks out `github.sha`, then checks checkout SHA equals run SHA
-and, for dispatch, the required full lowercase expected SHA. If the ref advanced
+and, for dispatch, the required full lowercase expected SHA and generated title
+SHA/ref. `pr-check` supplies the actual PR number; CI validates its open PR head
+and repository through GitHub before installation. `ci-status` without a PR
+uses the honest branch fallback. If the ref advanced
 between request and execution, the job fails rather than claiming the old
 candidate passed. Node22/WASI, lockfile installation, the complete quality gate
 and bounded logs remain intact. No CI framework, runner/global settings or

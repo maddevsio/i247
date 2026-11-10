@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { ciActionableBrief } from './ci-brief.js';
 import { ciNext, ciSnapshot } from './ci.js';
 import { managedSection } from './markdown-source.js';
 import { currentResult, currentDecision } from './github-body.js';
@@ -139,7 +140,7 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
   const publication = publishReadiness(config, number, observed.pull.head.sha);
   const after = observePr(config, number);
   const nativeCi = observeCi(config, after);
-  const ci = nativeCi ? ciNext(nativeCi, after.pull.head.ref ?? '') : null;
+  const ci = nativeCi ? ciNext(nativeCi, after.pull.head.ref ?? '', String(number)) : null;
   if (ci && ci.state !== 'verified-green') blockers.push({ criterion: `Current-SHA native CI: ${ci.state}`,
     owner: 'GitHub Actions / authorized CI operator', next: ci.command ?? ci.next });
   const current = prStatus(config, after, nativeCi);
@@ -150,5 +151,5 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
   const criteriaReady = blockers.length === 0 && tableCurrent;
   if (!priorCurrent || publication.changed) blockers.push({ criterion: 'Incoming required table was missing/stale; truthful table now published', owner: config.bodyWriter, next: 'Retry pr-check against the same current candidate' });
   if (!tableCurrent) blockers.push({ criterion: 'Facts changed after publication', owner: config.bodyWriter, next: 'Reconcile once more on the current event' });
-  return { ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady, published: tableCurrent, changed: publication.changed, head: current.head, nativeCi, ci, blockers };
+  return { ciBrief: nativeCi ? ciActionableBrief(nativeCi, ci!) : null, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady, published: tableCurrent, changed: publication.changed, head: current.head, nativeCi, ci, blockers };
 }
