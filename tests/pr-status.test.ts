@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { candidateSha as head, previousSha as other } from './fixture.js';
 import { loadConfig } from '../src/config-file.js';
 import { runCli } from '../src/cli.js';
 import { github, observePr, verifyBodyWriter, type ReadinessConfig } from '../src/pr-observation.js';
 import { prStatus, readinessMarkdown, replaceReadiness, publishReadiness } from '../src/pr-status.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-const head = 'a'.repeat(40);
-const other = 'b'.repeat(40);
+
 const prUrl = 'https://github.com/maddevsio/project-24-7/pull/16';
 const sample = () => loadConfig('examples/factory.yaml').projects.sample.githubReadiness!;
 function pull(body: string | null = 'Human introduction.\n\nClosing notes.\n') {
