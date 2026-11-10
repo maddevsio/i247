@@ -3,6 +3,7 @@ import { openSync, closeSync, readSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import type { Capability, FactoryConfig } from './config.js';
+import { runVerification } from './verification.js';
 import { capacitySnapshot } from './capacity.js';
 import { authorize, Factory } from './domain/engine.js';
 import type { Actor } from './domain/types.js';
@@ -69,6 +70,7 @@ export const toolCatalog = [
   tool('assignment.claim', 'Claim the explicit task under your runtime role/session before performing assigned work.', taskId, (_config, actor, factory, input) => factory.claim(actor, input)),
   tool('work.submit', 'Implement assigned work and report a structured outcome naming its exact revision.', summary, (_config, actor, factory, input) => factory.submitWork(actor, input)),
   tool('check.record', 'Run the real required gate before recording its command and result for that revision; recording does not execute it.', revision.extend({ passed: z.boolean(), command: text }), (_config, actor, factory, input) => factory.recordEvidence(actor, 'check', { ...input, passed: input.passed, detail: input.command })),
+  tool('check.run', 'Execute only a configured Make check on its expected clean checkout and exact revision; runner evidence is automatic.', revision.extend({ check: text, checkout: text }), (_config, actor, factory, input) => runVerification(factory, actor, input)),
   tool('review.record', 'Independently review the exact task revision; reject self-review and report concrete findings.', summary.extend({ approved: z.boolean() }), (_config, actor, factory, input) => factory.recordEvidence(actor, 'review', { ...input, passed: input.approved, detail: input.summary })),
   tool('acceptance.record', 'Verify the configured acceptance criteria and evidence for the exact revision before acceptance.', summary.extend({ accepted: z.boolean() }), (_config, actor, factory, input) => factory.recordEvidence(actor, 'acceptance', { ...input, passed: input.accepted, detail: input.summary })),
   tool('task.advance', 'Advance only configured transitions using the observed task version and required current evidence.', taskId.extend({ expectedVersion: z.number().int().nonnegative(), transition: text }), (_config, actor, factory, input) => factory.advanceTask(actor, input)),
