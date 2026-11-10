@@ -73,5 +73,9 @@ describe('one canonical bounded BODY protocol', () => {
     for (const change of mutations) { const state = fresh(); change(state); expect(currentResult(state, 'SCOPE', candidateSha)).toBeNull(); }
     const invalid = fresh(); invalid.progress!.outcomes![0].evidence = [];
     expect(() => bodyStateSchema.parse(invalid)).toThrow('requires evidence');
+    const duplicate = fresh();
+    duplicate.progress!.slices = [{ issue: 12, phase: 'blocked', reason: 'Waiting', next: 'Retry', trigger: 'Event' },
+      { issue: 12, phase: 'implementing', reason: 'Working', next: 'Report', trigger: 'Event' }];
+    expect(() => bodyStateSchema.parse(duplicate)).toThrow('Duplicate progress slice');
   });
 });
