@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -10,13 +9,15 @@ import { observePr } from '../src/pr-observation.js';
 import { prStatus } from '../src/pr-status.js';
 import { githubFixture, taskUrl } from './github-fixture.js';
 import { candidateSha } from './fixture.js';
+import { temporaryDirectory } from './temp-directory.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 vi.mock('../src/stdio.js', () => ({ startMcp: vi.fn((_tools, close: () => void) => close()) }));
 let f: ReturnType<typeof githubFixture>;
 let dir: string;
-beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); dir = fs.mkdtempSync(join(tmpdir(), 'github-cli-')); });
-afterEach(() => { fs.rmSync(dir, { recursive: true }); });
+let removeDirectory: () => void;
+beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); const temp = temporaryDirectory('github-cli-'); dir = temp.path; removeDirectory = temp.remove; });
+afterEach(() => { removeDirectory(); });
 const startup = () => ['--config', 'examples/factory.yaml', '--role', 'implementer', '--session', 'builder'];
 function request(value: unknown) { const path = join(dir, 'request.json'); fs.writeFileSync(path, JSON.stringify(value)); return path; }
 
