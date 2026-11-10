@@ -43,6 +43,26 @@ describe('self-sufficient startup context', () => {
     expect(() => startupContext(config, 'implementer', 'sample')).toThrow('exceeds 16384 bytes');
   });
 
+  it('preserves project-scoped delegated decisions without granting runtime authority or weakening delivery gates', () => {
+    const config = configuration();
+    config.projects.other = { root: '/tmp/other', context: {} };
+    for (const role of ['coordinator', 'implementer', 'reviewer']) {
+      const context = JSON.parse(startupContext(config, role, 'sample'));
+      expect(context.deliveryAuthority).toEqual(config.projects.sample.deliveryAuthority);
+      const policy = context.policies.join(' ');
+      for (const invariant of ['delegated decision is not a human action', 'current approved task',
+        'exact independently reviewed revision', 'expected-head guarded merge', 'no admin or bypass',
+        'real make check', 'Missing hosted checks are not green', 'ticks and resume']) {
+        expect(policy).toContain(invariant);
+      }
+      expect(context.authority).toContain('Guidance only');
+      expect(context.tools).toEqual(config.roles[role].tools);
+    }
+    expect(JSON.parse(startupContext(config, 'coordinator', 'other')).deliveryAuthority).toEqual({ kind: 'user' });
+    const policy = JSON.parse(startupContext(config, 'coordinator', 'sample')).coordinationPolicy;
+    expect(policy.events.join(' ')).toContain('configured delivery decision owner within its project scope');
+  });
+
   it('assigns event-driven coordination duties only to the configured coordinator, including after rename', () => {
     const config = configuration();
     config.roles.director = config.roles.coordinator;

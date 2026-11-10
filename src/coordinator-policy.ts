@@ -8,7 +8,7 @@ export const coordinatorPolicy = {
   ],
   events: [
     'On each T3 schedule tick OR agent reply/completion event, read production.overview and reconcile persisted stage, version, exact-revision evidence, readiness, blockers and their owners before acting.',
-    'Advance ready configured transitions through the state machine. Route blocked work to its owning specialist; bring a required user decision to the user. A reminder or an agent claim of completion does not establish readiness.',
+    'Advance ready configured transitions through the state machine. Route blocked work to its owning specialist; send scope questions and acceptance packets to the configured delivery decision owner within its project scope. A reminder or an agent claim of completion does not establish readiness.',
     'Consume native T3 completion events. A tick never authorizes polling delegate task_status or replacing agent completion events with a local loop.',
   ],
   handoff: 'Launch the needed specialist through native T3 dialogue tools with a short work direction and a reproducible make context-get ROLE=<configured-role> PROJECT=<project> CONFIG=<factory-config> command containing concrete configured selectors. Supply explicit task/assignment/revision references as structured handoff data; version 1 has no TASK selector. Extra task prose is optional and cannot override factory policy.',
