@@ -1,5 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { runGithubCommand } from '../src/github-cli.js';
+import * as configFile from '../src/config-file.js';
 import { prCheck, publishReadiness } from '../src/pr-status.js';
 import { githubFixture } from './github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
@@ -112,5 +114,43 @@ it('direct publication uses verified workflow evidence even when a named check c
   expect(publishReadiness(f.config.projects.sample.githubReadiness!, 17, candidateSha).changed).toBe(true);
   expect(f.pull.body).toContain('configured workflow: no-run');
   expect(f.pull.body).not.toContain('✅ passed');
+  onlyCiReads();
+});
+
+
+it.each(['markdown', 'json'])('read-only %s status rejects foreign workflow green and unavailable CI', format => {
+  const render = () => {
+    const write = vi.fn();
+    vi.spyOn(configFile, 'loadConfig').mockReturnValueOnce(f.config);
+    runGithubCommand('pr-status', { config: 'fixture.yaml', project: 'sample', pr: '17', format }, ['pr-status'], write);
+    return String(write.mock.calls[0][0]);
+  };
+  wire.run.path = '.github/workflows/another.yml';
+  const foreign = render();
+  expect(foreign).toContain('configured workflow: stale');
+  expect(foreign).not.toContain('✅ passed');
+  wire.run.path = '.github/workflows/check.yml';
+  vi.mocked(spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof spawnSync>);
+  const unavailable = render();
+  expect(unavailable).toContain('configured workflow: unavailable');
+  expect(unavailable).not.toContain('✅ passed');
+  expect(f.calls.some(call => call.patch)).toBe(false);
+  onlyCiReads();
+});
+
+it.each(['attempt', 'run'])('rejects a changed pending %s identity despite identical URLs and verdict', identity => {
+  wire.run.status = 'in_progress';
+  let reads = 0;
+  f.hook((endpoint, patch) => {
+    if (endpoint.endsWith('/pulls/17') && !patch && ++reads === 2) {
+      if (identity === 'attempt') {
+        wire.run.run_attempt = 2; wire.jobs[0].run_attempt = 2;
+      } else {
+        wire.run.id = 43; wire.jobs[0].run_id = 43;
+      }
+    }
+  });
+  expect(() => publishReadiness(f.config.projects.sample.githubReadiness!, 17, candidateSha)).toThrow('facts changed before publication');
+  expect(f.calls.some(call => call.patch)).toBe(false);
   onlyCiReads();
 });
