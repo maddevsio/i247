@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { observePr, selectReadiness } from './pr-observation.js';
-import { prStatus, readinessMarkdown, publishReadiness, prCheck } from './pr-status.js';
+import { prStatus, readinessMarkdown, publishReadiness, prCheck, observeCi } from './pr-status.js';
 import { projectTaskStatus, taskStatusMarkdown } from './task-status.js';
 
 /** Public projections, publisher and delivery gate share one explicit configured contract. */
@@ -30,7 +30,8 @@ export function runGithubCommand(command: string, values: Record<string, string 
     const prose = values['prose-file'] === undefined ? undefined : { text: readFileSync(values['prose-file'], 'utf8'), expectedBodyHash: values['expected-body-hash']! };
     write(`${JSON.stringify(publishReadiness(settings, Number(selector), undefined, prose), null, 2)}\n`);
   } else {
-    const status = prStatus(settings, observePr(settings, Number(selector)));
+    const facts = observePr(settings, Number(selector));
+    const status = prStatus(settings, facts, observeCi(settings, facts));
     write(`${values.format === 'markdown' ? readinessMarkdown(status) : JSON.stringify(status, null, 2)}\n`);
   }
 }
