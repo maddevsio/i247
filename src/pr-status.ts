@@ -86,8 +86,8 @@ export function replaceReadiness(body: string, section: string): string {
   return body.slice(0, body.indexOf(start)) + section + body.slice(body.indexOf(end) + end.length);
 }
 
-function observeCi(config: ReadinessConfig, facts: PrObservation) {
-  return config.outcomes.some(row => row.requiredForDelivery && row.source === 'ci')
+export function observeCi(config: ReadinessConfig, facts: PrObservation) {
+  return config.outcomes.some(row => row.source === 'ci')
     ? ciSnapshot({ ciSource: config.ciSource }, { sha: facts.pull.head.sha }) : null;
 }
 
@@ -96,7 +96,8 @@ export function publishReadiness(config: ReadinessConfig, number: number, expect
   verifyBodyWriter(config);
   const first = observePr(config, number);
   if (expectedHead !== undefined && first.pull.head.sha !== expectedHead) throw new Error('Publication candidate SHA is stale');
-  const section = readinessMarkdown(prStatus(config, first, observeCi(config, first)));
+  const firstCi = observeCi(config, first);
+  const section = readinessMarkdown(prStatus(config, first, firstCi));
   const current = first.pull.body ?? '';
   let body: string;
   if (prose) {
@@ -110,7 +111,10 @@ export function publishReadiness(config: ReadinessConfig, number: number, expect
     body = desired;
   } else body = replaceReadiness(current, section);
   const second = observePr(config, number);
-  if (JSON.stringify(first) !== JSON.stringify(second) || section !== readinessMarkdown(prStatus(config, second, observeCi(config, second)))) throw new Error('PR facts changed before publication; reconcile and explicitly retry');
+  const secondCi = observeCi(config, second);
+  if (JSON.stringify(first) !== JSON.stringify(second)
+    || section !== readinessMarkdown(prStatus(config, second, secondCi))
+    || JSON.stringify({ ...firstCi, observed_at: undefined }) !== JSON.stringify({ ...secondCi, observed_at: undefined })) throw new Error('PR facts changed before publication; reconcile and explicitly retry');
   if (body === current) return { changed: false, url: first.pull.html_url, head: first.pull.head.sha };
   github(`repos/${config.repository}/pulls/${number}`, { body });
   const readback = observePr(config, number);

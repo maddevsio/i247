@@ -46,8 +46,12 @@ and job identities. A verified green is preferred to a separate cancelled or
 pending run at the same SHA. An old successful attempt within a rerun does not
 count: only that run's current attempt is inspected. If there is no verified
 green, a pending run takes precedence over a failed/cancelled run for guidance.
-Incomplete or malformed observations fail closed. PR delivery and direct publication reobserve configured workflow evidence during
-preflight; a changed verdict aborts before writing. Delivery reobserves again
+Incomplete or malformed observations fail closed. Read-only PR status uses the
+same configured workflow observation as delivery and publication; a matching
+check name from another workflow cannot establish success. PR publication
+reobserves workflow evidence during preflight and compares stable run/attempt
+identity as well as rendered facts, excluding only observation time. Any change
+aborts before writing. Delivery reobserves again
 after publication, so a new pending, failed or cancelled attempt blocks readiness
 even when the named check rollup has not changed. Each observation is bounded;
 this does not make GitHub reads or publication atomic.
