@@ -109,7 +109,7 @@ export class Factory {
       this.store.put('verification', id, attempt);
       if (current) {
         task.evidence.push({ kind: 'check', revision: attempt.revision, workCycle: attempt.workCycle,
-          sessionId: actor.sessionId, passed: result.passed, detail: JSON.stringify({ source: 'runner', attemptId: id, ...result }) });
+          sessionId: actor.sessionId, passed: result.passed, source: 'runner', verificationAttemptId: id, detail: JSON.stringify({ source: 'runner', attemptId: id, ...result }) });
       }
       this.save(actor, task, 'check.completed');
       return attempt;
@@ -245,7 +245,7 @@ export class Factory {
       this.running(task);
       this.owned(actor, task);
       const evidence = build(task);
-      task.evidence.push({ ...evidence, sessionId: actor.sessionId, workCycle: task.workCycle });
+      task.evidence.push({ ...evidence, source: 'declaration', sessionId: actor.sessionId, workCycle: task.workCycle });
       return this.save(actor, task, tool);
     });
   }

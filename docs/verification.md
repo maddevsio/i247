@@ -79,7 +79,10 @@ Completion rechecks actor, assignment, current revision and cycle. A concurrent
 stop, reassignment, revision change or rework cannot attach stale check evidence.
 The durable result remains inspectable and nonpassing. Same-context failed runs
 append failing check evidence, so a previous pass cannot keep readiness green.
-Runner evidence detail identifies `source: runner` and its durable attempt ID.
+Runner evidence has server-selected `source: runner` and
+`verificationAttemptId` fields as well as bounded detail. Declaration tools reject
+these caller-supplied fields; legacy absent source means declaration. Consumers
+can cross-reference the durable attempt instead of trusting text in a command.
 
 A crash can leave a `running` attempt with an unknown external outcome. It is
 never passing evidence. An explicit retry creates a new attempt; the service
@@ -90,6 +93,8 @@ command. The demo's declarations remain explicitly labelled fixtures. Real gate
 completion is recorded by running the project's configured `quality` target on
 the final committed SHA, not by relabelling test-fixture commands as project CI.
 
+The runner accepts the narrow `beginVerification`/`finishVerification` lifecycle
+contract; its source imports Factory only as a type and performs no SQLite calls.
 The separate GitHub pilot owner can reuse the exact-SHA/cycle/latest-kind rules,
 independence requirements and configured verifier inputs/results while sourcing
 canonical task facts from GitHub. No SQLite dependency is part of that contract.

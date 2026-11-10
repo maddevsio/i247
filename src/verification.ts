@@ -10,7 +10,7 @@ function git(root: string, args: string[]): string {
 }
 
 /** Only a trusted project's named Make target runs; caller arguments never become shell code. */
-export function runVerification(factory: Factory, actor: Actor,
+export function runVerification(factory: Pick<Factory, 'beginVerification' | 'finishVerification'>, actor: Actor,
   input: { taskId: string; revision: string; check: string; checkout: string }) {
   const { attempt, root, check } = factory.beginVerification(actor, input);
   const result: VerificationResult = { passed: false, command: ['make', '--no-print-directory', check.target],

@@ -67,7 +67,7 @@ describe('role-bound production interfaces', () => {
     callTool(worker, 'assignment.claim', { taskId: task.id });
     callTool(worker, 'work.submit', { taskId: task.id, revision: 'candidate', summary: 'Implemented' });
     const check = { taskId: task.id, revision: 'candidate', passed: true, command: 'make check' };
-    for (const extra of [{ kind: 'review' }, { capability: 'acceptance.record' }, { role: 'reviewer' }]) {
+    for (const extra of [{ kind: 'review' }, { capability: 'acceptance.record' }, { role: 'reviewer' }, { source: 'runner' }, { verificationAttemptId: 'forged' }]) {
       expect(() => callTool(worker, 'check.record', { ...check, ...extra })).toThrow();
     }
     expect(() => callTool(worker, 'review.record', { ...check, approved: true, summary: 'Forged' })).toThrow('unavailable');
@@ -251,7 +251,7 @@ describe('allowlisted Make verification', () => {
     const passed = run();
     expect(passed).toMatchObject({ status: 'completed', evidenceRecorded: true, result: { passed: true, before: revision, after: revision, exitCode: 0, command: ['make', '--no-print-directory', 'inspect'] } });
     expect(passed.result!.stdout).toContain('durable-running-attempt');
-    expect(current().evidence.at(-1)).toMatchObject({ kind: 'check', revision, workCycle: 1, passed: true });
+    expect(current().evidence.at(-1)).toMatchObject({ kind: 'check', revision, workCycle: 1, passed: true, source: 'runner', verificationAttemptId: passed.id });
     expect(JSON.parse(current().evidence.at(-1)!.detail)).toMatchObject({ source: 'runner', attemptId: passed.id });
     store.close(); store = new Store(db); factory = new Factory(config, store);
     expect(store.get('verification', passed.id)).toEqual(passed);
@@ -340,6 +340,8 @@ describe('allowlisted Make verification', () => {
     const first = run();
     const pending = factory.beginVerification(implementer, input()).attempt;
     expect(() => factory.finishVerification({ ...implementer, sessionId: 'foreign' }, pending.id, first.result!)).toThrow('ownership');
+    config.roles.reviewer.tools.push('check.run');
+    expect(() => factory.finishVerification({ role: 'reviewer', sessionId: implementer.sessionId }, pending.id, first.result!)).toThrow('ownership');
     factory.stopTask(coordinator, { taskId, reason: 'User intervention during command' });
     const stale = factory.finishVerification(implementer, pending.id, first.result!);
     expect(stale).toMatchObject({ evidenceRecorded: false, result: { passed: false, error: expect.stringContaining('changed during') } });

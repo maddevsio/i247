@@ -14,6 +14,8 @@ export interface Evidence {
   passed: boolean;
   sessionId: string;
   detail: string;
+  source?: 'declaration' | 'runner';
+  verificationAttemptId?: string;
   workCycle: number;
 }
 export interface Task {
