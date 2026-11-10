@@ -128,7 +128,7 @@ Task intake is also a port, initially represented by manual creation.
 | Core | `src/domain/`, `src/storage.ts` | Task state machine, actor/assignment ownership, revision evidence and transactional SQLite |
 | Boundary contracts | `src/ports.ts` | Runtime launch intents, thread bindings, capacity and intake interfaces |
 | Agent tools | `src/tools.ts`, `src/mcp.ts` | Role-scoped tool discovery and dispatch, validated MCP stdio server |
-| Operator entry | `src/cli.ts` | Thin CLI for config validation, inspection and lifecycle demonstration |
+| Operator entry | `src/cli.ts` | Thin CLI for config validation and inspection |
 | Verification | `tests/`, tool config, Makefile | Lifecycle and boundary tests plus uncompromised quality gates |
 
 The core owner settles concrete shared TypeScript types before parallel edits.
