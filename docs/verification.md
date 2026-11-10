@@ -49,7 +49,9 @@ verification:
 `check.run` accepts `taskId`, `revision`, `check` (allowlist key) and `checkout`.
 Only `make --no-print-directory TARGET` runs: target names are validated
 identifiers, configuration controls them, and input cannot supply a command,
-arguments or environment. Target execution strips recursive Make control variables
+arguments or environment. Target execution strips external-inclusion and recursive Make control variables
+(`MAKEFILES`, `MAKE`, `MAKE_COMMAND`, `MAKEFLAGS`, `MFLAGS`, `MAKEOVERRIDES`,
+`GNUMAKEFLAGS`, `MAKELEVEL`)
 and factory selectors (`CONFIG`, `DB`, `ROLE`, `SESSION`, `TASK`, `REVISION`,
 `CHECK`, `CHECKOUT`, `PROJECT`) so the outer bootstrap cannot override nested
 project Make behavior; other operator environment, such as the CI binding choice,
@@ -102,3 +104,14 @@ contract; its source imports Factory only as a type and performs no SQLite calls
 The separate GitHub pilot owner can reuse the exact-SHA/cycle/latest-kind rules,
 independence requirements and configured verifier inputs/results while sourcing
 canonical task facts from GitHub. No SQLite dependency is part of that contract.
+
+
+Independent review rejected revision `40aef136d122fc80b2180d9fc50344bc838a45b0`
+(task cycle1): inherited `MAKEFILES` loaded an outside-checkout Makefile with
+`SHELL := /bin/true`, turning a real failing recipe into a false passing result
+without changing the checked Git tree. The narrow audit also reproduced masked
+recursive checks through inherited `MAKE` and `MAKE_COMMAND`. These controls are
+now stripped before execution. Real temporary Git/SQLite regressions require
+both clean and polluted environments to retain exit2, failing check evidence and
+missing-check readiness. This is a Make invocation boundary, not a general
+claim that every possible project environment variable is untrusted or sanitized.
