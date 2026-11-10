@@ -12,8 +12,8 @@ moving; specialists perform analysis, implementation, review or monitoring.
 ## Status
 
 The local prototype implements YAML configuration, SQLite workflow state,
-role-bound MCP stdio tools and a CLI lifecycle demonstration. Independent review,
-the demo, a live T3 handoff and the final post-hardening quality gate passed.
+role-bound MCP stdio tools. Independent review, a live T3 handoff and the final
+post-hardening quality gate passed.
 See [acceptance](docs/acceptance.md) for evidence and limitations.
 T3 session launches use an explicit coordinator handoff, not an automatic adapter.
 
@@ -25,13 +25,10 @@ From the repository root:
 ```sh
 make setup
 make check
-make demo
 ```
 
-`make setup` installs pinned dependencies with `npm ci`. `make demo` builds and
-exercises implementation, checks, independent review and acceptance against a
-temporary database, then removes it. Its check evidence is a labelled fixture;
-no target-project command is executed. `make help` lists the individual gates.
+`make setup` installs pinned dependencies with `npm ci`. `make help` lists the
+individual gates.
 
 Every completed implementation must pass `make check`: tests with 100% coverage
 in all four dimensions, zero JSCPD duplication and zero JSCPD dead-code findings,
@@ -158,8 +155,8 @@ See [tool contracts and T3 handoff](docs/interfaces.md) for the complete protoco
 ## Scope
 
 The first prototype provides durable workflow state, role-specific MCP stdio
-tools, project context pointers, revision-bound verification and a runnable CLI
-scenario. T3 session creation can use a durable launch intent followed by an
+tools, project context pointers, revision-bound verification and a CLI. T3
+session creation can use a durable launch intent followed by an
 explicit binding to the top-level thread created through T3's real tools.
 The coordinator requests a launch intent, creates the actual independent dialog
 with T3 tools, and records its returned thread ID and URI with `launch.bind`.

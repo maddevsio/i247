@@ -9,7 +9,6 @@ import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCli } from '../src/cli.js';
-import { runDemo } from '../src/demo.js';
 import { Factory } from '../src/domain/engine.js';
 import type { Task, VerificationAttempt } from '../src/domain/types.js';
 import { createMcpServer } from '../src/mcp.js';
@@ -44,12 +43,6 @@ describe('role-bound production interfaces', () => {
     rmSync(directory, { recursive: true });
     vi.restoreAllMocks();
     stdio.serve.mockReset();
-  });
-
-  it('runs the sample lifecycle through production tools', () => {
-    const result = runDemo(config) as { task: Task };
-    expect(result.task.stage).toBe('done');
-    expect(result.task.evidence.map((item) => item.kind)).toEqual(['work', 'check', 'review', 'acceptance']);
   });
 
   it('denies identity spoofing, unavailable tools and malformed tool inputs', () => {
@@ -194,10 +187,7 @@ describe('role-bound production interfaces', () => {
     expect(JSON.parse(output.pop()!)).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'task.create' })]));
     runCli([...cliArgs(), 'call', 'production.overview', '{}'], write);
     expect(JSON.parse(output.pop()!)).toMatchObject({ tasks: [] });
-    runCli(['--config', 'examples/factory.yaml', 'demo'], write);
-    expect(JSON.parse(output.pop()!)).toMatchObject({ task: { stage: 'done' } });
     expect(() => runCli([], write)).toThrow('Required');
-    expect(() => runCli(['demo'], write)).toThrow('requires --config');
     expect(() => runCli([...cliArgs(), 'unknown'], write)).toThrow('Expected');
     expect(() => runCli([...cliArgs(), 'call'], write)).toThrow('requires a tool');
     expect(() => runCli([...cliArgs(), 'call', 'x'], write)).toThrow('requires a tool');
@@ -226,11 +216,7 @@ describe('role-bound production interfaces', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
-  it('cleans demonstration state when a configured role cannot execute its assignment', () => {
-    config.roles.implementer.tools = [];
-    expect(() => runDemo(config)).toThrow('unavailable');
-    expect(readFileSync(join(directory, 'context.txt'), 'utf8')).toBe('abcdefghij');
-  });
+
 });
 
 vi.mock('node:child_process', async importOriginal => {

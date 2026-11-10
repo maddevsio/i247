@@ -5,7 +5,6 @@ import * as path from 'node:path';
 import { loadConfig } from './config-file.js';
 import { capacitySnapshot } from './capacity.js';
 import { authorize, Factory } from './domain/engine.js';
-import { runDemo } from './demo.js';
 import { startMcp } from './stdio.js';
 import { Store } from './storage.js';
 import { callTool, createTools, createGithubTools } from './tools.js';
@@ -58,11 +57,6 @@ export function runCli(args: string[], write: (text: string) => void): void {
     if (!values.config || !values.role || !values.project) throw new Error('context-get requires --config PATH --role ROLE --project PROJECT');
     if (positionals.length !== 1 || values.db !== undefined || values.session !== undefined) throw new Error('context-get accepts only --config, --role and --project; task context is optional separate input');
     write(startupContext(loadConfig(values.config), values.role, values.project));
-    return;
-  }
-  if (command === 'demo') {
-    if (!values.config) throw new Error('demo requires --config PATH');
-    write(`${JSON.stringify(runDemo(loadConfig(values.config)), null, 2)}\n`);
     return;
   }
   if (!values.config || !values.db || !values.role || !values.session) throw new Error('Required: --config PATH --db PATH --role ROLE --session SESSION');
