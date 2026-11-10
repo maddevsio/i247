@@ -70,10 +70,10 @@ describe('self-sufficient startup context', () => {
     config.topology.coordinator = 'director';
     const { coordinationPolicy: policy, tools } = JSON.parse(startupContext(config, 'director', 'sample'));
     expect(policy.scope).toContain('Never implement code, perform domain analysis or review');
-    for (const invariant of ['native T3 schedule tools', 'SQLite is the source of truth', 'Persist the returned schedule ID together with its owning coordinator thread/session', 'reuse that owner-bound schedule ID on resume', 'not delivery or receipt', 'pause, stop or production completion permits cleanup']) {
+    for (const invariant of ['native T3 schedule tools', 'workers continue', 'Persist the returned schedule ID together with its owning coordinator thread/session', 'reuse that owner-bound schedule ID on resume', 'not delivery or receipt', 'Do not enable the alarm or reset now']) {
       expect(policy.wakeup.join(' ')).toContain(invariant);
     }
-    for (const invariant of ['tick OR agent reply/completion event', 'production.overview', 'exact-revision evidence, readiness, blockers and their owners', 'Advance ready configured transitions through the state machine', 'never authorizes polling delegate task_status']) {
+    for (const invariant of ['current agent reply/completion event', 'production.overview', 'exact-revision evidence, readiness, blockers and their owners', 'Advance ready configured transitions through the state machine', 'never authorizes polling delegate task_status']) {
       expect(policy.events.join(' ')).toContain(invariant);
     }
     expect(policy.handoff).toContain('native T3 dialogue tools');

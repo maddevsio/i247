@@ -27,3 +27,9 @@ OpenSpec describes development of this service; it is not its task source.
 Do not add task-source integrations, model routing heuristics, a scheduler, an
 agent loop, or a new UI without a separate requirement. T3 owns those runtime
 features. Keep unknown capacity unknown. Never commit credentials or local DBs.
+
+Durable coordinator entry: follow `docs/coordinator-entry.md` and generated
+configured-role bootstrap. Reconcile → dispatch → yield; replies are primary.
+The existing owner-bound alarm is disabled, workers continue; do not enable/reset
+it. Root later decides same-ID reuse after a settled safe checkpoint. Missing
+commands route to the existing worker owner; no manual issue/PR body fallback.
