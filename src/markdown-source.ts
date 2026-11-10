@@ -27,9 +27,13 @@ function maskComments(body: string): string {
   let comment = false;
   let fence: { character: string; width: number } | null = null;
   return body.split('\n').map(line => {
+    const delimiter = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (fence) {
-      const delimiter = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
       if (delimiter && delimiter[1][0] === fence.character && delimiter[1].length >= fence.width && delimiter[2].trim() === '') fence = null;
+      return line;
+    }
+    if (!comment && delimiter) {
+      fence = { character: delimiter[1][0], width: delimiter[1].length };
       return line;
     }
     let masked = '';
@@ -50,8 +54,6 @@ function maskComments(body: string): string {
         if (end >= 0) comment = false;
       } else masked += line[i++];
     }
-    const delimiter = /^ {0,3}(`{3,}|~{3,})/.exec(masked);
-    if (delimiter) fence = { character: delimiter[1][0], width: delimiter[1].length };
     return masked;
   }).join('\n');
 }

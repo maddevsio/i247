@@ -153,7 +153,11 @@ describe('bounded actionable GitHub task status', () => {
     const commented = body + '\n<!--\n## Outcome and problem\n-->\n';
     expect(issueRequirements(commented)).toBe(commented);
     expect(issueRequirements('<!--\n## Outcome\n-->\n' + body)).toBe(body);
-    expect(issueRequirements('```md\n<!--\n```\n' + body)).toBe(body);
+    for (const fenced of ['```md\n<!--\n```', '~~~md <!--\n## Outcome\n~~~']) {
+      expect(issueRequirements(fenced + '\n' + body)).toBe(body);
+    }
+    expect(issueRequirements('<!--\n```\n## Outcome\n-->\n' + body)).toBe(body);
+    expect(issueRequirements('Unclosed ` <!--\n## Outcome\n-->\n' + body)).toBe(body);
     for (const prefix of ['Literal `<!--` marker.\n\n', 'Escaped \\<!-- marker.\n\n', 'Literal ``<!-- ` marker``.\n\n']) {
       expect(issueRequirements(prefix + body)).toBe(body);
     }
