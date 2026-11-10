@@ -148,7 +148,7 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
   const tableCurrent = finalSection !== null && after.pull.head.sha === observed.pull.head.sha && afterBody.slice(finalSection.start, finalSection.end) === readinessMarkdown(current);
   for (const row of current.rows) if (row.requiredForDelivery && row.verdict !== 'passed') blockers.push({ criterion: `${row.id}: ${row.status}`, owner: row.owner, next: row.next });
   const criteriaReady = blockers.length === 0 && tableCurrent;
-  if (!priorCurrent) blockers.push({ criterion: 'Incoming required table was missing/stale; truthful table now published', owner: config.bodyWriter, next: 'Retry pr-check against the same current candidate' });
+  if (!priorCurrent || publication.changed) blockers.push({ criterion: 'Incoming required table was missing/stale; truthful table now published', owner: config.bodyWriter, next: 'Retry pr-check against the same current candidate' });
   if (!tableCurrent) blockers.push({ criterion: 'Facts changed after publication', owner: config.bodyWriter, next: 'Reconcile once more on the current event' });
-  return { ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady, published: true, changed: publication.changed, head: current.head, nativeCi, ci, blockers };
+  return { ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady, published: tableCurrent, changed: publication.changed, head: current.head, nativeCi, ci, blockers };
 }

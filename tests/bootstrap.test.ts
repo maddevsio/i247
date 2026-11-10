@@ -95,7 +95,7 @@ describe('self-sufficient startup context', () => {
     expect(policy.events.join(' ')).toContain('appropriate available or new owner');
     expect(policy.events.join(' ')).toContain('Release any conflicting writer before reassignment; do not revive a stopped worker');
     expect(JSON.stringify(policy)).not.toContain('existing worker owner');
-    expect(JSON.parse(startupContext(config, 'director', 'sample')).prReadiness.when).toContain('only one writer acts on a given body at a time');
+    expect(JSON.parse(startupContext(config, 'director', 'sample')).prReadiness.when).toContain('Only the assigned writer publishes');
     expect(policy.handoff).toContain('native T3 dialogue tools');
     expect(policy.handoff).toContain('make context-get ROLE=<configured-role> PROJECT=<project>');
     expect(policy.handoff).toContain('concrete configured selectors');

@@ -125,10 +125,9 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     receipt.publication!.status = 'published'; receipt.publication!.error = null;
     state.version++; state.updatedAt = new Date().toISOString();
     writeIssue(endpoint, observed, state, settings);
-    let confirmed = prCheck(settings, receipt.publication!.pr, receipt.publication!.sha);
-    if (!confirmed.ready && confirmed.criteriaReady) confirmed = prCheck(settings, receipt.publication!.pr, receipt.publication!.sha);
+    const confirmed = prCheck(settings, receipt.publication!.pr, receipt.publication!.sha);
     if (!confirmed.published || confirmed.head !== receipt.publication!.sha) throw new Error('Confirmed candidate changed');
-    return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: confirmed.ready, complete: confirmed.ready, blockers: confirmed.blockers };
+    return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: published.ready && confirmed.ready, complete: published.ready && confirmed.ready, blockers: [...published.blockers, ...confirmed.blockers] };
   } catch {
     try {
       const latest = issueResponse.parse(github(endpoint));
