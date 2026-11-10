@@ -48,6 +48,20 @@ describe('self-sufficient startup context', () => {
     expect(JSON.parse(startupContext(config, 'builder', 'sample')).instructions.join(' ')).toContain('Implement assigned work');
   });
 
+  it('routes worker results and independent decisions to their own role-bound commands', () => {
+    const config = configuration();
+    const worker = JSON.parse(startupContext(config, 'implementer', 'sample')).prReadiness;
+    expect(worker.completion).toContain('task-update');
+    for (const role of ['reviewer', 'acceptor']) {
+      const context = JSON.parse(startupContext(config, role, 'sample'));
+      expect(context.prReadiness.completion).toContain('task-decision');
+      expect(context.prReadiness.completion).not.toContain('task-update');
+      expect(context.tools).toContain('github.decision');
+      expect(context.prReadiness.check).toContain('CONTRACT=');
+    }
+    expect(JSON.parse(startupContext(config, 'coordinator', 'sample')).prReadiness.completion).toBeNull();
+  });
+
   it('rejects unknown and inherited registry names and fails oversized context without truncating policies', () => {
     const config = configuration();
     for (const name of ['missing', 'constructor', '__proto__', 'toString']) {

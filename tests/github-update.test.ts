@@ -220,6 +220,28 @@ describe('independent decisions and permitted coordinator transitions', () => {
 
 
 describe('mandatory current table delivery gate and explicit prose guard', () => {
+  it('publishes the issue 12 result and independent review from its own configured facts', () => {
+    const state = canonicalState(12);
+    state.assignment!.scope = ['P12-RESULT'];
+    f.setState(state);
+    const input = { ...result('issue12-result'), issue: 12, progress: { ...result().progress,
+      outcomes: [{ id: 'P12-RESULT', verdict: 'passed', summary: 'Issue 12 evidence', evidence: [taskUrl(12)] }] } };
+    expect(update(input)).toMatchObject({ ready: false, status: 'published' });
+    expect(f.pull.body).toContain('Issue 12 evidence');
+    expect(f.pull.body).toContain('P12-RESULT');
+    expect(f.pull.body).not.toContain('P8-OUTPUT');
+    expect(f.state().progress).toBeNull();
+    expect(f.state(12).progress?.sha).toBe(candidateSha);
+    expect(update({ projectId: 'sample', issue: 12, requestId: input.requestId, action: 'retry' }).status).toBe('published');
+    const assigned = { projectId: 'sample', issue: 12, expectedVersion: f.state(12).version, requestId: 'issue12-review-assignment', action: 'assign-decision', purpose: 'review', targetId: 'review-12', targetOwner: 'reviewer', targetRole: 'reviewer', targetSession: actors.reviewer.sessionId, targetReference: 't3-thread://v2/environment/independent', scope: ['P12-REVIEW'] };
+    update(assigned, actors.coordinator);
+    const review = { projectId: 'sample', issue: 12, expectedVersion: f.state(12).version, requestId: 'issue12-review', action: 'record', assignmentId: 'review-12', purpose: 'review', pr: 17, sha: candidateSha, workCycle: 1, scope: ['P12-REVIEW'], verdict: 'passed', evidence: [taskUrl(12)], reason: 'Independent review' };
+    expect(() => decide(review, actors.implementer)).toThrow();
+    expect(decide(review, actors.reviewer)).toMatchObject({ ready: false });
+    expect(f.state(12).decisions).toHaveLength(1);
+    expect(f.pull.body).toContain('Independent review');
+    expect(f.pull.body).toContain('Human context before readiness.');
+  });
   it('rejects missing/stale/foreign-head status, publishes truthfully, then permits idempotent scoped retry', () => {
     settings().outcomes[0].source = 'ci';
     const first = prCheck(settings(), 17);

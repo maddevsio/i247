@@ -43,7 +43,7 @@ function parentScope(config: ReadinessConfig, actor: Actor, issue: number): void
   owned(parent, actor);
 }
 
-function initialState(config: ReadinessConfig, actor: Actor, issue: number, body: string, url: string, now: string, allowAssign: boolean): BodyState {
+function initialState(config: ReadinessConfig, parent: ReadinessConfig, actor: Actor, issue: number, body: string, url: string, now: string, allowAssign: boolean): BodyState {
   const observed = observeTask(config, issue);
   const assignments = observed.records.filter(r => r.record.kind === 'assignment');
   if (assignments.length > 1) throw new Error('Legacy ownership is ambiguous; no migration');
@@ -53,7 +53,7 @@ function initialState(config: ReadinessConfig, actor: Actor, issue: number, body
   const binding = related.findLast(r => r.record.kind === 'binding-receipt');
   if (assignment?.kind === 'assignment') {
     if (assignment.issue !== url || assignment.role !== actor.role || binding?.record.kind !== 'binding-receipt' || binding.record.threadId !== actor.sessionId) throw new Error('Legacy migration requires the actual existing owner role/session binding');
-  } else if (!allowAssign) parentScope(config, actor, issue);
+  } else if (!allowAssign) parentScope(parent, actor, issue);
   const old = related.findLast(r => r.record.kind === 'requirements-reconcile') ?? entry;
   const oldRequirements = old?.record.kind === 'requirements-reconcile' || old?.record.kind === 'assignment' ? old.record.requirements : null;
   return { schemaVersion: 1, version: 1, issue: url, updatedAt: now, requirements: requirements(body),
@@ -212,7 +212,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const now = new Date().toISOString();
   if (!current && input.action !== 'reconcile' && input.action !== 'assign') throw new Error('Reconcile/migrate BODY before ordinary updates');
   if (current && input.action !== 'reconcile' && current.requirements.hash !== requirements(before.body).hash) throw new Error('Current MAIN requirements changed; reconcile first');
-  const state = current ? structuredClone(current) : initialState(settings, actor, input.issue, before.body, before.html_url, now, input.action === 'assign' && actor.role === config.topology.coordinator);
+  const state = current ? structuredClone(current) : initialState(settings, project.githubReadiness, actor, input.issue, before.body, before.html_url, now, input.action === 'assign' && actor.role === config.topology.coordinator);
   operation(state, settings, now);
   state.version = (current?.version ?? 0) + 1; state.updatedAt = now;
   let publication: BodyState['requests'][number]['publication'] = null;
@@ -253,7 +253,7 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
       }
     } else {
       if (actor.role === config.topology.coordinator) throw new Error('Coordinator cannot author specialist progress/reconciliation');
-      if (state.assignment) owned(state, actor); else parentScope(settings, actor, input.issue);
+      if (state.assignment) owned(state, actor); else parentScope(config.projects[input.projectId].githubReadiness!, actor, input.issue);
       if (input.action === 'progress') {
         const assignment = owned(state, actor);
         if (assignment.workCycle !== input.workCycle) throw new Error('Stale work cycle');
