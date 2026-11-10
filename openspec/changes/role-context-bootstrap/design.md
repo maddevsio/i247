@@ -46,3 +46,14 @@ runtime scheduler state, automatic API adapter or agent-start command.
 The accepted Fleet salvage records sources and gaps. Only the user's narrow
 coordinator override enters current bootstrap policy; its unsupported overlay
 and other future integrations remain proposals.
+
+## Detection parity follow-up
+
+Keep the existing authored scope and 5/50 clone floors while enabling canonical
+runbooks detector settings: consistent identifiers, normalized literals, weak
+comments, 3-line gaps and 0.85 AST similarity with 20 nodes. Preserve all five
+dead-code categories, test and entry-export inclusion, zero thresholds and
+empty-scan rejection. AI and JSON reports go to separate gitignored build
+directories without filtering findings. Do not import runbooks exclusions,
+framework readers or exception registries. Permanent isolated probes cover
+each detector and all dead-code categories with actual configured gate flags.

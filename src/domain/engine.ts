@@ -74,18 +74,6 @@ export class Factory {
     });
   }
 
-  recordCheck(actor: Actor, input: { taskId: string; revision: string; passed: boolean; command: string }): Task {
-    return this.revisionEvidence(actor, 'check.record', 'check', input, input.passed, input.command);
-  }
-
-  recordReview(actor: Actor, input: { taskId: string; revision: string; approved: boolean; summary: string }): Task {
-    return this.revisionEvidence(actor, 'review.record', 'review', input, input.approved, input.summary);
-  }
-
-  recordAcceptance(actor: Actor, input: { taskId: string; revision: string; accepted: boolean; summary: string }): Task {
-    return this.revisionEvidence(actor, 'acceptance.record', 'acceptance', input, input.accepted, input.summary);
-  }
-
   advanceTask(actor: Actor, input: { taskId: string; expectedVersion: number; transition: string }): Task {
     authorize(this.config, actor, 'task.advance');
     return this.store.atomic(() => {
@@ -107,9 +95,7 @@ export class Factory {
   }
 
   requestLaunch(actor: Actor, input: { taskId: string; requestId: string }): LaunchIntent {
-    authorize(this.config, actor, 'launch.request');
-    return this.store.atomic(() => {
-      const task = this.task(input.taskId);
+    return this.taskTransaction(actor, 'launch.request', input.taskId, task => {
       this.running(task);
       const previous = this.store.list<LaunchIntent>('launch').find(intent => intent.requestId === input.requestId);
       if (previous) {
@@ -164,9 +150,7 @@ export class Factory {
   }
 
   stopTask(actor: Actor, input: { taskId: string; reason: string }): Task {
-    authorize(this.config, actor, 'task.stop');
-    return this.store.atomic(() => {
-      const task = this.task(input.taskId);
+    return this.taskTransaction(actor, 'task.stop', input.taskId, task => {
       if (actor.role !== this.config.topology.coordinator) this.owned(actor, task);
       requireCondition(this.stage(task).role !== null, 'Completed task cannot be stopped');
       requireCondition(input.reason.trim(), 'Stop reason must not be empty');
@@ -191,12 +175,18 @@ export class Factory {
     });
   }
 
-  private revisionEvidence(actor: Actor, tool: Capability, kind: EvidenceKind,
-    input: { taskId: string; revision: string }, passed: boolean, detail: string): Task {
+  private taskTransaction<T>(actor: Actor, tool: Capability, taskId: string, change: (task: Task) => T): T {
+    authorize(this.config, actor, tool);
+    return this.store.atomic(() => change(this.task(taskId)));
+  }
+
+  recordEvidence(actor: Actor, kind: Exclude<EvidenceKind, 'work'>,
+    input: { taskId: string; revision: string; passed: boolean; detail: string }): Task {
+    const tool = `${kind}.record` as const;
     return this.mutateEvidence(actor, tool, input.taskId, task => {
       requireCondition(task.revision !== null && task.revision === input.revision, 'Evidence revision is stale or absent');
       if (kind === 'review') requireCondition(task.workAuthor !== actor.sessionId, 'Reviewer must use an independent session');
-      return { kind, revision: input.revision, passed, detail };
+      return { kind, revision: input.revision, passed: input.passed, detail: input.detail };
     });
   }
 
