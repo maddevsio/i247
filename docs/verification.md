@@ -67,7 +67,7 @@ make verify CONFIG=examples/factory.yaml DB=/absolute/legacy.sqlite \
 ```
 
 The Make entry builds runtime files with diagnostics on stderr, emits one JSON
-attempt on stdout, and fails when verification fails. CLI/MCP use the same
+attempt on stdout, and fails when verification fails. CLI commands use the same
 role-bound tool. The expected checkout must resolve to the configured project
 root and Git top level, with exact full HEAD and a clean index/worktree including
 untracked files. Both HEAD and cleanliness are checked before and after execution.

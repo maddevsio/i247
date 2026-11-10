@@ -17,7 +17,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     role: roleId,
     project: { id: projectId, root: project.root, context: project.context },
     profile: { id: role.profile, ...config.profiles[role.profile] },
-    authority: 'Guidance only. Runtime identity is immutable and bound by trusted MCP startup; no assignment is claimed here.',
+    authority: 'Guidance only. Runtime identity is immutable and bound by trusted CLI startup; no assignment is claimed here.',
     deliveryAuthority: project.deliveryAuthority ?? { kind: 'user' },
     policies: [
       'Follow configured role capabilities, ownership, stage transitions and revision-bound evidence. Never impersonate another role.',

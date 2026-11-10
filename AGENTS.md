@@ -17,7 +17,14 @@ relaxation, coverage ignores, test-only production facades, unused exports,
 scanner suppressions or scan-scope evasion to clear a gate. Meaningful lifecycle,
 restart, ownership and invalid-transition tests are required.
 
-Role identity comes from trusted MCP process startup configuration, never a tool
+Primary behavior scenarios call owning functions or the CLI directly with
+controlled process, filesystem and clock boundaries. Cover observable success,
+failure, JSON output and ownership semantics without real Make/build/network.
+Keep Make as a thin final wrapper with minimal real process smoke for wiring,
+output and source freshness. Mocks must exercise real decisions rather than
+return expected outcomes; do not add a parallel test-only implementation.
+
+Role identity comes from trusted CLI process startup configuration, never a tool
 argument. Tools enforce role, assignment ownership and state transitions.
 Evidence names the exact task revision it verifies. No coordinator-authored
 worker evidence or self-review acceptance. Persist state before side effects;

@@ -9,10 +9,8 @@ import { candidateSha } from './fixture.js';
 import { runCli } from '../src/cli.js';
 import { prStatus } from '../src/pr-status.js';
 import { temporaryDirectory } from './temp-directory.js';
-import { startMcp } from '../src/stdio.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-vi.mock('../src/stdio.js', () => ({ startMcp: vi.fn((_tools, close: () => void) => close()) }));
 let f: ReturnType<typeof githubFixture>;
 let dir: string;
 let removeDirectory: () => void;
@@ -21,21 +19,18 @@ afterEach(() => { removeDirectory(); });
 const startup = () => ['--config', 'examples/factory.yaml', '--role', 'implementer', '--session', 'builder'];
 function request(value: unknown) { const path = join(dir, 'request.json'); fs.writeFileSync(path, JSON.stringify(value)); return path; }
 
-it('runs a GitHub-only immutable-role tool process and stdio without a Store or actor fields in tool input', () => {
+it('runs a GitHub-only immutable-role tool command without a Store or actor fields in tool input', () => {
   const output = vi.fn<(value: string) => void>();
   const file = request({ projectId: 'sample', issue: 8, requestId: 'cli-reconcile', expectedVersion: 1, action: 'reconcile' });
   runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ status: 'recorded' });
-  runCli([...startup(), 'github-serve'], output);
-  expect(startMcp).toHaveBeenCalled();
   expect(fs.readdirSync(dir)).toEqual(['request.json']);
   for (const flag of ['--config', '--role', '--session']) {
     const missing = startup(); missing.splice(missing.indexOf(flag), 2);
-    expect(() => runCli([...missing, 'github-serve'], output)).toThrow('requires');
+    expect(() => runCli([...missing, 'github-call'], output)).toThrow('requires');
   }
-  expect(() => runCli([...startup(), '--db', '/forbidden.sqlite', 'github-serve'], output)).toThrow('no database');
-  expect(() => runCli([...startup(), 'github-serve', 'extra'], output)).toThrow('no tool input');
-  expect(() => runCli([...startup(), '--input-file', file, 'github-serve'], output)).toThrow('no tool input');
+  expect(() => runCli([...startup(), '--db', '/forbidden.sqlite', 'github-call'], output)).toThrow('no database');
+  expect(() => runCli([...startup(), '--input-file', file, 'github-call', 'github.update', 'extra'], output)).toThrow('requires tool');
   expect(() => runCli([...startup(), 'github-call'], output)).toThrow('requires tool');
   expect(() => runCli([...startup(), 'github-call', 'github.update'], output)).toThrow('input-file');
   expect(() => runCli([...startup(), '--input-file', file, 'github-call', 'work.submit'], output)).toThrow('unavailable');
