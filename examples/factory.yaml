@@ -40,6 +40,26 @@ projects:
           source: decision
           next: Independent observer and acceptor run live acceptance after lifecycle delivery
       contracts:
+        openspec-retirement:
+          issue: 25
+          scopeLabel: Issue 25 OpenSpec workflow retirement
+          outcomes:
+            - id: RETIRE-CHANGE
+              meaning: Remove OpenSpec workflow and preserve current requirements
+              source: result
+              next: Owner reports exact revision and requirement preservation evidence
+            - id: RETIRE-CHECK
+              meaning: Complete quality gate and hosted CI at the candidate
+              source: ci
+              next: Owner runs make check; observe exact-head hosted CI
+            - id: RETIRE-REVIEW
+              meaning: Independent review of the current candidate
+              source: review
+              next: Assigned reviewer records an independent decision
+            - id: RETIRE-ACCEPT
+              meaning: Scoped acceptance of the current candidate
+              source: decision
+              next: Assigned acceptor records scoped acceptance
         ci-cache:
           issue: 18
           scopeLabel: CI18 local npm cache first and conditional cloud fallback

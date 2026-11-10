@@ -46,6 +46,9 @@ describe('self-sufficient startup context', () => {
     delete config.roles.implementer;
     config.processes.feature.stages.implementation.role = 'builder';
     expect(JSON.parse(startupContext(config, 'builder', 'sample')).instructions.join(' ')).toContain('Implement assigned work');
+    const readiness = JSON.parse(startupContext(config, 'builder', 'sample')).prReadiness;
+    expect(readiness.publish).toContain('make pr-check PR=N CONTRACT=<configured-contract> SHA=<full-head>');
+    expect(readiness.progress).toContain('make task-update ROLE=<configured-role> SESSION=<trusted-session>');
   });
 
   it('rejects unknown and inherited registry names and fails oversized context without truncating policies', () => {
