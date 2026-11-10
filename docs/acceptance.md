@@ -111,6 +111,21 @@ state and is not committed.
 
 ## Interpretation and limitations
 
+Scoped delivery update: the explicitly delegated root product owner accepted
+PR #2 at `b90c80d906278f0fc6dd1aec710d3cc611ec4211`. The coordinator performed
+an expected-head guarded merge without admin/bypass, then fast-forwarded local
+main to `9853bb9`. The empty hosted check rollup was recorded as absent; the
+owner accepted the independently confirmed local gates (54 tests, 100% all four
+coverage dimensions, zero duplication/dead code). This was delegated acceptance,
+not an asserted human action. The existing owner-bound T3 alarm was updated by
+the coordinator to retain that mandate and the six approved manual tasks.
+
+The scoped-owner implementation tests verify optional strict configuration,
+project isolation, user fallback, unchanged role capabilities and explicit
+exact-task/revision, real-gate and guarded-merge instructions. Schedule storage
+and merge execution remain operator responsibilities; instruction text does not
+prove runtime enforcement or receipt of an alarm tick.
+
 `check.record` records an agent declaration; it does not execute a command or
 prove external CI authenticity. Gate tests establish that the factory requires
 the configured records for the current revision, not that an agent's statement

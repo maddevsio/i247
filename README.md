@@ -70,6 +70,19 @@ stdout is one JSON document, bounded to 16384 UTF-8 bytes. See the
 [startup contract](docs/interfaces.md#read-only-startup-context) for failures and
 how this differs from assignment-owned `context.get`.
 
+Project configuration can name a delegated product owner in `deliveryAuthority`.
+The example delegates the six approved prototype tasks to the root T3 thread;
+scope questions and acceptance packets go there while that mandate is active.
+Its decisions are recorded as delegated authority, never as human actions.
+Unconfigured projects retain the user as decision owner. Delivery still requires
+the current approved task, exact independently reviewed revision, real quality
+gate and scoped product-owner acceptance, followed by expected-head guarded merge
+without admin/bypass. Bootstrap guidance grants no runtime permissions. Hosted
+checks absent from GitHub are not green; the owner explicitly accepted the local
+gates for PR #2 before its guarded merge. The coordinator persists this scoped
+mandate with its existing alarm context so ticks/resume do not repeat resolved
+approval questions. No additional work beyond the approved backlog is implied.
+
 ## Manual intake and agent connections
 
 After `make build`, create a task in the sample project:
@@ -145,6 +158,7 @@ T3 already owns sessions, schedules and model execution. We do not replace them.
 - [Architecture and module boundaries](docs/architecture.md)
 - [Accepted Fleet process provenance](docs/salvage/fleet-process.md)
 - [Active startup and quality-gate change](openspec/changes/role-context-bootstrap/proposal.md)
+- [Scoped delegated delivery change](openspec/changes/scoped-delivery-authority/proposal.md)
 - [Prototype change](openspec/changes/bootstrap-factory/proposal.md)
 - [Acceptance requirements](openspec/changes/bootstrap-factory/specs/factory/spec.md)
 - [Implementation checklist](openspec/changes/bootstrap-factory/tasks.md)

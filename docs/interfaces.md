@@ -61,6 +61,22 @@ output goes to stderr; compilation may update `dist/`, not production state.
 
 ## Coordinator operating policy
 
+Each project's optional `deliveryAuthority` is a strict object with
+`kind: delegated-product-owner`, nonempty `threadId` and nonempty `scope`.
+Startup returns it as `deliveryAuthority`; an unconfigured project returns
+`{ "kind": "user" }`. It is a decision-routing instruction, not identity or an
+assignment. The configured thread receives scope questions and acceptance packets
+within that project scope. Record its decisions as delegated authority, never
+as actual human actions. Persist this mandate in operator alarm context for ticks
+and resume; do not turn already delegated decisions into repeated human prompts.
+
+Merge requires the current approved task, exact independently reviewed revision,
+specialist evidence, actual `make check` and scoped decision-owner acceptance.
+Use expected-head guarded merge, without admin or bypass. Empty hosted check
+rollup means absent, not green; local gates require explicit owner acceptance.
+Missing authority or evidence goes to the decision owner. No runtime merge tool
+or permission engine is added by this field.
+
 The standard startup JSON includes `coordinationPolicy` only for
 `topology.coordinator`; it is `null` for specialists and topology observers.
 Renaming that role preserves the contract. This is generated instruction/prompt

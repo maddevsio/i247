@@ -54,6 +54,14 @@ source. See the [official dead-code guide](https://jscpd.dev/guides/dead-code).
 
 ## Durable execution boundary
 
+Projects may configure `deliveryAuthority` with a delegated product-owner thread
+and explicit scope. Startup emits that decision route for every role; absent a
+delegation, the owner is the user. It never grants MCP capabilities or replaces
+assignment/revision enforcement. The operator persists owner/scope with its alarm
+context for resume and applies exact-revision acceptance and expected-head merge
+guards. Delegated decisions are not human actions. This is narrow instruction
+configuration, not a universal authorization engine or automatic merge executor.
+
 A launch intent records assignment, role, profile, project and task context.
 The coordinator consumes the intent using actual T3 tools and binds the returned
 top-level thread ID/link. Repeated binding must not create another assignment.
