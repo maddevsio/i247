@@ -5,6 +5,8 @@ import { loadConfig } from '../src/config-file.js';
 import { runCli } from '../src/cli.js';
 import { observeTask, issueRequirements } from '../src/task-observation.js';
 import { projectTaskStatus, taskStatus, taskStatusMarkdown } from '../src/task-status.js';
+import { replaceBodyState } from '../src/github-body.js';
+import { canonicalState, canonicalText } from './github-fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 const root = 'https://github.com/maddevsio/project-24-7/issues/8';
@@ -43,6 +45,18 @@ beforeEach(() => { childRecords = new Map(); childBodies = new Map(); currentBod
 const status = () => taskStatus(observeTask(settings(), 8));
 
 describe('bounded actionable GitHub task status', () => {
+  it('keeps a managed assignment without a binding unknown and renders an empty decision scope', () => {
+    const state = canonicalState();
+    state.binding = null;
+    currentBody = replaceBodyState(canonicalText, state);
+    const config = settings();
+    config.outcomes = [];
+    delete config.pilot;
+    const result = projectTaskStatus(config, 8);
+    expect(result).toMatchObject({ source: 'managed-body', owner: 'worker', thread: '❔ unknown — no binding receipt', requirementsCurrent: true });
+    expect(result.decisions).toEqual([]);
+    expect(taskStatusMarkdown(result)).toContain('**Decisions:** ❔ unknown');
+  });
   it('distinguishes assignment from execution and does not treat a ready label or header as proof', () => {
     expect(status()).toMatchObject({ phase: '⏳ pending — assigned; execution unverified', owner: 'github-pilot-worker', cycle: 1,
       requirements: 'Matched — current MAIN snapshot', sourceTimestamp: now, progress: null });
@@ -125,11 +139,11 @@ describe('bounded actionable GitHub task status', () => {
       '> ## Outcome and problem\nQuoted example',
       `\`\`\`md\n## Outcome and problem\n${start}\n\`\`\``,
       '~~~~md\n## Outcome and problem\nnot closed here\n~~~~',
-      '\`\`\`\`md\n\`\`\`\n~~~~\n\`\`\`\` not a closing fence\n\`\`\`\`',
+      '````md\n```\n~~~~\n```` not a closing fence\n````',
     ]) expect(issueRequirements(header + '\n' + body)).toBe(body);
     const windows = body.replaceAll('\n', '\r\n');
     expect(issueRequirements('Header\r\n' + windows)).toBe(windows);
-    const fencedMain = body + '\n\`\`\`md\n## Outcome and problem\n\`\`\`\n';
+    const fencedMain = body + '\n```md\n## Outcome and problem\n```\n';
     expect(issueRequirements(fencedMain)).toBe(fencedMain);
     for (const broken of [start + '\n' + start, start + '\n' + end + '\n' + start, end, start + '\n' + body]) {
       expect(() => issueRequirements(broken)).toThrow('managed metadata markers');
