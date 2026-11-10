@@ -41,9 +41,10 @@ SHA ?=
 RUN ?=
 MODE ?= head
 PR ?=
+REF ?=
 ci-status:
 	@$(MAKE) --no-print-directory build >&2
-	@node dist/main.js --config "$(CONFIG)" ci-status --sha "$(SHA)" --run "$(RUN)" --mode "$(MODE)" --pr "$(PR)"
+	@node dist/main.js --config "$(CONFIG)" ci-status --sha "$(SHA)" --run "$(RUN)" --mode "$(MODE)" --pr "$(PR)" $(if $(REF),--ref "$(REF)")
 
 # Named configured Make target only; no caller-supplied command or arguments.
 verify:

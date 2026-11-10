@@ -14,6 +14,10 @@ projects:
       repository: maddevsio/project-24-7
       bodyWriter: blitz-1306
       requiredChecks: [check]
+      ciSource:
+        repository: maddevsio/project-24-7
+        workflow: check.yml
+        requiredJobs: [check]
       decisionRoles:
         review: [reviewer]
         acceptance: [acceptor]
