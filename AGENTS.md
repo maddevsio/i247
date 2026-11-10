@@ -31,5 +31,6 @@ features. Keep unknown capacity unknown. Never commit credentials or local DBs.
 Durable coordinator entry: follow `docs/coordinator-entry.md` and generated
 configured-role bootstrap. Reconcile → dispatch → yield; replies are primary.
 Inspect the existing owner-bound alarm and follow current ownership and cadence
-instructions. Missing commands route to the existing worker owner; no manual
-issue/PR body fallback.
+instructions. Route missing commands as bounded tasks to an appropriate available
+or new owner; release conflicting writers first and do not revive stopped workers.
+No manual issue/PR body fallback.
