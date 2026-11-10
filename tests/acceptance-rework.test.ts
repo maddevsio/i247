@@ -48,7 +48,7 @@ it('reworks acceptance through CLI commands while preserving history and requiri
     command('implementer', 'assignment.claim', { taskId });
     expect(() => command('acceptor', 'acceptance.record', { taskId, revision: 'old-revision', accepted: true, summary: 'Late fixture' })).toThrow('ownership');
     task = command('implementer', 'work.submit', { taskId, revision: 'new-revision', summary: 'Fixture corrected implementation' });
-    expect(task.evidence.map(item => item.kind)).toEqual(['work']);
+    expect(task.evidence.at(-1)).toMatchObject({ kind: 'work', revision: 'new-revision', workCycle: 2 });
     expect(() => advance('submit')).toThrow('Missing passing check');
     expect(() => command('implementer', 'check.record', { taskId, revision: 'old-revision', passed: true, command: 'Stale fixture declaration' })).toThrow('stale');
     task = command('implementer', 'check.record', { taskId, revision: 'new-revision', passed: true, command: 'New fixture declaration' });
@@ -60,7 +60,7 @@ it('reworks acceptance through CLI commands while preserving history and requiri
     task = command('reviewer', 'review.record', { taskId, revision: 'new-revision', approved: true, summary: 'Fresh fixture review' });
     task = advance('approve');
     expect(task.stage).toBe('acceptance');
-    expect(task.evidence.every(item => item.revision === 'new-revision')).toBe(true);
+    expect(task.evidence.filter(item => item.workCycle === task.workCycle).every(item => item.revision === 'new-revision')).toBe(true);
   } finally {
     rmSync(directory, { recursive: true });
   }

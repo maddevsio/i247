@@ -6,6 +6,7 @@ export interface Assignment extends Actor {
   taskId: string;
   stage: string;
   status: 'active' | 'ended';
+  workCycle: number;
 }
 export interface Evidence {
   kind: EvidenceKind;
@@ -13,6 +14,9 @@ export interface Evidence {
   passed: boolean;
   sessionId: string;
   detail: string;
+  source?: 'declaration' | 'runner';
+  verificationAttemptId?: string;
+  workCycle: number;
 }
 export interface Task {
   id: string;
@@ -23,6 +27,7 @@ export interface Task {
   stage: string;
   version: number;
   activation: number;
+  workCycle: number;
   revision: string | null;
   workAuthor: string | null;
   assignmentId: string | null;
@@ -55,4 +60,28 @@ export interface AuditEvent {
   action: string;
   actor: Actor;
   version: number;
+}
+
+export interface VerificationResult {
+  passed: boolean;
+  command: string[];
+  checkout: string;
+  before: string | null;
+  after: string | null;
+  exitCode: number | null;
+  signal: string | null;
+  error: string | null;
+  stdout: string;
+  stderr: string;
+}
+export interface VerificationAttempt extends Actor {
+  id: string;
+  taskId: string;
+  revision: string;
+  workCycle: number;
+  assignmentId: string;
+  check: string;
+  status: 'running' | 'completed';
+  result: VerificationResult | null;
+  evidenceRecorded: boolean;
 }

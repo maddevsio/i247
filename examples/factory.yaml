@@ -6,6 +6,10 @@ projects:
       kind: delegated-product-owner
       threadId: d69972c8-156d-496e-a796-b03d90d7ad44
       scope: project-24-7 prototype tasks prototype-owner-01 through prototype-owner-09 until prototype acceptance
+    verification:
+      quality:
+        target: check
+        timeoutMs: 1200000
     context:
       product: README.md
       architecture: docs/architecture.md
@@ -31,7 +35,7 @@ roles:
       - capacity.snapshot
   implementer:
     profile: default
-    tools: [assignment.claim, work.submit, check.record, context.get, task.stop]
+    tools: [assignment.claim, work.submit, check.record, check.run, context.get, task.stop]
   reviewer:
     profile: default
     tools: [assignment.claim, review.record, context.get, task.stop]

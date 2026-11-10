@@ -16,8 +16,10 @@ export function runCli(args: string[], write: (text: string) => void): void {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     sha: { type: 'string' }, run: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
+    task: { type: 'string' }, revision: { type: 'string' }, check: { type: 'string' }, checkout: { type: 'string' },
   } });
   const [command, name, input] = positionals;
+  if (command !== 'verify' && [values.task, values.revision, values.check, values.checkout].some(value => value !== undefined)) throw new Error('Verification selectors require verify');
   if (command === 'ci-status') {
     if (!values.config || values.db !== undefined || positionals.length !== 1) throw new Error('ci-status requires config; no database or extra arguments');
     write(`${JSON.stringify(ciSnapshot(loadConfig(values.config), { sha: values.sha, run: values.run, mode: values.mode, pr: values.pr }), null, 2)}\n`);
@@ -42,7 +44,7 @@ export function runCli(args: string[], write: (text: string) => void): void {
     return;
   }
   if (!values.config || !values.db || !values.role || !values.session) throw new Error('Required: --config PATH --db PATH --role ROLE --session SESSION');
-  if (command !== 'serve' && command !== 'call' && command !== 'tools') throw new Error('Expected serve, tools, or call TOOL JSON');
+  if (command !== 'serve' && command !== 'call' && command !== 'tools' && command !== 'verify') throw new Error('Expected serve, tools, verify, or call TOOL JSON');
   if (command === 'call' && (name === undefined || input === undefined)) throw new Error('call requires a tool name and JSON arguments');
   const config = loadConfig(values.config);
   fs.mkdirSync(path.dirname(values.db), { recursive: true });
@@ -50,7 +52,12 @@ export function runCli(args: string[], write: (text: string) => void): void {
   let serving = false;
   try {
     const tools = createTools(config, { role: values.role, sessionId: values.session }, new Factory(config, store));
-    if (command === 'serve') {
+    if (command === 'verify') {
+      if (!values.task || !values.revision || !values.check || !values.checkout || positionals.length !== 1) throw new Error('verify requires task, revision, check and checkout');
+      const result = callTool(tools, 'check.run', { taskId: values.task, revision: values.revision, check: values.check, checkout: values.checkout }) as { result: { passed: boolean } };
+      write(`${JSON.stringify(result, null, 2)}\n`);
+      if (!result.result.passed) throw new Error('Verification failed; attempt and bounded result recorded');
+    } else if (command === 'serve') {
       startMcp(tools, () => store.close());
       serving = true;
     } else {

@@ -169,10 +169,25 @@ Task sources and quota providers remain replaceable ports. Manual task creation
 is sufficient for the prototype; choosing a task-management product is deferred.
 T3 already owns sessions, schedules and model execution. We do not replace them.
 
+## Verification
+
+`make verify` executes a named project-configured Make target and automatically
+records bounded command/result evidence for an owned assignment's exact revision.
+The sample's `CHECK=quality` selects the real `make check`. Supply explicit
+`TASK`, `REVISION`, `CHECKOUT`, `ROLE`, `SESSION`, `CONFIG` and `DB` selectors;
+submit work first. See [verification contract](docs/verification.md).
+
+The approved new pilot uses GitHub as its sole durable production truth. This
+SQLite workflow retains legacy history and in-flight tasks; this change adds no
+pilot dual store, migration or GitHub adapter. Exact revision/cycle semantics and
+allowlisted verification are reusable contracts for the separate pilot owner.
+
 ## Current limitations
 
 - `check.record` stores an agent's declaration of a check result. It does not run
   shell commands, retrieve CI evidence or authenticate that a command passed.
+  `check.run` separately executes configured local Make targets and identifies
+  automatic runner evidence; it does not authenticate external hosted CI.
 - There is no automatic T3 runtime adapter or external task-source integration.
   Optional command-backed capacity reads an existing external quota source; absent
   configuration remains unknown. The coordinator performs the

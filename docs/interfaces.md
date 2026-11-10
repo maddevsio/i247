@@ -127,6 +127,7 @@ and independent review. This is a configured edge, not a new engine operation.
 | `task.create` | `requestId, projectId, processId, title` | Idempotent manual intake |
 | `assignment.claim` | `taskId` | Claim the current stage |
 | `work.submit` | `taskId, revision, summary` | Submit implementation |
+| `check.run` | `taskId, revision, check, checkout` | Run a configured Make check and record bounded results |
 | `check.record` | `taskId, revision, passed, command` | Record a check result |
 | `review.record` | `taskId, revision, approved, summary` | Submit independent review |
 | `acceptance.record` | `taskId, revision, accepted, summary` | Submit acceptance |
@@ -140,7 +141,7 @@ and independent review. This is a configured edge, not a new engine operation.
 
 Discovery lists only configured capabilities. Domain calls independently enforce
 assignment ownership and revision/state requirements. Input objects reject extra
-properties. `check.record` records the specialist's attestation; this prototype
+properties. See [automatic verification](verification.md) for `check.run`. `check.record` records the specialist's attestation; this prototype
 does not run or authenticate an external CI system.
 
 Topology observers support only `production.overview` and `capacity.snapshot`.
