@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { vi } from 'vitest';
+import * as ci from '../src/ci.js';
 import { readBodyState, replaceBodyState, type BodyState } from '../src/github-body.js';
-import { configuration, actors, candidateSha } from './fixture.js';
+import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
 
 export const bodyTime = '2026-11-10T20:00:00Z';
 export const canonicalText = '## Outcome and problem\n\nA bounded, verifiable result.\n';
@@ -25,6 +26,12 @@ export function githubFixture() {
   const pull = { number: 17, body: 'Human context before readiness.\n', html_url: 'https://github.com/maddevsio/project-24-7/pull/17',
     draft: true, state: 'open', merged: false, merge_commit_sha: null as string | null, head: { sha: candidateSha }, user: { login: 'author' } };
   const checks = [{ id: 1, name: 'check', head_sha: candidateSha, status: 'completed', conclusion: 'success', html_url: 'https://github.com/maddevsio/project-24-7/actions/runs/1', app: { slug: 'github-actions' } }];
+  const ciSpy = vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => {
+    const evidence = nativeCiEvidence();
+    evidence.run.status = checks[0].status;
+    evidence.run.conclusion = checks[0].conclusion;
+    return { ...evidence, status: checks[0].status !== 'completed' ? 'pending' : checks[0].conclusion === 'success' ? 'success' : 'failure' };
+  });
   const reviews: unknown[] = [];
   const calls: { endpoint: string; patch: boolean }[] = [];
   let hook: ((endpoint: string, patch: boolean) => void) | undefined;
@@ -47,7 +54,7 @@ export function githubFixture() {
     if (patch) { pull.body = JSON.parse(String((options as { input: string }).input)).body; afterWrite?.(endpoint); }
     return JSON.stringify(pull);
   });
-  return { config, issues, pull, checks, reviews, calls, comments,
+  return { config, issues, pull, checks, reviews, calls, comments, ciSpy,
     state: (number = 8) => readBodyState(issues.get(number)!.body, taskUrl(number))!,
     setState: (state: BodyState) => { issues.get(Number(state.issue.split('/').at(-1)))!.body = replaceBodyState(canonicalText, state); },
     hook: (value?: typeof hook) => { hook = value; }, afterWrite: (value?: typeof afterWrite) => { afterWrite = value; } };

@@ -95,14 +95,14 @@ export function ciSnapshot(config: Pick<FactoryConfig, 'ciSource'>, request: { s
 export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string) {
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   const base = { sha: evidence.candidate_sha, ref, run: evidence.run?.html_url ?? null,
-    ref_url: `https://github.com/${evidence.repository}/tree/${encodeURIComponent(ref)}` };
+    ref_url: ref ? `https://github.com/${evidence.repository}/tree/${encodeURIComponent(ref)}` : null };
   if (evidence.status === 'success') return { ...base, state: 'verified-green', command: null, inspect: null, next: 'Reuse existing current-SHA green; no CI request needed' };
   if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: 'Wait for this existing run; do not dispatch a duplicate' };
   if (evidence.status === 'failure' || evidence.status === 'cancelled') return { ...base, state: 'manual-retry',
     command: `gh run rerun ${evidence.run!.id} --repo ${quote(evidence.repository!)}`,
     inspect: `gh run view ${evidence.run!.id} --repo ${quote(evidence.repository!)} --log-failed`,
     next: 'Inspect the applicable current-SHA attempt, then explicitly retry if authorized; cancellation is not source failure' };
-  if (evidence.status === 'no-run' || evidence.status === 'stale') return { ...base, state: 'needs-ci', inspect: null,
+  if ((evidence.status === 'no-run' || evidence.status === 'stale') && ref) return { ...base, state: 'needs-ci', inspect: null,
     command: `gh workflow run ${quote(evidence.workflow!)} --repo ${quote(evidence.repository!)} --ref ${quote(ref)} --field expected_sha=${quote(evidence.candidate_sha)}`,
     next: 'After the final local gate, explicitly dispatch the current ref with this expected SHA; never rerun an old SHA as proof' };
   return { ...base, state: 'unavailable', command: null, inspect: null, next: 'Reconcile unavailable CI observation; do not infer missing CI or submit a duplicate' };

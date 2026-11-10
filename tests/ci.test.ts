@@ -1,16 +1,12 @@
 import * as childProcess from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ciNext, ciSnapshot } from '../src/ci.js';
-import { configuration as config, candidateSha as head, previousSha as merge } from './fixture.js';
+import { configuration as config, candidateSha as head, previousSha as merge, nativeCiEvidence } from './fixture.js';
 import { parseConfig } from '../src/config.js';
 import { runCli } from '../src/cli.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
-const time = '2026-11-10T18:59:36Z';
-const run = { id: 42, head_sha: head, head_branch: 'feature', path: '.github/workflows/check.yml', event: 'push', run_attempt: 1,
-  status: 'completed', conclusion: 'success', created_at: time, updated_at: time, html_url: 'https://github.com/run/42' };
-const job = { id: 100, run_id: 42, run_attempt: 1, head_sha: head, name: 'check', status: 'completed', conclusion: 'success',
-  started_at: time, completed_at: time, html_url: 'https://github.com/job/100', runner_name: 'fleet-ci-01', labels: ['linux', 'fleet-ci'] };
+const { run, jobs: [job] } = nativeCiEvidence();
 function reply(...values: unknown[]) {
   for (const value of values) vi.mocked(childProcess.spawnSync).mockReturnValueOnce({ status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof childProcess.spawnSync>);
 }
@@ -167,6 +163,7 @@ describe('direct authenticated CI observation', () => {
     expect(suggestion).toMatchObject({ state: 'needs-ci', sha: head, ref: "feat/a'$(id)", inspect: null });
     expect(suggestion.command).toBe(`gh workflow run 'check.yml' --repo 'maddevsio/project-24-7' --ref 'feat/a'\\''$(id)' --field expected_sha='${head}'`);
     expect(suggestion.ref_url).toContain('feat%2Fa');
+    expect(ciNext(missing, '')).toMatchObject({ state: 'unavailable', command: null, ref_url: null });
     reply({ ...run, head_sha: merge });
     expect(ciNext(ciSnapshot(config(), { sha: head, run: '42' }), 'feature').state).toBe('needs-ci');
     vi.mocked(childProcess.spawnSync).mockReturnValueOnce({ status: 1 } as ReturnType<typeof childProcess.spawnSync>);
