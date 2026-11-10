@@ -22,13 +22,39 @@ export function managedSection(body: string, start: string, end: string) {
     content: body.slice(markers[0].offset + markers[0].line.length, markers[1].offset) };
 }
 
+/** Mask comments without changing offsets or interpreting comment markers in fenced code. */
+function maskComments(body: string): string {
+  let comment = false;
+  let fence: { character: string; width: number } | null = null;
+  return body.split('\n').map(line => {
+    if (fence) {
+      const delimiter = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      if (delimiter && delimiter[1][0] === fence.character && delimiter[1].length >= fence.width && delimiter[2].trim() === '') fence = null;
+      return line;
+    }
+    let masked = '';
+    for (let i = 0; i < line.length;) {
+      if (!comment && line.startsWith('<!--', i)) comment = true;
+      if (comment) {
+        const end = line.indexOf('-->', i);
+        const length = end < 0 ? line.length - i : end + 3 - i;
+        masked += ' '.repeat(length); i += length;
+        if (end >= 0) comment = false;
+      } else masked += line[i++];
+    }
+    const delimiter = /^ {0,3}(`{3,}|~{3,})/.exec(masked);
+    if (delimiter) fence = { character: delimiter[1][0], width: delimiter[1].length };
+    return masked;
+  }).join('\n');
+}
+
 /** Canonical requirements begin at one real heading, outside managed views and code fences. */
 export function requirementsText(body: string): string {
   for (const [start, end] of [['<!-- project-24-7:metadata:start -->', '<!-- project-24-7:metadata:end -->'], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]) {
     const section = managedSection(body, start, end);
     if (section) body = body.slice(0, section.start) + body.slice(section.end);
   }
-  const headings = markdownLines(body).filter(item => !item.code && /^## Outcome(?: and problem)?[ \t]*\r?$/.test(item.line));
+  const headings = markdownLines(maskComments(body)).filter(item => !item.code && /^## Outcome(?: and problem)?[ \t]*\r?$/.test(item.line));
   if (headings.length === 0) throw new Error('Issue lacks canonical Outcome and problem requirements; unknown');
   if (headings.length !== 1) throw new Error('Ambiguous canonical requirements heading');
   if (/^## Outcome[ \t]*\r?$/.test(headings[0].line)) {

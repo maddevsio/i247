@@ -149,6 +149,11 @@ describe('bounded actionable GitHub task status', () => {
       expect(() => issueRequirements(broken)).toThrow('managed metadata markers');
     }
     expect(() => issueRequirements(body + body)).toThrow('Ambiguous');
+    expect(() => issueRequirements('<!--\n## Outcome\n-->\nText\n')).toThrow('unknown');
+    const commented = body + '\n<!--\n## Outcome and problem\n-->\n';
+    expect(issueRequirements(commented)).toBe(commented);
+    expect(issueRequirements('<!--\n## Outcome\n-->\n' + body)).toBe(body);
+    expect(issueRequirements('```md\n<!--\n```\n' + body)).toBe(body);
   });
 
   it('accepts the concise outcome heading without changing its bytes or guessing missing content', () => {
