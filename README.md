@@ -255,9 +255,10 @@ Never fill another role's verdict. API failures abort visibly; inspect uncertain
 writes before explicit retry. A concurrent edit can still race GitHub's
 nontransactional update: this is not exactly-once or OS-level role authentication.
 
-Current output observes native exact-head CI/reviews. Work cycle and independent
-acceptance remain unknown pending the GitHub lifecycle phase; native CI pass alone
-is not overall readiness. Assignment and decision mutation commands are not implemented by this phase. See [pilot requirements](https://github.com/maddevsio/project-24-7/issues/8),
+Current output observes native exact-head CI/reviews and canonical managed BODY
+results/decisions. Missing independent evidence remains unknown; native CI pass
+alone is not overall readiness. See the [managed task protocol](docs/interfaces.md#github-managed-task-protocol),
+[pilot requirements](https://github.com/maddevsio/project-24-7/issues/8),
 [coordinator entry](docs/coordinator-entry.md) and [filled example](docs/examples/pr-readiness.md).
 
 The dependent task-status slice adds `make task-status ISSUE=8 FORMAT=markdown`
@@ -268,7 +269,7 @@ source timestamp and references. Parent-scoped child progress is a declaration,
 not a fabricated child assignment or independent readiness verdict. Current MAIN
 requirements are hashed; changed requirements block work until reconciliation.
 Rendering, labels and managed headers never create progress or ownership. This
-slice does not implement assignment/decision mutation or live acceptance.
+read-only slice does not mutate assignments/decisions or prove live acceptance.
 
 The sample coordinator uses its separate `coordinator` profile declaring
 `codex` / `gpt-6.1-terra`; shared `default` and specialist role profiles are

@@ -5,8 +5,9 @@
 The accepted scope is a configurable process service around T3, independent
 specialist dialogs, role-specific tools, durable state and revision-bound
 verification. Task-source selection, automatic T3 integration and quota-provider
-selection remain deferred. Current requirements are maintained in GitHub issues and permanent documentation;
-this file records verification rather than adding product scope.
+selection remain deferred. Current requirements are maintained in GitHub issues
+and permanent documentation; this file records verification rather than adding
+product scope.
 
 ## Verification record
 
@@ -15,7 +16,7 @@ post-hardening quality gate passed.
 
 | Check | Result to date |
 | --- | --- |
-| Independent reviewer `make check` | Passed: typecheck, lint, tests, scanners, build and strict OpenSpec validation |
+| Independent reviewer `make check` | Passed: then-current complete quality gate (historical evidence) |
 | Unit and integration suite | 48 tests passed after observer-capability and runtime-lookup hardening |
 | Coverage | 100%: 355/355 statements, 113/113 branches, 92/92 functions and 311/311 lines |
 | JSCPD | Zero findings across 17 authored source/test files |

@@ -263,3 +263,42 @@ observation, not an atomic lock against later pushes/reruns or a permanent green
 state. Invoke once on relevant events/ticks and preserve the resulting JSON for
 revision-bound evidence. There is no cache, retry, watcher, scheduler or loop;
 watcher silence, mergeability and check-rollup emptiness grant no success.
+
+## GitHub managed task protocol
+
+The pilot uses GitHub alone for production facts ([issue
+#8](https://github.com/maddevsio/project-24-7/issues/8)). One bounded, versioned managed
+BODY schema holds requirements snapshots/hashes, assignments, actual T3 bindings, worker
+results, exact-SHA/work-cycle/scope decisions and revocations, and retry receipts. Issue
+headers and PR tables are projections of these facts. Historical comments remain
+provenance and read-only fallback before explicit owner-bound migration; canonical BODY
+takes precedence. No pilot state is mirrored into SQLite.
+
+`make task-update ROLE=<role> SESSION=<session> INPUT=<request-file>` and `make
+task-decision` use trusted startup identity, not caller identity in the payload.
+Reconciliation preserves the actual legacy owner/binding or configured unassigned child
+scope; it cannot invent an assignment. The coordinator can assign independent decision
+scope or rework, but cannot author specialist progress or reconciliation.
+Reviewers/acceptors record or revoke their own assigned decisions. Current requirements
+changes require explicit reconciliation; same-SHA rework starts a new cycle, retaining
+history while invalidating previous readiness. Missing, stale, foreign-cycle or revoked
+decisions cannot pass.
+
+Result/decision commands record canonical state with a pending publication receipt
+before publishing through the existing bounded publisher. They verify issue/PR readback
+and confirm the receipt before reporting success. An uncertain or failed publication
+retains the result and explicit retry reference. The same request/actor/input resumes
+fresh observations without duplicating verdicts or cycles; a reused request with
+different input fails. Preflight and readback recheck head, cycle and requirements;
+GitHub writes are nontransactional and do not promise rollback or exactly-once
+execution. Native CI/reviews refresh on bounded event-driven commands, without a daemon.
+
+Requirements hashing retains exact bytes from the actual `## Outcome and problem`
+heading outside fences/projections. Parent-scoped declarations cannot replace an
+independently assigned child's own blocker, next action, trigger or source timestamp.
+Compact Markdown exposes next/owner/wait/trigger and child/title/state/owner/wait/next,
+with common references once and full details in JSON or collapsed sections. Historical
+alarm reports never prove current native T3 state. Independent acceptance uses a frozen
+exact-SHA checkout; live recovery remains a separate requirement under [issue
+#13](https://github.com/maddevsio/project-24-7/issues/13), and coordinator instructions
+remain owned by [issue #22](https://github.com/maddevsio/project-24-7/issues/22).
