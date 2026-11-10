@@ -29,3 +29,29 @@ Exact final candidate needs make check with 100% statements/branches/functions/l
 ## Presentation reconciliation v2
 
 Current MAIN icon correction reconciled in issuecomment-6778078815 (SHA-256 4de1a76298ef44057061a732d9b75350a4d1d852f38be074c10827a6c5de041f). Markdown statuses retain ✅ passed / ❌ failed / ⏳ pending / ⛔ blocked / ❔ unknown plus short explicit text. ASCII substitutes are not permitted. No expanded legend; readiness facts are unchanged by presentation. Frozen source changes require a new exact SHA, full gate and independent re-review.
+
+## Read-only task status slice
+
+`make task-status ISSUE=N FORMAT=markdown|json` reads current issue requirements,
+all bounded canonical comments and configured child issues (#11–15 for #8).
+Recognized marker records: assignment, requirements-reconcile, binding-receipt,
+worker-progress. Only the configured GitHub body-writer account is trusted for
+these initial pilot records; this is an explicit legacy intake convention, not
+runtime-role authentication. Conflicting assignments or malformed marked records
+fail closed. Structured worker progress describes reported work/stop/next trigger,
+never independent acceptance. No assignment means unassigned/unknown, even if a
+ready label or human header says running. Child progress is explicitly scoped to
+the parent's existing owner, never a separate assignment invented by the renderer.
+
+Requirements hash uses the exact MAIN body starting at `## Outcome and problem`.
+Managed header is excluded; history is not reverse-parsed as current authority.
+Snapshots are SHA-256 checked. Latest matching owner/cycle reconciliation supersedes
+the old snapshot without deleting it. Projection timestamps come from source
+comment creation (not render time, labels, body edits or sync). Every wait reason,
+owner and next permitted action/trigger names its source. Children remain bounded
+by configuration and expose their own assignment uncertainty plus the parent's
+reported slice blocker. Rendering creates no production state and writes nothing.
+
+## Narrow coordinator profile (ROUTE-05)
+
+Issue14 MAIN acceptance ROUTE-05 and snapshot reconciliation issuecomment-6778136549 declare a separate coordinator profile provider codex/model gpt-6.1-terra. Only the configured coordinator role uses it; shared default and specialist profiles remain unchanged. Configuration declares provider/model. The actual applied model and medium reasoning effort belong to T3 runtime; no thread reconfiguration, automatic adapter or options framework is added. Full candidate gate and actual CI remain required.

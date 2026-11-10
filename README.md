@@ -224,6 +224,21 @@ nontransactional update: this is not exactly-once or OS-level role authenticatio
 
 Current output observes native exact-head CI/reviews. Work cycle and independent
 acceptance remain unknown pending the GitHub lifecycle phase; native CI pass alone
-is not overall readiness. `task-status`, assignment and decision commands are
-not implemented by this phase. See [pilot design](openspec/changes/github-production-pilot/design.md),
+is not overall readiness. Assignment and decision mutation commands are not implemented by this phase. See [pilot design](openspec/changes/github-production-pilot/design.md),
 [coordinator entry](docs/coordinator-entry.md) and [filled example](docs/examples/pr-readiness.md).
+
+The dependent task-status slice adds `make task-status ISSUE=8 FORMAT=markdown`
+(or `FORMAT=json`). It reads canonical GitHub assignment/reconciliation/binding
+and worker-progress comments plus configured children #11–15. Output names the
+wait reason, assigned owner or explicit unassigned, next permitted action/trigger,
+source timestamp and references. Parent-scoped child progress is a declaration,
+not a fabricated child assignment or independent readiness verdict. Current MAIN
+requirements are hashed; changed requirements block work until reconciliation.
+Rendering, labels and managed headers never create progress or ownership. This
+slice does not implement assignment/decision mutation or live acceptance.
+
+The sample coordinator uses its separate `coordinator` profile declaring
+`codex` / `gpt-6.1-terra`; shared `default` and specialist role profiles are
+unchanged. This declaration does not apply a model to an existing T3 thread.
+T3 runtime selects the actual model and medium reasoning effort. There is no
+automatic adapter or reasoning-options schema in the factory.

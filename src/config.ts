@@ -23,6 +23,10 @@ const configSchema = z.strictObject({
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique'),
+      pilot: z.strictObject({
+        rootIssue: z.number().int().positive(),
+        children: z.array(z.number().int().positive()).max(5).refine(unique, 'Child issues must be unique'),
+      }).optional(),
       outcomes: z.array(z.strictObject({
         id: z.string().regex(/^[A-Z][A-Z0-9-]+$/),
         meaning: z.string().trim().min(1),

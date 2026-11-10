@@ -10,6 +10,9 @@ projects:
       repository: maddevsio/project-24-7
       bodyWriter: blitz-1306
       requiredChecks: [check]
+      pilot:
+        rootIssue: 8
+        children: [11, 12, 13, 14, 15]
       outcomes:
         - id: P8-OUTPUT
           meaning: Readable stable criteria and prose preservation (parent AC08–10/15–18)
@@ -31,12 +34,15 @@ projects:
       product: README.md
       architecture: docs/architecture.md
 profiles:
+  coordinator:
+    provider: codex
+    model: gpt-6.1-terra
   default:
     provider: codex
     model: configured-in-t3
 roles:
   coordinator:
-    profile: default
+    profile: coordinator
     tools:
       - production.overview
       - task.create

@@ -77,7 +77,7 @@ describe('role-bound production interfaces', () => {
     const intent = callTool(tools, 'launch.request', { taskId: task.id, requestId: 'launch-example' }) as { id: string };
     const bound = callTool(tools, 'launch.bind', { intentId: intent.id, threadId: 'actual-thread', link: 't3-thread://v2/environment/thread' }) as { status: string };
     expect(bound.status).toBe('bound');
-    expect(callTool(tools, 'capacity.snapshot', {})).toMatchObject({ source: 'unconnected', profiles: [{ quota: 'unknown' }] });
+    expect(callTool(tools, 'capacity.snapshot', {})).toMatchObject({ source: 'unconnected', profiles: [{ id: 'coordinator', model: 'gpt-6.1-terra', quota: 'unknown' }, { id: 'default', model: 'configured-in-t3', quota: 'unknown' }] });
     callTool(tools, 'task.stop', { taskId: task.id, reason: 'Human stopped this experiment' });
     expect(callTool(tools, 'task.resume', { taskId: task.id })).toMatchObject({ stopped: false });
   });

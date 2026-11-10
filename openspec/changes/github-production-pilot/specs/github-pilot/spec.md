@@ -32,3 +32,11 @@ The configured coordinator SHALL reconcile, dispatch and yield using replies as 
 - **WHEN** root later requests fresh context in the same thread
 - **THEN** canonical facts, active owners, actual T3 refs and the disabled owned alarm are recoverable without copying old chat
 - **AND** an independent observer records actual dispatch/yield/resume pass or fail
+
+### Requirement: Separate coordinator declaration
+The sample configuration SHALL bind the configured coordinator role to a separate codex/gpt-6.1-terra profile without changing shared default/specialist profiles or introducing an options framework.
+
+#### Scenario: Bootstrap with renamed coordinator
+- **WHEN** the coordinator role is renamed through configured topology
+- **THEN** bootstrap retains the separate declared Terra profile and specialists retain their default profile
+- **AND** actual model application and medium reasoning effort remain T3 runtime responsibilities with no automatic adapter
