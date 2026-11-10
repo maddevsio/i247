@@ -1,15 +1,18 @@
-import { execFileSync } from 'node:child_process';
-import * as fs from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { stringify } from 'yaml';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { runCli } from '../src/cli.js';
 import { startMcp } from '../src/stdio.js';
 import { observePr } from '../src/pr-observation.js';
 import { prStatus } from '../src/pr-status.js';
+
 import { githubFixture, taskUrl } from './github-fixture.js';
 import { candidateSha } from './fixture.js';
+
+import { execFileSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { stringify } from 'yaml';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 vi.mock('../src/stdio.js', () => ({ startMcp: vi.fn((_tools, close: () => void) => close()) }));
