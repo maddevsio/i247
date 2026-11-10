@@ -61,6 +61,8 @@ assignment/revision enforcement. The operator persists owner/scope with its alar
 context for resume and applies exact-revision acceptance and expected-head merge
 guards. Delegated decisions are not human actions. This is narrow instruction
 configuration, not a universal authorization engine or automatic merge executor.
+The delegated thread and scope are trimmed and must remain nonblank. This
+guidance is not OS authentication or an OS authorization boundary.
 
 A launch intent records assignment, role, profile, project and task context.
 The coordinator consumes the intent using actual T3 tools and binds the returned

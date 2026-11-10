@@ -21,8 +21,8 @@ const configSchema = z.strictObject({
     t3ProjectId: text.optional(),
     deliveryAuthority: z.strictObject({
       kind: z.literal('delegated-product-owner'),
-      threadId: text,
-      scope: text,
+      threadId: z.string().trim().min(1),
+      scope: z.string().trim().min(1),
     }).optional(),
   })).refine(nonempty, 'At least one project is required'),
   profiles: dictionary(z.strictObject({ provider: text, model: text }))
