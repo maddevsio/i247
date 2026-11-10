@@ -13,6 +13,10 @@ projects:
     context:
       product: README.md
       architecture: docs/architecture.md
+ciSource:
+  repository: maddevsio/project-24-7
+  workflow: check.yml
+  requiredJobs: [check]
 profiles:
   default:
     provider: codex

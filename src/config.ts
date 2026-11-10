@@ -29,6 +29,11 @@ const configSchema = z.strictObject({
       scope: z.string().trim().min(1),
     }).optional(),
   })).refine(nonempty, 'At least one project is required'),
+  ciSource: z.strictObject({
+    repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+    workflow: z.string().regex(/^[A-Za-z0-9_.-]+\.ya?ml$/),
+    requiredJobs: z.array(z.string().trim().min(1)).min(1).refine(unique, 'Required jobs must be unique'),
+  }).optional(),
   capacitySource: z.strictObject({
     command: z.array(z.string().min(1)).min(1).max(32),
     cwd: z.string().trim().min(1),

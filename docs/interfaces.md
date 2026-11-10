@@ -219,3 +219,47 @@ provider cache/backoff. The adapter neither copies collectors nor bypasses that
 backoff, polls endpoints, refreshes tokens or selects paid fallback. No source
 means unknown, never invented quota. Fixed command failure reasons are timeout,
 output_limit, command_failed or malformed; stale observations report stale.
+
+## Direct GitHub CI snapshot
+
+`make ci-status SHA=<40-character-lowercase-head-sha> [RUN=<run-id>] [CONFIG=...]`
+prints one JSON document without opening the production DB. Optional trusted
+`ciSource` config contains `repository: owner/repo`, `workflow: check.yml`, and
+nonempty unique `requiredJobs: [check]`. The sample points at this repository.
+Without configuration the result is `unavailable/unconfigured`. Authentication
+belongs to the installed `gh` CLI; credentials and raw command stderr are never
+returned. Requests explicitly target github.com, use no shell or stdin, and have
+30-second and 1-MiB limits each. No request is made until explicit invocation.
+
+Without RUN, a workflow query selects the newest push run for the exact SHA; empty
+results are `no-run`, even if another revision passed. With RUN, that run must
+match the full SHA and workflow path. Jobs come from its explicit run attempt.
+All returned jobs must match run/attempt/SHA, and all must finish successfully;
+every configured required name must exist. A job in post-actions is `pending`.
+Empty or missing required jobs and incomplete job lists are `unavailable`.
+Lists above 100 jobs fail closed instead of performing unbounded pagination.
+Cancelled conclusions are `cancelled`; other non-success terminal conclusions
+(including skipped/neutral) are `failure`. Wrong identities are `stale`.
+Authentication, process, timeout, output-limit and malformed API responses produce
+`unavailable`. No state other than `success` constitutes passing CI. CLI exit zero
+means the JSON observation was produced, **not** that CI passed; consumers must
+read `status`. Invalid selectors/configuration fail the command.
+
+Default `MODE=head` refuses pull_request events as exact-head evidence. To inspect
+a PR merge ref use `MODE=pr-merge PR=<number> RUN=<id> SHA=<candidate-head-sha>`.
+The current PR must be open with that head, and its current `merge_commit_sha`
+must match run and job SHAs with a pull_request event. `candidate_sha` and
+`tested_sha` remain separate. GitHub may expose the PR head SHA in run metadata
+rather than an attested checkout merge SHA; such a run returns `stale` rather than
+asserting it verified the merge ref. A historical/superseded merge ref also fails
+closed. Use a push run for exact-head delivery evidence. This command verifies
+GitHub metadata for the configured trusted workflow; it does not attest arbitrary
+workflow checkout overrides, external checks, or workflow content integrity.
+
+Snapshots preserve `source`, `observed_at`, repository/workflow, requested run,
+identity mode, full SHAs, source run creation/update timestamps and job start/end
+timestamps, IDs, conclusions, runner name and labels. They describe one bounded
+observation, not an atomic lock against later pushes/reruns or a permanent green
+state. Invoke once on relevant events/ticks and preserve the resulting JSON for
+revision-bound evidence. There is no cache, retry, watcher, scheduler or loop;
+watcher silence, mergeability and check-rollup emptiness grant no success.

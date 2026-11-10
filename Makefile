@@ -1,4 +1,4 @@
-.PHONY: help setup build typecheck lint test duplicates deadcode specs check demo mcp context-get capacity verify
+.PHONY: help setup build typecheck lint test duplicates deadcode specs check demo mcp context-get capacity ci-status verify
 
 CONFIG ?= examples/factory.yaml
 DB ?= .state/factory.sqlite
@@ -8,7 +8,7 @@ PROJECT ?=
 
 help:
 	@printf '%s\n' 'project-24-7 commands' '  make setup       Install pinned dependencies' '  make check       Required complete quality gate' '  make test        Tests and 100% coverage gate' '  make duplicates  Zero JSCPD findings' '  make deadcode    Zero dead-code findings' '  make verify TASK=id REVISION=sha CHECK=quality CHECKOUT=path ROLE=id SESSION=id  Run configured verification' '  make specs       Validate OpenSpec requirements' '  make build       Compile runtime' '  make demo        Run lifecycle demonstration' '  make mcp         Start role-bound MCP stdio server' '  CONFIG=path DB=path ROLE=id SESSION=id configure runtime commands'
-	@printf '%s\n' '  make context-get ROLE=id PROJECT=id [CONFIG=path]  Read-only specialist bootstrap' '  make capacity [CONFIG=path]  Advisory command-backed capacity snapshot'
+	@printf '%s\n' '  make context-get ROLE=id PROJECT=id [CONFIG=path]  Read-only specialist bootstrap' '  make capacity [CONFIG=path]  Advisory command-backed capacity snapshot' '  make ci-status SHA=full-sha [RUN=id]  Direct GitHub CI snapshot (MODE=head or pr-merge PR=id RUN=id)'
 
 setup:
 	npm ci
@@ -35,6 +35,15 @@ context-get:
 capacity:
 	@$(MAKE) --no-print-directory build >&2
 	@node dist/main.js --config "$(CONFIG)" --role "$(ROLE)" --session "$(SESSION)" capacity
+
+# Explicit candidate identity; optional run and PR merge-ref verification.
+SHA ?=
+RUN ?=
+MODE ?= head
+PR ?=
+ci-status:
+	@$(MAKE) --no-print-directory build >&2
+	@node dist/main.js --config "$(CONFIG)" ci-status --sha "$(SHA)" --run "$(RUN)" --mode "$(MODE)" --pr "$(PR)"
 
 # Named configured Make target only; no caller-supplied command or arguments.
 verify:
