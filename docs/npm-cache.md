@@ -70,3 +70,13 @@ it is not evidence that GitHub cloud restore succeeded. Each scenario emits
 duration and tarball download counts without credentials into
 `dist/npm-cache-scenarios.json`, also printed and retained by CI. Real cloud/run/runner
 evidence must be observed separately before declaring the issue complete.
+
+The branch-scoped `npm-cache-smoke.yml` is a bounded real-cloud validation for
+issue18. It binds checkout to the triggering SHA, extracts the shipped Check
+scripts and selects an isolated run-specific HOME as a cold local namespace.
+It requires an actual visible GitHub archive hit before importing and running
+real npm ci and make check; a miss fails the smoke rather than falling back and
+claiming hit evidence. Only its own smoke HOME is removed afterward. The normal
+same-ref Check run separately exercises warm-hint selection. Neither workflow
+changes runner services or globally clears npm content. The smoke is triggered
+only by pushes to the issue18 implementation branch, not by PR or main events.

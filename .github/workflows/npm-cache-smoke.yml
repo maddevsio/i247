@@ -1,0 +1,81 @@
+name: Issue 18 real cloud smoke
+on:
+  push:
+    branches: [t3/issue-18-npm-cache]
+permissions:
+  contents: read
+jobs:
+  cold-cloud:
+    runs-on: [linux, fleet-ci]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bind exact candidate and extract shipped scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'candidate=%s runner=%s; isolated cold local namespace\n' "$GITHUB_SHA" "$RUNNER_NAME"
+          export SMOKE_HOME="$RUNNER_TEMP/project-24-7-issue18-smoke-$GITHUB_RUN_ID"
+          printf 'SMOKE_HOME=%s\n' "$SMOKE_HOME" >> "$GITHUB_ENV"
+          mkdir "$SMOKE_HOME"
+          python3 - <<'PY'
+          import os, pathlib, textwrap
+          document = pathlib.Path('.github/workflows/check.yml').read_text()
+          for name, filename in [('Select untrusted local npm content', 'select'), ('Import restored content', 'import'), ('Install locked dependencies', 'install'), ('Required gate', 'gate')]:
+              block = document.split('      - name: ' + name + '\n', 1)[1].split('\n      - ', 1)[0]
+              script = textwrap.dedent(block.split('        run: |\n', 1)[1])
+              pathlib.Path(os.environ['SMOKE_HOME'], filename + '.sh').write_text(script)
+          PY
+      - name: Select isolated cold content
+        id: local
+        shell: bash
+        run: HOME="$SMOKE_HOME" bash "$SMOKE_HOME/select.sh"
+      - name: Require cold selection
+        shell: bash
+        env:
+          LOCAL_HINT: ${{ steps.local.outputs.hint }}
+        run: test "$LOCAL_HINT" = false
+      - name: Restore actual visible cloud archive
+        id: cloud
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/project-24-7-npm-cloud/_cacache
+          key: ${{ steps.local.outputs.key }}
+      - name: Require actual cloud hit before installation
+        shell: bash
+        env:
+          CLOUD_HIT: ${{ steps.cloud.outputs.cache-hit }}
+        run: test "$CLOUD_HIT" = true
+      - name: Import, install and gate with shipped candidate scripts
+        shell: bash
+        env:
+          CACHE_ROOT: ${{ steps.local.outputs.root }}
+          CACHE_STAGE: ${{ steps.local.outputs.stage }}
+          CACHE_KEY: ${{ steps.local.outputs.key }}
+          LOCK_HASH: ${{ steps.local.outputs.lock }}
+          NAPI_RS_FORCE_WASI: error
+        run: |
+          set -euo pipefail
+          export HOME="$SMOKE_HOME"
+          bash "$SMOKE_HOME/import.sh"
+          bash "$SMOKE_HOME/install.sh"
+          bash "$SMOKE_HOME/gate.sh"
+      - name: Retain smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue18-real-cloud-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/install.log
+            ${{ runner.temp }}/check.log
+            dist/npm-cache-scenarios.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Remove only this smoke namespace
+        if: always()
+        shell: bash
+        run: rm -rf -- "$SMOKE_HOME"
