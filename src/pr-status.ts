@@ -9,12 +9,12 @@ function nativeResult(source: string, config: ReadinessConfig, facts: PrObservat
   const head = facts.pull.head.sha;
   if (source === 'ci') {
     const checks = config.requiredChecks.map(name => facts.checks.filter(c => c.name === name && c.head_sha === head && c.app.slug === 'github-actions').sort((a, b) => b.id - a.id)[0]);
-    if (checks.some(c => c === undefined)) return { status: '? Unknown — required CI missing', owner: 'GitHub Actions', refs: [] as string[] };
+    if (checks.some(c => c === undefined)) return { status: '❔ unknown — required CI missing', owner: 'GitHub Actions', refs: [] as string[] };
     const known = checks.filter(c => c !== undefined);
     const refs = known.map(c => c.html_url);
-    if (known.some(c => c.status !== 'completed')) return { status: '… Pending — CI running', owner: 'GitHub Actions', refs };
-    if (known.some(c => c.conclusion !== 'success')) return { status: '✗ Failed — CI did not pass', owner: 'GitHub Actions', refs };
-    return { status: '✓ Passed — native CI at this SHA', owner: 'GitHub Actions', refs };
+    if (known.some(c => c.status !== 'completed')) return { status: '⏳ pending — CI running', owner: 'GitHub Actions', refs };
+    if (known.some(c => c.conclusion !== 'success')) return { status: '❌ failed — CI did not pass', owner: 'GitHub Actions', refs };
+    return { status: '✅ passed — native CI at this SHA', owner: 'GitHub Actions', refs };
   }
   if (source === 'review') {
     const latest = new Map<string, PrObservation['reviews'][number]>();
@@ -25,20 +25,20 @@ function nativeResult(source: string, config: ReadinessConfig, facts: PrObservat
       }
     }
     const reviews = [...latest.values()];
-    if (reviews.length === 0) return { status: '? Unknown — independent review missing', owner: 'Independent reviewer', refs: [] as string[] };
+    if (reviews.length === 0) return { status: '❔ unknown — independent review missing', owner: 'Independent reviewer', refs: [] as string[] };
     const refs = reviews.map(r => r.html_url);
     const owner = reviews.map(r => r.user.login).join(', ');
-    if (reviews.some(r => r.state === 'CHANGES_REQUESTED')) return { status: '✗ Blocked — reviewer requests changes', owner, refs };
-    return { status: '… Pending — cycle freshness unverified', owner, refs };
+    if (reviews.some(r => r.state === 'CHANGES_REQUESTED')) return { status: '⛔ blocked — reviewer requests changes', owner, refs };
+    return { status: '⏳ pending — cycle freshness unverified', owner, refs };
   }
-  return { status: '? Unknown — independent decision required', owner: 'Assigned evidence owner', refs: [] as string[] };
+  return { status: '❔ unknown — independent decision required', owner: 'Assigned evidence owner', refs: [] as string[] };
 }
 
 /** Stable configured outcomes remain present; native facts do not imply overall acceptance. */
 export function prStatus(config: ReadinessConfig, facts: PrObservation) {
   return { version: 1, kind: 'pr-readiness', repository: config.repository, pr: facts.pull.number,
     url: facts.pull.html_url, head: facts.pull.head.sha, cycle: 'unknown',
-    readiness: 'Unknown — lifecycle/cycle and independent acceptance not verified',
+    readiness: '❔ unknown — lifecycle/cycle and independent acceptance not verified',
     rows: config.outcomes.map(row => ({ id: row.id, meaning: row.meaning,
       ...nativeResult(row.source, config, facts), sha: facts.pull.head.sha, cycle: 'unknown', next: row.next })) };
 }

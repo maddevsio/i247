@@ -18,7 +18,7 @@ The system SHALL render project-configured stable outcome rows through read-only
 #### Scenario: Managed publication
 - **WHEN** the configured sole writer publishes
 - **THEN** human prose is preserved, malformed markers and changed observations abort, exact readback is verified and identical output causes no write
-- **AND** explicit text accompanies symbols without an expanded legend after the table
+- **AND** explicit text accompanies ✅ passed / ❌ failed / ⏳ pending / ⛔ blocked / ❔ unknown icons without an expanded legend after the table
 
 ### Requirement: Event-driven bounded coordination
 The configured coordinator SHALL reconcile, dispatch and yield using replies as the primary path, including after role rename.
