@@ -71,7 +71,7 @@ stdout is one JSON document, bounded to 16384 UTF-8 bytes. See the
 how this differs from assignment-owned `context.get`.
 
 Project configuration can name a delegated product owner in `deliveryAuthority`.
-The example delegates the six approved prototype tasks to the root T3 thread;
+The example delegates the nine approved prototype tasks to the root T3 thread;
 scope questions and acceptance packets go there while that mandate is active.
 Its decisions are recorded as delegated authority, never as human actions.
 Unconfigured projects retain the user as decision owner. Delivery still requires
@@ -82,6 +82,17 @@ checks absent from GitHub are not green; the owner explicitly accepted the local
 gates for PR #2 before its guarded merge. The coordinator persists this scoped
 mandate with its existing alarm context so ticks/resume do not repeat resolved
 approval questions. No additional work beyond the approved backlog is implied.
+
+## Capacity
+
+`make capacity [CONFIG=path]` reads an optional configured external JSON command
+source and returns sanitized observed quota/freshness. Fleet's existing
+`make -s agent-capacity FORMAT=json` is the first supported source protocol; its
+collectors and credential handling remain there. Capacity is advisory, not a
+workflow gate or model selector. The portable example remains unconnected. See
+[capacity contract](docs/interfaces.md#advisory-capacity-command) for configuration,
+fixed execution bounds and snapshot reuse; [live smoke](docs/capacity.md) records
+the actual source verification.
 
 ## Manual intake and agent connections
 
@@ -144,8 +155,9 @@ T3 already owns sessions, schedules and model execution. We do not replace them.
 
 - `check.record` stores an agent's declaration of a check result. It does not run
   shell commands, retrieve CI evidence or authenticate that a command passed.
-- There is no automatic T3 runtime adapter, quota provider or external task-source
-  integration. Capacity reports quota as unknown. The coordinator performs the
+- There is no automatic T3 runtime adapter or external task-source integration.
+  Optional command-backed capacity reads an existing external quota source; absent
+  configuration remains unknown. The coordinator performs the
   documented launch/bind handoff using T3's genuine tools.
 - Identity and capability enforcement protect this local service. An agent with
   unrestricted shell access can start another process or alter local files; this

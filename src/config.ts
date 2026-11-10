@@ -25,6 +25,11 @@ const configSchema = z.strictObject({
       scope: z.string().trim().min(1),
     }).optional(),
   })).refine(nonempty, 'At least one project is required'),
+  capacitySource: z.strictObject({
+    command: z.array(z.string().min(1)).min(1).max(32),
+    cwd: z.string().trim().min(1),
+    cacheFile: z.string().trim().min(1),
+  }).optional(),
   profiles: dictionary(z.strictObject({ provider: text, model: text }))
     .refine(nonempty, 'At least one profile is required'),
   roles: dictionary(z.strictObject({
@@ -95,6 +100,10 @@ function validateProcess(process: FactoryConfig['processes'][string], config: Fa
 export function parseConfig(input: unknown, baseDirectory = process.cwd()): FactoryConfig {
   const config = configSchema.parse(input);
   for (const project of Object.values(config.projects)) project.root = resolve(baseDirectory, project.root);
+  if (config.capacitySource) {
+    config.capacitySource.cwd = resolve(baseDirectory, config.capacitySource.cwd);
+    config.capacitySource.cacheFile = resolve(baseDirectory, config.capacitySource.cacheFile);
+  }
   for (const role of Object.values(config.roles)) reference(config.profiles, role.profile, 'profile');
   const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role');
   if (coordinator.tools.some((tool) => ['work.submit', 'check.record', 'review.record', 'acceptance.record'].includes(tool))) {
