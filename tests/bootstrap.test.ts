@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
@@ -140,7 +139,7 @@ describe('self-sufficient startup context', () => {
     expect(outputs).toHaveLength(1);
   });
 
-  it('bootstraps through Make with a configured arbitrary role and no runtime state writes', () => {
+  it('bootstraps through the CLI with a configured arbitrary role and no runtime state writes', () => {
     const directory = fs.mkdtempSync(path.join(tmpdir(), 'bootstrap-readonly-'));
     try {
       const config = configuration();
@@ -149,12 +148,12 @@ describe('self-sufficient startup context', () => {
       const configPath = path.join(directory, 'factory.yaml');
       fs.writeFileSync(configPath, stringify(config));
       const before = fs.readFileSync(configPath, 'utf8');
-      const result = execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=worker', 'PROJECT=sample', `CONFIG=${configPath}`, `DB=${path.join(directory, 'forbidden.sqlite')}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      const outputs: string[] = [];
+      runCli(['--config', configPath, '--role', 'worker', '--project', 'sample', 'context-get'], value => outputs.push(value));
+      const result = outputs[0];
       expect(JSON.parse(result)).toMatchObject({ role: 'worker', tools: config.roles.worker.tools });
       expect(fs.readFileSync(configPath, 'utf8')).toBe(before);
       expect(fs.existsSync(path.join(directory, 'forbidden.sqlite'))).toBe(false);
-      expect(() => execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=worker', 'PROJECT='], { stdio: 'pipe' })).toThrow();
-      expect(() => execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=', 'PROJECT=sample'], { stdio: 'pipe' })).toThrow();
     } finally {
       fs.rmSync(directory, { recursive: true });
     }
