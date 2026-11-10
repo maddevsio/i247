@@ -1,0 +1,41 @@
+import { parseArgs } from 'node:util';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { loadConfig } from './config-file.js';
+import { Factory } from './domain/engine.js';
+import { runDemo } from './demo.js';
+import { startMcp } from './stdio.js';
+import { Store } from './storage.js';
+import { callTool, createTools } from './tools.js';
+
+/** CLI and MCP use the same schemas, identity binding and domain authorization. */
+export function runCli(args: string[], write: (text: string) => void): void {
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
+    config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' },
+  } });
+  const [command, name, input] = positionals;
+  if (command === 'demo') {
+    if (!values.config) throw new Error('demo requires --config PATH');
+    write(`${JSON.stringify(runDemo(loadConfig(values.config)), null, 2)}\n`);
+    return;
+  }
+  if (!values.config || !values.db || !values.role || !values.session) throw new Error('Required: --config PATH --db PATH --role ROLE --session SESSION');
+  if (command !== 'serve' && command !== 'call' && command !== 'tools') throw new Error('Expected serve, tools, or call TOOL JSON');
+  if (command === 'call' && (name === undefined || input === undefined)) throw new Error('call requires a tool name and JSON arguments');
+  const config = loadConfig(values.config);
+  mkdirSync(dirname(values.db), { recursive: true });
+  const store = new Store(values.db);
+  let serving = false;
+  try {
+    const tools = createTools(config, { role: values.role, sessionId: values.session }, new Factory(config, store));
+    if (command === 'serve') {
+      startMcp(tools, () => store.close());
+      serving = true;
+    } else {
+      const result = command === 'tools' ? tools.map(({ name: toolName, description }) => ({ name: toolName, description })) : callTool(tools, name!, JSON.parse(input!));
+      write(`${JSON.stringify(result, null, 2)}\n`);
+    }
+  } finally {
+    if (!serving) store.close();
+  }
+}

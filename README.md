@@ -11,19 +11,74 @@ moving; specialists perform analysis, implementation, review or monitoring.
 
 ## Status
 
-Bootstrap only: architecture and acceptance criteria are recorded; runtime and
-quality tooling are not implemented yet. `make check` intentionally fails until
-the real gate is installed. No production integration is claimed.
+The local prototype implements YAML configuration, SQLite workflow state,
+role-bound MCP stdio tools and a CLI lifecycle demonstration. Independent review,
+the demo, a live T3 handoff and the final post-hardening quality gate passed.
+See [acceptance](docs/acceptance.md) for evidence and limitations.
+T3 session launches use an explicit coordinator handoff, not an automatic adapter.
 
 ## Development
 
-Run `make help`. Node.js 22.13 or newer is required for the planned built-in
-SQLite implementation. On Node 22, SQLite is experimental. Do not use newer
-SQLite wrapper APIs without checking the minimum runtime.
+Node.js 22.13 or newer is required. On Node 22, built-in SQLite is experimental.
+From the repository root:
+
+```sh
+make setup
+make check
+make demo
+```
+
+`make setup` installs pinned dependencies with `npm ci`. `make demo` builds and
+exercises implementation, checks, independent review and acceptance against a
+temporary database, then removes it. Its check evidence is a labelled fixture;
+no target-project command is executed. `make help` lists the individual gates.
 
 Every completed implementation must pass `make check`: tests with 100% coverage
 in all four dimensions, zero JSCPD duplication and zero dead-code findings,
 alongside typechecking and build validation. See [agent rules](AGENTS.md).
+
+## Manual intake and agent connections
+
+After `make build`, create a task in the sample project:
+
+```sh
+node dist/main.js --config examples/factory.yaml --db .state/factory.sqlite \
+  --role coordinator --session director call task.create \
+  '{"requestId":"first-task","projectId":"sample","processId":"feature","title":"Prototype task"}'
+```
+
+Use a stable `requestId` when retrying the same request. Edit
+`examples/factory.yaml` or provide another config to point at target projects.
+Project roots resolve relative to the configuration file; context pointers
+resolve inside that project root. Execution profiles name the intended T3
+provider/model and do not install or authenticate them.
+
+Start an MCP stdio connection for the coordinator:
+
+```sh
+make mcp CONFIG=examples/factory.yaml DB=.state/factory.sqlite \
+  ROLE=coordinator SESSION=director
+```
+
+Each specialist needs a separately configured MCP process with its assigned role
+and session ID. For a client that accepts command/arguments, the equivalent is:
+
+```json
+{
+  "command": "node",
+  "args": [
+    "dist/main.js", "--config", "examples/factory.yaml",
+    "--db", ".state/factory.sqlite", "--role", "implementer",
+    "--session", "worker-session-id", "serve"
+  ]
+}
+```
+
+These relative paths assume the client starts in the repository root. Otherwise
+resolve the script, config and database paths in the client configuration. The
+operator binds role/session at startup; tool arguments cannot impersonate another
+identity. All connections for a factory must use the same config and database.
+See [tool contracts and T3 handoff](docs/interfaces.md) for the complete protocol.
 
 ## Scope
 
@@ -31,10 +86,26 @@ The first prototype provides durable workflow state, role-specific MCP stdio
 tools, project context pointers, revision-bound verification and a runnable CLI
 scenario. T3 session creation can use a durable launch intent followed by an
 explicit binding to the top-level thread created through T3's real tools.
+The coordinator requests a launch intent, creates the actual independent dialog
+with T3 tools, and records its returned thread ID and URI with `launch.bind`.
+The user may speak directly to that specialist; a subagent relay is not required.
 
 Task sources and quota providers remain replaceable ports. Manual task creation
 is sufficient for the prototype; choosing a task-management product is deferred.
 T3 already owns sessions, schedules and model execution. We do not replace them.
+
+## Current limitations
+
+- `check.record` stores an agent's declaration of a check result. It does not run
+  shell commands, retrieve CI evidence or authenticate that a command passed.
+- There is no automatic T3 runtime adapter, quota provider or external task-source
+  integration. Capacity reports quota as unknown. The coordinator performs the
+  documented launch/bind handoff using T3's genuine tools.
+- Identity and capability enforcement protect this local service. An agent with
+  unrestricted shell access can start another process or alter local files; this
+  is not an OS sandbox or a multi-tenant authentication boundary.
+- SQLite preserves production records across restart. It does not preserve
+  running external processes or guarantee exactly-once external side effects.
 
 ## Design and requirements
 
@@ -42,6 +113,7 @@ T3 already owns sessions, schedules and model execution. We do not replace them.
 - [Prototype change](openspec/changes/bootstrap-factory/proposal.md)
 - [Acceptance requirements](openspec/changes/bootstrap-factory/specs/factory/spec.md)
 - [Implementation checklist](openspec/changes/bootstrap-factory/tasks.md)
+- [Verification record](docs/acceptance.md)
 
 OpenSpec is used to develop this repository, not to feed factory work. Its
 repo-local structure was initialized with OpenSpec 1.17.0. The proposed design

@@ -1,0 +1,66 @@
+version: 1
+projects:
+  sample:
+    root: ..
+    context:
+      product: README.md
+      architecture: docs/architecture.md
+profiles:
+  default:
+    provider: codex
+    model: configured-in-t3
+roles:
+  coordinator:
+    profile: default
+    tools:
+      - production.overview
+      - task.create
+      - task.advance
+      - task.stop
+      - task.resume
+      - launch.request
+      - launch.bind
+      - capacity.snapshot
+  implementer:
+    profile: default
+    tools: [assignment.claim, work.submit, check.record, context.get, task.stop]
+  reviewer:
+    profile: default
+    tools: [assignment.claim, review.record, context.get, task.stop]
+  acceptor:
+    profile: default
+    tools: [assignment.claim, acceptance.record, context.get, task.stop]
+  observer:
+    profile: default
+    tools: [production.overview, capacity.snapshot]
+processes:
+  feature:
+    initial: implementation
+    stages:
+      implementation:
+        role: implementer
+        transitions:
+          submit:
+            to: review
+            requires: [work, check]
+      review:
+        role: reviewer
+        transitions:
+          approve:
+            to: acceptance
+            requires: [review]
+          rework:
+            to: implementation
+            requires: []
+      acceptance:
+        role: acceptor
+        transitions:
+          finish:
+            to: done
+            requires: [work, check, review, acceptance]
+      done:
+        role: null
+        transitions: {}
+topology:
+  coordinator: coordinator
+  observers: [observer]
