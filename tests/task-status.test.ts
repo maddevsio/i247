@@ -154,6 +154,10 @@ describe('bounded actionable GitHub task status', () => {
     expect(issueRequirements(commented)).toBe(commented);
     expect(issueRequirements('<!--\n## Outcome\n-->\n' + body)).toBe(body);
     expect(issueRequirements('```md\n<!--\n```\n' + body)).toBe(body);
+    for (const prefix of ['Literal `<!--` marker.\n\n', 'Escaped \\<!-- marker.\n\n', 'Literal ``<!-- ` marker``.\n\n']) {
+      expect(issueRequirements(prefix + body)).toBe(body);
+    }
+    expect(() => issueRequirements('Escaped backslash \\\\<!--\n## Outcome\n-->\n')).toThrow('unknown');
   });
 
   it('accepts the concise outcome heading without changing its bytes or guessing missing content', () => {
@@ -167,6 +171,8 @@ describe('bounded actionable GitHub task status', () => {
     const withComment = '## Outcome\n<!-- context -->\nReal outcome.\n\n##\tAcceptance\nCriteria';
     expect(issueRequirements(withComment)).toBe(withComment);
     expect(digest(issueRequirements(withComment))).toBe(digest(withComment));
+    const literal = '## Outcome\nDocument `<!--` and \\<!-- markers.\n';
+    expect(issueRequirements(literal)).toBe(literal);
     expect(() => issueRequirements('## Outcome\nText\n\n' + body)).toThrow('Ambiguous');
     expect(() => issueRequirements('```\n## Outcome\nText\n```')).toThrow('unknown');
   });
