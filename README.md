@@ -1,75 +1,50 @@
 # project-24-7
 
-A small CLI harness for GitHub task coordination around T3 Code. GitHub issue
-bodies hold canonical assignments, requirements snapshots, progress and independent
-decisions. Native GitHub observations supply PR/CI facts. T3 owns conversations,
-execution, models and schedules.
+A CLI for coordinating GitHub work around T3 Code. Issues hold assignments,
+requirements, progress and decisions. T3 runs conversations and schedules.
 
-Node.js 22.13 or newer and authenticated `gh` are required. Install pinned
-dependencies with `make setup`; run `make help` for the supported command catalog.
-Make executes authored TypeScript directly through the pinned tsx runtime.
-
-Start with the configured role and project:
+Use Node.js 22.13 or newer and authenticated `gh`. Start here:
 
 ```sh
-make context-get ROLE=coordinator PROJECT=sample
-make task-status PROJECT=sample ISSUE=26 FORMAT=brief
-make task-status PROJECT=sample ISSUE=26 FORMAT=json
-make command-help COMMAND=task-update ROLE=coordinator PROJECT=sample
+make setup
+make context-get ROLE=implementer PROJECT=sample
+make help
 ```
 
-Bootstrap lists executable role-appropriate Make commands, required inputs,
-context pointers and authority. It reads configuration only; it claims no work.
-`command-help` returns the same JSON input schema used by execution. The brief is UTF-8 JSON bounded to 6 KiB; full JSON contains history and evidence.
-Its advisory observations retain yes/no/unknown, reasons, references and next actions; admission yes is advice, not runtime permission. If essential facts cannot fit, brief fails with the full JSON command instead of hiding them.
-Get current
-version, assignment/cycle and permitted next action from `task-status`; use the
-actual assigned T3 thread ID as `SESSION`. Configuration `roles.<id>.permissions` holds internal authorization policy,
-not advertised endpoints. Selecting a role is a trusted local operator boundary,
-not OS authentication against unrestricted shell users.
+The default config is [examples/factory.yaml](examples/factory.yaml). For another
+repository, copy it and set the project root, repository, body writer, CI workflow,
+roles and profiles. Roots are relative to the config file. Pass `CONFIG=path`
+and the same `PROJECT` to each project command. The
+[two-target example](examples/two-target.yaml) shows separate projects.
+Bootstrap lists the role's commands and context; it does not claim an assignment.
 
-Publish an authorized operation from a JSON file:
+Main commands (replace example IDs with your assigned issue, PR and full SHA):
 
-```sh
-make task-update PROJECT=sample ROLE=implementer SESSION=actual-thread-id INPUT=operation.json
-make task-decision PROJECT=sample ROLE=reviewer SESSION=actual-review-thread-id INPUT=decision.json
-```
+| Command | Purpose |
+| --- | --- |
+| `make context-get ROLE=implementer PROJECT=sample` | Read role and project context |
+| `make task-status PROJECT=sample ISSUE=65 FORMAT=brief` | Read owner, blockers and next action |
+| `make task-update PROJECT=sample ROLE=implementer SESSION=actual-thread-id INPUT=result.json` | Publish your assigned progress or result |
+| `make task-decision PROJECT=sample ROLE=reviewer SESSION=actual-thread-id INPUT=decision.json` | Record your independent decision |
+| `make pr-status PROJECT=sample PR=123 ISSUE=65` | Read PR readiness |
+| `make ci-status PROJECT=sample SHA=full-sha PR=123 REF=feature-branch` | Observe candidate CI and suggested action |
+| `make pr-check PROJECT=sample PR=123 ISSUE=65 SHA=full-sha` | Check delivery prerequisites |
+| `make task-deliver PROJECT=sample PR=123 ISSUE=65 SHA=full-sha` | Evaluate the delivery gate |
+| `make check` | Run all quality gates |
 
-Commands enforce role, current ownership, version, requirements hash, revision,
-cycle, independent decisions and explicit retry identity. Keep the same request ID
-when retrying a pending operation. Publication failures remain visible; inspect
-current canonical state before retrying. GitHub writes are not transactional.
-One writer acts on each conflicting body at a time. The configured account must
-match the body writer. No manual body editing is needed for normal operation.
+For example, after bootstrap, read issue 65 and its assignment with
+`make task-status PROJECT=sample ISSUE=65 FORMAT=json`. Create a feature branch,
+make the change, run `make check`, push and open a PR to main with `Closes #65`.
+Publish your result under the current assignment, then observe CI for the full
+pushed SHA. Run the suggested CI command once if no run exists; reuse green CI
+or wait for an existing run. Request independent review of that SHA. The reviewer
+starts the PR comment with `Review: APPROVE|CHANGES @ <sha>` and records their own
+assigned decision. Follow [worker protocol](docs/worker-protocol.md) through
+acceptance, guarded merge and issue closure; a green check alone is not acceptance.
 
-```sh
-make pr-status PROJECT=sample PR=30 ISSUE=26 FORMAT=markdown
-make pr-check PROJECT=sample PR=30 ISSUE=26 SHA=full-candidate-sha
-make ci-status PROJECT=sample SHA=full-candidate-sha
-make capacity
-```
-
-Every project-scoped command requires an explicit configured `PROJECT`; use the
-same `CONFIG` and project in subsequent commands, and match `projectId` in task
-operation JSON. `capacity` and `ci-check` are factory-wide. Project roots are
-relative to the configuration file, and project readiness selects the repository
-and CI workflow. Missing project CI is reported as unavailable. For a two-target
-configuration, adapt [examples/two-target.yaml](examples/two-target.yaml), then run:
-
-```sh
-make context-get ROLE=implementer PROJECT=alpha CONFIG=examples/two-target.yaml
-make ci-status PROJECT=alpha CONFIG=examples/two-target.yaml SHA=full-candidate-sha
-make context-get ROLE=implementer PROJECT=beta CONFIG=examples/two-target.yaml
-```
-
-The example repositories and checkouts are placeholders and must be configured
-for the actual targets before use.
-
-CI adds a generated `brief` with exact SHA/run/attempt, failed stage, available
-bounded diagnostic, observed gate metrics and next action. The same structured
-result produces one Actions summary. See the [check-result contract](docs/ci-brief.md).
-The workflow retains mandatory locked installation, marker/lock verification and
-conditional cloud caching; see [cache behavior](docs/npm-cache.md).
+Keep one writer per conflicting checkout, file set and PR body. Do not restart
+stopped workers. Use the actual assigned T3 thread ID as `SESSION`; role selection
+is a trusted local operator boundary, not authentication against shell users.
 
 Roles may optionally declare an ordered `candidates` list. Each entry specifies
 `profile`, `provider` and `model`; provider and model must exactly match that
@@ -91,20 +66,12 @@ and required checks govern readiness. Root handles current user-approved GitHub
 tasks and explicit manual reconciliation within the delegated product scope.
 See [coordinator entry](docs/coordinator-entry.md) for routing policy.
 
-`make verify ROLE=implementer SESSION=actual-thread-id PROJECT=sample
-REVISION=full-sha CHECK=quality CHECKOUT=/expected/checkout` runs only the named
-configured Make target on a clean exact revision, checking identity before and
-after execution. It returns bounded JSON command/result evidence; publish relevant
-evidence through the owned GitHub operation. It does not manufacture assignment
-ownership, acceptance or a durable verification record. See
-[verification](docs/verification.md).
+Every finished change must pass `make check`: typecheck, lint, tests with
+100% statements, branches, functions and lines coverage, zero JSCPD duplicates,
+zero dead-code findings, and build. Do not weaken thresholds or add suppressions.
+GitHub Actions must pass `check` for the exact candidate SHA.
 
-Every finished implementation must pass `make check`: typecheck, lint, tests with
-100% statements/branches/functions/lines, zero JSCPD clones, zero dead-code findings,
-and build. No threshold weakening or suppressions.
-GitHub Actions runs the same gate on the configured Fleet runner; verify exact SHA,
-runner and terminal job results. `NAPI_RS_FORCE_WASI=error make check` reproduces
-the supported WASI binding path. Build artifacts are optional outputs, not CLI
-inputs. GitHub issues are the sole task and requirements source; no parallel specification workflow is required.
-
-Follow [worker completion protocol](docs/worker-protocol.md) for assignment, publication, explicit retries, manual candidate CI and independent decisions.
+See [architecture](docs/architecture.md), [CLI details](docs/interfaces.md),
+[coordinator entry](docs/coordinator-entry.md), [verification](docs/verification.md),
+[manual CI](docs/manual-ci.md), [CI results](docs/ci-brief.md) and
+[npm cache](docs/npm-cache.md).
