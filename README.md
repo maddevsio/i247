@@ -34,6 +34,7 @@ Main commands (replace example IDs with your assigned issue, PR and full SHA):
 | `make task-new PROJECT=sample ROLE=coordinator SESSION=actual-thread-id TITLE="Bounded task" INPUT=task.md` | Create a task through the validated template |
 | `make task-status PROJECT=sample ISSUE=65` | Read owner, blockers and next action |
 | [Meaning-only write commands](docs/task-verbs.md) | Assign, start, report, review, release and deliver |
+| `make decide PROJECT=sample ROLE=acceptor SESSION=thread ISSUE=65 PR=123 VERDICT=accept NOTES=notes.md` | Publish the role’s configured independent decision |
 | `make pr-status PROJECT=sample PR=123 ISSUE=65` | Read PR readiness |
 | `make ci-status PROJECT=sample SHA=full-sha PR=123 REF=feature-branch` | Observe candidate CI and suggested action |
 | `make pr-check PROJECT=sample PR=123 ISSUE=65 SHA=full-sha` | Check delivery prerequisites |

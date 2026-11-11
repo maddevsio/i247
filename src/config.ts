@@ -38,6 +38,14 @@ const configSchema = z.strictObject({
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique'),
       ciSource: ciSource.optional(),
       decisionRoles: z.strictObject({ review: z.array(identifier).min(1), acceptance: z.array(identifier).min(1) }).optional(),
+      decisions: dictionary(z.strictObject({
+        roles: z.array(identifier).min(1).refine(unique, 'Decision roles must be unique'),
+        criterion: z.string().regex(/^[A-Z][A-Z0-9-]+$/),
+        marker: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/).default('Review'),
+        verdicts: z.strictObject({ positive: identifier, negative: identifier }).refine(v => v.positive !== v.negative, 'Decision verdicts must differ').default({ positive: 'approve', negative: 'changes' }),
+        required: z.enum(['all', 'any']).default('any'), kind: z.enum(['agent', 'human']).default('agent'),
+        guidance: z.enum(['code-review', 'product']).default('code-review'), humanHandoff: z.boolean().default(false),
+      })).refine(values => unique(Object.values(values).flatMap(v => v.roles)), 'Each decision role must select one purpose').optional(),
       taskDefaults: z.strictObject({ scopeLabel: text, outcomes: outcomeRows }).optional(),
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional(),
     deliveryAuthority: z.strictObject({
@@ -75,7 +83,14 @@ function reference<T>(items: Record<string, T>, key: string, label: string): T {
 /** Parse trusted factory configuration and reject invalid topology before command execution. */
 export function parseConfig(input: unknown, baseDirectory = process.cwd()): FactoryConfig {
   const config = configSchema.parse(input);
-  for (const project of Object.values(config.projects)) project.root = resolve(baseDirectory, project.root);
+  for (const project of Object.values(config.projects)) {
+    project.root = resolve(baseDirectory, project.root);
+    const criteria = Object.values(project.githubReadiness?.decisions ?? {}).map(policy => policy.criterion);
+    if (!unique(criteria)) throw new Error('Decision criteria must be unique');
+    for (const criterion of criteria) {
+      if (!project.githubReadiness!.taskDefaults?.outcomes.some(row => row.id === criterion && ['review', 'decision'].includes(row.source))) throw new Error('Decision criterion must name a configured review or decision outcome');
+    }
+  }
   if (config.capacitySource) {
     config.capacitySource.cwd = resolve(baseDirectory, config.capacitySource.cwd);
     config.capacitySource.cacheFile = resolve(baseDirectory, config.capacitySource.cacheFile);

@@ -1,3 +1,5 @@
+import { validateNotesLength } from './decision-notes.js';
+import { decisionsFor, validateDecisionNotes } from './decisions.js';
 import { readyTask } from './task-dependencies.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { agentAlias } from './agent-alias.js';
@@ -20,7 +22,8 @@ const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('task-start') }),
   z.strictObject({ ...base, command: z.literal('task-ready') }),
   z.strictObject({ ...base, command: z.literal('task-result'), pr: positive, summary: text }),
-  z.strictObject({ ...base, command: z.literal('review'), pr: positive, verdict: z.enum(['approve', 'changes']), notes: text }),
+  z.strictObject({ ...base, command: z.literal('review'), pr: positive, verdict: text, notes: z.string() }),
+  z.strictObject({ ...base, command: z.literal('decide'), pr: positive, verdict: text, notes: z.string() }),
   z.strictObject({ ...base, command: z.literal('deliver'), pr: positive }),
 ]);
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -28,7 +31,8 @@ const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(valu
 /** Meaning-only operations reuse the canonical publishers and their durable retry receipts. */
 export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   const input = verbInput.parse(raw);
-  const decision = input.command === 'review';
+  if ('notes' in input) validateNotesLength(input.notes);
+  const decision = (input.command === 'review' || input.command === 'decide');
   authorize(config, actor, decision ? 'github.decision' : 'github.update');
   const coordinator = ['task-assign', 'task-release', 'deliver', 'task-ready'].includes(input.command);
   if (coordinator && actor.role !== config.topology.coordinator) throw new VerbRefusal('Only coordinator may assign, release, deliver or mark ready');
@@ -36,6 +40,9 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   const contract = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId].githubReadiness : undefined;
   if (!contract) throw new Error('Project has no GitHub BODY contract');
   const settings = readinessForIssue(contract, input.issue);
+  const policies = decisionsFor(settings);
+  const purpose = Object.keys(policies).find(p => policies[p].roles.includes(actor.role));
+  const policy = purpose ? policies[purpose] : undefined;
   if (input.command === 'task-ready') {
     const result = readyTask(settings, input.issue);
     return { command: input.command, alias: `Issue #${input.issue}`, result, next: `Ready: #${input.issue}` };
@@ -50,10 +57,14 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   }
   const assignment = decision ? state?.decisionAssignments.find(a => a.active && a.role === actor.role && a.sessionId === actor.sessionId) : state?.assignment;
   if (!coordinator && (!assignment?.active || assignment.role !== actor.role || assignment.sessionId !== actor.sessionId)) throw new VerbRefusal('Current owned assignment required');
+  if (input.command === 'review' || input.command === 'decide') {
+    if (!policy || (input.command === 'review' && purpose !== 'review')) throw new VerbRefusal('Decision recorded no current-cycle review criterion or configured purpose for this role');
+    validateDecisionNotes(policy, input.verdict, input.notes);
+  }
   const pull = 'pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null;
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
   // Assignment receipts keep their derived target ID; find retries by the semantic fingerprint.
-  const semantic = hash({ actor, input, head: pull?.head.sha, generation: coordinator ? null : assignment!.id });
+  const semantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: pull?.head.sha, generation: coordinator ? null : assignment!.id });
   const prefix = `verb-${semantic}-`;
   const candidate = state?.requests.findLast(r => r.id.startsWith(prefix));
   const target = 'targetRole' in input ? [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.active && a.role === input.targetRole) : null;
@@ -65,11 +76,11 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   if (retained) {
     operation = { projectId: input.projectId, issue: input.issue, requestId, action: 'retry' };
   } else if (input.command === 'task-assign') {
-    const purpose = settings.decisionRoles?.review.includes(input.targetRole) ? 'review' : settings.decisionRoles?.acceptance.includes(input.targetRole) ? 'acceptance' : null;
+    const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
     if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
     operation = { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,
       targetOwner: agentAlias(input.targetRole, input.issue, purpose ? state!.assignment!.workCycle : (state?.assignment?.workCycle ?? 0) + 1), targetRole: input.targetRole, targetSession: input.targetSession, targetReference: `t3-thread://${config.t3?.environmentId ? `v2/${encodeURIComponent(config.t3.environmentId)}/` : 'thread/'}${encodeURIComponent(input.targetSession)}`,
-      scope: settings.outcomes.filter(row => !purpose || row.source === (purpose === 'review' ? 'review' : 'decision')).map(row => row.id) };
+      scope: settings.outcomes.filter(row => !purpose || (policies[purpose].criterion ? row.id === policies[purpose].criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))).map(row => row.id) };
   } else if (input.command === 'task-release') {
     const matches = [state?.assignment, ...state?.decisionAssignments ?? []].filter(a => a?.active && a.role === input.targetRole);
     if (matches.length !== 1) throw new VerbRefusal('Exactly one active assignment of the requested role required');
@@ -85,18 +96,23 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
         next: 'Independent review and acceptance of this candidate', trigger: 'Current candidate decision', evidence, slices: [],
         outcomes: settings.outcomes.filter(row => row.source === 'result' && assignment!.scope.includes(row.id)).map(row => ({ id: row.id, verdict: 'passed', summary: input.summary, evidence })) } };
     } else {
-      operation = { ...common, action: 'record', assignmentId: assignment!.id, purpose: 'review', pr: input.pr, sha: pull!.head.sha,
-        workCycle: assignment!.workCycle, scope: assignment!.scope, verdict: input.verdict === 'approve' ? 'passed' : 'failed', evidence: [pull!.html_url], reason: input.notes };
+      operation = { ...common, action: 'record', assignmentId: assignment!.id, purpose: purpose!, pr: input.pr, sha: pull!.head.sha,
+        workCycle: assignment!.workCycle, scope: assignment!.scope, verdict: input.verdict === policy!.verdicts.positive ? 'passed' : 'failed', evidence: [pull!.html_url], reason: input.notes.trim().slice(0, 500) };
     }
   }
-  const result = publish(operation);
-  if (input.command === 'review') {
+  let result = publish(operation);
+  if (input.command === 'review' || input.command === 'decide') {
     const recorded = readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url);
-    const coversReview = settings.outcomes.some(row => row.source === 'review'
-      && currentDecision(recorded, 'review', row.id, pull!.head.sha, settings.decisionRoles?.review)?.id === requestId);
-    if (!coversReview) throw new Error('Review recorded no current-cycle review criterion; release and reassign the reviewer scope');
-    publishReviewComment(settings, input.pr, pull!.head.sha, input.verdict, input.notes, requestId);
+    const coversPurpose = settings.outcomes.some(row => (policy!.criterion ? row.id === policy!.criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))
+      && currentDecision(recorded, purpose!, row.id, pull!.head.sha, policy!.roles)?.id === requestId);
+    if (!coversPurpose) throw new VerbRefusal(`Decision recorded no current-cycle ${purpose} criterion; release and reassign the decision scope`);
+    const reference = publishReviewComment(settings, input.pr, pull!.head.sha, input.verdict, input.notes, requestId, policy!.marker);
+    const latest = readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)!;
+    const linkId = `comment-${requestId}`;
+    result = recordGithubDecision(config, actor, latest.requests.some(r => r.id === linkId)
+      ? { projectId: input.projectId, issue: input.issue, requestId: linkId, action: 'retry' }
+      : { ...common, expectedVersion: latest.version, requestId: linkId, action: 'link-comment', decisionId: requestId, reference });
   }
   const alias = input.command === 'task-assign' ? agentAlias(input.targetRole, input.issue, readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)!.assignment!.workCycle) : agentAlias(actor.role, input.issue, state!.assignment!.workCycle);
-  return { command: input.command, requestId, alias, result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : input.command === 'review' ? 'Observe candidate readiness and independent acceptance' : 'Read task-status for the current owner and next action' };
+  return { command: input.command, requestId, alias, result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : (input.command === 'review' || input.command === 'decide') ? 'Observe candidate readiness and independent acceptance' : 'Read task-status for the current owner and next action' };
 }
