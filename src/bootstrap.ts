@@ -31,7 +31,6 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     taskTemplate: roleId === config.topology.coordinator ? '.github/ISSUE_TEMPLATE/task.md' : null,
     taskCreation: roleId === config.topology.coordinator && role.permissions.includes('github.update')
       ? `Create tasks only with make task-new ROLE=${roleId} SESSION=<actual-T3-thread-id> TITLE=<title> INPUT=<sections.md>. Do not create issues manually.` : null,
-    profile: { id: role.profile, ...config.profiles[role.profile] },
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
     deliveryAuthority: project.deliveryAuthority ?? { kind: 'user' },
     policies: [
@@ -65,5 +64,10 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     coordinationPolicy: roleId === config.topology.coordinator ? coordinatorPolicy : null,
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows current advisory provider observations'  },
   }, (key, value: unknown) => typeof value === 'string' && key !== 'command' ? selected(value) : value, 2) + '\n';
-  return output;
+  // Apply command selectors only to harness guidance, never configured launch payloads.
+  return JSON.stringify({
+    ...JSON.parse(output),
+    profile: { id: role.profile, ...config.profiles[role.profile] },
+    launch: roleId === config.topology.coordinator ? Object.entries(config.roles).map(([id, settings]) => ({ role: id, profile: settings.profile, ...config.profiles[settings.profile] })) : null,
+  }, null, 2) + '\n';
 }
