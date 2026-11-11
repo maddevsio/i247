@@ -222,7 +222,7 @@ it('keeps verdict distinctions and configured criterion labels without claiming 
   expect(known).toContain('advisory: wait: no (no_explicit_wait)');
   status.progress = { revision: 'a'.repeat(40), timestamp: '2026-11-11T00:00:00Z', refs: [] };
   status.decisions = [{ scope: 'CUSTOM', purpose: 'review', decision: { reason: 'Needs changes', verdict: 'failed' } as NonNullable<typeof status.decisions[number]['decision']> }];
-  expect(renderTask(status, { project: 'sample', config: 'config' })).toContain('summary: result ❔ reported aaaaaaa · CI ❔ unobserved · review ❌');
+  expect(renderTask(status, { project: 'sample', config: 'config' })).toContain('summary: result ❔ reported aaaaaaa (exact-head CI required) · CI ❔ unobserved · review ❌');
   expect(renderTask(status, { project: 'sample', config: 'config' })).toContain('decisions: CUSTOM Needs changes');
   const pr = prStatus(config, observer.observePr(config, 17));
   const row = pr.rows[0];
