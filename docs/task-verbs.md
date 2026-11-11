@@ -147,3 +147,24 @@ command. Process exit releases the kernel lock; no timeout or stale lock removal
 is used. This serializes cooperating writers on one host. Writers on different
 hosts or external GitHub clients still require operational single-writer routing;
 GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
+
+`make deliver-queue PROJECT=id ROLE=coordinator SESSION=actual-thread-id [MAX=n]`
+processes published approved candidates in `projects.<id>.deliveryQueue.priorityLabels`
+order (default: `priority:urgent`, `priority:high`, `priority:medium`, `priority:low`).
+Unlabelled tasks follow labelled tasks; ties use oldest completed approval and then
+issue number. `MAX` limits candidate attempts, including skipped candidates; pending
+publications are always reported separately with their owner and exact retry input.
+The command prints one line per item and a summary; `FORMAT=json` exposes the same facts.
+
+This first delivery-queue slice executes the existing guarded delivery command for
+heads that already contain the current default branch and have exact-head green CI.
+Missing evidence, drafts, unavailable observations and incomplete publications are
+reported while later candidates continue. After an interrupted merge, rerun explicitly:
+the existing publisher observes merge and issue closure before repeating side effects.
+It does not guarantee exactly-once external execution. Worker declarations and
+independent decisions remain owned by their original specialists; proven carry-over
+uses existing readiness rules and publishes their original SHA references.
+
+Factory-owned clean base merges and CI dispatch/wait recovery are a separate follow-up.
+Until that integration lands, behind-base candidates report the owner action and CI
+candidates report the exact dispatch or wait guidance; the queue does not perform them.
