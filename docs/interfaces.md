@@ -102,7 +102,9 @@ The command preserves existing receipt values, assignments, cycle, results and
 decisions, and retains the execution section bytes. It adds a command receipt
 before editing requirements and records its end and exit 0 after edit readback.
 An uncertain write leaves the saved receipt available for explicit retry with
-the original input; retries retain its start time. The receipt includes the
+the original input; retries retain its start time. New transitions use the
+source metadata version, so restoring earlier requirements starts a fresh
+receipt instead of reusing an earlier completed edit. The receipt includes the
 original shell-quoted recovery command. The requirements snapshot stays unchanged,
 so `task-status` reports previous-requirements evidence until supported reconciliation.
 

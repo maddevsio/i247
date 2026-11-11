@@ -181,8 +181,8 @@ it.each([2, 3])('keeps uncertain edit/completion readback recoverable at write %
   expect(writes).toBe(failAt);
   s.f.afterWrite();
   s.run();
-  expect(s.f.state().requests).toHaveLength(1);
-  expect(s.f.state().requests[0].command!.exit).toBe(0);
+  expect(s.f.state().requests).toHaveLength(failAt === 2 ? 1 : 2);
+  expect(s.f.state().requests.at(-1)!.command!.exit).toBe(0);
 });
 
 it('refuses a concurrent metadata change after persisting command start', () => {
@@ -196,4 +196,54 @@ it('refuses a concurrent metadata change after persisting command start', () => 
     }
   });
   expect(() => s.run()).toThrow('changed before edit completion');
+});
+
+it('starts a new A to B to A transition and resumes an interrupted restoring PATCH', () => {
+  const s = editing();
+  vi.useFakeTimers();
+  cleanups.push(() => vi.useRealTimers());
+  vi.setSystemTime('2026-11-11T14:01:00Z');
+  s.run();
+  const first = s.f.state().requests.at(-1)!;
+  writeFileSync(s.input, template.replace('New requirements.', 'Requirements B.'));
+  vi.setSystemTime('2026-11-11T14:02:00Z');
+  s.run();
+  const earlier = s.f.state().requests;
+  writeFileSync(s.input, template);
+  vi.setSystemTime('2026-11-11T14:03:00Z');
+  let writes = 0;
+  s.f.hook((endpoint, patch) => {
+    if (!patch || !endpoint.endsWith('/issues/8')) return;
+    if (++writes === 2) {
+      const status = projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8);
+      expect(status.commands.at(-1)).toMatchObject({ summary: 'in flight: coordinator task-edit since 14:03', finishedAt: null, exit: null });
+      expect(s.f.issues.get(8)!.body).toContain('Requirements B.');
+      throw new Error('Restoring PATCH interrupted');
+    }
+  });
+  expect(() => s.run()).toThrow('Restoring PATCH interrupted');
+  const restoring = s.f.state().requests.at(-1)!;
+  expect(restoring.id).not.toBe(first.id);
+  expect(s.f.state().requests.slice(0, 2)).toEqual(earlier);
+  s.f.hook();
+  vi.setSystemTime('2026-11-11T14:04:00Z');
+  s.run(['--format', 'json']);
+  const completed = s.f.state().requests.at(-1)!;
+  expect(completed.id).toBe(restoring.id);
+  expect(completed.command).toMatchObject({ startedAt: '2026-11-11T14:03:00.000Z', finishedAt: '2026-11-11T14:04:00.000Z', exit: 0 });
+  expect(s.f.state().requests).toHaveLength(3);
+  expect(JSON.parse(s.output.at(-1)!).body).toContain('New requirements.');
+});
+
+it('resumes an unfinished task-edit receipt saved before transition identities were introduced', () => {
+  const s = editing();
+  const state = s.f.state();
+  const legacy = commandReceipt({ role: 'coordinator', sessionId: 'root' },
+    { verb: 'task-edit', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Repeat original edit' },
+    { requirements: template }, '2026-11-11T14:00:00.000Z');
+  state.requests.push(legacy);
+  s.f.setState(state);
+  s.run();
+  expect(s.f.state().requests).toHaveLength(1);
+  expect(s.f.state().requests[0]).toMatchObject({ id: legacy.id, command: { startedAt: '2026-11-11T14:00:00.000Z', finishedAt: expect.any(String), exit: 0 } });
 });

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
 import { english, translations, taskText, references, renderTaskTemplate } from './task-template.js';
-import { managedSection } from './markdown-source.js';
+import { managedSection, requirementsText } from './markdown-source.js';
 import { commandReceipt, finishCommand } from './command-receipt.js';
 import { metadataStart, metadataEnd, readBodyState, refusePendingPublication, replaceBodyState } from './github-body.js';
 import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js';
@@ -57,8 +57,14 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
       if (schema.parse(github(endpoint)).body !== original.body) throw new Error('Issue changed before edit; read again before retry');
       const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
       const recovery = 'make -s task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file'].map(key => `${key === 'input-file' ? 'INPUT' : key.toUpperCase()}=${quote(values[key]!)}`).join(' ');
-      const proposed = commandReceipt(actor, { verb: 'task-edit', issue: number, pr: null, head: null, alias: actor.role, recovery }, { requirements }, new Date().toISOString());
-      const receipt = state.requests.find(entry => entry.id === proposed.id) ?? proposed;
+      const now = new Date().toISOString();
+      const details = { verb: 'task-edit', issue: number, pr: null, head: null, alias: actor.role, recovery };
+      const semantic = commandReceipt(actor, details, { requirements }, now);
+      const proposed = commandReceipt(actor, details, { requirements, version: state.version }, now);
+      proposed.operation = JSON.stringify({ edit: semantic.digest });
+      const unchanged = requirementsText(source) === requirements.trim();
+      const receipt = state.requests.findLast(entry => (entry.operation === proposed.operation || entry.id === semantic.id)
+        && (entry.command!.finishedAt === null || unchanged)) ?? proposed;
       if (receipt === proposed) {
         state.requests.push(receipt);
         state.version++;
