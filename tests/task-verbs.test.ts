@@ -1,3 +1,4 @@
+import * as githubProcess from '../src/github-process.js';
 import * as ciBrief from '../src/ci-brief.js';
 import { recordGithubDecision } from '../src/github-update.js';
 import { dependencyHeader as header } from './dependency-fixture.js';
@@ -33,6 +34,7 @@ function recoverDelivery(failure: string, reason: string) {
   return run('deliver', { pr: 17 }, actors.coordinator);
 }
 beforeEach(() => {
+  vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
   vi.mocked(execFileSync).mockReset();
   f = githubFixture();
   f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
@@ -730,4 +732,13 @@ it('reconciles changed requirements only for the owner and retains explicit retr
   expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).requirementsCurrent).toBe(true);
   f.issues.get(8)!.body += '\nAnother requirement.\n';
   expect(run('task-reconcile').requestId).not.toBe(result.requestId);
+});
+
+it('enforces only the assigning project reserve and permits equality and unknown', () => {
+  const core = { remaining: 1499, limit: 5000, resets_at: '2026-11-11T14:33:00Z' };
+  vi.mocked(githubProcess.githubCore).mockReturnValue(core);
+  expect(() => assign()).toThrow('GitHub reserve: 1499 left < 1500, resets 14:33');
+  expect(() => run('task-start')).not.toThrow();
+  f.config.projects.sample.capacity.github.reserve = 1499;
+  expect(() => assign()).not.toThrow();
 });

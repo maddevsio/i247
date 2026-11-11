@@ -48,7 +48,12 @@ describe('advisory command capacity port', () => {
 
   it('includes live GitHub core quota alongside external observations without caching it', async () => {
     vi.mocked(githubProcess.githubCore).mockReturnValue({ remaining: 123, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
-    expect((await capacitySnapshot(config)).github).toEqual({ remaining: 123, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
+    expect((await capacitySnapshot(config)).github).toEqual({ remaining: 123, limit: 5000, resets_at: '2026-11-10T14:33:00Z', reserve: 1500, status: 'low' });
+    config.projects.other = { ...config.projects.sample, capacity: { github: { reserve: 2000 } } };
+    expect((await capacitySnapshot(config)).github).toMatchObject({ reserve: 2000, status: 'low' });
+    config.projects.other.capacity.github.reserve = 0;
+    config.projects.sample.capacity.github.reserve = 123;
+    expect((await capacitySnapshot(config)).github).toMatchObject({ reserve: 123, status: 'available' });
     vi.mocked(githubProcess.githubCore).mockReturnValue(null);
     expect(await capacitySnapshot(config)).toMatchObject({ cached: true, github: null });
     expect(JSON.parse(readFileSync(config.capacitySource!.cacheFile, 'utf8')).snapshot).not.toHaveProperty('github');
