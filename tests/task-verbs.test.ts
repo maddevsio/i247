@@ -185,6 +185,22 @@ it('dispatches meaning-only CLI verbs with one next line and machine JSON', () =
   expect(JSON.parse(output[1])).toMatchObject({ command: 'task-start', requestId: expect.stringContaining('verb-') });
 });
 
+it('prints the derived assignment title through the trusted coordinator CLI and reuses it on retry', () => {
+  const coordinator = [...args]; coordinator[5] = actors.coordinator.role; coordinator[7] = actors.coordinator.sessionId;
+  const command = [...coordinator, '--target-role', 'reviewer', '--target-session', 'independent-cli-thread', 'task-assign'];
+  const output: string[] = [];
+  const write = (value: string) => output.push(value);
+  runCli(command, write);
+  runCli(command, write);
+  runCli([...command, '--format', 'json'], write);
+  expect(output.slice(0, 2)).toEqual(['next: Title the assigned thread: reviewer-8\n', 'next: Title the assigned thread: reviewer-8\n']);
+  const recorded = f.state().decisionAssignments;
+  expect(recorded).toHaveLength(1);
+  expect(recorded[0]).toMatchObject({ owner: 'reviewer-8', role: 'reviewer', sessionId: 'independent-cli-thread', workCycle: 1 });
+  expect(JSON.parse(output[2])).toMatchObject({ command: 'task-assign', alias: 'reviewer-8', requestId: recorded[0].id });
+  expect(output[0]).not.toContain('independent-cli-thread');
+});
+
 it('reads notes and maps meaning arguments, rejecting malformed selectors and extra identity fields', () => {
   const directory = temporaryDirectory('verb-notes-');
   const notes = path.join(directory.path, 'notes.txt'); fs.writeFileSync(notes, 'Independent findings');
