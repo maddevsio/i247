@@ -47,6 +47,7 @@ const configSchema = z.strictObject({
       decisionRoles: z.strictObject({ review: z.array(identifier).min(1), acceptance: z.array(identifier).min(1) }).optional(),
       decisions: dictionary(z.strictObject({
         roles: z.array(identifier).min(1).refine(unique, 'Decision roles must be unique'),
+        carryOverOnBaseMerge: z.boolean().default(true).optional(),
         criterion: z.string().regex(/^[A-Z][A-Z0-9-]+$/),
         marker: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/).default('Review'),
         verdicts: z.strictObject({ positive: identifier, negative: identifier }).refine(v => v.positive !== v.negative, 'Decision verdicts must differ').default({ positive: 'approve', negative: 'changes' }),
