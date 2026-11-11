@@ -89,8 +89,8 @@ TARGET_SESSION ?=
 SUMMARY ?=
 VERDICT ?=
 NOTES ?=
-.PHONY: task-assign task-start task-result review task-release deliver
-task-assign task-start task-result review task-release deliver:
+.PHONY: task-assign task-start task-result review task-release task-ready deliver
+task-assign task-start task-result review task-release task-ready deliver:
 	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n "$(ROLE)" && test -n "$(SESSION)" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
 	@node --import tsx src/main.ts --config "$(CONFIG)" --role "$(ROLE)" --session "$(SESSION)" --project "$(PROJECT)" --issue "$(ISSUE)" --format "$(FORMAT)" $(if $(filter task-assign task-release,$@),--target-role "$(TARGET_ROLE)") $(if $(filter task-assign,$@),--target-session "$(TARGET_SESSION)") $(if $(filter task-result review deliver,$@),--pr "$(PR)") $(if $(filter task-result,$@),--summary "$(SUMMARY)") $(if $(filter review,$@),--verdict "$(VERDICT)" --notes "$(NOTES)") $@
 

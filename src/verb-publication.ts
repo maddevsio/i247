@@ -1,3 +1,4 @@
+import { readyDependents } from './task-dependencies.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import { github, githubPages, type ReadinessConfig } from './pr-observation.js';
@@ -36,5 +37,6 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number) {
   const issue = () => z.object({ state: z.string() }).parse(github(`${root}/issues/${settings.issue}`));
   if (issue().state !== 'closed') execFileSync('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   if (issue().state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
-  return { command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: 'Report verified merge and issue closure to the coordinator' };
+  const promoted = readyDependents(settings);
+  return { promoted, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `Report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }

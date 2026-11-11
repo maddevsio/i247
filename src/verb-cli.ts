@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { runTaskVerb } from './task-verbs.js';
 
-export const verbCommands = ['task-assign', 'task-start', 'task-result', 'review', 'task-release', 'deliver'];
+export const verbCommands = ['task-assign', 'task-start', 'task-result', 'review', 'task-release', 'task-ready', 'deliver'];
 
 export function runVerbCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void) {
   const fields = command === 'task-assign' ? ['target-role', 'target-session'] : command === 'task-release' ? ['target-role'] : command === 'task-result' ? ['pr', 'summary'] : command === 'review' ? ['pr', 'verdict', 'notes'] : command === 'deliver' ? ['pr'] : [];
