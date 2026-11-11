@@ -34,6 +34,16 @@ PR bodies or changes assignments. No real runtime installation is needed for
 development tests: filesystem tests use temporary directories and mock only the
 process boundary.
 
+Updates run the same JSON smoke commands in current and candidate releases, pairing
+reads by command and selector to minimize changes in live GitHub facts between reads.
+Before activation, task decisions (scope and purpose), PR outcome verdicts (criterion
+ID, including result and CI), and task/PR owners are compared. A passed fact becoming
+non-passed or disappearing, or a known owner changing or disappearing, refuses the
+update with a single line naming the project, issue and field. Unknown-to-known facts
+and wording changes are allowed. Invalid comparison JSON fails closed. First install
+has no baseline and retains command-success smoke behavior. Both releases use the
+candidate's isolated smoke environment; the current release is never modified.
+
 A failed clone, dependency install or smoke removes the candidate and leaves
 current unchanged. `make -s harness-rollback HARNESS_RUNTIME=/path` restores the
 previous release without reinstalling or rerunning commands. Keep release
