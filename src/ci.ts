@@ -22,7 +22,7 @@ const requestSchema = z.object({
   mode: z.enum(['head', 'pr-merge']).default('head'),
   pr: z.string().regex(/^[1-9][0-9]*$/).or(z.literal('')).default(''),
 }).refine(input => input.mode === 'head' || input.pr !== '' && input.run !== '', 'pr-merge requires PR and run');
-type Status = 'no-run' | 'pending' | 'success' | 'failure' | 'cancelled' | 'timed_out' | 'stale' | 'unavailable';
+type Status = 'no-run' | 'pending' | 'success' | 'failure' | 'cancelled' | 'stale' | 'unavailable';
 
 function api(path: string): unknown {
   const result = spawnSync('gh', ['api', '--hostname', 'github.com', path], {
@@ -74,8 +74,8 @@ export function ciSnapshot(config: { ciSource?: NonNullable<FactoryConfig['proje
       if (collection.total_count !== collection.jobs.length) return finish('unavailable', 'incomplete_jobs');
       if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== testedSha)) return finish('stale', 'job_identity_mismatch');
       if (run.status === 'completed' && collection.jobs.every(job => job.status === 'completed')) completedJobs.set(key, evidence.jobs);
-      if (run.status !== 'completed' || collection.jobs.some(job => job.status !== 'completed')) return finish('pending', collection.jobs.some(job => job.status === 'in_progress' && job.started_at !== null && Date.now() - Date.parse(job.started_at) > (source.timeoutMinutes ?? 20) * 60000) ? 'timeout_budget_exceeded' : 'not_terminal');
-      if (run.conclusion === 'timed_out' || collection.jobs.some(job => job.conclusion === 'timed_out')) return finish('timed_out', 'timed_out');
+      if (run.status !== 'completed' || collection.jobs.some(job => job.status !== 'completed')) return finish('pending', 'not_terminal');
+      if (run.conclusion === 'timed_out' || collection.jobs.some(job => job.conclusion === 'timed_out')) return finish('failure', 'timed_out');
       if (run.conclusion === 'cancelled' || collection.jobs.some(job => job.conclusion === 'cancelled')) return finish('cancelled', 'cancelled');
       if (run.conclusion !== 'success' || collection.jobs.some(job => job.conclusion !== 'success' || job.completed_at === null)) return finish('failure', 'unsuccessful_conclusion');
       if (!source.requiredJobs.every(name => collection.jobs.some(job => job.name === name))) return finish('unavailable', 'missing_required_jobs');
@@ -105,22 +105,16 @@ export function ciSnapshot(config: { ciSource?: NonNullable<FactoryConfig['proje
 /** Guidance only: callers/operators explicitly execute a command after checking this observation. */
 export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr = '') {
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
-  const base = { cancel: null, sha: evidence.candidate_sha, ref, run: evidence.run?.html_url ?? null,
+  const base = { sha: evidence.candidate_sha, ref, run: evidence.run?.html_url ?? null,
     ref_url: ref ? `https://github.com/${evidence.repository}/tree/${encodeURIComponent(ref)}` : null };
   if (evidence.status === 'success') return { ...base, state: 'verified-green', command: null, inspect: null, next: 'Reuse existing current-SHA green; no CI request needed' };
-  const dispatch = () => ref ? `gh workflow run ${quote(evidence.workflow!)} --repo ${quote(evidence.repository!)} --ref ${quote(ref)} --field expected_sha=${quote(evidence.candidate_sha)} ${Object.entries(candidateTitle(evidence.candidate_sha, ref, pr)).map(([key, value]) => `--field ${key}=${quote(value)}`).join(' ')}` : null;
-  if (evidence.reason === 'timeout_budget_exceeded') return { ...base, state: 'stuck?',
-    cancel: `gh run cancel ${evidence.run!.id} --repo ${quote(evidence.repository!)}`, command: dispatch(), inspect: null,
-    next: 'Running job exceeds its timeout budget; inspect and explicitly cancel, confirm termination, then re-dispatch if authorized' };
-  if (evidence.status === 'timed_out') return { ...base, state: 'manual-retry', command: dispatch(), inspect: null,
-    next: 'Run timed_out; inspect the timeout before explicitly re-dispatching this exact candidate if authorized' };
   if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: 'Wait for this existing run; do not dispatch a duplicate' };
   if (evidence.status === 'failure' || evidence.status === 'cancelled') return { ...base, state: 'manual-retry',
     command: `gh run rerun ${evidence.run!.id} --repo ${quote(evidence.repository!)}`,
     inspect: `gh run view ${evidence.run!.id} --repo ${quote(evidence.repository!)} --log-failed`,
     next: 'Use the failure brief, fix the failed check and run make check locally, then explicitly retry this current-SHA attempt if authorized; cancellation is not source failure' };
   if ((evidence.status === 'no-run' || evidence.status === 'stale') && ref) return { ...base, state: 'needs-ci', inspect: null,
-    command: dispatch(),
+    command: `gh workflow run ${quote(evidence.workflow!)} --repo ${quote(evidence.repository!)} --ref ${quote(ref)} --field expected_sha=${quote(evidence.candidate_sha)} ${Object.entries(candidateTitle(evidence.candidate_sha, ref, pr)).map(([key, value]) => `--field ${key}=${quote(value)}`).join(' ')}`,
     next: 'After the final local gate, explicitly dispatch the current ref with this expected SHA; never rerun an old SHA as proof' };
   return { ...base, state: 'unavailable', command: null, inspect: null, next: 'Reconcile unavailable CI observation; do not infer missing CI or submit a duplicate' };
 }

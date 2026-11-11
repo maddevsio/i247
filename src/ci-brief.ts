@@ -22,7 +22,7 @@ export function readCheckArtifact(repository: string, identity: Pick<CheckResult
 
 export function ciActionableBrief(evidence: ReturnType<typeof ciSnapshot>, next: ReturnType<typeof ciNext>, read = readCheckArtifact): CheckBrief {
   const identity = { sha: evidence.tested_sha ?? evidence.candidate_sha, run: String(evidence.run?.id ?? 'unavailable'), attempt: String(evidence.run?.run_attempt ?? 'unavailable') };
-  const applicable = ['success', 'failure', 'cancelled', 'timed_out', 'pending'].includes(evidence.status);
+  const applicable = ['success', 'failure', 'cancelled', 'pending'].includes(evidence.status);
   // Old workflows/fixtures lacking native steps have no structured report contract.
   const report = applicable && evidence.status !== 'pending' && evidence.jobs.some(job => job.steps !== undefined) ? read(evidence.repository!, identity) : null;
   const fallback: CheckResult = { version: 1, expected_stages: [], ...identity, ref: evidence.run?.head_branch ?? next.ref, pr: evidence.pr,
@@ -35,7 +35,7 @@ export function ciActionableBrief(evidence: ReturnType<typeof ciSnapshot>, next:
     brief.diagnostic = 'Diagnostic unavailable';
   }
   brief.sha = evidence.candidate_sha;
-  brief.status = evidence.status === 'pending' ? 'pending' : evidence.status === 'failure' || evidence.status === 'cancelled' || evidence.status === 'timed_out' ? 'failure'
+  brief.status = evidence.status === 'pending' ? 'pending' : evidence.status === 'failure' || evidence.status === 'cancelled' ? 'failure'
     : evidence.status === 'success' ? report ? brief.status : 'success' : 'unknown';
   brief.next = evidence.status === 'failure' && report && brief.failed_stage ? `Address ${brief.failed_stage}. ${next.next}` : next.next;
   if (!report) brief.diagnostic = `Structured report unavailable; ${brief.diagnostic}. Observation: ${evidence.reason}`;

@@ -32,7 +32,7 @@ permissions:
 jobs:
   check:
     runs-on: [linux, fleet-ci]
-    # Bound shared-runner occupancy; keep ciSource.timeoutMinutes in sync.
+    # Bound shared-runner occupancy when a step hangs.
     timeout-minutes: 20
     env:
       EXPECTED_SHA: ${{ inputs.expected_sha }}

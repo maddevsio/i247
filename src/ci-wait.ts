@@ -10,7 +10,6 @@ export async function waitForCi(
   let selected = { ...request };
   for (;;) {
     const snapshot = ciSnapshot(config, selected);
-    if (snapshot.reason === 'timeout_budget_exceeded') return snapshot;
     if (snapshot.status !== 'pending' && snapshot.status !== 'no-run') return snapshot;
     const remaining = deadline - Date.now();
     if (remaining <= 0) return { ...snapshot, status: 'unavailable' as const, reason: 'wait_timeout' };

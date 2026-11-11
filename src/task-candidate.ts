@@ -11,7 +11,7 @@ type Status = ReturnType<typeof projectTaskStatus>;
 export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> | null) {
   const revision = status.progress?.revision;
   return [`result ${revision ? ci?.status === 'success' && ci.candidate_sha === revision ? '✅ verified ' + revision.slice(0, 7) : '❔ reported ' + revision.slice(0, 7) + (ci?.status === 'success' ? ' (current-head result required)' : ' (exact-head CI required)') : '❔ missing'}`,
-    `CI ${ci ? ({ success: '✅', failure: '❌', pending: '⏳', cancelled: '❌ cancelled', timed_out: '❌ timed_out', 'no-run': '❔ no run', stale: '❔ stale', unavailable: '❔ unavailable' })[ci.status] : '❔ unobserved'}`,
+    `CI ${ci ? ({ success: '✅', failure: '❌', pending: '⏳', cancelled: '❌ cancelled', 'no-run': '❔ no run', stale: '❔ stale', unavailable: '❔ unavailable' })[ci.status] : '❔ unobserved'}`,
     ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}${d.carriedFrom ? ` (carried from ${d.carriedFrom.slice(0, 7)})` : ''}`)].join(' · ');
 }
 
