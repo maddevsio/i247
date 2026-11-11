@@ -19,6 +19,10 @@ it('advertises read commands and only permitted role verbs in both briefing form
   for (const [role, names] of Object.entries(roles)) {
     const source = startupContext(config, role, 'sample');
     const context = JSON.parse(source);
+    for (const output of [source, renderBriefing(source)]) {
+      if (role === 'coordinator') expect(output).not.toContain('never ask the user');
+      else expect(output).toContain('Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.');
+    }
     if (context.decisionGuidance) expect(renderBriefing(source)).toContain('16000 characters');
     expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual([...names, ...(role === 'coordinator' ? ['board'] : [])].map(name => `make ${name}`));
     for (const output of [source, renderBriefing(source)]) {
