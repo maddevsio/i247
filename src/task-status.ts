@@ -1,3 +1,4 @@
+import { evaluateAdvisory } from './advisory.js';
 import { currentDecision, pendingPublications } from './github-body.js';
 import { createHash } from 'node:crypto';
 import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
@@ -58,7 +59,7 @@ export function taskStatus(facts: TaskObservation) {
 }
 
 /** Bounded configured child reads show assignment uncertainty and concrete parent-scoped blockers. */
-export function projectTaskStatus(config: ReadinessConfig, number: number) {
+export function projectTaskStatus(config: ReadinessConfig, number: number, now = Date.now()) {
   const observation = observeTask(config, number);
   const parent = taskStatus(observation);
   const children = config.pilot?.rootIssue === number ? config.pilot.children.map(child => {
@@ -77,7 +78,10 @@ export function projectTaskStatus(config: ReadinessConfig, number: number) {
   const screen = parent.nativeState !== 'closed' && parent.requirementsCurrent && failed.length ? { ...parent, phase: '⏳ pending — result recorded; publication incomplete',
     reason: 'Canonical result retained; publication failed or uncertain.', next: `${parent.owner} retries the same command/request: ${failed.map(r => r.requestId).join(', ')}`,
     trigger: 'Observe current SHA/cycle/requirements, then retry the existing operation; do not create another verdict' } : parent;
-  return { ...screen, execution: metadata?.assignment?.active && metadata.execution?.assignmentId === metadata.assignment.id && metadata.execution.workCycle === metadata.assignment.workCycle ? metadata.execution : null,
+  const execution = metadata?.assignment?.active && metadata.execution?.assignmentId === metadata.assignment.id && metadata.execution.workCycle === metadata.assignment.workCycle ? metadata.execution : null;
+  const advisory = evaluateAdvisory({ reference: observation.issue.html_url, assignmentId: metadata?.assignment?.active ? metadata.assignment.id : null, owner: metadata?.assignment?.active ? metadata.assignment.owner : null,
+    execution, progressLimitMs: config.progressLimitMs ?? null, dependencies: null, active: null }, now);
+  return { ...screen, execution, advisory,
     executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], children, decisions, publication,
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery })) };
 }
@@ -89,7 +93,9 @@ export function taskStatusMarkdown(status: ReturnType<typeof projectTaskStatus>)
   const refs = [...new Set([...status.sourceRefs, ...(status.progress?.refs ?? [])])];
   const lines = [`# Issue #${status.issue} — ${status.phase}`, '',
     `**Next:** ${short(status.next)}`, `**Owner:** ${escape(status.owner)}; cycle: ${status.cycle ?? 'unknown'}.`,
+    `**Advisory:** ${status.advisory.admission.state} (${status.advisory.admission.reason}); overdue: ${status.advisory.overdue.state} (${status.advisory.overdue.reason}); ${short(status.advisory.admission.next)}`,
     `**Wait:** ${short(status.reason)}`, `**Trigger:** ${short(status.trigger)}`,
+    ...(status.advisory.wait.detail ? [`**Owner wait:** ${short(status.advisory.wait.detail)}; **Next:** ${short(status.advisory.wait.next)}`] : []),
     `**Decisions:** ${status.decisions.map(d => `${d.scope}/${d.purpose}: ${d.decision ? d.decision.verdict === 'passed' ? '✅ passed' : d.decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked' : '❔ unknown'}`).join('; ') || '❔ unknown'}`,
     `GitHub source: ${status.sourceTimestamp ?? 'unknown — no canonical progress'}. Owner reports are historical declarations, not current native T3/alarm facts.`, '',
     '| Child / title | State | Owner | Wait | Next |', '| --- | --- | --- | --- | --- |'];
