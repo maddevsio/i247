@@ -22,6 +22,10 @@ on:
         description: Actual PR number if available (validated against GitHub)
         required: false
         type: string
+# Normalize dispatch branch names to the push ref namespace.
+concurrency:
+  group: ${{ (inputs.candidate_ref || github.ref) == 'main' && format('check-main-{0}', github.run_id) || (inputs.candidate_ref || github.ref) == 'refs/heads/main' && format('check-main-{0}', github.run_id) || format('check-{0}', inputs.candidate_ref && format('refs/heads/{0}', inputs.candidate_ref) || github.ref) }}
+  cancel-in-progress: ${{ (inputs.candidate_ref || github.ref) != 'main' && (inputs.candidate_ref || github.ref) != 'refs/heads/main' }}
 permissions:
   contents: read
   pull-requests: read
