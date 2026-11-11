@@ -88,6 +88,18 @@ describe('CLI bootstrap contract', () => {
     expect(()=>execFileSync('make',['--no-print-directory','context-get','ROLE=','PROJECT=sample'],{stdio:'pipe'})).toThrow();
     expect(()=>execFileSync('make',['--no-print-directory','context-get','ROLE=reviewer','PROJECT='],{stdio:'pipe'})).toThrow();
   });
+  it('keeps each selected target in executable bootstrap and command-help handoffs', () => {
+    for (const project of ['alpha', 'beta']) {
+      const config = 'examples/two-target.yaml';
+      const bootstrap = JSON.parse(execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=implementer', `PROJECT=${project}`, `CONFIG=${config}`], { encoding: 'utf8' }));
+      const selectors = `PROJECT='${project}' CONFIG='${config}'`;
+      for (const command of [bootstrap.prReadiness.start, bootstrap.prReadiness.check, bootstrap.prReadiness.delivery]) expect(command).toContain(selectors);
+      const guidance = bootstrap.next.split('; then ')[1].replace('make ', 'make --no-print-directory ').replace('COMMAND=<task-update|task-decision>', 'COMMAND=task-update').replace(' for the executable input schema', '');
+      const help = JSON.parse(execFileSync('sh', ['-c', guidance], { encoding: 'utf8' }));
+      expect(help.command).toContain(selectors);
+      expect(help.next).toContain(selectors);
+    }
+  });
 });
 
 it('main executes the same CLI entry and writes one bootstrap document', async () => {
