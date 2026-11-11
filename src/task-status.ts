@@ -94,7 +94,7 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   // Header admission is known independently of runtime resource/capacity advice.
   if (dependencies.complete && dependencies.items.every(item => item.satisfied)) advisory.admission = { state: 'yes', reason: 'header_dependencies_closed', references: dependencies.items.map(item => item.reference), next: 'Header dependencies satisfied; verify ownership, resource conflicts and runtime capacity before assignment' };
   return { ...screen, ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory,
-    executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], decisions, publication,
+    delivery: metadata?.delivery, executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], decisions, publication,
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery })) };
 }
 
