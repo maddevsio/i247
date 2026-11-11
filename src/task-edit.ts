@@ -1,10 +1,10 @@
+import { english, translations, taskText, references, renderTaskTemplate } from './task-template.js';
 import { z } from 'zod';
 import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
-import { english, translations, taskText, references, renderTaskTemplate } from './task-template.js';
-import { managedSection, requirementsText } from './markdown-source.js';
 import { commandReceipt, finishCommand } from './command-receipt.js';
 import { metadataStart, metadataEnd, readBodyState, refusePendingPublication, replaceBodyState } from './github-body.js';
+import { managedSection, requirementsText } from './markdown-source.js';
 import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js';
 import { readFileSync } from 'node:fs';
 import { VerbRefusal } from './verb-refusal.js';

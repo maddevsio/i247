@@ -33,6 +33,19 @@ function editing() {
   return { f, path, input, output, args, run };
 }
 
+function interruptRequirementsPatch(s: ReturnType<typeof editing>, observe: () => void) {
+  let writes = 0;
+  s.f.hook((endpoint, patch) => {
+    if (patch && endpoint.endsWith('/issues/8') && ++writes === 2) {
+      observe();
+      throw new Error('Requirement PATCH interrupted');
+    }
+  });
+  expect(() => s.run()).toThrow('Requirement PATCH interrupted');
+  s.f.hook();
+  return s.f.state().requests.at(-1)!;
+}
+
 it('preserves existing receipts and evidence while recording task-edit across repeat edits and status reads', () => {
   const s = editing();
   const state = canonicalState();
@@ -149,20 +162,10 @@ it.each(['head', 'closed'])('persists retirement across an edit and later %s res
 
 it('persists the start before requirement edits and resumes the same receipt after interruption', () => {
   const s = editing();
-  let starts = 0;
-  s.f.hook((endpoint, patch) => {
-    if (!patch || !endpoint.endsWith('/issues/8')) return;
-    starts++;
-    if (starts === 2) {
-      const receipt = s.f.state().requests.at(-1)!.command!;
-      expect(receipt).toMatchObject({ verb: 'task-edit', finishedAt: null, exit: null });
-      expect(s.f.issues.get(8)!.body).not.toContain('New requirements.');
-      throw new Error('Edit transport interrupted');
-    }
+  const started = interruptRequirementsPatch(s, () => {
+    expect(s.f.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', finishedAt: null, exit: null });
+    expect(s.f.issues.get(8)!.body).not.toContain('New requirements.');
   });
-  expect(() => s.run()).toThrow('Edit transport interrupted');
-  const started = s.f.state().requests.at(-1)!;
-  s.f.hook();
   s.run();
   const completed = s.f.state().requests.at(-1)!;
   expect(completed.id).toBe(started.id);
@@ -211,21 +214,13 @@ it('starts a new A to B to A transition and resumes an interrupted restoring PAT
   const earlier = s.f.state().requests;
   writeFileSync(s.input, template);
   vi.setSystemTime('2026-11-11T14:03:00Z');
-  let writes = 0;
-  s.f.hook((endpoint, patch) => {
-    if (!patch || !endpoint.endsWith('/issues/8')) return;
-    if (++writes === 2) {
-      const status = projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8);
-      expect(status.commands.at(-1)).toMatchObject({ summary: 'in flight: coordinator task-edit since 14:03', finishedAt: null, exit: null });
-      expect(s.f.issues.get(8)!.body).toContain('Requirements B.');
-      throw new Error('Restoring PATCH interrupted');
-    }
+  const restoring = interruptRequirementsPatch(s, () => {
+    const status = projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8);
+    expect(status.commands.at(-1)).toMatchObject({ summary: 'in flight: coordinator task-edit since 14:03', finishedAt: null, exit: null });
+    expect(s.f.issues.get(8)!.body).toContain('Requirements B.');
   });
-  expect(() => s.run()).toThrow('Restoring PATCH interrupted');
-  const restoring = s.f.state().requests.at(-1)!;
   expect(restoring.id).not.toBe(first.id);
   expect(s.f.state().requests.slice(0, 2)).toEqual(earlier);
-  s.f.hook();
   vi.setSystemTime('2026-11-11T14:04:00Z');
   s.run(['--format', 'json']);
   const completed = s.f.state().requests.at(-1)!;
