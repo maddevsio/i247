@@ -73,3 +73,17 @@ Successful verbs exit zero with one `next:` line. Pass `FORMAT=json` for their
 structured result. Expected role, ownership, argument and delivery refusals print one stderr line and
 exit 2 without a stack trace. Unexpected failures retain their stack trace. The JSON
 `task-update` and `task-decision` commands remain available for compatibility.
+
+`make task-ready PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N`
+recomputes an open task's header dependencies (`Depends on` or `Зависит от`,
+with bare `#N` references or `—`). It refuses unknown headers and lists open
+dependencies. When all dependencies are closed, it adds `ready` before removing
+`waiting`, verifies the labels, and supports explicit retries after uncertain
+writes. Other labels are preserved; repeating a completed transition is a no-op.
+`deliver` performs the same recomputation for open `waiting` dependents after
+verified merge and issue closure, and lists the promoted issue numbers.
+`task-status` includes dependency states in text and JSON. Dependencies are local
+to the configured repository; missing source or failed reads never imply closure.
+
+Header admission reports dependency readiness only. Resource conflicts, ownership and
+runtime capacity remain separate checks before assignment.

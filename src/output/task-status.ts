@@ -13,7 +13,7 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus>, context
   const summary = [`result ❔ ${brief.revision ? 'reported ' + brief.revision.slice(0, 7) : 'missing'}`, 'CI ❔ unobserved',
     ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}`)].join(' · ');
   const rendered = text(`#${status.issue} ${status.nativeState} · owner ${status.owner}`, {
-    summary, cycle: status.cycle, version: status.bodyVersion, phase: status.phase, reason: status.reason,
+    summary, depends: status.dependencies.complete ? status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—' : 'unknown', cycle: status.cycle, version: status.bodyVersion, phase: status.phase, reason: status.reason,
     wait: status.execution?.wait, trigger: status.trigger,
     decisions: status.decisions.filter(d => d.decision).map(d => `${d.scope} ${d.decision!.reason}`),
     advisory: Object.entries(status.advisory).filter(([, a]) => a.state !== 'unknown').map(([kind, a]) => `${kind}: ${a.state} (${a.reason})`), publication: status.publication,
