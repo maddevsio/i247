@@ -13,21 +13,24 @@ vi.mock('../src/cli.js', () => ({ runCli: vi.fn() }));
 afterEach(() => { process.exitCode = undefined; vi.restoreAllMocks(); });
 
 it('prints expected refusals on one stderr line with exit 2 and preserves unexpected failures', async () => {
-  for (const expected of ['domain', 'schema', 'rate-limit', 'unexpected']) {
+  for (const expected of ['domain', 'schema', 'rate-limit', 'reserve', 'unexpected']) {
+
     vi.resetModules();
-    const { VerbRefusal } = await import('../src/verb-refusal.js');
+    const { GithubReserve, VerbRefusal } = await import('../src/verb-refusal.js');
     const { runCli } = await import('../src/cli.js');
     const { GithubRateLimit } = await import('../src/github-process.js');
     const { z } = await import('zod');
     const schema = z.object({ profiles: z.object({ default: z.object({ effort: z.string() }) }) }).safeParse({ profiles: { default: { effort: 7 } } });
-    const error = expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected === 'schema' ? schema.error : expected === 'domain' ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
+    const error = expected === 'reserve' ? new GithubReserve('GitHub reserve: 1499 left < 1500, resets 14:33') : expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected === 'schema' ? schema.error : expected === 'domain' ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
+
 
     vi.mocked(runCli).mockImplementation(() => { throw error; });
     const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     if (expected !== 'unexpected') {
       await import('../src/main.js');
-      expect(stderr.mock.calls).toEqual([[expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : expected === 'domain' ? 'Refused: Delivery blocked: Missing result Review required\n' : 'Refused: profiles.default.effort: Invalid input: expected string, received number\n']]);
+      expect(stderr.mock.calls).toEqual([[expected === 'reserve' ? 'GitHub reserve: 1499 left < 1500, resets 14:33\n' : expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : expected === 'domain' ? 'Refused: Delivery blocked: Missing result Review required\n' : 'Refused: profiles.default.effort: Invalid input: expected string, received number\n']]);
+
 
       expect(process.exitCode).toBe(2);
     } else {

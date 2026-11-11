@@ -175,3 +175,14 @@ it('validates profile launch settings without defaulting effort or filtering opt
     expect(() => parseConfig(withProfile(invalid))).toThrow();
   }
 });
+
+it('defaults and validates the per-project GitHub reserve', () => {
+  const config = configuration();
+  expect(config.projects.sample.capacity.github.reserve).toBe(1500);
+  for (const reserve of [-1, 0.5, '1500']) {
+    expect(() => parseConfig({ ...config, projects: { sample: { ...config.projects.sample, capacity: { github: { reserve } } } } })).toThrow();
+  }
+  config.projects.sample.capacity.github.reserve = 0;
+  expect(parseConfig(config).projects.sample.capacity.github.reserve).toBe(0);
+
+});

@@ -196,6 +196,8 @@ it('shows every quota window on one provider line with concise duration, reset a
   expect(capacityOutput.renderCapacity(snapshot)).toContain('\ncodex unknown\n');
   snapshot.github = { remaining: 123, limit: 5000, resets_at: '2026-11-11T14:33:00Z' };
   expect(capacityOutput.renderCapacity(snapshot)).toContain('github 123/5000 left · resets 14:33 UTC');
+  snapshot.github = { ...snapshot.github!, reserve: 2000, status: 'low' };
+  expect(capacityOutput.renderCapacity(snapshot)).toContain('UTC · low · reserve 2000');
   snapshot.github = null;
   snapshot.products = [];
   snapshot.reason = 'malformed'; snapshot.detail = 'Invalid schema';
