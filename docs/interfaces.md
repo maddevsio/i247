@@ -21,7 +21,14 @@ phase and observes exact-revision CI when a current result exists. The JSON
 projection retains the underlying execution and historical report facts.
 `review` and `decide` require a task-result for the candidate head; otherwise they
 refuse with exit 2 before recording a decision. Publication conflicts name the
-changed facts and retain the same-request retry route.
+changed facts and retain the same-request retry route. Decision verbs print progress
+to stderr and derive their next action from the remaining candidate blockers. CI
+and its diagnostic artifact are observed once per verb call; each explicit retry
+gets fresh observations. PR head and publication facts are still rechecked.
+Replacement assignments within a cycle append an ordinal, such as reviewer-8-2
+or reviewer-8-c2-2. Use the recorded task-assign alias for the thread title.
+Verb schema help refuses on one line with exit 2; make help lists verb parameters.
+Workers direct questions to their coordinator via t3_thread_send.
 
 PR commands need both PR and ISSUE. CI observations must match the exact SHA,
 configured workflow, current run attempt and required jobs; missing CI is not green.

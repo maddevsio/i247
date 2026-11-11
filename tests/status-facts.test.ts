@@ -39,9 +39,9 @@ it('observes the reported exact revision only for text and renders all CI outcom
   expect(output[1]).toContain('CI ✅');
   expect(JSON.parse(output[0])).not.toHaveProperty('ci');
 });
-it('refuses review before a result or for a stale result without recording a decision or publishing', () => {
+it.each(['review', 'decide'])('refuses %s before a result or for a stale result without recording a decision or publishing', command => {
   verb('task-assign', { targetRole: 'reviewer', targetSession: actors.reviewer.sessionId }, actors.coordinator);
-  const review = () => verb('review', { pr: 17, verdict: 'approve', notes: 'Checked' }, actors.reviewer);
+  const review = () => verb(command, { pr: 17, verdict: 'approve', notes: 'Checked' }, actors.reviewer);
   for (const stale of ['missing', 'sha', 'requirements']) {
     if (stale !== 'missing') {
       const state = f.state();

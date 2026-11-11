@@ -1,3 +1,4 @@
+import * as ciBrief from '../src/ci-brief.js';
 import { recordGithubDecision } from '../src/github-update.js';
 import { dependencyHeader as header } from './dependency-fixture.js';
 import { VerbRefusal } from '../src/verb-refusal.js';
@@ -314,7 +315,7 @@ it('refuses review success on retry when the configured review criterion or deci
   expect(comments).toHaveLength(1);
 });
 
-function configured() {
+function configured(withResult = true) {
   const settings = f.config.projects.sample.githubReadiness!;
   settings.decisions = {
     review: { roles: ['reviewer'], criterion: 'REVIEW', marker: 'Inspection', verdicts: { positive: 'approve', negative: 'changes' }, required: 'all', kind: 'agent', guidance: 'code-review', humanHandoff: false },
@@ -322,13 +323,14 @@ function configured() {
   };
   f.config.roles.business = { ...f.config.roles.acceptor };
   for (const row of settings.taskDefaults!.outcomes) row.requiredForDelivery = true;
+  if (withResult) run('task-result', { pr: 17, summary: 'Verified candidate for independent decisions' });
   return settings;
 }
 const checked = '## Checked\nAC-01: ran the CLI from the PR head; observed the expected output.';
 const decide = (role = 'acceptor', verdict = 'accept', notes = checked) => run('decide', { pr: 17, verdict, notes }, { role, sessionId: role });
 
 it('delivers with configured verbs only after both independent product acceptors accept', () => {
-  const settings = configured();
+  const settings = configured(false);
   settings.taskDefaults!.outcomes.push({ id: 'TASK-CHECK', meaning: 'Exact candidate CI', source: 'ci', next: 'Observe checks', requiredForDelivery: true });
   const readiness = () => prStatus(readinessForIssue(settings, 8), observePr(readinessForIssue(settings, 8), 17), nativeCiEvidence());
   expect(readiness().rows.find(row => row.id === 'TASK-CHECK')).toMatchObject({ verdict: 'passed', status: '✅ passed — native CI, configured workflow: success' });
@@ -347,7 +349,13 @@ it('delivers with configured verbs only after both independent product acceptors
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('ACCEPTANCE');
   decide('business', 'reject');
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('ACCEPTANCE');
+  f.ciSpy.mockClear();
+  const brief = vi.spyOn(ciBrief, 'ciActionableBrief');
   const result = decide('business');
+  expect(brief).toHaveBeenCalledTimes(1);
+  brief.mockRestore();
+  expect(f.ciSpy).toHaveBeenCalledTimes(1);
+  expect(result.next).toBe('Delivery ready');
   expect(decide('business').requestId).toBe(result.requestId);
   expect(comments.at(-1)!.body).toContain(`Product: ACCEPT @ ${candidateSha}`);
   const status = projectTaskStatus(readinessForIssue(settings, 8), 8);
@@ -393,7 +401,9 @@ it('uses configured any policy and rejects a changed head during product comment
 it('shares review-alias retry receipts and supports purpose and verdict words beyond review or acceptance', () => {
   const settings = configured(); assign();
   const original = review();
-  const alias = run('decide', { pr: 17, verdict: 'approve', notes: 'Independent evidence' }, actors.reviewer);
+  const progress = vi.fn();
+  const alias = runTaskVerb(f.config, actors.reviewer, { command: 'decide', projectId: 'sample', issue: 8, pr: 17, verdict: 'approve', notes: 'Independent evidence' }, progress);
+  expect(progress).toHaveBeenCalledWith('decide: recording decision and observing candidate readiness...\n');
   expect(alias.requestId).toBe(original.requestId);
   expect(comments).toHaveLength(1);
   f.config.roles.business.permissions = ['github.decision'];
@@ -442,6 +452,7 @@ it('keeps the compatibility decision interface from impersonating reserved human
 });
 
 it('supports legacy acceptance roles and reports unknown after their policy is removed', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
   assign('acceptor'); decide();
   expect(comments[0].body).toContain(`Acceptance: ACCEPT @ ${candidateSha}`);
   delete f.config.projects.sample.githubReadiness!.decisionRoles;
@@ -530,4 +541,14 @@ it('requires the same actor and a current independent decision before linking co
   f.pull.head.sha = candidateSha; f.setState(baseline);
   delete f.config.projects.sample.githubReadiness!.decisions!.review;
   expect(() => link()).toThrow('Current owned decision');
+});
+
+it('assigns replacement ordinals within a cycle, keeps retries stable and projects distinct thread identities', () => {
+  const first = assign();
+  expect(first.alias).toBe('reviewer-8');
+  run('task-release', { targetRole: 'reviewer' }, actors.coordinator);
+  const replacement = assign('reviewer', 'replacement-thread');
+  expect(replacement.alias).toBe('reviewer-8-2');
+  expect(assign('reviewer', 'replacement-thread').alias).toBe('reviewer-8-2');
+  expect(f.state().decisionAssignments.map(a => a.owner)).toEqual(['reviewer-8', 'reviewer-8-2']);
 });
