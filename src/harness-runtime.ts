@@ -74,14 +74,22 @@ export function updateRuntime(action: string, root: string, configPath: string, 
       for (const entry of manifest) {
         const selected = loadConfig(entry.config);
         if (!selected.projects[entry.project] || selected.capacitySource) throw new Error('Smoke requires a configured project and built-in read-only capacity source');
-        const args = ['--import', 'tsx', 'src/main.ts', '--config', entry.config, '--project', entry.project, '--role', selected.topology.coordinator];
+        const args = ['--import', 'tsx', 'src/main.ts', '--config', entry.config];
+        const projectArgs = ['--project', entry.project];
+        const selectors: Record<string, string[]> = {
+          briefing: [...projectArgs, '--role', selected.topology.coordinator],
+          'task-status': [...projectArgs, '--issue', String(entry.issue)],
+          'pr-status': [...projectArgs, '--pr', String(entry.pr), '--issue', String(entry.issue)],
+          capacity: ['--role', selected.topology.coordinator, '--session', 'runtime-smoke'],
+          board: projectArgs,
+        };
         for (const name of ['briefing', 'task-status', 'pr-status', 'capacity', 'board']) {
           if (!catalog.some(command => command.name === name)) {
             if (name !== 'board') throw new Error(`Smoke command unavailable: ${name}`);
             log('board: not provided by this revision');
             continue;
           }
-          run('node', [...args, '--issue', String(entry.issue), '--pr', String(entry.pr), name], release, smokeEnv);
+          run('node', [...args, ...selectors[name], name], release, smokeEnv);
         }
       }
       writeFileSync(journal, JSON.stringify({ from: current, to: release }));

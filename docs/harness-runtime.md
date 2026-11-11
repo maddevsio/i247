@@ -48,3 +48,10 @@ failure never deletes it. Retry the same command after fixing the reported
 failure; startup completes the previous-pointer update from the journal before
 starting another operation. A failure before current switches preserves both
 existing pointers. Cleanup only removes candidates referenced by neither pointer.
+
+Smoke selectors follow each CLI contract: briefing receives config/project/role;
+task-status receives config/project/issue; pr-status receives config/project/pr/issue;
+capacity receives config/role and a dedicated runtime-smoke session, with no
+project selector. The capacity identity is advisory startup context and cannot
+claim an issue assignment. These arguments are exercised through the real CLI
+parser in tests; only provider and GitHub process boundaries are controlled.
