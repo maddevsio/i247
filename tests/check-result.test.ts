@@ -12,6 +12,9 @@ it('renders one coherent result for agents and humans including stats and escape
   expect(markdown).toContain('tests: 20; statements: 100; branches: 100; functions: 100; lines: 100');
   expect(markdown).toContain(report.sha);
   expect(markdown).toContain('[Evidence](https://github.com/run/42)');
+  expect(markdown).not.toContain('Failed stage:');
+  expect(markdown).not.toContain('Diagnostic unavailable');
+  expect(markdown).toContain('| identity | ✅ passed | 100 ms | — |');
   report.pr = '';
   report.stages[1] = { ...checkStage('install', 'failed'), duration_ms: null, diagnostic: '<bad> & | `code`\ntry again' };
   report.stages[2].status = 'skipped'; report.stages[3].status = 'unknown';

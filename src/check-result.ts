@@ -18,7 +18,7 @@ export function checkBrief(result: CheckResult): CheckBrief {
   const status = failed ? 'failure' : result.expected_stages.length > 0 && result.stages.every(stage => stage.status === 'passed') && result.expected_stages.every(name => result.stages.some(stage => stage.name === name && stage.status === 'passed')) ? 'success' : 'unknown';
   return { status, sha: result.sha, run: result.run, attempt: result.attempt,
     identity: `${result.pr ? `PR #${result.pr}` : result.ref} · ${result.sha.slice(0, 7)}`,
-    failed_stage: failed?.name ?? null, diagnostic: failed?.diagnostic ?? 'Diagnostic unavailable',
+    failed_stage: failed?.name ?? null, diagnostic: failed ? failed.diagnostic ?? 'Diagnostic unavailable' : 'No failure observed',
     next: failed ? `Fix ${failed.name}, run make check locally, then explicitly retry the current candidate if authorized.`
       : status === 'success' ? 'Reuse this verified result; no new CI request needed.' : 'Reconcile missing or unexecuted stages; no passing result is established.',
     links: result.links, stages: result.stages };
@@ -27,10 +27,10 @@ export function checkBrief(result: CheckResult): CheckBrief {
 export function checkMarkdown(brief: CheckBrief) {
   const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replaceAll('`', '&#96;').replaceAll('\n', '<br>');
   const icon = { success: '✅', failure: '❌', unknown: '❔', pending: '⏳' }[brief.status];
-  const rows = brief.stages.map(stage => `| ${escape(stage.name)} | ${{ passed: '✅ passed', failed: '❌ failed', skipped: '⏭ skipped', unknown: '❔ unknown' }[stage.status]} | ${stage.duration_ms === null ? 'unavailable' : `${stage.duration_ms} ms`} | ${escape(Object.entries(stage.metrics).map(([key, value]) => `${key}: ${value}`).join('; ') || 'Report unavailable')} |`);
+  const rows = brief.stages.map(stage => `| ${escape(stage.name)} | ${{ passed: '✅ passed', failed: '❌ failed', skipped: '⏭ skipped', unknown: '❔ unknown' }[stage.status]} | ${stage.duration_ms === null ? '—' : `${stage.duration_ms} ms`} | ${escape(Object.entries(stage.metrics).map(([key, value]) => `${key}: ${value}`).join('; ') || '—')} |`);
   return [`## ${icon} ${brief.status}: ${escape(brief.identity)}`, '',
     `Candidate: \`${brief.sha}\` · run ${escape(brief.run)} · attempt ${escape(brief.attempt)}`, '',
-    `Failed stage: ${escape(brief.failed_stage ?? 'none observed')}. ${escape(brief.diagnostic)}`, '',
+    ...(brief.failed_stage === null ? [] : [`Failed stage: ${escape(brief.failed_stage)}. ${escape(brief.diagnostic)}`, '']),
     '| Stage | Outcome | Duration | Observed results |', '| --- | --- | --- | --- |', ...rows, '',
     `Next: ${escape(brief.next)}`, '', ...brief.links.map(link => `[Evidence](${link})`), ''].join('\n');
 }

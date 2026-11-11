@@ -37,7 +37,7 @@ it('adds an immediate brief without changing native evidence or trusting stale/a
   const read = vi.fn(() => report);
   expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), read)).toMatchObject({ status: 'success', run: '42', attempt: '1' });
   evidence.status = 'failure';
-  expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), read).failed_stage).toBe('Required gate');
+  expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), read)).toMatchObject({ failed_stage: 'Required gate', diagnostic: 'Diagnostic unavailable' });
   expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), read).next).not.toContain('Reuse');
   report.stages[4].status = 'failed'; report.stages[4].diagnostic = 'Expected 2, received 1';
   evidence.status = 'failure';
@@ -45,14 +45,19 @@ it('adds an immediate brief without changing native evidence or trusting stale/a
   expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), () => null)).toMatchObject({ status: 'failure', failed_stage: 'Required gate', diagnostic: expect.stringContaining('Diagnostic unavailable') });
   for (const status of ['pending', 'cancelled', 'stale', 'no-run', 'unavailable', 'success'] as const) {
     evidence.status = status;
-    expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), () => null).status).toBe(status === 'pending' ? 'pending' : status === 'cancelled' ? 'failure' : 'unknown');
+    expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), () => null).status).toBe(status === 'pending' ? 'pending' : status === 'cancelled' ? 'failure' : status === 'success' ? 'success' : 'unknown');
   }
+  evidence.status = 'pending'; read.mockClear();
+  expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), read).status).toBe('pending');
+  expect(read).not.toHaveBeenCalled();
   const absent = { ...evidence, run: null, jobs: [], tested_sha: null, status: 'no-run' as const };
   expect(ciActionableBrief(absent, ciNext(absent, ''), read)).toMatchObject({ run: 'unavailable', attempt: 'unavailable', identity: ' · aaaaaaa', links: [] });
   evidence.jobs[0].steps[0].conclusion = 'success';
   expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), () => null).failed_stage).toBeNull();
   const noSteps = { ...evidence, jobs: base.jobs };
-  expect(ciActionableBrief(noSteps, ciNext(noSteps, 'feature'), read).status).toBe('unknown');
+  expect(ciActionableBrief(noSteps, ciNext(noSteps, 'feature'), read).status).toBe('pending');
+  noSteps.status = 'success';
+  expect(ciActionableBrief(noSteps, ciNext(noSteps, 'feature'), read).status).toBe('success');
   noSteps.status = 'failure'; noSteps.jobs[0].conclusion = 'failure';
   expect(ciActionableBrief(noSteps, ciNext(noSteps, 'feature'), read).failed_stage).toBe('check');
   const emptySteps = { ...noSteps, jobs: [{ ...noSteps.jobs[0], steps: [] }] };
