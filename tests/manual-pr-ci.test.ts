@@ -33,6 +33,7 @@ it('repeated missing-current-CI checks publish guidance but never submit duplica
   for (let count = 0; count < 2; count++) {
     const result = observe();
     expect(result).toMatchObject({ ready: false, ci: { state: 'needs-ci', sha: candidateSha, ref: 'feature' } });
+    expect(f.pull.body).toContain('Current-SHA native CI: needs-ci');
     expect(result.ci?.command).toContain(`--ref 'feature' --field expected_sha='${candidateSha}'`);
   }
   onlyCiReads();
@@ -52,6 +53,7 @@ it('reuses verified dispatch green across checks and PR stage changes even with 
 it('waits for the existing current pending run and suggests explicit retries only for failed/cancelled attempts', () => {
   wire.run.status = 'in_progress';
   for (let count = 0; count < 2; count++) expect(observe()).toMatchObject({ ready: false, ci: { state: 'wait', command: null, run: wire.run.html_url } });
+  expect(f.pull.body).toContain('Wait for this existing run');
   wire.run.status = 'completed';
   for (const conclusion of ['failure', 'cancelled']) {
     wire.run.conclusion = conclusion;

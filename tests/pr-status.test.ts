@@ -51,7 +51,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
   it('keeps all configured outcomes, unknown cycle/decisions, exact head and self-explanatory native statuses', () => {
     const result = status();
     expect(result.rows.map(r => r.id)).toEqual(sample().outcomes.map(r => r.id));
-    expect(result).toMatchObject({ head, cycle: 'unknown', readiness: expect.stringContaining('unknown') });
+    expect(result).toMatchObject({ head, cycle: 'unknown', readiness: expect.stringContaining('incomplete') });
     expect(result.rows[1]).toMatchObject({ status: '✅ passed — native CI at this SHA', sha: head });
     expect(result.rows[2].status).toContain('independent review missing');
     expect(result.rows[3].refs).toEqual([]);
