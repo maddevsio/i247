@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { observePr, selectReadiness } from './pr-observation.js';
 import { prStatus, readinessMarkdown, publishReadiness, prCheck, observeCi } from './pr-status.js';
+import { taskBrief } from './task-brief.js';
 import { projectTaskStatus, taskStatusMarkdown } from './task-status.js';
 
 /** Public projections, publisher and delivery gate share one explicit configured contract. */
@@ -13,7 +14,7 @@ export function runGithubCommand(command: string, values: Record<string, string 
   if (!values.config || !values.project || !selector || !/^[1-9][0-9]*$/.test(selector) || !Number.isSafeInteger(Number(selector)) || positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key))) throw new Error('GitHub status requires config, project and positive issue/PR number; no database, role, session or extra arguments');
   if (values.issue !== undefined && (!/^[1-9][0-9]*$/.test(values.issue) || !Number.isSafeInteger(Number(values.issue)))) throw new Error('Issue must be a positive safe integer');
   if (!task && !values.issue && !values.contract) throw new Error('PR commands require explicit ISSUE=N or CONTRACT=name; no implicit pilot scope');
-  if (values.format !== 'markdown' && values.format !== 'json') throw new Error('GitHub status format must be markdown or json');
+  if (values.format !== 'markdown' && values.format !== 'json' && !(task && values.format === 'brief')) throw new Error('GitHub status format must be markdown or json, or brief for task-status');
   if ((values['prose-file'] === undefined) !== (values['expected-body-hash'] === undefined)) throw new Error('Prose cleanup requires both prose-file and expected-body-hash');
   if (values['expected-body-hash'] !== undefined && !/^[a-f0-9]{64}$/.test(values['expected-body-hash'])) throw new Error('Expected body hash must be full SHA-256');
   if (command === 'task-deliver' && (!values.sha || !/^[a-f0-9]{40}$/.test(values.sha))) throw new Error('Guarded delivery requires exact full SHA');
@@ -23,7 +24,7 @@ export function runGithubCommand(command: string, values: Record<string, string 
   const settings = selectReadiness(project.githubReadiness, values.contract, values.issue === undefined ? undefined : Number(values.issue));
   if (task) {
     const status = projectTaskStatus(settings, Number(selector));
-    write(`${values.format === 'markdown' ? taskStatusMarkdown(status) : JSON.stringify(status, null, 2)}\n`);
+    write(values.format === 'brief' ? taskBrief(status) : `${values.format === 'markdown' ? taskStatusMarkdown(status) : JSON.stringify(status, null, 2)}\n`);
   } else if (gate) {
     const result = prCheck(settings, Number(selector), values.sha);
     write(`${JSON.stringify(result, null, 2)}\n`);
