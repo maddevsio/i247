@@ -113,9 +113,7 @@ it.each([
     const path = join(directory.path, 'config.yaml');
     writeFileSync(path, yaml.stringify({ ...config, profiles: { ...config.profiles, coordinator: { ...config.profiles.coordinator, [field]: value } } }));
     const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', path, '--project', 'sample', '--role', 'coordinator', '--format', 'json', 'briefing'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
-    expect(result.status).toBe(2);
-    expect(result.stdout).toBe('');
-    expect(result.stderr.trim().split('\n')).toHaveLength(1);
+    expectSingleRefusal(result);
     expect(result.stderr).toContain('Refused: profiles.coordinator');
     expect(result.stderr).toContain(field);
     expect(result.stderr).toContain(diagnostic);
@@ -148,8 +146,12 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
 
 it('refuses branch writes with a single runtime diagnostic before any external write', () => {
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-  expect(result.stderr.trim().split('\n')).toHaveLength(1);
+  expectSingleRefusal(result);
   expect(result.stderr).toContain('Refused: Live writes require a verified release; use make -s -C');
 });
+
+function expectSingleRefusal(result: ReturnType<typeof spawnSync>) {
+  expect(result.status).toBe(2);
+  expect(result.stdout).toBe('');
+  expect(String(result.stderr).trim().split('\n')).toHaveLength(1);
+}
