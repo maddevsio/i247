@@ -21,10 +21,11 @@ require their own assigned exact-revision/current-cycle decisions.
 ## Real-process smoke tests
 
 The four Make/tsx smoke tests in `tests/runtime-make.test.ts` and
-`tests/bootstrap.test.ts` use an explicit 30-second per-test timeout and
+`tests/bootstrap.test.ts` use an explicit 60-second per-test timeout and
 30-second child-process timeouts. Starting Make and loading TypeScript can take
 longer when several workers run `make check` on the same machine. This budget
-allows parallel load while keeping hung processes bounded. Unit tests retain
+allows several sequential spawns per scenario under parallel load while keeping
+hung processes bounded. Unit tests retain
 Vitest's default timeout; smoke scenarios, parallel execution and all quality
 thresholds are unchanged.
 

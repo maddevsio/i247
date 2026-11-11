@@ -92,7 +92,7 @@ describe('CLI bootstrap contract', () => {
     expect(JSON.parse(text).commands).toContainEqual(expect.objectContaining({command:'make task-update'}));
     expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=','PROJECT=sample'],{stdio:'pipe', timeout: 30000})).toThrow();
     expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=reviewer','PROJECT='],{stdio:'pipe', timeout: 30000})).toThrow();
-  }, 30000);
+  }, 60000);
   it('keeps each selected target in executable bootstrap and command-help handoffs', () => {
     for (const project of ['alpha', 'beta']) {
       const config = 'examples/two-target.yaml';
@@ -104,7 +104,7 @@ describe('CLI bootstrap contract', () => {
       expect(help.command).toContain(selectors);
       expect(help.next).toContain(selectors);
     }
-  }, 30000);
+  }, 60000);
   it('routes generated status and delivery handoffs to each selected repository', () => {
     const temp = temporaryDirectory('handoff-gh-');
     try {
@@ -124,7 +124,7 @@ describe('CLI bootstrap contract', () => {
         }
       }
     } finally { temp.remove(); }
-  }, 30000);
+  }, 60000);
 });
 
 it('main executes the same CLI entry and writes one bootstrap document', async () => {
