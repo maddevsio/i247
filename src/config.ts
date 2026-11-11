@@ -11,6 +11,7 @@ const nonempty = <T>(values: Record<string, T>) => Object.keys(values).length > 
 const ciSource = z.strictObject({
   repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
   workflow: z.string().regex(/^[A-Za-z0-9_.-]+\.ya?ml$/),
+  timeoutMinutes: z.number().int().min(1).max(360).optional(),
   requiredJobs: z.array(z.string().trim().min(1)).min(1).refine(unique, 'Required jobs must be unique'),
 });
 

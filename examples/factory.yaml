@@ -29,6 +29,7 @@ projects:
       ciSource:
         repository: maddevsio/project-24-7
         workflow: check.yml
+        timeoutMinutes: 20 # Match the workflow job timeout.
         requiredJobs:
           - check
       decisions:

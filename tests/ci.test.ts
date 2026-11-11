@@ -14,7 +14,7 @@ function observe(runChanges = {}, jobs: unknown[] = [job], count = jobs.length) 
   reply({ ...run, ...runChanges }, { total_count: count, jobs });
   return ciSnapshot(config(), { project: 'sample', sha: head, run: '42' });
 }
-afterEach(() => vi.resetAllMocks());
+afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); });
 
 describe('direct authenticated CI observation', () => {
   it('observes only the selected project CI contract, without falling back to global CI', () => {
@@ -83,7 +83,7 @@ describe('direct authenticated CI observation', () => {
     expect(observe({ conclusion: 'cancelled' }).status).toBe('cancelled');
     expect(observe({}, [{ ...job, conclusion: 'cancelled' }]).status).toBe('cancelled');
     expect(observe({ conclusion: 'failure' }).status).toBe('failure');
-    for (const conclusion of ['failure', 'skipped', 'neutral', 'timed_out', null]) {
+    for (const conclusion of ['failure', 'skipped', 'neutral', null]) {
       expect(observe({}, [{ ...job, conclusion }]).status).toBe('failure');
     }
     expect(observe({}, [{ ...job, completed_at: null }]).status).toBe('failure');
@@ -255,4 +255,41 @@ describe('direct authenticated CI observation', () => {
       expect(vi.mocked(childProcess.spawnSync).mock.calls.every(call => call[1]?.some(value => value.includes(`repos/example/${project}/`)))).toBe(true);
     }
   });
+});
+
+
+it('reports run and job timeouts with exact candidate re-dispatch guidance', () => {
+  for (const result of [observe({ conclusion: 'timed_out' }), observe({}, [{ ...job, conclusion: 'timed_out' }])]) {
+    expect(result).toMatchObject({ status: 'timed_out', reason: 'timed_out' });
+    const next = ciNext(result, 'feature', '9');
+    expect(next).toMatchObject({ state: 'manual-retry', command: expect.stringContaining('gh workflow run') });
+    expect(next.command).toContain(`--field expected_sha='${head}'`);
+    expect(next.command).toContain("--field candidate_pr='9'");
+    expect(ciNext(result, '').command).toBeNull();
+  }
+});
+
+it('uses configured or default job budgets without counting queued time or unknown starts', () => {
+  vi.useFakeTimers();
+  const started = Date.parse(job.started_at!);
+  vi.setSystemTime(started + 20 * 60000);
+  const running = { ...job, status: 'in_progress', completed_at: null };
+  expect(observe({ status: 'in_progress' }, [running]).reason).toBe('not_terminal');
+  vi.setSystemTime(started + 20 * 60000 + 1);
+  const overdue = observe({ status: 'in_progress' }, [running]);
+  expect(overdue).toMatchObject({ status: 'pending', reason: 'timeout_budget_exceeded' });
+  expect(ciNext(overdue, 'feature')).toMatchObject({ state: 'stuck?', cancel: "gh run cancel 42 --repo 'maddevsio/project-24-7'", command: expect.stringContaining('gh workflow run') });
+  for (const candidate of [{ ...running, started_at: null }, { ...running, status: 'queued' }]) {
+    expect(observe({ status: 'in_progress' }, [candidate]).reason).toBe('not_terminal');
+  }
+  const settings = config();
+  delete settings.projects.sample.githubReadiness!.ciSource!.timeoutMinutes;
+  reply({ ...run, status: 'in_progress' }, { total_count: 1, jobs: [running] });
+  expect(ciSnapshot(settings, { project: 'sample', sha: head, run: '42' }).reason).toBe('timeout_budget_exceeded');
+  settings.projects.sample.githubReadiness!.ciSource!.timeoutMinutes = 30;
+  reply({ ...run, status: 'in_progress' }, { total_count: 1, jobs: [running] });
+  expect(ciSnapshot(settings, { project: 'sample', sha: head, run: '42' }).reason).toBe('not_terminal');
+  expect(parseConfig(settings).projects.sample.githubReadiness!.ciSource!.timeoutMinutes).toBe(30);
+  settings.projects.sample.githubReadiness!.ciSource!.timeoutMinutes = 0;
+  expect(() => parseConfig(settings)).toThrow();
 });

@@ -28,3 +28,10 @@ Project `operatingRules` contain unique `id`, `text` (1–300 characters),
 Closed expiry issues mark rules expired with “remove from config” guidance;
 unavailable observations remain unknown and visible. Remove expired entries
 through reviewed config changes. Cross-repository expiry uses the named repository.
+
+For shared-runner CI, follow [timeout guidance](manual-ci.md#shared-runner-timeout-budgets).
+A `ci-status` state of `stuck?` means an observed running job exceeded its configured
+budget, not proof of an offline runner. Inspect the named run; explicitly cancel,
+confirm termination, then use its exact-candidate re-dispatch command if authorized.
+A native `timed_out` outcome requires the same inspection before re-dispatch.
+Queued runs alone do not justify cancelling or dispatching duplicates.

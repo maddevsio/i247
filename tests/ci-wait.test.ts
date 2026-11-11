@@ -57,7 +57,7 @@ it.each(['queued', 'no-run'])('bounds %s waits to 30 minutes with capped backoff
   expect(vi.mocked(childProcess.spawnSync).mock.calls.length).toBeLessThan(200);
 });
 
-it.each(['success', 'failure', 'cancelled', 'unavailable', 'stale'])('prints normal CLI result and exit status for terminal %s', async status => {
+it.each(['success', 'failure', 'cancelled', 'timed_out', 'unavailable', 'stale'])('prints normal CLI result and exit status for terminal %s', async status => {
   github('completed', status);
   if (status === 'unavailable') vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof childProcess.spawnSync>);
   if (status === 'stale') vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 0, stdout: JSON.stringify({ ...run, id: 99 }) } as ReturnType<typeof childProcess.spawnSync>);
@@ -93,4 +93,15 @@ it('keeps queued progress off stderr when a later WAIT check hits the rate limit
   await vi.advanceTimersByTimeAsync(15000);
   await refusal;
   expect(stderr).not.toHaveBeenCalled();
+});
+
+
+it('returns overdue guidance immediately instead of polling a stuck job', async () => {
+  github('in_progress', null);
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(Date.parse(jobs[0].started_at!) + 21 * 60000));
+  const write = vi.fn();
+  await runCli(['--config', 'examples/factory.yaml', '--project', 'sample', '--format', 'json', 'ci-status', '--sha', candidateSha, '--run', '42', '--ref', 'feature', '--wait'], write);
+  expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'pending', next: { state: 'stuck?', cancel: expect.stringContaining('gh run cancel'), command: expect.stringContaining('gh workflow run') } });
+  expect(process.exitCode).toBe(2);
 });
