@@ -8,7 +8,6 @@ export function runVerbCommand(command: string, values: Record<string, string | 
   const fields = command === 'task-assign' ? ['target-role', 'target-session'] : command === 'task-release' ? ['target-role'] : command === 'task-result' ? ['pr', 'summary'] : command === 'review' ? ['pr', 'verdict', 'notes'] : command === 'deliver' ? ['pr'] : [];
   const allowed = ['config', 'project', 'role', 'session', 'issue', 'format', ...fields];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || ['config', 'project', 'role', 'session', 'issue', ...fields].some(key => !values[key])) throw new Error('Verb requires configured project, trusted role/session, issue and meaning arguments only');
-  if (values.format !== undefined && !['text', 'json'].includes(values.format)) throw new Error('Verb format must be text or json');
   const number = (value: string) => {
     if (!/^[1-9][0-9]*$/.test(value)) throw new Error('Issue/PR must be a positive integer');
     return Number(value);

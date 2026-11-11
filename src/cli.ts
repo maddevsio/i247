@@ -1,4 +1,5 @@
 import { verbCommands, runVerbCommand } from './verb-cli.js';
+import { renderCapacity, renderCi, renderBriefing, renderHelp, renderVerification, renderUpdate, renderDecision } from './output/cli.js';
 import { ciActionableBrief } from './ci-brief.js';
 import { ciNext, ciSnapshot } from './ci.js';
 import { parseArgs } from 'node:util';
@@ -22,6 +23,8 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     task: { type: 'string' }, revision: { type: 'string' }, check: { type: 'string' }, checkout: { type: 'string' },
   } });
   const [command, name] = positionals;
+  if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new Error('Output format must be text or json (brief/markdown alias text)');
+  const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
   if (command === 'help') {
     write(['project-24-7 commands', ...commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | build'].join('\n') + '\n');
     return;
@@ -35,7 +38,8 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     if (!values.config || !values.role || !values.project || positionals.length !== 2) throw new Error('command-help requires config, role, project and command');
     const config = loadConfig(values.config);
     if (!Object.hasOwn(config.projects, values.project)) throw new Error('Unknown project');
-    write(`${JSON.stringify(commandHelp(config, values.role, name!, values.project, values.config), null, 2)}\n`);
+    const result = commandHelp(config, values.role, name!, values.project, values.config);
+    output(result, () => renderHelp(result));
     return;
   }
   if (command === 'github-call') {
@@ -49,7 +53,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     if (!input || typeof input !== 'object' || !('projectId' in input) || input.projectId !== values.project) throw new Error('Input projectId must match selected project');
     const tools = createGithubTools(config, { role: values.role, sessionId: values.session });
     const result = callTool(tools, name!, input);
-    write(`${JSON.stringify(result)}\n`);
+    output(result, () => name === 'github.decision' ? renderDecision(result) : renderUpdate(result), 0);
     return;
   }
   if (['pr-status', 'pr-status-update', 'task-status', 'pr-check', 'task-deliver'].includes(command)) {
@@ -60,7 +64,8 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     if (!values.config || !values.project || values.db !== undefined || positionals.length !== 1) throw new Error('ci-status requires config and project; no database or extra arguments');
     const snapshot = ciSnapshot(loadConfig(values.config), { sha: values.sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project });
     const next = ciNext(snapshot, values.ref ?? '', snapshot.pr);
-    write(`${JSON.stringify({ brief: ciActionableBrief(snapshot, next), ...snapshot, next }, null, 2)}\n`);
+    const result = { brief: ciActionableBrief(snapshot, next), ...snapshot, next };
+    output(result, () => renderCi(result));
     return;
   }
   if (command === 'capacity') {
@@ -68,18 +73,19 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     if (values.project !== undefined) throw new Error('capacity is factory-wide and does not accept project');
     const config = loadConfig(values.config);
     authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
-    return capacitySnapshot(config).then(snapshot => { write(`${JSON.stringify(snapshot, null, 2)}\n`); });
+    return capacitySnapshot(config).then(snapshot => { output(snapshot, () => renderCapacity(snapshot)); });
   }
-  if (command === 'context-get') {
-    if (!values.config || !values.role || !values.project) throw new Error('context-get requires --config PATH --role ROLE --project PROJECT');
-    if (positionals.length !== 1 || values.db !== undefined || values.session !== undefined) throw new Error('context-get accepts only --config, --role and --project; task context is optional separate input');
-    write(startupContext(loadConfig(values.config), values.role, values.project, values.config));
+  if (command === 'briefing') {
+    if (!values.config || !values.role || !values.project) throw new Error('briefing requires --config PATH --role ROLE --project PROJECT');
+    if (positionals.length !== 1 || values.db !== undefined || values.session !== undefined) throw new Error('briefing accepts only --config, --role and --project; task context is optional separate input');
+    const source = startupContext(loadConfig(values.config), values.role, values.project, values.config);
+    write(values.format === 'json' ? source : renderBriefing(source));
     return;
   }
   if (command === 'verify') {
     if (!values.config || !values.role || !values.session || !values.project || !values.revision || !values.check || !values.checkout || values.db !== undefined || positionals.length !== 1) throw new Error('verify requires config, role, session, project, revision, check and checkout; no database');
     const result = runVerification(loadConfig(values.config), { role: values.role, sessionId: values.session }, { projectId: values.project, revision: values.revision, check: values.check, checkout: values.checkout });
-    write(`${JSON.stringify(result, null, 2)}\n`);
+    output(result, () => renderVerification(result));
     if (!result.passed) throw new Error('Verification failed');
     return;
   }

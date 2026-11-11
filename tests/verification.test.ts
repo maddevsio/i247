@@ -70,9 +70,10 @@ it('preserves failed exits, signals and spawn errors, including absent output',(
 it('CLI verify returns JSON result and fails clearly without SQLite persistence',()=>{
  const args=['--config','examples/factory.yaml','--role','implementer','--session','builder','--project','sample','--revision',candidateSha,'--check','quality','--checkout',process.cwd(),'verify'];
  vi.mocked(realpathSync).mockReturnValue('/checkout');
- const output=vi.fn();runCli(args,output);expect(JSON.parse(output.mock.calls[0][0]).passed).toBe(true);
+ const output=vi.fn();runCli(['--format','json',...args],output);expect(JSON.parse(output.mock.calls[0][0]).passed).toBe(true);
+ runCli(args,output);expect(output.mock.calls.at(-1)![0]).toContain('verify ✅ passed');
  vi.mocked(spawnSync).mockImplementation(()=>{throw new Error('failed');});
- expect(()=>runCli(args,output)).toThrow('Verification failed');
+ expect(()=>runCli(['--format','json',...args],output)).toThrow('Verification failed');
  for(const selector of ['--config','--role','--session','--project','--revision','--check','--checkout']){const missing=args.slice();missing.splice(missing.indexOf(selector),2);expect(()=>runCli(missing,output)).toThrow('requires');}
- expect(()=>runCli([...args,'--db','legacy'],output)).toThrow('no database');
+ expect(()=>runCli(['--format', 'json', ...args,'--db','legacy'],output)).toThrow('no database');
 });

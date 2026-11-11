@@ -15,9 +15,9 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     config.capacitySource = { command: [process.execPath, '-e', "process.stdout.write('{}')"], cwd: root, cacheFile: join(root, 'capacity-cache') };
     writeFileSync(join(root, 'examples/factory.yaml'), JSON.stringify(config));
     symlinkSync(join(process.cwd(), 'node_modules'), join(root, 'node_modules'));
-    const args = ['context-get', 'ROLE=implementer', 'PROJECT=sample'];
+    const args = ['briefing', 'FORMAT=json', 'ROLE=implementer', 'PROJECT=sample'];
     for (const selectors of [[], ['ROLE=', 'PROJECT=sample'], ['ROLE=reviewer', 'PROJECT=']]) {
-      const rejected = make(['context-get', ...selectors]);
+      const rejected = make(['briefing', 'FORMAT=json', ...selectors]);
       expect(rejected.status).not.toBe(0);
       expect(rejected.stdout).toBe('');
     }
@@ -31,7 +31,7 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     mkdirSync(join(root, 'dist'));
     writeFileSync(join(root, 'dist/main.js'), "throw new Error('stale generated entry');");
     const warmed = performance.now();
-    const warm = make(['capacity']);
+    const warm = make(['capacity', 'FORMAT=json']);
     expect(warm.status, warm.stderr).toBe(0);
     expect(JSON.parse(warm.stdout)).toMatchObject({ source: 'command', status: 'unknown', reason: 'malformed' });
     console.info(`runtime smoke: cold=${Math.round(coldMs)}ms warm=${Math.round(performance.now() - warmed)}ms; compiler calls=0`);
@@ -39,12 +39,12 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     // Fresh source edits, including imports, are observed without a build step.
     writeFileSync(join(root, 'src/main.ts'), "import { value } from './smoke-value.js';\nprocess.stdout.write(JSON.stringify({ value }));\n");
     writeFileSync(join(root, 'src/smoke-value.ts'), 'export const value = 42;\n');
-    expect(JSON.parse(make(['capacity']).stdout)).toEqual({ value: 42 });
+    expect(JSON.parse(make(['capacity', 'FORMAT=json']).stdout)).toEqual({ value: 42 });
     // CLI scenarios own behavior; this wrapper smoke verifies selector forwarding.
     const wiring = make(['--just-print', 'pr-status', 'pr-status-update', 'pr-check', 'task-deliver', 'PR=29', 'ISSUE=25']).stdout;
     expect(wiring.match(/--issue "25"/g)).toHaveLength(4);
     writeFileSync(join(root, 'src/smoke-value.ts'), "throw new Error('source-failed'); export const value = 43;\n");
-    const failed = make(['capacity']);
+    const failed = make(['capacity', 'FORMAT=json']);
     expect(failed.status).not.toBe(0);
     expect(failed.stdout).toBe('');
     expect(failed.stderr).toContain('source-failed');

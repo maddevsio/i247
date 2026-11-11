@@ -1,7 +1,7 @@
 import { publishReviewComment } from '../src/verb-publication.js';
 import { readinessForIssue } from '../src/pr-observation.js';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { runCli } from '../src/cli.js';
 import { temporaryDirectory } from './temp-directory.js';
 import { execFileSync } from 'node:child_process';
@@ -186,7 +186,7 @@ it('dispatches meaning-only CLI verbs with one next line and machine JSON', () =
 
 it('reads notes and maps meaning arguments, rejecting malformed selectors and extra identity fields', () => {
   const directory = temporaryDirectory('verb-notes-');
-  const notes = join(directory.path, 'notes.txt'); writeFileSync(notes, 'Independent findings');
+  const notes = path.join(directory.path, 'notes.txt'); fs.writeFileSync(notes, 'Independent findings');
   const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = 'reviewer';
   expect(() => runCli([...reviewer, '--pr', '17', '--verdict', 'approve', '--notes', notes, 'review'], () => {})).toThrow('owned');
   runCli([...args, '--pr', '17', '--summary', 'Result', 'task-result'], value => expect(value).toMatch(/^next:/));
@@ -196,7 +196,7 @@ it('reads notes and maps meaning arguments, rejecting malformed selectors and ex
   }
   expect(() => runCli([...args, 'task-start', 'extra'], () => {})).toThrow('Verb requires');
   for (const value of ['0', '-1', '1.5', 'abc']) expect(() => runCli([...args.slice(0, -2), `--issue=${value}`, 'task-start'], () => {})).toThrow('positive integer');
-  expect(() => runCli([...args, '--format', 'markdown', 'task-start'], () => {})).toThrow('format');
+  expect(() => runCli([...args, '--format', 'xml', 'task-start'], () => {})).toThrow('format');
   expect(() => runCli([...args, '--target-role', 'reviewer', '--target-session', 'reviewer', 'task-assign'], () => {})).toThrow('Only coordinator');
   expect(() => runCli([...args, '--target-role', 'reviewer', 'task-release'], () => {})).toThrow('Only coordinator');
   expect(() => runCli([...args, '--pr', '17', 'deliver'], () => {})).toThrow('Only coordinator');
