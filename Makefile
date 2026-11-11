@@ -123,3 +123,13 @@ board:
 task-edit:
 	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n $(call task_new_quote,$(ROLE)) && test -n $(call task_new_quote,$(SESSION)) || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
 	@node --import tsx src/main.ts --config $(call task_new_quote,$(CONFIG)) --project $(call task_new_quote,$(PROJECT)) --role $(call task_new_quote,$(ROLE)) --session $(call task_new_quote,$(SESSION)) task-edit --format $(call task_new_quote,$(FORMAT)) --issue $(call task_new_quote,$(ISSUE)) --input-file $(call task_new_quote,$(INPUT)) $(if $(DRY_RUN),--dry-run)
+
+.PHONY: handover
+handover: node_modules/.package-lock.json
+	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n "$(ROLE)" && test -n "$(SESSION)" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@node --import tsx src/main.ts --config "$(CONFIG)" --project "$(PROJECT)" --role "$(ROLE)" --session "$(SESSION)" --format "$(FORMAT)" handover
+# Explicit runtime releases; never update automatically during delivery.
+HARNESS_RUNTIME ?= $(HOME)/.local/share/project-24-7/runtime
+.PHONY: harness-install harness-update harness-rollback
+harness-install harness-update harness-rollback: node_modules/.package-lock.json
+	@HARNESS_RUNTIME="$(HARNESS_RUNTIME)" node --import tsx src/harness-runtime-main.ts "$@" "$(abspath $(CONFIG))" "$(or $(REF),origin/main)"

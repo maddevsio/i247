@@ -138,6 +138,12 @@
     "permission": "github.update"
   },
   {
+    "name": "handover",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=thread",
+    "description": "Rebuild coordinator inventory and operating rules from recorded facts",
+    "permission": null
+  },
+  {
     "name": "board",
     "inputs": "PROJECT=id [CONFIG=path] [FORMAT=text|json]",
     "description": "Read project tasks and next actions in one overview",

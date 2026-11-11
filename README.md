@@ -35,7 +35,8 @@ the config file; see the [two-target example](examples/two-target.yaml).
 
 Open the target repository's GitHub Issues list as the work board:
 [ sample issues ](https://github.com/maddevsio/project-24-7/issues).
-There is no CLI board command. Read an assigned issue with
+`make -s board PROJECT=sample` provides the read-only CLI overview; use
+`FORMAT=json` for full facts. Read an assigned issue with
 `make -s task-status PROJECT=sample ISSUE=140` (replace 140 with your issue).
 Follow the [worker protocol](docs/worker-protocol.md) before starting work.
 
@@ -143,3 +144,11 @@ See [architecture](docs/architecture.md), [CLI details](docs/interfaces.md),
 [coordinator entry](docs/coordinator-entry.md), [verification](docs/verification.md),
 [manual CI](docs/manual-ci.md), [CI results](docs/ci-brief.md) and
 [npm cache](docs/npm-cache.md).
+
+Live coordinators must use a verified runtime, never a development checkout.
+Run `make -s harness-install CONFIG=/absolute/factory.yaml REF=origin/main` once;
+subsequent explicit updates use `harness-update` with the same arguments. These
+commands default to `~/.local/share/project-24-7/runtime`; override
+`HARNESS_RUNTIME` for another location. Invoke live commands with
+`make -s -C <runtime>/current CONFIG=/absolute/factory.yaml ...`.
+See [runtime updates](docs/harness-runtime.md).
