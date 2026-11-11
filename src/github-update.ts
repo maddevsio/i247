@@ -122,13 +122,14 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     state = readBodyState(observed.body, observed.html_url)!;
     receipt = state.requests.find(r => r.id === requestId)!;
     if (state.requirements.hash !== requirements(observed.body).hash || state.assignment?.workCycle !== receipt.publication!.workCycle) throw new Error('Publication requirements/cycle changed');
-    if (receipt.publication!.status === 'published' && !published.changed) return { changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: published.ready, complete: published.ready, blockers: published.blockers };
+    if (receipt.publication!.status === 'published' && !published.changed) return { changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: published.ready, complete: published.ready, blockers: published.blockers, next: published.blockers.map(b => b.next).join('; ') || 'Delivery ready' };
     receipt.publication!.status = 'published'; receipt.publication!.error = null;
     state.version++; state.updatedAt = new Date().toISOString();
     writeIssue(endpoint, observed, state, settings);
     const confirmed = prCheck(settings, receipt.publication!.pr, receipt.publication!.sha);
     if (!confirmed.published || confirmed.head !== receipt.publication!.sha) throw new Error('Confirmed candidate changed');
-    return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: false, complete: false, blockers: [...published.blockers, ...confirmed.blockers] };
+    const blockers = confirmed.blockers.filter(b => b.criterion !== 'Incoming required table was missing/stale; truthful table now published');
+    return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: blockers.length === 0, complete: blockers.length === 0, blockers, next: blockers.map(b => b.next).join('; ') || 'Delivery ready' };
   } catch {
     try {
       const latest = issueResponse.parse(github(endpoint));

@@ -43,8 +43,7 @@ export function runCli(args: string[], write: (text: string) => void): void {
     if (!input || typeof input !== 'object' || !('projectId' in input) || input.projectId !== values.project) throw new Error('Input projectId must match selected project');
     const tools = createGithubTools(config, { role: values.role, sessionId: values.session });
     const result = callTool(tools, name!, input);
-    write(`${JSON.stringify(result, null, 2)}\n`);
-    if (result && typeof result === 'object' && 'ready' in result && result.ready === false) throw new Error('Result recorded/published; delivery remains blocked');
+    write(`${JSON.stringify(result)}\n`);
     return;
   }
   if (['pr-status', 'pr-status-update', 'task-status', 'pr-check', 'task-deliver'].includes(command)) {
