@@ -1,3 +1,4 @@
+import { GithubRateLimit } from '../src/github-process.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -6,7 +7,7 @@ import { metadataStart, metadataEnd, readBodyState, replaceBodyState } from '../
 import { managedSection } from '../src/markdown-source.js';
 import { projectTaskStatus } from '../src/task-status.js';
 import { VerbRefusal } from '../src/verb-refusal.js';
-import { canonicalState, githubFixture } from './github-fixture.js';
+import { canonicalState, githubFixture, pendingPublicationState } from './github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -112,4 +113,32 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   expect(() => s.run()).toThrow('sole body writer');
   vi.mocked(execFileSync).mockImplementation(() => { throw new Error('Network unavailable'); });
   expect(() => s.run()).toThrow('Network unavailable');
+  const limited = new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33');
+  vi.mocked(execFileSync).mockImplementation(() => { throw limited; });
+  expect(() => s.run()).toThrow(limited);
+});
+
+it('refuses edits during another publication before any write and names its owner', () => {
+  const s = editing();
+  const state = pendingPublicationState('pending-result');
+  s.f.setState(state);
+  const before = s.f.issues.get(8)!.body;
+  expect(() => s.run(['--format', 'json'])).toThrow(/pending-result.*implementer/);
+  expect(s.f.issues.get(8)!.body).toBe(before);
+  expect(s.output).toEqual([]);
+});
+
+it.each(['head', 'closed'])('persists retirement across an edit and later %s restoration', reason => {
+  const s = editing();
+  const state = pendingPublicationState('retired-edit');
+  s.f.setState(state);
+  if (reason === 'head') s.f.pull.head.sha = 'b'.repeat(40);
+  else s.f.pull.state = 'closed';
+  s.run();
+  const retired = s.f.state();
+  expect(retired.requests[0].publication!.status).toBe('superseded');
+  expect(retired.version).toBe(state.version + 1);
+  s.f.pull.head.sha = 'a'.repeat(40); s.f.pull.state = 'open';
+  s.run();
+  expect(s.f.state().requests[0].publication!.status).toBe('superseded');
 });

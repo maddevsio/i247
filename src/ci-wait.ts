@@ -6,7 +6,7 @@ export async function waitForCi(
   progress: (message: string) => void,
 ) {
   const deadline = Date.now() + 30 * 60 * 1000;
-  let interval = 1000;
+  let interval = 15000;
   let selected = { ...request };
   for (;;) {
     const snapshot = ciSnapshot(config, selected);
@@ -21,6 +21,6 @@ export async function waitForCi(
       }
     }
     await new Promise(resolve => setTimeout(resolve, Math.min(interval, remaining)));
-    interval = Math.min(interval * 2, 30000);
+    interval = Math.min(interval * 2, 60000);
   }
 }

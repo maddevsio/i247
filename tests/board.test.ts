@@ -160,3 +160,14 @@ it('refuses an oversized response clearly and preserves unrelated process failur
     catch (error) { expect(error).toBe(failure); }
   }
 });
+
+it('projects superseded receipts from the PR list without extra reads or retrying them', () => {
+  const state = owned(1);
+  receipt(state, 'old-head');
+  state.requests[0].publication = { pr: 101, sha: 'b'.repeat(40), workCycle: 1, status: 'pending', error: 'Head changed' };
+  issues = [issue(1, state)]; pulls = [pull(1)];
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks[0].next.action).toBe('Publish task-result (CI green)');
+  expect(board.tasks[0].readiness?.publication).toBe('No pending publication observed');
+  expect(calls).toHaveLength(2);
+});

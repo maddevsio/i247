@@ -1,3 +1,4 @@
+import { supersedePublications } from './publication-state.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
@@ -20,6 +21,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   const tasks = issues.filter(issue => issue.state === 'open').sort((a, b) => a.number - b.number).map(issue => {
     const contract = readinessForIssue(settings, issue.number);
     const observation = taskFromIssue(issue);
+    supersedePublications(contract, observation.metadata, number => pulls.find(pull => pull.number === number) ?? null);
     const task = projectTaskFacts(contract, observation, dependencyFacts(settings.repository, issue.body ?? '', number => states.get(number) ?? 'unknown'), now);
     const candidates = pulls.filter(pull => task.progress?.refs.includes(pull.html_url)
       || new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${settings.repository}/issues/|#)${issue.number}\\b`, 'i').test(pull.body ?? ''));
@@ -42,7 +44,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
       actor = 'coordinator'; next = 'Reconcile multiple candidate PRs';
     } else if (!task.assignment?.active) {
       actor = 'coordinator'; next = 'Verify admission and assign implementer'; actionable = task.labels.includes('ready');
-    } else if (!task.requirementsCurrent || task.publication.some(item => item.error !== null)) {
+    } else if (!task.requirementsCurrent || task.publication.some(item => item.status === 'pending')) {
       next = task.next; actionable = true;
     } else if (readiness) {
       actionable = true;

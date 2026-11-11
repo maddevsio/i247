@@ -1,3 +1,4 @@
+import type { ReadinessConfig } from './pr-observation.js';
 import { VerbRefusal } from './verb-refusal.js';
 import type { FactoryConfig } from './config.js';
 import { currentDecision, type BodyState } from './github-body.js';
@@ -42,4 +43,19 @@ export function validateDecisionNotes(policy: ReturnType<typeof decisionsFor>[st
 /** Explicit purpose roles authorize decisions; legacy configs retain their capability guards. */
 export function decisionPermission(config: Contract, purpose: string) {
   return config.decisions ? 'github.decision' : purpose === 'acceptance' ? 'acceptance.record' : 'review.record';
+}
+
+/** Later purposes use the same exact-head prerequisites for assignment and recording. */
+export function earlierDecisionScopes(config: ReadinessConfig, purpose: string) {
+  const policies = Object.entries(decisionsFor(config));
+  return policies.slice(0, policies.findIndex(([name]) => name === purpose)).flatMap(([name, policy]) => {
+    const scope = policy.criterion || config.outcomes.find(row => row.source === (name === 'review' ? 'review' : 'decision'))?.id;
+    return scope ? [{ purpose: name, scope }] : [];
+  });
+}
+
+export function requireEarlierDecisions(config: ReadinessConfig, state: BodyState, purpose: string, sha: string) {
+  for (const earlier of earlierDecisionScopes(config, purpose)) {
+    if (configuredDecision(config, state, earlier.purpose, earlier.scope, sha)?.verdict !== 'passed') throw new VerbRefusal(`Earlier decision ${earlier.purpose} must be published and passed for ${sha}`);
+  }
 }
