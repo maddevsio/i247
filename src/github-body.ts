@@ -2,7 +2,7 @@ import type { Actor } from './authorization.js';
 import { refuseUnfinishedCommand } from './command-receipt.js';
 import * as bodyBudget from './body-budget.js';
 import * as commandStorage from './command-storage.js';
-import { boundHistory } from './github-history.js';
+import { boundHistory, type HistoryProtection } from './github-history.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { decisionNotesSchema } from './decision-notes.js';
 import { createHash } from 'node:crypto';
@@ -67,11 +67,11 @@ export function readBodyState(body: string, issue: string): BodyState | null {
   return state;
 }
 
-export function replaceBodyState(body: string, state: BodyState, budget = bodyBudget.defaultMetadataBudgetBytes, project?: (body: string) => string): string {
+export function replaceBodyState(body: string, state: BodyState, budget = bodyBudget.defaultMetadataBudgetBytes, project?: (body: string) => string, protection?: HistoryProtection): string {
   const original = readBodyState(body, state.issue);
   if (state.schemaVersion > 1 || (original && original.schemaVersion > 1)) throw new VerbRefusal('metadata written by a newer factory; update the runtime');
   commandStorage.compactCommands(state);
-  boundHistory(state);
+  boundHistory(state, undefined, protection?.heads, false, protection?.carried);
   const current = managedSection(body, metadataStart, metadataEnd);
   for (;;) {
     const value = bodyStateSchema.parse(state);
@@ -79,7 +79,12 @@ export function replaceBodyState(body: string, state: BodyState, budget = bodyBu
     const replaced = current ? body.slice(0, current.start) + section + body.slice(current.end) : `${section}\n\n${body}`;
     const result = project ? project(replaced) : replaced;
     if (Buffer.byteLength(result, 'utf8') <= budget && Buffer.byteLength(result, 'utf8') <= bodyBudget.githubBodyByteLimit) return result;
-    if (!boundHistory(state, undefined, undefined, true)) throw new VerbRefusal(`Metadata body cannot fit ${budget}-byte target within 65536-byte cap: remaining entries are current, unfinished or referenced`);
+    if (!boundHistory(state, undefined, protection?.heads, true, protection?.carried)) {
+      const sizes = Object.entries(state).map(([name, field]) => ({ name, bytes: Buffer.byteLength(JSON.stringify(field, null, 2) ?? '', 'utf8') }));
+      sizes.push({ name: 'visibleBody', bytes: Buffer.byteLength(result, 'utf8') - Buffer.byteLength(section, 'utf8') });
+      const largest = sizes.sort((a, b) => b.bytes - a.bytes).slice(0, 3).map(field => `${field.name}=${field.bytes} bytes`).join(', ');
+      throw new VerbRefusal(`Metadata body cannot fit ${budget}-byte target within 65536-byte cap: largest protected fields ${largest}`);
+    }
   }
 }
 

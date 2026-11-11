@@ -1,3 +1,4 @@
+import { historyProtection } from './history-protection.js';
 import { withIssueWriter } from './issue-writer.js';
 import { english, translations, taskText, references, renderTaskTemplate } from './task-template.js';
 import { z } from 'zod';
@@ -58,6 +59,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     if (!values['dry-run']) {
       verifyBodyWriter(settings);
       if (schema.parse(github(endpoint)).body !== original.body) throw new Error('Issue changed before edit; read again before retry');
+      const protection = historyProtection(settings, state);
       const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
       const recovery = 'make -s task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file'].map(key => `${key === 'input-file' ? 'INPUT' : key.toUpperCase()}=${quote(values[key]!)}`).join(' ');
       const now = new Date().toISOString();
@@ -74,22 +76,22 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
         state.updatedAt = receipt.command!.startedAt;
       }
       // Budget the requested requirements and receipt before persisting any start.
-      body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes);
+      body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
       if (receipt === proposed) {
-        const started = bodyMetadata.replaceBodyState(source, state, settings.metadataBudgetBytes);
+        const started = bodyMetadata.replaceBodyState(source, state, settings.metadataBudgetBytes, undefined, protection);
         github(endpoint, { body: started });
         if (schema.parse(github(endpoint)).body !== started) throw new Error('Task edit start readback mismatch; inspect before retry');
       }
       const latest = schema.parse(github(endpoint));
-      if (latest.body !== bodyMetadata.replaceBodyState(source, state, settings.metadataBudgetBytes)) throw new Error('Issue changed before edit completion; inspect before retry');
-      body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes);
+      if (latest.body !== bodyMetadata.replaceBodyState(source, state, settings.metadataBudgetBytes, undefined, protection)) throw new Error('Issue changed before edit completion; inspect before retry');
+      body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
       github(endpoint, { body });
       if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit readback mismatch; inspect before retry');
       if (receipt.command!.finishedAt === null) {
         commandLifecycle.finishCommand(receipt, new Date().toISOString(), 0);
         state.version++;
         state.updatedAt = receipt.command!.finishedAt!;
-        body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes);
+        body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
         github(endpoint, { body });
         if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit completion readback mismatch; inspect before retry');
       }
