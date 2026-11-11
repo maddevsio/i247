@@ -9,7 +9,17 @@ help:
 	@node --import tsx src/main.ts help
 
 setup:
-	npm ci
+	@npm ci >&2
+	@touch node_modules/.package-lock.json
+
+# npm writes this marker only after installing the locked dependency tree.
+# Keep installation output off stdout so harness JSON/text stays machine-readable.
+node_modules/.package-lock.json: package.json package-lock.json
+	@echo 'Installing locked dependencies (missing or stale node_modules).' >&2
+	@npm ci >&2
+	@touch $@
+
+help build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-start task-result review task-release deliver task-new: node_modules/.package-lock.json
 
 build typecheck lint duplicates deadcode:
 	npm run $@
