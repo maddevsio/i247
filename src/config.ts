@@ -47,6 +47,7 @@ const configSchema = z.strictObject({
     }).prefault({}),
     t3ProjectId: text.optional(),
     githubReadiness: z.strictObject({
+      testFixture: z.boolean().default(false),
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
       metadataBudgetBytes: z.number().int().positive().max(maximumMetadataBudgetBytes).optional(),
       progressLimitMs: z.number().int().positive().optional(),
