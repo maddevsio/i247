@@ -637,3 +637,23 @@ it('fails closed without an issue-specific contract or configured shared default
   expect(() => readinessForIssue(config, 29)).toThrow('shared taskDefaults');
   expect(() => readinessForIssue(config, 8)).toThrow('shared taskDefaults');
 });
+
+it('refuses protected history overflow before any issue or PR write', () => {
+  const state = f.state();
+  state.assignmentHistory = Array.from({ length: 30 }, () => ({ assignment: { ...state.assignment! }, binding: null, progress: null,
+    disposition: 'stopped', reason: 'Retained reference', reference: taskUrl(), at: bodyTime }));
+  f.setState(state);
+  expect(() => update({ ...base('release-saturated', 'release'), assignmentId: state.assignment!.id, workCycle: 1,
+    disposition: 'stopped', reason: 'Release owner', reference: taskUrl() }, actors.coordinator)).toThrow('Metadata assignmentHistory limit 30');
+  expect(f.calls.some(call => call.patch)).toBe(false);
+});
+
+it('observes native PR heads before pruning decisions and refuses thirty current-head decisions', () => {
+  assign(); decide(decision());
+  const state = f.state();
+  state.decisions = Array.from({ length: 30 }, (_, i) => ({ ...state.decisions[0], id: `current-${i}` }));
+  f.setState(state); f.calls.length = 0;
+  expect(() => decide(decision('overflow'))).toThrow('Metadata decisions limit 30');
+  expect(f.calls.some(call => call.endpoint.endsWith('/pulls/17'))).toBe(true);
+  expect(f.calls.some(call => call.patch)).toBe(false);
+});

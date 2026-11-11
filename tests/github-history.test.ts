@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { boundHistory } from '../src/github-history.js';
 import { currentDecision, replaceBodyState, readBodyState, type BodyState } from '../src/github-body.js';
 import { canonicalState, canonicalText, bodyTime, taskUrl } from './github-fixture.js';
-import { candidateSha } from './fixture.js';
+import { candidateSha, previousSha } from './fixture.js';
 import { VerbRefusal } from '../src/verb-refusal.js';
 
 const request = (id: string, status?: 'pending' | 'published' | 'superseded'): BodyState['requests'][number] => ({ id, digest: 'a'.repeat(64),
@@ -51,7 +51,7 @@ describe('bounded metadata history', () => {
     const state = canonicalState();
     state.decisionAssignments = [assignment('old'), assignment('review', true), ...Array.from({ length: 9 }, (_, i) => assignment(`inactive-${i}`))];
     state.decisions = [decision('stale', 'old'), ...Array.from({ length: 30 }, (_, i) => decision(`d-${i}`))];
-    state.decisions[0].revokedAt = bodyTime;
+    state.decisions[0].revokedAt = bodyTime; state.decisions[0].sha = previousSha;
     state.decisions[1].workCycle = 9;
     state.requests = [request('d-0', 'pending')];
     boundHistory(state);
@@ -77,6 +77,43 @@ describe('bounded metadata history', () => {
     expect(state.executionHistory.map(e => e.assignmentId)).not.toContain('old-1');
     expect(state.requirementsHistory.map(h => h.requirements.hash)).not.toContain('1'.repeat(64));
     expect(state.assignmentHistory).toHaveLength(30); expect(state.executionHistory).toHaveLength(30); expect(state.requirementsHistory).toHaveLength(8);
+  });
+
+  it('retains referenced unfinished operations and decisions on the latest head after assignment release', () => {
+    const state = canonicalState();
+    state.decisionAssignments = [assignment('released')];
+    state.decisions = Array.from({ length: 30 }, (_, i) => ({ ...decision(`d-${i}`, 'released'), sha: previousSha }));
+    state.decisions.push(decision('latest', 'released'));
+    state.requests = [request('referenced'), request('discard'), ...Array.from({ length: 28 }, (_, i) => request(`r-${i}`))];
+    const pending = request('pending', 'pending'); pending.operation = JSON.stringify({ decisionId: 'd-0', operationId: 'referenced', assignmentId: 'released' });
+    state.requests.push(pending);
+    boundHistory(state);
+    expect(state.decisions.map(d => d.id)).toContain('d-0');
+    expect(state.decisions.map(d => d.id)).toContain('latest');
+    expect(state.decisions.map(d => d.id)).not.toContain('d-1');
+    expect(state.requests.map(r => r.id)).toContain('referenced');
+    expect(state.requests.map(r => r.id)).not.toContain('discard');
+  });
+
+  it('preserves an observed restored head even when the most recently recorded decision used another head', () => {
+    const state = canonicalState();
+    state.decisions = [...Array.from({ length: 30 }, (_, i) => ({ ...decision(`restored-${i}`, 'released'), sha: previousSha })), decision('newer', 'released')];
+    boundHistory(state, undefined, new Map([[17, previousSha]]));
+    expect(state.decisions).toHaveLength(30);
+    expect(state.decisions.at(-1)?.id).toBe('restored-29');
+  });
+
+  it.each(['current', 'cycle', 'requirements', 'revoked', 'no-primary'])('handles %s evidence in an active assignment on an older head', mode => {
+    const state = canonicalState(); state.decisionAssignments = [assignment('review', true)];
+    const old = { ...decision('old'), sha: previousSha };
+    if (mode === 'cycle') old.workCycle = 9;
+    if (mode === 'requirements') old.requirementsHash = 'b'.repeat(64);
+    if (mode === 'revoked') old.revokedAt = bodyTime;
+    if (mode === 'no-primary') state.assignment = null;
+    state.decisions = [old, ...Array.from({ length: 29 }, (_, i) => ({ ...decision(`stale-${i}`, 'inactive'), sha: previousSha })), decision('latest')];
+    boundHistory(state);
+    expect(state.decisions.map(d => d.id).includes('old')).toBe(mode === 'current');
+    expect(state.decisions).toHaveLength(30);
   });
 
   it('keeps active assignments and retained decision references even when that refuses overflow', () => {

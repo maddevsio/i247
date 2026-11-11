@@ -105,7 +105,9 @@ function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessC
 
 function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig) {
   supersedePublications(settings, state);
-  boundHistory(state);
+  const heads = state.decisions.length > 30 ? new Map([...new Set(state.decisions.map(d => d.pr))].map(pr =>
+    [pr, z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`)).head.sha])) : undefined;
+  boundHistory(state, undefined, heads);
   const body = issueBody(before, bodyStateSchema.parse(state), settings);
   const preflight = issueResponse.parse(github(endpoint));
   if (JSON.stringify(preflight) !== JSON.stringify(before)) throw new Error(`Issue changed before write: ${readBodyState(preflight.body, preflight.html_url)?.version !== readBodyState(before.body, before.html_url)?.version ? 'issue metadata version' : 'issue body'}; reconcile and explicitly retry`);

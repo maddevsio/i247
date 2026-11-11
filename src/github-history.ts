@@ -2,7 +2,7 @@ import type { BodyState } from './github-body.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 /** Remove oldest eligible entries only; live evidence and recovery receipts are roots. */
-export function boundHistory(state: BodyState, requestId = state.requests.at(-1)?.id) {
+export function boundHistory(state: BodyState, requestId = state.requests.at(-1)?.id, heads: ReadonlyMap<number, string> = new Map(state.decisions.map(d => [d.pr, d.sha]))) {
   function trim<T>(name: string, entries: T[], limit: number, keep: (entry: T) => boolean) {
     let excess = entries.length - limit;
     const retained = entries.filter(entry => {
@@ -14,19 +14,24 @@ export function boundHistory(state: BodyState, requestId = state.requests.at(-1)
     return retained;
   }
   const pendingIds = new Set(state.requests.filter(r => r.publication?.status === 'pending').map(r => r.id));
+  const histories = new Set(['requests', 'decisions', 'decisionAssignments', 'assignmentHistory', 'executionHistory', 'requirementsHistory']);
+  // New live-state fields automatically become reference roots, including in-flight receipts.
+  const roots = [JSON.stringify(Object.fromEntries(Object.entries(state).filter(([key]) => !histories.has(key)))),
+    ...state.requests.filter(r => pendingIds.has(r.id)).map(r => r.operation)];
+  const referenced = (value: string) => roots.some(root => root?.includes(JSON.stringify(value)));
   const currentAssignments = new Set(state.decisionAssignments.filter(a => a.active).map(a => a.id));
-  state.decisions = trim('decisions', state.decisions, 30, d => pendingIds.has(d.id) || d.id === requestId
+  state.decisions = trim('decisions', state.decisions, 30, d => pendingIds.has(d.id) || d.id === requestId || referenced(d.id) || heads.get(d.pr) === d.sha || d.sha === state.progress?.sha
     || (currentAssignments.has(d.assignmentId) && d.workCycle === state.assignment?.workCycle && d.requirementsHash === state.requirements.hash && d.revokedAt === null));
   for (const decision of state.decisions) {
     if (decision.evidence.length > 20) throw new VerbRefusal('Metadata decisions.evidence limit 20: all entries are referenced');
   }
   const decisionAssignments = new Set(state.decisions.map(d => d.assignmentId));
-  state.decisionAssignments = trim('decisionAssignments', state.decisionAssignments, 10, a => a.active || decisionAssignments.has(a.id));
+  state.decisionAssignments = trim('decisionAssignments', state.decisionAssignments, 10, a => a.active || decisionAssignments.has(a.id) || referenced(a.id));
   const receipts = new Set(state.decisions.flatMap(d => [d.id, `comment-${d.id}`]));
-  state.requests = trim('requests', state.requests, 30, r => r.id === requestId || pendingIds.has(r.id) || receipts.has(r.id) || r.id === state.progress?.operationId);
+  state.requests = trim('requests', state.requests, 30, r => r.id === requestId || pendingIds.has(r.id) || receipts.has(r.id) || referenced(r.id));
   const assignments = new Set([state.assignment?.id, state.progress?.assignmentId, state.execution?.assignmentId,
     ...state.decisionAssignments.map(a => a.id), ...decisionAssignments]);
-  if (state.assignmentHistory) state.assignmentHistory = trim('assignmentHistory', state.assignmentHistory, 30, h => assignments.has(h.assignment.id));
+  if (state.assignmentHistory) state.assignmentHistory = trim('assignmentHistory', state.assignmentHistory, 30, h => assignments.has(h.assignment.id) || referenced(h.assignment.id));
   if (state.executionHistory) state.executionHistory = trim('executionHistory', state.executionHistory, 30, e => e.assignmentId === state.execution?.assignmentId && e.workCycle === state.execution.workCycle);
   const hashes = new Set([state.requirements.hash, state.progress?.requirementsHash, ...state.decisions.map(d => d.requirementsHash)]);
   state.requirementsHistory = trim('requirementsHistory', state.requirementsHistory, 8, h => hashes.has(h.requirements.hash));
