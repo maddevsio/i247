@@ -1,3 +1,4 @@
+import { supersedePublications } from './publication-state.js';
 import { z } from 'zod';
 import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
@@ -39,6 +40,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), pull_request: z.never().optional() });
     const original = schema.parse(github(endpoint));
     const state = readBodyState(original.body, original.html_url);
+    supersedePublications(settings, state);
     refusePendingPublication(state);
     if (!state) throw new Error('task-edit requires existing managed metadata; no migration');
     const sections = [[metadataStart, metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]

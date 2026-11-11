@@ -1,6 +1,7 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { refusePendingPublication } from '../src/github-body.js';
-import { canonicalState } from './github-fixture.js';
+import { supersedePublications } from '../src/publication-state.js';
+import { canonicalState, githubFixture } from './github-fixture.js';
 import { actors, candidateSha } from './fixture.js';
 
 it('identifies the decision owner and distinguishes an exact retry from a new request', () => {
@@ -18,4 +19,17 @@ it('identifies the decision owner and distinguishes an exact retry from a new re
   expect(() => refusePendingPublication(state)).toThrow(/comment-review.*reviewer/);
   state.requests[0].publication!.status = 'published';
   refusePendingPublication(state);
+});
+
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+
+it('uses one native PR observation for multiple pending receipts on the same PR', () => {
+  const f = githubFixture();
+  const state = canonicalState();
+  state.requests = ['decision', 'comment-decision'].map(id => ({ id, digest: 'a'.repeat(64),
+    publication: { pr: 17, sha: candidateSha, workCycle: 1, status: 'pending', error: null } }));
+  f.pull.state = 'closed';
+  supersedePublications(f.config.projects.sample.githubReadiness!, state);
+  expect(state.requests.map(r => r.publication!.status)).toEqual(['superseded', 'superseded']);
+  expect(f.calls.filter(c => c.endpoint.endsWith('/pulls/17'))).toHaveLength(1);
 });

@@ -1,3 +1,4 @@
+import { supersedePublications } from './publication-state.js';
 import { configuredDecision, decisionsFor } from './decisions.js';
 import { createHash } from 'node:crypto';
 import { ciActionableBrief } from './ci-brief.js';
@@ -53,7 +54,8 @@ export type PublicationObservations = { ci: Map<string, ReturnType<typeof ciSnap
 export function prStatus(config: ReadinessConfig, facts: PrObservation, verifiedCi?: ReturnType<typeof ciSnapshot> | null) {
   const metadata = facts.metadata;
   const report = metadata?.assignment?.active && metadata.progress?.sha === facts.pull.head.sha ? metadata.progress : null;
-  const pending = metadata?.requests.find(r => r.publication?.pr === facts.pull.number && r.publication.sha === facts.pull.head.sha && r.publication.workCycle === metadata?.assignment?.workCycle && r.publication.status === 'pending');
+  const superseded = metadata?.requests.filter(r => r.publication?.pr === facts.pull.number && (r.publication.status === 'superseded' || r.publication.status === 'pending' && (r.publication.sha !== facts.pull.head.sha || facts.pull.state === 'closed' || facts.pull.merged))) ?? [];
+  const pending = metadata?.requests.find(r => r.publication?.pr === facts.pull.number && r.publication.sha === facts.pull.head.sha && r.publication.workCycle === metadata?.assignment?.workCycle && r.publication.status === 'pending' && facts.pull.state === 'open' && !facts.pull.merged);
   const rows = config.outcomes.map(row => {
       const native = nativeResult(row.source, config, facts, verifiedCi);
       const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
@@ -81,7 +83,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
     wait: first ? `${first.criterion} — ${first.owner}` : 'No scoped evidence blockers; publication requires verification.',
     next: first ? first.next : 'Verify publication and obtain any separate product decision before merge.',
     workerDeclaration: report ? { reason: report.reason, next: report.next } : null,
-    publication: pending ? `⏳ pending — operation ${pending.id}; retry the same command/request` : 'No pending publication observed',
+    publication: pending ? `⏳ pending — operation ${pending.id}; retry the same command/request` : superseded.length ? `superseded — ${superseded.map(r => r.id).join(', ')}; never retry` : 'No pending publication observed',
     readiness: first ? '⏳ incomplete — scoped checks require action; product decision is separate' : '✅ scoped checks complete — product decision and merge permission are separate',
     rows, blockers };
 }
@@ -145,6 +147,7 @@ function publishWithJobs(config: ReadinessConfig, number: number, completedJobs:
   const current = first.pull.body ?? '';
   let body: string;
   if (prose) {
+    supersedePublications(config, first.metadata);
     refusePendingPublication(first.metadata);
     if (Buffer.byteLength(prose.text) > 32768 || prose.text.includes(start) || prose.text.includes(end)) throw new Error('Invalid guarded prose input');
     const desired = replaceReadiness(prose.text, section);

@@ -1,3 +1,4 @@
+import { supersedePublications } from './publication-state.js';
 import { validateNotesLength } from './decision-notes.js';
 import { decisionsFor, validateDecisionNotes } from './decisions.js';
 import { readyTask } from './task-dependencies.js';
@@ -51,6 +52,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   const issue = z.object({ number: positive, body: z.string(), html_url: z.url() }).parse(github(endpoint));
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
   const state = readBodyState(issue.body, issue.html_url);
+  supersedePublications(settings, state);
   if (input.command === 'deliver') {
     refusePendingPublication(state);
     if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new VerbRefusal('Delivery requires a published candidate for this issue');
@@ -82,6 +84,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   const candidate = state?.requests.findLast(r => r.id.startsWith(prefix));
   const target = 'targetRole' in input ? [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.active && a.role === input.targetRole) : null;
   const retained = input.command === 'task-assign' && (!target || target.id !== candidate?.id) ? undefined : input.command === 'task-release' && target ? undefined : candidate;
+  if (retained && (retained.publication?.status === 'superseded' || state!.requests.some(r => r.id === `comment-${retained.id}` && r.publication?.status === 'superseded'))) throw new VerbRefusal('Publication superseded; never retry this request');
   const requestId = retained?.id ?? prefix + hash(state?.version ?? 0).slice(0, 12);
   const common = { projectId: input.projectId, issue: input.issue, requestId, expectedVersion: state?.version ?? 0 };
   const observations = { ci: new Map<string, ReturnType<typeof ciSnapshot>>(), briefs: new Map() };

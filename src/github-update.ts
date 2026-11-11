@@ -1,3 +1,4 @@
+import { supersedePublications } from './publication-state.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { decisionNotesSchema } from './decision-notes.js';
 import { createHash } from 'node:crypto';
@@ -233,10 +234,12 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const before = issueResponse.parse(github(endpoint));
   if (before.number !== input.issue) throw new Error('GitHub returned another issue');
   const current = readBodyState(before.body, before.html_url);
+  supersedePublications(settings, current);
   refusePendingPublication(current, input.requestId);
   const hash = digest({ actor, input });
   const previous = current?.requests.find(r => r.id === input.requestId);
   if (previous) {
+    if (previous.publication?.status === 'superseded') throw new VerbRefusal('Publication superseded; never retry this request');
     if (previous.digest !== hash) throw new Error('Request ID already has a different actor or payload');
     const tool = ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update';
     const upgrade = previous.operation === undefined;

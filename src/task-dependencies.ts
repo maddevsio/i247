@@ -1,3 +1,4 @@
+import { supersedePublications } from './publication-state.js';
 import { readBodyState, refusePendingPublication } from './github-body.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { execFileSync } from 'node:child_process';
@@ -40,7 +41,9 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   const endpoint = `repos/${settings.repository}/issues/${number}`;
   const observe = () => issueSchema.extend({ number: z.literal(number) }).parse(github(endpoint));
   const issue = observe();
-  refusePendingPublication(readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${number}`));
+  const metadata = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${number}`);
+  supersedePublications(settings, metadata);
+  refusePendingPublication(metadata);
   if (issue.state !== 'open') throw new VerbRefusal('Only open tasks may become ready');
   const dependencies = observeDependencies(settings.repository, issue.body ?? '');
   if (!dependencies.complete) throw new VerbRefusal('Dependencies unknown: require one valid task header');

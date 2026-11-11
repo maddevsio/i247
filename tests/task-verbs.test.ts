@@ -623,3 +623,42 @@ it('assigns replacement ordinals within a cycle, keeps retries stable and projec
   expect(f.state().decisionAssignments.map(a => a.owner)).toEqual(['reviewer-8', 'reviewer-8-2']);
 
 });
+
+it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is %s without losing the decision', disposition => {
+  configured(); assign();
+  f.afterWrite(endpoint => {
+    if (endpoint.endsWith('/issues/8') && f.state().requests.some(r => r.id.startsWith('comment-'))) throw new Error('Evidence write uncertain');
+  });
+  expect(() => review()).toThrow('Canonical write failed or uncertain');
+  f.afterWrite();
+  const recorded = f.state().decisions[0];
+  const pending = f.state().requests.find(r => r.id.startsWith('comment-'))!;
+  expect(pending.publication!.status).toBe('pending');
+  expect(() => assign('business')).toThrow(pending.id);
+  if (disposition === 'moved') f.pull.head.sha = previousSha;
+  if (disposition === 'closed') f.pull.state = 'closed';
+  if (disposition === 'merged') f.pull.merged = true;
+  const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  const task = projectTaskStatus(settings, 8);
+  expect(task.publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: pending.id, status: 'superseded' })]));
+  expect(prStatus(settings, observePr(settings, 17)).publication).toContain('superseded');
+  expect(() => recordGithubDecision(f.config, actors.reviewer, { projectId: 'sample', issue: 8, requestId: pending.id, action: 'retry' })).toThrow(VerbRefusal);
+  expect(() => review()).toThrow(VerbRefusal);
+  expect(f.state().decisions[0]).toEqual(recorded);
+  run('task-result', { pr: 17, summary: 'Fresh result after supersession' });
+  assign('business');
+  run('task-release', { targetRole: 'business' }, actors.coordinator);
+  expect(f.state().requests.find(r => r.id === pending.id)!.publication!.status).toBe('superseded');
+  expect(f.state().decisions[0]).toEqual(recorded);
+  const directory = temporaryDirectory('superseded-status-');
+  const config = path.join(directory.path, 'config.json');
+  fs.writeFileSync(config, JSON.stringify(f.config));
+  for (const command of ['task-status', 'pr-status']) {
+    for (const format of ['json', 'text']) {
+      const output: string[] = [];
+      runCli(['--config', config, '--project', 'sample', '--issue', '8', ...(command === 'pr-status' ? ['--pr', '17'] : []), '--format', format, command], value => output.push(value));
+      expect(output.join('')).toContain('superseded');
+    }
+  }
+  directory.remove();
+});
