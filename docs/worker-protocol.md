@@ -1,5 +1,10 @@
 # Worker protocol
 
+Use the [task template](../.github/ISSUE_TEMPLATE/task.md) when writing tasks.
+Write issues, PRs, review comments, commits and docs in the project's configured
+`language` (default `en`), as shown by `briefing`. Chat with the root follows the
+conversation's language.
+
 1. Run `make briefing ROLE=implementer PROJECT=sample`, then
    `make task-status PROJECT=sample ISSUE=N FORMAT=json`. Read the issue and current
    assignment. Use the same PROJECT/CONFIG and actual assigned SESSION throughout.
