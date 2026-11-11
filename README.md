@@ -1,272 +1,71 @@
 # project-24-7
 
-A prototype of a configurable production-process service for agents working in
-T3 Code. Configuration defines projects, roles, profiles, stages and permitted
-transitions. SQLite records tasks, assignments, session bindings and evidence.
-Role-bound tools let agents advance work without loading an instruction library.
+A small CLI harness for GitHub task coordination around T3 Code. GitHub issue
+bodies hold canonical assignments, requirements snapshots, progress and independent
+decisions. Native GitHub observations supply PR/CI facts. T3 owns conversations,
+execution, models and schedules.
 
-The user talks to a coordinator in a persistent T3 dialog and can talk directly
-to specialists in their own top-level dialogs. The coordinator keeps production
-moving; specialists perform analysis, implementation, review or monitoring.
+Node.js 22.13 or newer and authenticated `gh` are required. Install pinned
+dependencies with `make setup`; run `make help` for the supported command catalog.
+Make executes authored TypeScript directly through the pinned tsx runtime.
 
-## Status
-
-The local prototype implements YAML configuration, SQLite workflow state,
-role-bound CLI tools and a CLI lifecycle demonstration. Independent review,
-the demo, a live T3 handoff and the final post-hardening quality gate passed.
-See [acceptance](docs/acceptance.md) for evidence and limitations.
-T3 session launches use an explicit coordinator handoff, not an automatic adapter.
-
-## Development
-
-Node.js 22.13 or newer is required. On Node 22, built-in SQLite is experimental.
-From the repository root:
+Start with the configured role and project:
 
 ```sh
-make setup
-make check
-make demo
+make context-get ROLE=coordinator PROJECT=sample
+make task-status ISSUE=26 FORMAT=json
+make command-help COMMAND=task-update ROLE=coordinator PROJECT=sample
 ```
 
-`make setup` installs pinned dependencies with `npm ci`. `make demo` directly
-exercises implementation, checks, independent review and acceptance against a
-temporary database, then removes it. Its check evidence is a labelled fixture;
-no target-project command is executed. `make help` lists the individual gates.
+Bootstrap lists executable role-appropriate Make commands, required inputs,
+context pointers and authority. It reads configuration only; it claims no work.
+`command-help` returns the same JSON input schema used by execution. Get current
+version, assignment/cycle and permitted next action from `task-status`; use the
+actual assigned T3 thread ID as `SESSION`. Configuration `roles.<id>.permissions` holds internal authorization policy,
+not advertised endpoints. Selecting a role is a trusted local operator boundary,
+not OS authentication against unrestricted shell users.
 
-Every completed implementation must pass `make check`: tests with 100% coverage
-in all four dimensions, zero JSCPD duplication and zero JSCPD dead-code findings,
-alongside typechecking and build validation. See [agent rules](AGENTS.md).
-
-GitHub Actions runs `npm ci` and `make check` automatically for pushes to `main`
-and explicitly for feature candidates through `workflow_dispatch`, on the Fleet
-self-hosted runner labels `[linux, fleet-ci]`. Feature pushes and pull requests
-do not submit jobs. Dispatch supplies `expected_sha`; the job rejects a mismatch
-between requested SHA, run SHA and checkout before installing. The runner group must
-allow this repository; enabling Actions alone does not grant runner access.
-The check job has a 20-minute execution timeout and retains its command log as
-an artifact for seven days, including when a command fails. Bash pipe failure
-propagation keeps a failed installation or gate red even when the log uploads.
-Verify the actual run's commit SHA, job runner and conclusion before treating
-hosted CI as passing. A queued job or an empty check list is not success.
-
-CI selects Rolldown's pinned WASI binding with `NAPI_RS_FORCE_WASI=error` to
-avoid the native binding during Vitest startup. This retains the same Vitest
-and V8 coverage gates and fails if the WASI binding cannot load. Reproduce that
-CI path locally with `NAPI_RS_FORCE_WASI=error make check`. The previous native
-path on candidate `1d819018` failed before tests with SIGILL (exit 132) on
-`fleet-ci-01` in runs `42879409628` and `42879453849`; these runs demonstrated
-failure propagation, not a passing quality gate. CPU incompatibility is a
-working hypothesis, not a confirmed diagnosis.
-
-CI attempts project/ref-scoped local npm content before a conditional cloud
-archive restore. Local state is an untrusted performance hint; every run still
-executes locked `npm ci` and the full gate. See [npm cache behavior and trust
-limits](docs/npm-cache.md) for identity, recovery and evidence.
-
-## Specialist startup
-
-Give a specialist one command, with any configured role name:
+Publish an authorized operation from a JSON file:
 
 ```sh
-make context-get ROLE=implementer PROJECT=sample
-# Optional alternative factory configuration:
-make context-get ROLE=reviewer PROJECT=sample CONFIG=examples/factory.yaml
+make task-update ROLE=implementer SESSION=actual-thread-id INPUT=operation.json
+make task-decision ROLE=reviewer SESSION=actual-review-thread-id INPUT=decision.json
 ```
 
-This is a self-sufficient standard bootstrap; a coordinator-written prompt is
-not required. It returns versioned JSON with stable policy and capability-based
-role instructions, available tools, execution profile, configured stage transitions
-and evidence requirements, and product/technical context pointers. Additional
-context for a particular task is optional separate input and cannot override the
-factory policies. `worker` is an example role name, not a reserved built-in role.
-
-For the configured coordinator, the same bootstrap includes its complete narrow
-contract: arrange one owned T3 wakeup schedule, reconcile SQLite production on
-ticks or agent replies, advance ready state-machine transitions and launch the
-needed specialists with a short direction plus their reproducible bootstrap
-command. It handles user intervention and delegates implementation, domain
-analysis and review. Resume reuses the owned schedule ID; registration does not
-prove reminder delivery. This is operator-executed policy, not a factory
-scheduler, and running context-get does not create a schedule.
-
-Startup is read-only with respect to production state: it does not open SQLite,
-claim work, grant tools or change the startup-bound CLI identity.
-Runtime Make commands execute source through pinned local `tsx` without compiling;
-stdout is one JSON document, bounded to 16384 UTF-8 bytes. See the
-[startup contract](docs/interfaces.md#read-only-startup-context) for failures and
-how this differs from assignment-owned `context.get`.
-
-Project configuration can name a delegated product owner in `deliveryAuthority`.
-The example delegates the nine approved prototype tasks to the root T3 thread;
-scope questions and acceptance packets go there while that mandate is active.
-Its decisions are recorded as delegated authority, never as human actions.
-Unconfigured projects retain the user as decision owner. Delivery still requires
-the current approved task, exact independently reviewed revision, real quality
-gate and scoped product-owner acceptance, followed by expected-head guarded merge
-without admin/bypass. Bootstrap guidance grants no runtime permissions. Hosted
-checks absent from GitHub are not green; the owner explicitly accepted the local
-gates for PR #2 before its guarded merge. The coordinator persists this scoped
-mandate with its existing alarm context so ticks/resume do not repeat resolved
-approval questions. No additional work beyond the approved backlog is implied.
-
-## Capacity
-
-`make capacity [CONFIG=path]` reads an optional configured external JSON command
-source and returns sanitized observed quota/freshness. Fleet's existing
-`make -s agent-capacity FORMAT=json` is the first supported source protocol; its
-collectors and credential handling remain there. Capacity is advisory, not a
-workflow gate or model selector. The portable example remains unconnected. See
-[capacity contract](docs/interfaces.md#advisory-capacity-command) for configuration,
-fixed execution bounds and snapshot reuse; [live smoke](docs/capacity.md) records
-the actual source verification.
-
-## Manual intake and agent connections
-
-Create a task in the sample project:
+Commands enforce role, current ownership, version, requirements hash, revision,
+cycle, independent decisions and explicit retry identity. Keep the same request ID
+when retrying a pending operation. Publication failures remain visible; inspect
+current canonical state before retrying. GitHub writes are not transactional.
+One writer acts on each conflicting body at a time. The configured account must
+match the body writer. No manual body editing is needed for normal operation.
 
 ```sh
-node --import tsx src/main.ts --config examples/factory.yaml --db .state/factory.sqlite \
-  --role coordinator --session director call task.create \
-  '{"requestId":"first-task","projectId":"sample","processId":"feature","title":"Prototype task"}'
+make pr-status PR=30 ISSUE=26 FORMAT=markdown
+make pr-check PR=30 ISSUE=26 SHA=full-candidate-sha
+make ci-status SHA=full-candidate-sha
+make capacity
 ```
 
-Use a stable `requestId` when retrying the same request. Edit
-`examples/factory.yaml` or provide another config to point at target projects.
-Project roots resolve relative to the configuration file; context pointers
-resolve inside that project root. Execution profiles name the intended T3
-provider/model and do not install or authenticate them.
+Missing checks or observations stay unknown. Read JSON status as the CI result;
+command exit success alone does not prove CI success. Configured contract selectors
+and required checks govern readiness. Root handles current user-approved GitHub
+tasks and explicit manual reconciliation within the delegated product scope.
+See [coordinator entry](docs/coordinator-entry.md) for routing policy.
 
-The operator supplies role/session at CLI startup; tool arguments cannot select
-another identity. Factory calls use the same config and database. Inspect a
-role's tools by replacing `call task.create '{...}'` with `tools`.
-See [tool contracts and T3 handoff](docs/interfaces.md) for the complete protocol.
+`make verify ROLE=implementer SESSION=actual-thread-id PROJECT=sample
+REVISION=full-sha CHECK=quality CHECKOUT=/expected/checkout` runs only the named
+configured Make target on a clean exact revision, checking identity before and
+after execution. It returns bounded JSON command/result evidence; publish relevant
+evidence through the owned GitHub operation. It does not manufacture assignment
+ownership, acceptance or a durable verification record. See
+[verification](docs/verification.md).
 
-## Scope
+Every finished implementation must pass `make check`: typecheck, lint, tests with
+100% statements/branches/functions/lines, zero JSCPD clones, zero dead-code findings,
+and build. No threshold weakening or suppressions.
+GitHub Actions runs the same gate on the configured Fleet runner; verify exact SHA,
+runner and terminal job results. `NAPI_RS_FORCE_WASI=error make check` reproduces
+the supported WASI binding path. Build artifacts are optional outputs, not CLI
+inputs. GitHub issues are the sole task and requirements source; no parallel specification workflow is required.
 
-The first prototype provides durable workflow state, role-specific CLI
-tools, project context pointers, revision-bound verification and a runnable CLI
-scenario. T3 session creation can use a durable launch intent followed by an
-explicit binding to the top-level thread created through T3's real tools.
-The coordinator requests a launch intent, creates the actual independent dialog
-with T3 tools, and records its returned thread ID and URI with `launch.bind`.
-The user may speak directly to that specialist; a subagent relay is not required.
-
-Task sources and quota providers remain replaceable ports. Manual task creation
-is sufficient for the prototype; choosing a task-management product is deferred.
-T3 already owns sessions, schedules and model execution. We do not replace them.
-
-## Verification
-
-`make verify` executes a named project-configured Make target and automatically
-records bounded command/result evidence for an owned assignment's exact revision.
-The sample's `CHECK=quality` selects the real `make check`. Supply explicit
-`TASK`, `REVISION`, `CHECKOUT`, `ROLE`, `SESSION`, `CONFIG` and `DB` selectors;
-submit work first. See [verification contract](docs/verification.md).
-
-The approved new pilot uses GitHub as its sole durable production truth. This
-SQLite workflow retains legacy history and in-flight tasks; this change adds no
-pilot dual store, migration or GitHub adapter. Exact revision/cycle semantics and
-allowlisted verification are reusable contracts for the separate pilot owner.
-
-## Current limitations
-
-- `check.record` stores an agent's declaration of a check result. It does not run
-  shell commands, retrieve CI evidence or authenticate that a command passed.
-  `check.run` separately executes configured local Make targets and identifies
-  automatic runner evidence; it does not authenticate external hosted CI.
-- There is no automatic T3 runtime adapter or external task-source integration.
-  Optional command-backed capacity reads an existing external quota source; absent
-  configuration remains unknown. The coordinator performs the
-  documented launch/bind handoff using T3's genuine tools.
-- Identity and capability enforcement protect this local service. An agent with
-  unrestricted shell access can start another process or alter local files; this
-  is not an OS sandbox or a multi-tenant authentication boundary.
-- SQLite preserves production records across restart. It does not preserve
-  running external processes or guarantee exactly-once external side effects.
-
-## Design and requirements
-
-- [Architecture and module boundaries](docs/architecture.md)
-- [Accepted Fleet process provenance](docs/salvage/fleet-process.md)
-- [GitHub pilot requirements](https://github.com/maddevsio/project-24-7/issues/8)
-- [Verification record](docs/acceptance.md)
-
-GitHub issues are the task source. The proposed design draws on the supplied
-DeepSeek Super-agent article; direct specialist dialogs and role-specific
-state-machine tools are explicit user requirements that differ from the article's
-centralized external interaction.
-
-For a direct authenticated CI observation independent of T3's watcher:
-
-```sh
-make ci-status SHA=<full-current-sha> REF=<current-feature-ref>
-# Optional RUN=<id> observes only that run's current attempt.
-```
-
-Read JSON `status`, not the command exit code, as the CI result. Required jobs,
-run and job conclusions must all be terminal successful. See the
-[direct CI contract](docs/interfaces.md#direct-github-ci-snapshot) for configuration,
-negative states, execution bounds and explicit PR merge identity. Call once after
-relevant events/ticks; empty checks and watcher silence are never green.
-Existing verified green at the current SHA is sufficient, including across PR
-stage changes. Pending means wait for its existing run; no duplicate submission.
-Missing/stale evidence returns an explicit SHA-bound manual dispatch suggestion;
-failed/cancelled evidence requires inspection and an explicit current-SHA retry.
-`pr-check` does not dispatch or rerun CI. An authorized agent/operator executes
-the separate suggested GitHub command after the final local gate without a new
-human permission prompt. See the [manual candidate policy](docs/manual-ci.md).
-
-## GitHub pilot PR readiness
-
-The issue #8 pilot uses GitHub as sole production authority; legacy SQLite work
-continues separately. Project `githubReadiness` configuration defines repository,
-sole body-writer account, required native check names and stable outcome rows.
-
-```sh
-make pr-status PR=16 ISSUE=8 FORMAT=markdown
-make pr-status PR=16 ISSUE=8 FORMAT=json
-make pr-status-update PR=16 ISSUE=8
-# Optional configured project/config: PROJECT=sample CONFIG=examples/factory.yaml
-```
-
-Rendering is read-only. Publishing replaces only the marked readiness section,
-preserves human prose, checks current observations and exact readback, and skips
-identical updates. The assigned body writer runs it after first PR creation,
-each candidate change and before handing off their own evidence. Only one writer
-acts on a given body at a time; coordinator publishes later facts through this command.
-Never fill another role's verdict. API failures abort visibly; inspect uncertain
-writes before explicit retry. A concurrent edit can still race GitHub's
-nontransactional update: this is not exactly-once or OS-level role authentication.
-
-Current output combines native exact-head CI/reviews with canonical managed BODY
-results and independent decisions. Native CI pass alone is not overall readiness.
-Use the [worker completion protocol](docs/worker-protocol.md) for assignment,
-result publication, explicit retry, CI and delivery. See the
-[managed task contract](docs/interfaces.md#github-managed-task-protocol),
-[pilot requirements](https://github.com/maddevsio/project-24-7/issues/8),
-[coordinator entry](docs/coordinator-entry.md) and [filled example](docs/examples/pr-readiness.md).
-
-The dependent task-status slice adds `make task-status ISSUE=8 FORMAT=markdown`
-(or `FORMAT=json`). It reads canonical GitHub assignment/reconciliation/binding
-and worker-progress comments plus configured children #11–15. Output names the
-wait reason, assigned owner or explicit unassigned, next permitted action/trigger,
-source timestamp and references. Parent-scoped child progress is a declaration,
-not a fabricated child assignment or independent readiness verdict. Current MAIN
-requirements are hashed; changed requirements block work until reconciliation.
-Rendering, labels and managed headers never create progress or ownership. This
-read-only slice does not mutate assignments/decisions or prove live acceptance.
-
-The sample coordinator uses its separate `coordinator` profile declaring
-`codex` / `gpt-6.1-terra`; shared `default` and specialist role profiles are
-unchanged. This declaration does not apply a model to an existing T3 thread.
-T3 runtime selects the actual model and medium reasoning effort. There is no
-automatic adapter or reasoning-options schema in the factory.
-
-Ordinary PRs use the same harness with their actual issue: for example,
-`make pr-status PR=29 ISSUE=25 FORMAT=json` and
-`make pr-status-update PR=29 ISSUE=25`. `ISSUE` selects configured issue criteria
-or shared task defaults; PR numbers never select issues. Explicit `CONTRACT`
-remains supported and must match `ISSUE` when both are supplied. PR commands
-reject an omitted issue/contract instead of reading retired pilot facts. See the
-[worker protocol](docs/worker-protocol.md#ordinary-issue-selectors-and-publication)
-for guarded prose cleanup, delivery, and primary owner release.
+Follow [worker completion protocol](docs/worker-protocol.md) for assignment, publication, explicit retries, manual candidate CI and independent decisions.

@@ -1,13 +1,12 @@
 import { ciNext, ciSnapshot } from './ci.js';
 import { parseArgs } from 'node:util';
 import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { loadConfig } from './config-file.js';
 import { capacitySnapshot } from './capacity.js';
-import { authorize, Factory } from './domain/engine.js';
-import { runDemo } from './demo.js';
-import { Store } from './storage.js';
-import { callTool, createTools, createGithubTools } from './tools.js';
+import { authorize } from './authorization.js';
+import { runVerification } from './verification.js';
+import { commandHelp, commandCatalog } from './command-catalog.js';
+import { callTool, createGithubTools } from './tools.js';
 import { startupContext } from './bootstrap.js';
 import { runGithubCommand } from './github-cli.js';
 
@@ -19,8 +18,17 @@ export function runCli(args: string[], write: (text: string) => void): void {
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
     task: { type: 'string' }, revision: { type: 'string' }, check: { type: 'string' }, checkout: { type: 'string' },
   } });
-  const [command, name, input] = positionals;
+  const [command, name] = positionals;
+  if (command === 'help') {
+    write(['project-24-7 commands', ...commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | build'].join('\n') + '\n');
+    return;
+  }
   if (command !== 'verify' && [values.task, values.revision, values.check, values.checkout].some(value => value !== undefined)) throw new Error('Verification selectors require verify');
+  if (command === 'command-help') {
+    if (!values.config || !values.role || !values.project || positionals.length !== 2) throw new Error('command-help requires config, role, project and command');
+    write(`${JSON.stringify(commandHelp(loadConfig(values.config), values.role, name!), null, 2)}\n`);
+    return;
+  }
   if (command === 'github-call') {
     if (!values.config || !values.role || !values.session || values.db !== undefined) throw new Error('GitHub process requires configured immutable startup role/session; no database');
     const tools = createGithubTools(loadConfig(values.config), { role: values.role, sessionId: values.session });
@@ -55,29 +63,12 @@ export function runCli(args: string[], write: (text: string) => void): void {
     write(startupContext(loadConfig(values.config), values.role, values.project));
     return;
   }
-  if (command === 'demo') {
-    if (!values.config) throw new Error('demo requires --config PATH');
-    write(`${JSON.stringify(runDemo(loadConfig(values.config)), null, 2)}\n`);
+  if (command === 'verify') {
+    if (!values.config || !values.role || !values.session || !values.project || !values.revision || !values.check || !values.checkout || values.db !== undefined || positionals.length !== 1) throw new Error('verify requires config, role, session, project, revision, check and checkout; no database');
+    const result = runVerification(loadConfig(values.config), { role: values.role, sessionId: values.session }, { projectId: values.project, revision: values.revision, check: values.check, checkout: values.checkout });
+    write(`${JSON.stringify(result, null, 2)}\n`);
+    if (!result.passed) throw new Error('Verification failed');
     return;
   }
-  if (!values.config || !values.db || !values.role || !values.session) throw new Error('Required: --config PATH --db PATH --role ROLE --session SESSION');
-  if (command !== 'call' && command !== 'tools' && command !== 'verify') throw new Error('Expected tools, verify, or call TOOL JSON');
-  if (command === 'call' && (name === undefined || input === undefined)) throw new Error('call requires a tool name and JSON arguments');
-  const config = loadConfig(values.config);
-  fs.mkdirSync(path.dirname(values.db), { recursive: true });
-  const store = new Store(values.db);
-  try {
-    const tools = createTools(config, { role: values.role, sessionId: values.session }, new Factory(config, store));
-    if (command === 'verify') {
-      if (!values.task || !values.revision || !values.check || !values.checkout || positionals.length !== 1) throw new Error('verify requires task, revision, check and checkout');
-      const result = callTool(tools, 'check.run', { taskId: values.task, revision: values.revision, check: values.check, checkout: values.checkout }) as { result: { passed: boolean } };
-      write(`${JSON.stringify(result, null, 2)}\n`);
-      if (!result.result.passed) throw new Error('Verification failed; attempt and bounded result recorded');
-    } else {
-      const result = command === 'tools' ? tools.map(({ name: toolName, description }) => ({ name: toolName, description })) : callTool(tools, name!, JSON.parse(input!));
-      write(`${JSON.stringify(result, null, 2)}\n`);
-    }
-  } finally {
-    store.close();
-  }
+  throw new Error('Unknown command; use make help');
 }
