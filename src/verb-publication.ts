@@ -1,3 +1,4 @@
+import { retirePublications } from './publication-state.js';
 import { readyDependents } from './task-dependencies.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { githubExec as execFileSync } from './github-process.js';
@@ -7,6 +8,7 @@ import { prCheck } from './pr-status.js';
 
 /** A durable decision receipt precedes this explicitly retryable external publication. */
 export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker = 'Review') {
+  retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
   const current = z.object({ head: z.object({ sha: z.string() }) }).parse(github(`${root}/pulls/${pr}`));
   if (current.head.sha !== sha) throw new Error('Decision candidate changed before comment publication');
@@ -25,6 +27,7 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
 
 /** Published exact-head readiness precedes merge; retries observe external outcomes first. */
 export function deliverCandidate(settings: ReadinessConfig, pr: number) {
+  retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
   const observe = () => z.object({ number: z.literal(pr), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`${root}/pulls/${pr}`));
   const before = observe();
