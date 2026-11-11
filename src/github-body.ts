@@ -37,6 +37,7 @@ export const bodyStateSchema = z.looseObject({ schemaVersion: z.number().int().p
     progress: progressSchema.loose().nullable(), execution: executionSchema.nullable().optional(), disposition: z.enum(['stopped', 'completed']), reason: text, reference, at: z.iso.datetime() })).max(30).optional(),
   binding: z.looseObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(), progress: progressSchema.loose().nullable(),
   execution: executionSchema.nullable().optional(),
+  delivery: z.strictObject({ pr: z.number().int().positive(), sha, at: z.iso.datetime() }).optional(),
   executionHistory: z.array(executionSchema).max(30).optional(),
   decisions: z.array(decisionSchema).max(30), requirementsHistory: z.array(z.looseObject({ requirements: requirementsSchema, reference, at: z.iso.datetime() })).max(8),
   legacy: z.looseObject({ disposition: z.literal('historical-provenance-only'), references: z.array(reference).max(30) }),

@@ -59,7 +59,7 @@ export function githubFixture() {
   });
   return { config, issues, pull, checks, reviews, calls, comments, ciSpy,
     state: (number = 8) => readBodyState(issues.get(number)!.body, taskUrl(number))!,
-    setState: (state: BodyState) => { issues.get(Number(state.issue.split('/').at(-1)))!.body = replaceBodyState(canonicalText, state); },
+    setState: (state: BodyState, body = canonicalText) => { issues.get(Number(state.issue.split('/').at(-1)))!.body = replaceBodyState(body, state); },
     hook: (value?: typeof hook) => { hook = value; }, afterWrite: (value?: typeof afterWrite) => { afterWrite = value; } };
 }
 
