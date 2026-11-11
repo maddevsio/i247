@@ -31,7 +31,7 @@
    `Review: APPROVE|CHANGES @ <sha>`. Assigned reviewers and acceptors also record
    their own decisions with `make task-decision PROJECT=sample ROLE=reviewer
    SESSION=actual-thread-id INPUT=decision.json` (use the acceptor role for acceptance).
-   `command-help COMMAND=task-decision` gives fields. Comments alone do not satisfy
+   `make command-help COMMAND=task-decision PROJECT=sample ROLE=reviewer` gives fields. Comments alone do not satisfy
    the managed decision gate. The author and coordinator cannot supply these verdicts.
 8. After independent decisions and CI, run `make task-deliver PROJECT=sample PR=P
    ISSUE=N SHA=full-head-sha`. Resolve blockers with their owners. The authorized
