@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { temporaryDirectory } from './temp-directory.js';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { stringify } from 'yaml';
-import { loadConfig } from '../src/config-file.js';
+import * as yaml from 'yaml';
+import * as configFile from '../src/config-file.js';
 
 vi.mock('../src/cli.js', () => ({ runCli: vi.fn() }));
 afterEach(() => { process.exitCode = undefined; vi.restoreAllMocks(); });
@@ -101,9 +101,9 @@ it.each([
 ] as const)('refuses invalid profile %s=%j without a stack trace', (field, value, diagnostic) => {
   const directory = temporaryDirectory('invalid-profile-');
   try {
-    const config = loadConfig('examples/factory.yaml');
+    const config = configFile.loadConfig('examples/factory.yaml');
     const path = join(directory.path, 'config.yaml');
-    writeFileSync(path, stringify({ ...config, profiles: { ...config.profiles, coordinator: { ...config.profiles.coordinator, [field]: value } } }));
+    writeFileSync(path, yaml.stringify({ ...config, profiles: { ...config.profiles, coordinator: { ...config.profiles.coordinator, [field]: value } } }));
     const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', path, '--project', 'sample', '--role', 'coordinator', '--format', 'json', 'briefing'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
     expect(result.status).toBe(2);
     expect(result.stdout).toBe('');
