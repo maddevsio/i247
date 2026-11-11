@@ -1,4 +1,4 @@
-import { ciSnapshot } from './ci.js';
+import { taskCandidate } from './task-candidate.js';
 import { renderPublication } from './output/pr-status-update.js';
 import { renderDelivery } from './output/task-deliver.js';
 import { renderCheck } from './output/pr-check.js';
@@ -27,9 +27,8 @@ export function runGithubCommand(command: string, values: Record<string, string 
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
   const settings = readinessForIssue(project.githubReadiness, Number(values.issue));
   if (task) {
-    const status = projectTaskStatus(settings, Number(selector));
-    const candidate = status.candidate ?? status.progress?.revision;
-    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, candidate ? ciSnapshot(settings, { sha: candidate }) : null));
+    const status = taskCandidate(settings, projectTaskStatus(settings, Number(selector)));
+    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci));
   } else if (gate) {
     const result = prCheck(settings, Number(selector), values.sha);
     write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : command === 'task-deliver' ? renderDelivery(result) : renderCheck(result));
