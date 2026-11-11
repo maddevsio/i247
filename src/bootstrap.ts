@@ -22,6 +22,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
       ci: 'Push; dispatch once per ci-status hint; make ci-status SHA=<full-head-sha> REF=<branch> PR=N WAIT=1; on success publish task-result immediately. Exact-SHA CI must pass make check.',
       failure: 'Read ci-status brief, fix, run make check-fast and push.',
       ...(roleId === config.topology.coordinator ? { action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, prompt green-CI owners for results, assign review after results, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
+    communication: roleId === config.topology.coordinator ? null : 'Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.',
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
     taskTemplate: roleId === config.topology.coordinator ? '.github/ISSUE_TEMPLATE/task.md' : null,
     taskCreation: roleId === config.topology.coordinator && role.permissions.includes('github.update')
@@ -49,7 +50,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
       `Reject with ${decision.verdicts.negative}, naming the failing AC-NN and reproduction; otherwise use ${decision.verdicts.positive}. NOTES limit: ${decisionNotesLimit} characters.`,
     ] : [`Review the exact PR head independently; record findings and revision-bound evidence in NOTES (limit: ${decisionNotesLimit} characters).`] : null,
     decisionSequence: roleId === config.topology.coordinator ? 'Assign acceptors after review passed; deliver after all required configured decisions.' : null,
-    threadTitles: 'Title assigned T3 threads with the task-assign alias: <role>-<issue>, with -c<cycle> after the first cycle. Never invent the alias.',
+    threadTitles: 'Title assigned T3 threads with the task-assign alias: <role>-<issue>, with -c<cycle> after the first cycle and -<ordinal> for replacements within a cycle. Never invent the alias.',
     commands: roleCommands(config, roleId).filter(c => !decision || c.command !== 'make review' || decision.guidance === 'code-review'),
     queue: roleId === config.topology.coordinator && project.githubReadiness ? {
       command: `gh issue list --repo ${project.githubReadiness.repository} --state open --limit 50 --json number,title,labels,url`,

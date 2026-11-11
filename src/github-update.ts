@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 import { authorize, type Actor } from './authorization.js';
 import { bodyStateSchema, progressSchema, checkpointFactsSchema, currentDecision, pendingPublications, readBodyState, replaceBodyState, type BodyState } from './github-body.js';
+import type { PublicationObservations } from './pr-status.js';
 import { prCheck } from './pr-status.js';
 import { managedSection } from './markdown-source.js';
 import { github, verifyBodyWriter, readinessForIssue, type ReadinessConfig } from './pr-observation.js';
@@ -102,7 +103,7 @@ function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessC
 function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig) {
   const body = issueBody(before, bodyStateSchema.parse(state), settings);
   const preflight = issueResponse.parse(github(endpoint));
-  if (JSON.stringify(preflight) !== JSON.stringify(before)) throw new Error('Issue changed before write; reconcile and explicitly retry');
+  if (JSON.stringify(preflight) !== JSON.stringify(before)) throw new Error(`Issue changed before write: ${readBodyState(preflight.body, preflight.html_url)?.version !== readBodyState(before.body, before.html_url)?.version ? 'issue metadata version' : 'issue body'}; reconcile and explicitly retry`);
   github(endpoint, { body });
   const readback = issueResponse.parse(github(endpoint));
   if (readback.body !== body) throw new Error('BODY readback mismatch; outcome uncertain, inspect before explicit retry');
@@ -116,12 +117,16 @@ function publicationError(error: unknown): Error {
   const http = /\bHTTP[ :]+([45]\d{2})\b/i.exec(detail);
   if (http) return new Error(`GitHub API error (HTTP ${http[1]})`);
   const fact = /^(BODY readback mismatch|Publication readback mismatch|PR facts changed before publication|Publication candidate SHA is stale|Issue changed before write|Publication requirements\/cycle (?:are stale|changed)|Authorized candidate publication did not complete|Confirmed candidate changed)\b/.exec(detail);
-  if (fact) return new Error(`Publication error: ${fact[1]}`);
+  if (fact) {
+    const changed = /^(?:PR facts changed before publication|Issue changed before write): ([a-z_, ]+); reconcile and explicitly retry$/.exec(detail);
+    const names = changed?.[1].split(', ').filter(name => ['head', 'body', 'draft', 'state', 'merged', 'merge_commit_sha', 'number', 'html_url', 'user', 'issue', 'checks', 'reviews', 'ci', 'issue metadata version', 'issue body'].includes(name));
+    return new Error(`Publication error: ${fact[1]}${names?.length ? ': ' + names.join(', ') : ''}`);
+  }
   const kind = error instanceof Error && /^(Error|TypeError|SyntaxError|RangeError|ZodError)$/.test(error.name) ? error.name : 'Unknown error';
   return new Error(`${kind}: publication failed; no safe diagnostic fact available`);
 }
 
-function finishPublication(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean) {
+function finishPublication(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean, observations?: PublicationObservations) {
   let observed = issueResponse.parse(github(endpoint));
   let state = readBodyState(observed.body, observed.html_url)!;
   let receipt = state.requests.find(r => r.id === requestId)!;
@@ -132,7 +137,7 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
       receipt.publication.error = null; state.version++; state.updatedAt = new Date().toISOString();
       observed = writeIssue(endpoint, observed, state, settings);
     }
-    const published = prCheck(settings, receipt.publication.pr, receipt.publication.sha);
+    const published = prCheck(settings, receipt.publication.pr, receipt.publication.sha, observations);
     if (!published.published || published.head !== receipt.publication.sha) throw new Error('Authorized candidate publication did not complete');
     observed = issueResponse.parse(github(endpoint));
     state = readBodyState(observed.body, observed.html_url)!;
@@ -142,7 +147,7 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     receipt.publication!.status = 'published'; receipt.publication!.error = null;
     state.version++; state.updatedAt = new Date().toISOString();
     writeIssue(endpoint, observed, state, settings);
-    const confirmed = prCheck(settings, receipt.publication!.pr, receipt.publication!.sha);
+    const confirmed = prCheck(settings, receipt.publication!.pr, receipt.publication!.sha, observations);
     if (!confirmed.published || confirmed.head !== receipt.publication!.sha) throw new Error('Confirmed candidate changed');
     const blockers = confirmed.blockers.filter(b => b.criterion !== 'Incoming required table was missing/stale; truthful table now published');
     return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: blockers.length === 0, complete: blockers.length === 0, blockers, next: blockers.map(b => b.next).join('; ') || 'Delivery ready' };
@@ -162,7 +167,7 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
   }
 }
 
-function retryGithub(config: FactoryConfig, actor: Actor, input: z.infer<typeof retryInput>, tool: 'github.update' | 'github.decision', clock: () => Date): unknown {
+function retryGithub(config: FactoryConfig, actor: Actor, input: z.infer<typeof retryInput>, tool: 'github.update' | 'github.decision', clock: () => Date, observations?: PublicationObservations): unknown {
   const settings = config.projects[input.projectId]?.githubReadiness;
   if (!settings) throw new Error('Project has no GitHub BODY contract');
   const issue = issueResponse.parse(github(`repos/${settings.repository}/issues/${input.issue}`));
@@ -171,20 +176,20 @@ function retryGithub(config: FactoryConfig, actor: Actor, input: z.infer<typeof 
   if (!receipt?.operation || receipt.tool !== tool) throw new Error('Unknown/legacy retry receipt; provide the original request without inventing a new ID');
   const original = JSON.parse(receipt.operation);
   if (original.action === 'retry') throw new Error('Invalid recursive retry receipt');
-  return tool === 'github.update' ? updateGithubTask(config, actor, original, clock) : recordGithubDecision(config, actor, original);
+  return tool === 'github.update' ? updateGithubTask(config, actor, original, clock, observations) : recordGithubDecision(config, actor, original, observations);
 }
 
 function runMutation<T extends Update | Decision>(config: FactoryConfig, actor: Actor, raw: unknown,
   tool: 'github.update' | 'github.decision', schema: z.ZodType<T | z.infer<typeof retryInput>>,
-  operation: (input: T, state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date = () => new Date()): unknown {
+  operation: (input: T, state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date = () => new Date(), observations?: PublicationObservations): unknown {
   authorize(config, actor, tool);
   const input = schema.parse(raw);
-  if (input.action === 'retry') return retryGithub(config, actor, input, tool, clock);
-  return mutate(config, actor, input, (state, settings, now) => operation(input as T, state, settings, now), clock);
+  if (input.action === 'retry') return retryGithub(config, actor, input, tool, clock, observations);
+  return mutate(config, actor, input, (state, settings, now) => operation(input as T, state, settings, now), clock, observations);
 }
 
-export function recordGithubDecision(config: FactoryConfig, actor: Actor, raw: unknown): unknown {
-  return runMutation(config, actor, raw, 'github.decision', githubDecisionInput, decisionOperation(config, actor));
+export function recordGithubDecision(config: FactoryConfig, actor: Actor, raw: unknown, observations?: PublicationObservations): unknown {
+  return runMutation(config, actor, raw, 'github.decision', githubDecisionInput, decisionOperation(config, actor), undefined, observations);
 }
 
 function decisionOperation(config: FactoryConfig, actor: Actor) {
@@ -213,7 +218,7 @@ function decisionOperation(config: FactoryConfig, actor: Actor) {
   };
 }
 
-function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, operation: (state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date) {
+function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, operation: (state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date, observations?: PublicationObservations) {
   const project = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no GitHub BODY contract');
   const settings = readinessForIssue(project.githubReadiness, input.issue);
@@ -232,7 +237,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
       previous.operation = JSON.stringify(input); previous.tool = tool; current!.version++;
       writeIssue(endpoint, before, current!, settings);
     }
-    return finishPublication(settings, endpoint, input.requestId, upgrade);
+    return finishPublication(settings, endpoint, input.requestId, upgrade, observations);
   }
   if ((current?.version ?? 0) !== input.expectedVersion) throw new Error('Stale BODY version; reconcile before explicit retry');
   const now = clock().toISOString();
@@ -259,10 +264,10 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
     failure.message = `Canonical write failed or uncertain: ${failure.message}; inspect and retry the same requestId=${input.requestId}`;
     throw failure;
   }
-  return finishPublication(settings, endpoint, input.requestId, true);
+  return finishPublication(settings, endpoint, input.requestId, true, observations);
 }
 
-export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unknown, clock?: () => Date): unknown {
+export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unknown, clock?: () => Date, observations?: PublicationObservations): unknown {
   return runMutation(config, actor, raw, 'github.update', githubUpdateInput, (input, state, settings, now) => {
     if (input.action === 'release') {
       if (actor.role !== config.topology.coordinator) throw new Error('Only coordinator may release ownership');
@@ -343,5 +348,5 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
         refreshRequirements(state, current.body ?? '');
       }
     }
-  }, clock);
+  }, clock, observations);
 }
