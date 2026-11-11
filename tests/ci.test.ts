@@ -243,4 +243,16 @@ describe('direct authenticated CI observation', () => {
     expect(() => runCli(['--config', 'examples/two-target.yaml', '--project', 'missing', 'ci-status', '--sha', head], write)).toThrow('Unknown project');
     expect(childProcess.spawnSync).not.toHaveBeenCalled();
   });
+  it('isolates identical PR and SHA observations across both configured targets', () => {
+    const write = vi.fn();
+    for (const project of ['alpha', 'beta']) {
+      vi.mocked(childProcess.spawnSync).mockClear();
+      reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { total_count: 0, workflow_runs: [] });
+      runCli(['--config', 'examples/two-target.yaml', '--project', project, 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
+      const observed = JSON.parse(write.mock.calls.at(-1)![0]);
+      expect(observed).toMatchObject({ repository: `example/${project}`, workflow: `${project}.yml`, candidate_sha: head, pr: '4', status: 'no-run' });
+      expect(observed.next.command).toContain(`--repo 'example/${project}'`);
+      expect(vi.mocked(childProcess.spawnSync).mock.calls.every(call => call[1]?.some(value => value.includes(`repos/example/${project}/`)))).toBe(true);
+    }
+  });
 });
