@@ -49,7 +49,17 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
 
   it('publishes exact scoped worker evidence, returns ready only after current table, and retries without changing cycle/result', () => {
     const input = result();
+    let observedStart = false;
+    f.hook((endpoint, patch) => {
+      if (patch && endpoint.endsWith('/pulls/17')) {
+        observedStart = true;
+        expect(f.state().requests.find(r => r.id === input.requestId)!.command).toMatchObject({ verb: 'task-result', alias: 'implementer-8', finishedAt: null, exit: null });
+        expect(projectTaskStatus(settings(), 8).commands[0].summary).toBe('in flight: implementer-8 task-result since ' + f.state().requests[0].command!.startedAt.slice(11, 16));
+      }
+    });
     expect(update(input)).toMatchObject({ status: 'published', ready: true, changed: true });
+    expect(observedStart).toBe(true);
+    expect(f.state().requests[0].command).toMatchObject({ exit: 0, finishedAt: expect.any(String) });
     const retained = f.state(); const body = f.pull.body;
     expect(retained.progress).toMatchObject({ sha: candidateSha, role: 'implementer', sessionId: actors.implementer.sessionId, workCycle: 1 });
     expect(f.pull.body).toContain('✅ passed — worker result: Verified warm/miss paths');
@@ -71,6 +81,8 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     const input = result();
     expect(() => update(input)).toThrow(/Publication pending.*own-result/);
     expect(f.state().progress?.sha).toBe(candidateSha);
+    const startedAt = f.state().requests[0].command!.startedAt;
+    expect(f.state().requests[0].command).toMatchObject({ finishedAt: null, exit: null });
     expect(f.state().requests.at(-1)?.publication).toMatchObject({ status: 'pending', error: expect.any(String) });
     const pending = prStatus(settings(), observePr(settings(), 17));
     expect(pending.publication).toContain('own-result');
@@ -83,6 +95,7 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(callTool(restartedTools, 'github.update', { projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' })).toMatchObject({ ready: true });
     expect(f.state().assignment?.workCycle).toBe(1);
     expect(f.state().decisions).toEqual([]);
+    expect(f.state().requests[0].command).toMatchObject({ startedAt, exit: 0, finishedAt: expect.any(String) });
     expect(f.state().requests.filter(r => r.id === 'own-result')).toHaveLength(1);
   });
 
@@ -300,7 +313,7 @@ describe('independent decisions and permitted coordinator transitions', () => {
     expect(() => update({ ...input, scope: ['FOREIGN'] }, actors.coordinator)).toThrow('outside configured');
     expect(() => update({ ...input, expectedVersion: 0 }, actors.coordinator)).toThrow('Stale BODY version');
     expect(issue.body).toBe(untouched);
-    expect(update(input, actors.coordinator)).toMatchObject({ status: 'recorded', version: 2 });
+    expect(update(input, actors.coordinator)).toMatchObject({ status: 'recorded', version: 3 });
     const assigned = f.state(12);
     expect(assigned.requirements.snapshot).toBe(text.startsWith('## Outcome and problem') ? text : text.trim());
     expect(assigned.requirements.hash).toBe(createHash('sha256').update(assigned.requirements.snapshot).digest('hex'));
@@ -308,7 +321,7 @@ describe('independent decisions and permitted coordinator transitions', () => {
     expect(assigned.assignment).toMatchObject({ id: input.targetId, sessionId: actors.implementer.sessionId, workCycle: 1, scope: input.scope });
     expect(assigned.binding?.link).toBe(input.targetReference);
     expect(assigned.progress).toBeNull(); expect(assigned.decisions).toEqual([]);
-    expect(update(input, actors.coordinator)).toMatchObject({ changed: false, version: 2 });
+    expect(update(input, actors.coordinator)).toMatchObject({ changed: false, version: 3 });
     expect(f.state(12)).toEqual(assigned);
     expect(() => update({ ...input, requestId: 'duplicate-child-owner', expectedVersion: assigned.version }, actors.coordinator)).toThrow('no duplicate ownership');
     const progress = { ...result('fresh-child-result'), issue: 12, expectedVersion: assigned.version,

@@ -51,6 +51,8 @@ beforeEach(() => {
     if (args?.[0] === 'issue') { if (uncertain !== 'closure') f.issues.get(8)!.state = 'closed'; return ''; }
     if (String(args?.[1]).includes('/issues/17/comments')) {
       if (args?.includes('POST')) {
+        const inFlight = f.state().requests.findLast(receipt => receipt.command?.verb === 'review' || receipt.command?.verb === 'decide');
+        if (inFlight) expect(inFlight.command).toMatchObject({ finishedAt: null, exit: null });
         comments.push({ html_url: `https://github.com/maddevsio/project-24-7/pull/17#issuecomment-${comments.length + 1}`, body: JSON.parse(String((options as { input: string }).input)).body, user: { login: 'blitz-1306' } });
         if (uncertain === 'comment') throw new Error('Comment outcome uncertain');
       }
@@ -102,9 +104,12 @@ it('recovers an uncertain comment POST by reading back and writes CHANGES canoni
   run('task-result', { pr: 17, summary: 'Done' });
   assign(); uncertain = 'comment';
   expect(() => review('changes')).toThrow('uncertain');
+  const started = f.state().requests.findLast(r => r.command?.verb === 'review')!;
+  expect(started.command).toMatchObject({ finishedAt: null, exit: null });
   expect(f.state().decisions).toHaveLength(1);
   uncertain = '';
   review('changes');
+  expect(f.state().requests.find(r => r.id === started.id)!.command).toMatchObject({ startedAt: started.command!.startedAt, finishedAt: expect.any(String), exit: 0 });
   expect(comments).toHaveLength(1);
   expect(comments[0].body).toContain(`Review: CHANGES @ ${candidateSha}`);
   expect(f.state().decisions[0].verdict).toBe('failed');

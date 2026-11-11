@@ -118,3 +118,22 @@ Labels, comments and PR bodies are outside this operation.
 
 `make capacity [CONFIG=path]` is factory-wide and advisory. Unavailable or missing
 observations stay unknown and never authorize a launch. See [capacity](capacity.md).
+
+
+## In-flight command receipts
+
+`task-status` exposes `commands` in JSON with the original actor alias, role,
+session, verb, issue, candidate, start, end and exit. Text shows
+`in flight: <alias> <verb> since HH:MM` (UTC) until the receipt has an end.
+Completed receipts show their end timestamp and exit code. Older receipts
+without command metadata remain readable and do not imply a running command.
+Unfinished receipts and their referenced evidence are protected by the bounded
+history rule; completed unreferenced receipts may be pruned at the 30-entry cap.
+
+Task creation and requirement edits use these receipts, as does the canonical
+publication path for assignments, starts, results and decisions. The start is
+saved before publication; uncertain publication leaves the receipt unfinished
+for explicit retry. Decision verbs complete after their comment and evidence
+publications return. Receipts report persisted command observations; they do
+not establish the state of a T3 thread. Assignment guards, stale detection and
+delivery identity propagation are tracked separately in #161.
