@@ -1,0 +1,22 @@
+import { readFileSync } from 'node:fs';
+import { loadConfig } from './config-file.js';
+import { runTaskVerb } from './task-verbs.js';
+
+export const verbCommands = ['task-assign', 'task-start', 'task-result', 'review', 'task-release', 'deliver'];
+
+export function runVerbCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void) {
+  const fields = command === 'task-assign' ? ['target-role', 'target-session'] : command === 'task-release' ? ['target-role'] : command === 'task-result' ? ['pr', 'summary'] : command === 'review' ? ['pr', 'verdict', 'notes'] : command === 'deliver' ? ['pr'] : [];
+  const allowed = ['config', 'project', 'role', 'session', 'issue', 'format', ...fields];
+  if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || ['config', 'project', 'role', 'session', 'issue', ...fields].some(key => !values[key])) throw new Error('Verb requires configured project, trusted role/session, issue and meaning arguments only');
+  const number = (value: string) => {
+    if (!/^[1-9][0-9]*$/.test(value)) throw new Error('Issue/PR must be a positive integer');
+    return Number(value);
+  };
+  const input: Record<string, unknown> = { command, projectId: values.project, issue: number(values.issue!) };
+  for (const field of fields) {
+    const value = values[field]!;
+    input[field === 'target-role' ? 'targetRole' : field === 'target-session' ? 'targetSession' : field] = field === 'pr' ? number(value) : field === 'notes' ? readFileSync(value, 'utf8') : value;
+  }
+  const result = runTaskVerb(loadConfig(values.config!), { role: values.role!, sessionId: values.session! }, input);
+  write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${command === 'task-assign' ? '' : result.alias + ': '}${result.next.replace(/[\r\n]+/g, ' ')}\n`);
+}

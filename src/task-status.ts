@@ -12,7 +12,7 @@ function executionStatus(facts: TaskObservation) {
   const assignment = assigned?.record;
   const baseline = { version: 1, kind: 'task-status', issue: facts.issue.number, title: facts.issue.title, url: facts.issue.html_url,
     source: facts.source, labels: facts.issue.labels.map(l => l.name), phase: '❔ unknown — execution unverified', owner: 'Unassigned', cycle: null as number | null,
-    thread: '❔ unknown — no binding receipt', reason: 'No canonical assignment; labels and header prose do not prove execution.',
+    ownerRole: null as string | null, threadId: null as string | null, thread: '❔ unknown — no binding receipt', reason: 'No canonical assignment; labels and header prose do not prove execution.',
     next: 'Coordinator verifies admission and existing parent scope before assigning; do not duplicate an existing assignment.',
     trigger: 'Canonical assignment with reconciled requirements and actual worker receipt',
     sourceTimestamp: null as string | null, sourceRefs: [facts.issue.html_url],
@@ -30,7 +30,7 @@ function executionStatus(facts: TaskObservation) {
   const binding = related.findLast(item => item.record.kind === 'binding-receipt');
   const reported = related.findLast(item => item.record.kind === 'worker-progress');
   const requirementSource = reconciled ?? assigned;
-  const common = { ...baseline, owner: assignment.owner, cycle: assignment.workCycle,
+  const common = { ...baseline, owner: assignment.owner, ownerRole: assignment.role, threadId: binding?.record.kind === 'binding-receipt' ? binding.record.threadId : null, cycle: assignment.workCycle,
     thread: binding?.record.kind === 'binding-receipt' ? binding.record.link : baseline.thread,
     reported: reported?.record.kind === 'worker-progress' ? { reason: reported.record.reason, next: reported.record.next,
       trigger: reported.record.trigger, at: reported.timestamp, reference: reported.url, revision: reported.record.revision,

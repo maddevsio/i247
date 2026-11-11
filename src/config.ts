@@ -21,6 +21,7 @@ const outcomeRows = z.array(z.strictObject({
 
 const configSchema = z.strictObject({
   version: z.literal(1),
+  t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/) }).optional(),
   projects: dictionary(z.strictObject({
     root: text,
     language: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).max(64).default('en'),

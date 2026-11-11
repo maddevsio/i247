@@ -1,0 +1,60 @@
+# Meaning-only write commands
+
+Use the configured project and the actual bound thread as trusted startup
+`ROLE` and `SESSION` on every write. Select a target with `TARGET_ROLE` and
+`TARGET_SESSION`; those arguments never change the caller's identity.
+
+```sh
+make task-assign PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 TARGET_ROLE=implementer TARGET_SESSION=worker-thread
+make task-start PROJECT=sample ROLE=implementer SESSION=worker-thread ISSUE=8
+make task-result PROJECT=sample ROLE=implementer SESSION=worker-thread ISSUE=8 PR=17 SUMMARY='Implemented and verified the assigned criteria'
+make task-assign PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 TARGET_ROLE=reviewer TARGET_SESSION=review-thread
+make review PROJECT=sample ROLE=reviewer SESSION=review-thread ISSUE=8 PR=17 VERDICT=approve NOTES=review.txt
+make deliver PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 PR=17
+```
+
+The harness derives the assignment, version, cycle, PR head SHA and request ID.
+It publishes using the existing BODY protocol and reads back. `task-result`
+records an owner declaration for owned result criteria; CI evidence comes from
+`ci-status` observation and does not grant independent review or acceptance.
+Required acceptance remains independent and uses the compatibility
+`task-decision` interface until an acceptance verb exists.
+
+`review.txt` contains the review findings. The harness records the current-cycle
+independent decision before publishing the PR comment, whose first line is
+`Review: APPROVE @ <full-head-sha>` or `Review: CHANGES @ <full-head-sha>`.
+If publication fails, repeat the same command with the same notes and arguments.
+It recovers the saved receipt and observes an existing matching comment before
+posting again. GitHub writes are not transactional; this is explicit recovery,
+not an exactly-once execution guarantee.
+
+`task-assign` prints the thread title to use: `<role>-<issue>`, with `-c<cycle>`
+for cycles after the first. Title T3 threads with this harness-derived alias.
+It is stable across reruns. Optional top-level config `t3.environmentId` supplies
+the environment for T3 links. With it set, task-status text adds a `thread:`
+link. Other text identity fields show aliases; JSON retains the original thread identity.
+
+```yaml
+t3:
+  environmentId: your-t3-environment-id
+```
+
+To release the current assignment of a role, use:
+
+```sh
+make task-release PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 TARGET_ROLE=reviewer
+```
+
+Release requires exactly one active assignment of the selected role. Reassign
+only after release. A fresh primary assignment advances the work cycle;
+independent assignments use the current primary cycle.
+
+`deliver` publishes and checks current readiness, runs `gh pr merge` with
+`--match-head-commit`, verifies the merged head, then closes and reads back the
+issue. Missing criteria, independent decisions or configured CI block delivery.
+On an uncertain merge or closure, repeat `deliver`; it observes the external
+state before attempting another side effect. It never bypasses GitHub guards.
+
+Successful verbs exit zero with one `next:` line. Pass `FORMAT=json` for their
+structured result. Real errors exit nonzero with a reason. The JSON
+`task-update` and `task-decision` commands remain available for compatibility.
