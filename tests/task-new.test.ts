@@ -179,3 +179,16 @@ it('defaults to compact text for creation and includes the complete body in dry-
   expect(s.output[1]).toContain(source);
   expect(s.output[1]).toContain('labels: ready');
 });
+
+it('creates backlog regardless of dependency readiness and rejects state outside the enumeration before reads', () => {
+  const s = scenario();
+  for (const value of ['', 'ready', 'true']) expect(() => s.run(['--state', value])).toThrow('STATE must be auto or backlog');
+  expect(s.gh).not.toHaveBeenCalled();
+  s.run(['--state', 'backlog']);
+  expect(JSON.parse(s.output[0]).label).toBe('backlog');
+  s.gh.mockReturnValue(JSON.stringify({ number: 2, state: 'open' }));
+  s.run(['--dry-run', '--depends', '#2', '--state', 'backlog']);
+  expect(JSON.parse(s.output[1]).labels).toEqual(['backlog']);
+  s.run(['--dry-run', '--state', 'auto']);
+  expect(JSON.parse(s.output[2]).labels).toEqual(['ready']);
+});

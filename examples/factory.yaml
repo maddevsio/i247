@@ -79,6 +79,10 @@ profiles:
     provider: codex
     model: configured-in-t3
 roles:
+  root:
+    profile: coordinator
+    permissions:
+      - github.update
   coordinator:
     profile: coordinator
     permissions:

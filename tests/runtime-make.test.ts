@@ -27,7 +27,7 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     expect(editRefusal.stderr.match(/^Refused: .*$/gm)).toHaveLength(1);
     expect(editRefusal.stderr).not.toContain('at runTaskEdit');
     const forwarded = make(['--just-print', 'task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=sample', 'ISSUE=8', 'INPUT=updated.md', 'DRY_RUN=1']).stdout;
-    expect(forwarded).toContain("task-edit --format 'text' --issue '8' --input-file 'updated.md' --dry-run");
+    expect(forwarded).toContain("task-edit --state 'auto' --format 'text' --issue '8' --input-file 'updated.md' --dry-run");
     const started = performance.now();
     const cold = make(args);
     const coldMs = performance.now() - started;

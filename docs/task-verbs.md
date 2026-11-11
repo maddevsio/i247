@@ -126,3 +126,18 @@ runtime capacity remain separate checks before assignment.
 After requirements change, the current owner acknowledges them with
 `make task-reconcile PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
 Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
+
+Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
+`ready` before any write. Decision assignments retain their existing rules.
+`task-new` and `task-edit` accept `STATE=auto|backlog` (default `auto`, an
+enumeration, not a flag). Auto computes ready/waiting from dependencies; backlog
+sets only backlog. Edits preserve unrelated labels and set exactly one state label.
+Backlog is never promoted by `task-ready` or delivery of a dependency.
+Only the configured `root` role with `github.update` permission may leave backlog:
+
+```sh
+make task-edit PROJECT=sample ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto
+```
+
+For state-only edits omit INPUT to keep the existing requirements. Requirements
+edits still use INPUT. A coordinator editing backlog must pass STATE=backlog.

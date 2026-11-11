@@ -95,3 +95,10 @@ Labels, comments and PR bodies are outside this operation.
 
 `make capacity [CONFIG=path]` is factory-wide and advisory. Unavailable or missing
 observations stay unknown and never authorize a launch. See [capacity](capacity.md).
+
+Task creation and editing accept `STATE=auto|backlog`, default `auto`. Auto
+computes ready/waiting from header dependencies; backlog ignores readiness.
+Other values are refused before writes. Editing sets one state label and keeps
+unrelated labels. Only `ROLE=root` may move an existing backlog task to auto:
+`make task-edit PROJECT=sample ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto`.
+Omit INPUT for a state-only edit retaining the current requirements.

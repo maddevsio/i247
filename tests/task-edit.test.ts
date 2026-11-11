@@ -142,3 +142,40 @@ it.each(['head', 'closed'])('persists retirement across an edit and later %s res
   s.run();
   expect(s.f.state().requests[0].publication!.status).toBe('superseded');
 });
+
+it('sets exactly one state, preserves other labels and restricts leaving backlog to trusted root', () => {
+  const s = editing();
+  s.f.issues.get(8)!.labels = ['custom', 'ready', 'waiting'].map(name => ({ name }));
+  s.run(['--state', 'backlog']);
+  expect(s.f.issues.get(8)!.labels.map(l => l.name)).toEqual(['custom', 'backlog']);
+  s.run(['--state', 'backlog']);
+  const writes = s.f.calls.filter(c => c.patch).length;
+  expect(() => s.run(['--state', 'auto'])).toThrow('Only root may leave backlog');
+  expect(() => s.run()).toThrow('Only root may leave backlog');
+  expect(() => s.run(['--state', 'waiting'])).toThrow('STATE must be');
+  expect(s.f.calls.filter(c => c.patch)).toHaveLength(writes);
+  const rootArgs = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'root' : a);
+  s.run(['--state', 'auto', '--format', 'json'], rootArgs);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['custom', 'ready'] });
+  s.run(['--state', 'auto'], rootArgs.filter((_, i) => i !== rootArgs.indexOf('--input-file') && i !== rootArgs.indexOf('--input-file') + 1));
+  writeFileSync(s.input, template.replace('| Depends on | — |', '| Depends on | #11 |'));
+  s.run(['--state', 'auto']);
+  expect(s.f.issues.get(8)!.labels.map(l => l.name)).toEqual(['custom', 'waiting']);
+});
+
+it('refuses label readback mismatch', () => {
+  const s = editing();
+  s.f.afterWrite(() => { s.f.issues.get(8)!.labels = []; });
+  expect(() => s.run()).toThrow('readback mismatch');
+});
+
+it('promotes a newly created backlog issue without managed assignment metadata using state-only root edit', () => {
+  const s = editing();
+  s.f.issues.get(8)!.body = template;
+  s.f.issues.get(8)!.labels = [{ name: 'backlog' }];
+  const args = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'root' : a)
+    .filter((_, i) => i !== s.args.indexOf('--input-file') && i !== s.args.indexOf('--input-file') + 1);
+  s.run(['--state', 'auto'], args);
+  expect(s.f.issues.get(8)!.body.trim()).toBe(template.trim());
+  expect(s.f.issues.get(8)!.labels).toEqual([{ name: 'ready' }]);
+});

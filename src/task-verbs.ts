@@ -1,3 +1,4 @@
+import { admissionRefusal } from './task-state.js';
 import { issueRequirements } from './task-observation.js';
 import { currentDecision, readBodyState, refusePendingPublication } from './github-body.js';
 import { supersedePublications } from './publication-state.js';
@@ -52,8 +53,12 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
     return { command: input.command, alias: `Issue #${input.issue}`, result, next: `Ready: #${input.issue}` };
   }
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
-  const issue = z.object({ number: positive, body: z.string(), html_url: z.url() }).parse(github(endpoint));
+  const issue = z.object({ number: positive, body: z.string(), html_url: z.url(), labels: z.array(z.object({ name: z.string() })) }).parse(github(endpoint));
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
+  if (input.command === 'task-assign' && !Object.values(policies).some(p => p.roles.includes(input.targetRole))) {
+    const refusal = admissionRefusal(issue.labels.map(l => l.name));
+    if (refusal) throw new VerbRefusal(refusal);
+  }
   const state = readBodyState(issue.body, issue.html_url);
   supersedePublications(settings, state);
   if (input.command === 'deliver') {

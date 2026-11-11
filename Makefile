@@ -108,17 +108,18 @@ TITLE ?=
 PARENT ?=
 DEPENDS ?=
 BLOCKS ?=
+STATE ?= auto
 DRY_RUN ?=
 task_new_quote = '$(subst ','"'"',$(1))'
 .PHONY: task-new
 task-new:
 	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n $(call task_new_quote,$(ROLE)) && test -n $(call task_new_quote,$(SESSION)) || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config $(call task_new_quote,$(CONFIG)) --project $(call task_new_quote,$(PROJECT)) --role $(call task_new_quote,$(ROLE)) --session $(call task_new_quote,$(SESSION)) task-new --format $(call task_new_quote,$(FORMAT)) --title $(call task_new_quote,$(TITLE)) --input-file $(call task_new_quote,$(INPUT)) $(if $(PARENT),--parent $(call task_new_quote,$(PARENT))) $(if $(DEPENDS),--depends $(call task_new_quote,$(DEPENDS))) $(if $(BLOCKS),--blocks $(call task_new_quote,$(BLOCKS))) $(if $(DRY_RUN),--dry-run)
+	@node --import tsx src/main.ts --config $(call task_new_quote,$(CONFIG)) --project $(call task_new_quote,$(PROJECT)) --role $(call task_new_quote,$(ROLE)) --session $(call task_new_quote,$(SESSION)) task-new --state $(call task_new_quote,$(STATE)) --format $(call task_new_quote,$(FORMAT)) --title $(call task_new_quote,$(TITLE)) --input-file $(call task_new_quote,$(INPUT)) $(if $(PARENT),--parent $(call task_new_quote,$(PARENT))) $(if $(DEPENDS),--depends $(call task_new_quote,$(DEPENDS))) $(if $(BLOCKS),--blocks $(call task_new_quote,$(BLOCKS))) $(if $(DRY_RUN),--dry-run)
 
 .PHONY: task-edit
 task-edit:
 	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n $(call task_new_quote,$(ROLE)) && test -n $(call task_new_quote,$(SESSION)) || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config $(call task_new_quote,$(CONFIG)) --project $(call task_new_quote,$(PROJECT)) --role $(call task_new_quote,$(ROLE)) --session $(call task_new_quote,$(SESSION)) task-edit --format $(call task_new_quote,$(FORMAT)) --issue $(call task_new_quote,$(ISSUE)) --input-file $(call task_new_quote,$(INPUT)) $(if $(DRY_RUN),--dry-run)
+	@node --import tsx src/main.ts --config $(call task_new_quote,$(CONFIG)) --project $(call task_new_quote,$(PROJECT)) --role $(call task_new_quote,$(ROLE)) --session $(call task_new_quote,$(SESSION)) task-edit --state $(call task_new_quote,$(STATE)) --format $(call task_new_quote,$(FORMAT)) --issue $(call task_new_quote,$(ISSUE)) --input-file $(call task_new_quote,$(INPUT)) $(if $(DRY_RUN),--dry-run)
 
 .PHONY: handover
 handover: node_modules/.package-lock.json

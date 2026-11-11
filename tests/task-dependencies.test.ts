@@ -95,3 +95,10 @@ it('rejects failed readbacks and handles no waiting label and missing body safel
   expect(() => readyTask(settings(), 9)).toThrow('Dependencies unknown');
 });
 
+
+it('never automatically promotes backlog even with closed dependencies and a waiting label', () => {
+  issues.get(9)!.labels.push({ name: 'backlog' });
+  expect(() => readyTask(settings(), 9)).toThrow('Only root may leave backlog');
+  expect(readyDependents(settings())).toEqual([]);
+  expect(writes).toEqual([]);
+});
