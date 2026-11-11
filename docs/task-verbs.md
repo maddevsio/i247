@@ -138,3 +138,12 @@ runtime capacity remain separate checks before assignment.
 After requirements change, the current owner acknowledges them with
 `make task-reconcile PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
 Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
+
+Canonical BODY persistence and compatibility publication hold a nonblocking kernel
+lock per repository and issue, shared across checkouts through the account cache.
+The lock covers final observation, admission, PATCH and readback. A competing
+local process is refused before writing and must explicitly retry its original
+command. Process exit releases the kernel lock; no timeout or stale lock removal
+is used. This serializes cooperating writers on one host. Writers on different
+hosts or external GitHub clients still require operational single-writer routing;
+GitHub BODY edits do not provide a cross-host compare-and-swap transaction.

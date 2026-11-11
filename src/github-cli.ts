@@ -40,12 +40,12 @@ export function runGithubCommand(command: string, values: Record<string, string 
     status.next = status.next.replace('PROJECT=<project>', `PROJECT=${values.project}`);
     write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci));
   } else if (gate) {
-    const result = prCheck(settings, Number(selector), values.sha);
+    const result = prCheck(settings, Number(selector), values.sha, undefined, { role: values.role!, sessionId: values.session! });
     write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : command === 'task-deliver' ? deliveryOutput.renderDelivery(result) : checkOutput.renderCheck(result));
     if (!result.ready) throw new Error('Delivery blocked; publication is separate from candidate readiness');
   } else if (command === 'pr-status-update') {
     const prose = values['prose-file'] === undefined ? undefined : { text: readFileSync(values['prose-file'], 'utf8'), expectedBodyHash: values['expected-body-hash']! };
-    const result = publishReadiness(settings, Number(selector), undefined, prose);
+    const result = publishReadiness(settings, Number(selector), undefined, prose, { role: values.role!, sessionId: values.session! });
     write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : publicationOutput.renderPublication(result));
   } else {
     const facts = observePr(settings, Number(selector));

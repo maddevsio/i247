@@ -1,3 +1,4 @@
+import { withIssueWriter } from './issue-writer.js';
 import type { Actor } from './authorization.js';
 import { refuseUnfinishedCommand } from './command-receipt.js';
 import { assertBodyBudget } from './body-budget.js';
@@ -45,7 +46,8 @@ export function retiredPublicationBody(settings: Pick<ReadinessConfig, 'reposito
 }
 
 /** Persist retirement before non-metadata side effects, with preflight and exact readback. */
-export function retirePublications(settings: ReadinessConfig, number: number) {
+export function retirePublications(settings: ReadinessConfig, number: number, reserved = false): boolean {
+  if (!reserved) return withIssueWriter(settings.repository, number, () => retirePublications(settings, number, true));
   const endpoint = `repos/${settings.repository}/issues/${number}`;
   const schema = issueBodySchema;
   const before = schema.parse(github(endpoint));

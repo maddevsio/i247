@@ -206,3 +206,17 @@ it.each(['pr-status-update', 'pr-check', 'task-deliver'])('refuses %s before pub
   expect(output).not.toHaveBeenCalled();
   expect(f.calls.some(c => c.patch)).toBe(false);
 });
+
+it.each(['pr-status-update', 'pr-check', 'task-deliver'])('refuses %s when a writer starts after initial admission', command => {
+  let issueReads = 0;
+  f.hook((endpoint, patch) => {
+    if (patch || !endpoint.endsWith('/issues/8')) return;
+    issueReads++;
+    if (issueReads !== 2) return;
+    const state = f.state();
+    state.requests.push(commandReceipt(fixture.actors.reviewer, { verb: 'review', issue: 8, pr: 17, head: fixture.candidateSha, alias: 'reviewer-8', recovery: 'Repeat review' }, {}, state.updatedAt));
+    f.setState(state);
+  });
+  expect(() => runCli([...startup(), '--pr', '17', '--issue', '8', ...(command === 'pr-status-update' ? [] : ['--sha', fixture.candidateSha]), command], vi.fn())).toThrow('wait for reviewer-8 review');
+  expect(f.calls.some(c => c.patch)).toBe(false);
+});

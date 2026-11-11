@@ -777,3 +777,20 @@ it.each(['task-ready', 'deliver'])('refuses %s while another actor has an unfini
   expect(() => run(command, command === 'deliver' ? { pr: 17 } : {}, actors.coordinator)).toThrow('wait for implementer-8 task-result');
   expect(f.calls.some(c => c.patch)).toBe(false);
 });
+
+it('review probe: preserves a writer arriving between canonical preflight and PATCH', () => {
+  assign();
+  run('task-result', { pr: 17, summary: 'Initial result' });
+  let interleaved = false;
+  let refusal: unknown;
+  f.hook((endpoint, patch) => {
+    if (interleaved || !patch || !endpoint.endsWith('/issues/8')) return;
+    interleaved = true;
+    try { run('task-result', { pr: 17, summary: 'Concurrent result' }); } catch (error) { refusal = error; }
+  });
+  review();
+  expect(interleaved).toBe(true);
+  expect(refusal).toBeInstanceOf(VerbRefusal);
+  expect(f.state().progress?.reason).toBe('Initial result');
+  expect(f.state().requests.some(r => r.command?.verb === 'task-result')).toBe(true);
+});
