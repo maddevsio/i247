@@ -45,8 +45,8 @@ function executionStatus(facts: TaskObservation) {
     reason: 'Assignment exists; no current owner/cycle progress record proves execution started.',
     next: `${assignment.owner} publishes own actual progress/stop/next trigger; coordinator does not invent running state.`,
     trigger: 'Worker-authored progress record for this assignment/cycle', requirementsCurrent: true, requirements: 'Matched — current MAIN snapshot' };
-  if (facts.source === 'managed-body' && (!reported.record.requirementsHash || reported.record.requirementsHash !== observed)) return { ...common, phase: '⏳ pending — reported work requires verification',
-    reason: reported.record.requirementsHash ? 'The worker report belongs to a different requirements snapshot.' : 'The worker report has no known requirements snapshot.', next: `${assignment.owner} records a result for current requirements.`,
+  if (!reported.record.requirementsHash || reported.record.requirementsHash !== observed) return { ...common, phase: '❔ unknown — worker report unverified',
+    reason: 'Worker report is unverified for current requirements.', next: `${assignment.owner} records a result for current requirements.`,
     trigger: 'Worker-authored result for the current requirements', requirementsCurrent: true, requirements: 'Matched — current MAIN snapshot' };
   return { ...common, phase: '⏳ pending — reported work; independent verification required', requirementsCurrent: true, requirements: 'Matched — current MAIN snapshot',
     reason: reported.record.reason, next: reported.record.next, trigger: reported.record.trigger,
