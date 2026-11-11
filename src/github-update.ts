@@ -105,6 +105,17 @@ function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, s
   return readback;
 }
 
+/** Only fixed diagnostic facts escape; process messages can contain request bodies or credentials. */
+function publicationError(error: unknown): Error {
+  const detail = error instanceof Error ? error.message + ('stderr' in error ? String(error.stderr) : '') : '';
+  const http = /\bHTTP[ :]+([45]\d{2})\b/i.exec(detail);
+  if (http) return new Error(`GitHub API error (HTTP ${http[1]})`);
+  const fact = /^(BODY readback mismatch|Publication readback mismatch|PR facts changed before publication|Publication candidate SHA is stale|Issue changed before write|Publication requirements\/cycle (?:are stale|changed)|Authorized candidate publication did not complete|Confirmed candidate changed)\b/.exec(detail);
+  if (fact) return new Error(`Publication error: ${fact[1]}`);
+  const kind = error instanceof Error && /^(Error|TypeError|SyntaxError|RangeError|ZodError)$/.test(error.name) ? error.name : 'Unknown error';
+  return new Error(`${kind}: publication failed; no safe diagnostic fact available`);
+}
+
 function finishPublication(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean) {
   let observed = issueResponse.parse(github(endpoint));
   let state = readBodyState(observed.body, observed.html_url)!;
@@ -130,16 +141,19 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     if (!confirmed.published || confirmed.head !== receipt.publication!.sha) throw new Error('Confirmed candidate changed');
     const blockers = confirmed.blockers.filter(b => b.criterion !== 'Incoming required table was missing/stale; truthful table now published');
     return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: blockers.length === 0, complete: blockers.length === 0, blockers, next: blockers.map(b => b.next).join('; ') || 'Delivery ready' };
-  } catch {
+  } catch (error) {
+    const failure = publicationError(error);
+    const reason = failure.message;
     try {
       const latest = issueResponse.parse(github(endpoint));
       const retained = readBodyState(latest.body, latest.html_url)!;
       const pending = retained.requests.find(r => r.id === requestId)!.publication!;
-      pending.status = 'pending'; pending.error = 'Publication failed or uncertain; inspect current candidate and retry the same command/request';
+      pending.status = 'pending'; pending.error = reason;
       retained.version++; retained.updatedAt = new Date().toISOString();
       writeIssue(endpoint, latest, retained, settings);
     } catch { /* The previously recorded pending receipt remains the recovery source if API is unavailable. */ }
-    throw new Error(`Publication pending; canonical result preserved. Retry the same command with requestId=${requestId}; no new decision or cycle.`);
+    failure.message = `Publication pending: ${reason}; canonical result preserved. Retry the same command with requestId=${requestId}; no new decision or cycle.`;
+    throw failure;
   }
 }
 
@@ -226,7 +240,11 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
     publication = { pr, sha: head.head.sha, workCycle: state.assignment!.workCycle, status: 'pending', error: null };
   }
   state.requests.push({ id: input.requestId, digest: hash, publication, operation: JSON.stringify(input), tool: input.action === 'record' || input.action === 'revoke' ? 'github.decision' : 'github.update' });
-  try { writeIssue(endpoint, before, state, settings); } catch { throw new Error(`Canonical write failed or uncertain; inspect and retry the same requestId=${input.requestId}`); }
+  try { writeIssue(endpoint, before, state, settings); } catch (error) {
+    const failure = publicationError(error);
+    failure.message = `Canonical write failed or uncertain: ${failure.message}; inspect and retry the same requestId=${input.requestId}`;
+    throw failure;
+  }
   return finishPublication(settings, endpoint, input.requestId, true);
 }
 
