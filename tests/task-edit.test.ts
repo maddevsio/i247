@@ -117,3 +117,10 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   vi.mocked(execFileSync).mockImplementation(() => { throw limited; });
   expect(() => s.run()).toThrow(limited);
 });
+
+it('retains an optional Found in row when editing requirements', () => {
+  const s = editing();
+  writeFileSync(s.input, template.replace('| Blocks | — |', '| Blocks | — |\n| Found in | #11 |'));
+  s.run(['--dry-run']);
+  expect(s.output[0]).toContain('| Found in | #11 |');
+});

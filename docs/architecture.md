@@ -4,6 +4,11 @@ GitHub issue bodies hold versioned assignments, requirements, progress and
 independent decisions. Native PRs, reviews and CI supply observed facts.
 T3 owns conversations, execution and schedules.
 
+`finding.ts` validates factory findings and publishes counted occurrence comments.
+`finding-template.ts` owns their header and evidence structure;
+`findings-projection.ts` supplies a separate read-only board block and conservative
+closing suggestions. `issue-writer.ts` shares the trusted issue-publication boundary.
+
 `task-new.ts` validates localized task sections and references before issue creation;
 its dry run performs no GitHub writes.
 

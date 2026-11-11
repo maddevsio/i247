@@ -112,3 +112,32 @@ to the configured repository; missing source or failed reads never imply closure
 
 Header admission reports dependency readiness only. Resource conflicts, ownership and
 runtime capacity remain separate checks before assignment.
+
+Root and the configured coordinator can record factory defects:
+
+```sh
+make -s finding PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
+  CLASS=race TITLE='Concurrent publication' INPUT=finding.md FIXED_BY='#123'
+```
+
+Input contains the four nonempty sections from
+[the finding template](../.github/ISSUE_TEMPLATE/finding.md): Evidence, Impact,
+Immediate correction, Permanent fix. `findingClasses` in the project config
+validates classes before GitHub writes; defaults are race, stall, status-lie,
+contract, env, process and safety. An open finding with the same title and class
+receives an occurrence comment and an increased count; legacy `4+` counts retain
+their lower-bound meaning. Fix references are merged. No real finding is created
+by tests.
+
+Creation and occurrence publication do not retry automatically. After an uncertain
+failure, inspect the issue and comments before explicitly retrying. The counter
+is persisted before the comment, so a failed comment can leave a counted occurrence
+without its evidence; reconcile that outcome before publishing again. Concurrent
+writers must be serialized by the coordinator; read-before-write guards are not
+transactional locking.
+
+`make -s task-new ... FOUND_IN='#142'` adds a validated `Found in` header row.
+Board lists open findings separately with counts and fix references. It suggests
+closing only when every fix is closed and the finding has had no updates for at
+least 24 hours. Updates unrelated to occurrences conservatively delay that
+suggestion. It does not close findings automatically.

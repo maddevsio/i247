@@ -13,6 +13,7 @@ import { commandHelp, commandCatalog } from './command-catalog.js';
 import { callTool, createGithubTools } from './tools.js';
 import { startupContext } from './bootstrap.js';
 import { runTaskEdit } from './task-edit.js';
+import { runFinding } from './finding.js';
 import { runTaskNew } from './task-new.js';
 import { runGithubCommand } from './github-cli.js';
 
@@ -21,6 +22,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
 
+    class: { type: 'string' }, 'fixed-by': { type: 'string' }, 'found-in': { type: 'string' },
     title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
     'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
     wait: { type: 'boolean' }, sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
@@ -33,6 +35,10 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   if (values.wait && command !== 'ci-status') throw new Error('--wait requires ci-status');
   if (command === 'help') {
     write(['project-24-7 commands', ...commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | build'].join('\n') + '\n');
+    return;
+  }
+  if (command === 'finding') {
+    runFinding(values, positionals, write);
     return;
   }
   if (command === 'task-edit') {

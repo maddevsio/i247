@@ -66,6 +66,7 @@ Main commands (replace example IDs with your assigned issue, PR and full SHA):
 | Command | Purpose |
 | --- | --- |
 | `make briefing ROLE=implementer PROJECT=sample` | Read role and project context |
+| `make finding PROJECT=sample ROLE=coordinator SESSION=actual-thread-id CLASS=race TITLE="Defect" INPUT=finding.md` | Record a factory finding or append an occurrence |
 | `make task-new PROJECT=sample ROLE=coordinator SESSION=actual-thread-id TITLE="Bounded task" INPUT=task.md` | Create a task through the validated template |
 | `make task-status PROJECT=sample ISSUE=65` | Read owner, blockers and next action |
 | [Meaning-only write commands](docs/task-verbs.md) | Assign, start, report, review, release and deliver |

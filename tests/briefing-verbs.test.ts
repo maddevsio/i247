@@ -10,7 +10,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
   const config = configuration();
   const reads = ['briefing', 'task-status', 'pr-status', 'ci-status'];
   const roles = {
-    coordinator: [...reads, 'capacity', 'task-assign', 'task-release', 'deliver', 'task-new', 'task-ready', 'task-edit'],
+    coordinator: [...reads, 'capacity', 'task-assign', 'task-release', 'deliver', 'task-new', 'task-ready', 'task-edit', 'finding'],
     implementer: [...reads, 'task-start', 'task-result'],
     reviewer: [...reads, 'review', 'decide'],
     acceptor: [...reads, 'decide'],
@@ -74,4 +74,11 @@ it('keeps product briefing within ten lines and makes human handoff explicit onl
   expect(brief()).toContain('For a human');
   expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
   expect(renderBriefing(startupContext(config, 'coordinator', 'sample'))).toContain('Assign acceptors after review passed');
+});
+
+it('advertises finding to a configured root with publication authority', () => {
+  const config = configuration();
+  config.roles.root = { profile: config.roles.coordinator.profile, permissions: ['github.update'] };
+  const source = startupContext(config, 'root', 'sample');
+  expect(JSON.parse(source).commands.map((entry: { command: string }) => entry.command)).toContain('make finding');
 });

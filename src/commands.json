@@ -121,7 +121,7 @@
   },
   {
     "name": "task-new",
-    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M BLOCKS=#N DRY_RUN=1 FORMAT=text|json]",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M FOUND_IN=#N BLOCKS=#N DRY_RUN=1 FORMAT=text|json]",
     "description": "Create a task through the validated template (coordinator only)",
     "permission": "github.update"
   },
@@ -135,6 +135,12 @@
     "name": "task-edit",
     "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N INPUT=file.md [DRY_RUN=1 FORMAT=text|json]",
     "description": "Replace task requirements while preserving managed metadata",
+    "permission": "github.update"
+  },
+  {
+    "name": "finding",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id CLASS=class TITLE=text INPUT=file.md [FIXED_BY=#N FORMAT=json]",
+    "description": "Create a finding or append an occurrence",
     "permission": "github.update"
   }
 ]

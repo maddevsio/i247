@@ -54,7 +54,8 @@ export function renderTaskTemplate(repository: string, locale: typeof english, t
     if (issue.number !== number || issue.pull_request || !['open', 'closed'].includes(issue.state)) throw new Error(`Invalid issue reference #${number} in ${repository}`);
     if (links[1].includes(number) && issue.state !== 'closed') ready = false;
   }
-  const rows = locale.rows.map((name, index) => `| ${name} | ${links[index].map(number => `#${number}`).join(', ') || '—'} |`);
+  const names = links.length > 3 ? [...locale.rows, 'Found in'] : locale.rows;
+  const rows = names.map((name, index) => `| ${name} | ${links[index].map(number => `#${number}`).join(', ') || '—'} |`);
   const body = [`| ${locale.columns.join(' | ')} |`, '| --- | --- |', ...rows, '', text, ''].join('\n');
   return { body, ready };
 }

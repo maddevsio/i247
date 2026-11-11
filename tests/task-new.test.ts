@@ -179,3 +179,12 @@ it('defaults to compact text for creation and includes the complete body in dry-
   expect(s.output[1]).toContain(source);
   expect(s.output[1]).toContain('labels: ready');
 });
+
+it('adds a validated Found in reference without changing dependency readiness', () => {
+  const s = scenario();
+  s.run(['--found-in', '#2', '--dry-run']);
+  expect(JSON.parse(s.output[0]).body).toContain('| Found in | #2 |');
+  expect(JSON.parse(s.output[0]).labels).toEqual(['ready']);
+  expect(s.gh).toHaveBeenCalledTimes(1);
+  expect(() => s.run(['--found-in', '#1,#2'])).toThrow('one finding');
+});

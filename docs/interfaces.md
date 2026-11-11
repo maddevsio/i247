@@ -95,3 +95,13 @@ Labels, comments and PR bodies are outside this operation.
 
 `make capacity [CONFIG=path]` is factory-wide and advisory. Unavailable or missing
 observations stay unknown and never authorize a launch. See [capacity](capacity.md).
+
+## Factory findings
+
+`finding` records process defects using the dedicated finding template and a
+project's `findingClasses` allowlist. It matches open `finding` issues by exact
+title and class; otherwise it creates a new issue. See the
+[finding command and publication recovery rules](task-verbs.md).
+`task-new FOUND_IN='#N'` adds a `Found in` reference; `task-edit` accepts and retains
+that optional row after `Blocks`. Finding references do not change dependency
+readiness.

@@ -33,7 +33,9 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
       const value = line.slice(prefix.length, -2);
       return references(value === '—' ? undefined : value.replaceAll(', ', ','), english.rows[index]);
     });
-    const text = taskText(lines.slice(5).join('\n'), locale);
+    const found = /^\| Found in \| (#[1-9][0-9]*) \|$/.exec(lines[5]);
+    if (found) links.push(references(found[1], 'Found in'));
+    const text = taskText(lines.slice(found ? 6 : 5).join('\n'), locale);
     const { body: requirements } = renderTaskTemplate(settings.repository, locale, text, links);
     const endpoint = `repos/${settings.repository}/issues/${number}`;
     const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), pull_request: z.never().optional() });
