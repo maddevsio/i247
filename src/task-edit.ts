@@ -1,4 +1,3 @@
-import { supersedePublications } from './publication-state.js';
 import { z } from 'zod';
 import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
@@ -8,6 +7,7 @@ import { metadataStart, metadataEnd, readBodyState, refusePendingPublication } f
 import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js';
 import { readFileSync } from 'node:fs';
 import { VerbRefusal } from './verb-refusal.js';
+import { supersedePublications } from './publication-state.js';
 
 /** Replace requirements only; retain all managed bytes and leave old evidence bound to its old hash. */
 export function runTaskEdit(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {

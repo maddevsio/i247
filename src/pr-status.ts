@@ -1,4 +1,3 @@
-import { supersedePublications } from './publication-state.js';
 import { configuredDecision, decisionsFor } from './decisions.js';
 import { createHash } from 'node:crypto';
 import { ciActionableBrief } from './ci-brief.js';
@@ -7,6 +6,7 @@ import { managedSection } from './markdown-source.js';
 import { refusePendingPublication, currentResult } from './github-body.js';
 import type { ReadinessConfig, PrObservation } from './pr-observation.js';
 import { github, observePr, verifyBodyWriter } from './pr-observation.js';
+import { supersedePublications } from './publication-state.js';
 
 const start = '<!-- project-24-7:readiness:start -->';
 const end = '<!-- project-24-7:readiness:end -->';
