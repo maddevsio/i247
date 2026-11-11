@@ -181,16 +181,16 @@ provider endpoints ([Q]:32–36).
 roles:
   worker:
     profile: default
-    tools: [assignment.claim, work.submit, check.record, context.get, task.stop]
+    permissions: [assignment.claim, work.submit, check.record, context.get, task.stop]
   tester:
     profile: default
-    tools: [assignment.claim, check.record, context.get, task.stop]
+    permissions: [assignment.claim, check.record, context.get, task.stop]
   reviewer:
     profile: default
-    tools: [assignment.claim, review.record, context.get, task.stop]
+    permissions: [assignment.claim, review.record, context.get, task.stop]
   verifier:
     profile: default
-    tools: [assignment.claim, acceptance.record, context.get, task.stop]
+    permissions: [assignment.claim, acceptance.record, context.get, task.stop]
 processes:
   delivery_candidate:
     initial: implementation

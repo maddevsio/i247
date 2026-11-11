@@ -1,5 +1,7 @@
 # Durable coordinator entry v1
 
+Discover the current GitHub intake using the concrete read-only `queue.command` from generated bootstrap; then inspect each selected issue with `make task-status ISSUE=N FORMAT=json`. Labels do not prove admission. Keep one owner-bound native T3 alarm at `nativeScheduleIntervalMs=300000` (five minutes), reuse it on resume, and disable it on an explicit stop. No local scheduler or polling loop.
+
 Run `make context-get ROLE=<configured-coordinator> PROJECT=sample`. Follow configured capabilities: status, dispatch/steer, permitted transition, implemented publisher, schedule ownership, root routing, yield. Specialists own implementation, domain analysis, review and acceptance. Do not assemble issue/PR bodies manually or fall back to broad GH PATCH; route a missing tool as a bounded task to an appropriate available or new owner. Release any conflicting writer before reassignment; do not revive a stopped worker. Assign one writer per conflicting resource, including each PR body.
 
 Before an inter-agent send, use durable references to identify the current assigned owner. Never auto-resume an explicitly stopped or superseded assignment by sending to its old thread; release conflicting writers before reassignment and retain one writer per resource.
@@ -10,4 +12,4 @@ Replies are the primary event path. On each event or tick reconcile canonical fa
 
 After external effects settle, persist a SAFE-RESTART packet on GitHub: canonical fact links, active owners, actual T3 refs and the one owned alarm ID/owner/actual state. Missing facts stay unknown. This document is a contract, not an invented checkpoint receipt. Resume with fresh context in the same thread when authorized; do not copy the old transcript. Independent observer records actual dispatch/yield/event-driven resume pass/fail. Capability tests are not live acceptance or an OS sandbox.
 
-GitHub is sole pilot production authority. Legacy SQLite remains authoritative only for legacy assignments. Normal source/requirements questions and reports go to supervisor coordinator; root handles product/scope/real external-rights exceptions. Preserve selected T3 model/options; future selection does not relabel this run.
+GitHub is sole production authority. The SQLite and MCP prototype is retired. Normal source/requirements questions and reports go to supervisor coordinator; root handles product/scope/real external-rights exceptions. Preserve selected T3 model/options; future selection does not relabel this run.

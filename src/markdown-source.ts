@@ -64,10 +64,10 @@ export function requirementsText(body: string): string {
     const section = managedSection(body, start, end);
     if (section) body = body.slice(0, section.start) + body.slice(section.end);
   }
-  const headings = markdownLines(maskComments(body)).filter(item => !item.code && /^## Outcome(?: and problem)?[ \t]*\r?$/.test(item.line));
+  const headings = markdownLines(maskComments(body)).filter(item => !item.code && /^## (?:Outcome(?: and problem)?|Problem and bounded result)[ \t]*\r?$/.test(item.line));
   if (headings.length === 0) throw new Error('Issue lacks canonical Outcome and problem requirements; unknown');
   if (headings.length !== 1) throw new Error('Ambiguous canonical requirements heading');
-  if (/^## Outcome[ \t]*\r?$/.test(headings[0].line)) {
+  if (/^## (?:Outcome|Problem and bounded result)[ \t]*\r?$/.test(headings[0].line)) {
     const content = maskComments(body.slice(headings[0].offset + headings[0].line.length));
     const next = markdownLines(content).find(item => !item.code && /^ {0,3}#{1,6}(?:[ \t]+|\r?$)/.test(item.line));
     if (!content.slice(0, next?.offset).trim()) throw new Error('Issue lacks outcome requirements; unknown');

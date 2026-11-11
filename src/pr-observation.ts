@@ -18,7 +18,7 @@ export function readinessForIssue(config: ReadinessConfig, issue: number): Readi
   const matches = Object.entries(config.contracts ?? {}).filter(([, contract]) => contract.issue === issue);
   if (matches.length > 1) throw new Error('Ambiguous configured issue contract');
   if (matches.length) return selectReadiness(config, matches[0][0]);
-  if (config.pilot?.rootIssue === issue || config.pilot?.children.includes(issue)) return config;
+  if (config.pilot?.rootIssue === issue) return config;
   if (!config.taskDefaults) throw new Error('Issue has no configured contract or shared taskDefaults');
   return { ...config, ...config.taskDefaults, pilot: { rootIssue: issue, children: [] } };
 }

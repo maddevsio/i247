@@ -1,0 +1,58 @@
+import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { runVerification } from '../src/verification.js';
+import { runCli } from '../src/cli.js';
+import { actors, candidateSha, configuration } from './fixture.js';
+
+vi.mock('node:child_process', () => ({ spawnSync:vi.fn() }));
+vi.mock('node:fs', async original => ({...await original<object>(),realpathSync:vi.fn()}));
+const input=()=>({projectId:'sample',revision:candidateSha,check:'quality',checkout:'/checkout'});
+const config=()=>{const c=configuration();c.projects.sample.root='/checkout';return c;};
+beforeEach(()=>{
+ vi.mocked(realpathSync).mockImplementation(p=>String(p));
+ vi.mocked(spawnSync).mockImplementation((command,args)=>({pid:1,output:[],signal:null,status:0,stderr:'',stdout:command==='git'?(args!.includes('--porcelain')?'':args!.includes('HEAD')?candidateSha:'/checkout'): 'passed'}));
+});
+it('runs only configured Make checks with exact clean revision before and after, returning bounded evidence',()=>{
+ process.env.MAKEFILES='untrusted';
+ const result=runVerification(config(),actors.implementer,input());
+ expect(result).toMatchObject({passed:true,before:candidateSha,after:candidateSha,command:['make','--no-print-directory','check'],stdout:'passed'});
+ const options=vi.mocked(spawnSync).mock.calls.find(c=>c[0]==='make')![2]!;
+ expect(options).toMatchObject({cwd:'/checkout',timeout:1200000,maxBuffer:65536});expect(options.env).not.toHaveProperty('MAKEFILES');delete process.env.MAKEFILES;
+});
+it('rejects unknown targets, foreign identity and nonexact selectors before execution',()=>{
+ for (const patch of [{projectId:'missing'},{check:'missing'},{revision:'bad'}])expect(()=>runVerification(config(),actors.implementer,{...input(),...patch})).toThrow('configured');
+ expect(()=>runVerification(config(),actors.coordinator,input())).toThrow('Forbidden');
+ expect(spawnSync).not.toHaveBeenCalled();
+});
+it('rejects foreign checkout, dirty or moving revisions and failed git inspection',()=>{
+ expect(runVerification(config(),actors.implementer,{...input(),checkout:'/other'}).passed).toBe(false);
+ vi.mocked(spawnSync).mockReturnValueOnce({pid:1,output:[],signal:null,status:1,stdout:'',stderr:''});
+ expect(runVerification(config(),actors.implementer,input()).error).toContain('Unable to inspect');
+ vi.mocked(realpathSync).mockImplementationOnce(()=>{throw new Error('missing');});
+ expect(runVerification(config(),actors.implementer,input()).error).toContain('missing');
+ const original=vi.mocked(spawnSync).getMockImplementation()!;
+ for (const which of ['HEAD','--porcelain']){
+  vi.mocked(spawnSync).mockImplementation((command,args,options)=>args?.includes(which)?{pid:1,output:[],signal:null,status:0,stderr:'',stdout:'changed'}:original(command,args,options));
+  expect(runVerification(config(),actors.implementer,input()).error).toContain('clean checkout before');
+ }
+ vi.mocked(spawnSync).mockImplementation(original);
+ let make=false;vi.mocked(spawnSync).mockImplementation((command,args,options)=>{if(command==='make')make=true;return make&&command==='git'&&args?.includes('HEAD')?{pid:1,output:[],signal:null,status:0,stdout:'changed',stderr:''}:original(command,args,options);});
+ expect(runVerification(config(),actors.implementer,input()).error).toContain('changed during');
+});
+it('preserves failed exits, signals and spawn errors, including absent output',()=>{
+ const original=vi.mocked(spawnSync).getMockImplementation()!;
+ for(const execution of [{status:2,signal:null,stdout:'x'.repeat(9000),stderr:'e'.repeat(9000)},{status:null,signal:'SIGKILL',error:new Error('timeout')},{status:null,signal:null}]){
+  vi.mocked(spawnSync).mockImplementation((command,args,options)=>command==='make'?execution as ReturnType<typeof spawnSync>:original(command,args,options));
+  const result=runVerification(config(),actors.implementer,input());expect(result.passed).toBe(false);expect(result.stdout.length).toBeLessThanOrEqual(8192);expect(result.stderr.length).toBeLessThanOrEqual(8192);
+ }
+});
+it('CLI verify returns JSON result and fails clearly without SQLite persistence',()=>{
+ const args=['--config','examples/factory.yaml','--role','implementer','--session','builder','--project','sample','--revision',candidateSha,'--check','quality','--checkout',process.cwd(),'verify'];
+ vi.mocked(realpathSync).mockReturnValue('/checkout');
+ const output=vi.fn();runCli(args,output);expect(JSON.parse(output.mock.calls[0][0]).passed).toBe(true);
+ vi.mocked(spawnSync).mockImplementation(()=>{throw new Error('failed');});
+ expect(()=>runCli(args,output)).toThrow('Verification failed');
+ for(const selector of ['--config','--role','--session','--project','--revision','--check','--checkout']){const missing=args.slice();missing.splice(missing.indexOf(selector),2);expect(()=>runCli(missing,output)).toThrow('requires');}
+ expect(()=>runCli([...args,'--db','legacy'],output)).toThrow('no database');
+});

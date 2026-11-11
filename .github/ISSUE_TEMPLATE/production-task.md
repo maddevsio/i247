@@ -12,7 +12,7 @@ labels: needs-analysis
 | Stop / blocker | Admission needs verification |
 | Next action | Author supplies scope and stable criteria; coordinator validates admission |
 
-## Problem and bounded result
+## Outcome and problem
 
 Describe the trigger, expected result and scope.
 

@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { updateGithubTask } from '../src/github-update.js';
-import { observePr } from '../src/pr-observation.js';
+import { observePr, readinessForIssue } from '../src/pr-observation.js';
 import { prStatus } from '../src/pr-status.js';
 import { currentResult } from '../src/github-body.js';
 import { projectTaskStatus } from '../src/task-status.js';
-import { githubFixture, bodyTime, taskUrl } from './github-fixture.js';
+import { githubFixture, canonicalState, bodyTime, taskUrl } from './github-fixture.js';
 import { actors, candidateSha } from './fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -14,6 +14,33 @@ beforeEach(() => { vi.mocked(execFileSync).mockReset(); vi.useFakeTimers(); vi.s
 afterEach(() => { vi.useRealTimers(); });
 const release = () => ({ projectId: 'sample', issue: 8, expectedVersion: f.state().version, requestId: 'release-old-owner', action: 'release',
   assignmentId: 'owned-work', workCycle: 1, disposition: 'stopped', reason: 'Actual top-level worker stopped; preserve its report', reference: 't3-thread://v2/environment/worker' });
+
+it('observes a selected pilot child instead of its old parent and exposes valid task criteria', () => {
+  const config = readinessForIssue(f.config.projects.sample.githubReadiness!, 11);
+  f.setState(canonicalState(11));
+  expect(observePr(config, 17).metadata?.issue).toBe(taskUrl(11));
+  expect(f.calls.some(call => call.endpoint.endsWith('/issues/8'))).toBe(false);
+  expect(projectTaskStatus(config, 11).criteria).toEqual(config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery })));
+});
+
+it('retains failed old operations as history without assigning impossible retries to the next owner', () => {
+  f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('Publication unavailable'); });
+  expect(() => updateGithubTask(f.config, actors.implementer, { projectId: 'sample', issue: 8, expectedVersion: f.state().version,
+    requestId: 'old-pending-result', action: 'progress', pr: 17, workCycle: 1, progress: { sha: candidateSha, reason: 'Actual first result',
+      next: 'Review', trigger: 'Reply', evidence: [taskUrl()], slices: [] } })).toThrow('Publication pending');
+  const config = f.config.projects.sample.githubReadiness!;
+  expect(projectTaskStatus(config, 8).publication).toHaveLength(1);
+  f.hook();
+  updateGithubTask(f.config, actors.coordinator, release());
+  expect(projectTaskStatus(config, 8).publication).toEqual([]);
+  updateGithubTask(f.config, actors.coordinator, { projectId: 'sample', issue: 8, expectedVersion: f.state().version,
+    requestId: 'next-cycle-owner', action: 'assign', targetId: 'next-owner', targetOwner: 'next-worker', targetRole: 'implementer',
+    targetSession: 'next-session', targetReference: 't3-thread://v2/environment/next', scope: ['SCOPE'] });
+  expect(f.state().requests.find(request => request.id === 'old-pending-result')?.publication?.status).toBe('pending');
+  expect(projectTaskStatus(config, 8)).toMatchObject({ owner: 'next-worker', cycle: 2, publication: [] });
+  const execution = f.issues.get(8)!.body.split('<!-- project-24-7:execution:start -->')[1].split('<!-- project-24-7:execution:end -->')[0];
+  expect(execution).not.toContain('old-pending-result');
+});
 
 it.each(['stopped', 'completed'])('releases a %s primary, retains history and invalidates evidence before a fresh assignment', disposition => {
   const original = f.state();

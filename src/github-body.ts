@@ -33,6 +33,12 @@ export const bodyStateSchema = z.strictObject({ schemaVersion: z.literal(1), ver
 });
 export type BodyState = z.infer<typeof bodyStateSchema>;
 
+/** Old operations remain history; only the active work cycle can require recovery. */
+export function pendingPublications(state: BodyState | null) {
+  const assignment = state?.assignment;
+  return assignment?.active ? state!.requests.filter(request => request.publication?.status === 'pending' && request.publication.workCycle === assignment.workCycle) : [];
+}
+
 /** One bounded BODY protocol. Human tables and review-comment JSON are never parsed as evidence. */
 export function readBodyState(body: string, issue: string): BodyState | null {
   const located = managedSection(body, metadataStart, metadataEnd);
