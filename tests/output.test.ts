@@ -11,6 +11,15 @@ import { githubFixture } from './github-fixture.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 beforeEach(() => { vi.mocked(childProcess.execFileSync).mockReset(); githubFixture(); });
 
+async function taskView(fixture: ReturnType<typeof githubFixture>) {
+  const observer = await import('../src/pr-observation.js');
+  const settings = observer.readinessForIssue(fixture.config.projects.sample.githubReadiness!, 8);
+  const status = (await import('../src/task-status.js')).projectTaskStatus(settings, 8);
+  const { renderTask } = await import('../src/output/task-status.js');
+  return { observer, settings, status, renderTask };
+}
+
+
 it('omits absent facts, keeps zero and false, escapes multiline text and ends with the next action', () => {
   expect(rendering.text('result', { missing: null, absent: undefined, empty: '', zero: 0, flag: false,
     nested: { reason: 'first\nsecond\rline ⏳ ⛔' }, list: ['one', { verdict: 'failed' }, null, {}], emptyList: [] }, 'read\nagain'))
@@ -105,10 +114,7 @@ it('renders deterministic aliases for canonical, historical and reviewer identit
   state.assignmentHistory = [{ assignment: { ...state.assignment!, workCycle: 1, owner: 'historical-thread', sessionId: 'historical-thread' },
     binding: null, progress: null, disposition: 'stopped', reason: 'Released', reference: state.issue, at: state.updatedAt }];
   f.setState(state);
-  const observer = await import('../src/pr-observation.js');
-  const settings = observer.readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
-  const status = (await import('../src/task-status.js')).projectTaskStatus(settings, 8);
-  const taskRenderer = (await import('../src/output/task-status.js')).renderTask;
+  const { observer, settings, status, renderTask: taskRenderer } = await taskView(f);
   const context = { project: 'sample', config: 'examples/factory.yaml' };
   const task = taskRenderer(status, context);
   expect(task).toContain('owner implementer-8-c2');
@@ -162,10 +168,7 @@ it('forwards the configured T3 environment to text links while machine output ke
 it('does not invent a thread link for an unbound owner and renders unassigned PR metadata', async () => {
   const f = githubFixture();
   const state = f.state(); state.binding = null; f.setState(state);
-  const observation = await import('../src/pr-observation.js');
-  const settings = observation.readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
-  const status = (await import('../src/task-status.js')).projectTaskStatus(settings, 8);
-  const render = (await import('../src/output/task-status.js')).renderTask;
+  const { observer: observation, settings, status, renderTask: render } = await taskView(f);
   expect(render(status, { project: 'sample', config: 'config.yaml', environmentId: 'env' })).not.toContain('thread:');
   state.assignment = null; f.setState(state);
   const unassigned = (await import('../src/task-status.js')).projectTaskStatus(settings, 8);
