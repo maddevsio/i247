@@ -1,9 +1,13 @@
+import { renderPublication } from './output/pr-status-update.js';
+import { renderDelivery } from './output/task-deliver.js';
+import { renderCheck } from './output/pr-check.js';
+import { renderPr } from './output/pr-status.js';
+import { renderTask } from './output/task-status.js';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { observePr, readinessForIssue } from './pr-observation.js';
-import { prStatus, readinessMarkdown, publishReadiness, prCheck, observeCi } from './pr-status.js';
-import { taskBrief } from './task-brief.js';
-import { projectTaskStatus, taskStatusMarkdown } from './task-status.js';
+import { prStatus, publishReadiness, prCheck, observeCi } from './pr-status.js';
+import { projectTaskStatus } from './task-status.js';
 
 /** Public projections, publisher and delivery gate share explicit issue and shared task criteria. */
 export function runGithubCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void): void {
@@ -14,7 +18,6 @@ export function runGithubCommand(command: string, values: Record<string, string 
   if (!values.config || !values.project || !selector || !/^[1-9][0-9]*$/.test(selector) || !Number.isSafeInteger(Number(selector)) || positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key))) throw new Error('GitHub status requires config, project and positive issue/PR number; no database, role, session or extra arguments');
   if (values.issue !== undefined && (!/^[1-9][0-9]*$/.test(values.issue) || !Number.isSafeInteger(Number(values.issue)))) throw new Error('Issue must be a positive safe integer');
   if (!values.issue) throw new Error('GitHub commands require explicit ISSUE=N');
-  if (values.format !== 'markdown' && values.format !== 'json' && !(task && values.format === 'brief')) throw new Error('GitHub status format must be markdown or json, or brief for task-status');
   if ((values['prose-file'] === undefined) !== (values['expected-body-hash'] === undefined)) throw new Error('Prose cleanup requires both prose-file and expected-body-hash');
   if (values['expected-body-hash'] !== undefined && !/^[a-f0-9]{64}$/.test(values['expected-body-hash'])) throw new Error('Expected body hash must be full SHA-256');
   if (command === 'task-deliver' && (!values.sha || !/^[a-f0-9]{40}$/.test(values.sha))) throw new Error('Guarded delivery requires exact full SHA');
@@ -24,17 +27,18 @@ export function runGithubCommand(command: string, values: Record<string, string 
   const settings = readinessForIssue(project.githubReadiness, Number(values.issue));
   if (task) {
     const status = projectTaskStatus(settings, Number(selector));
-    write(values.format === 'brief' ? taskBrief(status, { project: values.project, config: values.config }) : `${values.format === 'markdown' ? taskStatusMarkdown(status) : JSON.stringify(status, null, 2)}\n`);
+    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : renderTask(status, { project: values.project, config: values.config }));
   } else if (gate) {
     const result = prCheck(settings, Number(selector), values.sha);
-    write(`${JSON.stringify(result, null, 2)}\n`);
+    write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : command === 'task-deliver' ? renderDelivery(result) : renderCheck(result));
     if (!result.ready) throw new Error('Delivery blocked; publication is separate from candidate readiness');
   } else if (command === 'pr-status-update') {
     const prose = values['prose-file'] === undefined ? undefined : { text: readFileSync(values['prose-file'], 'utf8'), expectedBodyHash: values['expected-body-hash']! };
-    write(`${JSON.stringify(publishReadiness(settings, Number(selector), undefined, prose), null, 2)}\n`);
+    const result = publishReadiness(settings, Number(selector), undefined, prose);
+    write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : renderPublication(result));
   } else {
     const facts = observePr(settings, Number(selector));
     const status = prStatus(settings, facts, observeCi(settings, facts));
-    write(`${values.format === 'markdown' ? readinessMarkdown(status) : JSON.stringify(status, null, 2)}\n`);
+    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : renderPr(status));
   }
 }
