@@ -13,6 +13,12 @@ make review PROJECT=sample ROLE=reviewer SESSION=review-thread ISSUE=8 PR=17 VER
 make deliver PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 PR=17
 ```
 
+`task-status` and `handover` share a result/CI/decision summary and derive the next
+action from the live candidate: merge its current base when behind, obtain
+exact-head CI, record missing required decision purposes, then guarded delivery.
+Historical worker instructions remain in JSON as `reported`; they do not override
+current evidence. A ready phase does not bypass the delivery gate.
+
 After push, read `ci-status` and dispatch its suggested command once if needed,
 then run `make ci-status PROJECT=sample SHA=<full-head-sha> REF=<branch> PR=N WAIT=1`.
 On success publish `task-result` immediately; on failure read the brief, fix and
