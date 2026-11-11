@@ -34,5 +34,5 @@ export function boundHistory(state: BodyState, requestId = state.requests.at(-1)
   if (state.assignmentHistory) state.assignmentHistory = trim('assignmentHistory', state.assignmentHistory, 30, h => assignments.has(h.assignment.id) || referenced(h.assignment.id));
   if (state.executionHistory) state.executionHistory = trim('executionHistory', state.executionHistory, 30, e => e.assignmentId === state.execution?.assignmentId && e.workCycle === state.execution.workCycle);
   const hashes = new Set([state.requirements.hash, state.progress?.requirementsHash, ...state.decisions.map(d => d.requirementsHash)]);
-  state.requirementsHistory = trim('requirementsHistory', state.requirementsHistory, 8, h => hashes.has(h.requirements.hash));
+  state.requirementsHistory = trim('requirementsHistory', state.requirementsHistory, 8, h => hashes.has(h.requirements.hash) || referenced(h.requirements.hash));
 }

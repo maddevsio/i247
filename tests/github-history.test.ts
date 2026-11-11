@@ -85,11 +85,13 @@ describe('bounded metadata history', () => {
     state.assignmentHistory = Array.from({ length: 31 }, (_, i) => ({ assignment: assignment(i === 0 ? 'execution-root' : `old-${i}`),
       binding: null, progress: null, disposition: 'stopped', reason: 'Stopped', reference: taskUrl(), at: bodyTime }));
     state.executionHistory = Array.from({ length: 31 }, (_, i) => execution(i === 0 ? 'execution-root' : `old-${i}`));
+    const pending = request('snapshot-reference', 'pending'); pending.operation = JSON.stringify({ requirementsHash: '1'.repeat(64) });
+    state.requests.push(pending);
     state.requirementsHistory = Array.from({ length: 9 }, (_, i) => ({ requirements: { ...state.requirements, hash: i === 0 ? state.requirements.hash : `${i}`.repeat(64) }, reference: taskUrl(), at: bodyTime }));
     boundHistory(state);
     expect(state.assignmentHistory.map(h => h.assignment.id)).not.toContain('old-1');
     expect(state.executionHistory.map(e => e.assignmentId)).not.toContain('old-1');
-    expect(state.requirementsHistory.map(h => h.requirements.hash)).not.toContain('1'.repeat(64));
+    expect(state.requirementsHistory.map(h => h.requirements.hash)).not.toContain('2'.repeat(64));
     expect(state.assignmentHistory).toHaveLength(30); expect(state.executionHistory).toHaveLength(30); expect(state.requirementsHistory).toHaveLength(8);
   });
 
