@@ -1,9 +1,9 @@
 /** Explicit, caller-supplied facts; null means the input set is not known to be complete. */
-type Owner = { owner: string; reference: string; resources: string[] | null };
+type Owner = { assignmentId: string | null; owner: string; reference: string; resources: string[] | null };
 type Dependency = { reference: string; satisfied: boolean | null };
 type Execution = { startedAt: string | null; progressedAt: string | null; checkpointDue: string | null;
   wait: string | null; next: string | null; resources: string[] | null };
-type Input = { reference: string; owner: string | null; execution: Execution | null; progressLimitMs: number | null;
+type Input = { reference: string; assignmentId: string | null; owner: string | null; execution: Execution | null; progressLimitMs: number | null;
   dependencies: { items: Dependency[]; complete: boolean } | null; active: { items: Owner[]; complete: boolean } | null };
 type State = 'yes' | 'no' | 'unknown';
 type Observation = { state: State; reason: string; references: string[]; next: string };
@@ -26,9 +26,9 @@ export function evaluateAdvisory(input: Input, now: number) {
   const wait = !execution ? fact('unknown', 'execution_unknown', refs, 'Obtain owner checkpoint')
     : execution.wait ? fact('yes', 'explicit_wait', refs, execution.next ?? `Resolve wait: ${execution.wait}`)
       : fact('no', 'no_explicit_wait', refs, execution.next ?? 'Obtain next checkpoint');
-  const matches = input.active?.items.flatMap(owner => owner.resources?.filter(resource => execution?.resources?.includes(resource))
-    .map(resource => ({ resource, owner: owner.owner, reference: owner.reference })) ?? []) ?? [];
-  const unknownResources = !execution?.resources || !input.active?.complete || input.active.items.some(owner => owner.resources === null);
+  const matches = input.active?.items.flatMap(owner => input.assignmentId && owner.assignmentId && owner.assignmentId !== input.assignmentId ? owner.resources?.filter(resource => execution?.resources?.includes(resource))
+    .map(resource => ({ resource, owner: owner.owner, reference: owner.reference })) ?? [] : []) ?? [];
+  const unknownResources = !input.assignmentId || !execution?.resources || !input.active?.complete || input.active.items.some(owner => !owner.assignmentId || owner.assignmentId !== input.assignmentId && owner.resources === null);
   const conflicts = matches.length ? fact('yes', 'resource_conflict', matches.map(match => match.reference), 'Coordinate the named resource with its owner')
     : unknownResources ? fact('unknown', 'resources_unknown', refs, 'Obtain complete resource and active-owner facts')
       : fact('no', 'resources_disjoint', refs, 'Resources do not conflict');
