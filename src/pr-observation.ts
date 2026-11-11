@@ -34,7 +34,7 @@ export function github(endpoint: string, body?: { body: string }): unknown {
 export function githubPages<T>(endpoint: string, schema: z.ZodType<T>): T[] {
   const result: T[] = [];
   for (let page = 1; page <= 10; page++) {
-    const entries = z.array(schema).parse(github(`${endpoint}?per_page=100&page=${page}`));
+    const entries = z.array(schema).parse(github(`${endpoint}${endpoint.includes('?') ? '&' : '?'}per_page=100&page=${page}`));
     result.push(...entries);
     if (entries.length < 100) return result;
   }
