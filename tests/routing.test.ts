@@ -61,7 +61,11 @@ it('uses fresh window evidence only and never invents quota from missing data', 
   expect(routingProjection(setup(), state).implementer.candidates[0].disposition).toBe('available');
   quota.pools[0].windows[0].remaining_percent = null;
   expect(routingProjection(setup(), state).implementer.candidates[0].disposition).toBe('unknown');
-  quota.status = 'unavailable'; quota.observed_at = null;
+  quota.freshness = null;
+  expect(routingProjection(setup(), state).implementer.candidates[0].evidence.freshness).toBe('unknown');
+  quota.status = 'unknown'; quota.observed_at = null; quota.freshness = 'last_known';
+  expect(routingProjection(setup(), state).implementer.candidates[0]).toMatchObject({ disposition: 'unknown', evidence: { observed_at: null, freshness: 'unknown' } });
+  quota.status = 'unavailable'; quota.freshness = 'live';
   expect(routingProjection(setup(), state).implementer.candidates[0].disposition).toBe('unknown');
 });
 it('validates candidate profile identity and rejects malformed selectors', () => {
