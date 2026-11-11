@@ -6,7 +6,7 @@ import { currentDecision, type BodyState } from './github-body.js';
 type Contract = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string };
 
 /** Normalize legacy role selectors without changing their configured scope. */
-export function decisionsFor(config: Contract) {
+export function decisionsFor(config: Pick<Contract, 'decisions' | 'decisionRoles'>) {
   if (config.decisions) return config.decisions;
   return Object.fromEntries(Object.entries(config.decisionRoles ?? {}).map(([purpose, roles]) => [purpose, {
     roles, criterion: '', marker: purpose === 'review' ? 'Review' : 'Acceptance',
@@ -67,16 +67,24 @@ export function resolvedDecision(config: Contract, state: BodyState | null, purp
   if (exact) return { decision: exact, carriedFrom: null, recheck: null };
   const policy = decisionsFor(config)[purpose];
   if (!policy || !state || !base || policy.carryOverOnBaseMerge === false) return { decision: null, carriedFrom: null, recheck: null };
-  const candidates = policy.roles.map(role => {
-    const latest = state.decisions.findLast(d => d.purpose === purpose && d.role === role && d.scope.includes(scope));
-    const decision = latest && currentDecision(state, purpose, scope, latest.sha, [role]);
-    if (!decision || decision.verdict !== 'passed') return { decision: null, recheck: null };
-    const comparison = decisionCarryover({ approved: decision.sha, head: sha, base, root: config.root });
-    return { decision: comparison.carry ? decision : null, recheck: comparison.recheck ?? (comparison.reason === 'git evidence unavailable' ? 'Carry-over unavailable: git evidence unavailable' : null) };
-  });
+  const candidates = policy.roles.map(role => roleDecision(config, state, purpose, scope, role, sha, base));
   const passed = candidates.filter(c => c.decision);
   const assigned = state.decisionAssignments.filter(a => a.active && a.workCycle === state.assignment?.workCycle && policy.roles.includes(a.role));
   const enough = policy.required === 'any' ? passed.length > 0 : assigned.length > 0 && assigned.every(a => passed.some(c => c.decision!.role === a.role));
   const decision = enough ? passed[0]!.decision : null;
   return { decision, carriedFrom: decision?.sha ?? null, recheck: candidates.find(c => c.recheck)?.recheck ?? null };
+}
+
+
+/** A role keeps only its effective latest receipt when proven or still awaiting Git facts. */
+export function roleDecision(config: Pick<Contract, 'decisions' | 'decisionRoles' | 'root'>, state: BodyState, purpose: string, scope: string, role: string, sha: string, base?: string) {
+  const policy = decisionsFor(config)[purpose];
+  const latest = state.decisions.findLast(d => d.purpose === purpose && d.role === role && d.scope.includes(scope));
+  const decision = latest && currentDecision(state, purpose, scope, latest.sha, [role]);
+  if (!decision || decision.verdict !== 'passed' || policy.carryOverOnBaseMerge === false) return { decision: null, recheck: null, retainedId: null };
+  const comparison = base ? decisionCarryover({ approved: decision.sha, head: sha, base, root: config.root }) : { carry: false, reason: 'git evidence unavailable' };
+  const unavailable = comparison.reason === 'git evidence unavailable';
+  return { decision: comparison.carry ? decision : null,
+    recheck: comparison.recheck ?? (unavailable ? 'Carry-over unavailable: git evidence unavailable' : null),
+    retainedId: comparison.carry || unavailable ? decision.id : null };
 }
