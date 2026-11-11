@@ -24,6 +24,8 @@ describe('CLI bootstrap contract', () => {
         const source = startupContext(config, role, 'sample');
         const context = JSON.parse(source);
         const instruction = `Write issues, PRs, review comments, commits and docs in ${language}.`;
+        expect(context.runtime).toContain('/current');
+        expect(context.runtime).toContain('make -s -C');
         expect(context.project.language).toBe(language);
         expect(context.artifactGuidance).toBe(instruction);
         const text = renderBriefing(source);
