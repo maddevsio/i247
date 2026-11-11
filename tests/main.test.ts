@@ -67,7 +67,7 @@ it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 o
   await import('../src/main.js');
   expect(stderr.mock.calls).toEqual([[mode === 'history'
     ? 'Refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
-    : 'Refused: Production metadata exceeds 65536-byte cap\n']]);
+    : mode === 'read' ? 'Refused: Production metadata exceeds 65536-byte cap\n' : 'Refused: Metadata body cannot fit 60000-byte target within 65536-byte cap: remaining entries are current, unfinished or referenced\n']]);
   expect(process.exitCode).toBe(2);
 });
 

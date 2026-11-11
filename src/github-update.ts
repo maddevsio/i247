@@ -79,6 +79,7 @@ const issueResponse = z.object({ number: z.number(), body: z.string(), html_url:
 type IssueResponse = z.infer<typeof issueResponse>;
 
 function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessConfig): string {
+  return replaceBodyState(before.body, state, settings.metadataBudgetBytes, body => {
   const cell = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
   const pending = pendingPublications(state);
   const currentRequirements = requirements(before.body).hash === state.requirements.hash;
@@ -100,9 +101,9 @@ function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessC
     }
   }
   lines.push(end);
-  const body = replaceBodyState(before.body, state);
   const section = managedSection(body, start, end);
   return section ? body.slice(0, section.start) + lines.join('\n') + body.slice(section.end) : lines.join('\n') + '\n\n' + body;
+  });
 }
 
 function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig) {

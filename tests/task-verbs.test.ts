@@ -514,7 +514,7 @@ it('refuses metadata overflow before a decision or comment is saved and names th
   configured(); assign();
   const state = f.state();
   state.legacy.references = ['https://example.com/' + 'x'.repeat(64000 - Buffer.byteLength(JSON.stringify(state, null, 2), 'utf8'))];
-  f.setState(state);
+  f.issues.get(8)!.body = f.issues.get(8)!.body.replace(/```json\n[\s\S]*?\n```/, () => '```json\n' + JSON.stringify(state, null, 2) + '\n```');
   const patches = f.calls.filter(c => c.patch).length;
   try {
     run('review', { pr: 17, verdict: 'approve', notes: '"'.repeat(16000) }, actors.reviewer);

@@ -8,7 +8,7 @@ import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js
 import { readFileSync } from 'node:fs';
 import * as bodyMetadata from './github-body.js';
 import { VerbRefusal } from './verb-refusal.js';
-import { retiredPublicationBody, supersedePublications } from './publication-state.js';
+import { supersedePublications } from './publication-state.js';
 
 
 /** Replace requirements with a durable command start; leave old evidence bound to its old hash. */
@@ -45,7 +45,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     supersedePublications(settings, state);
     bodyMetadata.refusePendingPublication(state);
     if (!state) throw new Error('task-edit requires existing managed metadata; no migration');
-    const source = retiredPublicationBody(settings, original.body, original.html_url);
+    const source = original.body;
     const sections = [[bodyMetadata.metadataStart, bodyMetadata.metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
       .flatMap(([start, end]) => {
         const section = managedSection(source, start, end);
@@ -70,20 +70,20 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
         state.requests.push(receipt);
         state.version++;
         state.updatedAt = receipt.command!.startedAt;
-        const started = bodyMetadata.replaceBodyState(source, state);
+        const started = bodyMetadata.replaceBodyState(source, state, settings.metadataBudgetBytes);
         github(endpoint, { body: started });
         if (schema.parse(github(endpoint)).body !== started) throw new Error('Task edit start readback mismatch; inspect before retry');
       }
       const latest = schema.parse(github(endpoint));
-      if (latest.body !== bodyMetadata.replaceBodyState(source, state)) throw new Error('Issue changed before edit completion; inspect before retry');
-      body = bodyMetadata.replaceBodyState(body, state);
+      if (latest.body !== bodyMetadata.replaceBodyState(source, state, settings.metadataBudgetBytes)) throw new Error('Issue changed before edit completion; inspect before retry');
+      body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes);
       github(endpoint, { body });
       if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit readback mismatch; inspect before retry');
       if (receipt.command!.finishedAt === null) {
         commandLifecycle.finishCommand(receipt, new Date().toISOString(), 0);
         state.version++;
         state.updatedAt = receipt.command!.finishedAt!;
-        body = bodyMetadata.replaceBodyState(body, state);
+        body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes);
         github(endpoint, { body });
         if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit completion readback mismatch; inspect before retry');
       }

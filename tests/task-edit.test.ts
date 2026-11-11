@@ -58,7 +58,7 @@ it('preserves existing receipts and evidence while recording task-edit across re
   const completed = readBodyState(body, state.issue)!;
   const edit = completed.requests.at(-1)!;
   expect(edit.command).toMatchObject({ verb: 'task-edit', issue: 8, role: 'coordinator', sessionId: 'root', exit: 0, finishedAt: expect.any(String) });
-  expect(edit.command!.recovery).toContain(`INPUT='${s.input}'`);
+  expect(edit.command!.recovery).toBeUndefined();
   expect(body).toBe(`${execution}\n\n${body.slice(managedSection(body, metadataStart, metadataEnd)!.start, managedSection(body, metadataStart, metadataEnd)!.end)}\n\n${template}`);
   expect({ ...completed, version: state.version, updatedAt: state.updatedAt, requests: completed.requests.slice(0, -1) }).toEqual(state);
   expect(projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8)).toMatchObject({ requirementsCurrent: false });
@@ -164,6 +164,7 @@ it('persists the start before requirement edits and resumes the same receipt aft
   const s = editing();
   const started = interruptRequirementsPatch(s, () => {
     expect(s.f.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', finishedAt: null, exit: null });
+    expect(s.f.state().requests.at(-1)!.command!.recovery).toContain(`INPUT='${s.input}'`);
     expect(s.f.issues.get(8)!.body).not.toContain('New requirements.');
   });
   s.run();

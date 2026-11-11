@@ -1,3 +1,4 @@
+import { maximumMetadataBudgetBytes } from './body-budget.js';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 
@@ -40,6 +41,7 @@ const configSchema = z.strictObject({
     t3ProjectId: text.optional(),
     githubReadiness: z.strictObject({
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+      metadataBudgetBytes: z.number().int().positive().max(maximumMetadataBudgetBytes).optional(),
       progressLimitMs: z.number().int().positive().optional(),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique'),

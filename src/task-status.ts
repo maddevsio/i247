@@ -1,3 +1,4 @@
+import { storedCommand } from './command-storage.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { evaluateAdvisory } from './advisory.js';
@@ -99,7 +100,7 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
       const command = receipt.command;
       if (!command) return [];
       const who = `${command.alias} ${command.verb} since ${command.startedAt.slice(11, 16)}`;
-      return [{ requestId: receipt.id, ...command, summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
+      return [{ requestId: receipt.id, ...storedCommand(metadata!, receipt), summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
     }),
     executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], decisions, publication,
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery })) };
