@@ -1,4 +1,5 @@
 import { operatingRules } from './operating-rules.js';
+import { runtimeRoot } from './harness-runtime.js';
 import { decisionNotesLimit } from './decision-notes.js';
 import { decisionsFor } from './decisions.js';
 import type { FactoryConfig } from './config.js';
@@ -25,6 +26,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
       failure: 'Read ci-status brief, fix, run make check-fast and push.',
       ...(roleId === config.topology.coordinator ? { action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, prompt green-CI owners for results, assign review after results, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
     communication: roleId === config.topology.coordinator ? null : 'Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.',
+    runtime: `make -s -C '${runtimeRoot().replaceAll("'", "'\\''")}/current' CONFIG='${configPath}' PROJECT='${projectId}' briefing ROLE=${roleId}`,
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
     taskTemplate: roleId === config.topology.coordinator ? '.github/ISSUE_TEMPLATE/task.md' : null,
     taskCreation: roleId === config.topology.coordinator && role.permissions.includes('github.update')
