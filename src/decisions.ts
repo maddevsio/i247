@@ -1,3 +1,5 @@
+import { decisionCarryover } from './decision-carryover.js';
+import type { ReadinessConfig } from './pr-observation.js';
 import { VerbRefusal } from './verb-refusal.js';
 import type { FactoryConfig } from './config.js';
 import { currentDecision, type BodyState } from './github-body.js';
@@ -9,7 +11,7 @@ export function decisionsFor(config: Contract) {
   return Object.fromEntries(Object.entries(config.decisionRoles ?? {}).map(([purpose, roles]) => [purpose, {
     roles, criterion: '', marker: purpose === 'review' ? 'Review' : 'Acceptance',
     verdicts: purpose === 'review' ? { positive: 'approve', negative: 'changes' } : { positive: 'accept', negative: 'reject' },
-    humanHandoff: false, required: 'any' as const, kind: 'agent' as const, guidance: purpose === 'review' ? 'code-review' as const : 'product' as const,
+    carryOverOnBaseMerge: true, humanHandoff: false, required: 'any' as const, kind: 'agent' as const, guidance: purpose === 'review' ? 'code-review' as const : 'product' as const,
   }]));
 }
 
@@ -42,4 +44,39 @@ export function validateDecisionNotes(policy: ReturnType<typeof decisionsFor>[st
 /** Explicit purpose roles authorize decisions; legacy configs retain their capability guards. */
 export function decisionPermission(config: Contract, purpose: string) {
   return config.decisions ? 'github.decision' : purpose === 'acceptance' ? 'acceptance.record' : 'review.record';
+}
+
+/** Later purposes use the same exact-head prerequisites for assignment and recording. */
+export function earlierDecisionScopes(config: ReadinessConfig, purpose: string) {
+  const policies = Object.entries(decisionsFor(config));
+  return policies.slice(0, policies.findIndex(([name]) => name === purpose)).flatMap(([name, policy]) => {
+    const scope = policy.criterion || config.outcomes.find(row => row.source === (name === 'review' ? 'review' : 'decision'))?.id;
+    return scope ? [{ purpose: name, scope }] : [];
+  });
+}
+
+export function requireEarlierDecisions(config: ReadinessConfig, state: BodyState, purpose: string, sha: string) {
+  for (const earlier of earlierDecisionScopes(config, purpose)) {
+    if (configuredDecision(config, state, earlier.purpose, earlier.scope, sha)?.verdict !== 'passed') throw new VerbRefusal(`Earlier decision ${earlier.purpose} must be published and passed for ${sha}`);
+  }
+}
+
+/** Carry published receipts through proven base merges without rewriting their identity or SHA. */
+export function resolvedDecision(config: Contract, state: BodyState | null, purpose: string, scope: string, sha: string, base?: string): { decision: ReturnType<typeof configuredDecision>; carriedFrom?: string | null; recheck?: string | null } {
+  const exact = configuredDecision(config, state, purpose, scope, sha);
+  if (exact) return { decision: exact, carriedFrom: null, recheck: null };
+  const policy = decisionsFor(config)[purpose];
+  if (!policy || !state || !base || policy.carryOverOnBaseMerge === false) return { decision: null, carriedFrom: null, recheck: null };
+  const candidates = policy.roles.map(role => {
+    const latest = state.decisions.findLast(d => d.purpose === purpose && d.role === role && d.scope.includes(scope));
+    const decision = latest && currentDecision(state, purpose, scope, latest.sha, [role]);
+    if (!decision || decision.verdict !== 'passed') return { decision: null, recheck: null };
+    const comparison = decisionCarryover({ approved: decision.sha, head: sha, base });
+    return { decision: comparison.carry ? decision : null, recheck: comparison.recheck ?? null };
+  });
+  const passed = candidates.filter(c => c.decision);
+  const assigned = state.decisionAssignments.filter(a => a.active && a.workCycle === state.assignment?.workCycle && policy.roles.includes(a.role));
+  const enough = policy.required === 'any' ? passed.length > 0 : assigned.length > 0 && assigned.every(a => passed.some(c => c.decision!.role === a.role));
+  const decision = enough ? passed[0]!.decision : null;
+  return { decision, carriedFrom: decision?.sha ?? null, recheck: candidates.find(c => c.recheck)?.recheck ?? null };
 }

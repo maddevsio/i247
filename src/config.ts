@@ -21,9 +21,16 @@ const outcomeRows = z.array(z.strictObject({
 
 const configSchema = z.strictObject({
   version: z.literal(1),
+  harnessSmoke: z.array(z.strictObject({ project: identifier, config: text, issue: z.number().int().positive(), pr: z.number().int().positive() })).min(1).optional(),
   t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/) }).optional(),
   projects: dictionary(z.strictObject({
     root: text,
+    operatingRules: z.array(z.strictObject({
+      id: identifier, text: z.string().trim().min(1).max(300),
+      appliesTo: z.array(identifier).min(1).refine(unique, 'Rule roles must be unique'),
+      until: z.string().regex(/^(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#[1-9][0-9]*$/).nullable(),
+      source: z.string().trim().min(1),
+    })).refine(rows => unique(rows.map(row => row.id)), 'Rule IDs must be unique').optional(),
     language: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).max(64).default('en'),
     context: dictionary(text),
     verification: dictionary(z.strictObject({
@@ -40,6 +47,7 @@ const configSchema = z.strictObject({
       decisionRoles: z.strictObject({ review: z.array(identifier).min(1), acceptance: z.array(identifier).min(1) }).optional(),
       decisions: dictionary(z.strictObject({
         roles: z.array(identifier).min(1).refine(unique, 'Decision roles must be unique'),
+        carryOverOnBaseMerge: z.boolean().default(true).optional(),
         criterion: z.string().regex(/^[A-Z][A-Z0-9-]+$/),
         marker: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/).default('Review'),
         verdicts: z.strictObject({ positive: identifier, negative: identifier }).refine(v => v.positive !== v.negative, 'Decision verdicts must differ').default({ positive: 'approve', negative: 'changes' }),
@@ -84,6 +92,7 @@ function reference<T>(items: Record<string, T>, key: string, label: string): T {
 export function parseConfig(input: unknown, baseDirectory = process.cwd()): FactoryConfig {
   const config = configSchema.parse(input);
   for (const project of Object.values(config.projects)) {
+    for (const rule of project.operatingRules ?? []) for (const role of rule.appliesTo) reference(config.roles, role, 'operating rule role');
     project.root = resolve(baseDirectory, project.root);
     const criteria = Object.values(project.githubReadiness?.decisions ?? {}).map(policy => policy.criterion);
     if (!unique(criteria)) throw new Error('Decision criteria must be unique');

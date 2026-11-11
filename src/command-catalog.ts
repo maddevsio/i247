@@ -12,12 +12,12 @@ export const commandCatalog = z.array(z.strictObject({
 
 function availableCommands(config: FactoryConfig, role: string) {
   if (!Object.hasOwn(config.roles, role)) throw new Error(`Unknown role: ${role}`);
-  return commandCatalog.filter(command => (!['task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver'].includes(command.name) || role === config.topology.coordinator) && (command.permission === null || config.roles[role].permissions.includes(command.permission)));
+  return commandCatalog.filter(command => (!['handover', 'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver'].includes(command.name) || role === config.topology.coordinator) && (command.permission === null || config.roles[role].permissions.includes(command.permission)));
 }
 
 /** Briefing advertises read commands and role verbs; compatibility stays callable. */
 export function roleCommands(config: FactoryConfig, role: string) {
-  const advertised = ['briefing', 'task-status', 'pr-status', 'ci-status', 'capacity',
+  const advertised = ['handover', 'briefing', 'task-status', 'pr-status', 'ci-status', 'capacity',
     'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver', 'task-reconcile', 'task-start', 'task-result', 'review', 'decide'];
   return availableCommands(config, role).filter(command => advertised.includes(command.name))
     .map(({ name, inputs, description }) => ({ command: `make ${name}`, inputs, description }));

@@ -42,6 +42,7 @@ let childBodies: Map<number, string>;
 function install() {
   vi.mocked(execFileSync).mockImplementation((_cmd, args) => {
     const endpoint = args![1];
+    if (endpoint.includes('/pulls/')) return JSON.stringify({ head: { sha: 'a'.repeat(40) }, state: 'open', merged: false });
     const number = Number(endpoint.match(/\/issues\/(\d+)/)![1]);
     if (endpoint.includes('/comments')) return JSON.stringify(number === 8 ? records : childRecords.get(number) ?? []);
     return JSON.stringify({ number, title: `Issue ${number}`, body: childBodies.get(number) ?? currentBody, html_url: `https://github.com/maddevsio/project-24-7/issues/${number}`, updated_at: now,
@@ -339,7 +340,7 @@ it('renders the reviewer regression: valid 3565-character managed result without
   for (const format of [[], ['--format', 'brief'], ['--format', 'markdown'], ['--format', 'json']]) runCli([...args, ...format], value => output.push(value));
   for (const value of output.slice(0, 3)) {
     expect(value).toContain(`reason: ${reason.slice(0, 300)}… (full: FORMAT=json)`);
-    expect(value.trim().split('\n').at(-1)).toBe('next: Independent review');
+    expect(value.trim().split('\n').at(-1)).toBe('next: Reconcile the live PR and publish task-result for its current head');
   }
   expect(JSON.parse(output[3]).reason).toBe(reason.trim());
   expect(JSON.parse(output[3]).reported.requirementsCurrent).toBe(true);
