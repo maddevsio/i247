@@ -1,6 +1,10 @@
 #!/bin/sh
 # Keep this bootstrap dependency-free: node_modules may not exist yet.
 set -eu
+if ! command -v flock >/dev/null 2>&1; then
+  printf 'Dependency install holder unavailable: flock is missing; install util-linux (Linux) or brew install flock (macOS), then retry make setup.\n' >&2
+  exit 2
+fi
 mkdir -p .state
 exec 9>.state/dependencies.lock
 waited=0
