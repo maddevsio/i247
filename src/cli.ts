@@ -83,7 +83,9 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
       const result = { brief: ciActionableBrief(snapshot, next), ...snapshot, next };
       output(result, () => renderCi(result));
     };
-    if (values.wait) return waitForCi(config, request, message => { process.stderr.write(message); }).then(snapshot => {
+    let progress = '';
+    if (values.wait) return waitForCi(config, request, message => { progress += message; }).then(snapshot => {
+      if (progress) process.stderr.write(progress);
       finish(snapshot);
       if (snapshot.status !== 'success') process.exitCode = 2;
     });

@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { githubSpawn as spawnSync, rethrowGithubRateLimit } from './github-process.js';
 import { z } from 'zod';
 import { candidateTitle } from './ci-identity.js';
 import type { FactoryConfig } from './config.js';
@@ -95,7 +95,8 @@ export function ciSnapshot(config: { ciSource?: NonNullable<FactoryConfig['proje
     }
     const current = candidates.find(run => run.status !== 'completed') ?? candidates.find(run => !successful.includes(run));
     return current ? inspect(String(current.id)) : prior!;
-  } catch {
+  } catch (error) {
+    rethrowGithubRateLimit(error);
     return finish('unavailable', 'github_or_payload_unavailable');
   }
 }
