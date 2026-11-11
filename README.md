@@ -7,7 +7,7 @@ Use Node.js 22.13 or newer and authenticated `gh`. Start here:
 
 ```sh
 make setup
-make context-get ROLE=implementer PROJECT=sample
+make briefing ROLE=implementer PROJECT=sample
 make help
 ```
 
@@ -18,12 +18,15 @@ and the same `PROJECT` to each project command. The
 [two-target example](examples/two-target.yaml) shows separate projects.
 Bootstrap lists the role's commands and context; it does not claim an assignment.
 
+Commands print compact text by default; use `FORMAT=json` for complete machine-readable facts.
+`FORMAT=brief` and `FORMAT=markdown` are text aliases. `briefing` replaces the former bootstrap command.
+
 Main commands (replace example IDs with your assigned issue, PR and full SHA):
 
 | Command | Purpose |
 | --- | --- |
-| `make context-get ROLE=implementer PROJECT=sample` | Read role and project context |
-| `make task-status PROJECT=sample ISSUE=65 FORMAT=brief` | Read owner, blockers and next action |
+| `make briefing ROLE=implementer PROJECT=sample` | Read role and project context |
+| `make task-status PROJECT=sample ISSUE=65` | Read owner, blockers and next action |
 | `make task-update PROJECT=sample ROLE=implementer SESSION=actual-thread-id INPUT=result.json` | Publish your assigned progress or result |
 | `make task-decision PROJECT=sample ROLE=reviewer SESSION=actual-thread-id INPUT=decision.json` | Record your independent decision |
 | `make pr-status PROJECT=sample PR=123 ISSUE=65` | Read PR readiness |

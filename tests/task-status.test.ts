@@ -307,7 +307,7 @@ describe('bounded actionable GitHub task status', () => {
     runCli(args, writer);
     expect(JSON.parse(writer.mock.calls[0][0])).not.toHaveProperty('children');
     runCli([...args, '--format', 'markdown'], writer);
-    expect(writer.mock.calls[1][0]).toContain('**Next:**');
+    expect(writer.mock.calls[1][0]).toContain('next:');
     expect(() => runCli([...args, '--pr', '16'], writer)).toThrow('requires');
     expect(() => runCli(args.filter(v => v !== '--issue' && v !== '8'), writer)).toThrow('requires');
     const mixed = [...args.slice(0, -1), '--contract', 'removed', 'pr-status'];
