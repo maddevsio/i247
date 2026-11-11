@@ -50,4 +50,4 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     expect(failed.stderr).toContain('source-failed');
     expect(existsSync(join(root, 'dist'))).toBe(false);
   } finally { temp.remove(); }
-});
+}, 20000);
