@@ -49,6 +49,26 @@ beforeEach(() => { childRecords = new Map(); childBodies = new Map(); currentBod
 const status = () => taskStatus(observeTask(settings(), 8));
 
 describe('bounded actionable GitHub task status', () => {
+  it('does not treat legacy reports as current after reconciliation without a matching hash', () => {
+    const changed = body + 'Changed requirements.\n';
+    const reconciled = { ...relation, kind: 'requirements-reconcile', requestId: 'reconciled', requirements: { algorithm: 'sha256', hash: digest(changed), snapshot: changed } };
+    currentBody = changed;
+    for (const hash of [undefined, requirements.hash, digest(changed)]) {
+      records = [comment(1, assignment), comment(2, { ...progress(), requirementsHash: hash }), comment(3, reconciled)];
+      const projected = projectTaskStatus(settings(), 8);
+      const brief = JSON.parse(taskBrief(projected, { project: 'sample', config: 'examples/factory.yaml' }));
+      if (hash === digest(changed)) {
+        expect(projected.progress?.revision).toBe('a'.repeat(40));
+        expect(brief.reason).toContain('Waiting for independent reviewer');
+      } else {
+        expect(projected.progress).toBeNull();
+        expect(projected.phase).toContain('unknown');
+        expect(brief.revision).toBeNull();
+        expect(brief.reason).toContain('unverified');
+        expect(brief.next).not.toContain('supervisor routes reviewer');
+      }
+    }
+  });
   it('retains reported facts and retry guidance through a failed publication projection', () => {
     const state = canonicalState();
     state.progress = { sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, at: now, reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', evidence: [], slices: [] };
