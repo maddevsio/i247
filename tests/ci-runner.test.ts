@@ -8,7 +8,7 @@ import { candidateSha } from './fixture.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
 const temporary = temporaryDirectory('ci-runner-');
-const env = { ...process.env, RUNNER_TEMP: temporary.path, GITHUB_SHA: candidateSha, GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1',
+const env = { RUNNER_TEMP: temporary.path, GITHUB_SHA: candidateSha, GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1',
   GITHUB_REF_NAME: 'main', GITHUB_REPOSITORY: 'owner/repo', GITHUB_EVENT_NAME: 'push', GITHUB_STEP_SUMMARY: join(temporary.path, 'summary.md') };
 const report = () => JSON.parse(readFileSync(join(temporary.path, 'ci-result.json'), 'utf8'));
 afterEach(() => { vi.restoreAllMocks(); vi.mocked(spawnSync).mockReset(); });
@@ -17,6 +17,14 @@ it('runs and persists phases, skips after failure, and always summarizes early o
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: candidateSha } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('identity', env)).toBe(true);
+  expect(report().pr).toBe('');
+  const dispatch = { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF_NAME: 'feature', EXPECTED_SHA: candidateSha,
+    CANDIDATE_PR: '39', CANDIDATE_SHORT_SHA: candidateSha.slice(0, 7), CANDIDATE_REF: 'feature' };
+  vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: candidateSha } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ number: 39, state: 'open', head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'owner/repo' } } }) } as ReturnType<typeof spawnSync>);
+  expect(runCiPhase('identity', dispatch)).toBe(true);
+  expect(report().pr).toBe('39');
+  runCiPhase('identity', env);
   expect(runCiPhase('install', env)).toBe(true);
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'real command output', stderr: 'notes' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('gates', env)).toBe(true);

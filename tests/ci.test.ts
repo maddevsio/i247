@@ -112,7 +112,7 @@ describe('direct authenticated CI observation', () => {
       { repository: 'owner/repo', workflow: 'check.yml', requiredJobs: ['check', 'check'] }]) {
       expect(() => parseConfig({ ...config(), ciSource: source })).toThrow();
     }
-    for (const request of [{}, { sha: 'short' }, { sha: head, run: '-1' }, { sha: head, pr: '4' },
+    for (const request of [{}, { sha: 'short' }, { sha: head, run: '-1' },
       { sha: head, mode: 'pr-merge' }, { sha: head, mode: 'pr-merge', run: '42' }, { sha: head, mode: 'other' }]) {
       expect(() => ciSnapshot(config(), request)).toThrow();
     }
@@ -169,6 +169,20 @@ describe('direct authenticated CI observation', () => {
     expect(ciNext(ciSnapshot(config(), { sha: head, run: '42' }), 'feature').state).toBe('needs-ci');
     vi.mocked(childProcess.spawnSync).mockReturnValueOnce({ status: 1 } as ReturnType<typeof childProcess.spawnSync>);
     expect(ciNext(ciSnapshot(config(), { sha: head }), 'feature')).toMatchObject({ state: 'unavailable', command: null });
+  });
+
+  it('binds optional PR context to exact HEAD and generates its dispatch identity through the CLI', () => {
+    const pull = { head: { sha: head }, merge_commit_sha: null, state: 'closed' };
+    reply(pull, run, { total_count: 1, jobs: [job] });
+    expect(ciSnapshot(config(), { sha: head, pr: '4', run: '42' })).toMatchObject({ status: 'success', identity: 'head', pr: '4', tested_sha: head });
+    reply({ ...pull, head: { sha: merge } });
+    expect(ciSnapshot(config(), { sha: head, pr: '4' })).toMatchObject({ status: 'stale', reason: 'pr_identity_changed' });
+    const write = vi.fn();
+    reply({ ...pull, state: 'open' }, { total_count: 0, workflow_runs: [] });
+    runCli(['--config', 'examples/factory.yaml', 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
+    const observed = JSON.parse(write.mock.calls[0][0]);
+    expect(observed.brief.identity).toBe('PR #4 · aaaaaaa');
+    expect(observed.next.command).toContain("--field candidate_pr='4'");
   });
 
   it('exposes a DB-free JSON CLI and rejects invalid invocation', () => {

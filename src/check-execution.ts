@@ -47,8 +47,16 @@ export function collectMetrics(result: CheckResult, directory: string, read = (p
     } catch { /* Absent/malformed reports remain explicitly unavailable in the renderer. */ }
     if (stage.name === 'tests') {
       try {
-        const coverage = read('coverage/coverage-summary.json').total;
-        for (const name of ['statements', 'branches', 'functions', 'lines']) stage.metrics[name] = metric(coverage[name].pct);
+        const coverageReport = read('coverage/coverage-summary.json');
+        const dimensions = ['statements', 'branches', 'functions', 'lines'];
+        for (const name of dimensions) stage.metrics[name] = metric(coverageReport.total[name].pct);
+        if (stage.status === 'failed' && stage.metrics.failed === 0) {
+          const failures = Object.entries(coverageReport).flatMap(([file, summary]) => file === 'total' ? [] : dimensions.flatMap(name => {
+            const pct = (summary as Record<string, { pct?: unknown }> | null)?.[name]?.pct;
+            return typeof pct === 'number' && pct < 100 ? [`${file}: ${name} ${pct}%`] : [];
+          }));
+          if (failures.length) stage.diagnostic = boundedDiagnostic(`Coverage below 100%: ${failures.join('; ')}`);
+        }
       } catch { /* Keep available test counts even when coverage is absent. */ }
     }
   }

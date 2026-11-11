@@ -21,7 +21,7 @@ const requestSchema = z.object({
   sha, run: z.string().regex(/^[1-9][0-9]*$/).or(z.literal('')).default(''),
   mode: z.enum(['head', 'pr-merge']).default('head'),
   pr: z.string().regex(/^[1-9][0-9]*$/).or(z.literal('')).default(''),
-}).refine(input => input.mode === 'head' ? input.pr === '' : input.pr !== '' && input.run !== '', 'pr-merge requires PR and run; head does not accept PR');
+}).refine(input => input.mode === 'head' || input.pr !== '' && input.run !== '', 'pr-merge requires PR and run');
 type Status = 'no-run' | 'pending' | 'success' | 'failure' | 'cancelled' | 'stale' | 'unavailable';
 
 function api(path: string): unknown {
@@ -48,10 +48,13 @@ export function ciSnapshot(config: Pick<FactoryConfig, 'ciSource'>, request: { s
   const root = `repos/${source.repository}`;
   try {
     let testedSha = input.sha;
-    if (input.mode === 'pr-merge') {
+    if (input.mode === 'pr-merge' || input.pr !== '') {
       const pr = z.object({ head: z.object({ sha }), merge_commit_sha: sha.nullable(), state: z.string() }).parse(api(`${root}/pulls/${input.pr}`));
-      if (pr.head.sha !== input.sha || pr.state !== 'open' || pr.merge_commit_sha === null) return finish('stale', 'pr_identity_changed');
-      testedSha = pr.merge_commit_sha;
+      if (pr.head.sha !== input.sha) return finish('stale', 'pr_identity_changed');
+      if (input.mode === 'pr-merge') {
+        if (pr.state !== 'open' || pr.merge_commit_sha === null) return finish('stale', 'pr_identity_changed');
+        testedSha = pr.merge_commit_sha;
+      }
     }
     evidence.tested_sha = testedSha;
     const inspect = (runId: string) => {

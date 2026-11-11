@@ -45,6 +45,19 @@ it('collects only actual machine metrics and tolerates partial/no reports', () =
   expect(partial.stages[0].metrics).toMatchObject({ tests: 4, passed: 3, failed: 1, statements: 'unavailable' });
   collectMetrics(partial, '/reports', () => ({ numTotalTests: -1, numPassedTests: Infinity }));
   expect(partial.stages[0].metrics).toMatchObject({ tests: 'unavailable', passed: 'unavailable', failed: 'unavailable' });
+  const uncovered = { ...checkFixture(), stages: [checkStage('tests', 'failed')] };
+  const low = { ...coverage, pct: 99.92 };
+  collectMetrics(uncovered, '/reports', path => path.endsWith('tests.json') ? { numTotalTests: 208, numPassedTests: 208, numFailedTests: 0 } : {
+    total: { statements: coverage, branches: low, functions: coverage, lines: coverage },
+    'src/ci-runner.ts': { statements: coverage, branches: low },
+    'src/healthy.ts': { statements: coverage, branches: coverage, functions: coverage, lines: coverage },
+    'src/unavailable.ts': null,
+  });
+  expect(uncovered.stages[0]).toMatchObject({ status: 'failed', diagnostic: 'Coverage below 100%: src/ci-runner.ts: branches 99.92%' });
+  collectMetrics(uncovered, '/reports', path => path.endsWith('tests.json') ? { numTotalTests: 208, numPassedTests: 208, numFailedTests: 0 } : {
+    total: { statements: coverage, branches: coverage, functions: coverage, lines: coverage },
+    'src/healthy.ts': { statements: coverage, branches: coverage },
+  });
   collectMetrics({ ...checkFixture(), stages: [checkStage('tests'), { ...checkStage('skipped'), duration_ms: null }] }, '/absent');
   const directory = temporaryDirectory('check-result-');
   const path = `${directory.path}/result.json`;
