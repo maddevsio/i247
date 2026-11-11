@@ -37,3 +37,8 @@ export function validateDecisionNotes(policy: ReturnType<typeof decisionsFor>[st
     if (!content?.trim()) throw new VerbRefusal(`Product NOTES require a nonempty ${section} section`);
   }
 }
+
+/** Explicit purpose roles authorize decisions; legacy configs retain their capability guards. */
+export function decisionPermission(config: Contract, purpose: string) {
+  return config.decisions ? 'github.decision' : purpose === 'acceptance' ? 'acceptance.record' : 'review.record';
+}

@@ -1,4 +1,4 @@
-import { decisionsFor } from './decisions.js';
+import { decisionsFor, decisionPermission } from './decisions.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
@@ -188,12 +188,12 @@ function decisionOperation(config: FactoryConfig, actor: Actor) {
     if (input.action === 'revoke') {
       const decision = state.decisions.find(d => d.id === input.decisionId);
       if (!decision || decision.role !== actor.role || decision.sessionId !== actor.sessionId) throw new Error('Own decision required for revocation');
-      authorize(config, actor, decisionsFor(settings)[decision.purpose]?.guidance === 'product' ? 'acceptance.record' : 'review.record');
+      authorize(config, actor, decisionPermission(settings, decision.purpose));
       decision.revokedAt = now;
       return;
     }
     if (decisionsFor(settings)[input.purpose]?.kind === 'human') throw new Error('Human decisions are reserved');
-    authorize(config, actor, decisionsFor(settings)[input.purpose]?.guidance === 'product' ? 'acceptance.record' : 'review.record');
+    authorize(config, actor, decisionPermission(settings, input.purpose));
     const assigned = state.decisionAssignments.find(a => a.id === input.assignmentId);
     if (!decisionsFor(settings)[input.purpose]?.roles.includes(actor.role) || !assigned?.active || assigned.role !== actor.role || assigned.sessionId !== actor.sessionId
       || assigned.workCycle !== input.workCycle || state.assignment?.workCycle !== input.workCycle || !state.assignment.active
@@ -296,7 +296,7 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
       } else {
         const roles = decisionsFor(settings)[input.purpose]?.roles;
         if (!roles?.includes(input.targetRole) || input.targetSession === state.assignment.sessionId) throw new Error('Unknown or non-independent decision role/session');
-        authorize(config, { role: input.targetRole, sessionId: input.targetSession }, decisionsFor(settings)[input.purpose]?.guidance === 'product' ? 'acceptance.record' : 'review.record');
+        authorize(config, { role: input.targetRole, sessionId: input.targetSession }, decisionPermission(settings, input.purpose));
         if (state.decisionAssignments.some(a => a.id === input.targetId || (a.active && a.scope.some(s => input.scope.includes(s)) && a.role === input.targetRole))) throw new Error('Decision scope already assigned; no duplicate assignment');
         state.decisionAssignments.push({ id: input.targetId, owner: input.targetOwner, role: input.targetRole, sessionId: input.targetSession,
           workCycle: state.assignment.workCycle, scope: input.scope, reference: input.targetReference, at: now, active: true });

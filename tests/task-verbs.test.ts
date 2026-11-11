@@ -360,6 +360,7 @@ it('shares review-alias retry receipts and supports purpose and verdict words be
   const alias = run('decide', { pr: 17, verdict: 'approve', notes: 'Independent evidence' }, actors.reviewer);
   expect(alias.requestId).toBe(original.requestId);
   expect(comments).toHaveLength(1);
+  f.config.roles.business.permissions = ['github.decision'];
   settings.decisions!.business = { ...settings.decisions!.acceptance, roles: ['business'], marker: 'Release', verdicts: { positive: 'ready', negative: 'hold' } };
   delete settings.decisions!.acceptance;
   assign('business'); decide('business', 'ready');
@@ -402,4 +403,22 @@ it('keeps the compatibility decision interface from impersonating reserved human
     scope: ['ACCEPTANCE'], verdict: 'passed', evidence: [f.pull.html_url], reason: checked,
   })).toThrow('reserved');
   expect(f.state().decisions).toHaveLength(0);
+});
+
+it('supports legacy acceptance roles and reports unknown after their policy is removed', () => {
+  assign('acceptor'); decide();
+  expect(comments[0].body).toContain(`Acceptance: ACCEPT @ ${candidateSha}`);
+  delete f.config.projects.sample.githubReadiness!.decisionRoles;
+  const contract = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  expect(projectTaskStatus(contract, 8).decisions.at(-1)!.decision).toBeNull();
+  expect(prStatus(contract, observePr(contract, 17)).rows.find(row => row.id === 'ACCEPTANCE')!.verdict).toBe('unknown');
+});
+
+it('requires configured decision criteria even when an outcome was marked optional', () => {
+  const settings = configured();
+  settings.taskDefaults!.outcomes.find(row => row.id === 'ACCEPTANCE')!.requiredForDelivery = false;
+  const contract = readinessForIssue(settings, 8);
+  const status = prStatus(contract, observePr(contract, 17));
+  expect(status.rows.find(row => row.id === 'ACCEPTANCE')!.requiredForDelivery).toBe(true);
+  expect(status.blockers.some(blocker => blocker.criterion.includes('ACCEPTANCE'))).toBe(true);
 });
