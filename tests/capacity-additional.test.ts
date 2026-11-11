@@ -31,6 +31,35 @@ beforeEach(() => {
 });
 afterEach(() => { resetQuotaSandbox(directory); });
 
+it.each([false, true])('limits the SQLite warning filter to synchronous loading and restores it after failure=%s', async fail => {
+  database([{ type: 'key', key: 'PRIVATE_GO' }]);
+  http.reply.body = JSON.stringify(openCodeUsage());
+  const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
+  const message = 'SQLite is an experimental feature and might change at any time';
+  const error = new Error(message);
+  const options = { type: 'ExperimentalWarning', code: 'OTHER' };
+  const load = vi.spyOn(process, 'getBuiltinModule').mockImplementation(id => {
+    expect(id).toBe('node:sqlite');
+    process.emitWarning(message, 'ExperimentalWarning');
+    process.emitWarning('Another experimental feature', 'ExperimentalWarning');
+    process.emitWarning(message, 'DeprecationWarning', 'OTHER');
+    process.emitWarning(error, options);
+    if (fail) throw new Error('load failed');
+    return { DatabaseSync };
+  });
+  expect((await collectOpenCode()).quota.status).toBe(fail ? 'unknown' : 'available');
+  expect(process.emitWarning).toBe(emitWarning);
+  expect(emitWarning.mock.calls).toEqual(Array.from({ length: fail ? 1 : 2 }, () => [
+    ['Another experimental feature', 'ExperimentalWarning'],
+    [message, 'DeprecationWarning', 'OTHER'], [error, options],
+  ]).flat());
+  load.mockRestore();
+  process.emitWarning('After loading', 'ExperimentalWarning');
+  expect(emitWarning).toHaveBeenLastCalledWith('After loading', 'ExperimentalWarning');
+  expect((await collectOpenCode()).quota.status).toBe('available');
+  expect(process.emitWarning).toBe(emitWarning);
+});
+
 it('reads only the active OpenCode Go SQLite credential and normalizes all three account windows', async () => {
   const path = database([{ type: 'key', key: 'PRIVATE_GO' }]);
   vi.stubEnv('OPENCODE_DB', path);
