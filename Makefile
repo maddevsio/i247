@@ -1,4 +1,4 @@
-.PHONY: help setup build typecheck lint test duplicates deadcode specs check demo context-get capacity ci-status verify
+.PHONY: help setup build typecheck lint test duplicates deadcode check demo context-get capacity ci-status verify
 
 CONFIG ?= examples/factory.yaml
 DB ?= .state/factory.sqlite
@@ -7,13 +7,13 @@ SESSION ?= operator
 PROJECT ?=
 
 help:
-	@printf '%s\n' 'project-24-7 commands' '  make setup       Install pinned dependencies' '  make check       Required complete quality gate' '  make test        Tests and 100% coverage gate' '  make duplicates  Zero JSCPD findings' '  make deadcode    Zero dead-code findings' '  make verify TASK=id REVISION=sha CHECK=quality CHECKOUT=path ROLE=id SESSION=id  Run configured verification' '  make specs       Validate OpenSpec requirements' '  make build       Compile runtime' '  make demo        Run lifecycle demonstration' '  CONFIG=path DB=path ROLE=id SESSION=id configure runtime commands'
+	@printf '%s\n' 'project-24-7 commands' '  make setup       Install pinned dependencies' '  make check       Required complete quality gate' '  make test        Tests and 100% coverage gate' '  make duplicates  Zero JSCPD findings' '  make deadcode    Zero dead-code findings' '  make verify TASK=id REVISION=sha CHECK=quality CHECKOUT=path ROLE=id SESSION=id  Run configured verification' '  make build       Compile runtime' '  make demo        Run lifecycle demonstration' '  CONFIG=path DB=path ROLE=id SESSION=id configure runtime commands'
 	@printf '%s\n' '  make context-get ROLE=id PROJECT=id [CONFIG=path]  Read-only specialist bootstrap' '  make capacity [CONFIG=path]  Advisory command-backed capacity snapshot' '  make ci-status SHA=full-sha [RUN=id]  Direct GitHub CI snapshot (MODE=head or pr-merge PR=id RUN=id)' '  make pr-status PR=N ISSUE=N FORMAT=markdown|json  Read-only PR readiness' '  make pr-status-update PR=N ISSUE=N  Explicit managed-section publisher' '  make task-status ISSUE=N FORMAT=markdown|json  Read-only actionable GitHub task status' '  Worker completion: docs/worker-protocol.md (assignment, INPUT, retry, CI, decisions, delivery)' '  make task-update ROLE=id SESSION=id INPUT=file; make task-decision ROLE=id SESSION=id INPUT=file' '  make pr-check PR=N ISSUE=N [SHA=full-sha]; make task-deliver PR=N ISSUE=N SHA=full-sha'
 
 setup:
 	npm ci
 
-build typecheck lint test duplicates deadcode specs:
+build typecheck lint test duplicates deadcode:
 	npm run $@
 
 check:
