@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { evaluateAdvisory } from '../src/advisory.js';
 
 const now = Date.parse('2026-01-01T01:00:00Z');
-const task = () => ({ reference: 'issue:1', owner: 'alice', progressLimitMs: 3600000,
+const task = () => ({ reference: 'issue:1', assignmentId: 'a1', owner: 'alice', progressLimitMs: 3600000,
   execution: { startedAt: '2026-01-01T00:00:00Z', progressedAt: '2026-01-01T00:30:00Z', checkpointDue: '2026-01-01T01:00:00Z', wait: null as string | null, next: 'review' as string | null, resources: ['status'] as string[] | null },
   dependencies: { items: [] as { reference: string; satisfied: boolean | null }[], complete: true } as { items: { reference: string; satisfied: boolean | null }[]; complete: boolean } | null,
-  active: { items: [] as { owner: string; reference: string; resources: string[] | null }[], complete: true } as { items: { owner: string; reference: string; resources: string[] | null }[]; complete: boolean } | null });
+  active: { items: [] as { assignmentId: string | null; owner: string; reference: string; resources: string[] | null }[], complete: true } as { items: { assignmentId: string | null; owner: string; reference: string; resources: string[] | null }[]; complete: boolean } | null });
 
 describe('advisory decisions', () => {
   it('uses exact checkpoint and progress boundaries without moving the clock', () => {
@@ -32,9 +32,10 @@ describe('advisory decisions', () => {
   });
   it('admits independent work and identifies only actual resource conflicts', () => {
     const input = task();
-    input.active = { items: [{ owner: 'bob', reference: 'issue:2', resources: ['other'] }], complete: true };
+    input.active = { items: [{ assignmentId: 'a2', owner: 'bob', reference: 'issue:2', resources: ['other'] }], complete: true };
+    input.active.items.push({ assignmentId: 'a1', owner: 'alice', reference: 'issue:1', resources: ['status'] });
     expect(evaluateAdvisory(input, now).admission.state).toBe('yes');
-    input.active.items.push({ owner: 'carol', reference: 'issue:3', resources: ['status'] });
+    input.active.items.push({ assignmentId: 'a3', owner: 'carol', reference: 'issue:3', resources: ['status'] });
     input.active.complete = false;
     const result = evaluateAdvisory(input, now);
     expect(result.conflicts.matches).toEqual([{ resource: 'status', owner: 'carol', reference: 'issue:3' }]);
@@ -50,9 +51,13 @@ describe('advisory decisions', () => {
     input.dependencies = null; input.active = null;
     expect(evaluateAdvisory(input, now).conflicts.state).toBe('unknown');
     expect(evaluateAdvisory(input, now).admission.state).toBe('unknown');
-    input.dependencies = { items: [], complete: true }; input.active = { items: [{ owner: 'bob', reference: 'issue:2', resources: null }], complete: true };
+    input.dependencies = { items: [], complete: true }; input.active = { items: [{ assignmentId: 'a2', owner: 'bob', reference: 'issue:2', resources: null }], complete: true };
     expect(evaluateAdvisory(input, now).conflicts.state).toBe('unknown');
-    input.active = { items: [], complete: true }; input.execution.resources = null;
+    input.active = { items: [{ assignmentId: null, owner: 'unknown', reference: 'issue:5', resources: ['status'] }], complete: true };
+    expect(evaluateAdvisory(input, now).conflicts.state).toBe('unknown');
+    input.active = { items: [], complete: true };
+    expect(evaluateAdvisory({ ...input, assignmentId: null }, now).conflicts.state).toBe('unknown');
+    input.execution.resources = null;
     expect(evaluateAdvisory(input, now).conflicts.state).toBe('unknown');
     expect(evaluateAdvisory({ ...input, owner: null }, now).admission.state).toBe('unknown');
   });
