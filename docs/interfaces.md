@@ -7,7 +7,9 @@ T3 thread ID, selected at trusted startup rather than inside operation input.
 
 Every command defaults to compact text: summary first, one line per fact, and `next:` last.
 Use `FORMAT=json` for complete machine-readable results, history and evidence.
-`FORMAT=brief` and `FORMAT=markdown` are aliases for text.
+`FORMAT=brief` and `FORMAT=markdown` are aliases for text. Long text fields retain
+up to 300 Unicode characters with `… (full: FORMAT=json)`; reasons, blockers and
+the final `next:` remain visible. Text has no serialized size rejection.
 `make briefing ROLE=id PROJECT=id` shows role, project, allowed commands and context pointers. Missing facts remain unknown. `command-help` for task-update or
 task-decision returns the executable input fields when composing those operations.
 Writes check current ownership, version, requirements, candidate and work cycle.

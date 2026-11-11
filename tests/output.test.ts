@@ -6,7 +6,7 @@ import { commandHelp } from '../src/command-catalog.js';
 import * as childProcess from 'node:child_process';
 import * as cli from '../src/cli.js';
 
-import { configuration } from './fixture.js';
+import { nativeCiEvidence, configuration } from './fixture.js';
 import { githubFixture } from './github-fixture.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 beforeEach(() => { vi.mocked(childProcess.execFileSync).mockReset(); githubFixture(); });
@@ -55,4 +55,41 @@ it('defaults all read-only public projections to text and supports both legacy t
     expect(outputs[0]).not.toContain('null');
   }
   expect(() => cli.runCli(['context-get'], () => {})).toThrow('Unknown command');
+});
+
+
+it('shortens each long scalar independently, including Unicode, nested blockers and the final next action', () => {
+  const long = '😀'.repeat(301);
+  const shortened = '😀'.repeat(300) + '… (full: FORMAT=json)';
+  const output = rendering.text(long, { reason: 'r'.repeat(300), wait: long,
+    decisions: [{ verdict: 'blocked', reason: long }], publication: [{ error: long }] }, long);
+  expect(output.split('\n')[0]).toBe(shortened);
+  expect(output).toContain('reason: ' + 'r'.repeat(300) + '\n');
+  for (const prefix of ['wait: ', 'decisions: verdict: blocked · reason: ', 'publication: error: ', 'next: ']) expect(output).toContain(prefix + shortened);
+  expect(output).not.toContain('\uFFFD');
+});
+
+
+it('keeps PR blockers and CI diagnostics plus their next actions when their fields exceed text display limits', async () => {
+  const long = 'Await independent evidence. '.repeat(200);
+  const short = long.slice(0, 300) + '… (full: FORMAT=json)';
+  const f = githubFixture();
+  const prObservation = await import('../src/pr-observation.js');
+  const settings = prObservation.readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  const pr = (await import('../src/pr-status.js')).prStatus(settings, prObservation.observePr(settings, 17));
+  pr.rows[0].status = '❌ failed ' + long;
+  pr.rows[0].next = long;
+  pr.next = long;
+  const output = (await import('../src/output/pr-status.js')).renderPr(pr);
+  expect(output).toContain('status: ❌ failed ');
+  expect(output).toContain(' · next: ' + short);
+  expect(output.trim().split('\n').at(-1)).toBe('next: ' + short);
+  const snapshot = { ...nativeCiEvidence(), status: 'failure' as const };
+  const next = (await import('../src/ci.js')).ciNext(snapshot, 'feature', '17');
+  const brief = { ...(await import('../src/ci-brief.js')).ciActionableBrief(snapshot, next), diagnostic: long, next: long };
+  const ci = (await import('../src/output/ci-status.js')).renderCi({ ...snapshot, brief, next });
+  expect(ci).toContain('diagnostic: ' + short);
+  expect(ci.trim().split('\n').at(-1)).toBe('next: ' + short);
+  expect(pr.rows[0].next).toBe(long);
+  expect(brief.diagnostic).toBe(long);
 });

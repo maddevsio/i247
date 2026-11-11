@@ -41,6 +41,5 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     coordinationPolicy: roleId === config.topology.coordinator ? coordinatorPolicy : null,
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows current advisory provider observations'  },
   }, (key, value: unknown) => typeof value === 'string' && key !== 'command' ? selected(value) : value, 2) + '\n';
-  if (Buffer.byteLength(output, 'utf8') > 16384) throw new Error('Startup context exceeds 16384 bytes; reduce the configured role/project scope');
   return output;
 }
