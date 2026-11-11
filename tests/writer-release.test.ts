@@ -1,3 +1,4 @@
+import * as queue from '../src/deliver-queue.js';
 import * as processes from 'node:child_process';
 import * as fs from 'node:fs';
 import * as paths from 'node:path';
@@ -52,10 +53,12 @@ it('blocks every publishing CLI route before GitHub access and leaves reads avai
   const config = configuration(); config.projects.sample.githubReadiness!.testFixture = false;
   const path = paths.join(temp.path, 'config.json'); fs.writeFileSync(path, JSON.stringify(config));
   vi.mocked(processes.spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof processes.spawnSync>);
+  const delivery = vi.spyOn(queue, 'deliverQueue').mockReturnValue({ kind: 'deliver-queue', project: 'sample', entries: [], delivered: 0, skipped: 0, remaining: 0 });
   try {
-    for (const command of ['task-assign', 'task-reconcile', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'deliver', 'task-edit', 'task-new', 'github-call', 'pr-status-update', 'pr-check', 'task-deliver']) {
-      expect(() => runCli([command, '--config', path, '--project', 'sample'], () => {})).toThrow('Live writes require');
+    for (const command of ['deliver-queue', 'task-assign', 'task-reconcile', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'deliver', 'task-edit', 'task-new', 'github-call', 'pr-status-update', 'pr-check', 'task-deliver']) {
+      expect(() => runCli([command, '--config', path, '--project', 'sample', '--role', 'coordinator', '--session', 'probe'], () => {})).toThrow('Live writes require');
     }
+    expect(delivery).not.toHaveBeenCalled();
     const write = vi.fn();
     runCli(['briefing', '--config', path, '--project', 'sample', '--role', 'implementer'], write);
     expect(write).toHaveBeenCalled();
