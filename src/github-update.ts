@@ -189,13 +189,13 @@ function finishMutation(settings: ReadinessConfig, endpoint: string, requestId: 
 }
 
 /** The verb completes its receipt only after all of its publications have returned. */
-export function finishGithubCommand(settings: ReadinessConfig, requestId: string) {
+export function finishGithubCommand(settings: ReadinessConfig, requestId: string, exit = 0) {
   const endpoint = `repos/${settings.repository}/issues/${settings.issue}`;
   const before = issueResponse.parse(github(endpoint));
   const state = readBodyState(before.body, before.html_url)!;
   const receipt = state.requests.find(entry => entry.id === requestId)!;
   if (!receipt.command || receipt.command.finishedAt !== null) return state.version;
-  finishCommand(receipt, new Date().toISOString(), 0);
+  finishCommand(receipt, new Date().toISOString(), exit);
   state.version++;
   state.updatedAt = receipt.command.finishedAt!;
   writeIssue(endpoint, before, state, settings);
@@ -272,7 +272,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   if (before.number !== input.issue) throw new Error('GitHub returned another issue');
   const current = readBodyState(before.body, before.html_url);
   supersedePublications(settings, current);
-  refusePendingPublication(current, input.requestId);
+  refusePendingPublication(current, input.requestId, actor);
   const hash = digest({ actor, input });
   const previous = current?.requests.find(r => r.id === input.requestId);
   if (previous) {

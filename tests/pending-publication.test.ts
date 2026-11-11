@@ -1,3 +1,4 @@
+import { commandReceipt, finishCommand, refuseUnfinishedCommand } from '../src/command-receipt.js';
 import { expect, it, vi } from 'vitest';
 import { refusePendingPublication } from '../src/github-body.js';
 import { retirePublications, supersedePublications } from '../src/publication-state.js';
@@ -46,4 +47,19 @@ it.each(['preflight', 'readback'])('refuses uncertain retirement at %s and prese
     });
   } else f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.issues.get(8)!.body += 'Uncertain edit'; });
   expect(() => retirePublications(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 8)).toThrow(failure === 'preflight' ? 'Issue changed before retirement' : 'Retirement readback mismatch');
+});
+
+it('uses trusted actor identity for unfinished commands and permits finished or superseded history', () => {
+  refuseUnfinishedCommand(null, actors.implementer);
+  const state = canonicalState();
+  const receipt = commandReceipt(actors.implementer, { verb: 'task-start', issue: 8, pr: null, head: null, alias: 'implementer-8', recovery: 'Retry original start' }, {}, state.updatedAt);
+  state.requests.push(receipt);
+  refuseUnfinishedCommand(state, actors.implementer);
+  expect(() => refuseUnfinishedCommand(state, { ...actors.implementer, role: 'reviewer' })).toThrow('wait for implementer-8 task-start');
+  expect(() => refuseUnfinishedCommand(state, { ...actors.implementer, sessionId: 'another' })).toThrow('to finish');
+  finishCommand(receipt, state.updatedAt, 0);
+  refuseUnfinishedCommand(state, actors.coordinator);
+  receipt.command!.finishedAt = null;
+  receipt.publication = { pr: 17, sha: candidateSha, workCycle: 1, status: 'superseded', error: null };
+  refuseUnfinishedCommand(state, actors.coordinator);
 });

@@ -1,3 +1,4 @@
+import { commandReceipt } from '../src/command-receipt.js';
 import * as githubProcess from '../src/github-process.js';
 import * as ciBrief from '../src/ci-brief.js';
 import { recordGithubDecision } from '../src/github-update.js';
@@ -62,6 +63,27 @@ beforeEach(() => {
     }
     return transport(command, args, options);
   });
+});
+
+it.each(['pending', 'published'])('refuses the second writer during the result %s window before any write', status => {
+  assign();
+  let observed = false;
+  f.afterWrite(endpoint => {
+    if (observed || !endpoint.endsWith('/issues/8')) return;
+    const receipt = f.state().requests.find(r => r.command?.verb === 'task-result');
+    if (receipt?.publication?.status !== status || receipt.command!.finishedAt !== null) return;
+    observed = true;
+    const before = f.calls.filter(c => c.patch).length;
+    expect(() => review()).toThrow(new VerbRefusal(`wait for implementer-8 task-result ${receipt.id} to finish`));
+    expect(f.calls.filter(c => c.patch)).toHaveLength(before);
+    expect(comments).toHaveLength(0);
+    expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).commands.find(r => r.requestId === receipt.id)).toMatchObject({ finishedAt: null });
+  });
+  run('task-result', { pr: 17, summary: 'Done' });
+  expect(observed).toBe(true);
+  f.afterWrite();
+  review();
+  expect(comments).toHaveLength(1);
 });
 
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
@@ -643,7 +665,7 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   const recorded = f.state().decisions[0];
   const pending = f.state().requests.find(r => r.id.startsWith('comment-'))!;
   expect(pending.publication!.status).toBe('pending');
-  expect(() => assign('business')).toThrow(pending.id);
+  expect(() => assign('business')).toThrow(`wait for reviewer-8 review ${recorded.id} to finish`);
   if (disposition === 'moved') f.pull.head.sha = previousSha;
   if (disposition === 'closed') f.pull.state = 'closed';
   if (disposition === 'merged') f.pull.merged = true;
@@ -746,4 +768,12 @@ it('enforces only the assigning project reserve and permits equality and unknown
   expect(() => run('task-start')).not.toThrow();
   f.config.projects.sample.capacity.github.reserve = 999;
   expect(() => assign()).not.toThrow();
+});
+
+it.each(['task-ready', 'deliver'])('refuses %s while another actor has an unfinished command', command => {
+  const state = f.state();
+  state.requests.push(commandReceipt(actors.implementer, { verb: 'task-result', issue: 8, pr: 17, head: candidateSha, alias: 'implementer-8', recovery: 'Repeat result' }, {}, state.updatedAt));
+  f.setState(state);
+  expect(() => run(command, command === 'deliver' ? { pr: 17 } : {}, actors.coordinator)).toThrow('wait for implementer-8 task-result');
+  expect(f.calls.some(c => c.patch)).toBe(false);
 });

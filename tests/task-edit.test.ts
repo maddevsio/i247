@@ -53,6 +53,10 @@ it('preserves existing receipts and evidence while recording task-edit across re
   state.progress = { sha: 'a'.repeat(40), reason: 'Previous result', next: 'Review', trigger: 'Ready', evidence: [], slices: [], at: state.updatedAt };
   state.decisions = [{ id: 'review', pr: 17, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer', sessionId: 'independent', sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [state.issue], reason: 'Old approval', at: state.updatedAt, revokedAt: null }];
   s.f.issues.get(8)!.body = replaceBodyState(s.f.issues.get(8)!.body, state);
+  expect(() => s.run()).toThrow('wait for coordinator task-new');
+  expect(s.f.calls.some(c => c.patch)).toBe(false);
+  commandLifecycle.finishCommand(state.requests[0], state.updatedAt, 0);
+  s.f.issues.get(8)!.body = replaceBodyState(s.f.issues.get(8)!.body, state);
   s.run(['--format', 'json']);
   const body = JSON.parse(s.output[0]).body;
   const completed = readBodyState(body, state.issue)!;

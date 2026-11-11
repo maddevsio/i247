@@ -43,7 +43,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const original = schema.parse(github(endpoint));
     const state = bodyMetadata.readBodyState(original.body, original.html_url);
     supersedePublications(settings, state);
-    bodyMetadata.refusePendingPublication(state);
+    bodyMetadata.refusePendingPublication(state, undefined, actor);
     if (!state) throw new Error('task-edit requires existing managed metadata; no migration');
     const source = original.body;
     const sections = [[bodyMetadata.metadataStart, bodyMetadata.metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]

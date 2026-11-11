@@ -1,3 +1,5 @@
+import type { Actor } from './authorization.js';
+import { refuseUnfinishedCommand } from './command-receipt.js';
 import * as bodyBudget from './body-budget.js';
 import * as commandStorage from './command-storage.js';
 import { boundHistory } from './github-history.js';
@@ -103,9 +105,11 @@ export function currentResult(state: BodyState | null, scope: string, revision: 
 }
 
 /** Persisted request order is admission order: only the oldest pending request may retry. */
-export function refusePendingPublication(state: BodyState | null, requestId?: string) {
+export function refusePendingPublication(state: BodyState | null, requestId?: string, actor?: Actor) {
   const pending = state?.requests.find(r => r.publication?.status === 'pending');
-  if (!pending || pending.id === requestId) return;
+  if (pending && pending.id === requestId) return;
+  if (actor) refuseUnfinishedCommand(state, actor);
+  if (!pending) return;
   const owner = publicationOwner(state!, pending.id);
   throw new VerbRefusal(`Publication pending: requestId=${pending.id}; owner=${owner.role}/${owner.owner} (${owner.sessionId}) must retry the same command; wait for ${pending.id}`);
 }

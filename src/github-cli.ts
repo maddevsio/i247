@@ -1,10 +1,11 @@
+import { admitPublicationWriter } from './publication-state.js';
 import { authorize } from './authorization.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { taskCandidate } from './task-candidate.js';
-import { renderPublication } from './output/pr-status-update.js';
-import { renderDelivery } from './output/task-deliver.js';
-import { renderCheck } from './output/pr-check.js';
-import { renderPr } from './output/pr-status.js';
+import * as publicationOutput from './output/pr-status-update.js';
+import * as deliveryOutput from './output/task-deliver.js';
+import * as checkOutput from './output/pr-check.js';
+import * as prOutput from './output/pr-status.js';
 import * as taskOutput from './output/task-status.js';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
@@ -33,21 +34,22 @@ export function runGithubCommand(command: string, values: Record<string, string 
   const project = Object.hasOwn(config.projects, values.project) ? config.projects[values.project] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
   const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, Number(values.issue));
+  if (publishing) admitPublicationWriter(settings, { role: values.role!, sessionId: values.session! });
   if (task) {
     const status = taskCandidate(settings, projectTaskStatus(settings, Number(selector)));
     status.next = status.next.replace('PROJECT=<project>', `PROJECT=${values.project}`);
     write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci));
   } else if (gate) {
     const result = prCheck(settings, Number(selector), values.sha);
-    write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : command === 'task-deliver' ? renderDelivery(result) : renderCheck(result));
+    write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : command === 'task-deliver' ? deliveryOutput.renderDelivery(result) : checkOutput.renderCheck(result));
     if (!result.ready) throw new Error('Delivery blocked; publication is separate from candidate readiness');
   } else if (command === 'pr-status-update') {
     const prose = values['prose-file'] === undefined ? undefined : { text: readFileSync(values['prose-file'], 'utf8'), expectedBodyHash: values['expected-body-hash']! };
     const result = publishReadiness(settings, Number(selector), undefined, prose);
-    write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : renderPublication(result));
+    write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : publicationOutput.renderPublication(result));
   } else {
     const facts = observePr(settings, Number(selector));
     const status = prStatus(settings, facts, observeCi(settings, facts));
-    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : renderPr(status, facts.metadata));
+    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : prOutput.renderPr(status, facts.metadata));
   }
 }
