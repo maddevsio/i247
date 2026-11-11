@@ -56,7 +56,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
       const native = nativeResult(row.source, config, facts, verifiedCi);
       const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
       const decision = row.source === 'ci' || row.source === 'result' ? null : configuredDecision(config, metadata, purpose, row.id, facts.pull.head.sha);
-      if (config.decisions && config.decisions[purpose] && !decision && native.verdict !== 'blocked') {
+      if ((row.source === 'review' || row.source === 'decision') && config.decisions && config.decisions[purpose] && !decision && native.verdict !== 'blocked') {
         native.verdict = 'unknown'; native.status = '❔ unknown — configured independent decisions missing';
       }
       const outcome = row.source === 'result' ? currentResult(metadata, row.id, facts.pull.head.sha) : null;

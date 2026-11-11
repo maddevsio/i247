@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { runTaskVerb } from '../src/task-verbs.js';
 import { githubFixture, canonicalState } from './github-fixture.js';
-import { configuration, actors, candidateSha, previousSha } from './fixture.js';
+import { configuration, actors, candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
@@ -325,6 +325,12 @@ const decide = (role = 'acceptor', verdict = 'accept', notes = checked) => run('
 
 it('delivers with configured verbs only after both independent product acceptors accept', () => {
   const settings = configured();
+  settings.taskDefaults!.outcomes.push({ id: 'TASK-CHECK', meaning: 'Exact candidate CI', source: 'ci', next: 'Observe checks', requiredForDelivery: true });
+  const readiness = () => prStatus(readinessForIssue(settings, 8), observePr(readinessForIssue(settings, 8), 17), nativeCiEvidence());
+  expect(readiness().rows.find(row => row.id === 'TASK-CHECK')).toMatchObject({ verdict: 'passed', status: '✅ passed — native CI, configured workflow: success' });
+  expect(readiness().rows.find(row => row.id === 'SCOPE')!.status).toBe('❔ unknown — independent decision required');
+  for (const id of ['REVIEW', 'ACCEPTANCE']) expect(readiness().rows.find(row => row.id === id)!.status).toBe('❔ unknown — configured independent decisions missing');
+  expect(readiness().blockers.some(blocker => blocker.criterion.startsWith('TASK-CHECK:'))).toBe(false);
   const dependent = f.issues.get(11)!; dependent.body = header('#8'); dependent.labels = [{ name: 'waiting' }];
   run('task-start'); run('task-result', { pr: 17, summary: 'Verified candidate' });
   assign(); decide('reviewer', 'approve', 'Independent review');
