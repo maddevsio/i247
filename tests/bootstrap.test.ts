@@ -208,6 +208,7 @@ it('shows every configured launch profile only to the coordinator in text and JS
   const config = loadConfig('examples/factory.yaml');
   const source = startupContext(config, 'coordinator', 'sample');
   const launch = JSON.parse(source).launch;
+  const rendered = renderBriefing(source);
   expect(launch).toHaveLength(Object.keys(config.roles).length);
   expect(launch).toContainEqual({ role: 'coordinator', profile: 'coordinator', provider: 'claude', model: 'claude-opus-5-5', effort: 'medium' });
   for (const [role, profile, effort] of [
@@ -217,7 +218,7 @@ it('shows every configured launch profile only to the coordinator in text and JS
     ['observer', 'default', 'high'],
   ]) {
     expect(launch).toContainEqual({ role, profile, provider: 'codex', model: 'gpt-6.1-sol', effort });
-    expect(renderBriefing(source)).toContain(`launch: role: ${role} · profile: ${profile} · provider: codex · model: gpt-6.1-sol · effort: ${effort}`);
+    expect(rendered).toContain(`launch: role: ${role} · profile: ${profile} · provider: codex · model: gpt-6.1-sol · effort: ${effort}`);
   }
   expect(JSON.parse(startupContext(config, 'implementer', 'sample')).launch).toBeNull();
 });
