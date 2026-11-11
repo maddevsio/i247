@@ -1,11 +1,15 @@
 import { execFileSync } from 'node:child_process';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { startupContext } from '../src/bootstrap.js';
+import { loadConfig } from '../src/config-file.js';
 import { runCli } from '../src/cli.js';
 import { commandHelp, roleCommands } from '../src/command-catalog.js';
 import { authorize } from '../src/authorization.js';
 import { createGithubTools, callTool } from '../src/tools.js';
 import { actors, configuration } from './fixture.js';
+import { temporaryDirectory } from './temp-directory.js';
 
 describe('CLI bootstrap contract', () => {
   it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
@@ -100,6 +104,26 @@ describe('CLI bootstrap contract', () => {
       expect(help.next).toContain(selectors);
     }
   });
+  it('routes generated status and delivery handoffs to each selected repository', () => {
+    const temp = temporaryDirectory('handoff-gh-');
+    try {
+      const log = join(temp.path, 'calls');
+      const gh = join(temp.path, 'gh');
+      writeFileSync(gh, '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HANDOFF_LOG"\nexit 1\n'); chmodSync(gh, 0o755);
+      const env = { ...process.env, PATH: `${temp.path}:${process.env.PATH}`, HANDOFF_LOG: log };
+      for (const project of ['alpha', 'beta']) {
+        const bootstrap = JSON.parse(startupContext(loadConfig('examples/two-target.yaml'), 'implementer', project, 'examples/two-target.yaml'));
+        for (const handoff of [bootstrap.prReadiness.start, bootstrap.prReadiness.check, bootstrap.prReadiness.delivery]) {
+          writeFileSync(log, '');
+          const command = handoff.replace('make ', 'make --no-print-directory ').replace('ISSUE=N', 'ISSUE=8').replace('PR=N', 'PR=17')
+            .replace('SHA=<full-head-sha>', `SHA=${'a'.repeat(40)}`).replace(' CONTRACT=<configured-contract>', '');
+          expect(() => execFileSync('sh', ['-c', command], { env, stdio: 'pipe' })).toThrow();
+          expect(readFileSync(log, 'utf8')).toContain(`repos/example/${project}/`);
+          expect(readFileSync(log, 'utf8')).not.toContain(`repos/example/${project === 'alpha' ? 'beta' : 'alpha'}/`);
+        }
+      }
+    } finally { temp.remove(); }
+  }, 15000);
 });
 
 it('main executes the same CLI entry and writes one bootstrap document', async () => {
