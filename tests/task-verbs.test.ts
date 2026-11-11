@@ -252,8 +252,15 @@ it('rejects stale review publication and verifies each external delivery readbac
   expect(recoverDelivery('closure', 'closure readback')).toMatchObject({ closed: true });
 });
 
-it('assigns purpose scopes independently of primary scope and exposes a failed review in task and PR status', () => {
-  expect(f.state().assignment!.scope).toEqual(['SCOPE']);
+it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary scope and exposes a failed review in task and PR status', protocol => {
+  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
+    { id: 'CI', meaning: 'Candidate CI', source: 'ci', next: 'Observe checks', requiredForDelivery: true },
+  );
+  if (protocol === 'verb') {
+    const state = f.state(); state.assignment = null; state.binding = null; f.setState(state);
+    assign('implementer', actors.implementer.sessionId);
+  }
+  expect(f.state().assignment!.scope).toEqual(protocol === 'legacy' ? ['SCOPE'] : ['SCOPE', 'REVIEW', 'ACCEPTANCE', 'CI']);
   run('task-result', { pr: 17, summary: 'Bounded primary result' });
   assign();
   expect(f.state().decisionAssignments[0].scope).toEqual(['REVIEW']);
