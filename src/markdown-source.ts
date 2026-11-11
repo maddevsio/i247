@@ -58,14 +58,19 @@ function maskComments(body: string): string {
   }).join('\n');
 }
 
-/** Canonical requirements begin at one real heading, outside managed views and code fences. */
+/** Use one real canonical heading when present, otherwise all unmanaged issue text. */
 export function requirementsText(body: string): string {
   for (const [start, end] of [['<!-- project-24-7:metadata:start -->', '<!-- project-24-7:metadata:end -->'], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]) {
     const section = managedSection(body, start, end);
     if (section) body = body.slice(0, section.start) + body.slice(section.end);
   }
   const headings = markdownLines(maskComments(body)).filter(item => !item.code && /^## (?:Outcome(?: and problem)?|Problem and bounded result)[ \t]*\r?$/.test(item.line));
-  if (headings.length === 0) throw new Error('Issue lacks canonical Outcome and problem requirements; unknown');
+  if (headings.length === 0) {
+    // Managed views add surrounding separators; they must not change the snapshot.
+    body = body.trim();
+    if (!body) throw new Error('Issue lacks canonical requirements or non-empty body; unknown');
+    return body;
+  }
   if (headings.length !== 1) throw new Error('Ambiguous canonical requirements heading');
   if (/^## (?:Outcome|Problem and bounded result)[ \t]*\r?$/.test(headings[0].line)) {
     const content = maskComments(body.slice(headings[0].offset + headings[0].line.length));
