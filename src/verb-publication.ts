@@ -57,6 +57,6 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number) {
     github(endpoint, { body });
     if (z.object({ body: z.string() }).parse(github(endpoint)).body !== body) throw new VerbRefusal('Delivery record readback mismatch; retry deliver');
   }
-  const { promoted, deferred } = readyDependents(settings);
-  return { promoted, deferred, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `Report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
+  const { promoted, deferred, discoveryError } = readyDependents(settings);
+  return { promoted, deferred, discoveryError, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `Report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }

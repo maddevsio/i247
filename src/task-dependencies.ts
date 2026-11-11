@@ -60,19 +60,26 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   return { issue: number, dependencies, changed: retired || !labels.includes('ready') || labels.includes('waiting') };
 }
 
+const promotionError = (error: unknown) => error instanceof Error ? error.message : String(error);
+
 /** Recompute only waiting open dependents of the verified closed issue. */
 export function readyDependents(settings: ReadinessConfig) {
-  const issues = githubPages(`repos/${settings.repository}/issues?state=open&labels=waiting`, issueSchema);
+  let issues: z.infer<typeof issueSchema>[];
+  try {
+    issues = githubPages(`repos/${settings.repository}/issues?state=open&labels=waiting`, issueSchema);
+  } catch (error) {
+    return { promoted: [], deferred: [], discoveryError: promotionError(error) };
+  }
   const promoted: number[] = [];
   const deferred: { issue: number; reason: string }[] = [];
   for (const issue of issues.filter(issue => issue.state === 'open' && issue.labels.some(label => label.name === 'waiting') && parseDependencies(issue.body ?? '')?.includes(settings.issue))) {
     try {
       if (observeDependencies(settings.repository, issue.body!).items.every(item => item.satisfied)) promoted.push(readyTask(settings, issue.number).issue);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = promotionError(error);
       const pending = /^Publication pending: requestId=([^;]+)/.exec(reason);
       deferred.push({ issue: issue.number, reason: pending ? `pending ${pending[1]}` : reason });
     }
   }
-  return { promoted, deferred };
+  return { promoted, deferred, discoveryError: null };
 }

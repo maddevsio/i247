@@ -119,7 +119,8 @@ writes. Other labels are preserved; repeating a completed transition is a no-op.
 verified merge and issue closure, and lists the promoted issue numbers. Delivery is
 recorded before promotion. A blocked promotion is reported as `promotion deferred`
 with the dependent issue, reason and exact `task-ready` retry command; it does not
-fail delivery. Retry that command after the blocker clears. Repeating `deliver`
+fail delivery. Retry that command after the blocker clears. Failed dependent
+discovery also defers promotion and supplies a delivery retry command. Repeating `deliver`
 observes the merge and closure, completes a missing delivery record and retries
 waiting dependents without merging again. Closed merged tasks without that record
 show `Delivered (record pending)` and the delivery retry command; supply the actual
