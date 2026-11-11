@@ -3,7 +3,7 @@ import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
 import { english, translations, taskText, references, renderTaskTemplate } from './task-template.js';
 import { managedSection } from './markdown-source.js';
-import { metadataStart, metadataEnd, readBodyState } from './github-body.js';
+import { metadataStart, metadataEnd, readBodyState, refusePendingPublication } from './github-body.js';
 import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js';
 import { readFileSync } from 'node:fs';
 import { VerbRefusal } from './verb-refusal.js';
@@ -38,7 +38,9 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const endpoint = `repos/${settings.repository}/issues/${number}`;
     const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), pull_request: z.never().optional() });
     const original = schema.parse(github(endpoint));
-    if (!readBodyState(original.body, original.html_url)) throw new Error('task-edit requires existing managed metadata; no migration');
+    const state = readBodyState(original.body, original.html_url);
+    refusePendingPublication(state);
+    if (!state) throw new Error('task-edit requires existing managed metadata; no migration');
     const sections = [[metadataStart, metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
       .flatMap(([start, end]) => {
         const section = managedSection(original.body, start, end);

@@ -113,3 +113,14 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   vi.mocked(execFileSync).mockImplementation(() => { throw new Error('Network unavailable'); });
   expect(() => s.run()).toThrow('Network unavailable');
 });
+
+it('refuses edits during another publication before any write and names its owner', () => {
+  const s = editing();
+  const state = canonicalState();
+  state.requests.push({ id: 'pending-result', digest: 'a'.repeat(64), publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: null } });
+  s.f.setState(state);
+  const before = s.f.issues.get(8)!.body;
+  expect(() => s.run(['--format', 'json'])).toThrow(/pending-result.*implementer/);
+  expect(s.f.issues.get(8)!.body).toBe(before);
+  expect(s.output).toEqual([]);
+});
