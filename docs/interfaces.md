@@ -21,6 +21,38 @@ configured workflow, current run attempt and required jobs; missing CI is not gr
 See [worker protocol](worker-protocol.md), [manual CI](manual-ci.md) and
 [verification](verification.md).
 
+## Creating tasks
+
+The configured coordinator creates tasks only through `task-new`:
+
+```sh
+make task-new PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
+  TITLE="Bounded task" INPUT=task.md DEPENDS='#12,#14' DRY_RUN=1
+```
+
+`INPUT` contains the four sections in the [task template](../.github/ISSUE_TEMPLATE/task.md),
+in order, without its header table or front matter. All sections need content.
+Acceptance criteria are unchecked checklist items with sequential, unique `**AC-NN**`
+codes starting at `AC-01`. The last criterion requires `make check` and CI `check`
+to be green on the head SHA, with independent review.
+
+Optional `PARENT='#N'`, `DEPENDS='#N,#M'` and `BLOCKS='#N'` populate the three
+header rows; omitted references become `—`. References must resolve to issues in
+the configured repository. All validation and reference reads finish before creation.
+The label is `ready` when all dependencies are closed (including no dependencies),
+otherwise `waiting`. Later label promotion is outside this command.
+
+Header fields and section headings use the project's `language`: English for `en`,
+Russian for `ru`, English for other languages. Input accepts the selected headings
+or their English equivalents; prose remains as supplied in the project's language.
+Russian sections are `## Проблема / цель`, `## Входит в задачу`,
+`## Не входит в задачу`, `## Критерии готовности`, in that order.
+
+`DRY_RUN=1` validates and prints the complete rendered body without a GitHub write.
+Remove it to create the issue; text reports the issue URL and label. `FORMAT=json`
+returns the full machine-readable result. Creation is a single POST with no automatic
+retry: after an uncertain failure, inspect GitHub before invoking creation again.
+
 ## Advisory capacity command
 
 `make capacity [CONFIG=path]` is factory-wide and advisory. Unavailable or missing
