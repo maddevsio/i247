@@ -12,7 +12,9 @@ and then removes the oldest eligible history entries until the projected body
 fits the target. Pending publications, unfinished commands, current assignments,
 decisions on observed current heads, selected carry-over facts including the latest
 supersession marker that blocks older approvals, and referenced evidence remain
-protected. Active assignment membership alone does not protect
+protected. The effective decision behind a revoked or ineligible latest marker
+is protected too, including failed decisions, so pruning cannot revive approval.
+Active assignment membership alone does not protect
 decisions on superseded heads or the completed requests they reference. If protected state
 alone cannot fit, publication refuses with exit 2 before any GitHub mutation.
 The refusal lists the three largest protected fields and their byte sizes,

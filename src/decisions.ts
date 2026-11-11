@@ -81,11 +81,11 @@ export function roleDecision(config: Pick<Contract, 'decisions' | 'decisionRoles
   const policy = decisionsFor(config)[purpose];
   const latest = state.decisions.findLast(d => d.purpose === purpose && d.role === role && d.scope.includes(scope));
   const decision = latest && currentDecision(state, purpose, scope, latest.sha, [role]);
-  const retainedId = policy.carryOverOnBaseMerge === false ? null : latest?.id ?? null;
-  if (!decision || decision.verdict !== 'passed' || policy.carryOverOnBaseMerge === false) return { decision: null, recheck: null, retainedId };
+  const retainedIds = policy.carryOverOnBaseMerge === false ? [] : [latest, decision].flatMap(value => value ? [value.id] : []);
+  if (!decision || decision.verdict !== 'passed' || policy.carryOverOnBaseMerge === false) return { decision: null, recheck: null, retainedIds };
   const comparison = base ? decisionCarryover({ approved: decision.sha, head: sha, base, root: config.root }) : { carry: false, reason: 'git evidence unavailable' };
   const unavailable = comparison.reason === 'git evidence unavailable';
   return { decision: comparison.carry ? decision : null,
     recheck: comparison.recheck ?? (unavailable ? 'Carry-over unavailable: git evidence unavailable' : null),
-    retainedId: comparison.carry || unavailable ? decision.id : retainedId };
+    retainedIds };
 }

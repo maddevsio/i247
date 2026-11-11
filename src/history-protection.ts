@@ -24,7 +24,7 @@ export function historyProtection(settings: HistorySettings, state: BodyState): 
         if (seen.has(key)) continue;
         seen.add(key);
         const selected = roleDecision(settings, state, decision.purpose, scope, decision.role, pull.head.sha, pull.base?.sha);
-        if (selected.retainedId) carried.add(selected.retainedId);
+        for (const id of selected.retainedIds) carried.add(id);
       }
     }
   }

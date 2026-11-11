@@ -8,6 +8,8 @@ import { updateGithubTask } from '../src/github-update.js';
 import { resolvedDecision, decisionsFor } from '../src/decisions.js';
 import { historyProtection } from '../src/history-protection.js';
 import { boundHistory } from '../src/github-history.js';
+import { retirePublications } from '../src/publication-state.js';
+import { readinessForIssue } from '../src/pr-observation.js';
 import * as github from './github-fixture.js';
 import { actors, candidateSha } from './fixture.js';
 import { VerbRefusal } from '../src/verb-refusal.js';
@@ -64,6 +66,12 @@ function live111Shape() {
 }
 const publish = (command: string, role: string, verdict: string) => runTaskVerb(f.config, actor(role), { command, projectId: 'sample', issue: 8, pr: 17, verdict, notes: '## Checked\n\n' + 'Verified candidate behavior. '.repeat(20) });
 const checkpoint = () => updateGithubTask(f.config, actors.implementer, github.checkpointRequest(f.state(), 'new-checkpoint'));
+
+function holdDecision(state: BodyState, decisionId: string) {
+  const recovery = state.requests.find(r => r.id === 'other-completed')!;
+  recovery.operation = JSON.stringify({ decisionId });
+  recovery.command = { verb: 'task-update', issue: 8, alias: 'implementer-8', role: 'implementer', sessionId: actors.implementer.sessionId, startedAt: github.bodyTime, finishedAt: null, exit: null, recovery: 'Original unfinished operation' };
+}
 
 it('publishes review and decide below target from a 58 KB history with 22 requests and 10 old decisions', () => {
   live111Shape();
@@ -153,9 +161,7 @@ it.each(['failed', 'revoked'])('does not revive an older approval when pruning a
   const latest = state.decisions.find(d => d.id === 'reviewer-4')!;
   if (mode === 'failed') latest.verdict = 'failed';
   else { latest.sha = 'e'.repeat(40); latest.revokedAt = github.bodyTime; }
-  const recovery = state.requests.find(r => r.id === 'other-completed')!;
-  recovery.operation = JSON.stringify({ decisionId: earlier.id });
-  recovery.command = { verb: 'task-update', issue: 8, alias: 'implementer-8', role: 'implementer', sessionId: actors.implementer.sessionId, startedAt: github.bodyTime, finishedAt: null, exit: null, recovery: 'Original unfinished operation' };
+  holdDecision(state, earlier.id);
   f.issues.get(8)!.body = historyBody(state);
   f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 30000;
   expect(resolvedDecision(settings(), f.state(), 'review', 'REVIEW', candidateSha, base).decision).toBeNull();
@@ -168,4 +174,33 @@ it.each(['failed', 'revoked'])('does not revive an older approval when pruning a
   while (boundHistory(pruned, undefined, protection.heads, true, protection.carried)) {
     expect(resolvedDecision(settings(), pruned, 'review', 'REVIEW', candidateSha, base).decision).toBeNull();
   }
+});
+
+it.each(['checkpoint', 'retirement'].flatMap(writer => [27000, 33000].map(budget => ({ writer, budget }))))('keeps the effective failure behind a revoked marker through $writer at $budget bytes', ({ writer, budget }) => {
+  const state = live111Shape();
+  const earlier = state.decisions.find(d => d.id === 'reviewer-2')!;
+  const failed = state.decisions.find(d => d.id === 'reviewer-3')!;
+  const latest = state.decisions.find(d => d.id === 'reviewer-4')!;
+  for (const entry of [earlier, failed]) {
+    entry.sha = oldHeads[4];
+    for (const id of [entry.id, `comment-${entry.id}`]) state.requests.find(r => r.id === id)!.publication!.sha = oldHeads[4];
+  }
+  failed.verdict = 'failed';
+  latest.revokedAt = github.bodyTime;
+  holdDecision(state, earlier.id);
+  expect(resolvedDecision(settings(), state, 'review', 'REVIEW', candidateSha, base).decision).toBeNull();
+  f.issues.get(8)!.body = historyBody(state);
+  f.config.projects.sample.githubReadiness!.metadataBudgetBytes = budget;
+  const write = () => writer === 'checkpoint' ? checkpoint() : retirePublications(readinessForIssue(settings(), 8), 8);
+  if (budget === 27000) {
+    expect(write).toThrow('cannot fit 27000-byte target');
+    expect(f.calls.some(call => call.patch)).toBe(false);
+  } else {
+    write();
+    expect(Buffer.byteLength(f.issues.get(8)!.body)).toBeLessThanOrEqual(budget);
+    expect(f.state().decisions.some(d => d.id === 'reviewer-0')).toBe(false);
+  }
+  expect(f.state().decisions.map(d => d.id)).toEqual(expect.arrayContaining([latest.id, failed.id]));
+  expect(f.state().decisions.map(d => d.id)).toContain(earlier.id);
+  expect(resolvedDecision(settings(), f.state(), 'review', 'REVIEW', candidateSha, base).decision).toBeNull();
 });
