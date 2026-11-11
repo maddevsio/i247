@@ -41,6 +41,7 @@ export function githubFixture() {
     const endpoint = args![1]; const patch = args!.includes('PATCH');
     calls.push({ endpoint, patch }); hook?.(endpoint, patch);
     if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });
+    if (endpoint.includes('/issues?')) return JSON.stringify([...issues.values()].filter(issue => issue.state === 'open' && issue.labels.some(label => label.name === 'waiting')));
     if (endpoint.includes('/check-runs')) return JSON.stringify({ total_count: checks.length, check_runs: checks });
     if (endpoint.includes('/reviews')) return JSON.stringify(reviews);
     const match = /\/issues\/(\d+)/.exec(endpoint);
@@ -48,6 +49,8 @@ export function githubFixture() {
       const number = Number(match[1]);
       if (endpoint.includes('/comments')) return JSON.stringify(comments.get(number) ?? []);
       const entry = issues.get(number)!;
+      if (args!.includes('POST') && endpoint.endsWith('/labels')) entry.labels.push({ name: 'ready' });
+      if (args!.includes('DELETE') && endpoint.endsWith('/labels/waiting')) entry.labels = entry.labels.filter(label => label.name !== 'waiting');
       if (patch) { entry.body = JSON.parse(String((options as { input: string }).input)).body; afterWrite?.(endpoint); }
       return JSON.stringify(entry);
     }

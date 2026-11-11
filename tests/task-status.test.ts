@@ -1,3 +1,5 @@
+import { dependencyHeader as header } from './dependency-fixture.js';
+import * as taskOutput from '../src/output/task-status.js';
 import { readinessForIssue } from '../src/pr-observation.js';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -9,7 +11,7 @@ import { observeTask, issueRequirements } from '../src/task-observation.js';
 import { projectTaskStatus, taskStatus, taskStatusMarkdown } from '../src/task-status.js';
 import { taskBrief } from '../src/task-brief.js';
 import { replaceBodyState } from '../src/github-body.js';
-import { canonicalState, canonicalText } from './github-fixture.js';
+import * as githubFixtures from './github-fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 const root = 'https://github.com/maddevsio/project-24-7/issues/8';
@@ -71,10 +73,10 @@ describe('bounded actionable GitHub task status', () => {
     }
   });
   it('retains reported facts and retry guidance through a failed publication projection', () => {
-    const state = canonicalState();
+    const state = githubFixtures.canonicalState();
     state.progress = { sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, at: now, reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', evidence: [], slices: [] };
     state.requests = [{ id: 'result-request', digest: 'b'.repeat(64), publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: 'Publication uncertain' } }];
-    currentBody = replaceBodyState(canonicalText, state);
+    currentBody = replaceBodyState(githubFixtures.canonicalText, state);
     const config = settings();
     const result = projectTaskStatus(config, 8);
     const brief = taskBrief(result, { project: 'sample', config: 'examples/factory.yaml' });
@@ -90,9 +92,9 @@ describe('bounded actionable GitHub task status', () => {
     expect(brief.reported).toMatchObject({ reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', requirementsCurrent: false });
   });
   it('keeps reconciled old reports stale and unknown provenance unknown through every status override', () => {
-    const state = canonicalState();
+    const state = githubFixtures.canonicalState();
     const oldHash = state.requirements.hash;
-    const newText = canonicalText + 'Changed requirements.\n';
+    const newText = githubFixtures.canonicalText + 'Changed requirements.\n';
     state.requirements = { algorithm: 'sha256', hash: digest(newText), snapshot: newText };
     state.progress = { sha: 'a'.repeat(40), requirementsHash: oldHash, at: now, reason: 'Blocked on dependency', next: 'Ask owner', trigger: 'Owner reply', evidence: [], slices: [] };
     const config = settings();
@@ -143,16 +145,16 @@ describe('bounded actionable GitHub task status', () => {
     expect(template).toContain('- [ ] **AC-01**');
     const snapshot = issueRequirements(template);
     expect(snapshot).toContain('## Acceptance criteria');
-    const state = canonicalState();
+    const state = githubFixtures.canonicalState();
     state.requirements = { algorithm: 'sha256', hash: digest(snapshot), snapshot };
     expect(issueRequirements(replaceBodyState(template, state))).toBe(snapshot);
     expect(digest(issueRequirements(replaceBodyState(template, state)))).toBe(state.requirements.hash);
     expect(() => issueRequirements('## Problem and bounded result\n\n## Acceptance\nOnly criteria')).toThrow('outcome requirements');
   });
   it('keeps a managed assignment without a binding unknown and renders an empty decision scope', () => {
-    const state = canonicalState();
+    const state = githubFixtures.canonicalState();
     state.binding = null;
-    currentBody = replaceBodyState(canonicalText, state);
+    currentBody = replaceBodyState(githubFixtures.canonicalText, state);
     const config = settings();
     config.taskDefaults!.outcomes = [];
 
@@ -326,12 +328,12 @@ describe('bounded actionable GitHub task status', () => {
 
 
 it('renders the reviewer regression: valid 3565-character managed result without a text-size failure', () => {
-  const state = canonicalState();
+  const state = githubFixtures.canonicalState();
   const reason = 'Valid detailed result. '.repeat(155);
   expect(reason).toHaveLength(3565);
   state.progress = { sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, at: now,
     reason, next: 'Independent review', trigger: 'Reviewer reply', evidence: [root], slices: [] };
-  currentBody = replaceBodyState(canonicalText, state);
+  currentBody = replaceBodyState(githubFixtures.canonicalText, state);
   const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', 'task-status'];
   const output: string[] = [];
   for (const format of [[], ['--format', 'brief'], ['--format', 'markdown'], ['--format', 'json']]) runCli([...args, ...format], value => output.push(value));
@@ -342,4 +344,27 @@ it('renders the reviewer regression: valid 3565-character managed result without
   expect(JSON.parse(output[3]).reason).toBe(reason.trim());
   expect(JSON.parse(output[3]).reported.requirementsCurrent).toBe(true);
   expect(execFileSync).not.toHaveBeenCalledWith(expect.anything(), expect.arrayContaining(['PATCH']), expect.anything());
+});
+
+it('leaves missing task dependency source unknown', () => {
+  currentBody = null; records = [];
+  expect(projectTaskStatus(settings(), 8).dependencies).toEqual({ complete: false, items: [] });
+});
+
+it('projects English and Russian dependency states in status JSON, text and markdown', () => {
+  for (const label of ['Depends on', 'Зависит от']) {
+    const f = githubFixtures.githubFixture();
+    f.issues.get(8)!.body = header('#11, #12', label);
+    f.issues.get(11)!.state = 'closed';
+    const status = projectTaskStatus(settings(), 8);
+    expect(status.dependencies.items.map(item => item.state)).toEqual(['closed', 'open']);
+    expect(status.advisory.admission.state).toBe('no');
+    expect(taskOutput.renderTask(status, { project: 'sample', config: 'examples/factory.yaml' })).toContain('depends: #11 ✅ closed · #12 ❌ open');
+    expect(taskStatusMarkdown(status)).toContain('#11 ✅ closed');
+    f.issues.get(12)!.state = 'closed';
+    expect(projectTaskStatus(settings(), 8).advisory.admission).toMatchObject({ state: 'yes', reason: 'header_dependencies_closed' });
+    f.issues.get(8)!.body = header('—');
+    expect(taskOutput.renderTask(projectTaskStatus(settings(), 8), { project: 'sample', config: 'x' })).toContain('depends: —');
+    expect(taskStatusMarkdown(projectTaskStatus(settings(), 8))).toContain('**Depends:** —');
+  }
 });
