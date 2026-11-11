@@ -2,7 +2,7 @@ import { evaluateAdvisory } from './advisory.js';
 import { currentDecision, pendingPublications } from './github-body.js';
 import { createHash } from 'node:crypto';
 import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
-import type { ReadinessConfig } from './pr-observation.js';
+import { readinessForIssue } from './pr-observation.js';
 
 /** Project canonical ownership and worker declarations; never infer acceptance or running from labels. */
 function executionStatus(facts: TaskObservation) {
@@ -65,16 +65,11 @@ export function taskStatus(facts: TaskObservation) {
       sourceTimestamp: facts.issue.updated_at } : {}) };
 }
 
-/** Bounded configured child reads show assignment uncertainty and concrete parent-scoped blockers. */
-export function projectTaskStatus(config: ReadinessConfig, number: number, now = Date.now()) {
+/** Observe one issue with shared task criteria and canonical ownership. */
+export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0], number: number, now = Date.now()) {
+  const config = readinessForIssue(input, number);
   const observation = observeTask(config, number);
   const parent = taskStatus(observation);
-  const children = config.pilot?.rootIssue === number ? config.pilot.children.map(child => {
-    const state = taskStatus(observeTask(config, child));
-    const scoped = parent.slices.find(slice => slice.issue === child);
-    return { ...state, parentOwner: parent.owner, parentScopedProgress: scoped ?? null,
-      parentReportTimestamp: scoped ? parent.sourceTimestamp : null };
-  }) : [];
   const metadata = observation.metadata;
   const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
     const purpose = row.source === 'review' ? 'review' as const : 'acceptance' as const;
@@ -89,7 +84,7 @@ export function projectTaskStatus(config: ReadinessConfig, number: number, now =
   const advisory = evaluateAdvisory({ reference: observation.issue.html_url, assignmentId: metadata?.assignment?.active ? metadata.assignment.id : null, owner: metadata?.assignment?.active ? metadata.assignment.owner : null,
     execution, progressLimitMs: config.progressLimitMs ?? null, dependencies: null, active: null }, now);
   return { ...screen, execution, advisory,
-    executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], children, decisions, publication,
+    executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], decisions, publication,
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery })) };
 }
 
@@ -104,15 +99,7 @@ export function taskStatusMarkdown(status: ReturnType<typeof projectTaskStatus>)
     `**Wait:** ${short(status.reason)}`, `**Trigger:** ${short(status.trigger)}`,
     ...(status.advisory.wait.detail ? [`**Owner wait:** ${short(status.advisory.wait.detail)}; **Next:** ${short(status.advisory.wait.next)}`] : []),
     `**Decisions:** ${status.decisions.map(d => `${d.scope}/${d.purpose}: ${d.decision ? d.decision.verdict === 'passed' ? '✅ passed' : d.decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked' : '❔ unknown'}`).join('; ') || '❔ unknown'}`,
-    `GitHub source: ${status.sourceTimestamp ?? 'unknown — no canonical progress'}. Owner reports are historical declarations, not current native T3/alarm facts.`, '',
-    '| Child / title | State | Owner | Wait | Next |', '| --- | --- | --- | --- | --- |'];
-  for (const child of status.children) {
-    const report = child.parentScopedProgress;
-    const unassigned = child.owner === 'Unassigned';
-    const wait = unassigned && report ? `Parent report: ${short(report.reason)}` : short(child.reason);
-    const next = unassigned && report ? `Parent scope: ${short(report.next)}` : short(child.next);
-    lines.push(`| [#${child.issue}](${child.url}) ${short(child.title)} | ${escape(child.phase)} | ${escape(child.owner)} | ${wait} | ${next} |`);
-  }
+    `GitHub source: ${status.sourceTimestamp ?? 'unknown — no canonical progress'}. Owner reports are historical declarations, not current native T3/alarm facts.`, ''];
   lines.push('', `Sources: ${refs.map((ref, i) => `[${i + 1}](${ref})`).join(' ')}`, '',
     '<details><summary>Full details and timestamped historical owner reports</summary>', '',
     '```json', JSON.stringify(status, null, 2), '```', '</details>');
