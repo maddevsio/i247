@@ -180,7 +180,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     const jsonArgs = args.map(v => v === 'markdown' ? 'json' : v);
     runCli([...jsonArgs, 'pr-status'], write);
     expect(JSON.parse(output.pop()!).head).toBe(head);
-    runCli([...jsonArgs, 'pr-status-update'], write);
+    runCli([...jsonArgs, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
     expect(JSON.parse(output.pop()!).changed).toBe(true);
     for (const flag of ['--config', '--project', '--pr']) {
       const broken = args.slice(); broken.splice(broken.indexOf(flag), 2);

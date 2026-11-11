@@ -5,17 +5,20 @@ import * as markdown from '../src/markdown-source.js';
 import { temporaryDirectory } from './temp-directory.js';
 import { configuration, actors } from './fixture.js';
 import { githubFixture, bodyTime } from './github-fixture.js';
+import { readBodyState } from '../src/github-body.js';
 import * as mutations from '../src/github-update.js';
 import { execFileSync } from 'node:child_process';
 
 const cleanups: (() => void)[] = [];
-afterEach(() => { for (const cleanup of cleanups.splice(0)) cleanup(); });
+afterEach(() => { for (const cleanup of cleanups.splice(0)) cleanup(); vi.useRealTimers(); });
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
 const quality = '- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.';
 const source = `## Problem / goal\n\nCreate bounded tasks.\n\n## In scope\n\n- Validation.\n\n## Out of scope\n\n- Migration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — Validates input.\n${quality}\n`;
 
 function scenario() {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(bodyTime));
   const temp = temporaryDirectory('task-new-');
   cleanups.push(() => temp.remove());
   const input = `${temp.path}/task.md`;
@@ -28,8 +31,11 @@ function scenario() {
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
   const gh = vi.mocked(execFileSync);
   gh.mockReset();
+  let savedBody = '';
   gh.mockImplementation((_cmd, args, options) => {
-    if (args!.includes('POST')) return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: JSON.parse(String((options as { input: string }).input)).body });
+    if (args!.includes('PATCH')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return '{}'; }
+    if (String(args![1]).endsWith('/issues/90')) return JSON.stringify({ body: savedBody });
+    if (args!.includes('POST')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: savedBody }); }
     const number = Number(String(args![1]).split('/').at(-1));
     return JSON.stringify({ number, state: 'closed' });
   });
@@ -39,12 +45,15 @@ function scenario() {
 it('renders the exact template, resolves all links once, creates a ready issue and emits JSON', () => {
   const s = scenario();
     s.run(['--parent', '#1', '--depends', '#1,#2', '--blocks', '#3']);
-    expect(s.gh).toHaveBeenCalledTimes(4);
+    expect(s.gh).toHaveBeenCalledTimes(7);
     const created = JSON.parse(s.output[0]);
     expect(created).toMatchObject({ repository: 'maddevsio/project-24-7', label: 'ready', issue: { number: 90 } });
-    expect(created.issue.body).toBe('| Field | Value |\n| --- | --- |\n| Parent | #1 |\n| Depends on | #1, #2 |\n| Blocks | #3 |\n\n' + source);
-    expect(markdown.requirementsText(created.issue.body)).toBe(created.issue.body.trim());
-    expect(s.gh.mock.calls.at(-1)![1]).toEqual(['api', '--method', 'POST', 'repos/maddevsio/project-24-7/issues', '--input', '-']);
+    expect(markdown.requirementsText(created.issue.body)).toBe(('| Field | Value |\n| --- | --- |\n| Parent | #1 |\n| Depends on | #1, #2 |\n| Blocks | #3 |\n\n' + source).trim());
+    const started = readBodyState(created.issue.body, created.issue.html_url)!;
+    expect(started.requests[0].command).toMatchObject({ verb: 'task-new', issue: 0, sessionId: 'actual-thread', startedAt: new Date(bodyTime).toISOString(), finishedAt: null, exit: null });
+    const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
+    const completed = readBodyState(JSON.parse(String((patch[2] as { input: string }).input)).body, created.issue.html_url)!;
+    expect(completed.requests[0].command).toMatchObject({ issue: 90, exit: 0, finishedAt: new Date(bodyTime).toISOString() });
 });
 
 it('dry run never writes; dependencies alone determine waiting, no dependencies means ready', () => {
@@ -178,4 +187,19 @@ it('defaults to compact text for creation and includes the complete body in dry-
   expect(s.output[1]).toContain('task-new validated (dry run)');
   expect(s.output[1]).toContain(source);
   expect(s.output[1]).toContain('labels: ready');
+});
+
+it('retains the unfinished creation receipt on completion failure and never repeats POST', () => {
+  const s = scenario();
+  s.gh.mockImplementationOnce((_cmd, _args, options) => JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: JSON.parse(String((options as { input: string }).input)).body }))
+    .mockImplementationOnce(() => { throw new Error('uncertain completion'); });
+  expect(() => s.run()).toThrow('uncertain completion');
+  expect(s.gh.mock.calls.filter(call => call[1]!.includes('POST'))).toHaveLength(1);
+  const initial = JSON.parse(String((s.gh.mock.calls[0][2] as { input: string }).input)).body;
+  expect(readBodyState(initial, 'https://github.com/maddevsio/project-24-7/issues/90')!.requests[0].command!.finishedAt).toBeNull();
+  const create = () => s.gh.mockImplementationOnce((_cmd, _args, options) => JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: JSON.parse(String((options as { input: string }).input)).body }));
+  create().mockReturnValueOnce(JSON.stringify({ body: 'changed' }));
+  expect(() => s.run()).toThrow('changed before receipt completion');
+  create().mockImplementationOnce(() => JSON.stringify({ body: JSON.parse(String((s.gh.mock.calls.at(-2)![2] as { input: string }).input)).body })).mockReturnValueOnce('{}').mockReturnValueOnce(JSON.stringify({ body: 'changed' }));
+  expect(() => s.run()).toThrow('receipt readback mismatch');
 });

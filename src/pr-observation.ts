@@ -1,3 +1,4 @@
+import { assertBodyBudget, githubBodyByteLimit } from './body-budget.js';
 import { readBodyState, type BodyState } from './github-body.js';
 import { requirementsText } from './markdown-source.js';
 import { createHash } from 'node:crypto';
@@ -26,7 +27,7 @@ const reviewSchema = z.object({ id: z.number(), commit_id: sha, state: z.string(
 /** Bounded GitHub transport. No shell interpolation, local production store or cached success. */
 export function github(endpoint: string, body?: { body: string }): unknown {
   const args = ['api', endpoint];
-  if (body) args.push('--method', 'PATCH', '--input', '-');
+  if (body) { assertBodyBudget(body.body, githubBodyByteLimit); args.push('--method', 'PATCH', '--input', '-'); }
   return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', timeout: 30000,
     maxBuffer: 1048576, input: body ? JSON.stringify(body) : undefined, stdio: ['pipe', 'pipe', 'pipe'] }));
 }
