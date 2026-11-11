@@ -170,15 +170,31 @@ issue number. `MAX` limits candidate attempts, including skipped candidates; pen
 publications are always reported separately with their owner and exact retry input.
 The command prints one line per item and a summary; `FORMAT=json` exposes the same facts.
 
-This first delivery-queue slice executes the existing guarded delivery command for
-heads that already contain the current default branch and have exact-head green CI.
-Missing evidence, drafts, unavailable observations and incomplete publications are
-reported while later candidates continue. After an interrupted merge, rerun explicitly:
-the existing publisher observes merge and issue closure before repeating side effects.
-It does not guarantee exactly-once external execution. Worker declarations and
-independent decisions remain owned by their original specialists; proven carry-over
-uses existing readiness rules and publishes their original SHA references.
+The queue prepares behind-base candidates with Git object commands, without changing
+the working tree or index. It fetches the observed head and default-branch revision,
+uses `merge-tree` and `commit-tree` for a clean two-parent factory commit, and refuses
+conflicts with the assigned owner and manual merge commands. Immutable plan files
+bind the repository, PR, branch, original head, base and prepared commit.
+Recovery discovers plans by stable repository, PR, branch and original-head identity,
+including older files named with the base. Advancing main does not discard a saved
+base or candidate. Push rejection names the assigned owner, PR
+and exact task-status command; every retry observes the live head before any push. A complete
+plan is published atomically before an exact `--force-with-lease` push. Reruns reuse
+that commit and observe a completed push before repeating an external operation.
+Changed PR heads, forks, drafts, invalid plans and nonempty remerge diffs fail closed.
+The default branch is observed anew for each item, since every delivery can advance it.
 
-Factory-owned clean base merges and CI dispatch/wait recovery are a separate follow-up.
-Until that integration lands, behind-base candidates report the owner action and CI
-candidates report the exact dispatch or wait guidance; the queue does not perform them.
+`projects.<id>.deliveryQueue` also configures `stateDirectory` (default
+`.state/delivery-queue`, relative to project root), `gitTimeoutMs` (30000),
+`commitAuthorName` (`Project 24-7 factory`) and `commitAuthorEmail`
+(`factory@project-24-7.invalid`). Keep the state directory across restarts and do not
+commit its files. Git credentials and the working tree stay outside the plans.
+
+After preparation the queue re-observes the live head and existing scoped readiness.
+Missing carry-over reports the same specialists and their re-check commands. Missing
+CI reports the exact merged-head dispatch or wait guidance. CI automation, bounded
+wait configuration and dispatch recovery remain in #197; this slice does not dispatch
+CI. Existing current-base green candidates still use guarded delivery. Durable plans
+and observed readback support explicit retries; they do not promise exactly-once
+external execution. Keep one writer per conflicting resource as required by the
+worker protocol.
