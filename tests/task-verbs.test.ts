@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { runTaskVerb } from '../src/task-verbs.js';
 import { githubFixture, canonicalState } from './github-fixture.js';
-import { configuration, actors, candidateSha, previousSha } from './fixture.js';
+import { configuration, actors, candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
@@ -325,6 +325,12 @@ const decide = (role = 'acceptor', verdict = 'accept', notes = checked) => run('
 
 it('delivers with configured verbs only after both independent product acceptors accept', () => {
   const settings = configured();
+  settings.taskDefaults!.outcomes.push({ id: 'TASK-CHECK', meaning: 'Exact candidate CI', source: 'ci', next: 'Observe checks', requiredForDelivery: true });
+  const readiness = () => prStatus(readinessForIssue(settings, 8), observePr(readinessForIssue(settings, 8), 17), nativeCiEvidence());
+  expect(readiness().rows.find(row => row.id === 'TASK-CHECK')).toMatchObject({ verdict: 'passed', status: '✅ passed — native CI, configured workflow: success' });
+  expect(readiness().rows.find(row => row.id === 'SCOPE')!.status).toBe('❔ unknown — independent decision required');
+  for (const id of ['REVIEW', 'ACCEPTANCE']) expect(readiness().rows.find(row => row.id === id)!.status).toBe('❔ unknown — configured independent decisions missing');
+  expect(readiness().blockers.some(blocker => blocker.criterion.startsWith('TASK-CHECK:'))).toBe(false);
   const dependent = f.issues.get(11)!; dependent.body = header('#8'); dependent.labels = [{ name: 'waiting' }];
   run('task-start'); run('task-result', { pr: 17, summary: 'Verified candidate' });
   assign(); decide('reviewer', 'approve', 'Independent review');
@@ -348,7 +354,7 @@ it('delivers with configured verbs only after both independent product acceptors
 
 it('validates product evidence, optional human handoff and reserved human publication', () => {
   const settings = configured(); assign('acceptor');
-  for (const notes of ['Missing headings', '## Checked\n\n## Other\nSomething']) expect(() => decide('acceptor', 'accept', notes)).toThrow('Checked');
+  for (const notes of ['Missing headings', '## Checked\n\n## Other\nSomething', '## Checked\n\n# Other\nSomething', '## Checked\n\n']) expect(() => decide('acceptor', 'accept', notes)).toThrow('Checked');
   expect(f.state().decisions).toHaveLength(0);
   expect(() => decide('acceptor', 'approve')).toThrow('verdict');
   settings.decisions!.acceptance.humanHandoff = true;
@@ -360,6 +366,14 @@ it('validates product evidence, optional human handoff and reserved human public
   expect(() => decide('acceptor', 'accept', notes)).toThrow('reserved');
   settings.decisions!.acceptance.kind = 'agent';
   expect(() => run('review', { pr: 17, verdict: 'accept', notes }, actors.acceptor)).toThrow('purpose');
+});
+
+it.each([1, 2, 3, 4, 5])('accepts product evidence in subsections beneath a level %i Checked heading', level => {
+  configured(); assign('acceptor');
+  const notes = `${'#'.repeat(level)} Checked\r\n\r\n${'#'.repeat(level + 1)} AC-01\r\nRan the exact-head CLI; observed the expected output.\r\n${'#'.repeat(level)} Other\r\nSeparate notes.`;
+  decide('acceptor', 'accept', notes);
+  expect(f.state().decisions.at(-1)!.verdict).toBe('passed');
+  expect(comments[0].body).toContain(notes);
 });
 
 it('uses configured any policy and rejects a changed head during product comment publication', () => {
