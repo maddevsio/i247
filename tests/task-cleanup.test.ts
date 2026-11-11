@@ -3,11 +3,14 @@ import { temporaryDirectory } from './temp-directory.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { runTaskVerb } from '../src/task-verbs.js';
 import { runCli } from '../src/cli.js';
 import { githubFixture } from './github-fixture.js';
-import { actors, candidateSha } from './fixture.js';
+import { actors, candidateSha, fixtureConfigFile } from './fixture.js';
+
+const fixtureFile = fixtureConfigFile();
+afterAll(fixtureFile.remove);
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 vi.mock('node:fs', async original => {
@@ -19,7 +22,6 @@ let directory: ReturnType<typeof temporaryDirectory>;
 let main: string, own: string, common: string;
 let trees: { path: string; branch?: string; sha: string }[];
 let refs: string, dirty: string, remote: string, failure: string, unique: string;
-const originalCwd = process.cwd();
 const run = (actor = actors.implementer) => runTaskVerb(f.config, actor, { command: 'task-cleanup', projectId: 'sample', issue: 8 });
 const bind = (actor = actors.implementer, issue = 8, assignmentId = 'owned-work') => checkout.bindTaskCheckout('maddevsio/project-24-7', issue, assignmentId, actor);
 const file = () => path.join(common, 'factory-checkouts', fs.readdirSync(path.join(common, 'factory-checkouts'))[0]);
@@ -75,7 +77,7 @@ afterEach(() => { vi.restoreAllMocks(); directory.remove(); });
 it('binds ownership durably, deletes only delivered work and supports CLI JSON and completed retries', () => {
   bind();
   const write = vi.fn();
-  const args = ['--config', path.join(originalCwd, 'examples/factory.yaml'), '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', 'task-cleanup'];
+  const args = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', 'task-cleanup'];
   runCli([...args, '--format', 'json'], write);
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
   expect(trees).toHaveLength(1); expect(refs).toBe('');
@@ -178,7 +180,7 @@ it('reports the remaining branch deletion as JSON after a restarted partial clea
   failure = 'branch'; expect(() => run()).toThrow('uncertain'); failure = '';
   vi.mocked(process.cwd).mockReturnValue(main);
   const output = vi.fn();
-  runCli(['--config', path.join(originalCwd, 'examples/factory.yaml'), '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', '--format', 'json', 'task-cleanup'], output);
+  runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', '--format', 'json', 'task-cleanup'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ command: 'task-cleanup', removed: ['feature/task'] });
 });
 

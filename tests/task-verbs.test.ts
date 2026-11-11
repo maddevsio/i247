@@ -1,4 +1,8 @@
 import { bindTaskCheckout } from '../src/task-checkout.js';
+import { afterAll } from 'vitest';
+import { fixtureConfigFile } from './fixture.js';
+const fixtureFile = fixtureConfigFile();
+afterAll(fixtureFile.remove);
 import { commandReceipt } from '../src/command-receipt.js';
 import * as githubProcess from '../src/github-process.js';
 import * as ciBrief from '../src/ci-brief.js';
@@ -231,7 +235,7 @@ it('derives stable aliases, advances aliases with the cycle and derives configur
   expect(() => assign('unknown-role')).toThrow('no duplicate ownership');
 });
 
-const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8'];
+const args = ['--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8'];
 
 it('dispatches meaning-only CLI verbs with one next line and machine JSON', () => {
   const output: string[] = [];
@@ -308,7 +312,7 @@ it('enforces coordinator identity and exposes task-ready CLI JSON and text', () 
   expect(runTaskVerb(configuration(), actors.coordinator, input)).toMatchObject({ command: 'task-ready', result: { issue: 8 } });
   for (const format of ['json', 'text']) {
     const write = vi.fn();
-    runCli(['task-ready', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
+    runCli(['task-ready', '--config', fixtureFile.path, '--project', 'sample', '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
     expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"changed":false' : 'Ready: #8');
   }
 });
@@ -889,9 +893,9 @@ it('refuses conflicting delivery record writes and recovers uncertain readback',
   f.afterWrite();
   f.setState(f.state());
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
-  const state = f.state(); state.delivery!.sha = previousSha; f.setState(state);
+  const state = f.state(); state.delivery!.sha = previousSha; state.delivery!.futureField = { retained: true }; f.setState(state);
   run('deliver', { pr: 17 }, actors.coordinator);
-  expect(f.state().delivery!.sha).toBe(candidateSha);
+  expect(f.state().delivery).toMatchObject({ sha: candidateSha, futureField: { retained: true } });
 });
 
 it('keeps delivery successful when dependent discovery is unavailable', () => {

@@ -69,3 +69,23 @@ it('keeps an unrecorded start unknown, records candidate progress only when subs
   expect(f.state().execution).toBeNull();
   expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).executionHistory[0]).toMatchObject({ workCycle: 1, progressedAt: '2026-11-11T01:00:00.000Z' });
 });
+
+it('preserves newer execution and result fields through real checkpoint and candidate updates', () => {
+  updateGithubTask(f.config, actors.implementer, startRequest('start', f.state().version));
+  const state = f.state();
+  state.execution!.futureField = { retained: true };
+  state.progress = { sha: candidateSha, reason: 'Old result', next: 'Review', trigger: 'Reply', evidence: [], slices: [], at: '2026-11-11T00:00:00Z', futureField: { retained: true },
+    outcomes: [{ id: 'SCOPE', verdict: 'unknown', summary: 'Pending', evidence: [], futureField: { retained: true } }] };
+  state.progress.slices = [{ issue: 20, phase: 'implementing', reason: 'Work', next: 'Check', trigger: 'Done', futureField: { retained: true } }];
+  f.setState(state);
+  updateGithubTask(f.config, actors.implementer, request('checkpoint-newer-fields', f.state().version));
+  expect(f.state().execution).toMatchObject({ ...facts, futureField: { retained: true } });
+  const result = { projectId: 'sample', issue: 8, expectedVersion: f.state().version, requestId: 'result-newer-fields', action: 'progress', pr: 17, workCycle: 1,
+    progress: { sha: candidateSha, reason: 'Updated result', next: 'Review', trigger: 'Reply', evidence: [],
+      outcomes: [{ id: 'SCOPE', verdict: 'unknown', summary: 'Updated', evidence: [] }],
+      slices: [{ issue: 20, phase: 'reported-complete', reason: 'Done', next: 'Review', trigger: 'Reply' }] } };
+  updateGithubTask(f.config, actors.implementer, result);
+  expect(f.state().progress).toMatchObject({ reason: 'Updated result', futureField: { retained: true },
+    outcomes: [{ summary: 'Updated', futureField: { retained: true } }], slices: [{ phase: 'reported-complete', futureField: { retained: true } }] });
+  expect(f.state().execution!.futureField).toEqual({ retained: true });
+});
