@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
-import { readBodyState } from './github-body.js';
+import { currentDecision, readBodyState } from './github-body.js';
 import { updateGithubTask, recordGithubDecision } from './github-update.js';
 import { github, readinessForIssue } from './pr-observation.js';
 import { ciSnapshot } from './ci.js';
@@ -62,7 +62,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
     if (purpose && !state?.assignment?.active) throw new Error('Active primary assignment required before decision assignment');
     operation = { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,
       targetOwner: agentAlias(input.targetRole, input.issue, purpose ? state!.assignment!.workCycle : (state?.assignment?.workCycle ?? 0) + 1), targetRole: input.targetRole, targetSession: input.targetSession, targetReference: `t3-thread://${config.t3?.environmentId ? `v2/${encodeURIComponent(config.t3.environmentId)}/` : 'thread/'}${encodeURIComponent(input.targetSession)}`,
-      scope: purpose ? state!.assignment!.scope : settings.outcomes.map(row => row.id) };
+      scope: settings.outcomes.filter(row => !purpose || row.source === (purpose === 'review' ? 'review' : 'decision')).map(row => row.id) };
   } else if (input.command === 'task-release') {
     const matches = [state?.assignment, ...state?.decisionAssignments ?? []].filter(a => a?.active && a.role === input.targetRole);
     if (matches.length !== 1) throw new Error('Exactly one active assignment of the requested role required');
@@ -83,7 +83,13 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
     }
   }
   const result = publish(operation);
-  if (input.command === 'review') publishReviewComment(settings, input.pr, pull!.head.sha, input.verdict, input.notes, requestId);
+  if (input.command === 'review') {
+    const recorded = readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url);
+    const coversReview = settings.outcomes.some(row => row.source === 'review'
+      && currentDecision(recorded, 'review', row.id, pull!.head.sha, settings.decisionRoles?.review)?.id === requestId);
+    if (!coversReview) throw new Error('Review recorded no current-cycle review criterion; release and reassign the reviewer scope');
+    publishReviewComment(settings, input.pr, pull!.head.sha, input.verdict, input.notes, requestId);
+  }
   const alias = input.command === 'task-assign' ? agentAlias(input.targetRole, input.issue, readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)!.assignment!.workCycle) : agentAlias(actor.role, input.issue, state!.assignment!.workCycle);
   return { command: input.command, requestId, alias, result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : input.command === 'review' ? 'Observe candidate readiness and independent acceptance' : 'Read task-status for the current owner and next action' };
 }

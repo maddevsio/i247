@@ -23,6 +23,12 @@ Required acceptance remains independent and uses the compatibility
 `review.txt` contains the review findings. The harness records the current-cycle
 independent decision before publishing the PR comment, whose first line is
 `Review: APPROVE @ <full-head-sha>` or `Review: CHANGES @ <full-head-sha>`.
+Decision assignment scopes come from configured outcomes: `review` sources for
+reviewers and `decision` sources for acceptance, independently of the primary scope.
+`review` requires a published current-cycle decision covering a review criterion.
+For an older reviewer assignment with the wrong scope, the coordinator releases
+it with `task-release TARGET_ROLE=reviewer`, then assigns it again before review.
+
 If publication fails, repeat the same command with the same notes and arguments.
 It recovers the saved receipt and observes an existing matching comment before
 posting again. GitHub writes are not transactional; this is explicit recovery,
