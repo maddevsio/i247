@@ -1,0 +1,22 @@
+const clean = (value: string) => value.replace(/[\r\n]+/g, ' ').replace(/[⏳⛔]/gu, '❔');
+
+/** Compact facts share escaping, omission and ordering; observation stays outside rendering. */
+export function facts(value: object): string[] {
+  return Object.entries(value).flatMap(([key, item]) => {
+    if (item === null || item === undefined || item === '') return [];
+    if (Array.isArray(item)) return item.flatMap(entry => {
+      const row = facts({ value: entry }).map(line => line.replace(/^value[.:] ?/, '')).join(' · ');
+      return row ? [`${key}: ${row}`] : [];
+    });
+    if (typeof item === 'object') return facts(item).map(line => `${key}.${line}`);
+    return [`${key}: ${clean(String(item))}`];
+  });
+}
+export function text(summary: string, value: object, next: string): string {
+  return [...new Set([clean(summary), ...facts(value)]), `next: ${clean(next)}`].join('\n') + '\n';
+}
+
+export function operation(command: string, result: unknown): string {
+  const { next = 'Inspect the result; FORMAT=json for full facts.', ...details } = result as { next?: string; status?: string; ready?: boolean; passed?: boolean };
+  return text(`${command} ${details.status ?? (details.ready === undefined ? details.passed === undefined ? 'result' : details.passed ? '✅ passed' : '❌ failed' : details.ready ? '✅ ready' : '❔ blocked')}`, details, next);
+}

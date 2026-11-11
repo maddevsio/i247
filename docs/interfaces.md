@@ -1,12 +1,14 @@
 # CLI details
 
-`make help` lists supported commands and required inputs. `context-get` reads
+`make help` lists supported commands and required inputs. `briefing` reads
 configured role/project guidance without claiming work. Use explicit PROJECT
 and consistent CONFIG; task JSON projectId must match. SESSION is the assigned
 T3 thread ID, selected at trusted startup rather than inside operation input.
 
-`task-status FORMAT=brief` is JSON bounded to 6 KiB; use FORMAT=json for history
-and evidence. Missing facts remain unknown. `command-help` for task-update or
+Every command defaults to compact text: summary first, one line per fact, and `next:` last.
+Use `FORMAT=json` for complete machine-readable results, history and evidence.
+`FORMAT=brief` and `FORMAT=markdown` are aliases for text.
+`make briefing ROLE=id PROJECT=id` shows role, project, allowed commands and context pointers. Missing facts remain unknown. `command-help` for task-update or
 task-decision returns the executable input fields when composing those operations.
 Writes check current ownership, version, requirements, candidate and work cycle.
 One writer owns each conflicting body. Retain request identity for explicit retry;
