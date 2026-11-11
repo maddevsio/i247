@@ -70,6 +70,10 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
         state.requests.push(receipt);
         state.version++;
         state.updatedAt = receipt.command!.startedAt;
+      }
+      // Budget the requested requirements and receipt before persisting any start.
+      body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes);
+      if (receipt === proposed) {
         const started = bodyMetadata.replaceBodyState(source, state, settings.metadataBudgetBytes);
         github(endpoint, { body: started });
         if (schema.parse(github(endpoint)).body !== started) throw new Error('Task edit start readback mismatch; inspect before retry');

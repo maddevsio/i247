@@ -243,3 +243,33 @@ it('resumes an unfinished task-edit receipt saved before transition identities w
   expect(s.f.state().requests).toHaveLength(1);
   expect(s.f.state().requests[0]).toMatchObject({ id: legacy.id, command: { startedAt: '2026-11-11T14:00:00.000Z', finishedAt: expect.any(String), exit: 0 } });
 });
+
+it('refuses an impossible requested edit before any receipt or requirements PATCH', () => {
+  const s = editing();
+  const original = s.f.issues.get(8)!.body;
+  writeFileSync(s.input, template.replace('New requirements.', 'x'.repeat(59000)));
+  expect(() => s.run()).toThrow('60000-byte target');
+  expect(s.f.calls.filter(call => call.patch)).toHaveLength(0);
+  expect(s.f.issues.get(8)!.body).toBe(original);
+  expect(s.f.state().requests).toEqual([]);
+  expect(s.output).toEqual([]);
+});
+
+it('prunes for the requested edit before saving the start receipt', () => {
+  const s = editing();
+  const state = s.f.state();
+  state.requests = Array.from({ length: 20 }, (_, index) => ({ id: `old-${index}`, digest: 'a'.repeat(64), publication: null, operation: JSON.stringify({ historical: 'x'.repeat(1000) }) }));
+  s.f.setState(state);
+  writeFileSync(s.input, template.replace('New requirements.', 'x'.repeat(40000)));
+  const saved: string[] = [];
+  s.f.afterWrite(endpoint => {
+    if (endpoint.endsWith('/issues/8')) saved.push(s.f.issues.get(8)!.body);
+  });
+  s.run();
+  expect(saved).toHaveLength(3);
+  for (const body of saved) expect(Buffer.byteLength(body)).toBeLessThanOrEqual(60000);
+  const started = readBodyState(saved[0], state.issue)!;
+  expect(started.requests.length).toBeLessThan(21);
+  expect(started.requests.at(-1)!.command).toMatchObject({ finishedAt: null, exit: null });
+  expect(s.f.state().requests.at(-1)!.command).toMatchObject({ finishedAt: expect.any(String), exit: 0 });
+});
