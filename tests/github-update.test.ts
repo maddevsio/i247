@@ -133,6 +133,28 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(prCheck(settings(), 17)).toMatchObject({ ready: true, published: true });
   });
 
+  it('recovers two pending publications oldest first without mutual refusal', () => {
+    const oldest = result('z-oldest');
+    update(oldest);
+    const younger = result('a-younger');
+    update(younger);
+    const interrupted = f.state();
+    interrupted.requests.forEach(r => { r.publication!.status = 'pending'; });
+    f.setState(interrupted);
+    const retry = (requestId: string) => update({ projectId: 'sample', issue: 8, requestId, action: 'retry' });
+    const writes = () => f.calls.filter(c => c.patch).length;
+    const before = writes();
+    expect(() => retry(younger.requestId)).toThrow('wait for z-oldest');
+    expect(writes()).toBe(before);
+    const status = projectTaskStatus(settings(), 8);
+    expect(status.next).toContain('may retry now: z-oldest');
+    expect(status.next).not.toContain(younger.requestId);
+    expect(taskStatusMarkdown(status).split('<details>')[0]).toContain('may retry now: z-oldest');
+    expect(retry(oldest.requestId).status).toBe('published');
+    expect(projectTaskStatus(settings(), 8).next).toContain('may retry now: a-younger');
+    expect(retry(younger.requestId).status).toBe('published');
+  });
+
   it('reports a changed publication when native facts change during confirmation', () => {
     settings().outcomes[0].source = 'ci';
     const input = result(); input.progress.outcomes = [];

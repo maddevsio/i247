@@ -85,7 +85,7 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   const publication = (metadata?.requests.filter(r => r.publication?.status === 'superseded') ?? []).concat(pendingPublications(metadata)).map(r => ({ requestId: r.id, owner: publicationOwner(metadata!, r.id), ...r.publication }));
   const failed = publication.filter(r => r.status === 'pending');
   const screen = parent.nativeState !== 'closed' && parent.requirementsCurrent && failed.length ? { ...parent, phase: '⏳ pending — result recorded; publication incomplete',
-    reason: 'Canonical result retained; publication failed or uncertain.', next: `${failed.map(r => `${r.owner.role} ${r.owner.owner} retries the same command/request: ${r.requestId}`).join('; ')}`,
+    reason: 'Canonical result retained; publication failed or uncertain.', next: `${failed[0].owner.owner} may retry now: ${failed[0].requestId}; retry the same command`,
     trigger: 'Observe current SHA/cycle/requirements, then retry the existing operation; do not create another verdict' } : parent;
   const execution = metadata?.assignment?.active && metadata.execution?.assignmentId === metadata.assignment.id && metadata.execution.workCycle === metadata.assignment.workCycle ? metadata.execution : null;
   const dependencies = observeDependencies(config.repository, observation.issue.body ?? '');
