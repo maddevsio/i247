@@ -1,3 +1,4 @@
+import { operatingRules } from './operating-rules.js';
 import { runtimeRoot } from './harness-runtime.js';
 import { decisionNotesLimit } from './decision-notes.js';
 import { decisionsFor } from './decisions.js';
@@ -17,6 +18,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
   const output = JSON.stringify({
     version: 1,
     kind: 'startup-context',
+    operatingRules: operatingRules(project, roleId),
     role: roleId,
     project: { id: projectId, root: project.root, language: project.language, context: project.context },
     validation: { local: 'make check-fast: typecheck, lint, Vitest changed tests against merge base with origin/main (override CHECK_FAST_BASE). Full make check locally when explicitly needed or the exact-SHA CI run is queued; report the local result for that SHA.',
@@ -58,7 +60,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
       command: `gh issue list --repo ${project.githubReadiness.repository} --state open --limit 50 --json number,title,labels,url`,
       next: 'Select a bounded task, then make task-status ISSUE=N for its actual owner, criteria, version and next action.',
     } : null,
-    next: `make task-status ISSUE=<approved-GitHub-task>; then follow docs/task-verbs.md for meaning-only writes`,
+    next: roleId === config.topology.coordinator ? `On start or compaction run make handover ${selector} ROLE=${roleId} SESSION=<actual-T3-thread-id>; then make task-status ISSUE=N and follow docs/task-verbs.md; private memory is not a factory rule source.` : `make task-status ISSUE=<approved-GitHub-task>; then follow docs/task-verbs.md for meaning-only writes`,
     prReadiness: project.githubReadiness ? { protocol: 'docs/worker-protocol.md', start: 'make task-status ISSUE=N', completion: decision ? `make decide ROLE=${roleId} SESSION=<bound-session> ISSUE=N PR=N VERDICT=${decision.verdicts.positive}|${decision.verdicts.negative} NOTES=decision.txt` : role.permissions.includes('work.submit') ? 'make task-result ROLE=<role> SESSION=<bound-session> ISSUE=N PR=N SUMMARY=<verified-result>' : null, check: 'make pr-status PR=N ISSUE=N', delivery: roleId === config.topology.coordinator && role.permissions.includes('github.update') ? 'make deliver ROLE=<role> SESSION=<bound-session> PR=N ISSUE=N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' } : null,
     coordinationPolicy: roleId === config.topology.coordinator ? coordinatorPolicy : null,
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows current advisory provider observations'  },
