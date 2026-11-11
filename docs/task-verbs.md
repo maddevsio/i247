@@ -134,3 +134,7 @@ to the configured repository; missing source or failed reads never imply closure
 
 Header admission reports dependency readiness only. Resource conflicts, ownership and
 runtime capacity remain separate checks before assignment.
+
+After requirements change, the current owner acknowledges them with
+`make task-reconcile PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
+Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.

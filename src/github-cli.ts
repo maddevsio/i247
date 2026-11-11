@@ -32,9 +32,10 @@ export function runGithubCommand(command: string, values: Record<string, string 
   if (publishing) authorize(config, { role: values.role!, sessionId: values.session! }, 'github.update');
   const project = Object.hasOwn(config.projects, values.project) ? config.projects[values.project] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-  const settings = readinessForIssue(project.githubReadiness, Number(values.issue));
+  const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, Number(values.issue));
   if (task) {
     const status = taskCandidate(settings, projectTaskStatus(settings, Number(selector)));
+    status.next = status.next.replace('PROJECT=<project>', `PROJECT=${values.project}`);
     write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci));
   } else if (gate) {
     const result = prCheck(settings, Number(selector), values.sha);

@@ -11,7 +11,7 @@ export function handover(config: FactoryConfig, projectId: string, role: string,
   if (role !== config.topology.coordinator || !session.trim()) throw new Error('handover requires the configured coordinator and session');
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('handover requires project GitHub readiness');
-  const readiness = project.githubReadiness;
+  const readiness = { ...project.githubReadiness, root: project.root };
   const issues = githubPages(`repos/${readiness.repository}/issues?state=open`, z.object({ number: z.number().int().positive(), pull_request: z.unknown().optional() }));
   const tasks = issues.filter(issue => issue.pull_request === undefined).map(issue => {
     const status = taskCandidate(readinessForIssue(readiness, issue.number), projectTaskStatus(readiness, issue.number));

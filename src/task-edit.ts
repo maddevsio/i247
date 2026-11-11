@@ -24,7 +24,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     if (actor.role !== config.topology.coordinator) throw new Error('Only the configured coordinator may edit tasks');
     const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
     if (!project?.githubReadiness) throw new Error('Project has no configured GitHub repository');
-    const settings = readinessForIssue(project.githubReadiness, number);
+    const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, number);
     const locale = translations[project.language] ?? english;
     const input = readFileSync(String(values['input-file']), 'utf8').replaceAll('\r\n', '\n').trim();
     const lines = input.split('\n');
@@ -88,7 +88,8 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
         if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit completion readback mismatch; inspect before retry');
       }
     }
-    write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}`);
+    const next = `Owner must run make task-reconcile PROJECT=${values.project} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${number}`;
+    write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);
   } catch (error) {
     if (error instanceof VerbRefusal) throw error;
     throw new VerbRefusal(String(error));

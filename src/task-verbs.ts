@@ -1,14 +1,16 @@
+import { issueRequirements } from './task-observation.js';
+import { currentDecision, readBodyState, refusePendingPublication } from './github-body.js';
 import { supersedePublications } from './publication-state.js';
 import { validateNotesLength } from './decision-notes.js';
 import { decisionsFor, validateDecisionNotes } from './decisions.js';
+import * as githubProcess from './github-process.js';
 import { readyTask } from './task-dependencies.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { GithubReserve, VerbRefusal } from './verb-refusal.js';
 import { agentAlias, assignmentAlias } from './agent-alias.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
-import { currentDecision, readBodyState, refusePendingPublication } from './github-body.js';
 import { updateGithubTask, recordGithubDecision, finishGithubCommand } from './github-update.js';
 import { github, readinessForIssue } from './pr-observation.js';
 import { ciSnapshot } from './ci.js';
@@ -20,6 +22,7 @@ const base = { projectId: text, issue: positive };
 const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('task-assign'), targetRole: text, targetSession: text }),
   z.strictObject({ ...base, command: z.literal('task-release'), targetRole: text }),
+  z.strictObject({ ...base, command: z.literal('task-reconcile') }),
   z.strictObject({ ...base, command: z.literal('task-start') }),
   z.strictObject({ ...base, command: z.literal('task-ready') }),
   z.strictObject({ ...base, command: z.literal('task-result'), pr: positive, summary: text }),
@@ -40,7 +43,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   if (input.command === 'task-start' || input.command === 'task-result') authorize(config, actor, 'work.submit');
   const contract = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId].githubReadiness : undefined;
   if (!contract) throw new Error('Project has no GitHub BODY contract');
-  const settings = readinessForIssue(contract, input.issue);
+  const settings = readinessForIssue({ ...contract, root: config.projects[input.projectId].root }, input.issue);
   const policies = decisionsFor(settings);
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(actor.role));
   const policy = purpose ? policies[purpose] : undefined;
@@ -79,7 +82,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
     }
   }
   if (decision && (!state?.progress || state.progress.sha !== pull!.head.sha || state.progress.requirementsHash !== state.requirements.hash)) throw new VerbRefusal(`no task-result for ${pull!.head.sha}; wait for the implementer`);
-  const semantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: pull?.head.sha, generation: coordinator ? null : assignment!.id });
+  const semantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: pull?.head.sha, ...(input.command === 'task-reconcile' ? { requirements: createHash('sha256').update(issueRequirements(issue.body)).digest('hex') } : {}), generation: coordinator ? null : assignment!.id });
   const prefix = `verb-${semantic}-`;
   const candidate = state?.requests.findLast(r => r.id.startsWith(prefix));
   const target = 'targetRole' in input ? [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.active && a.role === input.targetRole) : null;
@@ -92,7 +95,13 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   let operation: unknown;
   if (retained) {
     operation = { projectId: input.projectId, issue: input.issue, requestId, action: 'retry' };
+  } else if (input.command === 'task-reconcile') {
+    if (state!.requirements.hash === createHash('sha256').update(issueRequirements(issue.body)).digest('hex')) throw new VerbRefusal('Requirements have not changed');
+    operation = { ...common, action: 'reconcile' };
   } else if (input.command === 'task-assign') {
+    const core = githubProcess.githubCore();
+    const reserve = config.projects[input.projectId].capacity.github.reserve;
+    if (core && core.remaining < reserve) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
     const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
     if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
     operation = { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,

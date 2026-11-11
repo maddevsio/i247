@@ -173,3 +173,13 @@ it('validates the metadata body target and retains an explicit project override'
     expect(() => parseConfig({ ...config, projects: { ...config.projects, sample: { ...config.projects.sample, githubReadiness: { ...config.projects.sample.githubReadiness, metadataBudgetBytes } } } })).toThrow();
   }
 });
+
+it('defaults and validates the per-project GitHub reserve', () => {
+  const config = configuration();
+  expect(config.projects.sample.capacity.github.reserve).toBe(1500);
+  for (const reserve of [-1, 0.5, '1500']) {
+    expect(() => parseConfig({ ...config, projects: { sample: { ...config.projects.sample, capacity: { github: { reserve } } } } })).toThrow();
+  }
+  config.projects.sample.capacity.github.reserve = 0;
+  expect(parseConfig(config).projects.sample.capacity.github.reserve).toBe(0);
+});

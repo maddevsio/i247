@@ -3,6 +3,7 @@ import { resolve, join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { loadConfig } from './config-file.js';
+import { runtimeSmoke } from './harness-runtime-smoke.js';
 
 /** All external execution is bounded here; callers may replace the process boundary. */
 export function runtimeCommand(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): string {
@@ -65,33 +66,7 @@ export function updateRuntime(action: string, root: string, configPath: string, 
       run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', process.cwd(), release], process.cwd(), env);
       run('git', ['checkout', '--detach', sha], release, env);
       run('npm', ['ci'], release, env);
-      const catalog = JSON.parse(readFileSync(join(release, 'src/commands.json'), 'utf8')) as { name: string }[];
-      const sandbox = join(release, '.smoke');
-      mkdirSync(sandbox);
-      const smokeEnv: NodeJS.ProcessEnv = { ...env, HOME: sandbox, CODEX_HOME: join(sandbox, 'codex'), CLAUDE_CONFIG_DIR: join(sandbox, 'claude'), XDG_CONFIG_HOME: sandbox, XDG_CACHE_HOME: sandbox, XDG_STATE_HOME: sandbox, TMPDIR: sandbox };
-      // gh retains read-only access through its existing authenticated configuration.
-      smokeEnv.GH_CONFIG_DIR = process.env.GH_CONFIG_DIR ?? join(homedir(), '.config/gh');
-      for (const entry of manifest) {
-        const selected = loadConfig(entry.config);
-        if (!selected.projects[entry.project] || selected.capacitySource) throw new Error('Smoke requires a configured project and built-in read-only capacity source');
-        const args = ['--import', 'tsx', 'src/main.ts', '--config', entry.config];
-        const projectArgs = ['--project', entry.project];
-        const selectors: Record<string, string[]> = {
-          briefing: [...projectArgs, '--role', selected.topology.coordinator],
-          'task-status': [...projectArgs, '--issue', String(entry.issue)],
-          'pr-status': [...projectArgs, '--pr', String(entry.pr), '--issue', String(entry.issue)],
-          capacity: ['--role', selected.topology.coordinator, '--session', 'runtime-smoke'],
-          board: projectArgs,
-        };
-        for (const name of ['briefing', 'task-status', 'pr-status', 'capacity', 'board']) {
-          if (!catalog.some(command => command.name === name)) {
-            if (name !== 'board') throw new Error(`Smoke command unavailable: ${name}`);
-            log('board: not provided by this revision');
-            continue;
-          }
-          run('node', [...args, ...selectors[name], name], release, smokeEnv);
-        }
-      }
+      runtimeSmoke(manifest, release, action === 'harness-update' && current ? resolve(root, current) : null, env, run, log);
       writeFileSync(journal, JSON.stringify({ from: current, to: release }));
       switchLink(root, 'current', release);
       finishActivation();
