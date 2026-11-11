@@ -29,10 +29,10 @@ beforeEach(() => {
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
     if (command === 'git') {
+      if (args!.includes('--remerge-diff')) return changed ? 'resolution diff' : '';
       if (args![0] === 'show') return `${previousSha} ${base}`;
       if (args![0] === 'merge-base') return args![1] === previousSha ? oldBase : base;
-      if (args![0] === 'diff') return args![2] === oldBase ? 'before' : 'after';
-      return changed && (options as { input: string }).input === 'after' ? 'different 000' : 'same 000';
+      return changed && args!.at(-2) !== oldBase ? 'changed patch' : 'same patch';
     }
     if (args![0] === 'pr') { f.pull.merged = true; return ''; }
     if (args![0] === 'issue') { f.issues.get(8)!.state = 'closed'; return ''; }

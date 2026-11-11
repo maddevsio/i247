@@ -6,15 +6,15 @@ import { loadConfig } from '../src/config-file.js';
 import { parseConfig } from '../src/config.js';
 const approved = 'a'.repeat(40), head = 'b'.repeat(40), base = 'c'.repeat(40), oldBase = 'd'.repeat(40);
 const candidate = { approved, head, base };
-function boundary(options: { parents?: string; ancestor?: string; mergeBase?: string; after?: string; before?: string } = {}) {
-  return vi.fn((args: string[], input?: string): string => {
+function boundary(options: { parents?: string; ancestor?: string; mergeBase?: string; after?: string; before?: string; resolution?: string } = {}) {
+  return vi.fn((args: string[]): string => {
+    if (args.includes('--remerge-diff')) return options.resolution ?? '';
     if (args[0] === 'show') return options.parents ?? `${approved} ${base}`;
     if (args[0] === 'merge-base') {
       if (args[1] === base) return options.ancestor ?? base;
       return options.mergeBase ?? (args[1] === approved ? oldBase : base);
     }
-    if (args[0] === 'diff') return args[2] === oldBase ? 'before' : 'after';
-    return input === 'before' ? options.before ?? 'patch 000' : options.after ?? 'patch 111';
+    return args.at(-2) === oldBase ? options.before ?? 'same patch' : options.after ?? 'same patch';
   });
 }
 describe('decision carry-over', () => {
@@ -35,8 +35,11 @@ describe('decision carry-over', () => {
   });
   it('provides exact narrow commands for changed and empty patches', () => {
     for (const options of [{ after: 'different 111' }, { before: '' }]) {
-      expect(decisionCarryover(candidate, boundary(options))).toEqual({ carry: false, reason: 'resolution changed task patch', recheck: `git range-diff ${oldBase}..${approved} ${base}..${head}; git show --remerge-diff ${head}` });
+      expect(decisionCarryover(candidate, boundary(options))).toEqual({ carry: false, reason: 'resolution changed task patch', recheck: `git range-diff ${oldBase}..${approved} ${base}..${head}` });
     }
+  });
+  it('rejects edited merges even when their final patch is unchanged', () => {
+    expect(decisionCarryover(candidate, boundary({ resolution: 'edited merge' }))).toEqual({ carry: false, reason: 'resolution changed task patch', recheck: `git range-diff ${oldBase}..${approved} ${base}..${head}; git show --remerge-diff ${head}` });
   });
   it('uses the bounded Git process by default', () => {
     vi.mocked(execFileSync).mockImplementation(() => { throw new Error('unavailable'); });

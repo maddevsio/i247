@@ -44,11 +44,11 @@ conversation's language.
 Release and reassignment rules are documented in the same command reference.
 
 A published independent decision can remain valid after a base-branch merge when
-Git proves that the task's patch is unchanged. Status names the original approved
+Git proves every intervening base merge has an empty remerge diff and the task's diff is byte-identical. Status names the original approved
 SHA; receipts retain that SHA, cycle, ownership and requirements. Delivery still
 requires green CI on the new head. Each configured decision can set
 `carryOverOnBaseMerge: false` (default true). Missing local Git objects fail closed;
 fetch the PR and base history before observing carry-over. New task commits never
 carry decisions. When a merge changes the patch, status provides the exact
-`git range-diff` and `git show --remerge-diff` commands for a narrow independent
+`git range-diff` and `git show --remerge-diff` commands naming every non-clean merge for a narrow independent
 re-check. Pending or superseded publications never become published decisions.
