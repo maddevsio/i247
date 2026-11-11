@@ -168,6 +168,6 @@ it('projects superseded receipts from the PR list without extra reads or retryin
   issues = [issue(1, state)]; pulls = [pull(1)];
   const board = projectBoard(config, 'sample');
   expect(board.tasks[0].next.action).toBe('Publish task-result (CI green)');
-  expect(board.tasks[0].readiness?.publication).toBe('No pending publication observed');
+  expect(board.tasks[0].readiness?.publication).toBe('superseded — old-head; never retry');
   expect(calls).toHaveLength(2);
 });
