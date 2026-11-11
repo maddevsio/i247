@@ -55,7 +55,7 @@ it('parses only a unique localized header with safe bare local issue references'
 it('promotes only eligible waiting open dependents and preserves unrelated labels', () => {
   issues.set(12, { number: 12, body: null, state: 'open', labels: [{ name: 'waiting' }] });
   issues.set(13, { number: 13, body: header('#8'), state: 'open', labels: [] });
-  expect(readyDependents(settings())).toEqual([9]);
+  expect(readyDependents(settings())).toEqual({ promoted: [9], deferred: [], discoveryError: null });
   expect(writes).toEqual(['ready', 'remove-waiting']);
   expect(issues.get(9)!.labels).toEqual([{ name: 'custom' }, { name: 'ready' }]);
   expect(readyTask(settings(), 9).changed).toBe(false);
@@ -64,7 +64,7 @@ it('promotes only eligible waiting open dependents and preserves unrelated label
   expect(() => readyTask(settings(), 10)).toThrow('Open dependencies: #11');
   expect(() => readyTask(settings(), 12)).toThrow('Dependencies unknown');
   issues.get(11)!.state = 'closed';
-  expect(readyDependents(settings())).toEqual([10]);
+  expect(readyDependents(settings())).toEqual({ promoted: [10], deferred: [], discoveryError: null });
 });
 
 it('recovers explicit retries after uncertain label writes without duplicate transitions', () => {
@@ -99,6 +99,16 @@ it('rejects failed readbacks and handles no waiting label and missing body safel
 it('never automatically promotes backlog even with closed dependencies and a waiting label', () => {
   issues.get(9)!.labels.push({ name: 'backlog' });
   expect(() => readyTask(settings(), 9)).toThrow('Only root may leave backlog');
-  expect(readyDependents(settings())).toEqual([]);
+  expect(readyDependents(settings())).toEqual({ promoted: [], deferred: [], discoveryError: null });
   expect(writes).toEqual([]);
+});
+
+it.each([new Error('Promotion unavailable'), 'Transport interrupted'])('defers a failed promotion and continues other dependents: %s', error => {
+  issues.get(11)!.state = 'closed';
+  const transport = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args![1].endsWith('/issues/9/labels')) throw error;
+    return transport(command, args, options);
+  });
+  expect(readyDependents(settings())).toEqual({ promoted: [10], deferred: [{ issue: 9, reason: error instanceof Error ? error.message : error }], discoveryError: null });
 });
