@@ -79,7 +79,7 @@
   },
   {
     "name": "task-new",
-    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M BLOCKS=#N DRY_RUN=1]",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M BLOCKS=#N DRY_RUN=1 FORMAT=text|json]",
     "description": "Create a task through the validated template (coordinator only)",
     "permission": "github.update"
   }
