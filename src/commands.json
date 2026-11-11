@@ -154,5 +154,11 @@
     "inputs": "PROJECT=id ROLE=coordinator SESSION=thread [MAX=n]",
     "description": "Prepare clean base merges and deliver approved candidates in priority order; report blocked items",
     "permission": "github.update"
+  },
+  {
+    "name": "board",
+    "inputs": "PROJECT=id [CONFIG=path] [FORMAT=text|json]",
+    "description": "Read project tasks and next actions in one overview",
+    "permission": null
   }
 ]
