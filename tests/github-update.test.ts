@@ -37,6 +37,16 @@ function unassignedIssue12() {
 beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); });
 
 describe('result → canonical BODY → mandatory pr-check/publication/readback', () => {
+  it('accepts the next result with thirty completed requests and retains the current receipt', () => {
+    const state = f.state();
+    state.requests = Array.from({ length: 30 }, (_, i) => ({ id: `old-${i}`, digest: 'a'.repeat(64), publication: null }));
+    f.setState(state);
+    expect(update(result())).toMatchObject({ status: 'published' });
+    expect(f.state().requests).toHaveLength(30);
+    expect(f.state().requests[0].id).toBe('old-1');
+    expect(f.state().requests.at(-1)?.id).toBe('own-result');
+  });
+
   it('publishes exact scoped worker evidence, returns ready only after current table, and retries without changing cycle/result', () => {
     const input = result();
     expect(update(input)).toMatchObject({ status: 'published', ready: true, changed: true });
@@ -626,4 +636,24 @@ it('fails closed without an issue-specific contract or configured shared default
   config.taskDefaults = undefined;
   expect(() => readinessForIssue(config, 29)).toThrow('shared taskDefaults');
   expect(() => readinessForIssue(config, 8)).toThrow('shared taskDefaults');
+});
+
+it('refuses protected history overflow before any issue or PR write', () => {
+  const state = f.state();
+  state.assignmentHistory = Array.from({ length: 30 }, () => ({ assignment: { ...state.assignment! }, binding: null, progress: null,
+    disposition: 'stopped', reason: 'Retained reference', reference: taskUrl(), at: bodyTime }));
+  f.setState(state);
+  expect(() => update({ ...base('release-saturated', 'release'), assignmentId: state.assignment!.id, workCycle: 1,
+    disposition: 'stopped', reason: 'Release owner', reference: taskUrl() }, actors.coordinator)).toThrow('Metadata assignmentHistory limit 30');
+  expect(f.calls.some(call => call.patch)).toBe(false);
+});
+
+it('observes native PR heads before pruning decisions and refuses thirty current-head decisions', () => {
+  assign(); decide(decision());
+  const state = f.state();
+  state.decisions = Array.from({ length: 30 }, (_, i) => ({ ...state.decisions[0], id: `current-${i}` }));
+  f.setState(state); f.calls.length = 0;
+  expect(() => decide(decision('overflow'))).toThrow('Metadata decisions limit 30');
+  expect(f.calls.some(call => call.endpoint.endsWith('/pulls/17'))).toBe(true);
+  expect(f.calls.some(call => call.patch)).toBe(false);
 });
