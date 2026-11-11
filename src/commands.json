@@ -124,5 +124,11 @@
     "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N [CONFIG=path] [FORMAT=json]",
     "description": "Promote an open task when all header dependencies are closed",
     "permission": "github.update"
+  },
+  {
+    "name": "task-edit",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N INPUT=file.md [DRY_RUN=1 FORMAT=text|json]",
+    "description": "Replace task requirements while preserving managed metadata",
+    "permission": "github.update"
   }
 ]

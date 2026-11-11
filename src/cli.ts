@@ -11,6 +11,7 @@ import { runVerification } from './verification.js';
 import { commandHelp, commandCatalog } from './command-catalog.js';
 import { callTool, createGithubTools } from './tools.js';
 import { startupContext } from './bootstrap.js';
+import { runTaskEdit } from './task-edit.js';
 import { runTaskNew } from './task-new.js';
 import { runGithubCommand } from './github-cli.js';
 
@@ -30,6 +31,10 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
   if (command === 'help') {
     write(['project-24-7 commands', ...commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | build'].join('\n') + '\n');
+    return;
+  }
+  if (command === 'task-edit') {
+    runTaskEdit(values, positionals, write);
     return;
   }
   if (command === 'task-new') {
