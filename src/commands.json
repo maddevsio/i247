@@ -78,6 +78,42 @@
     "permission": "github.update"
   },
   {
+    "name": "task-assign",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N TARGET_ROLE=id TARGET_SESSION=thread [FORMAT=json]",
+    "description": "Assign current issue work or independent decision",
+    "permission": "github.update"
+  },
+  {
+    "name": "task-start",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N [FORMAT=json]",
+    "description": "Start your current assignment",
+    "permission": "work.submit"
+  },
+  {
+    "name": "task-result",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N PR=N SUMMARY=text [FORMAT=json]",
+    "description": "Publish your result for the current PR head",
+    "permission": "work.submit"
+  },
+  {
+    "name": "review",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N PR=N VERDICT=approve|changes NOTES=path [FORMAT=json]",
+    "description": "Publish canonical review comment and current-cycle decision",
+    "permission": "review.record"
+  },
+  {
+    "name": "task-release",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N TARGET_ROLE=id [FORMAT=json]",
+    "description": "Release current role assignment",
+    "permission": "github.update"
+  },
+  {
+    "name": "deliver",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N PR=N [FORMAT=json]",
+    "description": "Guarded merge and verified issue closure",
+    "permission": "github.update"
+  },
+  {
     "name": "task-new",
     "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M BLOCKS=#N DRY_RUN=1 FORMAT=text|json]",
     "description": "Create a task through the validated template (coordinator only)",

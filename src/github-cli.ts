@@ -27,7 +27,7 @@ export function runGithubCommand(command: string, values: Record<string, string 
   const settings = readinessForIssue(project.githubReadiness, Number(values.issue));
   if (task) {
     const status = projectTaskStatus(settings, Number(selector));
-    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : renderTask(status, { project: values.project, config: values.config }));
+    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }));
   } else if (gate) {
     const result = prCheck(settings, Number(selector), values.sha);
     write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : command === 'task-deliver' ? renderDelivery(result) : renderCheck(result));
@@ -39,6 +39,6 @@ export function runGithubCommand(command: string, values: Record<string, string 
   } else {
     const facts = observePr(settings, Number(selector));
     const status = prStatus(settings, facts, observeCi(settings, facts));
-    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : renderPr(status));
+    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : renderPr(status, facts.metadata));
   }
 }

@@ -137,7 +137,8 @@ describe('CLI bootstrap contract', () => {
       const bootstrap = JSON.parse(execFileSync('make', ['--no-print-directory', 'briefing', 'FORMAT=json', 'ROLE=implementer', `PROJECT=${project}`, `CONFIG=${config}`], { encoding: 'utf8', timeout: 30000 }));
       const selectors = `PROJECT='${project}' CONFIG='${config}'`;
       for (const command of [bootstrap.prReadiness.start, bootstrap.prReadiness.check, bootstrap.prReadiness.delivery]) expect(command).toContain(selectors);
-      const guidance = bootstrap.next.split('; then ')[1].replace('make ', 'make --no-print-directory FORMAT=json ').replace('COMMAND=<task-update|task-decision>', 'COMMAND=task-update').replace(' for the executable input schema', '');
+      expect(bootstrap.next).toContain('docs/task-verbs.md');
+      const guidance = `make --no-print-directory command-help FORMAT=json ROLE=implementer ${selectors} COMMAND=task-update`;
       const help = JSON.parse(execFileSync('sh', ['-c', guidance], { encoding: 'utf8', timeout: 30000 }));
       expect(help.command).toContain(selectors);
       expect(help.next).toContain(selectors);
