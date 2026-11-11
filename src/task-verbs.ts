@@ -1,5 +1,6 @@
 import { validateNotesLength } from './decision-notes.js';
 import { decisionsFor, validateDecisionNotes } from './decisions.js';
+import { readyTask } from './task-dependencies.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { agentAlias } from './agent-alias.js';
 import { createHash } from 'node:crypto';
@@ -19,6 +20,7 @@ const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('task-assign'), targetRole: text, targetSession: text }),
   z.strictObject({ ...base, command: z.literal('task-release'), targetRole: text }),
   z.strictObject({ ...base, command: z.literal('task-start') }),
+  z.strictObject({ ...base, command: z.literal('task-ready') }),
   z.strictObject({ ...base, command: z.literal('task-result'), pr: positive, summary: text }),
   z.strictObject({ ...base, command: z.literal('review'), pr: positive, verdict: text, notes: z.string() }),
   z.strictObject({ ...base, command: z.literal('decide'), pr: positive, verdict: text, notes: z.string() }),
@@ -32,8 +34,8 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   if ('notes' in input) validateNotesLength(input.notes);
   const decision = (input.command === 'review' || input.command === 'decide');
   authorize(config, actor, decision ? 'github.decision' : 'github.update');
-  const coordinator = ['task-assign', 'task-release', 'deliver'].includes(input.command);
-  if (coordinator && actor.role !== config.topology.coordinator) throw new VerbRefusal('Only coordinator may assign, release or deliver');
+  const coordinator = ['task-assign', 'task-release', 'deliver', 'task-ready'].includes(input.command);
+  if (coordinator && actor.role !== config.topology.coordinator) throw new VerbRefusal('Only coordinator may assign, release, deliver or mark ready');
   if (input.command === 'task-start' || input.command === 'task-result') authorize(config, actor, 'work.submit');
   const contract = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId].githubReadiness : undefined;
   if (!contract) throw new Error('Project has no GitHub BODY contract');
@@ -41,6 +43,10 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   const policies = decisionsFor(settings);
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(actor.role));
   const policy = purpose ? policies[purpose] : undefined;
+  if (input.command === 'task-ready') {
+    const result = readyTask(settings, input.issue);
+    return { command: input.command, alias: `Issue #${input.issue}`, result, next: `Ready: #${input.issue}` };
+  }
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
   const issue = z.object({ number: positive, body: z.string(), html_url: z.url() }).parse(github(endpoint));
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');

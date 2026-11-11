@@ -1,4 +1,5 @@
 import { recordGithubDecision } from '../src/github-update.js';
+import { dependencyHeader as header } from './dependency-fixture.js';
 import { VerbRefusal } from '../src/verb-refusal.js';
 import { publishReviewComment } from '../src/verb-publication.js';
 import { projectTaskStatus } from '../src/task-status.js';
@@ -79,7 +80,9 @@ it('runs the synthetic issue → assign → start → result → review → deli
   expect(comments[0].body.split('\n')[0]).toBe(`Review: APPROVE @ ${candidateSha}`);
   expect(decision.requestId).toBe(f.state().decisions[0].id);
   f.pull.draft = false;
-  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
+  f.issues.get(11)!.body = '| Depends on | #8 |';
+  f.issues.get(11)!.labels = [{ name: 'waiting' }];
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true });
   expect(vi.mocked(execFileSync).mock.calls.filter(c => c[1]?.[0] === 'pr')).toHaveLength(1);
 });
@@ -253,6 +256,18 @@ it('rejects stale review publication and verifies each external delivery readbac
   expect(recoverDelivery('closure', 'closure readback')).toMatchObject({ closed: true });
 });
 
+it('enforces coordinator identity and exposes task-ready CLI JSON and text', () => {
+  f.issues.get(8)!.body = header('—');
+  const input = { command: 'task-ready', projectId: 'sample', issue: 8 };
+  expect(() => runTaskVerb(configuration(), actors.implementer, input)).toThrow(VerbRefusal);
+  expect(runTaskVerb(configuration(), actors.coordinator, input)).toMatchObject({ command: 'task-ready', result: { issue: 8 } });
+  for (const format of ['json', 'text']) {
+    const write = vi.fn();
+    runCli(['task-ready', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
+    expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"changed":false' : 'Ready: #8');
+  }
+});
+
 it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary scope and exposes a failed review in task and PR status', protocol => {
   f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
     { id: 'CI', meaning: 'Candidate CI', source: 'ci', next: 'Observe checks', requiredForDelivery: true },
@@ -310,12 +325,14 @@ const decide = (role = 'acceptor', verdict = 'accept', notes = checked) => run('
 
 it('delivers with configured verbs only after both independent product acceptors accept', () => {
   const settings = configured();
+  const dependent = f.issues.get(11)!; dependent.body = header('#8'); dependent.labels = [{ name: 'waiting' }];
   run('task-start'); run('task-result', { pr: 17, summary: 'Verified candidate' });
   assign(); decide('reviewer', 'approve', 'Independent review');
   expect(comments[0].body).toContain(`Inspection: APPROVE @ ${candidateSha}`);
   assign('acceptor'); assign('business');
   f.pull.draft = false;
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('ACCEPTANCE');
+  expect(dependent.labels).toEqual([{ name: 'waiting' }]);
   decide();
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('ACCEPTANCE');
   decide('business', 'reject');
@@ -325,7 +342,8 @@ it('delivers with configured verbs only after both independent product acceptors
   expect(comments.at(-1)!.body).toContain(`Product: ACCEPT @ ${candidateSha}`);
   const status = projectTaskStatus(readinessForIssue(settings, 8), 8);
   expect(status.decisions.at(-1)!.decision?.verdict).toBe('passed');
-  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
+  expect(dependent.labels).toEqual([{ name: 'ready' }]);
 });
 
 it('validates product evidence, optional human handoff and reserved human publication', () => {

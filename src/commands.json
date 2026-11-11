@@ -124,5 +124,11 @@
     "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M BLOCKS=#N DRY_RUN=1 FORMAT=text|json]",
     "description": "Create a task through the validated template (coordinator only)",
     "permission": "github.update"
+  },
+  {
+    "name": "task-ready",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N [CONFIG=path] [FORMAT=json]",
+    "description": "Promote an open task when all header dependencies are closed",
+    "permission": "github.update"
   }
 ]
