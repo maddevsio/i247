@@ -22,13 +22,52 @@ normalized; model-scoped weekly windows remain separate pools. Credentials are
 reread after the request to detect a changed token. Files are never written;
 symlinks, nonregular files and oversized credentials are rejected.
 
-Each collector has a ten-second deadline and a 64 KiB response limit. Results
-contain only sanitized `products[].quota`, windows, observations and closed failure
-reasons. A failed provider remains unknown while a successful peer remains usable.
-OpenCode and Kimi explicitly report unknown with
-`no_supported_on_demand_interface` until their collectors are ported. Built-in
-results, including failures, are not cached. This avoids stale identity bindings
-and persists no credentials or credential-derived hashes.
+OpenCode reads only the active `opencode-go` credential from the local SQLite
+store: `$OPENCODE_DB` (absolute path) or
+`$XDG_DATA_HOME/opencode/opencode.db` (default `~/.local/share/opencode/opencode.db`).
+The connection uses Node's [read-only SQLite API](https://nodejs.org/download/release/v22.14.0/docs/api/sqlite.html#new-databasesynclocation-options)
+and a one-second lock timeout. No or multiple active credentials remain unknown.
+Only when the database is absent does it read `auth.json` in the same directory.
+It requests `https://opencode.ai/zen/go/v1/usage` and requires the rolling 5h,
+weekly 7d and monthly windows, preserving provider exhaustion indications.
+
+Kimi reads `~/.kimi-code/credentials/kimi-code.json`, never the retired `~/.kimi`
+layout. An expired OAuth token permits the Fleet-compatible fallback to an
+explicitly configured `KIMI_API_KEY`; missing or invalid OAuth credentials do not
+trigger a guessed fallback. Usage comes only from
+`https://api.kimi.com/coding/v1/usages`. Current `usages.limit_*` ratios take
+precedence over matching legacy `usage`/`limits[].detail` windows; month and
+unknown windows stay separate and are never presented as spending permission.
+Neither provider needs a CLI version probe or writes credentials.
+
+HTTPS and Codex app-server have ten-second deadlines and 64 KiB response limits.
+Results contain only sanitized `products[].quota`, windows, observations and
+closed failure reasons. A failed provider remains unknown while a successful
+peer remains usable. Redirects are never followed.
+
+## Last-known observations
+
+Every live success is atomically saved with mode 0600 in a private directory under
+`$XDG_CACHE_HOME/project-24-7/capacity` (absolute override only), falling back to
+`~/.cache/project-24-7/capacity`. The stored observation is schema-sanitized and
+bound to its provider/credential using a one-way SHA-256 fingerprint. Tokens,
+refresh tokens, account identities and raw provider errors are never saved.
+The Codex binding uses its account/read identity after confirming login;
+HTTP providers bind to the credential actually used. Switching the credential or
+Kimi auth source cannot reuse a prior identity's observation.
+
+On rate limiting, timeout, network failure, temporary provider/RPC failure or
+invalid JSON, the latest matching success up to one hour old is returned as
+`status: unknown`, `freshness: last_known`, with the original `observed_at` and
+recomputed `age_seconds`. Elapsed reset windows become `expired_window` with null
+usage/remaining percentages. No previous success, a future timestamp, older data,
+a foreign binding or a permanent authorization/credential error yields unknown
+without historical windows. Failed reads and last-known responses never modify
+stored successes. Storage failure does not prevent a live result.
+
+Each invocation still attempts live collection. Top-level `cached: false` means
+this is not a reused whole snapshot; inspect each quota's freshness to distinguish
+live from historical observations. Last-known capacity never authorizes a launch.
 
 Optional `capacitySource.command` still selects an external JSON source. Set its
 `cwd` and `cacheFile` explicitly; paths resolve relative to the config file.
@@ -41,7 +80,9 @@ does not prove available quota: inspect each product and its windows.
 
 Run `make check` for controlled process, filesystem, HTTP and clock tests. These
 cover initialization, account states, requests, output limits, deadline cleanup,
-HTTP failures, credential changes, normalization and retry after failures.
+HTTP failures, credential changes, SQLite store selection and read-only behavior,
+current/legacy normalization, successful-history restart and invalidation, and
+retry after failures. No live provider calls are made by these tests.
 
 For a live check from another directory:
 

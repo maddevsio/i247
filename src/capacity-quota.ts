@@ -4,6 +4,10 @@ export type ProductQuota = CapacitySnapshot['products'][number];
 export class QuotaFailure extends Error {
   constructor(readonly reason: NonNullable<ProductQuota['quota']['reason']>) { super(reason); }
 }
+export function quotaReason(error: unknown): NonNullable<ProductQuota['quota']['reason']> {
+  if (error instanceof QuotaFailure) return error.reason;
+  return (error as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'credentials_unavailable' : 'schema_mismatch';
+}
 export function failedQuota(reason: NonNullable<ProductQuota['quota']['reason']>): ProductQuota['quota'] {
   return { status: 'unknown', reason, source: null, observed_at: null, ordinary_usage_allowed: null, freshness: null, age_seconds: null, pools: [] };
 }
