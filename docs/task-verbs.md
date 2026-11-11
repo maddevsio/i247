@@ -188,10 +188,26 @@ The default branch is observed anew for each item, since every delivery can adva
 commit its files. Git credentials and the working tree stay outside the plans.
 
 After preparation the queue re-observes the live head and existing scoped readiness.
-Missing carry-over reports the same specialists and their re-check commands. Missing
-CI reports the exact merged-head dispatch or wait guidance. CI automation, bounded
-wait configuration and dispatch recovery remain in #197; this slice does not dispatch
-CI. Existing current-base green candidates still use guarded delivery. Durable plans
-and observed readback support explicit retries; they do not promise exactly-once
+Missing carry-over reports the same specialists and their re-check commands. Exact-head
+CI is observed once: green is reused, an existing run is pinned and waited on, and
+only a confirmed no-run observation permits a dispatch. A `.dispatch` intent file in
+the existing state directory is created exclusively and flushed before that call.
+Reruns with an intent only observe CI; even a failed or uncertain dispatch call is
+never automatically repeated. Keep these files across restarts. An interrupted call
+can leave an intent without a run; its absence is uncertain execution, not permission
+to dispatch again. Reconcile manually with the CI operator if discovery times out.
+
+Queue waits use `ciPollIntervalMs` (default 60000) and `ciWaitTimeoutMs` (1800000)
+under `projects.<id>.deliveryQueue`. The existing `gitTimeoutMs` also bounds the
+workflow dispatch process. Each subsequent CI observation waits the configured
+interval; polling pins the discovered run and never dispatches. Failed, stale,
+unavailable or timed-out CI is listed with the owner and exact next command while
+later items continue. Successful CI is passed through the existing readiness and
+delivery publishers without repeated CI discovery in the same operation. Readiness
+publication records carried decisions with their original SHA and evidence owners.
+Reruns observe existing merge and closure results before repeating delivery effects.
+
+Durable intent and observed readback support recovery without promising exactly-once
 external execution. Keep one writer per conflicting resource as required by the
-worker protocol.
+worker protocol. `FORMAT=json` retains the same per-item outcomes and summary; queued
+CI progress goes to stderr.
