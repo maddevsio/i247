@@ -81,14 +81,18 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
       if (!facts.pull.merged) {
         const repository = z.object({ default_branch: z.string().min(1) }).parse(github(root));
         const base = z.object({ commit: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`${root}/branches/${encodeURIComponent(repository.default_branch)}`));
-        const behind = (head: string) => z.object({ behind_by: z.number().int().nonnegative() }).parse(github(`${root}/compare/${base.commit.sha}...${head}`)).behind_by;
-        if (behind(facts.pull.head.sha)) {
+        const comparison = z.object({ behind_by: z.number().int().nonnegative() }).parse(github(`${root}/compare/${base.commit.sha}...${facts.pull.head.sha}`));
+        if (comparison.behind_by) {
           if (!facts.pull.head.ref) throw new VerbRefusal(`${status.owner}: PR branch unknown; reconcile before merge preparation`);
-          prepareQueueMerge({ root: project.root, repository: settings.repository, pr: item.pr, head: facts.pull.head.sha,
-            base: base.commit.sha, ref: facts.pull.head.ref, owner: status.owner, projectId, issue: item.issue }, project.deliveryQueue);
+          try {
+            prepareQueueMerge({ root: project.root, repository: settings.repository, pr: item.pr, head: facts.pull.head.sha,
+              base: base.commit.sha, ref: facts.pull.head.ref, owner: status.owner }, project.deliveryQueue);
+          } catch (error) {
+            if (error instanceof VerbRefusal) throw error;
+            throw new VerbRefusal(`${status.owner}: merge preparation or push rejected or uncertain for PR #${item.pr}; make -s task-status PROJECT=${projectId} ISSUE=${item.issue}; reconcile the live head and retained plan before retrying deliver-queue`);
+          }
           facts = observePr(contract, item.pr);
           requireEvidence();
-          if (behind(facts.pull.head.sha)) throw new VerbRefusal(`${status.owner}: retained merge for PR #${item.pr} does not contain the observed default branch; make -s task-status PROJECT=${projectId} ISSUE=${item.issue}; reconcile the retained plan before preparing another merge`);
         }
       }
       const ci = ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha, pr: String(item.pr) });

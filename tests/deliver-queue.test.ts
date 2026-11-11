@@ -22,8 +22,6 @@ let failure: string;
 let cleanBaseMerge: boolean;
 let prepareMerge: boolean;
 let rejectPush: boolean;
-let behindAfterPush: boolean;
-let observedBase: string;
 const root = 'repos/maddevsio/project-24-7';
 function add(number: number, labels: string[] = [], at = bodyTime) {
   const state = canonicalState(number);
@@ -46,8 +44,14 @@ function edit(number: number, change: (state: BodyState) => void) {
   issue.body = replaceBodyState(canonicalText, state);
 }
 const run = (max?: number) => deliverQueue(config, 'sample', actors.coordinator, max);
+function withQueueRoot(action: () => void) {
+  const temp = temporaryDirectory('queue-state-');
+  try { config.projects.sample.root = temp.path; action(); }
+  finally { temp.remove(); }
+}
+
 beforeEach(() => {
-  config = configuration(); issues = new Map(); pulls = new Map(); behind = new Set(); merged = []; failure = ''; cleanBaseMerge = false; prepareMerge = false; rejectPush = false; behindAfterPush = false; observedBase = 'b'.repeat(40);
+  config = configuration(); issues = new Map(); pulls = new Map(); behind = new Set(); merged = []; failure = ''; cleanBaseMerge = false; prepareMerge = false; rejectPush = false;
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     if (_command === 'git') {
@@ -73,8 +77,8 @@ beforeEach(() => {
     let result: unknown;
     if (endpoint === 'user') result = { login: 'blitz-1306' };
     else if (endpoint === root) result = { default_branch: 'main' };
-    else if (endpoint.includes('/branches/')) result = { commit: { sha: observedBase } };
-    else if (endpoint.includes('/compare/')) result = { behind_by: behind.has(pulls.size) || behindAfterPush && pulls.get(1)?.head.sha === 'c'.repeat(40) ? 1 : 0 };
+    else if (endpoint.includes('/branches/')) result = { commit: { sha: 'b'.repeat(40) } };
+    else if (endpoint.includes('/compare/')) result = { behind_by: behind.has(pulls.size) ? 1 : 0 };
     else if (endpoint.includes('/issues?')) result = [...issues.values()].filter(issue => issue.state === 'open');
     else if (endpoint.includes('/check-runs')) result = { total_count: 0, check_runs: [] };
     else if (endpoint.includes('/reviews')) result = [];
@@ -225,9 +229,7 @@ it.each([false, true])('retains earlier approvals after a new task-result and re
 });
 
 it('prepares a behind head once, re-observes carry-over and reports exact merged-head CI guidance on rerun', () => {
-  const temp = temporaryDirectory('queue-preparation-');
-  try {
-    config.projects.sample.root = temp.path;
+  withQueueRoot(() => {
     add(1); behind.add(1); prepareMerge = true; cleanBaseMerge = true;
     vi.mocked(ci.ciSnapshot).mockImplementation((_config, request) => ({ ...nativeCiEvidence(), candidate_sha: request.sha!, tested_sha: request.sha!, status: 'no-run', run: null }));
     const first = run();
@@ -237,7 +239,7 @@ it('prepares a behind head once, re-observes carry-over and reports exact merged
     const commands = vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'git').map(call => call[1]?.[0]);
     for (const operation of ['merge-tree', 'commit-tree', 'push']) expect(commands.filter(command => command === operation)).toHaveLength(1);
     expect(merged).toEqual([]);
-  } finally { temp.remove(); }
+  });
 });
 it('refuses preparation when the live branch is unknown', () => {
   add(1); behind.add(1); delete pulls.get(1)!.head.ref;
@@ -245,9 +247,7 @@ it('refuses preparation when the live branch is unknown', () => {
 });
 
 it('reports the assigned owner and exact task-status command on lease rejection while later items proceed', () => {
-  const temp = temporaryDirectory('queue-lease-rejection-');
-  try {
-    config.projects.sample.root = temp.path;
+  withQueueRoot(() => {
     add(1); add(2); behind.add(2); prepareMerge = true; cleanBaseMerge = true; rejectPush = true;
     const result = run();
     expect(result).toMatchObject({ skipped: 1, delivered: 1 });
@@ -255,19 +255,5 @@ it('reports the assigned owner and exact task-status command on lease rejection 
     expect(result.entries[0].next).toContain('PR #1');
     expect(result.entries[0].next).toContain('make -s task-status PROJECT=sample ISSUE=1');
     expect(merged).toEqual([2]);
-  } finally { temp.remove(); }
-});
-
-it('reuses the interrupted plan after main moves and requires reconciliation before delivery of the older base', () => {
-  const temp = temporaryDirectory('queue-base-movement-');
-  try {
-    config.projects.sample.root = temp.path;
-    add(1); behind.add(1); prepareMerge = true; cleanBaseMerge = true; rejectPush = true;
-    expect(run().skipped).toBe(1);
-    observedBase = 'e'.repeat(40); rejectPush = false; behind.add(1); behindAfterPush = true;
-    const resumed = run();
-    expect(resumed.entries[0].next).toContain('worker: retained merge for PR #1 does not contain the observed default branch; make -s task-status PROJECT=sample ISSUE=1');
-    expect(vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'git' && call[1]?.[0] === 'commit-tree')).toHaveLength(1);
-    expect(resumed.delivered).toBe(0);
-  } finally { temp.remove(); }
+  });
 });

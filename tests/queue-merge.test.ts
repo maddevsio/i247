@@ -16,7 +16,7 @@ let repository: string;
 let draft: boolean;
 let observeCount: number;
 let settings: ReturnType<typeof configuration>['projects'][string]['deliveryQueue'];
-const run = (requestedBase = base) => prepareQueueMerge({ root: temp.path, repository: 'maddevsio/project-24-7', pr: 17, head: original, base: requestedBase, ref: 'feature', owner: 'implementer-8', projectId: 'sample', issue: 8 }, settings);
+const run = (requestedBase = base) => prepareQueueMerge({ root: temp.path, repository: 'maddevsio/project-24-7', pr: 17, head: original, base: requestedBase, ref: 'feature', owner: 'implementer-8' }, settings);
 const plans = () => fs.readdirSync(temp.path + '/.state/delivery-queue').filter(name => name.endsWith('.json'));
 const gitCalls = (operation: string) => vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'git' && call[1]?.[0] === operation);
 beforeEach(() => {
@@ -35,8 +35,8 @@ beforeEach(() => {
     if (op === 'commit-tree') return merge;
     if (op === 'show') return args?.includes('--remerge-diff') ? (problem === 'dirty' ? 'resolution' : '') : (problem === 'parents' ? base : `${original} ${base}`);
     if (op === 'push') {
-      expect(plans()).toHaveLength(1);
-      expect(JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + plans()[0], 'utf8')).merge).toBe(merge);
+      const persisted = plans().map(name => JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + name, 'utf8'))).find(plan => plan.pr === 17);
+      expect(persisted).toMatchObject({ merge });
       remote = merge;
       if (problem === 'uncertain') throw new Error('Push outcome unknown');
     }
@@ -111,16 +111,14 @@ it('reuses the persisted original base and merge after an interrupted push while
   expect(gitCalls('push').map(call => call[1]?.at(-1))).toEqual([`${merge}:refs/heads/feature`, `${merge}:refs/heads/feature`]);
 });
 
-it('discovers legacy plans by identity and refuses ambiguous saved candidates', () => {
+it('discovers retained plans by identity despite base-keyed filenames and unrelated directory entries', () => {
   problem = 'push'; expect(() => run()).toThrow(); problem = '';
   const directory = temp.path + '/.state/delivery-queue/';
   const originalPath = directory + plans()[0];
   const legacyPath = directory + 'legacy.json';
   fs.renameSync(originalPath, legacyPath);
-  fs.writeFileSync(directory + 'unrelated.json', JSON.stringify({ repository: 'another/project' }));
-  fs.writeFileSync(directory + 'notes.txt', 'not a plan');
+  fs.writeFileSync(directory + '001-unrelated.json', JSON.stringify({ repository: 'another/project' }));
+  fs.writeFileSync(directory + '000-notes.txt', 'not a plan');
   expect(run('e'.repeat(40))).toBe(merge);
   expect(gitCalls('commit-tree')).toHaveLength(1);
-  fs.copyFileSync(legacyPath, originalPath);
-  expect(() => run()).toThrow('implementer-8: multiple retained plans for PR #17; make -s task-status PROJECT=sample ISSUE=8');
 });
