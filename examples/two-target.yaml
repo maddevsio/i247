@@ -1,0 +1,96 @@
+version: 1
+projects:
+  alpha:
+    root: ../targets/alpha
+    context:
+      product: README.md
+      architecture: docs/architecture.md
+    verification: &a2
+      quality:
+        target: check
+        timeoutMs: 1200000
+    githubReadiness:
+      repository: example/alpha
+      bodyWriter: example-writer
+      requiredChecks:
+        - check
+      ciSource:
+        repository: example/alpha
+        workflow: alpha.yml
+        requiredJobs:
+          - check
+      taskDefaults: &a3
+        scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
+        outcomes: &a1
+          - id: TASK-RESULT
+            meaning: Assigned worker result for this issue and exact candidate
+            source: result
+            next: Assigned owner records scoped evidence through task-update
+          - id: TASK-CHECK
+            meaning: Configured native CI passes for the exact candidate
+            source: ci
+            next: Observe configured native checks
+          - id: TASK-REVIEW
+            meaning: Independent current-cycle review for this issue
+            source: review
+            next: Assigned reviewer records own scoped decision
+          - id: TASK-ACCEPTANCE
+            meaning: Independent scoped acceptance for this issue and candidate
+            source: decision
+            next: Assigned acceptor records own scoped decision
+      outcomes: *a1
+  beta:
+    root: ../targets/beta
+    context:
+      product: README.md
+      architecture: docs/architecture.md
+    verification: *a2
+    githubReadiness:
+      repository: example/beta
+      bodyWriter: example-writer
+      requiredChecks:
+        - check
+      ciSource:
+        repository: example/beta
+        workflow: beta.yml
+        requiredJobs:
+          - check
+      taskDefaults: *a3
+      outcomes: *a1
+profiles:
+  coordinator:
+    provider: codex
+    model: gpt-6.1-terra
+  default:
+    provider: codex
+    model: configured-in-t3
+roles:
+  coordinator:
+    profile: coordinator
+    permissions:
+      - github.update
+      - capacity.snapshot
+  implementer:
+    profile: default
+    permissions:
+      - github.update
+      - verification.run
+      - work.submit
+  reviewer:
+    profile: default
+    permissions:
+      - github.decision
+      - review.record
+  acceptor:
+    profile: default
+    permissions:
+      - github.decision
+      - acceptance.record
+  observer:
+    profile: default
+    permissions:
+      - capacity.snapshot
+topology:
+  coordinator: coordinator
+  observers:
+    - observer

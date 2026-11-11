@@ -13,8 +13,8 @@ Start with the configured role and project:
 
 ```sh
 make context-get ROLE=coordinator PROJECT=sample
-make task-status ISSUE=26 FORMAT=brief
-make task-status ISSUE=26 FORMAT=json
+make task-status PROJECT=sample ISSUE=26 FORMAT=brief
+make task-status PROJECT=sample ISSUE=26 FORMAT=json
 make command-help COMMAND=task-update ROLE=coordinator PROJECT=sample
 ```
 
@@ -31,8 +31,8 @@ not OS authentication against unrestricted shell users.
 Publish an authorized operation from a JSON file:
 
 ```sh
-make task-update ROLE=implementer SESSION=actual-thread-id INPUT=operation.json
-make task-decision ROLE=reviewer SESSION=actual-review-thread-id INPUT=decision.json
+make task-update PROJECT=sample ROLE=implementer SESSION=actual-thread-id INPUT=operation.json
+make task-decision PROJECT=sample ROLE=reviewer SESSION=actual-review-thread-id INPUT=decision.json
 ```
 
 Commands enforce role, current ownership, version, requirements hash, revision,
@@ -43,11 +43,27 @@ One writer acts on each conflicting body at a time. The configured account must
 match the body writer. No manual body editing is needed for normal operation.
 
 ```sh
-make pr-status PR=30 ISSUE=26 FORMAT=markdown
-make pr-check PR=30 ISSUE=26 SHA=full-candidate-sha
-make ci-status SHA=full-candidate-sha
+make pr-status PROJECT=sample PR=30 ISSUE=26 FORMAT=markdown
+make pr-check PROJECT=sample PR=30 ISSUE=26 SHA=full-candidate-sha
+make ci-status PROJECT=sample SHA=full-candidate-sha
 make capacity
 ```
+
+Every project-scoped command requires an explicit configured `PROJECT`; use the
+same `CONFIG` and project in subsequent commands, and match `projectId` in task
+operation JSON. `capacity` and `ci-check` are factory-wide. Project roots are
+relative to the configuration file, and project readiness selects the repository
+and CI workflow. Missing project CI is reported as unavailable. For a two-target
+configuration, adapt [examples/two-target.yaml](examples/two-target.yaml), then run:
+
+```sh
+make context-get ROLE=implementer PROJECT=alpha CONFIG=examples/two-target.yaml
+make ci-status PROJECT=alpha CONFIG=examples/two-target.yaml SHA=full-candidate-sha
+make context-get ROLE=implementer PROJECT=beta CONFIG=examples/two-target.yaml
+```
+
+The example repositories and checkouts are placeholders and must be configured
+for the actual targets before use.
 
 CI adds a generated `brief` with exact SHA/run/attempt, failed stage, available
 bounded diagnostic, observed gate metrics and next action. The same structured
