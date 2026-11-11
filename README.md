@@ -13,13 +13,16 @@ Start with the configured role and project:
 
 ```sh
 make context-get ROLE=coordinator PROJECT=sample
+make task-status ISSUE=26 FORMAT=brief
 make task-status ISSUE=26 FORMAT=json
 make command-help COMMAND=task-update ROLE=coordinator PROJECT=sample
 ```
 
 Bootstrap lists executable role-appropriate Make commands, required inputs,
 context pointers and authority. It reads configuration only; it claims no work.
-`command-help` returns the same JSON input schema used by execution. Get current
+`command-help` returns the same JSON input schema used by execution. The brief is UTF-8 JSON bounded to 6 KiB; full JSON contains history and evidence.
+Its advisory observations retain yes/no/unknown, reasons, references and next actions; admission yes is advice, not runtime permission. If essential facts cannot fit, brief fails with the full JSON command instead of hiding them.
+Get current
 version, assignment/cycle and permitted next action from `task-status`; use the
 actual assigned T3 thread ID as `SESSION`. Configuration `roles.<id>.permissions` holds internal authorization policy,
 not advertised endpoints. Selecting a role is a trusted local operator boundary,

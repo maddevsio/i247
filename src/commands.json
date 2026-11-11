@@ -13,8 +13,8 @@
   },
   {
     "name": "task-status",
-    "inputs": "ISSUE=N [FORMAT=json|markdown]",
-    "description": "Read current owner, version, requirements and next action",
+    "inputs": "ISSUE=N [FORMAT=json|markdown|brief]",
+    "description": "Read current owner and next action; brief is bounded, json has full details",
     "permission": null
   },
   {
