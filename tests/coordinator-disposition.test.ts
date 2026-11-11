@@ -95,3 +95,34 @@ it('shows native closure for unassigned and assigned issues while keeping indepe
     expect(status.executionPhase).toContain(number === 8 ? 'assigned' : 'unknown');
   }
 });
+
+it.each(['stopped', 'completed'])('releases a %s decision owner without changing the primary result or cycle, then replaces it', disposition => {
+  const assign = (id: string) => ({ projectId: 'sample', issue: 8, expectedVersion: f.state().version,
+    requestId: 'assign-'+id, action: 'assign-decision', purpose: 'review', targetId: id, targetOwner: 'independent-reviewer',
+    targetRole: 'reviewer', targetSession: actors.reviewer.sessionId, targetReference: 't3-thread://v2/environment/reviewer', scope: ['SCOPE'] });
+  updateGithubTask(f.config, actors.coordinator, assign('review-old'));
+  const original = f.state();
+  original.progress = { sha: candidateSha, at: bodyTime, reason: 'Worker result preserved', next: 'Review', trigger: 'Reply', evidence: [taskUrl()], slices: [] };
+  original.decisions.push({ id: 'past-review', assignmentId: 'review-old', purpose: 'review', role: 'reviewer', sessionId: actors.reviewer.sessionId,
+    pr: 17, sha: candidateSha, requirementsHash: original.requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [taskUrl()], reason: 'Historical review', at: bodyTime, revokedAt: null });
+  f.setState(original);
+  const input = { ...release(), assignmentId: 'review-old', disposition };
+  expect(() => updateGithubTask(f.config, actors.implementer, input)).toThrow('Only coordinator');
+  expect(() => updateGithubTask(f.config, actors.coordinator, { ...input, workCycle: 2 })).toThrow('Current decision');
+  const stale = f.state(); stale.assignment!.workCycle = 2; f.setState(stale);
+  expect(() => updateGithubTask(f.config, actors.coordinator, input)).toThrow('Current decision');
+  stale.assignment = null; f.setState(stale);
+  expect(() => updateGithubTask(f.config, actors.coordinator, input)).toThrow('Current decision');
+  f.setState(original);
+  updateGithubTask(f.config, actors.coordinator, input);
+  const released = f.state();
+  expect(released.decisionAssignments[0].active).toBe(false);
+  expect(released).toMatchObject({ assignment: original.assignment, binding: original.binding, progress: original.progress, decisions: original.decisions });
+  expect(released.requests.at(-1)?.operation).toBe(JSON.stringify(input));
+  expect(updateGithubTask(f.config, actors.coordinator, { projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: false });
+  expect(f.state()).toEqual(released);
+  expect(() => updateGithubTask(f.config, actors.coordinator, { ...input, expectedVersion: released.version, requestId: 'duplicate-decision-release' })).toThrow('Current decision');
+  updateGithubTask(f.config, actors.coordinator, assign('review-new'));
+  expect(f.state().decisionAssignments.map(a => [a.id, a.active])).toEqual([['review-old', false], ['review-new', true]]);
+  expect(f.state().assignment).toEqual(original.assignment);
+});

@@ -40,3 +40,10 @@
 9. Verify merge and issue closure. Close only completed scope; keep partial work
    open with an owner and next action. Report PR URL, head SHA, checks and blockers
    to the coordinator. Publication or closure alone does not prove acceptance.
+
+The coordinator can `release` an active decision assignment using its ID and current
+work cycle, with disposition `stopped` or `completed`, reason and reference. This
+deactivates only that assignment; primary ownership, binding, result, cycle and
+recorded decisions stay unchanged. A fresh assignment of the same role/scope can
+then proceed. The operation receipt retains the release details. Wrong cycle,
+unknown ID and duplicate release fail; retrying the same request is idempotent.
