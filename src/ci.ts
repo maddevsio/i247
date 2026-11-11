@@ -33,7 +33,7 @@ function api(path: string): unknown {
 }
 
 /** One explicit authenticated observation; no watcher, cache, polling or production writes. */
-export function ciSnapshot(config: Pick<FactoryConfig, 'ciSource'>, request: { sha?: string; run?: string; mode?: string; pr?: string }) {
+export function ciSnapshot(config: Pick<FactoryConfig, 'ciSource'>, request: { sha?: string; run?: string; mode?: string; pr?: string }, completedJobs = new Map<string, z.infer<typeof jobSchema>[]>()) {
   const input = requestSchema.parse(request);
   const source = config.ciSource;
   const evidence = {
@@ -65,11 +65,14 @@ export function ciSnapshot(config: Pick<FactoryConfig, 'ciSource'>, request: { s
       if (input.mode === 'head' && run.event === 'pull_request') return finish('stale', 'pr_merge_is_not_exact_head');
       if (input.mode === 'head' && !['push', 'workflow_dispatch'].includes(run.event)) return finish('stale', 'unsupported_head_event');
       if (input.mode === 'pr-merge' && run.event !== 'pull_request') return finish('stale', 'not_pr_merge_run');
-      const collection = z.object({ total_count: z.number().int().nonnegative(), jobs: z.array(jobSchema) })
+      const key = JSON.stringify([source.repository, source.workflow, testedSha, runId, run.run_attempt]);
+      const cached = run.status === 'completed' ? completedJobs.get(key) : undefined;
+      const collection = cached ? { total_count: cached.length, jobs: cached } : z.object({ total_count: z.number().int().nonnegative(), jobs: z.array(jobSchema) })
         .parse(api(`${root}/actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`));
       evidence.jobs = collection.jobs;
       if (collection.total_count !== collection.jobs.length) return finish('unavailable', 'incomplete_jobs');
       if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== testedSha)) return finish('stale', 'job_identity_mismatch');
+      if (run.status === 'completed' && collection.jobs.every(job => job.status === 'completed')) completedJobs.set(key, collection.jobs);
       if (run.status !== 'completed' || collection.jobs.some(job => job.status !== 'completed')) return finish('pending', 'not_terminal');
       if (run.conclusion === 'cancelled' || collection.jobs.some(job => job.conclusion === 'cancelled')) return finish('cancelled', 'cancelled');
       if (run.conclusion !== 'success' || collection.jobs.some(job => job.conclusion !== 'success' || job.completed_at === null)) return finish('failure', 'unsuccessful_conclusion');
