@@ -1,3 +1,4 @@
+import { validateNotesLength } from './decision-notes.js';
 import { decisionsFor, validateDecisionNotes } from './decisions.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { agentAlias } from './agent-alias.js';
@@ -19,8 +20,8 @@ const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('task-release'), targetRole: text }),
   z.strictObject({ ...base, command: z.literal('task-start') }),
   z.strictObject({ ...base, command: z.literal('task-result'), pr: positive, summary: text }),
-  z.strictObject({ ...base, command: z.literal('review'), pr: positive, verdict: text, notes: text }),
-  z.strictObject({ ...base, command: z.literal('decide'), pr: positive, verdict: text, notes: text }),
+  z.strictObject({ ...base, command: z.literal('review'), pr: positive, verdict: text, notes: z.string() }),
+  z.strictObject({ ...base, command: z.literal('decide'), pr: positive, verdict: text, notes: z.string() }),
   z.strictObject({ ...base, command: z.literal('deliver'), pr: positive }),
 ]);
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -28,6 +29,7 @@ const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(valu
 /** Meaning-only operations reuse the canonical publishers and their durable retry receipts. */
 export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   const input = verbInput.parse(raw);
+  if ('notes' in input) validateNotesLength(input.notes);
   const decision = (input.command === 'review' || input.command === 'decide');
   authorize(config, actor, decision ? 'github.decision' : 'github.update');
   const coordinator = ['task-assign', 'task-release', 'deliver'].includes(input.command);

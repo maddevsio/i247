@@ -1,3 +1,4 @@
+import { decisionNotesSchema } from './decision-notes.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { managedSection } from './markdown-source.js';
@@ -24,7 +25,7 @@ const executionSchema = checkpointFactsSchema.extend({ input: text.nullable(), o
   startedAt: z.iso.datetime().nullable(), progressedAt: z.iso.datetime().nullable(), progress: text.nullable() });
 const decisionSchema = z.strictObject({ id: text, pr: z.number().int().positive(), assignmentId: text, purpose: z.string().regex(/^[a-z][a-z0-9_-]*$/), role: text, sessionId: text,
   sha, requirementsHash: z.string().regex(/^[a-f0-9]{64}$/), workCycle: z.number().int().positive(), scope: z.array(text).min(1).max(30), verdict: z.enum(['passed', 'failed', 'blocked']),
-  evidence: z.array(reference).min(1).max(20), reason: text, at: z.iso.datetime(), revokedAt: z.iso.datetime().nullable() });
+  evidence: z.array(reference).min(1).max(20), reason: decisionNotesSchema, at: z.iso.datetime(), revokedAt: z.iso.datetime().nullable() });
 export const bodyStateSchema = z.strictObject({ schemaVersion: z.literal(1), version: z.number().int().positive(), issue: reference, updatedAt: z.iso.datetime(),
   requirements: requirementsSchema, assignment: assignmentSchema.nullable(), decisionAssignments: z.array(assignmentSchema).max(10),
   assignmentHistory: z.array(z.strictObject({ assignment: assignmentSchema,
@@ -35,7 +36,7 @@ export const bodyStateSchema = z.strictObject({ schemaVersion: z.literal(1), ver
   executionHistory: z.array(executionSchema).max(30).optional(),
   decisions: z.array(decisionSchema).max(30), requirementsHistory: z.array(z.object({ requirements: requirementsSchema, reference, at: z.iso.datetime() })).max(8),
   legacy: z.strictObject({ disposition: z.literal('historical-provenance-only'), references: z.array(reference).max(30) }),
-  requests: z.array(z.strictObject({ id: text, digest: z.string().regex(/^[a-f0-9]{64}$/), tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(16384).optional(), publication: z.strictObject({ pr: z.number().int().positive(), sha, workCycle: z.number().int().positive(), status: z.enum(['pending', 'published']), error: text.nullable() }).nullable() })).max(30),
+  requests: z.array(z.strictObject({ id: text, digest: z.string().regex(/^[a-f0-9]{64}$/), tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(65536).optional(), publication: z.strictObject({ pr: z.number().int().positive(), sha, workCycle: z.number().int().positive(), status: z.enum(['pending', 'published']), error: text.nullable() }).nullable() })).max(30),
 });
 export type BodyState = z.infer<typeof bodyStateSchema>;
 

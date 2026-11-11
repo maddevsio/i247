@@ -30,6 +30,9 @@ review roles; old `decisionRoles` configurations still load. `kind: human` is
 reserved. With `required: all`, every active assigned role must publish a current
 positive decision before delivery; `any` requires one current positive decision.
 
+Decision NOTES support up to 16000 characters; larger notes are refused with the
+limit and actual length (exit 2), before publication.
+
 Product acceptance runs the exact PR head as a user and checks every AC-NN.
 NOTES must contain a nonempty `## Checked` section with commands and observations.
 `humanHandoff: false` is the default. When true, NOTES also require a nonempty

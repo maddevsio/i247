@@ -1,3 +1,4 @@
+import { decisionNotesSchema } from './decision-notes.js';
 import { decisionsFor, decisionPermission } from './decisions.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -27,7 +28,7 @@ export const githubUpdateInput = z.discriminatedUnion('action', [retryInput,
 ]);
 export const githubDecisionInput = z.discriminatedUnion('action', [retryInput,
   z.strictObject({ ...base, action: z.literal('record'), assignmentId: text, purpose: z.string().regex(/^[a-z][a-z0-9_-]*$/), pr: z.number().int().positive(),
-    sha, workCycle: z.number().int().positive(), scope, verdict: z.enum(['passed', 'failed', 'blocked']), evidence: z.array(z.url()).min(1).max(20), reason: text }),
+    sha, workCycle: z.number().int().positive(), scope, verdict: z.enum(['passed', 'failed', 'blocked']), evidence: z.array(z.url()).min(1).max(20), reason: decisionNotesSchema }),
   z.strictObject({ ...base, action: z.literal('revoke'), decisionId: text }),
 ]);
 type Update = Exclude<z.infer<typeof githubUpdateInput>, { action: 'retry' }>;

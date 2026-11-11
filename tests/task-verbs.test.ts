@@ -422,3 +422,16 @@ it('requires configured decision criteria even when an outcome was marked option
   expect(status.rows.find(row => row.id === 'ACCEPTANCE')!.requiredForDelivery).toBe(true);
   expect(status.blockers.some(blocker => blocker.criterion.includes('ACCEPTANCE'))).toBe(true);
 });
+
+it.each(['review', 'decide'])('supports 16000-character %s notes and refuses larger notes before side effects', command => {
+  configured(); assign();
+  const notes = 'x'.repeat(16000);
+  const fields = { pr: 17, verdict: 'approve', notes };
+  const result = run(command, fields, actors.reviewer);
+  expect(f.state().decisions.at(-1)!.reason).toBe(notes);
+  expect(run(command, fields, actors.reviewer).requestId).toBe(result.requestId);
+  expect(comments).toHaveLength(1);
+  for (const notes of ['x'.repeat(16001), ' '.repeat(16002)]) expect(() => run(command, { ...fields, notes }, actors.reviewer)).toThrow(`NOTES limit is 16000 characters; actual length ${notes.length}`);
+  expect(() => run(command, { ...fields, notes: ' \n' }, actors.reviewer)).toThrow('NOTES must contain');
+  expect(f.state().decisions).toHaveLength(1);
+});
