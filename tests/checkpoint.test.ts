@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { githubFixture } from './github-fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { projectTaskStatus } from '../src/task-status.js';
+import { projectTaskStatus, taskStatusMarkdown } from '../src/task-status.js';
 import { actors, candidateSha } from './fixture.js';
 import { updateGithubTask } from '../src/github-update.js';
 
@@ -20,9 +20,12 @@ it('records owned execution, substantive progress and a wait without refreshing 
   updateGithubTask(f.config, actors.implementer, request('later-checkpoint', 2), at('2026-11-11T00:30:00Z'));
   const next = { ...request('progress', 3), progress: 'Implemented schema' };
   updateGithubTask(f.config, actors.implementer, next, at('2026-11-11T01:00:00Z'));
-  const wait = { ...request('wait', 4), facts: { ...facts, wait: 'Review', next: null } };
+  const wait = { ...request('wait', 4), facts: { ...facts, wait: 'Review | owner', next: 'Await <reply>' } };
   updateGithubTask(f.config, actors.implementer, wait, at('2026-11-11T02:00:00Z'));
-  expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).execution).toMatchObject({ wait: 'Review', next: null, progressedAt: '2026-11-11T01:00:00.000Z' });
+  expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).execution).toMatchObject({ wait: 'Review | owner', next: 'Await <reply>', progressedAt: '2026-11-11T01:00:00.000Z' });
+  const advisory = projectTaskStatus({ ...f.config.projects.sample.githubReadiness!, progressLimitMs: 3600000 }, 8, Date.parse('2026-11-11T02:00:00Z')).advisory;
+  expect(advisory).toMatchObject({ overdue: { state: 'yes', reason: 'progress_stale' }, wait: { state: 'yes', detail: 'Review | owner' }, conflicts: { state: 'unknown' }, admission: { state: 'unknown' } });
+  expect(taskStatusMarkdown(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8))).toContain('**Owner wait:** Review &#124; owner; **Next:** Await &lt;reply&gt;');
   updateGithubTask(f.config, actors.implementer, { ...request('repeat', 5), progress: 'Implemented schema' }, at('2026-11-11T03:00:00Z'));
   updateGithubTask(f.config, actors.implementer, { projectId: 'sample', issue: 8, requestId: 'repeat', action: 'retry' }, at('2026-11-11T04:00:00Z'));
   expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).execution).toMatchObject({ startedAt: '2026-11-11T00:00:00.000Z', progressedAt: '2026-11-11T01:00:00.000Z', progress: 'Implemented schema' });
