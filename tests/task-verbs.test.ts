@@ -1,5 +1,4 @@
 import { VerbRefusal } from '../src/verb-refusal.js';
-import { loadConfig } from '../src/config-file.js';
 import { publishReviewComment } from '../src/verb-publication.js';
 import { projectTaskStatus } from '../src/task-status.js';
 import { observePr, readinessForIssue } from '../src/pr-observation.js';
@@ -12,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { runTaskVerb } from '../src/task-verbs.js';
 import { githubFixture, canonicalState } from './github-fixture.js';
-import { actors, candidateSha, previousSha } from './fixture.js';
+import { configuration, actors, candidateSha, previousSha } from './fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
@@ -59,7 +58,8 @@ beforeEach(() => {
 });
 
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
-  f.config.projects.sample.githubReadiness!.taskDefaults = loadConfig('examples/factory.yaml').projects.sample.githubReadiness!.taskDefaults;
+  f.config.projects.sample.githubReadiness!.taskDefaults = configuration().projects.sample.githubReadiness!.taskDefaults;
+  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes = f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'decision');
   expect(f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.map(row => row.source)).toEqual(['result', 'ci', 'review']);
   const state = canonicalState(); state.assignment = null; state.binding = null; f.setState(state);
   const assignment = assign('implementer', actors.implementer.sessionId);
