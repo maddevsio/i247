@@ -2,10 +2,11 @@ import type { startupContext } from '../bootstrap.js';
 import { text } from './text.js';
 export function renderBriefing(source: ReturnType<typeof startupContext>): string {
   const status = JSON.parse(source);
-  if (status.decisionGuidance) return [`briefing · ${status.role} · ${status.project.id} · language: ${status.project.language}. ${status.artifactGuidance}`, ...status.decisionGuidance.map((line: string, index: number) => index === 0 ? `${line} ${status.communication}` : line), ...status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`)].join('\n') + '\n';
+  const rules = status.operatingRules.map((r: { id: string; state: string; text: string; guidance: string }) => `${r.id} [${r.state}] (${r.guidance}): ${r.text}`);
+  if (status.decisionGuidance) return [`briefing · ${status.role} · ${status.project.id} · language: ${status.project.language}. ${status.artifactGuidance}`, ...rules, ...status.decisionGuidance.map((line: string, index: number) => index === 0 ? `${line} ${status.communication}` : line), ...status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`)].join('\n') + '\n';
   return text(`briefing · ${status.role} · ${status.project.id}`, {
     runtime: status.runtime, thread_titles: status.threadTitles, root: status.project.root, language: status.project.language, artifacts: status.artifactGuidance, taskTemplate: status.taskTemplate, taskCreation: status.taskCreation, context: status.project.context, authority: status.authority,
-    communication: status.communication, validation: status.validation, decisionSequence: status.decisionSequence,
+    operating_rules: rules, communication: status.communication, validation: status.validation, decisionSequence: status.decisionSequence,
     commands: status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`),
   }, status.next);
 }

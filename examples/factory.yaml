@@ -3,6 +3,12 @@ projects:
   sample:
     root: ..
     language: en
+    operatingRules:
+      - id: head-contains-main
+        text: "Before deliver the PR head must contain origin/main; otherwise merge main, CI, task-result, then narrow re-check."
+        appliesTo: [coordinator]
+        until: "#125"
+        source: "root 2026-11-11"
     deliveryAuthority:
       kind: delegated-product-owner
       threadId: d69972c8-156d-496e-a796-b03d90d7ad44
