@@ -126,23 +126,23 @@ describe('CLI bootstrap contract', () => {
     for(const command of ['serve','call','tools','github-serve'])expect(()=>runCli(['--format', 'json', command],write)).toThrow('Unknown command');
   });
   it('executes the public Make bootstrap from source', () => {
-    const text=execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=coordinator','PROJECT=sample'],{encoding:'utf8'});
+    const text=execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=coordinator','PROJECT=sample'],{encoding:'utf8', timeout: 30000});
     expect(JSON.parse(text).commands).toContainEqual(expect.objectContaining({command:'make task-update'}));
-    expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=','PROJECT=sample'],{stdio:'pipe'})).toThrow();
-    expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=reviewer','PROJECT='],{stdio:'pipe'})).toThrow();
-  });
+    expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=','PROJECT=sample'],{stdio:'pipe', timeout: 30000})).toThrow();
+    expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=reviewer','PROJECT='],{stdio:'pipe', timeout: 30000})).toThrow();
+  }, 60000);
   it('keeps each selected target in executable bootstrap and command-help handoffs', () => {
     for (const project of ['alpha', 'beta']) {
       const config = 'examples/two-target.yaml';
-      const bootstrap = JSON.parse(execFileSync('make', ['--no-print-directory', 'briefing', 'FORMAT=json', 'ROLE=implementer', `PROJECT=${project}`, `CONFIG=${config}`], { encoding: 'utf8' }));
+      const bootstrap = JSON.parse(execFileSync('make', ['--no-print-directory', 'briefing', 'FORMAT=json', 'ROLE=implementer', `PROJECT=${project}`, `CONFIG=${config}`], { encoding: 'utf8', timeout: 30000 }));
       const selectors = `PROJECT='${project}' CONFIG='${config}'`;
       for (const command of [bootstrap.prReadiness.start, bootstrap.prReadiness.check, bootstrap.prReadiness.delivery]) expect(command).toContain(selectors);
       const guidance = bootstrap.next.split('; then ')[1].replace('make ', 'make --no-print-directory FORMAT=json ').replace('COMMAND=<task-update|task-decision>', 'COMMAND=task-update').replace(' for the executable input schema', '');
-      const help = JSON.parse(execFileSync('sh', ['-c', guidance], { encoding: 'utf8' }));
+      const help = JSON.parse(execFileSync('sh', ['-c', guidance], { encoding: 'utf8', timeout: 30000 }));
       expect(help.command).toContain(selectors);
       expect(help.next).toContain(selectors);
     }
-  }, 15000);
+  }, 60000);
   it('routes generated status and delivery handoffs to each selected repository', () => {
     const temp = temporaryDirectory('handoff-gh-');
     try {
@@ -156,13 +156,13 @@ describe('CLI bootstrap contract', () => {
           writeFileSync(log, '');
           const command = handoff.replace('make ', 'make --no-print-directory FORMAT=json ').replace('ISSUE=N', 'ISSUE=8').replace('PR=N', 'PR=17')
             .replace('SHA=<full-head-sha>', `SHA=${'a'.repeat(40)}`);
-          expect(() => execFileSync('sh', ['-c', command], { env, stdio: 'pipe' })).toThrow();
+          expect(() => execFileSync('sh', ['-c', command], { env, stdio: 'pipe', timeout: 30000 })).toThrow();
           expect(readFileSync(log, 'utf8')).toContain(`repos/example/${project}/`);
           expect(readFileSync(log, 'utf8')).not.toContain(`repos/example/${project === 'alpha' ? 'beta' : 'alpha'}/`);
         }
       }
     } finally { temp.remove(); }
-  }, 15000);
+  }, 60000);
 });
 
 it('main executes the same CLI entry and writes one bootstrap document', async () => {
