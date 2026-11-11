@@ -240,7 +240,7 @@ function requireDecisionAssignment(settings: ReadinessConfig, state: BodyState, 
 function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, operation: (state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date, observations?: PublicationObservations) {
   const project = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no GitHub BODY contract');
-  const settings = readinessForIssue(project.githubReadiness, input.issue);
+  const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, input.issue);
   verifyBodyWriter(settings);
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
   const before = issueResponse.parse(github(endpoint));
