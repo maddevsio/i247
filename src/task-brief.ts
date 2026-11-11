@@ -7,7 +7,6 @@ export function taskBrief(status: Status, context: { project: string; config: st
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   const execution = status.execution;
   const progress = execution?.progress ?? null;
-  const characters = progress === null ? [] : Array.from(progress);
   const brief = {
     issue: status.issue,
     version: status.bodyVersion,
@@ -22,7 +21,7 @@ export function taskBrief(status: Status, context: { project: string; config: st
     trigger: status.trigger,
     nextCommand: null,
     advisory: status.advisory,
-    progress: progress === null ? null : characters.length > 256 ? `${characters.slice(0, 256).join('')}…` : progress,
+    progress,
     startedAt: execution?.startedAt ?? null,
     progressedAt: execution?.progressedAt ?? null,
     checkpointDue: execution?.checkpointDue ?? null,
