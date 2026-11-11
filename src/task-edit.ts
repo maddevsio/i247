@@ -3,10 +3,11 @@ import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
 import { english, translations, taskText, references, renderTaskTemplate } from './task-template.js';
 import { managedSection } from './markdown-source.js';
-import { metadataStart, metadataEnd, readBodyState } from './github-body.js';
+import { metadataStart, metadataEnd, readBodyState, refusePendingPublication } from './github-body.js';
 import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js';
 import { readFileSync } from 'node:fs';
 import { VerbRefusal } from './verb-refusal.js';
+import { retiredPublicationBody, supersedePublications } from './publication-state.js';
 
 /** Replace requirements only; retain all managed bytes and leave old evidence bound to its old hash. */
 export function runTaskEdit(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {
@@ -38,14 +39,18 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const endpoint = `repos/${settings.repository}/issues/${number}`;
     const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), pull_request: z.never().optional() });
     const original = schema.parse(github(endpoint));
-    if (!readBodyState(original.body, original.html_url)) throw new Error('task-edit requires existing managed metadata; no migration');
+    const state = readBodyState(original.body, original.html_url);
+    supersedePublications(settings, state);
+    refusePendingPublication(state);
+    if (!state) throw new Error('task-edit requires existing managed metadata; no migration');
+    const source = retiredPublicationBody(settings, original.body, original.html_url);
     const sections = [[metadataStart, metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
       .flatMap(([start, end]) => {
-        const section = managedSection(original.body, start, end);
+        const section = managedSection(source, start, end);
         return section ? [section] : [];
       }).sort((a, b) => a.start - b.start);
     if (sections.length === 2 && sections[0].end > sections[1].start) throw new Error('Overlapping managed sections');
-    const body = sections.map(section => original.body.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
+    const body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
     if (!values['dry-run']) {
       verifyBodyWriter(settings);
       if (schema.parse(github(endpoint)).body !== original.body) throw new Error('Issue changed before edit; read again before retry');
@@ -54,6 +59,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     }
     write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}`);
   } catch (error) {
+    if (error instanceof VerbRefusal) throw error;
     throw new VerbRefusal(String(error));
   }
 }

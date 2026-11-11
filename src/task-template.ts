@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { githubExec as execFileSync, rethrowGithubRateLimit } from './github-process.js';
 import { markdownLines } from './markdown-source.js';
 
 export const english = { columns: ['Field', 'Value'], rows: ['Parent', 'Depends on', 'Blocks'], sections: ['Problem / goal', 'In scope', 'Out of scope', 'Acceptance criteria'] };
@@ -50,7 +50,7 @@ export function renderTaskTemplate(repository: string, locale: typeof english, t
     let issue: { number: number; state: string; pull_request?: unknown };
     try {
       issue = JSON.parse(execFileSync('gh', ['api', `repos/${repository}/issues/${number}`], { encoding: 'utf8' })) as typeof issue;
-    } catch { throw new Error(`Cannot resolve issue #${number} in ${repository}`); }
+    } catch (error) { rethrowGithubRateLimit(error); throw new Error(`Cannot resolve issue #${number} in ${repository}`, { cause: error }); }
     if (issue.number !== number || issue.pull_request || !['open', 'closed'].includes(issue.state)) throw new Error(`Invalid issue reference #${number} in ${repository}`);
     if (links[1].includes(number) && issue.state !== 'closed') ready = false;
   }

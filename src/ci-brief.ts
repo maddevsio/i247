@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { githubSpawn as spawnSync, rethrowGithubRateLimit } from './github-process.js';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,7 +17,7 @@ export function readCheckArtifact(repository: string, identity: Pick<CheckResult
     const path = join(directory, 'ci-result.json');
     if (statSync(path).size > 1048576) return null;
     return parseCheckResult(JSON.parse(readFileSync(path, 'utf8')), identity);
-  } catch { return null; } finally { rmSync(directory, { recursive: true, force: true }); }
+  } catch (error) { rethrowGithubRateLimit(error); return null; } finally { rmSync(directory, { recursive: true, force: true }); }
 }
 
 export function ciActionableBrief(evidence: ReturnType<typeof ciSnapshot>, next: ReturnType<typeof ciNext>, read = readCheckArtifact): CheckBrief {

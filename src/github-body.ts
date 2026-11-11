@@ -37,7 +37,7 @@ export const bodyStateSchema = z.strictObject({ schemaVersion: z.literal(1), ver
   executionHistory: z.array(executionSchema).max(30).optional(),
   decisions: z.array(decisionSchema).max(30), requirementsHistory: z.array(z.object({ requirements: requirementsSchema, reference, at: z.iso.datetime() })).max(8),
   legacy: z.strictObject({ disposition: z.literal('historical-provenance-only'), references: z.array(reference).max(30) }),
-  requests: z.array(z.strictObject({ id: text, digest: z.string().regex(/^[a-f0-9]{64}$/), tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(65536).optional(), publication: z.strictObject({ pr: z.number().int().positive(), sha, workCycle: z.number().int().positive(), status: z.enum(['pending', 'published']), error: text.nullable() }).nullable() })).max(30),
+  requests: z.array(z.strictObject({ id: text, digest: z.string().regex(/^[a-f0-9]{64}$/), tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(65536).optional(), publication: z.strictObject({ pr: z.number().int().positive(), sha, workCycle: z.number().int().positive(), status: z.enum(['pending', 'published', 'superseded']), error: text.nullable() }).nullable() })).max(30),
 });
 export type BodyState = z.infer<typeof bodyStateSchema>;
 
@@ -91,4 +91,18 @@ export function currentResult(state: BodyState | null, scope: string, revision: 
     || result.role !== assignment.role || result.sessionId !== assignment.sessionId || !assignment.scope.includes(scope)
     || !state!.requests.some(r => r.id === result.operationId && r.publication?.status === 'published' && r.publication.error === null && r.publication.sha === revision && r.publication.workCycle === assignment.workCycle)) return null;
   return result.outcomes?.find(outcome => outcome.id === scope) ?? null;
+}
+
+/** A different durable publication must finish before another writer proceeds. */
+export function refusePendingPublication(state: BodyState | null, requestId?: string) {
+  const pending = state?.requests.find(r => r.publication?.status === 'pending' && r.id !== requestId);
+  if (!pending) return;
+  const owner = publicationOwner(state!, pending.id);
+  throw new VerbRefusal(`Publication pending: requestId=${pending.id}; owner=${owner.role}/${owner.owner} (${owner.sessionId}) must retry the same command`);
+}
+
+/** Comment evidence receipts belong to the same specialist as their decision. */
+export function publicationOwner(state: BodyState, requestId: string) {
+  const decision = state.decisions.find(d => d.id === requestId || `comment-${d.id}` === requestId);
+  return decision ? state.decisionAssignments.find(a => a.id === decision.assignmentId)! : state.assignment!;
 }

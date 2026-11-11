@@ -51,7 +51,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
       ...(decision.humanHandoff ? ['NOTES must contain ## For a human: URL or command, manual steps and expected result.'] : []),
       `Reject with ${decision.verdicts.negative}, naming the failing AC-NN and reproduction; otherwise use ${decision.verdicts.positive}. NOTES limit: ${decisionNotesLimit} characters.`,
     ] : [`Review the exact PR head independently; record findings and revision-bound evidence in NOTES (limit: ${decisionNotesLimit} characters).`] : null,
-    decisionSequence: roleId === config.topology.coordinator ? 'Assign acceptors after review passed; deliver after all required configured decisions.' : null,
+    decisionSequence: roleId === config.topology.coordinator ? 'Assign only when task-status shows no pending publication. Assign acceptors after review passed; deliver after all required configured decisions.' : null,
     threadTitles: 'Title assigned T3 threads with the task-assign alias: <role>-<issue>, with -c<cycle> after the first cycle and -<ordinal> for replacements within a cycle. Never invent the alias.',
     commands: roleCommands(config, roleId).filter(c => !decision || c.command !== 'make review' || decision.guidance === 'code-review'),
     queue: roleId === config.topology.coordinator && project.githubReadiness ? {
