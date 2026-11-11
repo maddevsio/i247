@@ -21,6 +21,7 @@ const outcomeRows = z.array(z.strictObject({
 
 const configSchema = z.strictObject({
   version: z.literal(1),
+  harnessSmoke: z.array(z.strictObject({ project: identifier, config: text, issue: z.number().int().positive(), pr: z.number().int().positive() })).min(1).optional(),
   t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/) }).optional(),
   projects: dictionary(z.strictObject({
     root: text,
