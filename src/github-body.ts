@@ -23,6 +23,9 @@ const decisionSchema = z.strictObject({ id: text, pr: z.number().int().positive(
   evidence: z.array(reference).min(1).max(20), reason: text, at: z.iso.datetime(), revokedAt: z.iso.datetime().nullable() });
 export const bodyStateSchema = z.strictObject({ schemaVersion: z.literal(1), version: z.number().int().positive(), issue: reference, updatedAt: z.iso.datetime(),
   requirements: requirementsSchema, assignment: assignmentSchema.nullable(), decisionAssignments: z.array(assignmentSchema).max(10),
+  assignmentHistory: z.array(z.strictObject({ assignment: assignmentSchema,
+    binding: z.strictObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(),
+    progress: progressSchema.nullable(), disposition: z.enum(['stopped', 'completed']), reason: text, reference, at: z.iso.datetime() })).max(30).optional(),
   binding: z.strictObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(), progress: progressSchema.nullable(),
   decisions: z.array(decisionSchema).max(30), requirementsHistory: z.array(z.object({ requirements: requirementsSchema, reference, at: z.iso.datetime() })).max(8),
   legacy: z.strictObject({ disposition: z.literal('historical-provenance-only'), references: z.array(reference).max(30) }),
