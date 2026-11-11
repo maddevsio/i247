@@ -1,10 +1,23 @@
 import type { capacitySnapshot } from '../capacity.js';
 import { text } from './text.js';
 export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapshot>>): string {
-  return text(`capacity ${status.status} · ${status.freshness}`, {
-    reason: status.reason,
-    products: status.products.map(p => ({ product: p.product, status: p.quota.status, reason: p.quota.reason,
-      freshness: p.quota.freshness, age_seconds: p.quota.age_seconds, ordinary_usage_allowed: p.quota.ordinary_usage_allowed,
-      pools: p.quota.pools })), detail: status.detail,
-  }, 'Use advisory observations with configured role candidates; unknown capacity stays unknown. FORMAT=json for full facts.');
+  const providers = status.products.map(({ product, quota }) => {
+    const windows = quota.pools.flatMap(pool => {
+      const entries = pool.windows.map(w => {
+        const minutes = w.window_minutes;
+        const duration = minutes === null ? 'window' : minutes % 1440 === 0 ? `${minutes / 1440}d` : minutes % 60 === 0 ? `${minutes / 60}h` : `${minutes}m`;
+        return `${duration}: ${w.remaining_percent === null ? 'unknown' : `${w.remaining_percent}% left`}${w.state === 'open' ? '' : `, ${w.state === 'exhausted' ? 'exhausted' : 'expired'}`}${w.resets_at === null ? '' : `, resets ${w.resets_at.slice(5, 16).replace('T', ' ')}Z`}`;
+      });
+      if (pool.credits) entries.push(`credits ${pool.credits.unlimited === true ? 'unlimited' : pool.credits.has_credits === true ? 'available' : pool.credits.has_credits === false ? 'none' : 'unknown'}`);
+      return entries;
+    });
+    if (quota.freshness === 'last_known') windows.push(`last known ${quota.age_seconds === null ? 'age unknown' : `${quota.age_seconds}s`}`);
+    if (quota.ordinary_usage_allowed === false) windows.push('ordinary usage disallowed');
+    if (quota.reason) windows.push(quota.reason);
+    // Each provider remains one physical line, even when it has multiple quota pools.
+    return `${product} ${quota.status}${windows.length ? ' · ' + windows.join(' · ') : ''}`;
+  });
+  return text(`capacity ${status.status} · ${status.freshness}`, { reason: status.reason, detail: status.detail },
+    'Use advisory observations with configured role candidates; unknown capacity stays unknown. FORMAT=json for full facts.')
+    .replace('\nnext:', `\n${providers.length ? providers.join('\n') + '\n' : ''}next:`);
 }
