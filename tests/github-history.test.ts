@@ -122,17 +122,17 @@ describe('bounded metadata history', () => {
     expect(state.decisions.at(-1)?.id).toBe('restored-29');
   });
 
-  it.each(['current', 'cycle', 'requirements', 'revoked', 'no-primary'])('handles %s evidence in an active assignment on an older head', mode => {
+  it('prunes superseded decisions in active assignments unless selected for carry-over', () => {
     const state = canonicalState(); state.decisionAssignments = [assignment('review', true)];
     const old = { ...decision('old'), sha: previousSha };
-    if (mode === 'cycle') old.workCycle = 9;
-    if (mode === 'requirements') old.requirementsHash = 'b'.repeat(64);
-    if (mode === 'revoked') old.revokedAt = bodyTime;
-    if (mode === 'no-primary') state.assignment = null;
     state.decisions = [old, ...Array.from({ length: 29 }, (_, i) => ({ ...decision(`stale-${i}`, 'inactive'), sha: previousSha })), decision('latest')];
+    const protectedState = structuredClone(state);
     boundHistory(state);
-    expect(state.decisions.map(d => d.id).includes('old')).toBe(mode === 'current');
-    expect(state.decisions).toHaveLength(30);
+    expect(state.decisions.map(d => d.id)).not.toContain('old');
+    boundHistory(protectedState, undefined, new Map([[17, candidateSha]]), false, new Set(['old']));
+    expect(protectedState.decisions.map(d => d.id)).toContain('old');
+    expect(protectedState.decisions.map(d => d.id)).not.toContain('stale-0');
+    expect(protectedState.decisions).toHaveLength(30);
   });
 
   it('keeps active assignments and retained decision references even when that refuses overflow', () => {

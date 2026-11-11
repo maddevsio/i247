@@ -38,6 +38,7 @@ export function githubFixture() {
   let afterWrite: ((endpoint: string) => void) | undefined;
   const comments = new Map<number, unknown[]>();
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
+    if (_command === 'flock') return '';
     const endpoint = args![1]; const patch = args!.includes('PATCH');
     calls.push({ endpoint, patch }); hook?.(endpoint, patch);
     if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
@@ -48,7 +49,15 @@ export function githubFixture() {
     const match = /\/issues\/(\d+)/.exec(endpoint);
     if (match) {
       const number = Number(match[1]);
-      if (endpoint.includes('/comments')) return JSON.stringify(comments.get(number) ?? []);
+      if (endpoint.includes('/comments')) {
+        const entries = comments.get(number) ?? [];
+        if (args!.includes('POST')) {
+          const submitted = JSON.parse(String((options as { input: string }).input)).body;
+          entries.push({ body: submitted, user: { login: 'blitz-1306' }, html_url: `${pull.html_url}#issuecomment-${entries.length + 1}` });
+          comments.set(number, entries);
+        }
+        return JSON.stringify(entries);
+      }
       const entry = issues.get(number)!;
       if (args!.includes('POST') && endpoint.endsWith('/labels')) entry.labels.push({ name: 'ready' });
       if (args!.includes('DELETE') && endpoint.endsWith('/labels/waiting')) entry.labels = entry.labels.filter(label => label.name !== 'waiting');
@@ -68,4 +77,20 @@ export function pendingPublicationState(id: string, sha = candidateSha) {
   const state = canonicalState();
   state.requests.push({ id, digest: 'a'.repeat(64), publication: { pr: 17, sha, workCycle: 1, status: 'pending', error: null } });
   return state;
+}
+
+/** Build legacy data of an exact byte size without invoking the new pruning writer. */
+export function sizedHistoryBody(requests: BodyState['requests'], render: () => string, bytes: number) {
+  let remaining = bytes - Buffer.byteLength(render());
+  for (const [index, request] of requests.entries()) {
+    const count = Math.floor(remaining / (requests.length - index));
+    request.operation = JSON.stringify({ historical: 'x'.repeat(count) });
+    remaining -= count;
+  }
+  return render();
+}
+
+export function checkpointRequest(state: BodyState, requestId: string) {
+  return { projectId: 'sample', issue: Number(state.issue.split('/').at(-1)), expectedVersion: state.version, requestId, action: 'checkpoint', assignmentId: state.assignment!.id, workCycle: state.assignment!.workCycle, progress: null,
+    facts: { input: 'Current requirements', output: 'Candidate', resources: ['schema'], checkpointDue: null, wait: null, next: 'Review' } };
 }

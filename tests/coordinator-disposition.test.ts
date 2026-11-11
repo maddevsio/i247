@@ -31,7 +31,7 @@ it('retains failed old operations as history without assigning impossible retrie
   const config = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
   expect(projectTaskStatus(config, 8).publication).toHaveLength(1);
   f.hook();
-  expect(() => updateGithubTask(f.config, actors.coordinator, release())).toThrow(/old-pending-result.*implementer/);
+  expect(() => updateGithubTask(f.config, actors.coordinator, release())).toThrow('wait for implementer-8 task-result old-pending-result to finish');
   updateGithubTask(f.config, actors.implementer, { projectId: 'sample', issue: 8, action: 'retry', requestId: 'old-pending-result' });
   updateGithubTask(f.config, actors.coordinator, release());
   expect(projectTaskStatus(config, 8).publication).toEqual([]);

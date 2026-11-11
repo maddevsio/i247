@@ -1,3 +1,7 @@
+import { historyProtection, type HistorySettings } from './history-protection.js';
+import { withIssueWriter } from './issue-writer.js';
+import type { Actor } from './authorization.js';
+import { refuseUnfinishedCommand } from './command-receipt.js';
 import { assertBodyBudget } from './body-budget.js';
 import { z } from 'zod';
 import { VerbRefusal } from './verb-refusal.js';
@@ -6,6 +10,16 @@ import { github, verifyBodyWriter, type ReadinessConfig } from './pr-observation
 
 type PublicationPull = { head: { sha: string }; state: string; merged: boolean };
 
+const issueBodySchema = z.object({ body: z.string().nullable() });
+
+/** CLI publication admission observes the issue before any publisher can write. */
+export function admitPublicationWriter(settings: ReadinessConfig, actor: Actor) {
+  const issue = issueBodySchema.parse(github(`repos/${settings.repository}/issues/${settings.issue}`));
+  const state = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${settings.issue}`);
+  supersedePublications(settings, state);
+  refuseUnfinishedCommand(state, actor);
+}
+
 /** Supersession is observed from native PR facts; saved decisions retain their original SHA. */
 export function supersedePublications(settings: Pick<ReadinessConfig, 'repository'>, state: BodyState | null,
   observePull = (number: number): PublicationPull | null => z.object({ head: z.object({ sha: z.string() }), state: z.string(), merged: z.boolean() }).parse(github(`repos/${settings.repository}/pulls/${number}`)),
@@ -13,7 +27,7 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
   const pulls = new Map<number, PublicationPull>();
   for (const receipt of state?.requests ?? []) {
     const publication = receipt.publication;
-    if (publication?.status !== 'pending') continue;
+    if (!publication || publication.status === 'superseded' || (publication.status !== 'pending' && receipt.command?.finishedAt !== null)) continue;
     let pull = pulls.get(publication.pr);
     if (!pull) {
       const observed = observePull(publication.pr);
@@ -26,22 +40,24 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
 }
 
 /** A body writer retires observed receipts durably, preserving all other metadata. */
-export function retiredPublicationBody(settings: Pick<ReadinessConfig, 'repository' | 'metadataBudgetBytes'>, body: string, url: string) {
+export function retiredPublicationBody(settings: HistorySettings, body: string, url: string) {
   const state = readBodyState(body, url);
   const original = JSON.stringify(state);
   supersedePublications(settings, state);
   if (!state) { assertBodyBudget(body, settings.metadataBudgetBytes); return body; }
-  const prepared = replaceBodyState(body, state, settings.metadataBudgetBytes);
+  const protection = historyProtection(settings, state);
+  const prepared = replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
   if (prepared === body && JSON.stringify(state) === original) return body;
   state!.version++;
   state!.updatedAt = new Date().toISOString();
-  return replaceBodyState(body, state!, settings.metadataBudgetBytes);
+  return replaceBodyState(body, state!, settings.metadataBudgetBytes, undefined, protection);
 }
 
 /** Persist retirement before non-metadata side effects, with preflight and exact readback. */
-export function retirePublications(settings: ReadinessConfig, number: number) {
+export function retirePublications(settings: ReadinessConfig, number: number, reserved = false): boolean {
+  if (!reserved) return withIssueWriter(settings.repository, number, () => retirePublications(settings, number, true));
   const endpoint = `repos/${settings.repository}/issues/${number}`;
-  const schema = z.object({ body: z.string().nullable() });
+  const schema = issueBodySchema;
   const before = schema.parse(github(endpoint));
   if (before.body === null) return false;
   const body = retiredPublicationBody(settings, before.body, `https://github.com/${settings.repository}/issues/${number}`);
