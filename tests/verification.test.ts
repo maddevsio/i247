@@ -25,6 +25,26 @@ it('rejects unknown targets, foreign identity and nonexact selectors before exec
  expect(()=>runVerification(config(),actors.coordinator,input())).toThrow('Forbidden');
  expect(spawnSync).not.toHaveBeenCalled();
 });
+it('isolates verification to the selected project root and target',()=>{
+ const settings=config();
+ settings.projects.other=structuredClone(settings.projects.sample);
+ settings.projects.other.root='/other';
+ settings.projects.other.verification!.quality.target='other-check';
+ vi.mocked(spawnSync).mockClear();
+ vi.mocked(spawnSync).mockImplementation((command,args)=>({pid:1,output:[],signal:null,status:0,stderr:'',stdout:command==='git'?(args!.includes('--porcelain')?'':args!.includes('HEAD')?candidateSha:String(args![1])):'passed'}));
+ for(const [projectId,checkout,target] of [['sample','/checkout','check'],['other','/other','other-check']]){
+  vi.mocked(spawnSync).mockClear();
+  const result=runVerification(settings,actors.implementer,{...input(),projectId,checkout});
+  expect(result).toMatchObject({passed:true,checkout,command:['make','--no-print-directory',target]});
+  for(const [command,args,options] of vi.mocked(spawnSync).mock.calls){
+   if(command==='git')expect(args?.slice(0,2)).toEqual(['-C',checkout]);
+   else expect(options).toMatchObject({cwd:checkout});
+  }
+ }
+ vi.mocked(spawnSync).mockClear();
+ expect(runVerification(settings,actors.implementer,{...input(),checkout:'/other'})).toMatchObject({passed:false,error:expect.stringContaining('does not match')});
+ expect(spawnSync).not.toHaveBeenCalled();
+});
 it('rejects foreign checkout, dirty or moving revisions and failed git inspection',()=>{
  expect(runVerification(config(),actors.implementer,{...input(),checkout:'/other'}).passed).toBe(false);
  vi.mocked(spawnSync).mockReturnValueOnce({pid:1,output:[],signal:null,status:1,stdout:'',stderr:''});

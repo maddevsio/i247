@@ -184,6 +184,7 @@ describe('advisory command capacity port', () => {
     const output: string[] = [];
     const args = ['--config', path, '--role', 'coordinator', '--session', 'capacity-operator'];
     runCli([...args, 'capacity'], value => { output.push(value); });
+    expect(() => runCli([...args, '--project', 'sample', 'capacity'], () => {})).toThrow('factory-wide');
     expect(JSON.parse(output[0])).toMatchObject({ source: 'command', products: [{ product: 'codex' }] });
     for (const invalid of [[], [...args, '--db', '', 'capacity'], [...args, 'capacity', 'extra']]) {
       expect(() => runCli(invalid.length === 0 ? ['capacity'] : invalid, () => {})).toThrow('capacity requires');

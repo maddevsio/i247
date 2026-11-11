@@ -1,11 +1,15 @@
 import { execFileSync } from 'node:child_process';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { startupContext } from '../src/bootstrap.js';
+import { loadConfig } from '../src/config-file.js';
 import { runCli } from '../src/cli.js';
 import { commandHelp, roleCommands } from '../src/command-catalog.js';
 import { authorize } from '../src/authorization.js';
 import { createGithubTools, callTool } from '../src/tools.js';
 import { actors, configuration } from './fixture.js';
+import { temporaryDirectory } from './temp-directory.js';
 
 describe('CLI bootstrap contract', () => {
   it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
@@ -46,10 +50,10 @@ describe('CLI bootstrap contract', () => {
       expect(()=>startupContext(config,role,'sample')).toThrow('Unknown role');
       expect(()=>startupContext(config,'reviewer',role)).toThrow('Unknown project');
     }
-    expect(commandHelp(config,'coordinator','task-update').schema).toHaveProperty('oneOf');
-    expect(commandHelp(config,'reviewer','task-decision').command).toContain('SESSION=<actual-T3-thread-id>');
-    expect(()=>commandHelp(config,'reviewer','task-update')).toThrow('unavailable');
-    expect(()=>commandHelp(config,'reviewer','pr-status')).toThrow('supports');
+    expect(commandHelp(config,'coordinator','task-update','sample','examples/factory.yaml').schema).toHaveProperty('oneOf');
+    expect(commandHelp(config,'reviewer','task-decision','sample','examples/factory.yaml').command).toContain('SESSION=<actual-T3-thread-id>');
+    expect(()=>commandHelp(config,'reviewer','task-update','sample','examples/factory.yaml')).toThrow('unavailable');
+    expect(()=>commandHelp(config,'reviewer','pr-status','sample','examples/factory.yaml')).toThrow('supports');
     config.projects.sample.context.product='я'.repeat(10000);
     expect(()=>startupContext(config,'reviewer','sample')).toThrow('exceeds');
     expect(()=>authorize(config,{role:'constructor',sessionId:'x'},'github.update')).toThrow('Forbidden');
@@ -65,6 +69,12 @@ describe('CLI bootstrap contract', () => {
     const args=['--config','examples/factory.yaml','--role','reviewer','--project','sample'];
     runCli([...args,'context-get'],write);expect(JSON.parse(output.pop()!).role).toBe('reviewer');
     runCli([...args,'command-help','task-decision'],write);expect(JSON.parse(output.pop()!).schema).toBeDefined();
+    expect(()=>runCli(['--config','examples/factory.yaml','--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow('Unknown project');
+    expect(()=>commandHelp(configuration(),'reviewer','task-decision','missing','config.yaml')).toThrow('Unknown project');
+    const handoff=JSON.parse(startupContext(configuration(),'reviewer','sample','alternate config.yaml'));
+    expect(handoff.next).toContain("PROJECT='sample' CONFIG='alternate config.yaml'");
+    expect(handoff.prReadiness.start).toContain("PROJECT='sample' CONFIG='alternate config.yaml'");
+    expect(commandHelp(configuration(),'reviewer','task-decision','sample','alternate config.yaml').command).toContain("PROJECT='sample' CONFIG='alternate config.yaml'");
     for (const flag of ['--config','--role','--project']) {
       const missing=args.slice();missing.splice(missing.indexOf(flag),2);
       expect(()=>runCli([...missing,'context-get'],write)).toThrow('requires');
@@ -82,6 +92,38 @@ describe('CLI bootstrap contract', () => {
     expect(()=>execFileSync('make',['--no-print-directory','context-get','ROLE=','PROJECT=sample'],{stdio:'pipe'})).toThrow();
     expect(()=>execFileSync('make',['--no-print-directory','context-get','ROLE=reviewer','PROJECT='],{stdio:'pipe'})).toThrow();
   });
+  it('keeps each selected target in executable bootstrap and command-help handoffs', () => {
+    for (const project of ['alpha', 'beta']) {
+      const config = 'examples/two-target.yaml';
+      const bootstrap = JSON.parse(execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=implementer', `PROJECT=${project}`, `CONFIG=${config}`], { encoding: 'utf8' }));
+      const selectors = `PROJECT='${project}' CONFIG='${config}'`;
+      for (const command of [bootstrap.prReadiness.start, bootstrap.prReadiness.check, bootstrap.prReadiness.delivery]) expect(command).toContain(selectors);
+      const guidance = bootstrap.next.split('; then ')[1].replace('make ', 'make --no-print-directory ').replace('COMMAND=<task-update|task-decision>', 'COMMAND=task-update').replace(' for the executable input schema', '');
+      const help = JSON.parse(execFileSync('sh', ['-c', guidance], { encoding: 'utf8' }));
+      expect(help.command).toContain(selectors);
+      expect(help.next).toContain(selectors);
+    }
+  });
+  it('routes generated status and delivery handoffs to each selected repository', () => {
+    const temp = temporaryDirectory('handoff-gh-');
+    try {
+      const log = join(temp.path, 'calls');
+      const gh = join(temp.path, 'gh');
+      writeFileSync(gh, '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HANDOFF_LOG"\nexit 1\n'); chmodSync(gh, 0o755);
+      const env = { ...process.env, PATH: `${temp.path}:${process.env.PATH}`, HANDOFF_LOG: log };
+      for (const project of ['alpha', 'beta']) {
+        const bootstrap = JSON.parse(startupContext(loadConfig('examples/two-target.yaml'), 'implementer', project, 'examples/two-target.yaml'));
+        for (const handoff of [bootstrap.prReadiness.start, bootstrap.prReadiness.check, bootstrap.prReadiness.delivery]) {
+          writeFileSync(log, '');
+          const command = handoff.replace('make ', 'make --no-print-directory ').replace('ISSUE=N', 'ISSUE=8').replace('PR=N', 'PR=17')
+            .replace('SHA=<full-head-sha>', `SHA=${'a'.repeat(40)}`).replace(' CONTRACT=<configured-contract>', '');
+          expect(() => execFileSync('sh', ['-c', command], { env, stdio: 'pipe' })).toThrow();
+          expect(readFileSync(log, 'utf8')).toContain(`repos/example/${project}/`);
+          expect(readFileSync(log, 'utf8')).not.toContain(`repos/example/${project === 'alpha' ? 'beta' : 'alpha'}/`);
+        }
+      }
+    } finally { temp.remove(); }
+  }, 15000);
 });
 
 it('main executes the same CLI entry and writes one bootstrap document', async () => {
