@@ -13,6 +13,14 @@ make review PROJECT=sample ROLE=reviewer SESSION=review-thread ISSUE=8 PR=17 VER
 make deliver PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 PR=17
 ```
 
+After push, read `ci-status` and dispatch its suggested command once if needed,
+then run `make ci-status PROJECT=sample SHA=<full-head-sha> REF=<branch> PR=N WAIT=1`.
+On success publish `task-result` immediately; on failure read the brief, fix and
+repeat the validation chain. WAIT polls read-only for up to 30 minutes, shows
+queued duration on stderr, and prints the normal result (including JSON when
+requested); it exits 0 for success and 2 for failure, cancellation, timeout or
+unavailable/stale evidence. It never dispatches CI.
+
 The harness derives the assignment, version, cycle, PR head SHA and request ID.
 It publishes using the existing BODY protocol and reads back. `task-result`
 records an owner declaration for owned result criteria; CI evidence comes from
