@@ -1,4 +1,5 @@
 import { ZodError } from 'zod';
+import { GithubRateLimit } from './github-process.js';
 import { runCli } from './cli.js';
 import { VerbRefusal } from './verb-refusal.js';
 
@@ -7,6 +8,7 @@ try {
 } catch (error) {
   const refusal = error instanceof ZodError ? new VerbRefusal(error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ')) : error;
   if (!(refusal instanceof VerbRefusal)) throw error;
-  process.stderr.write(`Refused: ${refusal.message.replace(/[\r\n]+/g, ' ')}\n`);
+  process.stderr.write(`${refusal instanceof GithubRateLimit ? "" : "Refused: "}${refusal.message.replace(/[\r\n]+/g, ' ')}\n`);
+
   process.exitCode = 2;
 }

@@ -42,3 +42,14 @@ conversation's language.
    to the coordinator. Publication or closure alone does not prove acceptance.
 
 Release and reassignment rules are documented in the same command reference.
+
+A published independent decision can remain valid after a base-branch merge when
+Git reaches the exact approved commit through first-parent base merges only,
+proving the task commit IDs are unchanged, and every merge has an empty remerge diff. Status names the original approved
+SHA; receipts retain that SHA, cycle, ownership and requirements. Delivery still
+requires green CI on the new head. Each configured decision can set
+`carryOverOnBaseMerge: false` (default true). Missing local Git objects fail closed;
+fetch the PR and base history before observing carry-over. New task commits never
+carry decisions. When a merge has a nonempty remerge diff, status provides the exact
+`git range-diff` and `git show --remerge-diff` commands naming every non-clean merge for a narrow independent
+re-check. Pending or superseded publications never become published decisions.

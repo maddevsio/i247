@@ -13,6 +13,12 @@ make review PROJECT=sample ROLE=reviewer SESSION=review-thread ISSUE=8 PR=17 VER
 make deliver PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 PR=17
 ```
 
+`task-status` and `handover` share a result/CI/decision summary and derive the next
+action from the live candidate: merge its current base when behind, obtain
+exact-head CI, record missing required decision purposes, then guarded delivery.
+Historical worker instructions remain in JSON as `reported`; they do not override
+current evidence. A ready phase does not bypass the delivery gate.
+
 After push, read `ci-status` and dispatch its suggested command once if needed,
 then run `make ci-status PROJECT=sample SHA=<full-head-sha> REF=<branch> PR=N WAIT=1`.
 On success publish `task-result` immediately; on failure read the brief, fix and
@@ -49,7 +55,7 @@ NOTES must contain a nonempty `## Checked` section with commands and observation
 `humanHandoff: false` is the default. When true, NOTES also require a nonempty
 `## For a human` section with a URL/command, manual steps and expected result.
 Both sections are preserved in the PR comment. Reject with the failing AC-NN and
-reproduction. Assign acceptors after review passes; deliver after all required
+reproduction. Assignment of a later configured purpose refuses until earlier required decisions are published and positive for the live PR head, including assignment retries. Assign acceptors after review passes; deliver after all required
 decisions. The comment starts `<marker>: <VERDICT> @ <full-head-sha>`.
 The compatibility `task-decision` JSON interface remains available.
 
@@ -64,7 +70,11 @@ it with `task-release TARGET_ROLE=reviewer`, then assigns it again before review
 
 If publication fails, repeat the same command with the same notes and arguments.
 It recovers the saved receipt and observes an existing matching comment before
-posting again. GitHub writes are not transactional; this is explicit recovery,
+posting again. A pending publication is superseded when its PR head changes or the PR closes or merges. Superseded receipts remain visible in task and PR status, retain their decisions for the original SHA, do not block writers, and cannot be retried. Every successful metadata or body publisher persists observed retirement before its external side effects, including task-edit, task-ready and deliver. Restoring a prior head or reopening a PR cannot revive a retired request.
+
+While a publication is pending, other requests on that issue are refused; the named owner must retry the original command. Review, decision and result retries retain the original candidate SHA. If the head changed, re-check the new head and provide a new scoped report instead of replaying the original evidence. Later configured decision purposes require earlier purposes to have published passing decisions for the same head.
+
+GitHub writes are not transactional; this is explicit recovery,
 not an exactly-once execution guarantee.
 
 `task-assign` prints the thread title to use: `<role>-<issue>`, with `-c<cycle>`

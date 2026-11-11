@@ -1,4 +1,6 @@
-# Working on project-24-7
+# Working on Изделие 247
+
+Read [principles](docs/principles.md) before starting work.
 
 Read README.md and docs/architecture.md before editing. Approved GitHub issues
 and explicit manual reconciliation define scope. Use Make targets. Work on

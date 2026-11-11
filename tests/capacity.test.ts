@@ -1,3 +1,4 @@
+import * as githubProcess from '../src/github-process.js';
 import * as processes from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,6 +30,7 @@ describe('advisory command capacity port', () => {
   let config: ReturnType<typeof configuration>;
   let execute: MockInstance<typeof processes.spawnSync>;
   beforeEach(() => {
+    vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
     directory = mkdtempSync(join(tmpdir(), 'factory-capacity-'));
     config = configuration();
     config.capacitySource = { command: ['capacity-command', '--json'], cwd: directory, cacheFile: join(directory, 'cache.json') };
@@ -41,7 +43,15 @@ describe('advisory command capacity port', () => {
     delete config.capacitySource;
     const snapshot = { source: 'builtin', status: 'unknown', reason: null, observed_at: null, freshness: 'unknown', cached: false, products: [] } as const;
     vi.spyOn(await import('../src/capacity-native.js'), 'builtinCapacity').mockResolvedValue({ ...snapshot, products: [] });
-    expect(await capacitySnapshot(config)).toEqual(snapshot);
+    expect(await capacitySnapshot(config)).toEqual({ ...snapshot, github: null });
+  });
+
+  it('includes live GitHub core quota alongside external observations without caching it', async () => {
+    vi.mocked(githubProcess.githubCore).mockReturnValue({ remaining: 123, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
+    expect((await capacitySnapshot(config)).github).toEqual({ remaining: 123, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
+    vi.mocked(githubProcess.githubCore).mockReturnValue(null);
+    expect(await capacitySnapshot(config)).toMatchObject({ cached: true, github: null });
+    expect(JSON.parse(readFileSync(config.capacitySource!.cacheFile, 'utf8')).snapshot).not.toHaveProperty('github');
   });
 
   it('projects only safe observed quota fields and reuses one fresh snapshot across calls', async () => {
