@@ -7,7 +7,7 @@ import { prCheck } from './pr-status.js';
 export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker = 'Review') {
   const root = `repos/${settings.repository}`;
   const current = z.object({ head: z.object({ sha: z.string() }) }).parse(github(`${root}/pulls/${pr}`));
-  if (current.head.sha !== sha) throw new Error('Review candidate changed before comment publication');
+  if (current.head.sha !== sha) throw new Error('Decision candidate changed before comment publication');
   const user = z.object({ login: z.string() }).parse(github('user'));
   const body = `${marker}: ${verdict.toUpperCase()} @ ${sha}\n\n${notes}\n\n<!-- ${requestId} -->`;
   const schema = z.object({ body: z.string(), user: z.object({ login: z.string() }) });
@@ -16,7 +16,7 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
   if (!exists()) execFileSync('gh', ['api', endpoint, '--method', 'POST', '--input', '-'], {
     encoding: 'utf8', input: JSON.stringify({ body }), timeout: 30000, maxBuffer: 1048576, stdio: ['pipe', 'pipe', 'pipe'],
   });
-  if (!exists()) throw new Error('Review comment readback failed; retry the same review command');
+  if (!exists()) throw new Error('Decision comment readback failed; retry the same decide or review command');
 }
 
 /** Published exact-head readiness precedes merge; retries observe external outcomes first. */

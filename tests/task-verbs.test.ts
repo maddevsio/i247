@@ -1,3 +1,4 @@
+import { recordGithubDecision } from '../src/github-update.js';
 import { publishReviewComment } from '../src/verb-publication.js';
 import { projectTaskStatus } from '../src/task-status.js';
 import { observePr } from '../src/pr-observation.js';
@@ -365,4 +366,40 @@ it('shares review-alias retry receipts and supports purpose and verdict words be
   expect(f.state().decisions.at(-1)!.purpose).toBe('business');
   expect(comments.at(-1)!.body).toContain(`Release: READY @ ${candidateSha}`);
   expect(projectTaskStatus(readinessForIssue(settings, 8), 8).decisions.at(-1)!.purpose).toBe('business');
+});
+
+it('publishes product decisions through the CLI with JSON receipts and recovers uncertain comment writes', () => {
+  configured(); assign('acceptor');
+  const directory = temporaryDirectory('product-decision-');
+  const notes = path.join(directory.path, 'notes.md');
+  const config = path.join(directory.path, 'config.json');
+  fs.writeFileSync(notes, checked); fs.writeFileSync(config, JSON.stringify(f.config));
+  const argv = ['--config', config, '--project', 'sample', '--role', 'acceptor', '--session', 'acceptor', '--issue', '8', '--pr', '17', '--verdict', 'accept', '--notes', notes, '--format', 'json', 'decide'];
+  uncertain = 'comment';
+  expect(() => runCli(argv, () => {})).toThrow('uncertain');
+  uncertain = '';
+  const output: string[] = []; runCli(argv, value => output.push(value));
+  expect(JSON.parse(output[0])).toMatchObject({ command: 'decide', requestId: f.state().decisions[0].id });
+  expect(comments).toHaveLength(1);
+  directory.remove();
+});
+
+it('rejects product scope without its configured criterion and never accepts caller-supplied revision or purpose', () => {
+  configured(); assign('acceptor');
+  const state = f.state(); state.decisionAssignments[0].scope = ['SCOPE']; f.setState(state);
+  expect(() => decide()).toThrow('no current-cycle acceptance criterion');
+  expect(comments).toHaveLength(0);
+  for (const extra of [{ sha: previousSha }, { purpose: 'review' }]) expect(() => run('decide', { pr: 17, verdict: 'accept', notes: checked, ...extra }, actors.acceptor)).toThrow();
+});
+
+it('keeps the compatibility decision interface from impersonating reserved human decisions', () => {
+  const settings = configured(); assign('acceptor');
+  settings.decisions!.acceptance.kind = 'human';
+  const state = f.state();
+  expect(() => recordGithubDecision(f.config, actors.acceptor, {
+    projectId: 'sample', issue: 8, action: 'record', requestId: 'human-attempt', expectedVersion: state.version,
+    assignmentId: state.decisionAssignments[0].id, purpose: 'acceptance', pr: 17, sha: candidateSha, workCycle: 1,
+    scope: ['ACCEPTANCE'], verdict: 'passed', evidence: [f.pull.html_url], reason: checked,
+  })).toThrow('reserved');
+  expect(f.state().decisions).toHaveLength(0);
 });

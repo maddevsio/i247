@@ -192,6 +192,7 @@ function decisionOperation(config: FactoryConfig, actor: Actor) {
       decision.revokedAt = now;
       return;
     }
+    if (decisionsFor(settings)[input.purpose]?.kind === 'human') throw new Error('Human decisions are reserved');
     authorize(config, actor, decisionsFor(settings)[input.purpose]?.guidance === 'product' ? 'acceptance.record' : 'review.record');
     const assigned = state.decisionAssignments.find(a => a.id === input.assignmentId);
     if (!decisionsFor(settings)[input.purpose]?.roles.includes(actor.role) || !assigned?.active || assigned.role !== actor.role || assigned.sessionId !== actor.sessionId
