@@ -587,8 +587,10 @@ it.each(['review', 'decide', 'task-result'])('keeps a failed %s invocation bound
 });
 
 it('requires earlier legacy acceptance before a third configured purpose', () => {
-  f.config.roles.business = { ...f.config.roles.acceptor };
-  f.config.projects.sample.githubReadiness!.decisionRoles!.business = ['business'];
+  const settings = configured();
+  settings.decisions!.acceptance.criterion = '';
+  settings.decisions!.acceptance.roles = ['acceptor'];
+  settings.decisions!.business = { ...settings.decisions!.acceptance, roles: ['business'] };
   assign(); review(); assign('business');
   expect(() => decide('business')).toThrow('Earlier decision acceptance');
 });

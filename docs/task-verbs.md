@@ -64,7 +64,9 @@ it with `task-release TARGET_ROLE=reviewer`, then assigns it again before review
 
 If publication fails, repeat the same command with the same notes and arguments.
 It recovers the saved receipt and observes an existing matching comment before
-posting again. GitHub writes are not transactional; this is explicit recovery,
+posting again. While a publication is pending, other requests on that issue are refused; the named owner must retry the original command. Review, decision and result retries retain the original candidate SHA. If the head changed, re-check the new head and provide a new scoped report instead of replaying the original evidence. Later configured decision purposes require earlier purposes to have published passing decisions for the same head.
+
+GitHub writes are not transactional; this is explicit recovery,
 not an exactly-once execution guarantee.
 
 `task-assign` prints the thread title to use: `<role>-<issue>`, with `-c<cycle>`
