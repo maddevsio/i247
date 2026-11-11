@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
-import type { Actor } from './domain/types.js';
-import { authorize } from './authorization.js';
-import { bodyStateSchema, progressSchema, currentDecision, readBodyState, replaceBodyState, type BodyState } from './github-body.js';
+import { authorize, type Actor } from './authorization.js';
+import { bodyStateSchema, progressSchema, currentDecision, pendingPublications, readBodyState, replaceBodyState, type BodyState } from './github-body.js';
 import { prCheck } from './pr-status.js';
 import { managedSection } from './markdown-source.js';
 import { github, verifyBodyWriter, readinessForIssue, type ReadinessConfig } from './pr-observation.js';
@@ -76,7 +75,7 @@ type IssueResponse = z.infer<typeof issueResponse>;
 
 function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessConfig): string {
   const cell = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
-  const pending = state.requests.filter(r => r.publication?.status === 'pending');
+  const pending = pendingPublications(state);
   const currentRequirements = requirements(before.body).hash === state.requirements.hash;
   const start = '<!-- project-24-7:execution:start -->';
   const end = '<!-- project-24-7:execution:end -->';

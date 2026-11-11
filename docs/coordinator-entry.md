@@ -1,5 +1,7 @@
 # Durable coordinator entry v1
 
+Discover the current GitHub intake using the concrete read-only `queue.command` from generated bootstrap; then inspect each selected issue with `make task-status ISSUE=N FORMAT=json`. Labels do not prove admission. Keep one owner-bound native T3 alarm at `nativeScheduleIntervalMs=300000` (five minutes), reuse it on resume, and disable it on an explicit stop. No local scheduler or polling loop.
+
 Run `make context-get ROLE=<configured-coordinator> PROJECT=sample`. Follow configured capabilities: status, dispatch/steer, permitted transition, implemented publisher, schedule ownership, root routing, yield. Specialists own implementation, domain analysis, review and acceptance. Do not assemble issue/PR bodies manually or fall back to broad GH PATCH; route a missing tool as a bounded task to an appropriate available or new owner. Release any conflicting writer before reassignment; do not revive a stopped worker. Assign one writer per conflicting resource, including each PR body.
 
 Before an inter-agent send, use durable references to identify the current assigned owner. Never auto-resume an explicitly stopped or superseded assignment by sending to its old thread; release conflicting writers before reassignment and retain one writer per resource.

@@ -1,7 +1,7 @@
 import { githubUpdateInput, githubDecisionInput, updateGithubTask, recordGithubDecision } from './github-update.js';
 import type { z } from 'zod';
 import type { Capability, FactoryConfig } from './config.js';
-import type { Actor } from './domain/types.js';
+import type { Actor } from './authorization.js';
 
 export interface FactoryTool {
   name: Capability;

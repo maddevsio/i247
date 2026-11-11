@@ -1,8 +1,20 @@
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import type { FactoryConfig } from './config.js';
-import { authorize } from './authorization.js';
-import type { Actor, VerificationResult } from './domain/types.js';
+import { authorize, type Actor } from './authorization.js';
+
+interface VerificationResult {
+  passed: boolean;
+  command: string[];
+  checkout: string;
+  before: string | null;
+  after: string | null;
+  exitCode: number | null;
+  signal: string | null;
+  error: string | null;
+  stdout: string;
+  stderr: string;
+}
 
 function git(root: string, args: string[]): string {
   const result = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', timeout: 10000, maxBuffer: 65536 });

@@ -8,6 +8,15 @@ import { createGithubTools, callTool } from '../src/tools.js';
 import { actors, configuration } from './fixture.js';
 
 describe('CLI bootstrap contract', () => {
+  it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
+    const config = configuration();
+    const context = JSON.parse(startupContext(config, 'coordinator', 'sample'));
+    expect(context.queue.command).toBe(`gh issue list --repo ${config.projects.sample.githubReadiness!.repository} --state open --limit 50 --json number,title,labels,url`);
+    expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
+    expect(JSON.parse(startupContext(config, 'implementer', 'sample')).queue).toBeNull();
+    delete config.projects.sample.githubReadiness;
+    expect(JSON.parse(startupContext(config, 'coordinator', 'sample')).queue).toBeNull();
+  });
   it('publishes supported role commands and scoped authority without ghost endpoints', () => {
     const config = configuration();
     for (const role of Object.keys(config.roles)) {

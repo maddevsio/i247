@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/config-file.js';
@@ -45,6 +46,10 @@ beforeEach(() => { childRecords = new Map(); childBodies = new Map(); currentBod
 const status = () => taskStatus(observeTask(settings(), 8));
 
 describe('bounded actionable GitHub task status', () => {
+  it('accepts the actual shipped issue template as a canonical task description', () => {
+    const template = readFileSync('.github/ISSUE_TEMPLATE/production-task.md', 'utf8');
+    expect(issueRequirements(template)).toContain('## Acceptance');
+  });
   it('keeps a managed assignment without a binding unknown and renders an empty decision scope', () => {
     const state = canonicalState();
     state.binding = null;

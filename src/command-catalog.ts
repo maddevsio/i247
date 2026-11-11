@@ -21,5 +21,5 @@ export function commandHelp(config: FactoryConfig, role: string, command: string
   const schema = command === 'task-update' ? githubUpdateInput : command === 'task-decision' ? githubDecisionInput : undefined;
   if (!schema) throw new Error('Input schema help supports task-update and task-decision');
   return { command: `make ${command} ROLE=${role} SESSION=<actual-T3-thread-id> INPUT=operation.json`, schema: z.toJSONSchema(schema),
-    next: 'Read make task-status ISSUE=N FORMAT=json for canonical version, ownership, cycle and next action. Use the actual assigned T3 thread as SESSION. Preserve requestId on explicit retry; never guess mechanical identifiers.' };
+    next: 'Read make task-status ISSUE=N FORMAT=json for canonical version, ownership, cycle, criteria and next action. Use the actual assigned T3 thread as SESSION. Preserve requestId on explicit retry; never guess mechanical identifiers.' };
 }

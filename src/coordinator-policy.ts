@@ -1,5 +1,6 @@
 /** Operator-executed T3 policy, not a factory scheduler or execution adapter. */
 export const coordinatorPolicy = {
+  nativeScheduleIntervalMs: 300000,
   scope: 'Status, dispatch, steer, permitted transition, implemented publisher, schedule ownership, root routing, yield only. Never implement code, perform domain analysis or review; never accept specialist work, manually assemble issues/PRs or use broad GitHub PATCH fallback. Missing tools are bounded specialist work, not coordinator implementation authority.',
   wakeup: [
     'Use native T3 schedule tools under current configuration and owner instructions. Inspect the existing owner-bound alarm and its actual state and cadence; do not create a duplicate or take over another owner schedule.',
