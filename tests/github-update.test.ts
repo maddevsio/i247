@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGithubTools, callTool } from '../src/tools.js';
@@ -224,11 +225,11 @@ describe('independent decisions and permitted coordinator transitions', () => {
     expect(() => assign('another-assignment')).toThrow('Decision scope already assigned');
   });
 
-  it('assigns changed requirements on an unassigned child atomically without reviving its parent owner', () => {
+  it.each(['## Outcome and problem\n\nCurrent child requirements after manual refinement.\n', '## Цель\nНазначить задачу.\n## Сделать\nПроверить результат.\n', 'Plain child requirements.'])('assigns changed child requirements atomically: %s', text => {
     const state = canonicalState(12); state.assignment = null; state.binding = null; f.setState(state);
     const parent = f.state(); parent.assignment!.active = false; f.setState(parent);
     const issue = f.issues.get(12)!;
-    issue.body = replaceBodyState('## Outcome and problem\n\nCurrent child requirements after manual refinement.\n', state);
+    issue.body = replaceBodyState(text, state);
     const untouched = issue.body;
     const input = { projectId: 'sample', issue: 12, expectedVersion: state.version, requestId: 'fresh-child-owner', action: 'assign',
       targetId: 'child-implementation', targetOwner: 'fresh-worker', targetRole: 'implementer', targetSession: actors.implementer.sessionId,
@@ -239,7 +240,8 @@ describe('independent decisions and permitted coordinator transitions', () => {
     expect(issue.body).toBe(untouched);
     expect(update(input, actors.coordinator)).toMatchObject({ status: 'recorded', version: 2 });
     const assigned = f.state(12);
-    expect(assigned.requirements.snapshot).toContain('Current child requirements after manual refinement.');
+    expect(assigned.requirements.snapshot).toBe(text.startsWith('## Outcome and problem') ? text : text.trim());
+    expect(assigned.requirements.hash).toBe(createHash('sha256').update(assigned.requirements.snapshot).digest('hex'));
     expect(assigned.requirementsHistory).toEqual([{ requirements: state.requirements, reference: taskUrl(12), at: state.updatedAt }]);
     expect(assigned.assignment).toMatchObject({ id: input.targetId, sessionId: actors.implementer.sessionId, workCycle: 1, scope: input.scope });
     expect(assigned.binding?.link).toBe(input.targetReference);
