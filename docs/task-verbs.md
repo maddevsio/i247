@@ -31,7 +31,13 @@ not an exactly-once execution guarantee.
 `task-assign` prints the thread title to use: `<role>-<issue>`, with `-c<cycle>`
 for cycles after the first. Title T3 threads with this harness-derived alias.
 It is stable across reruns. Optional top-level config `t3.environmentId` supplies
-the environment for T3 links; JSON retains the original thread identity.
+the environment for T3 links. With it set, task-status text adds a `thread:`
+link. Other text identity fields show aliases; JSON retains the original thread identity.
+
+```yaml
+t3:
+  environmentId: your-t3-environment-id
+```
 
 To release the current assignment of a role, use:
 

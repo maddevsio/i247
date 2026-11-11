@@ -1,6 +1,6 @@
 [
   {
-    "name": "context-get",
+    "name": "briefing",
     "inputs": "ROLE=id PROJECT=id [CONFIG=path]",
     "description": "Read role bootstrap",
     "permission": null
@@ -13,13 +13,13 @@
   },
   {
     "name": "task-status",
-    "inputs": "PROJECT=id [CONFIG=path] ISSUE=N [FORMAT=json|markdown|brief]",
-    "description": "Read current owner and next action; brief is bounded, json has full details",
+    "inputs": "PROJECT=id [CONFIG=path] ISSUE=N [FORMAT=text|json]",
+    "description": "Read current owner and next action; JSON has full details",
     "permission": null
   },
   {
     "name": "pr-status",
-    "inputs": "PROJECT=id [CONFIG=path] PR=N ISSUE=N [FORMAT=json|markdown]",
+    "inputs": "PROJECT=id [CONFIG=path] PR=N ISSUE=N [FORMAT=text|json]",
     "description": "Read current PR readiness",
     "permission": null
   },
