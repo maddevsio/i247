@@ -154,5 +154,11 @@
     "inputs": "PROJECT=id ROLE=coordinator SESSION=thread",
     "description": "Rebuild coordinator inventory and operating rules from recorded facts",
     "permission": null
+  },
+  {
+    "name": "deliver-queue",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=thread [MAX=n]",
+    "description": "Deliver approved current-base candidates in priority order; report blocked items",
+    "permission": "github.update"
   }
 ]

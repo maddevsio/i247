@@ -19,7 +19,7 @@ dependencies:
 
 node_modules/.package-lock.json: dependencies
 
-help build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver task-new task-edit: node_modules/.package-lock.json
+help build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver deliver-queue task-new task-edit: node_modules/.package-lock.json
 
 build typecheck lint duplicates deadcode:
 	npm run $@
@@ -128,3 +128,8 @@ HARNESS_RUNTIME ?= $(HOME)/.local/share/project-24-7/runtime
 .PHONY: harness-install harness-update harness-rollback
 harness-install harness-update harness-rollback: node_modules/.package-lock.json
 	@HARNESS_RUNTIME="$(HARNESS_RUNTIME)" node --import tsx src/harness-runtime-main.ts "$@" "$(abspath $(CONFIG))" "$(or $(REF),origin/main)"
+
+.PHONY: deliver-queue
+deliver-queue:
+	@test -n "$(PROJECT)" -a -n "$(ROLE)" -a -n "$(SESSION)"
+	@node --import tsx src/main.ts --config "$(CONFIG)" --project "$(PROJECT)" --role "$(ROLE)" --session "$(SESSION)" $(if $(MAX),--max "$(MAX)") --format "$(FORMAT)" deliver-queue
