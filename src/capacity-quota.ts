@@ -1,0 +1,19 @@
+import type { CapacitySnapshot } from './capacity-schema.js';
+
+export type ProductQuota = CapacitySnapshot['products'][number];
+export class QuotaFailure extends Error {
+  constructor(readonly reason: NonNullable<ProductQuota['quota']['reason']>) { super(reason); }
+}
+export function failedQuota(reason: NonNullable<ProductQuota['quota']['reason']>): ProductQuota['quota'] {
+  return { status: 'unknown', reason, source: null, observed_at: null, ordinary_usage_allowed: null, freshness: null, age_seconds: null, pools: [] };
+}
+export function observedQuota(source: ProductQuota['quota']['source'], pools: ProductQuota['quota']['pools'], allowed: boolean | null): ProductQuota['quota'] {
+  return { status: 'available', reason: null, source, observed_at: new Date(Date.now()).toISOString(), ordinary_usage_allowed: allowed, freshness: 'live', age_seconds: 0, pools };
+}
+export function quotaWindow(minutes: number | null, used: number, resets: string | null): ProductQuota['quota']['pools'][number]['windows'][number] {
+  const expired = resets !== null && Date.parse(resets) <= Date.now();
+  const clamped = Math.max(0, used);
+  const rounded = clamped < 100 ? Math.min(99, Math.round(clamped)) : Math.min(1000, Math.round(clamped));
+  return { window_minutes: minutes, used_percent: expired ? null : rounded, remaining_percent: expired ? null : Math.max(0, 100 - rounded),
+    resets_at: resets === null ? null : new Date(resets).toISOString(), state: expired ? 'expired_window' : used >= 100 ? 'exhausted' : 'open' };
+}

@@ -11,7 +11,9 @@ it('runs Make directly from source without dist or compiler calls and preserves 
   const make = (args: string[]) => spawnSync('make', ['--no-print-directory', ...args], { cwd: root, encoding: 'utf8', timeout: 5000 });
   try {
     for (const file of ['src', 'examples', 'Makefile', 'package.json', 'tsconfig.json']) cpSync(file, join(root, file), { recursive: true });
-    writeFileSync(join(root, 'examples/factory.yaml'), JSON.stringify(configuration()));
+    const config = configuration();
+    config.capacitySource = { command: [process.execPath, '-e', "process.stdout.write('{}')"], cwd: root, cacheFile: join(root, 'capacity-cache') };
+    writeFileSync(join(root, 'examples/factory.yaml'), JSON.stringify(config));
     symlinkSync(join(process.cwd(), 'node_modules'), join(root, 'node_modules'));
     const args = ['context-get', 'ROLE=implementer', 'PROJECT=sample'];
     for (const selectors of [[], ['ROLE=', 'PROJECT=sample'], ['ROLE=reviewer', 'PROJECT=']]) {
@@ -31,7 +33,7 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     const warmed = performance.now();
     const warm = make(['capacity']);
     expect(warm.status, warm.stderr).toBe(0);
-    expect(JSON.parse(warm.stdout)).toMatchObject({ source: 'unconnected', status: 'unknown' });
+    expect(JSON.parse(warm.stdout)).toMatchObject({ source: 'command', status: 'unknown', reason: 'malformed' });
     console.info(`runtime smoke: cold=${Math.round(coldMs)}ms warm=${Math.round(performance.now() - warmed)}ms; compiler calls=0`);
     rmSync(join(root, 'dist'), { recursive: true });
     // Fresh source edits, including imports, are observed without a build step.
