@@ -75,6 +75,7 @@ export function ciSnapshot(config: { ciSource?: NonNullable<FactoryConfig['proje
       if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== testedSha)) return finish('stale', 'job_identity_mismatch');
       if (run.status === 'completed' && collection.jobs.every(job => job.status === 'completed')) completedJobs.set(key, evidence.jobs);
       if (run.status !== 'completed' || collection.jobs.some(job => job.status !== 'completed')) return finish('pending', 'not_terminal');
+      if (run.conclusion === 'timed_out' || collection.jobs.some(job => job.conclusion === 'timed_out')) return finish('failure', 'timed_out');
       if (run.conclusion === 'cancelled' || collection.jobs.some(job => job.conclusion === 'cancelled')) return finish('cancelled', 'cancelled');
       if (run.conclusion !== 'success' || collection.jobs.some(job => job.conclusion !== 'success' || job.completed_at === null)) return finish('failure', 'unsuccessful_conclusion');
       if (!source.requiredJobs.every(name => collection.jobs.some(job => job.name === name))) return finish('unavailable', 'missing_required_jobs');

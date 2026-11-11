@@ -23,3 +23,10 @@ green run is reusable; an older successful attempt within a rerun is not.
 
 CI always installs locked dependencies and runs the full gate. Structured
 [results](ci-brief.md) and [cache behavior](npm-cache.md) explain diagnostics.
+
+Every target-project CI job should declare `timeout-minutes`; bound setup and
+installation steps too. This repository uses a 20-minute job limit and 5-minute
+limits for checkout, setup-node, cache restore/save and dependency installation.
+Copy these limits during target onboarding. Native run/job timeouts appear in
+`ci-status` as failure reason `timed_out`, with the existing exact-run retry command.
+Inspect the timeout before explicitly retrying; observation never starts a run.
