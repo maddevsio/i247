@@ -9,11 +9,26 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(workflow.on.workflow_dispatch.inputs.expected_sha).toMatchObject({ required: true, type: 'string' });
   expect(workflow['run-name']).toContain('inputs.candidate_short_sha || github.sha');
   expect(workflow['run-name']).toContain('PR #{0}');
-  const steps = workflow.jobs.check.steps as { name?: string; uses?: string; if?: string; with?: { ref: string }; run?: string }[];
+  const steps = workflow.jobs.check.steps as { name?: string; uses?: string; if?: string; id?: string; with?: Record<string, string>; env?: Record<string, string>; run?: string }[];
   expect(workflow.jobs.check['runs-on']).toEqual(['linux', 'fleet-ci']);
   expect(steps[0].with?.ref).toBe('${{ github.sha }}');
   expect(steps.find(step => step.name === 'Verify candidate identity')?.run).toBe('make ci-check PHASE=identity');
-  expect(steps.find(step => step.name === 'Required gate')?.run).toBe('make ci-check PHASE=gates');
+  const install = steps.find(step => step.name === 'Install locked dependencies')!;
+  const gate = steps.find(step => step.name === 'Required gate')!;
+  expect(install.if).toBeUndefined();
+  expect(gate.if).toBeUndefined();
+  expect(install.run).toContain('NPM_CONFIG_CACHE="$CACHE_ROOT" NPM_CONFIG_PREFER_OFFLINE=true make ci-check PHASE=install');
+  expect(install.run).not.toContain('npm ci --cache');
+  expect(install.run?.match(/make ci-check PHASE=install/g)).toHaveLength(1);
+  expect(gate.run).toContain('make ci-check PHASE=gates');
+  expect(gate.run).not.toContain('tee');
+  for (const step of [install, gate]) {
+    expect(step.env?.NAPI_RS_FORCE_WASI).toBe('error');
+    expect(step.run).toContain('set -euo pipefail');
+  }
+  expect(steps.findIndex(step => step.name === 'Verify candidate identity')).toBeLessThan(steps.findIndex(step => step.id === 'local'));
+  expect(steps.indexOf(install)).toBeLessThan(steps.indexOf(gate));
+  expect(steps.find(step => step.uses === 'actions/setup-node@v4')?.with).toEqual({ 'node-version': '22' });
   expect(steps.find(step => step.name === 'Generated check summary')).toMatchObject({ if: 'always()', run: 'make ci-check PHASE=summary' });
   expect(steps.filter(step => step.name?.startsWith('Retain'))).toHaveLength(2);
 });

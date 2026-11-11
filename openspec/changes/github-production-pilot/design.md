@@ -43,7 +43,10 @@ never independent acceptance. No assignment means unassigned/unknown, even if a
 ready label or human header says running. Child progress is explicitly scoped to
 the parent's existing owner, never a separate assignment invented by the renderer.
 
-Requirements hash uses the exact MAIN body starting at `## Outcome and problem`.
+Requirements hash uses the exact MAIN body starting at one real `## Outcome and problem`
+or `## Outcome` heading, outside code fences and HTML comments. The concise heading
+requires nonempty outcome content before the next heading; comment-only content
+does not qualify. Returned requirements retain their original bytes.
 Managed header is excluded; history is not reverse-parsed as current authority.
 Snapshots are SHA-256 checked. Latest matching owner/cycle reconciliation supersedes
 the old snapshot without deleting it. Projection timestamps come from source
@@ -67,3 +70,19 @@ One bounded metadata schema in managed descriptions holds current requirements, 
 Result/decision operations persist a canonical result with pending publication receipt before publishing, reuse the existing bounded PR publisher, verify target readback, and confirm the receipt in BODY before returning success. Failure/uncertainty retains result and explicit pending retry ref; same request/actor/input resumes actual observations without duplicating verdict/cycle. A different payload under a reused request ID fails. Current head/cycle/requirements are rechecked; stale never becomes current success. GitHub updates are nontransactional, guarded by preflight and exact readback, without rollback/exactly-once claims. Native CI/review observations refresh on bounded event-driven commands; no daemon.
 
 Review P1: parent declarations are separate from an independently assigned child's own blocker, next action, trigger and source timestamp. Review P2: canonical heading is an actual Markdown heading outside projections/fences, with exact snapshot bytes retained. Compact Markdown uses short next/owner/wait/trigger and child/title/state/owner/wait/next; shared references once and complete historical details collapsed/JSON. Historical alarm reports never become current native T3 facts. Quiet Make invocations reuse current dist and put builds on stderr. Root acceptance waits for one frozen checkout/SHA window; exploratory moving-checkout reads are not acceptance.
+
+## Explicit general issue route and primary release
+
+PR status, publication and delivery commands now require explicit `ISSUE` or
+`CONTRACT`. Issue selection resolves its configured contract or shared
+`taskDefaults`; it never falls back to unrelated pilot metadata. Both selectors
+must agree. Task/update/decision routes use the same issue resolution. Missing
+shared defaults fail closed, and missing ownership/evidence stays unknown.
+
+Coordinator `release` records a typed stopped/completed disposition, reason and
+native reference against exact primary ID/cycle/version. It retains bounded
+assignment/report history, invalidates current primary/decision assignments, and
+allows a later fresh-ID assignment in a new cycle. Actual legacy owner/binding
+may be retired without resuming or impersonating it. This is an observed lifecycle
+record, not automatic T3 introspection, issue closure or acceptance policy.
+Native closed issue state is visible separately from criteria readiness.

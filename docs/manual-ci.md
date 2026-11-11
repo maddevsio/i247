@@ -63,7 +63,8 @@ The observer makes GETs only,
 with bounded subprocess time/output, and never dispatches, reruns, polls or
 claims an atomic observation/exactly-once external execution.
 
-PR20's cache branch is preserved independently. When that pending work is
-integrated, its cache install/restore behavior must retain this manual trigger
-contract; its branch-specific cloud smoke must also be explicitly invoked rather
-than restoring automatic feature jobs. No cache facts are relabeled by this task.
+The integrated npm cache optimization retains this manual trigger contract.
+It skips cloud restoration only for an untrusted local successful-install hint;
+locked npm ci and the complete gate remain mandatory. The one-off branch smoke
+workflow source is retired; historical runs remain evidence for their original
+SHAs. See [cache behavior and limits](npm-cache.md).

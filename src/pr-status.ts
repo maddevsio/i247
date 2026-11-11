@@ -49,12 +49,12 @@ function nativeResult(source: string, config: ReadinessConfig, facts: PrObservat
 /** Stable configured outcomes remain present; native facts do not imply overall acceptance. */
 export function prStatus(config: ReadinessConfig, facts: PrObservation, verifiedCi?: ReturnType<typeof ciSnapshot> | null) {
   const metadata = facts.metadata;
-  const report = metadata?.progress?.sha === facts.pull.head.sha ? metadata.progress : null;
+  const report = metadata?.assignment?.active && metadata.progress?.sha === facts.pull.head.sha ? metadata.progress : null;
   const pending = metadata?.requests.find(r => r.publication?.pr === facts.pull.number && r.publication.sha === facts.pull.head.sha && r.publication.workCycle === metadata?.assignment?.workCycle && r.publication.status === 'pending' && r.publication.error !== null);
   return { version: 1, kind: 'pr-readiness', repository: config.repository, pr: facts.pull.number,
     scope: config.scopeLabel ?? 'Configured PR slice only', bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown',
     disposition: facts.pull.merged ? `Merged PR scope at ${facts.pull.merge_commit_sha ?? 'unknown merge SHA'}; merge does not grant parent pilot acceptance` : facts.pull.state === 'closed' ? 'Closed without merge' : facts.pull.draft ? 'Draft — slice rework/verification pending' : 'Open — independent slice verification required',
-    owner: metadata?.assignment?.owner ?? 'Unknown — no current canonical owner',
+    owner: metadata?.assignment?.active ? metadata.assignment.owner : 'Unknown — no current canonical owner',
     wait: report?.reason ?? 'Canonical slice result/decision not established; parent outcomes remain separate.',
     next: report?.next ?? 'Assigned owner supplies current scoped evidence; coordinator routes remaining independent work.',
     publication: pending ? `⏳ pending — operation ${pending.id}; retry the same command/request` : 'No pending publication observed',

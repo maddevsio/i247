@@ -44,9 +44,12 @@ observations never expose a passing brief. Existing older green workflow runs
 remain reusable under the existing native gate, while their added brief honestly
 marks missing structured evidence unknown. Native gate semantics are preserved.
 
-The reusable formatter is not a workflow engine, watcher or database. Cache
-integration must preserve its mandatory lockfile installation, content-only cache,
-lock-hash verification and success-marker handling. Keep those policies in their
-workflow owner and feed actual install/gate outcomes into this result contract.
+The reusable formatter is not a workflow engine, watcher or database. The
+integrated cache workflow retains its mandatory locked installation, content-only cache,
+lock-hash verification and success-marker handling. Its install shell supplies
+`NPM_CONFIG_CACHE` and `NPM_CONFIG_PREFER_OFFLINE` to the single instrumented
+`npm ci`; it clears the old marker first, verifies the lock hash afterward, and
+records a new marker only after both succeed. Conditional cloud restore/save
+and scenario artifacts retain their existing policies.
 Hosted verification belongs to the integration owner; synthetic examples and
 local checks do not claim a hosted result.
