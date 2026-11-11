@@ -17,6 +17,26 @@ function observe(runChanges = {}, jobs: unknown[] = [job], count = jobs.length) 
 afterEach(() => vi.resetAllMocks());
 
 describe('direct authenticated CI observation', () => {
+  it('observes only the selected project CI contract, without falling back to global CI', () => {
+    const settings = config();
+    settings.projects.other = structuredClone(settings.projects.sample);
+    settings.projects.other.githubReadiness!.repository = 'other/repo';
+    settings.projects.other.githubReadiness!.ciSource = { repository: 'other/repo', workflow: 'other.yml', requiredJobs: ['other-check'] };
+    reply({ ...run, path: '.github/workflows/other.yml' }, { total_count: 1, jobs: [{ ...job, name: 'other-check' }] });
+    expect(ciSnapshot(settings, { sha: head, run: '42', project: 'other' })).toMatchObject({ status: 'success', repository: 'other/repo', workflow: 'other.yml', required_jobs: ['other-check'] });
+    expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain('repos/other/repo/actions/runs/42');
+    vi.mocked(childProcess.spawnSync).mockClear();
+    delete settings.projects.other.githubReadiness!.ciSource;
+    const absent = ciSnapshot(settings, { sha: head, project: 'other' });
+    expect(absent).toMatchObject({ status: 'unavailable', reason: 'unconfigured', repository: null });
+    expect(ciNext(absent, 'feature')).toMatchObject({ state: 'unavailable', command: null });
+    for (const project of ['', 'missing', '__proto__']) expect(() => ciSnapshot(settings, { sha: head, project })).toThrow('Unknown project');
+    expect(() => ciSnapshot({}, { sha: head, project: 'other' })).toThrow('Unknown project');
+    delete settings.projects.other.githubReadiness;
+    expect(ciSnapshot(settings, { sha: head, project: 'other' })).toMatchObject({ status: 'unavailable', reason: 'unconfigured' });
+    expect(childProcess.spawnSync).not.toHaveBeenCalled();
+  });
+
   it('preserves run/job/source identity and terminal evidence', () => {
     expect(observe()).toMatchObject({ status: 'success', candidate_sha: head, tested_sha: head, identity: 'head',
       source: 'github-actions/gh-api', run, jobs: [job], observed_at: expect.any(String) });
@@ -193,7 +213,7 @@ describe('direct authenticated CI observation', () => {
     expect(ciSnapshot(config(), { sha: head, pr: '4' })).toMatchObject({ status: 'stale', reason: 'pr_identity_changed' });
     const write = vi.fn();
     reply({ ...pull, state: 'open' }, { total_count: 0, workflow_runs: [] });
-    runCli(['--config', 'examples/factory.yaml', 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
+    runCli(['--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
     const observed = JSON.parse(write.mock.calls[0][0]);
     expect(observed.brief.identity).toBe('PR #4 · aaaaaaa');
     expect(observed.next.command).toContain("--field candidate_pr='4'");
@@ -202,14 +222,37 @@ describe('direct authenticated CI observation', () => {
   it('exposes a DB-free JSON CLI and rejects invalid invocation', () => {
     const write = vi.fn();
     reply(run, { total_count: 1, jobs: [job] });
-    runCli(['--config', 'examples/factory.yaml', 'ci-status', '--sha', head, '--run', '42'], write);
+    runCli(['--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42'], write);
     expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'success' });
     reply({ total_count: 0, workflow_runs: [] });
-    runCli(['--config', 'examples/factory.yaml', 'ci-status', '--sha', head, '--ref', 'feature'], write);
+    runCli(['--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--ref', 'feature'], write);
     expect(JSON.parse(write.mock.calls.at(-1)![0]).next).toMatchObject({ state: 'needs-ci', ref: 'feature', sha: head });
     for (const args of [['ci-status'], ['--config', 'examples/factory.yaml', '--db', 'unused', 'ci-status'],
-      ['--config', 'examples/factory.yaml', 'ci-status', 'extra']]) {
+      ['--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', 'extra']]) {
       expect(() => runCli(args, write)).toThrow('ci-status requires');
+    }
+  });
+  it('routes standalone CLI CI through the selected target and rejects missing selection', () => {
+    const write = vi.fn();
+    reply({ total_count: 0, workflow_runs: [] });
+    runCli(['--config', 'examples/two-target.yaml', '--project', 'alpha', 'ci-status', '--sha', head], write);
+    expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ repository: 'example/alpha', workflow: 'alpha.yml', status: 'no-run' });
+    expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain(`repos/example/alpha/actions/workflows/alpha.yml/runs?head_sha=${head}&per_page=100`);
+    vi.mocked(childProcess.spawnSync).mockClear();
+    expect(() => runCli(['--config', 'examples/two-target.yaml', 'ci-status', '--sha', head], write)).toThrow('requires');
+    expect(() => runCli(['--config', 'examples/two-target.yaml', '--project', 'missing', 'ci-status', '--sha', head], write)).toThrow('Unknown project');
+    expect(childProcess.spawnSync).not.toHaveBeenCalled();
+  });
+  it('isolates identical PR and SHA observations across both configured targets', () => {
+    const write = vi.fn();
+    for (const project of ['alpha', 'beta']) {
+      vi.mocked(childProcess.spawnSync).mockClear();
+      reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { total_count: 0, workflow_runs: [] });
+      runCli(['--config', 'examples/two-target.yaml', '--project', project, 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
+      const observed = JSON.parse(write.mock.calls.at(-1)![0]);
+      expect(observed).toMatchObject({ repository: `example/${project}`, workflow: `${project}.yml`, candidate_sha: head, pr: '4', status: 'no-run' });
+      expect(observed.next.command).toContain(`--repo 'example/${project}'`);
+      expect(vi.mocked(childProcess.spawnSync).mock.calls.every(call => call[1]?.some(value => value.includes(`repos/example/${project}/`)))).toBe(true);
     }
   });
 });

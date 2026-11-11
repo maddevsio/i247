@@ -12,7 +12,7 @@ const recordSchema = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('assignment'), issue: reference, role: z.string().min(1), requirements: requirementsSchema }),
   z.object({ ...related, kind: z.literal('requirements-reconcile'), requirements: requirementsSchema }),
   z.object({ ...related, kind: z.literal('binding-receipt'), threadId: z.string().min(1), link: z.string().startsWith('t3-thread://') }),
-  z.object({ ...related, kind: z.literal('worker-progress'), revision: z.string().regex(/^[a-f0-9]{40}$/), ...next,
+  z.object({ ...related, kind: z.literal('worker-progress'), revision: z.string().regex(/^[a-f0-9]{40}$/), requirementsHash: z.string().regex(/^[a-f0-9]{64}$/).optional(), ...next,
     evidence: z.array(reference), slices: z.array(slice).max(5).refine(values => new Set(values.map(v => v.issue)).size === values.length, 'Duplicate progress slice') }),
 ]);
 const commentSchema = z.object({ id: z.number(), body: z.string(), html_url: reference,
@@ -36,7 +36,7 @@ function bodyRecords(state: BodyState): SourceRecord[] {
   if (state.binding) records.push({ record: { ...relation, kind: 'binding-receipt', requestId: `body-${state.version}-binding`, ...state.binding },
     url: state.binding.reference, timestamp: assignment.at, id: 2 });
   if (state.progress) records.push({ record: { ...relation, kind: 'worker-progress', requestId: `body-${state.version}-progress`,
-    revision: state.progress.sha, reason: state.progress.reason, next: state.progress.next, trigger: state.progress.trigger,
+    revision: state.progress.sha, requirementsHash: state.progress.requirementsHash, reason: state.progress.reason, next: state.progress.next, trigger: state.progress.trigger,
     evidence: state.progress.evidence, slices: state.progress.slices }, url: state.issue, timestamp: state.progress.at, id: 3 });
   return records;
 }
