@@ -41,7 +41,7 @@ it('passes generated smoke argv through the owning CLI parser and real capacity 
         const argv = args.slice(3);
         const name = argv.at(-1)!;
         visited.push(name);
-        if (name === 'task-status' || name === 'pr-status') {
+        if (name === 'task-status' || name === 'pr-status' || name === 'board') {
           // Only the external GitHub process fails: selector parsing and config loading are real.
           expect(() => runCli(argv, output)).toThrow(boundary);
           expect(execFileSync).toHaveBeenCalledWith('gh', expect.any(Array), expect.any(Object));
@@ -50,9 +50,9 @@ it('passes generated smoke argv through the owning CLI parser and real capacity 
       return '';
     }, output);
     await Promise.all(pending);
-    expect(visited).toEqual(['briefing', 'task-status', 'pr-status', 'capacity']);
+    expect(visited).toEqual(['briefing', 'task-status', 'pr-status', 'capacity', 'board']);
     expect(output).toHaveBeenCalledWith(expect.stringContaining('capacity'));
-    expect(execFileSync).toHaveBeenCalledTimes(2);
+    expect(execFileSync).toHaveBeenCalledTimes(3);
   } finally { temp.remove(); }
 });
 
