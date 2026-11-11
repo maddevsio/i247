@@ -4,7 +4,7 @@ import { issueRequirements, observeTask, type TaskObservation } from './task-obs
 import type { ReadinessConfig } from './pr-observation.js';
 
 /** Project canonical ownership and worker declarations; never infer acceptance or running from labels. */
-export function taskStatus(facts: TaskObservation) {
+function executionStatus(facts: TaskObservation) {
   const assignments = facts.records.filter(item => item.record.kind === 'assignment');
   if (assignments.length > 1) throw new Error('Multiple assignments require explicit reconciliation; ownership unknown');
   const assigned = assignments[0];
@@ -46,6 +46,17 @@ export function taskStatus(facts: TaskObservation) {
     progress: { revision: reported.record.revision, timestamp: reported.timestamp, refs: reported.record.evidence }, slices: reported.record.slices };
 }
 
+/** Native closure is an observed disposition, never evidence of passed delivery criteria. */
+export function taskStatus(facts: TaskObservation) {
+  const status = executionStatus(facts);
+  return { ...status, nativeState: facts.issue.state, executionPhase: status.phase,
+    ...(facts.issue.state === 'closed' ? { phase: 'Closed — native GitHub issue',
+      reason: 'GitHub reports this issue closed; closure alone does not prove criteria passed.',
+      next: 'Inspect scoped evidence and decisions before claiming delivery; no new assignment implied.',
+      trigger: 'Explicit follow-up or reopening, with current ownership reconciled',
+      sourceTimestamp: facts.issue.updated_at } : {}) };
+}
+
 /** Bounded configured child reads show assignment uncertainty and concrete parent-scoped blockers. */
 export function projectTaskStatus(config: ReadinessConfig, number: number) {
   const observation = observeTask(config, number);
@@ -63,10 +74,10 @@ export function projectTaskStatus(config: ReadinessConfig, number: number) {
   });
   const publication = metadata?.requests.filter(r => r.publication?.status === 'pending').map(r => ({ requestId: r.id, ...r.publication })) ?? [];
   const failed = publication.filter(r => r.error !== null);
-  const screen = parent.requirementsCurrent && failed.length ? { ...parent, phase: '⏳ pending — result recorded; publication incomplete',
+  const screen = parent.nativeState !== 'closed' && parent.requirementsCurrent && failed.length ? { ...parent, phase: '⏳ pending — result recorded; publication incomplete',
     reason: 'Canonical result retained; publication failed or uncertain.', next: `${parent.owner} retries the same command/request: ${failed.map(r => r.requestId).join(', ')}`,
     trigger: 'Observe current SHA/cycle/requirements, then retry the existing operation; do not create another verdict' } : parent;
-  return { ...screen, bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, decisionAssignments: metadata?.decisionAssignments ?? [], children, decisions, publication };
+  return { ...screen, bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], children, decisions, publication };
 }
 
 /** Compact view; the full source-rich projection stays in JSON and collapsed details. */

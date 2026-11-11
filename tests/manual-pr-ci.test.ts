@@ -122,7 +122,7 @@ it.each(['markdown', 'json'])('read-only %s status rejects foreign workflow gree
   const render = () => {
     const write = vi.fn();
     vi.spyOn(configFile, 'loadConfig').mockReturnValueOnce(f.config);
-    runGithubCommand('pr-status', { config: 'fixture.yaml', project: 'sample', pr: '17', format }, ['pr-status'], write);
+    runGithubCommand('pr-status', { config: 'fixture.yaml', project: 'sample', pr: '17', issue: '8', format }, ['pr-status'], write);
     return String(write.mock.calls[0][0]);
   };
   wire.run.path = '.github/workflows/another.yml';

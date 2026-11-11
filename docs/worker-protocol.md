@@ -21,8 +21,60 @@ The result command records, publishes and reads back. A missing/stale table bloc
 
 Read the returned CI action. Current-SHA green is reused; pending means wait for that run; missing, stale, failed or cancelled means inspect and an authorized worker may explicitly execute the exact suggested command for its assigned candidate. `pr-check` never dispatches or reruns CI. Do not submit duplicate pending runs.
 
-The coordinator assigns independent review (`P12-REVIEW`) and acceptance (`P12-ACCEPTANCE`) scopes; each assigned role records only its own decision using `make task-decision ROLE=<role> SESSION='<bound-session>' INPUT=<decision.json>`. The input is `{"projectId":"sample","issue":12,"expectedVersion":<current-version>,"requestId":"<unique-stable-request>","action":"record","assignmentId":"<actual-decision-assignment-id>","purpose":"review","pr":<number>,"sha":"<full-head-sha>","workCycle":<cycle>,"scope":["<assigned-criterion>"],"verdict":"passed","evidence":["<actual-evidence-url>"],"reason":"<own-finding>"}`. Use `purpose: acceptance` for the independently assigned acceptor. Use `CONTRACT=worker-protocol` with `pr-status`, `pr-status-update`, `pr-check` and `task-deliver` for issue 12; without it PR commands use the parent issue 8 contract. Result and decision commands select the issue 12 contract from their `issue` input. Re-read current facts before each operation. Missing assignment, unsupported action or missing selector is a tool gap for the coordinator to route, not permission to manufacture one.
+The coordinator assigns independent review (`P12-REVIEW`) and acceptance (`P12-ACCEPTANCE`) scopes; each assigned role records only its own decision using `make task-decision ROLE=<role> SESSION='<bound-session>' INPUT=<decision.json>`. The input is `{"projectId":"sample","issue":12,"expectedVersion":<current-version>,"requestId":"<unique-stable-request>","action":"record","assignmentId":"<actual-decision-assignment-id>","purpose":"review","pr":<number>,"sha":"<full-head-sha>","workCycle":<cycle>,"scope":["<assigned-criterion>"],"verdict":"passed","evidence":["<actual-evidence-url>"],"reason":"<own-finding>"}`. Use `purpose: acceptance` for the independently assigned acceptor. Use `ISSUE=12` with `pr-status`, `pr-status-update`, `pr-check` and `task-deliver`; `CONTRACT=worker-protocol` remains supported. PR commands require one of these explicit selectors. Supplying both requires a matching issue/contract. Result and decision commands select the issue 12 contract from their `issue` input. Re-read current facts before each operation. Missing assignment, unsupported action or missing selector is a tool gap for the coordinator to route, not permission to manufacture one.
 
 After independent decisions and CI, run `make task-deliver PR=<number> SHA=<full-head-sha> CONTRACT=worker-protocol`. Its structured blockers identify owner and next action. Delivery requires current published readback and all configured criteria; issue disposition is a separate authorized outcome, not implied by publication or a green check. Report the exact head, gate and evidence, PR link, remaining blockers and near checkpoint to the coordinator. No shell/PR table is an independent verdict.
 
 For root acceptance, freeze the candidate and provide a fresh independent agent only issue 12 and `make context-get ROLE=implementer PROJECT=sample`, plus its actual assigned identity through the normal trusted startup. On an authorized real PR it should record its own result, demonstrate missing/stale rejection, refresh and readback, repeat safely, and report actual outputs for green, pending and no-run CI. Use an existing authorized PR and controlled failure only where the owner can safely restore it. Record a specific blocker if a state or assignment is unavailable; fixture tests are not this acceptance.
+
+## Ordinary issue selectors and publication
+
+A PR number is never an issue selector. All four PR commands accept the same
+explicit `ISSUE=N`; configured issue contracts win, the pilot keeps its own scope,
+and other issues use the shared `githubReadiness.taskDefaults` criteria. No new
+per-issue YAML is needed. Missing assignment/result/independent decisions remain
+unknown. Human Markdown tables do not become evidence. If shared defaults are
+absent the command fails closed instead of borrowing the pilot owner or facts.
+
+```sh
+make pr-status PR=29 ISSUE=25 FORMAT=json
+make pr-status-update PR=29 ISSUE=25
+make pr-check PR=29 ISSUE=25
+make task-deliver PR=29 ISSUE=25 SHA=<exact-full-head-sha>
+make pr-status PR=32 ISSUE=12 FORMAT=json
+make pr-status PR=20 ISSUE=18 CONTRACT=ci-cache FORMAT=json
+```
+
+Publication can succeed with blocked/unknown criteria; `pr-check` and
+`task-deliver` still reject delivery. For intentional prose cleanup, save the
+human prose in a file and use `bodyHash` from a fresh JSON status:
+
+```sh
+make pr-status-update PR=29 ISSUE=25 PROSE_FILE=/tmp/pr29-prose.md EXPECT_BODY_HASH=<bodyHash>
+```
+
+The existing publisher validates that hash, preserves the selected prose,
+refreshes facts and verifies exact readback. Repeating the identical desired
+prose after successful publication is safe. A different concurrent edit fails
+closed. No manual GitHub PATCH or model-authored readiness table is needed.
+
+## Retiring an actual primary owner
+
+The configured coordinator may release an actually stopped or completed primary
+with a typed `task-update` request, populated from current `task-status` metadata:
+
+```json
+{"projectId":"sample","issue":8,"expectedVersion":1,"requestId":"stable-release-operation","action":"release","assignmentId":"actual-current-assignment-id","workCycle":1,"disposition":"stopped","reason":"Observed primary thread stopped","reference":"t3-thread://v2/environment/actual-thread"}
+```
+
+Run it through `make task-update ROLE=coordinator SESSION=<actual-session>
+INPUT=<release.json>`. `completed` is the other disposition; neither means delivery
+criteria passed. The reason/reference records the coordinator's observed native
+lifecycle fact; the harness does not query T3 or stop the thread. Release preserves
+assignment, binding and report history, deactivates primary and decision
+assignments, and leaves past decisions historical. It rejects wrong ID, cycle,
+version, duplicate release or foreign actor. The same operation/request retry is
+idempotent. A later `assign` needs a fresh assignment ID and advances the cycle.
+Legacy migration for release reads the actual historical owner/binding and never
+impersonates that stopped worker. Native closed issues display as closed; closure
+alone never proves criteria passed or authorizes new ownership.
