@@ -1,16 +1,17 @@
 import { execFileSync } from 'node:child_process';
 
 type Git = (args: string[], input?: string) => string;
-type Candidate = { approved: string; head: string; base: string; enabled?: boolean };
+type Candidate = { approved: string; head: string; base: string; root?: string; enabled?: boolean };
 type Result = { carry: boolean; reason: string; recheck?: string; from?: string };
 const sha = /^[0-9a-f]{40}$/;
 
 /** Compare only proven base merges; unavailable Git evidence never grants carry-over. */
-export function decisionCarryover(candidate: Candidate, git: Git = (args, input) => execFileSync('git', args, { encoding: 'utf8', input, timeout: 30000 })): Result {
+export function decisionCarryover(candidate: Candidate, git: Git = (args, input) => execFileSync('git', args, { cwd: candidate.root, encoding: 'utf8', input, timeout: 30000, stdio: ['pipe', 'pipe', 'pipe'] })): Result {
   const { approved, head, base, enabled = true } = candidate;
   if (![approved, head, base].every(value => sha.test(value))) return { carry: false, reason: 'invalid revision' };
   if (!enabled) return { carry: false, reason: 'disabled' };
   if (approved === head) return { carry: true, reason: 'current revision', from: approved };
+  if (!candidate.root) return { carry: false, reason: 'git evidence unavailable' };
   try {
     // Reaching the exact approved commit through merges only preserves every task
     // commit ID. No aggregate diff is needed: its context can change on the base.

@@ -25,7 +25,7 @@ function beginBaseMerge(file: string, content: string) {
   git(['checkout', 'main']);
   const base = commit('base.txt', 'base update\n');
   git(['checkout', 'task']); git(['merge', '--no-commit', '--no-ff', 'main']);
-  return { approved, base };
+  return { approved, base, root: directory.path };
 }
 it('proves an actual clean base merge with byte-identical task patch', () => {
   const candidate = beginBaseMerge('task.txt', 'approved task\n');
@@ -53,7 +53,7 @@ it('names every earlier non-clean merge when the last base merge is clean', () =
   git(['checkout', 'main']); const base = commit('third.txt', 'third base\n');
   git(['checkout', 'task']); git(['merge', '--no-ff', 'main', '-m', 'clean final merge']);
   const head = revision();
-  const result = decisionCarryover({ approved, head, base }, git);
+  const result = decisionCarryover({ approved, head, base, root: directory.path }, git);
   expect(result.carry).toBe(false);
   expect(result.recheck).toContain(`git show --remerge-diff ${first}; git show --remerge-diff ${second}`);
   expect(result.recheck).not.toContain(`git show --remerge-diff ${head}`);
@@ -70,21 +70,21 @@ it('carries when the base changes task diff context and blob metadata in the sam
   const oldBase = git(['merge-base', approved, base]).trim();
   expect(git(['diff', oldBase, approved])).not.toBe(git(['diff', base, head]));
   expect(git(['show', '--remerge-diff', '--format=', head])).toBe('');
-  expect(decisionCarryover({ approved, head, base }, git).carry).toBe(true);
+  expect(decisionCarryover({ approved, head, base, root: directory.path }, git).carry).toBe(true);
 });
 it('refuses a clean merge from a branch outside the base history', () => {
   const approved = commit('task.txt', 'task\n');
   const base = git(['rev-parse', 'main']).trim();
   git(['checkout', '-b', 'unrelated', 'main']); commit('other.txt', 'other\n');
   git(['checkout', 'task']); git(['merge', '--no-ff', 'unrelated', '-m', 'non-base merge']);
-  expect(decisionCarryover({ approved, head: revision(), base }, git).reason).toBe('non-base merge');
+  expect(decisionCarryover({ approved, head: revision(), base, root: directory.path }, git).reason).toBe('non-base merge');
 });
 it('refuses new task commits and missing approved ancestry', () => {
   const approved = commit('task.txt', 'task\n');
   const head = commit('task.txt', 'new work\n');
   const base = git(['rev-parse', 'main']).trim();
-  expect(decisionCarryover({ approved, head, base }, git).reason).toBe('task commits changed');
-  expect(decisionCarryover({ approved: 'f'.repeat(40), head, base }, git).carry).toBe(false);
+  expect(decisionCarryover({ approved, head, base, root: directory.path }, git).reason).toBe('task commits changed');
+  expect(decisionCarryover({ approved: 'f'.repeat(40), head, base, root: directory.path }, git).carry).toBe(false);
 });
 it('fails closed when a base object is unavailable', () => {
   const candidate = beginBaseMerge('task.txt', 'task\n');
