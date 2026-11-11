@@ -100,3 +100,22 @@ and live Codex/Claude observations. Codex retained its exhausted weekly window
 and credit flags; Claude returned 5h/7d and scoped weekly windows. This is a
 historical observation, not a current availability promise. Capacity is advisory;
 it never authorizes launches or supplies independent task evidence.
+
+## GitHub reserve
+
+Each project accepts `capacity.github.reserve`, a non-negative integer defaulting
+ to 1500 (zero disables the reserve). For example, under a project's config:
+
+```yaml
+capacity:
+  github:
+    reserve: 1500
+```
+
+Capacity remains factory-wide: its GitHub line uses the maximum reserve across
+all configured projects, displays that reserve, and marks `low` when remaining
+is strictly below it. JSON includes `github.reserve` and `github.status`.
+`task-assign` uses its own project's reserve and refuses new assignments below
+it with exit 2 and `GitHub reserve: N left < R, resets HH:MM` (UTC). Unknown
+remaining does not block; equality is allowed. Existing assignment retries and
+other verbs continue normally.
