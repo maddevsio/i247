@@ -9,12 +9,15 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
   const role = config.roles[roleId];
   const project = config.projects[projectId];
   const selector = `PROJECT='${projectId.replaceAll("'", "'\\''")}' CONFIG='${configPath.replaceAll("'", "'\\''")}'`;
-  const selected = (text: string) => text.replace(/make (task-status|command-help|task-update|task-decision|pr-status|pr-check|task-deliver)\b/g, `make $1 ${selector}`);
+  const selected = (text: string) => text.replace(/make (task-status|command-help|task-update|task-decision|pr-status|pr-check|task-deliver|ci-status)\b/g, `make $1 ${selector}`);
   const output = JSON.stringify({
     version: 1,
     kind: 'startup-context',
     role: roleId,
     project: { id: projectId, root: project.root, language: project.language, context: project.context },
+    validation: { local: 'make check-fast: typecheck, lint, Vitest changed tests against merge base with origin/main (override CHECK_FAST_BASE). Full make check locally only when explicitly needed.',
+      ci: 'Push; make ci-status SHA=<full-head-sha> REF=<branch> PR=N; dispatch its suggested command once if needed. Exact-SHA CI must pass make check.',
+      failure: 'Read ci-status brief, fix, run make check-fast and push.' },
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
     taskTemplate: roleId === config.topology.coordinator ? '.github/ISSUE_TEMPLATE/task.md' : null,
     profile: { id: role.profile, ...config.profiles[role.profile] },
@@ -24,7 +27,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
       'Follow configured role permissions, GitHub ownership, permitted transitions and revision-bound evidence. Never impersonate another role.',
       'The coordinator observes and advances production; specialists analyse, implement, review and accept. The user may communicate directly with specialists.',
       'T3 owns execution, routing, schedules and dialogues. Use the supported host runtime operations; the CLI does not run an agent loop or an automatic T3 adapter.',
-      'Use Makefile targets. Every finished change must pass make check: 100% statements, branches, functions and lines; zero duplication and dead-code findings without suppressions.',
+      'Use Makefile targets. Every finished change must pass make check in exact-SHA CI: 100% statements, branches, functions and lines; zero duplication and dead-code findings without suppressions.',
       'Persist production state before external side effects; use explicit retries and never claim exactly-once execution.',
       'Work on feature branches and publish pull requests; never push ordinary changes to main or commit credentials/local databases.',
       'Route scope questions and acceptance packets to the configured delivery decision owner: the delegated product-owner thread when configured, otherwise the user. A delegated decision is not a human action. Persist the owner and scope in operator context for ticks and resume; do not repeatedly ask the human for already delegated decisions.',

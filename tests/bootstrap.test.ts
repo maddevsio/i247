@@ -183,3 +183,11 @@ it('renders briefing with large context pointers without inheriting the JSON boo
     expect(JSON.parse(output[1]).project.context.product).toBe(config.projects.sample.context.product);
   } finally { temp.remove(); }
 });
+
+it('briefs implementers on fast local feedback and one exact-SHA CI dispatch', () => {
+  const context = startupContext(loadConfig('examples/factory.yaml'), 'implementer', 'sample');
+  expect(context).toContain('make check-fast');
+  expect(context).toContain('dispatch its suggested command once');
+  expect(context).toContain('Exact-SHA CI must pass make check');
+  expect(renderBriefing(context)).toContain('make check-fast');
+});

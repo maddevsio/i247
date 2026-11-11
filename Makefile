@@ -1,4 +1,4 @@
-.PHONY: help setup build typecheck lint test duplicates deadcode check briefing capacity ci-status verify
+.PHONY: help setup build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify
 
 CONFIG ?= examples/factory.yaml
 ROLE ?= coordinator
@@ -16,6 +16,10 @@ build typecheck lint test duplicates deadcode:
 
 check:
 	npm run check
+
+CHECK_FAST_BASE ?= origin/main
+check-fast:
+	@node --import tsx src/check-fast-main.ts "$(CHECK_FAST_BASE)"
 
 briefing:
 	@test "$(origin ROLE)" != file && test -n "$(ROLE)" || { echo 'briefing requires explicit ROLE=id' >&2; exit 1; }
