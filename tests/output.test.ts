@@ -1,3 +1,7 @@
+import { afterAll } from 'vitest';
+import { fixtureConfigFile } from './fixture.js';
+const fixtureFile = fixtureConfigFile();
+afterAll(fixtureFile.remove);
 import { expect, it, vi, beforeEach } from 'vitest';
 import * as rendering from '../src/output/text.js';
 import * as capacityOutput from '../src/output/capacity.js';
@@ -142,7 +146,7 @@ it('keeps identity aliases stable across briefing, Make defaults and verb text a
   for (const field of ['language: en', 'artifacts: Write issues', 'taskTemplate: .github/ISSUE_TEMPLATE/task.md', 'thread_titles:', 'make task-assign', 'taskCreation: Create tasks only with make task-new', 'make task-new', 'validation.local: make check-fast', 'validation.ci:', 'validation.failure:']) expect(briefing).toContain(field);
   expect(context.commands.map((c: {command:string}) => c.command)).toEqual(expect.arrayContaining(['make task-assign', 'make task-release', 'make deliver']));
   const outputs: string[] = [];
-  const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-start'];
+  const args = ['--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-start'];
   for (const format of ['text', 'brief', 'markdown']) await cli.runCli([...args, '--format', format], value => outputs.push(value));
   expect(new Set(outputs).size).toBe(1);
   expect(outputs[0]).not.toContain('builder');
