@@ -42,6 +42,10 @@ projects:
             meaning: Independent current-cycle review for this issue
             source: review
             next: Assigned reviewer records own scoped decision
+          - id: TASK-ACCEPTANCE
+            meaning: Independent scoped acceptance for this issue and candidate
+            source: decision
+            next: Assigned acceptor records own scoped decision
     context:
       product: README.md
       architecture: docs/architecture.md
