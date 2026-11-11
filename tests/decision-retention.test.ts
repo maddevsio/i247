@@ -2,13 +2,12 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as metadata from '../src/github-body.js';
-import type { BodyState } from '../src/github-body.js';
 import { runTaskVerb } from '../src/task-verbs.js';
 import { updateGithubTask } from '../src/github-update.js';
 import { resolvedDecision, decisionsFor } from '../src/decisions.js';
 import { historyProtection } from '../src/history-protection.js';
 import { boundHistory } from '../src/github-history.js';
-import { retirePublications } from '../src/publication-state.js';
+import * as publication from '../src/publication-state.js';
 import { readinessForIssue } from '../src/pr-observation.js';
 import * as github from './github-fixture.js';
 import { actors, candidateSha } from './fixture.js';
@@ -39,13 +38,13 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 const settings = () => ({ ...f.config.projects.sample.githubReadiness!, root: '/controlled/repository' });
 const actor = (role: string) => ({ role, sessionId: f.state().decisionAssignments.find(a => a.role === role)!.sessionId });
 
-function historyBody(state: BodyState) {
+function historyBody(state: metadata.BodyState) {
   const execution = state.decisions.map(decision => `| ${decision.sha} | ${decision.reason} |`).join('\n');
   return `<!-- project-24-7:execution:start -->\n${execution}\n<!-- project-24-7:execution:end -->\n\n${metadata.metadataStart}\n<details><summary>Production metadata v1 (managed)</summary>\n\n\`\`\`json\n${JSON.stringify(state, null, 2)}\n\`\`\`\n</details>\n${metadata.metadataEnd}\n\n${state.requirements.snapshot}`;
 }
 
 function live111Shape() {
-  const state: BodyState = github.canonicalState();
+  const state: metadata.BodyState = github.canonicalState();
   const prose = github.canonicalText.padEnd(1500, 'p');
   state.requirements = { algorithm: 'sha256', hash: createHash('sha256').update(prose).digest('hex'), snapshot: prose };
   state.decisionAssignments = ['reviewer', 'acceptor'].map((role, index) => ({ ...state.assignment!, id: `assigned-${role}`, owner: `${role}-8`, role, sessionId: `${role}-session`.padEnd(110, 's'), scope: [index ? 'ACCEPTANCE' : 'REVIEW'] }));
@@ -67,7 +66,7 @@ function live111Shape() {
 const publish = (command: string, role: string, verdict: string) => runTaskVerb(f.config, actor(role), { command, projectId: 'sample', issue: 8, pr: 17, verdict, notes: '## Checked\n\n' + 'Verified candidate behavior. '.repeat(20) });
 const checkpoint = () => updateGithubTask(f.config, actors.implementer, github.checkpointRequest(f.state(), 'new-checkpoint'));
 
-function holdDecision(state: BodyState, decisionId: string) {
+function holdDecision(state: metadata.BodyState, decisionId: string) {
   const recovery = state.requests.find(r => r.id === 'other-completed')!;
   recovery.operation = JSON.stringify({ decisionId });
   recovery.command = { verb: 'task-update', issue: 8, alias: 'implementer-8', role: 'implementer', sessionId: actors.implementer.sessionId, startedAt: github.bodyTime, finishedAt: null, exit: null, recovery: 'Original unfinished operation' };
@@ -98,13 +97,14 @@ it('keeps carry-over receipts and their requests during unrelated byte-pressure 
   expect(f.state().decisions.some(d => d.id === 'reviewer-0')).toBe(false);
 });
 
-it('keeps potential carry-over evidence when Git facts are unavailable', () => {
-  live111Shape(); missingGit = true;
+it.each(['objects', 'base'])('keeps potential carry-over evidence when %s facts are unavailable', missing => {
+  live111Shape(); missingGit = missing === 'objects';
+  if (missing === 'base') Reflect.deleteProperty(f.pull, 'base');
   const protection = historyProtection(settings(), f.state());
   expect([...protection.carried]).toEqual(['reviewer-4', 'acceptor-4']);
   checkpoint();
   expect(f.state().decisions.filter(d => d.sha === oldHeads[4])).toHaveLength(2);
-  expect(resolvedDecision(settings(), f.state(), 'review', 'REVIEW', candidateSha, base).decision).toBeNull();
+  expect(resolvedDecision(settings(), f.state(), 'review', 'REVIEW', candidateSha, missing === 'base' ? undefined : base).decision).toBeNull();
 });
 
 it('does not protect opted-out or unconfigured old roles', () => {
@@ -191,7 +191,7 @@ it.each(['checkpoint', 'retirement'].flatMap(writer => [27000, 33000].map(budget
   expect(resolvedDecision(settings(), state, 'review', 'REVIEW', candidateSha, base).decision).toBeNull();
   f.issues.get(8)!.body = historyBody(state);
   f.config.projects.sample.githubReadiness!.metadataBudgetBytes = budget;
-  const write = () => writer === 'checkpoint' ? checkpoint() : retirePublications(readinessForIssue(settings(), 8), 8);
+  const write = () => writer === 'checkpoint' ? checkpoint() : publication.retirePublications(readinessForIssue(settings(), 8), 8);
   if (budget === 27000) {
     expect(write).toThrow('cannot fit 27000-byte target');
     expect(f.calls.some(call => call.patch)).toBe(false);
