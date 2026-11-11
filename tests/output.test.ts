@@ -212,6 +212,11 @@ it('keeps verdict distinctions and configured criterion labels without claiming 
   expect(rendered).toContain('summary: result ❔ missing · CI ❔ unobserved');
   expect(rendered).not.toContain('overdue: unknown');
   expect(JSON.stringify(status)).toBe(before);
+  status.advisory.overdue = { ...status.advisory.overdue, state: 'yes', reason: 'checkpoint_due' };
+  status.advisory.wait = { ...status.advisory.wait, state: 'no', reason: 'no_explicit_wait' };
+  const known = renderTask(status, { project: 'sample', config: 'config' });
+  expect(known).toContain('advisory: overdue: yes (checkpoint_due)');
+  expect(known).toContain('advisory: wait: no (no_explicit_wait)');
   status.progress = { revision: 'a'.repeat(40), timestamp: '2026-11-11T00:00:00Z', refs: [] };
   status.decisions = [{ scope: 'CUSTOM', purpose: 'review', decision: { reason: 'Needs changes', verdict: 'failed' } as NonNullable<typeof status.decisions[number]['decision']> }];
   expect(renderTask(status, { project: 'sample', config: 'config' })).toContain('summary: result ❔ reported aaaaaaa · CI ❔ unobserved · review ❌');
