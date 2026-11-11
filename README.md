@@ -1,6 +1,6 @@
 # Изделие 247
 
-Изделие 247 (Izdelie 247) is a CLI harness around T3 Code for coordinating GitHub work.
+**Изделие 247** (*Izdeliye 247*, "Product No. 247") — an agent factory that works 24/7.
 GitHub issues hold requirements, assignments, progress and decisions.
 Commands enforce the work protocol and publish evidence for an exact revision.
 T3 owns conversations, execution and schedules.

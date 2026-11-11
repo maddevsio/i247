@@ -1,4 +1,4 @@
-# Изделие 247 principles
+# Изделие 247 (*Izdeliye 247*, "Product No. 247") principles
 
 Изделие 247 complements T3 Code with an established work protocol.
 Work configuration lives as code in validated project, role and profile config.
