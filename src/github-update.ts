@@ -1,3 +1,4 @@
+import { decisionsFor } from './decisions.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
@@ -20,12 +21,12 @@ export const githubUpdateInput = z.discriminatedUnion('action', [retryInput,
   z.strictObject({ ...base, action: z.literal('progress'), pr: z.number().int().positive(), workCycle: z.number().int().positive(), progress: progressSchema.omit({ at: true, role: true, sessionId: true, assignmentId: true, operationId: true, workCycle: true, requirementsHash: true }) }),
   z.strictObject({ ...base, action: z.literal('start'), assignmentId: text, workCycle: z.number().int().positive(), facts: checkpointFactsSchema }),
   z.strictObject({ ...base, action: z.literal('checkpoint'), assignmentId: text, workCycle: z.number().int().positive(), facts: checkpointFactsSchema, progress: text.nullable() }),
-  z.strictObject({ ...base, action: z.literal('assign-decision'), purpose: z.enum(['review', 'acceptance']), targetId: text,
+  z.strictObject({ ...base, action: z.literal('assign-decision'), purpose: z.string().regex(/^[a-z][a-z0-9_-]*$/), targetId: text,
     targetOwner: text, targetRole: text, targetSession: text, targetReference: z.url().startsWith('t3-thread://'), scope }),
   z.strictObject({ ...base, action: z.literal('rework'), pr: z.number().int().positive(), workCycle: z.number().int().positive() }),
 ]);
 export const githubDecisionInput = z.discriminatedUnion('action', [retryInput,
-  z.strictObject({ ...base, action: z.literal('record'), assignmentId: text, purpose: z.enum(['review', 'acceptance']), pr: z.number().int().positive(),
+  z.strictObject({ ...base, action: z.literal('record'), assignmentId: text, purpose: z.string().regex(/^[a-z][a-z0-9_-]*$/), pr: z.number().int().positive(),
     sha, workCycle: z.number().int().positive(), scope, verdict: z.enum(['passed', 'failed', 'blocked']), evidence: z.array(z.url()).min(1).max(20), reason: text }),
   z.strictObject({ ...base, action: z.literal('revoke'), decisionId: text }),
 ]);
@@ -84,7 +85,7 @@ function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessC
   if (state.decisions.length) {
     lines.push('', '| Scope / role | Decision | SHA / cycle |', '| --- | --- | --- |');
     for (const decision of state.decisions) {
-      const effective = currentRequirements ? currentDecision(state, decision.purpose, decision.scope[0], decision.sha, settings.decisionRoles?.[decision.purpose]) : null;
+      const effective = currentRequirements ? currentDecision(state, decision.purpose, decision.scope[0], decision.sha, decisionsFor(settings)[decision.purpose]?.roles) : null;
       const status = effective?.id === decision.id ? decision.verdict === 'passed' ? '✅ passed' : decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked' : '❔ unknown — stale, revoked or publication pending';
       lines.push(`| ${cell(decision.scope.join(', '))} / ${cell(decision.role)} | ${status}: ${cell(decision.reason)} | ${decision.sha} / ${decision.workCycle} |`);
     }
@@ -187,13 +188,13 @@ function decisionOperation(config: FactoryConfig, actor: Actor) {
     if (input.action === 'revoke') {
       const decision = state.decisions.find(d => d.id === input.decisionId);
       if (!decision || decision.role !== actor.role || decision.sessionId !== actor.sessionId) throw new Error('Own decision required for revocation');
-      authorize(config, actor, `${decision.purpose}.record`);
+      authorize(config, actor, decisionsFor(settings)[decision.purpose]?.guidance === 'product' ? 'acceptance.record' : 'review.record');
       decision.revokedAt = now;
       return;
     }
-    authorize(config, actor, `${input.purpose}.record`);
+    authorize(config, actor, decisionsFor(settings)[input.purpose]?.guidance === 'product' ? 'acceptance.record' : 'review.record');
     const assigned = state.decisionAssignments.find(a => a.id === input.assignmentId);
-    if (!settings.decisionRoles?.[input.purpose].includes(actor.role) || !assigned?.active || assigned.role !== actor.role || assigned.sessionId !== actor.sessionId
+    if (!decisionsFor(settings)[input.purpose]?.roles.includes(actor.role) || !assigned?.active || assigned.role !== actor.role || assigned.sessionId !== actor.sessionId
       || assigned.workCycle !== input.workCycle || state.assignment?.workCycle !== input.workCycle || !state.assignment.active
       || state.assignment.sessionId === actor.sessionId || input.scope.some(s => !assigned.scope.includes(s))) throw new Error('Current independent decision assignment/cycle/scope required');
     const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
@@ -292,9 +293,9 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
         state.progress = null;
         state.execution = null;
       } else {
-        const roles = settings.decisionRoles?.[input.purpose];
+        const roles = decisionsFor(settings)[input.purpose]?.roles;
         if (!roles?.includes(input.targetRole) || input.targetSession === state.assignment.sessionId) throw new Error('Unknown or non-independent decision role/session');
-        authorize(config, { role: input.targetRole, sessionId: input.targetSession }, `${input.purpose}.record`);
+        authorize(config, { role: input.targetRole, sessionId: input.targetSession }, decisionsFor(settings)[input.purpose]?.guidance === 'product' ? 'acceptance.record' : 'review.record');
         if (state.decisionAssignments.some(a => a.id === input.targetId || (a.active && a.scope.some(s => input.scope.includes(s)) && a.role === input.targetRole))) throw new Error('Decision scope already assigned; no duplicate assignment');
         state.decisionAssignments.push({ id: input.targetId, owner: input.targetOwner, role: input.targetRole, sessionId: input.targetSession,
           workCycle: state.assignment.workCycle, scope: input.scope, reference: input.targetReference, at: now, active: true });

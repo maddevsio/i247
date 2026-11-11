@@ -12,8 +12,8 @@ it('advertises read commands and only permitted role verbs in both briefing form
   const roles = {
     coordinator: [...reads, 'capacity', 'task-assign', 'task-release', 'deliver', 'task-new'],
     implementer: [...reads, 'task-start', 'task-result'],
-    reviewer: [...reads, 'review'],
-    acceptor: reads,
+    reviewer: [...reads, 'review', 'decide'],
+    acceptor: [...reads, 'decide'],
     observer: [...reads, 'capacity'],
   };
   for (const [role, names] of Object.entries(roles)) {
@@ -24,8 +24,10 @@ it('advertises read commands and only permitted role verbs in both briefing form
       for (const legacy of ['task-update', 'task-decision', 'command-help', 'pr-check', 'pr-status-update', 'task-deliver', 'ci-check', 'verify']) {
         expect(output).not.toMatch(new RegExp(`make ${legacy}\\b`));
       }
-      expect(output).toContain('exact-SHA CI run is queued');
-      expect(output).toContain('report the local result for that SHA');
+      if (!context.decisionGuidance || output === source) {
+        expect(output).toContain('exact-SHA CI run is queued');
+        expect(output).toContain('report the local result for that SHA');
+      }
     }
   }
 });
@@ -51,4 +53,20 @@ it('shows queued duration at observation time without changing CI facts or other
     expect(output.trim().split('\n').at(-1)).toMatch(/^next:/);
     expect(JSON.stringify(snapshot)).toBe(original);
   }
+});
+
+it('keeps product briefing within ten lines and makes human handoff explicit only when enabled', () => {
+  const config = configuration();
+  const policy = { roles: ['acceptor'], criterion: 'TASK-ACCEPTANCE', marker: 'Acceptance', verdicts: { positive: 'accept', negative: 'reject' }, required: 'all' as const, kind: 'agent' as const, guidance: 'product' as const, humanHandoff: false };
+  config.projects.sample.githubReadiness!.decisions = { acceptance: policy };
+  const brief = () => renderBriefing(startupContext(config, 'acceptor', 'sample'));
+  expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
+  expect(brief()).toContain('every AC-NN');
+  expect(brief()).not.toContain('For a human');
+  expect(brief()).toContain('make decide');
+  expect(brief()).not.toContain('make review');
+  policy.humanHandoff = true;
+  expect(brief()).toContain('For a human');
+  expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
+  expect(renderBriefing(startupContext(config, 'coordinator', 'sample'))).toContain('Assign acceptors after review passed');
 });

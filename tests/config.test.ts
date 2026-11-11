@@ -130,3 +130,28 @@ describe('configuration', () => {
   });
 
 });
+
+it('loads configurable decision defaults, reserves human kind and rejects ambiguous roles or verdicts', () => {
+  const config = configuration();
+  const readiness = config.projects.sample.githubReadiness!;
+  const decision = { roles: ['reviewer'], criterion: 'TASK-REVIEW' };
+  const raw = { ...config, projects: { sample: { ...config.projects.sample, githubReadiness: { ...readiness, decisions: { review: decision } } } } };
+  expect(parseConfig(raw).projects.sample.githubReadiness!.decisions!.review).toMatchObject({ marker: 'Review', verdicts: { positive: 'approve', negative: 'changes' }, required: 'any', kind: 'agent', guidance: 'code-review', humanHandoff: false });
+  expect(() => parseConfig({ ...raw, projects: { sample: { ...raw.projects.sample, githubReadiness: { ...raw.projects.sample.githubReadiness, decisions: { review: { ...decision, kind: 'human' } } } } } })).not.toThrow();
+  for (const decisions of [
+    { review: { ...decision, verdicts: { positive: 'yes', negative: 'yes' } } },
+    { review: decision, acceptance: decision },
+    { review: { ...decision, roles: ['reviewer', 'reviewer'] } },
+  ]) expect(() => parseConfig({ ...raw, projects: { sample: { ...raw.projects.sample, githubReadiness: { ...readiness, decisions } } } })).toThrow();
+});
+
+it('rejects dangling, duplicate and non-decision configured criteria', () => {
+  const config = configuration();
+  const settings = config.projects.sample.githubReadiness!;
+  for (const criterion of ['ABSENT', 'TASK-RESULT']) {
+    settings.decisions!.acceptance.criterion = criterion;
+    expect(() => parseConfig(config)).toThrow('Decision criterion');
+  }
+  settings.decisions!.acceptance.criterion = 'TASK-REVIEW';
+  expect(() => parseConfig(config)).toThrow('Decision criteria must be unique');
+});

@@ -293,3 +293,76 @@ it('refuses review success on retry when the configured review criterion or deci
   expect(() => review()).toThrow('no current-cycle review criterion');
   expect(comments).toHaveLength(1);
 });
+
+function configured() {
+  const settings = f.config.projects.sample.githubReadiness!;
+  settings.decisions = {
+    review: { roles: ['reviewer'], criterion: 'REVIEW', marker: 'Inspection', verdicts: { positive: 'approve', negative: 'changes' }, required: 'all', kind: 'agent', guidance: 'code-review', humanHandoff: false },
+    acceptance: { roles: ['acceptor', 'business'], criterion: 'ACCEPTANCE', marker: 'Product', verdicts: { positive: 'accept', negative: 'reject' }, required: 'all', kind: 'agent', guidance: 'product', humanHandoff: false },
+  };
+  f.config.roles.business = { ...f.config.roles.acceptor };
+  for (const row of settings.taskDefaults!.outcomes) row.requiredForDelivery = true;
+  return settings;
+}
+const checked = '## Checked\nAC-01: ran the CLI from the PR head; observed the expected output.';
+const decide = (role = 'acceptor', verdict = 'accept', notes = checked) => run('decide', { pr: 17, verdict, notes }, { role, sessionId: role });
+
+it('delivers with configured verbs only after both independent product acceptors accept', () => {
+  const settings = configured();
+  run('task-start'); run('task-result', { pr: 17, summary: 'Verified candidate' });
+  assign(); decide('reviewer', 'approve', 'Independent review');
+  expect(comments[0].body).toContain(`Inspection: APPROVE @ ${candidateSha}`);
+  assign('acceptor'); assign('business');
+  f.pull.draft = false;
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('ACCEPTANCE');
+  decide();
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('ACCEPTANCE');
+  decide('business', 'reject');
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('ACCEPTANCE');
+  const result = decide('business');
+  expect(decide('business').requestId).toBe(result.requestId);
+  expect(comments.at(-1)!.body).toContain(`Product: ACCEPT @ ${candidateSha}`);
+  const status = projectTaskStatus(readinessForIssue(settings, 8), 8);
+  expect(status.decisions.at(-1)!.decision?.verdict).toBe('passed');
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
+});
+
+it('validates product evidence, optional human handoff and reserved human publication', () => {
+  const settings = configured(); assign('acceptor');
+  for (const notes of ['Missing headings', '## Checked\n\n## Other\nSomething']) expect(() => decide('acceptor', 'accept', notes)).toThrow('Checked');
+  expect(f.state().decisions).toHaveLength(0);
+  expect(() => decide('acceptor', 'approve')).toThrow('verdict');
+  settings.decisions!.acceptance.humanHandoff = true;
+  expect(() => decide()).toThrow('For a human');
+  const notes = checked + '\n## For a human\nRun make help; check the advertised CLI commands.';
+  decide('acceptor', 'reject', notes);
+  expect(comments[0].body).toContain(notes);
+  settings.decisions!.acceptance.kind = 'human';
+  expect(() => decide('acceptor', 'accept', notes)).toThrow('reserved');
+  settings.decisions!.acceptance.kind = 'agent';
+  expect(() => run('review', { pr: 17, verdict: 'accept', notes }, actors.acceptor)).toThrow('purpose');
+});
+
+it('uses configured any policy and rejects a changed head during product comment publication', () => {
+  const settings = configured(); settings.decisions!.acceptance.required = 'any';
+  assign('acceptor'); assign('business');
+  decide();
+  const contract = readinessForIssue(settings, 8);
+  expect(prStatus(contract, observePr(contract, 17)).rows.find(r => r.id === 'ACCEPTANCE')!.verdict).toBe('passed');
+  f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.pull.head.sha = previousSha; });
+  expect(() => decide('business')).toThrow(/candidate changed|Confirmed candidate|Publication pending/);
+});
+
+it('shares review-alias retry receipts and supports purpose and verdict words beyond review or acceptance', () => {
+  const settings = configured(); assign();
+  const original = review();
+  const alias = run('decide', { pr: 17, verdict: 'approve', notes: 'Independent evidence' }, actors.reviewer);
+  expect(alias.requestId).toBe(original.requestId);
+  expect(comments).toHaveLength(1);
+  settings.decisions!.business = { ...settings.decisions!.acceptance, roles: ['business'], marker: 'Release', verdicts: { positive: 'ready', negative: 'hold' } };
+  delete settings.decisions!.acceptance;
+  assign('business'); decide('business', 'ready');
+  expect(f.state().decisions.at(-1)!.purpose).toBe('business');
+  expect(comments.at(-1)!.body).toContain(`Release: READY @ ${candidateSha}`);
+  expect(projectTaskStatus(readinessForIssue(settings, 8), 8).decisions.at(-1)!.purpose).toBe('business');
+});

@@ -22,7 +22,7 @@ export const checkpointFactsSchema = z.strictObject({ input: text, output: text,
   checkpointDue: z.iso.datetime().nullable(), wait: text.nullable(), next: text.nullable() });
 const executionSchema = checkpointFactsSchema.extend({ input: text.nullable(), output: text.nullable(), resources: z.array(text).max(30).nullable(), assignmentId: text, workCycle: z.number().int().positive(),
   startedAt: z.iso.datetime().nullable(), progressedAt: z.iso.datetime().nullable(), progress: text.nullable() });
-const decisionSchema = z.strictObject({ id: text, pr: z.number().int().positive(), assignmentId: text, purpose: z.enum(['review', 'acceptance']), role: text, sessionId: text,
+const decisionSchema = z.strictObject({ id: text, pr: z.number().int().positive(), assignmentId: text, purpose: z.string().regex(/^[a-z][a-z0-9_-]*$/), role: text, sessionId: text,
   sha, requirementsHash: z.string().regex(/^[a-f0-9]{64}$/), workCycle: z.number().int().positive(), scope: z.array(text).min(1).max(30), verdict: z.enum(['passed', 'failed', 'blocked']),
   evidence: z.array(reference).min(1).max(20), reason: text, at: z.iso.datetime(), revokedAt: z.iso.datetime().nullable() });
 export const bodyStateSchema = z.strictObject({ schemaVersion: z.literal(1), version: z.number().int().positive(), issue: reference, updatedAt: z.iso.datetime(),
@@ -69,7 +69,7 @@ export function replaceBodyState(body: string, state: BodyState): string {
 }
 
 /** Exact SHA/cycle/scope and active independent assignment are mandatory for a current decision. */
-export function currentDecision(state: BodyState | null, purpose: 'review' | 'acceptance', scope: string, revision: string, roles: readonly string[] | undefined) {
+export function currentDecision(state: BodyState | null, purpose: string, scope: string, revision: string, roles: readonly string[] | undefined) {
   if (!state?.assignment?.active || !roles) return null;
   return state.decisions.findLast(decision => {
     const assigned = state.decisionAssignments.find(assignment => assignment.id === decision.assignmentId);

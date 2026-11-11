@@ -4,12 +4,12 @@ import { github, githubPages, type ReadinessConfig } from './pr-observation.js';
 import { prCheck } from './pr-status.js';
 
 /** A durable decision receipt precedes this explicitly retryable external publication. */
-export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: 'approve' | 'changes', notes: string, requestId: string) {
+export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker = 'Review') {
   const root = `repos/${settings.repository}`;
   const current = z.object({ head: z.object({ sha: z.string() }) }).parse(github(`${root}/pulls/${pr}`));
   if (current.head.sha !== sha) throw new Error('Review candidate changed before comment publication');
   const user = z.object({ login: z.string() }).parse(github('user'));
-  const body = `Review: ${verdict.toUpperCase()} @ ${sha}\n\n${notes}\n\n<!-- ${requestId} -->`;
+  const body = `${marker}: ${verdict.toUpperCase()} @ ${sha}\n\n${notes}\n\n<!-- ${requestId} -->`;
   const schema = z.object({ body: z.string(), user: z.object({ login: z.string() }) });
   const endpoint = `${root}/issues/${pr}/comments`;
   const exists = () => githubPages(endpoint, schema).some(comment => comment.body === body && comment.user.login === user.login);
