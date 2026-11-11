@@ -1,3 +1,5 @@
+import * as bodyBudget from './body-budget.js';
+import * as commandStorage from './command-storage.js';
 import { boundHistory } from './github-history.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { decisionNotesSchema } from './decision-notes.js';
@@ -39,7 +41,7 @@ export const bodyStateSchema = z.strictObject({ schemaVersion: z.literal(1), ver
   executionHistory: z.array(executionSchema).max(30).optional(),
   decisions: z.array(decisionSchema).max(30), requirementsHistory: z.array(z.object({ requirements: requirementsSchema, reference, at: z.iso.datetime() })).max(8),
   legacy: z.strictObject({ disposition: z.literal('historical-provenance-only'), references: z.array(reference).max(30) }),
-  requests: z.array(z.strictObject({ id: text, digest: z.string().regex(/^[a-f0-9]{64}$/), tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(65536).optional(), publication: z.strictObject({ pr: z.number().int().positive(), sha, workCycle: z.number().int().positive(), status: z.enum(['pending', 'published', 'superseded']), error: text.nullable() }).nullable() })).max(30),
+  requests: z.array(z.strictObject({ id: text, digest: z.string().regex(/^[a-f0-9]{64}$/), tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(65536).optional(), command: z.strictObject({ verb: text, issue: z.number().int().nonnegative(), pr: z.number().int().positive().nullable().optional(), head: sha.nullable().optional(), alias: text, role: text, sessionId: text.optional(), assignmentId: text.optional(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), exit: z.number().int().nullable(), recovery: text.optional() }).optional(), publication: z.strictObject({ pr: z.number().int().positive(), sha, workCycle: z.number().int().positive(), status: z.enum(['pending', 'published', 'superseded']), error: text.nullable() }).nullable() })).max(30),
 });
 export type BodyState = z.infer<typeof bodyStateSchema>;
 
@@ -54,23 +56,28 @@ export function readBodyState(body: string, issue: string): BodyState | null {
   const located = managedSection(body, metadataStart, metadataEnd);
   if (!located) return null;
   const section = located.content;
-  if (Buffer.byteLength(section, 'utf8') > 65536) throw new VerbRefusal('Production metadata exceeds 65536-byte cap');
+  if (Buffer.byteLength(section, 'utf8') > bodyBudget.githubBodyByteLimit) throw new VerbRefusal('Production metadata exceeds 65536-byte cap');
   const match = /```json\n([\s\S]*?)\n```/.exec(section);
   if (!match) throw new Error('Missing production metadata JSON');
   const state = bodyStateSchema.parse(JSON.parse(match[1]));
-  if (state.issue !== issue) throw new Error('Production metadata names a different issue');
+  const creating = state.issue === issue.replace(/\/[1-9]\d*$/, '/0') && state.requests.some(r => r.command?.verb === 'task-new' && r.command.issue === 0 && r.command.finishedAt === null);
+  if (state.issue !== issue && !creating) throw new Error('Production metadata names a different issue');
   return state;
 }
 
-export function replaceBodyState(body: string, state: BodyState): string {
-  boundHistory(state);
-  const value = bodyStateSchema.parse(state);
-  const section = [metadataStart, '<details><summary>Production metadata v1 (managed)</summary>', '', '```json', JSON.stringify(value, null, 2), '```', '</details>', metadataEnd].join('\n');
-  if (Buffer.byteLength(section, 'utf8') > 65536) throw new VerbRefusal('Production metadata exceeds 65536-byte cap');
+export function replaceBodyState(body: string, state: BodyState, budget = bodyBudget.defaultMetadataBudgetBytes, project?: (body: string) => string): string {
   readBodyState(body, state.issue);
+  commandStorage.compactCommands(state);
+  boundHistory(state);
   const current = managedSection(body, metadataStart, metadataEnd);
-  return current ? body.slice(0, current.start) + section + body.slice(current.end)
-    : `${section}\n\n${body}`;
+  for (;;) {
+    const value = bodyStateSchema.parse(state);
+    const section = [metadataStart, '<details><summary>Production metadata v1 (managed)</summary>', '', '```json', JSON.stringify(value, null, 2), '```', '</details>', metadataEnd].join('\n');
+    const replaced = current ? body.slice(0, current.start) + section + body.slice(current.end) : `${section}\n\n${body}`;
+    const result = project ? project(replaced) : replaced;
+    if (Buffer.byteLength(result, 'utf8') <= budget && Buffer.byteLength(result, 'utf8') <= bodyBudget.githubBodyByteLimit) return result;
+    if (!boundHistory(state, undefined, undefined, true)) throw new VerbRefusal(`Metadata body cannot fit ${budget}-byte target within 65536-byte cap: remaining entries are current, unfinished or referenced`);
+  }
 }
 
 /** Exact SHA/cycle/scope and active independent assignment are mandatory for a current decision. */

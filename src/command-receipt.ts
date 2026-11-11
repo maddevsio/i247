@@ -1,0 +1,18 @@
+import { createHash } from 'node:crypto';
+import type { Actor } from './authorization.js';
+import type { BodyState } from './github-body.js';
+
+type Receipt = BodyState['requests'][number];
+
+/** Shared receipt representation; callers persist the start before their external operation. */
+export function commandReceipt(actor: Actor, details: { verb: string; issue: number; pr: number | null; head: string | null; alias: string; recovery: string }, request: unknown, now: string): Receipt {
+  const digest = createHash('sha256').update(JSON.stringify({ actor, request })).digest('hex');
+  return { id: `command-${digest}`, digest, publication: null,
+    command: { ...details, role: actor.role, sessionId: actor.sessionId, startedAt: now, finishedAt: null, exit: null } };
+}
+
+/** Completion is recorded only after the operation has returned; uncertain outcomes stay unfinished. */
+export function finishCommand(receipt: Receipt, now: string, exit: number) {
+  receipt.command!.finishedAt = now;
+  receipt.command!.exit = exit;
+}
