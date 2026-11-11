@@ -136,5 +136,11 @@
     "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N [FORMAT=json]",
     "description": "Remove your own worktree and branch after verified delivery",
     "permission": null
+  },
+  {
+    "name": "task-edit",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N INPUT=file.md [DRY_RUN=1 FORMAT=text|json]",
+    "description": "Replace task requirements while preserving managed metadata",
+    "permission": "github.update"
   }
 ]

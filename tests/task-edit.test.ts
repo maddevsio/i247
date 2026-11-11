@@ -1,0 +1,115 @@
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { afterEach, expect, it, vi } from 'vitest';
+import { runCli } from '../src/cli.js';
+import { metadataStart, metadataEnd, readBodyState, replaceBodyState } from '../src/github-body.js';
+import { managedSection } from '../src/markdown-source.js';
+import { projectTaskStatus } from '../src/task-status.js';
+import { VerbRefusal } from '../src/verb-refusal.js';
+import { canonicalState, githubFixture } from './github-fixture.js';
+import { temporaryDirectory } from './temp-directory.js';
+
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+const cleanups: (() => void)[] = [];
+afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.restoreAllMocks(); });
+
+const template = '| Field | Value |\n| --- | --- |\n| Parent | — |\n| Depends on | — |\n| Blocks | — |\n\n## Problem / goal\n\nNew requirements.\n\n## In scope\n\nSafe editing.\n\n## Out of scope\n\nMigration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review.\n';
+const execution = '<!-- project-24-7:execution:start -->\r\nHistorical projection\r\n<!-- project-24-7:execution:end -->';
+
+function editing() {
+  const temp = temporaryDirectory('task-edit-');
+  cleanups.push(() => temp.remove());
+  const f = githubFixture();
+  const path = `${temp.path}/config.json`;
+  const input = `${temp.path}/edit.md`;
+  writeFileSync(path, JSON.stringify(f.config));
+  writeFileSync(input, template);
+  f.issues.get(8)!.body = `${execution}\n\n${f.issues.get(8)!.body}`;
+  const output: string[] = [];
+  const args = ['task-edit', '--config', path, '--project', 'sample', '--role', 'coordinator', '--session', 'root', '--issue', '8', '--input-file', input];
+  const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
+  return { f, path, input, output, args, run };
+}
+
+it('preserves exact metadata and execution bytes, including assignment/cycle/result/decisions across repeat edits and status reads', () => {
+  const s = editing();
+  const state = canonicalState();
+  state.progress = { sha: 'a'.repeat(40), reason: 'Previous result', next: 'Review', trigger: 'Ready', evidence: [], slices: [], at: state.updatedAt };
+  state.decisions = [{ id: 'review', pr: 17, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer', sessionId: 'independent', sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [state.issue], reason: 'Old approval', at: state.updatedAt, revokedAt: null }];
+  s.f.issues.get(8)!.body = replaceBodyState(s.f.issues.get(8)!.body, state);
+  const before = s.f.issues.get(8)!.body;
+  s.run(['--format', 'json']);
+  const body = JSON.parse(s.output[0]).body;
+  const section = managedSection(before, metadataStart, metadataEnd)!;
+  expect(body).toBe(`${execution}\n\n${before.slice(section.start, section.end)}\n\n${template}`);
+  expect(readBodyState(body, state.issue)).toEqual(state);
+  expect(projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8)).toMatchObject({ requirementsCurrent: false });
+  s.run();
+  expect(s.f.issues.get(8)!.body).toBe(body);
+  expect(s.output[1]).toContain('task-edit updated #8');
+});
+
+it('dry runs validate references without writes and print the entire resulting body in both formats', () => {
+  const s = editing();
+  writeFileSync(s.input, template.replace('| Parent | — |', '| Parent | #11 |').replaceAll('\n', '\r\n'));
+  s.run(['--dry-run']);
+  s.run(['--dry-run', '--format', 'json']);
+  expect(s.output[0]).toContain('validated (dry run) #8');
+  expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true });
+  expect(s.output[0]).toContain(JSON.parse(s.output[1]).body);
+  expect(s.f.calls.every(call => !call.patch)).toBe(true);
+});
+
+it('rejects malformed selectors, identities and headers before any write', () => {
+  const s = editing();
+  for (const flag of ['config', 'project', 'role', 'session', 'input-file', 'issue']) {
+    const at = s.args.indexOf(`--${flag}`);
+    expect(() => s.run([], s.args.filter((_, i) => i !== at && i !== at + 1))).toThrow(VerbRefusal);
+  }
+  for (const [flag, value] of [['role', 'implementer'], ['role', 'observer'], ['project', 'unknown'], ['issue', '0']]) {
+    expect(() => s.run([], s.args.map((arg, i) => i === s.args.indexOf(`--${flag}`) + 1 ? value : arg))).toThrow(VerbRefusal);
+  }
+  for (const extra of [['extra'], ['--title', 'Wrong']]) expect(() => s.run(extra)).toThrow('requires');
+  for (const source of [template.replace('Field', 'Wrong'), template.replace('| Parent |', '| Wrong |'), template.replace('| Parent | — |', '| Parent | —'), template.slice(0, template.indexOf('| Parent')), template.replace('**AC-01**', '**AC-02**'), template.replace('| Blocks | — |', '| Blocks | #11,#11 |')]) {
+    writeFileSync(s.input, source);
+    expect(() => s.run()).toThrow(VerbRefusal);
+  }
+  delete s.f.config.projects.sample.githubReadiness;
+  writeFileSync(s.path, JSON.stringify(s.f.config));
+  expect(() => s.run()).toThrow('repository');
+  expect(s.f.calls.some(call => call.patch)).toBe(false);
+});
+
+it('refuses absent, corrupt, duplicate and overlapping managed sections', () => {
+  const s = editing();
+  const original = s.f.issues.get(8)!.body;
+  for (const body of [template, original.replace(metadataEnd, ''), original + '\n' + metadataStart, original.replace('"schemaVersion": 1', '"schemaVersion": 9'), original.replace(execution, '').replace(metadataEnd, execution + '\n' + metadataEnd)]) {
+    s.f.issues.get(8)!.body = body;
+    expect(() => s.run()).toThrow(VerbRefusal);
+  }
+  expect(s.f.calls.some(call => call.patch)).toBe(false);
+});
+
+it('supports metadata without execution and language fallback', () => {
+  const s = editing();
+  s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace(execution, '');
+  s.f.config.projects.sample.language = 'fr';
+  writeFileSync(s.path, JSON.stringify(s.f.config));
+  s.run(['--dry-run']);
+  expect(s.output[0]).toContain(template);
+});
+
+it('stops on transport failure, concurrent modification, failed readback and wrong body writer without automatic retry', () => {
+  const s = editing();
+  s.f.hook((endpoint, patch) => { if (endpoint === 'user') s.f.issues.get(8)!.body += '\nConcurrent change'; if (patch) throw new Error('unexpected write'); });
+  expect(() => s.run()).toThrow('changed before edit');
+  s.f.hook();
+  s.f.afterWrite(() => { s.f.issues.get(8)!.body += '\nExternal change'; });
+  expect(() => s.run()).toThrow('readback mismatch');
+  expect(s.f.calls.filter(call => call.patch)).toHaveLength(1);
+  s.f.config.projects.sample.githubReadiness!.bodyWriter = 'another-writer';
+  writeFileSync(s.path, JSON.stringify(s.f.config));
+  expect(() => s.run()).toThrow('sole body writer');
+  vi.mocked(execFileSync).mockImplementation(() => { throw new Error('Network unavailable'); });
+  expect(() => s.run()).toThrow('Network unavailable');
+});
