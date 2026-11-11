@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { z } from 'zod';
+import { candidateTitle } from './ci-identity.js';
 import type { FactoryConfig } from './config.js';
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
@@ -12,6 +13,7 @@ const runSchema = z.object({
 });
 const jobSchema = z.object({
   id, run_id: id, run_attempt: id, head_sha: sha, name: z.string(), ...state,
+  steps: z.array(z.object({ name: z.string(), status: z.string(), conclusion: z.string().nullable() })).optional(),
   started_at: timestamp.nullable(), completed_at: timestamp.nullable(),
   html_url: z.url(), runner_name: z.string().nullable(), labels: z.array(z.string()),
 });
@@ -19,7 +21,7 @@ const requestSchema = z.object({
   sha, run: z.string().regex(/^[1-9][0-9]*$/).or(z.literal('')).default(''),
   mode: z.enum(['head', 'pr-merge']).default('head'),
   pr: z.string().regex(/^[1-9][0-9]*$/).or(z.literal('')).default(''),
-}).refine(input => input.mode === 'head' ? input.pr === '' : input.pr !== '' && input.run !== '', 'pr-merge requires PR and run; head does not accept PR');
+}).refine(input => input.mode === 'head' || input.pr !== '' && input.run !== '', 'pr-merge requires PR and run');
 type Status = 'no-run' | 'pending' | 'success' | 'failure' | 'cancelled' | 'stale' | 'unavailable';
 
 function api(path: string): unknown {
@@ -46,10 +48,13 @@ export function ciSnapshot(config: Pick<FactoryConfig, 'ciSource'>, request: { s
   const root = `repos/${source.repository}`;
   try {
     let testedSha = input.sha;
-    if (input.mode === 'pr-merge') {
+    if (input.mode === 'pr-merge' || input.pr !== '') {
       const pr = z.object({ head: z.object({ sha }), merge_commit_sha: sha.nullable(), state: z.string() }).parse(api(`${root}/pulls/${input.pr}`));
-      if (pr.head.sha !== input.sha || pr.state !== 'open' || pr.merge_commit_sha === null) return finish('stale', 'pr_identity_changed');
-      testedSha = pr.merge_commit_sha;
+      if (pr.head.sha !== input.sha) return finish('stale', 'pr_identity_changed');
+      if (input.mode === 'pr-merge') {
+        if (pr.state !== 'open' || pr.merge_commit_sha === null) return finish('stale', 'pr_identity_changed');
+        testedSha = pr.merge_commit_sha;
+      }
     }
     evidence.tested_sha = testedSha;
     const inspect = (runId: string) => {
@@ -92,7 +97,7 @@ export function ciSnapshot(config: Pick<FactoryConfig, 'ciSource'>, request: { s
 }
 
 /** Guidance only: callers/operators explicitly execute a command after checking this observation. */
-export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string) {
+export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr = '') {
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   const base = { sha: evidence.candidate_sha, ref, run: evidence.run?.html_url ?? null,
     ref_url: ref ? `https://github.com/${evidence.repository}/tree/${encodeURIComponent(ref)}` : null };
@@ -101,9 +106,9 @@ export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string) {
   if (evidence.status === 'failure' || evidence.status === 'cancelled') return { ...base, state: 'manual-retry',
     command: `gh run rerun ${evidence.run!.id} --repo ${quote(evidence.repository!)}`,
     inspect: `gh run view ${evidence.run!.id} --repo ${quote(evidence.repository!)} --log-failed`,
-    next: 'Inspect the applicable current-SHA attempt, then explicitly retry if authorized; cancellation is not source failure' };
+    next: 'Use the failure brief, fix the failed check and run make check locally, then explicitly retry this current-SHA attempt if authorized; cancellation is not source failure' };
   if ((evidence.status === 'no-run' || evidence.status === 'stale') && ref) return { ...base, state: 'needs-ci', inspect: null,
-    command: `gh workflow run ${quote(evidence.workflow!)} --repo ${quote(evidence.repository!)} --ref ${quote(ref)} --field expected_sha=${quote(evidence.candidate_sha)}`,
+    command: `gh workflow run ${quote(evidence.workflow!)} --repo ${quote(evidence.repository!)} --ref ${quote(ref)} --field expected_sha=${quote(evidence.candidate_sha)} ${Object.entries(candidateTitle(evidence.candidate_sha, ref, pr)).map(([key, value]) => `--field ${key}=${quote(value)}`).join(' ')}`,
     next: 'After the final local gate, explicitly dispatch the current ref with this expected SHA; never rerun an old SHA as proof' };
   return { ...base, state: 'unavailable', command: null, inspect: null, next: 'Reconcile unavailable CI observation; do not infer missing CI or submit a duplicate' };
 }

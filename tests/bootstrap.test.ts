@@ -61,7 +61,7 @@ describe('CLI bootstrap contract', () => {
   });
   it('exposes CLI help/schema and rejects retired runtime or malformed startup', () => {
     const output:string[]=[];const write=(value:string)=>output.push(value);
-    runCli(['help'],write);expect(output.pop()).toContain('make task-decision');
+    runCli(['help'],write);const help=output.pop();expect(help).toContain('make task-decision');expect(help).toContain('make ci-check PHASE=identity|install|gates|summary');
     const args=['--config','examples/factory.yaml','--role','reviewer','--project','sample'];
     runCli([...args,'context-get'],write);expect(JSON.parse(output.pop()!).role).toBe('reviewer');
     runCli([...args,'command-help','task-decision'],write);expect(JSON.parse(output.pop()!).schema).toBeDefined();

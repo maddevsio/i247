@@ -21,6 +21,13 @@ it('executes the shipped cache scripts with real locked npm installs, refetch an
   const staging = paths.join(scratch, 'registry-package');
   await files.mkdir(paths.join(staging, 'package'), { recursive: true });
   await files.mkdir(project);
+  // Execute the shipped dependency-free install adapter inside the isolated consumer.
+  await files.mkdir(paths.join(project, 'src'));
+  for (const name of ['ci-runner-main', 'ci-runner', 'ci-identity', 'check-result', 'check-execution']) {
+    await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
+  }
+  await files.copyFile('Makefile', paths.join(project, 'Makefile'));
+  const check = JSON.parse(await files.readFile('package.json', 'utf8')).scripts.check as string;
   await files.writeFile(paths.join(staging, 'package/package.json'), JSON.stringify({ name: 'cache-probe', version: '1.0.0', main: 'index.js' }));
   await files.writeFile(paths.join(staging, 'package/index.js'), 'module.exports = 42;\n');
   const tar = paths.join(scratch, 'package.tgz');
@@ -38,7 +45,8 @@ it('executes the shipped cache scripts with real locked npm installs, refetch an
   });
   await new Promise<void>(resolve => registry.listen(0, '127.0.0.1', resolve));
   const address = registry.address() as { port: number };
-  const env = { ...process.env, HOME: scratch, RUNNER_TEMP: scratch, RUNNER_OS: 'Linux', RUNNER_ARCH: 'X64',
+  const env = { ...process.env, GITHUB_SHA: 'c'.repeat(40), GITHUB_RUN_ID: 'cache-fixture', GITHUB_RUN_ATTEMPT: '1',
+    GITHUB_REF_NAME: 'probe', GITHUB_REPOSITORY: 'fixture/cache-probe', CANDIDATE_PR: '', HOME: scratch, RUNNER_TEMP: scratch, RUNNER_OS: 'Linux', RUNNER_ARCH: 'X64',
     GITHUB_REPOSITORY_ID: 'fixture', GITHUB_REF: 'refs/heads/probe', GITHUB_OUTPUT: paths.join(scratch, 'outputs'),
     NPM_CONFIG_REGISTRY: `http://127.0.0.1:${address.port}` };
   const shell = (script: string, extra = {}) => execute('bash', ['-c', script], { cwd: project, env: { ...env, ...extra }, timeout: 30000 });
@@ -52,12 +60,12 @@ it('executes the shipped cache scripts with real locked npm installs, refetch an
   };
   const install = async (scenario: string) => {
     const started = performance.now();
-    await shell(command('Install locked dependencies'), { CACHE_ROOT: selected.root, CACHE_KEY: selected.key, LOCK_HASH: selected.lock });
+    await shell(command('Install locked dependencies'), { CACHE_ROOT: selected.root, CACHE_KEY: selected.key, LOCK_HASH: selected.lock, GITHUB_RUN_ATTEMPT: String(timings.length + 1) });
     expect((await files.readFile(paths.join(project, 'node_modules/cache-probe/index.js'), 'utf8')).trim()).toBe('module.exports = 42;');
     expect(await files.readFile(paths.join(selected.root, 'install-complete'), 'utf8')).toBe(`${selected.key}\n`);
     timings.push({ scenario, duration_ms: Math.round(performance.now() - started), tarball_downloads: downloads });
   };
-  const manifest = { name: 'cache-consumer', version: '1.0.0', dependencies: { 'cache-probe': '1.0.0' } };
+  const manifest = { name: 'cache-consumer', version: '1.0.0', scripts: { check }, dependencies: { 'cache-probe': '1.0.0' } };
   const lock = { name: manifest.name, version: manifest.version, lockfileVersion: 3, packages: {
     '': manifest, 'node_modules/cache-probe': { version: '1.0.0', resolved: `${env.NPM_CONFIG_REGISTRY}/package.tgz`, integrity: `sha512-${digest.toString('base64')}` },
   } };
@@ -107,7 +115,9 @@ it('executes the shipped cache scripts with real locked npm installs, refetch an
     expect(await select()).toBe('true');
     manifest.dependencies['cache-probe'] = '2.0.0';
     await writeManifest();
-    await expect(shell(command('Install locked dependencies'), { CACHE_ROOT: selected!.root, CACHE_KEY: selected!.key, LOCK_HASH: selected!.lock })).rejects.toMatchObject({ code: 1 });
+    await expect(shell(command('Install locked dependencies'), { CACHE_ROOT: selected!.root, CACHE_KEY: selected!.key, LOCK_HASH: selected!.lock })).rejects.toMatchObject({ code: 2 });
+    const failed = JSON.parse(await files.readFile(paths.join(scratch, 'ci-result.json'), 'utf8'));
+    expect(failed.stages).toMatchObject([{ name: 'install', status: 'failed' }]);
     await expect(files.readFile(paths.join(selected!.root, 'install-complete'))).rejects.toMatchObject({ code: 'ENOENT' });
     expect(await select()).toBe('false');
     env.GITHUB_REF = 'refs/pull/18/merge';

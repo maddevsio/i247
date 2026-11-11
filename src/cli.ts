@@ -1,3 +1,4 @@
+import { ciActionableBrief } from './ci-brief.js';
 import { ciNext, ciSnapshot } from './ci.js';
 import { parseArgs } from 'node:util';
 import * as fs from 'node:fs';
@@ -47,7 +48,8 @@ export function runCli(args: string[], write: (text: string) => void): void {
   if (command === 'ci-status') {
     if (!values.config || values.db !== undefined || positionals.length !== 1) throw new Error('ci-status requires config; no database or extra arguments');
     const snapshot = ciSnapshot(loadConfig(values.config), { sha: values.sha, run: values.run, mode: values.mode, pr: values.pr });
-    write(`${JSON.stringify({ ...snapshot, ...(values.ref === undefined ? {} : { next: ciNext(snapshot, values.ref) }) }, null, 2)}\n`);
+    const next = ciNext(snapshot, values.ref ?? '', snapshot.pr);
+    write(`${JSON.stringify({ brief: ciActionableBrief(snapshot, next), ...snapshot, ...(values.ref === undefined ? {} : { next }) }, null, 2)}\n`);
     return;
   }
   if (command === 'capacity') {
