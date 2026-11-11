@@ -33,7 +33,7 @@ function api(path: string): unknown {
 }
 
 /** One explicit authenticated observation; no watcher, cache, polling or production writes. */
-export function ciSnapshot(config: Pick<FactoryConfig, 'ciSource'> & Partial<Pick<FactoryConfig, 'projects'>>, request: { sha?: string; run?: string; mode?: string; pr?: string; project?: string }, completedJobs = new Map<string, z.infer<typeof jobSchema>[]>()) {
+export function ciSnapshot(config: { ciSource?: NonNullable<FactoryConfig['projects'][string]['githubReadiness']>['ciSource'] } & Partial<Pick<FactoryConfig, 'projects'>>, request: { sha?: string; run?: string; mode?: string; pr?: string; project?: string }, completedJobs = new Map<string, z.infer<typeof jobSchema>[]>()) {
   const input = requestSchema.parse(request);
   if (request.project !== undefined && (!request.project || !config.projects || !Object.hasOwn(config.projects, request.project))) throw new Error('Unknown project');
   const source = request.project === undefined ? config.ciSource : config.projects![request.project].githubReadiness?.ciSource;

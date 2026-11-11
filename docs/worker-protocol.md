@@ -19,7 +19,8 @@
    make pr-check PROJECT=sample PR=P ISSUE=N SHA=full-head-sha
    ```
 
-   Use current version, assignment, scope and real evidence links in the input file.
+   Publication exit 0 confirms readback, even while review or delivery is pending.
+   Follow the returned next action; use current version, scope and real evidence links.
    For input fields, use `make command-help COMMAND=task-update ROLE=implementer PROJECT=sample`.
    A publication failure needs an explicit `retry` with the same request ID; inspect
    readback before retrying. Never replace an uncertain operation with a new request.
