@@ -32,6 +32,7 @@ permissions:
 jobs:
   check:
     runs-on: [linux, fleet-ci]
+    # Bound shared-runner occupancy when a step hangs.
     timeout-minutes: 20
     env:
       EXPECTED_SHA: ${{ inputs.expected_sha }}
@@ -41,10 +42,13 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       NAPI_RS_FORCE_WASI: error
     steps:
+      # Network setup must release the shared runner promptly when hung.
       - uses: actions/checkout@v4
+        timeout-minutes: 5
         with:
           ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
+        timeout-minutes: 5
         with:
           node-version: '22'
       - name: Verify candidate identity
@@ -70,6 +74,7 @@ jobs:
           printf 'root=%s\nstage=%s\nkey=%s\nlock=%s\nhint=%s\n' "$root" "$stage" "$identity" "$lock" "$hint" >> "$GITHUB_OUTPUT"
           printf 'npm local archive-skip hint=%s (untrusted; npm ci is mandatory)\n' "$hint"
       - name: Restore cloud content only when local hint is cold
+        timeout-minutes: 5
         id: cloud
         if: steps.local.outputs.hint != 'true'
         uses: actions/cache/restore@v4
@@ -87,6 +92,7 @@ jobs:
           mkdir -p "$CACHE_ROOT/_cacache"
           cp -a "$CACHE_STAGE/_cacache/." "$CACHE_ROOT/_cacache/"
       - name: Install locked dependencies
+        timeout-minutes: 5
         id: install
         shell: bash
         env:
@@ -123,6 +129,7 @@ jobs:
           set -euo pipefail
           cp -a "$CACHE_ROOT/_cacache" "$CACHE_STAGE/_cacache"
       - name: Save immutable cloud backup
+        timeout-minutes: 5
         if: success() && steps.cloud.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:

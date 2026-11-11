@@ -83,7 +83,7 @@ describe('direct authenticated CI observation', () => {
     expect(observe({ conclusion: 'cancelled' }).status).toBe('cancelled');
     expect(observe({}, [{ ...job, conclusion: 'cancelled' }]).status).toBe('cancelled');
     expect(observe({ conclusion: 'failure' }).status).toBe('failure');
-    for (const conclusion of ['failure', 'skipped', 'neutral', 'timed_out', null]) {
+    for (const conclusion of ['failure', 'skipped', 'neutral', null]) {
       expect(observe({}, [{ ...job, conclusion }]).status).toBe('failure');
     }
     expect(observe({}, [{ ...job, completed_at: null }]).status).toBe('failure');
@@ -255,4 +255,19 @@ describe('direct authenticated CI observation', () => {
       expect(vi.mocked(childProcess.spawnSync).mock.calls.every(call => call[1]?.some(value => value.includes(`repos/example/${project}/`)))).toBe(true);
     }
   });
+});
+
+
+it('reports native run and job timeouts using existing failure and exact-run retry guidance', () => {
+  for (const result of [observe({ conclusion: 'timed_out' }), observe({}, [{ ...job, conclusion: 'timed_out' }])]) {
+    expect(result).toMatchObject({ status: 'failure', reason: 'timed_out' });
+    expect(ciNext(result, 'feature')).toMatchObject({ state: 'manual-retry', command: "gh run rerun 42 --repo 'maddevsio/project-24-7'" });
+  }
+  const write = vi.fn();
+  for (const format of ['json', 'text']) {
+    reply({ ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [job] });
+    runCli(['--format', format, '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42'], write);
+    expect(write.mock.calls.at(-1)![0]).toContain('timed_out');
+    expect(write.mock.calls.at(-1)![0]).toContain('gh run rerun 42');
+  }
 });
