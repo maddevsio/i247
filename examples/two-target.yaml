@@ -21,7 +21,7 @@ projects:
           - check
       taskDefaults: &a3
         scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
-        outcomes: &a1
+        outcomes:
           - id: TASK-RESULT
             meaning: Assigned worker result for this issue and exact candidate
             source: result
@@ -38,7 +38,6 @@ projects:
             meaning: Independent scoped acceptance for this issue and candidate
             source: decision
             next: Assigned acceptor records own scoped decision
-      outcomes: *a1
   beta:
     root: ../targets/beta
     context:
@@ -56,7 +55,6 @@ projects:
         requiredJobs:
           - check
       taskDefaults: *a3
-      outcomes: *a1
 profiles:
   coordinator:
     provider: codex

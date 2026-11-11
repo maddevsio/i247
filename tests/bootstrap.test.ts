@@ -25,6 +25,7 @@ describe('CLI bootstrap contract', () => {
     const config = configuration();
     for (const role of Object.keys(config.roles)) {
       const context = JSON.parse(startupContext(config, role, 'sample'));
+      expect(JSON.stringify(context)).not.toContain('CONTRACT');
       expect(context.commands).toEqual(roleCommands(config, role));
       expect(context).not.toHaveProperty('tools');
       expect(context).not.toHaveProperty('stages');
@@ -116,7 +117,7 @@ describe('CLI bootstrap contract', () => {
         for (const handoff of [bootstrap.prReadiness.start, bootstrap.prReadiness.check, bootstrap.prReadiness.delivery]) {
           writeFileSync(log, '');
           const command = handoff.replace('make ', 'make --no-print-directory ').replace('ISSUE=N', 'ISSUE=8').replace('PR=N', 'PR=17')
-            .replace('SHA=<full-head-sha>', `SHA=${'a'.repeat(40)}`).replace(' CONTRACT=<configured-contract>', '');
+            .replace('SHA=<full-head-sha>', `SHA=${'a'.repeat(40)}`);
           expect(() => execFileSync('sh', ['-c', command], { env, stdio: 'pipe' })).toThrow();
           expect(readFileSync(log, 'utf8')).toContain(`repos/example/${project}/`);
           expect(readFileSync(log, 'utf8')).not.toContain(`repos/example/${project === 'alpha' ? 'beta' : 'alpha'}/`);

@@ -1,3 +1,4 @@
+import { readinessForIssue } from '../src/pr-observation.js';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -30,7 +31,7 @@ const progress = () => ({ ...relation, kind: 'worker-progress', requestId: 'own-
   evidence: ['https://github.com/maddevsio/project-24-7/pull/16'],
   slices: [{ issue: 11, phase: 'reported-complete', reason: 'Renderer shipped; review pending.', next: 'Await independent review reply.', trigger: 'Reviewer event' },
     { issue: 12, phase: 'implementing', reason: 'Read-only status under development; lifecycle not delivered.', next: 'Deliver read-only candidate.', trigger: 'Exact candidate gate' }] });
-const settings = () => loadConfig('examples/factory.yaml').projects.sample.githubReadiness!;
+const settings = () => readinessForIssue(loadConfig('examples/factory.yaml').projects.sample.githubReadiness!, 8);
 let currentBody: string | null;
 let nativeState: 'open' | 'closed';
 let records: ReturnType<typeof comment>[];
@@ -74,7 +75,7 @@ describe('bounded actionable GitHub task status', () => {
     state.progress = { sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, at: now, reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', evidence: [], slices: [] };
     state.requests = [{ id: 'result-request', digest: 'b'.repeat(64), publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: 'Publication uncertain' } }];
     currentBody = replaceBodyState(canonicalText, state);
-    const config = settings(); delete config.pilot;
+    const config = settings();
     const result = projectTaskStatus(config, 8);
     const brief = JSON.parse(taskBrief(result, { project: 'sample', config: 'examples/factory.yaml' }));
     expect(brief.reason).toContain('publication failed or uncertain');
@@ -94,7 +95,7 @@ describe('bounded actionable GitHub task status', () => {
     const newText = canonicalText + 'Changed requirements.\n';
     state.requirements = { algorithm: 'sha256', hash: digest(newText), snapshot: newText };
     state.progress = { sha: 'a'.repeat(40), requirementsHash: oldHash, at: now, reason: 'Blocked on dependency', next: 'Ask owner', trigger: 'Owner reply', evidence: [], slices: [] };
-    const config = settings(); delete config.pilot;
+    const config = settings();
     for (const closed of [false, true]) {
       nativeState = closed ? 'closed' : 'open';
       for (const failed of [false, true]) {
@@ -145,8 +146,8 @@ describe('bounded actionable GitHub task status', () => {
     state.binding = null;
     currentBody = replaceBodyState(canonicalText, state);
     const config = settings();
-    config.outcomes = [];
-    delete config.pilot;
+    config.taskDefaults!.outcomes = [];
+
     const result = projectTaskStatus(config, 8);
     expect(result).toMatchObject({ source: 'managed-body', owner: 'worker', thread: '❔ unknown — no binding receipt', requirementsCurrent: true });
     expect(result.decisions).toEqual([]);
@@ -160,11 +161,7 @@ describe('bounded actionable GitHub task status', () => {
     const result = projectTaskStatus(settings(), 8);
     const markdown = taskStatusMarkdown(result);
     expect(markdown).toContain('unknown — no canonical progress');
-    expect(result.children).toHaveLength(5);
-    expect(result.children.every(c => c.owner === 'Unassigned' && c.parentScopedProgress === null)).toBe(true);
     expect(taskStatusMarkdown(projectTaskStatus(settings(), 11))).not.toContain('| #12');
-    const portable = settings(); delete portable.pilot;
-    expect(projectTaskStatus(portable, 8).children).toEqual([]);
     records = [comment(2, { ...assignment, issue: root+'/wrong' })];
     expect(status).toThrow('different canonical issue');
     records = [comment(1, assignment), comment(2, { ...assignment, requestId: 'second-owner' })];
@@ -192,10 +189,6 @@ describe('bounded actionable GitHub task status', () => {
     expect(result).toMatchObject({ owner: 'github-pilot-worker', thread: 't3-thread://v2/environment/thread',
       sourceTimestamp: now, reason: expect.stringContaining('independent reviewer'), trigger: 'Candidate gate and independent review reply',
       progress: { revision: 'a'.repeat(40), timestamp: now } });
-    expect(result.children[1]).toMatchObject({ owner: 'Unassigned', parentOwner: 'github-pilot-worker',
-      parentScopedProgress: { trigger: 'Exact candidate gate', reason: expect.stringContaining('lifecycle not delivered') },
-      sourceTimestamp: null, parentReportTimestamp: now });
-    expect(result.children[2].parentScopedProgress).toBeNull();
     const markdown = taskStatusMarkdown(result);
     for (const expected of ['**Wait:**', '**Next:**', '**Trigger:**', now, 'issuecomment-3']) expect(markdown).toContain(expected);
     expect(vi.mocked(execFileSync).mock.calls.every(call => !call[1]!.includes('PATCH'))).toBe(true);
@@ -204,25 +197,6 @@ describe('bounded actionable GitHub task status', () => {
     expect(status().sourceRefs.at(-1)).toBe(`${root}#issuecomment-3`);
     records = [comment(3, progress()), comment(10, assignment)];
     expect(status().phase).toContain('execution unverified');
-  });
-
-  it('keeps an assigned child reconciliation blocker and timestamp despite conflicting parent progress', () => {
-    const childUrl = root.replace('/8', '/12');
-    const childTime = '2026-11-10T20:01:00Z';
-    const child = comment(21, { ...assignment, issue: childUrl, owner: 'child-owner', requestId: 'child-assignment' });
-    child.created_at = childTime; child.html_url = `${childUrl}#issuecomment-21`;
-    childRecords.set(12, [child]);
-    childBodies.set(12, body + 'Changed child requirements.');
-    records.push(comment(3, progress()));
-    const result = projectTaskStatus(settings(), 8);
-    const blocked = result.children[1];
-    expect(blocked).toMatchObject({ phase: '⛔ blocked — requirements changed', owner: 'child-owner', sourceTimestamp: childTime,
-      trigger: 'New matching owner/cycle requirements-reconcile record', parentReportTimestamp: now });
-    expect(blocked.next).toContain('child-owner reconciles');
-    expect(blocked.parentScopedProgress?.next).toBe('Deliver read-only candidate.');
-    const row = taskStatusMarkdown(result).split('\n').find(line => line.startsWith('| [#12]'))!;
-    expect(row).toContain('child-owner reconciles');
-    expect(row).not.toContain('Deliver read-only candidate');
   });
 
   it('hashes an actual heading outside projections, quotes and code fences while preserving MAIN bytes', () => {
@@ -315,13 +289,13 @@ describe('bounded actionable GitHub task status', () => {
     const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', '--format', 'json', 'task-status'];
     const writer = vi.fn<(value: string) => void>();
     runCli(args, writer);
-    expect(JSON.parse(writer.mock.calls[0][0]).children).toHaveLength(5);
+    expect(JSON.parse(writer.mock.calls[0][0])).not.toHaveProperty('children');
     runCli([...args, '--format', 'markdown'], writer);
     expect(writer.mock.calls[1][0]).toContain('**Next:**');
     expect(() => runCli([...args, '--pr', '16'], writer)).toThrow('requires');
     expect(() => runCli(args.filter(v => v !== '--issue' && v !== '8'), writer)).toThrow('requires');
-    const mixed = [...args.slice(0, -1), '--pr', '16', '--contract', 'ci-cache', 'pr-status'];
-    expect(() => runCli(mixed, writer)).toThrow('mismatch');
+    const mixed = [...args.slice(0, -1), '--contract', 'removed', 'pr-status'];
+    expect(() => runCli(mixed, writer)).toThrow('Unknown option');
     expect(writer).toHaveBeenCalledTimes(2);
   });
 });
