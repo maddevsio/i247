@@ -155,3 +155,32 @@ it.each([
   kimiCredential(); http.reply.body = JSON.stringify(value);
   expect((await collectKimi()).quota.status).toBe('unknown');
 });
+
+it.each(['sqlite', 'json'])('fences OpenCode %s credential switches during a failed request', async store => {
+  const auth = join(data, 'auth.json');
+  const first = { type: 'key', key: 'PRIVATE_A' };
+  const path = store === 'sqlite' ? database([first]) : auth;
+  if (store === 'json') fs.writeFileSync(auth, JSON.stringify({ 'opencode-go': first }));
+  http.reply.body = JSON.stringify(openCodeUsage());
+  await collectOpenCode();
+  http.reply.status = 429;
+  http.reply.beforeResponse = () => {
+    const next = { type: 'key', key: 'PRIVATE_B' };
+    if (store === 'json') fs.writeFileSync(auth, JSON.stringify({ 'opencode-go': next }));
+    else { const db = new DatabaseSync(path); db.prepare('UPDATE credential SET value = ?').run(JSON.stringify(next)); db.close(); }
+  };
+  expect((await collectOpenCode()).quota).toMatchObject({ reason: 'credential_changed', observed_at: null, pools: [] });
+});
+
+it.each(['oauth', 'api-key'])('fences Kimi %s credential switches during a failed request', async source => {
+  kimiCredential(source === 'oauth' ? null : now / 1000);
+  vi.stubEnv('KIMI_API_KEY', 'PRIVATE_A');
+  http.reply.body = JSON.stringify({ usages: { limit_5h: { used_ratio: 0.37 } } });
+  await collectKimi();
+  http.reply.status = 429;
+  http.reply.beforeResponse = () => {
+    if (source === 'oauth') fs.writeFileSync(kimiPath, JSON.stringify({ access_token: 'PRIVATE_B' }));
+    else vi.stubEnv('KIMI_API_KEY', 'PRIVATE_B');
+  };
+  expect((await collectKimi()).quota).toMatchObject({ reason: 'credential_changed', observed_at: null, pools: [] });
+});

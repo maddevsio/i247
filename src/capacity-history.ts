@@ -11,14 +11,24 @@ const recordSchema = z.object({ binding: z.string(), entry: capacityResultSchema
 const transient = new Set(['provider_rate_limited', 'provider_error', 'network_error', 'timeout', 'invalid_response', 'rpc_error']);
 
 /** Persist successes only, fenced by a nonreversible provider/credential binding. */
-export async function quotaHistory(product: ProductQuota['product'], identity: string, collect: () => Promise<ProductQuota['quota']>): Promise<ProductQuota['quota']> {
+export async function quotaHistory(product: ProductQuota['product'], identity: string, collect: () => Promise<ProductQuota['quota']>, currentIdentity?: () => string | Promise<string>): Promise<ProductQuota['quota']> {
   const binding = createHash('sha256').update(product + '\0' + identity).digest('hex');
   const configured = process.env.XDG_CACHE_HOME;
   const directory = join(configured && isAbsolute(configured) ? configured : join(homedir(), '.cache'), 'project-24-7', 'capacity');
   const path = join(directory, `${product}.json`);
   const temporary = join(directory, `${product}-${randomUUID()}.tmp`);
   try {
-    const quota = await collect();
+    let reading: { quota: ProductQuota['quota'] } | { error: unknown };
+    try { reading = { quota: await collect() }; }
+    catch (error) { reading = { error }; }
+    if (currentIdentity) {
+      let current: string;
+      try { current = await currentIdentity(); }
+      catch { throw new QuotaFailure('credential_changed'); }
+      if (current !== identity) throw new QuotaFailure('credential_changed');
+    }
+    if ('error' in reading) throw reading.error;
+    const quota = reading.quota;
     if (quota.status !== 'available' || quota.observed_at === null) throw new QuotaFailure(quota.reason ?? 'invalid_response');
     try {
       fs.mkdirSync(directory, { recursive: true, mode: 0o700 });

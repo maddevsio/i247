@@ -10,6 +10,8 @@ initializes the protocol, then reads the account with `refreshToken: false` and
 `account/rateLimits/read`. It never starts a turn, logs in, consumes reset credits
 or answers a server request to refresh tokens. Requests follow the
 [official app-server protocol](https://learn.chatgpt.com/docs/app-server).
+Before publishing limits or falling back after an RPC failure, it rereads the
+account in the same session and rejects an identity change.
 Quota pools retain primary/secondary windows and `credits.has_credits`/`unlimited`;
 account identities, arbitrary labels and credit balances are discarded.
 
@@ -19,7 +21,7 @@ and optional `expiresAt` are used. Expired credentials are reported without refr
 The sole HTTP destination is `https://api.anthropic.com/api/oauth/usage`; redirects
 are not followed. Flat 5h/7d and structured session/weekly usage windows are
 normalized; model-scoped weekly windows remain separate pools. Credentials are
-reread after the request to detect a changed token. Files are never written;
+reread after successful and failed requests to detect a changed token. Files are never written;
 symlinks, nonregular files and oversized credentials are rejected.
 
 OpenCode reads only the active `opencode-go` credential from the local SQLite
@@ -54,7 +56,10 @@ bound to its provider/credential using a one-way SHA-256 fingerprint. Tokens,
 refresh tokens, account identities and raw provider errors are never saved.
 The Codex binding uses its account/read identity after confirming login;
 HTTP providers bind to the credential actually used. Switching the credential or
-Kimi auth source cannot reuse a prior identity's observation.
+Kimi auth source cannot reuse a prior identity's observation. HTTP collectors
+recheck the current credential after every response or transport failure and
+before either saving a live result or reading historical windows. A changed or
+unreadable credential yields `credential_changed` without historical windows.
 
 On rate limiting, timeout, network failure, temporary provider/RPC failure or
 invalid JSON, the latest matching success up to one hour old is returned as
