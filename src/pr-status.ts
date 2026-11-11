@@ -106,6 +106,22 @@ export function observeCi(config: ReadinessConfig, facts: PrObservation, complet
     ? ciSnapshot({ ciSource: config.ciSource }, { sha: facts.pull.head.sha }, completedJobs) : null;
 }
 
+/** Compare publication facts, excluding transport timestamps and runner telemetry. */
+function publicationFacts(facts: PrObservation, ci?: ReturnType<typeof ciSnapshot> | null) {
+  const { head, merge_commit_sha, ...pull } = facts.pull;
+  return { head, ...pull, merge_commit_sha: facts.pull.merged ? merge_commit_sha : null,
+    issue: { hash: facts.issueBodyHash, metadata: facts.metadata }, checks: facts.checks, reviews: facts.reviews,
+    ci: ci ? { status: ci.status, reason: ci.reason, candidate: ci.candidate_sha, tested: ci.tested_sha,
+      run: ci.run ? { id: ci.run.id, attempt: ci.run.run_attempt, sha: ci.run.head_sha, status: ci.run.status,
+        conclusion: ci.run.conclusion, url: ci.run.html_url } : null,
+      jobs: ci.jobs.map(job => ({ id: job.id, name: job.name, status: job.status, conclusion: job.conclusion, url: job.html_url }))
+        .sort((a, b) => a.id - b.id) } : null };
+}
+
+function changedFacts(first: ReturnType<typeof publicationFacts>, second: ReturnType<typeof publicationFacts>) {
+  return (Object.keys(first) as (keyof typeof first)[]).filter(key => JSON.stringify(first[key]) !== JSON.stringify(second[key]));
+}
+
 /** Explicit sole-writer publication: observe, guard, mutate once, then exact readback. */
 export function publishReadiness(config: ReadinessConfig, number: number, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }) {
   return publishWithJobs(config, number, new Map(), expectedHead, prose);
@@ -131,13 +147,12 @@ function publishWithJobs(config: ReadinessConfig, number: number, completedJobs:
   } else body = replaceReadiness(current, section);
   const second = observePr(config, number);
   const secondCi = observeCi(config, second, completedJobs);
-  if (JSON.stringify(first) !== JSON.stringify(second)
-    || section !== readinessMarkdown(prStatus(config, second, secondCi))
-    || JSON.stringify({ ...firstCi, observed_at: undefined }) !== JSON.stringify({ ...secondCi, observed_at: undefined })) throw new Error('PR facts changed before publication; reconcile and explicitly retry');
+  const changed = changedFacts(publicationFacts(first, firstCi), publicationFacts(second, secondCi));
+  if (changed.length) throw new Error(`PR facts changed before publication: ${changed.join(', ')}; reconcile and explicitly retry`);
   if (body === current) return { changed: false, url: first.pull.html_url, head: first.pull.head.sha };
   github(`repos/${config.repository}/pulls/${number}`, { body });
   const readback = observePr(config, number);
-  if (JSON.stringify(readback) !== JSON.stringify({ ...first, pull: { ...first.pull, body } })) throw new Error('Publication readback mismatch; outcome uncertain, inspect before explicit retry');
+  if (changedFacts(publicationFacts(readback), publicationFacts({ ...first, pull: { ...first.pull, body } })).length) throw new Error('Publication readback mismatch; outcome uncertain, inspect before explicit retry');
   return { changed: true, url: first.pull.html_url, head: first.pull.head.sha };
 }
 
