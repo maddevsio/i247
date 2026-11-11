@@ -2,11 +2,11 @@ import * as processes from 'node:child_process';
 import * as https from 'node:https';
 import { EventEmitter } from 'node:events';
 import { PassThrough, Writable } from 'node:stream';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
 import { capacityResultSchema } from '../src/capacity-schema.js';
+import { mockQuotaHttp, quotaSandbox, resetQuotaSandbox } from './quota-fixture.js';
 import { builtinCapacity } from '../src/capacity-native.js';
 import { collectCodex } from '../src/capacity-codex.js';
 import { collectClaude } from '../src/capacity-claude.js';
@@ -42,10 +42,11 @@ function codexReply(value: Record<string, unknown>) {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers();
-  vi.setSystemTime(now);
-  directory = mkdtempSync(join(tmpdir(), 'native-quota-'));
+  directory = quotaSandbox(now);
   vi.stubEnv('CLAUDE_CONFIG_DIR', directory);
+  vi.stubEnv('XDG_DATA_HOME', join(directory, 'data'));
+  vi.stubEnv('OPENCODE_DB', join(directory, 'missing.db'));
+  vi.stubEnv('KIMI_API_KEY', '');
   credentialPath = join(directory, '.credentials.json');
   credential();
   sent = [];
@@ -54,22 +55,10 @@ beforeEach(() => {
     const value = JSON.parse(String(chunk)); sent.push(value); queueMicrotask(() => reply(value)); callback();
   } }), kill: vi.fn() });
   vi.spyOn(processes, 'spawn').mockReturnValue(child as unknown as ReturnType<typeof processes.spawn>);
-  httpReply = { status: 200, body: JSON.stringify({ five_hour: { utilization: 5, resets_at: reset }, seven_day: { utilization: 20, resets_at: reset } }) };
-  request = Object.assign(new EventEmitter(), { destroy: vi.fn((error: Error) => { request.emit('error', error); request.emit('close'); }) });
-  get = vi.spyOn(https, 'get').mockImplementation((...args: unknown[]) => {
-    const callback = args[2] as (response: unknown) => void;
-    queueMicrotask(() => {
-      const response = Object.assign(new EventEmitter(), { statusCode: httpReply.status });
-      callback(response);
-      if (httpReply.never) return;
-      if (httpReply.error) response.emit('error', new Error('PRIVATE'));
-      else { response.emit('data', Buffer.from(httpReply.body)); response.emit('end'); }
-      request.emit('close');
-    });
-    return request as unknown as ReturnType<typeof https.get>;
-  });
+  const http = mockQuotaHttp(JSON.stringify({ five_hour: { utilization: 5, resets_at: reset }, seven_day: { utilization: 20, resets_at: reset } }));
+  httpReply = http.reply; request = http.request; get = http.get;
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); rmSync(directory, { recursive: true, force: true }); });
+afterEach(() => { resetQuotaSandbox(directory); });
 
 it('collects both subscriptions without Fleet, retaining credits and separate windows but no secrets', async () => {
   for (const key of ['MAKEFLAGS', 'MFLAGS', 'MAKELEVEL']) vi.stubEnv(key, 'inherited');
@@ -79,7 +68,7 @@ it('collects both subscriptions without Fleet, retaining credits and separate wi
   expect(result).toMatchObject({ source: 'builtin', status: 'available', cached: false, products: [
     { product: 'codex', quota: { status: 'available', observed_at: new Date(now).toISOString(), ordinary_usage_allowed: true, pools: [{ credits: { has_credits: true, unlimited: false }, windows: [{ remaining_percent: 75, state: 'open' }] }] } },
     { product: 'claude', quota: { status: 'available', pools: [{ windows: [{ window_minutes: 300, used_percent: 5 }, { window_minutes: 10080, used_percent: 20 }] }] } },
-    { product: 'opencode', quota: { status: 'unknown', reason: 'no_supported_on_demand_interface' } },
+    { product: 'opencode', quota: { status: 'unknown', reason: 'credentials_unavailable' } },
     { product: 'kimi', quota: { status: 'unknown' } },
   ] });
   expect(capacityResultSchema.parse(result)).toEqual(result);
@@ -204,7 +193,7 @@ it.each(['bad-json', 'schema', 'empty', 'expired', 'changed', 'changed-invalid',
     });
     return request as unknown as ReturnType<typeof https.get>;
   });
-  expect((await collectClaude()).quota.reason).toBe(failure === 'expired' ? 'token_expired' : failure === 'oversize' ? 'output_limit' : failure === 'changed' ? 'credential_changed' : failure === 'changed-invalid' ? 'schema_mismatch' : 'credentials_unavailable');
+  expect((await collectClaude()).quota.reason).toBe(failure === 'expired' ? 'token_expired' : failure === 'oversize' ? 'output_limit' : failure === 'changed' ? 'credential_changed' : 'credentials_unavailable');
 });
 
 it.each(['{PRIVATE', '{}', '{"five_hour":{"utilization":"PRIVATE"}}'])('rejects malformed Claude usage %s', async body => {
@@ -252,4 +241,28 @@ it('supports flat scoped keys and rejects excessive account windows', async () =
   expect((await collectClaude()).quota.pools[0].windows).toMatchObject([{ window_minutes: 300 }, { window_minutes: 10080 }]);
   httpReply.body = JSON.stringify({ limits: Array.from({ length: 9 }, () => ({ kind: 'session', percent: 5 })) });
   expect((await collectClaude()).quota.reason).toBe('schema_mismatch');
+});
+
+it('returns Claude last-known success on 429, but refuses previous credentials or permanent authorization failures', async () => {
+  const success = await collectClaude();
+  const path = join(directory, 'cache', 'project-24-7', 'capacity', 'claude.json');
+  const saved = readFileSync(path, 'utf8');
+  vi.setSystemTime(now + 10000); httpReply.status = 429;
+  expect((await collectClaude()).quota).toMatchObject({ status: 'unknown', reason: 'provider_rate_limited', freshness: 'last_known', age_seconds: 10, observed_at: success.quota.observed_at, pools: success.quota.pools });
+  expect(readFileSync(path, 'utf8')).toBe(saved);
+  credential('PRIVATE_OTHER');
+  expect((await collectClaude()).quota.observed_at).toBeNull();
+  credential(); httpReply.status = 401;
+  expect((await collectClaude()).quota).toMatchObject({ reason: 'provider_unauthorized', observed_at: null });
+});
+
+it('retains Codex observations on a later rate-limit RPC failure only after confirming the same account', async () => {
+  await collectCodex();
+  reply = value => value.method === 'account/rateLimits/read' ? message({ id: 2, error: { message: 'PRIVATE' } }) : codexReply(value);
+  expect((await collectCodex()).quota).toMatchObject({ status: 'unknown', reason: 'rpc_error', freshness: 'last_known', age_seconds: 0 });
+});
+
+it('keeps an arbitrary CLI startup rejection sanitized', async () => {
+  vi.mocked(processes.spawn).mockImplementationOnce(() => { throw undefined; });
+  expect((await collectCodex()).quota.reason).toBe('schema_mismatch');
 });

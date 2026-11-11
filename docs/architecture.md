@@ -17,6 +17,11 @@ GitHub operations are not transactional. Independent decisions require their own
 `verification.ts` runs configured Make targets on a clean exact revision.
 `capacity.ts` selects built-in subscription collectors or an optional external JSON command.
 `capacity-codex.ts` reads local app-server limits; `capacity-claude.ts` reads OAuth usage.
-Missing or failed observations stay unknown; credentials are never written or cached.
+`capacity-opencode.ts` reads Go usage from the active credential; `capacity-kimi.ts`
+normalizes current and legacy Kimi usage. `capacity-io.ts` bounds credential reads
+and fixed-endpoint HTTPS. `capacity-history.ts` saves sanitized successful
+observations and exposes last-known windows on transient failures for the same
+provider/credential binding. Missing observations stay unknown; credentials are
+never written or cached.
 Tests control process, filesystem and clock boundaries, including lifecycle,
 restart, ownership and invalid transitions. See [quality rules](../AGENTS.md).
