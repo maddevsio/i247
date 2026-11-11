@@ -26,6 +26,13 @@ export function taskCandidate(config: ReadinessConfig, status: Status) {
   const behind = candidate ? baseBehind(config, candidate) : null;
   const decisions = candidate?.head.sha === (status.candidate ?? status.progress?.revision) ? status.decisions : status.decisions.map(d => ({ ...d, decision: null }));
   const projected = { ...status, decisions };
+  if (status.nativeState === 'closed' && candidate?.merged) {
+    const recorded = status.delivery?.pr === candidate.number && status.delivery.sha === candidate.head.sha;
+    projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
+    projected.reason = 'GitHub reports the candidate merged and the issue closed.';
+    projected.next = recorded ? 'Report verified delivery to the coordinator' : `Retry: make deliver PROJECT=<project> ROLE=coordinator SESSION=<coordinator-thread> ISSUE=${status.issue} PR=${candidate.number}`;
+    projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
+  }
   if (status.nativeState === 'open' && status.progress && !status.publication.some(p => p.status === 'pending')) {
     if (!candidate || !current || candidate.state !== 'open' || candidate.merged) {
       projected.phase = '⏳ pending — current candidate result required';

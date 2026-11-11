@@ -131,7 +131,15 @@ dependencies. When all dependencies are closed, it adds `ready` before removing
 `waiting`, verifies the labels, and supports explicit retries after uncertain
 writes. Other labels are preserved; repeating a completed transition is a no-op.
 `deliver` performs the same recomputation for open `waiting` dependents after
-verified merge and issue closure, and lists the promoted issue numbers.
+verified merge and issue closure, and lists the promoted issue numbers. Delivery is
+recorded before promotion. A blocked promotion is reported as `promotion deferred`
+with the dependent issue, reason and exact `task-ready` retry command; it does not
+fail delivery. Retry that command after the blocker clears. Failed dependent
+discovery also defers promotion and supplies a delivery retry command. Repeating `deliver`
+observes the merge and closure, completes a missing delivery record and retries
+waiting dependents without merging again. Closed merged tasks without that record
+show `Delivered (record pending)` and the delivery retry command; supply the actual
+coordinator thread as `SESSION`.
 `task-status` includes dependency states in text and JSON. Dependencies are local
 to the configured repository; missing source or failed reads never imply closure.
 
