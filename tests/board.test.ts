@@ -85,7 +85,7 @@ it('preserves unknown sources, dependencies, conflicts, stale evidence and publi
   expect(board.tasks).toHaveLength(6);
   expect(board.tasks[0].next.action).toContain('dependencies'); expect(board.tasks[1].dependencies.items[0].state).toBe('unknown');
   expect(board.tasks[2].next.action).toContain('multiple'); expect(board.tasks[3].next.action).toContain('task-reconcile');
-  expect(board.tasks[4].next.action).toContain('retries'); expect(board.tasks[5].actionable).toBe(true);
+  expect(board.tasks[4].next.action).toContain('retry the same command'); expect(board.tasks[5].actionable).toBe(true);
 });
 it('routes failed CI, draft delivery and absent owner facts conservatively', () => {
   issues = [issue(1, owned(1)), issue(2, owned(2, 1)), issue(3, owned(3, 3)), issue(4, null)];
