@@ -3,7 +3,7 @@ import { aliasText } from './agent-identity.js';
 import type { projectTaskStatus } from '../task-status.js';
 import { taskBrief } from '../task-brief.js';
 import { text } from './text.js';
-import { verdictText } from './status-summary.js';
+import { taskSummary } from '../task-candidate.js';
 export function renderTask(status: ReturnType<typeof projectTaskStatus>, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
   const threadId = status.threadId;
   const identities: Parameters<typeof aliasText>[1] = [...status.assignmentHistory.map(entry => entry.assignment), ...status.decisionAssignments, ...(status.assignment ? [status.assignment] : [])];
@@ -11,8 +11,7 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus>, context
   const sanitize = aliasText(status.issue, identities);
   status = JSON.parse(JSON.stringify(status, (_key, value: unknown) => typeof value === 'string' ? sanitize(value) : value));
   const brief = taskBrief(status, context);
-  const summary = [`result ❔ ${brief.revision ? 'reported ' + brief.revision.slice(0, 7) : 'missing'}`, `CI ${ci ? ({ success: '✅', failure: '❌', pending: '⏳', cancelled: '❌ cancelled', 'no-run': '❔ no run', stale: '❔ stale', unavailable: '❔ unavailable' })[ci.status] : '❔ unobserved'}`,
-    ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}`)].join(' · ');
+  const summary = taskSummary(status, ci);
   if (status.phase === '⏳ pending — assigned; execution unverified' && status.execution?.startedAt) {
     status.phase = `⏳ in progress — started ${status.execution.startedAt}`;
     status.reason = `Current owner/cycle start recorded at ${status.execution.startedAt}.`;
