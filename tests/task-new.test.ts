@@ -1,5 +1,5 @@
 import { literalText } from './literal-text.js';
-import { writeFileSync } from 'node:fs';
+import * as files from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../src/cli.js';
 import * as markdown from '../src/markdown-source.js';
@@ -25,8 +25,8 @@ function scenario() {
   const input = `${temp.path}/task.md`;
   const configPath = `${temp.path}/config.json`;
   const config = configuration();
-  writeFileSync(configPath, JSON.stringify(config));
-  writeFileSync(input, source);
+  files.writeFileSync(configPath, JSON.stringify(config));
+  files.writeFileSync(input, source);
   const output: string[] = [];
   const args = ['--config', configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--format', 'json', '--input-file', input, 'task-new'];
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
@@ -90,7 +90,7 @@ it('rejects malformed template and AC codes before any GitHub read or write', ()
       [source.replace('- [ ] **AC-01** — Validates input.\n' + quality, ''), 'Empty section'],
     ];
     for (const [text, error] of invalid) {
-      writeFileSync(s.input, text);
+      files.writeFileSync(s.input, text);
       expect(() => s.run()).toThrow(error);
     }
     expect(s.gh).not.toHaveBeenCalled();
@@ -110,7 +110,7 @@ it('rejects bad selectors, identity, project, title and references before writes
     for (const extra of [['extra'], ['--db', 'state']]) expect(() => s.run(extra)).toThrow('requires');
     for (const [flag, value] of [['parent', '#1,#2'], ['depends', '#1,#1'], ['blocks', '1'], ['depends', '#9007199254740992']]) expect(() => s.run([`--${flag}`, value])).toThrow(/references|parents/);
     delete s.config.projects.sample.githubReadiness;
-    writeFileSync(s.configPath, JSON.stringify(s.config));
+    files.writeFileSync(s.configPath, JSON.stringify(s.config));
     expect(() => s.run()).toThrow('repository');
     expect(s.gh).not.toHaveBeenCalled();
 });
@@ -131,7 +131,7 @@ it('fails closed for unknown dependencies, PRs, invalid states and uncertain cre
 
 it('normalizes CRLF and leaves fenced examples outside structural validation', () => {
   const s = scenario();
-    writeFileSync(s.input, source.replace('- Validation.', '```\n## Example\n```\n- Validation.').replaceAll('\n', '\r\n'));
+    files.writeFileSync(s.input, source.replace('- Validation.', '```\n## Example\n```\n- Validation.').replaceAll('\n', '\r\n'));
     s.run(['--dry-run']);
     expect(JSON.parse(s.output[0]).body).not.toContain('\r');
 });
@@ -139,19 +139,19 @@ it('normalizes CRLF and leaves fenced examples outside structural validation', (
 it('localizes Russian fields and headings, accepts English fallback, and falls back for unknown locales', () => {
   const s = scenario();
     s.config.projects.sample.language = 'ru';
-    writeFileSync(s.configPath, JSON.stringify(s.config));
+    files.writeFileSync(s.configPath, JSON.stringify(s.config));
     s.run(['--dry-run']);
     const body: string = JSON.parse(s.output[0]).body;
     expect(body).toContain('| Поле | Значение |\n| --- | --- |\n| Родитель | — |\n| Зависит от | — |\n| Блокирует | — |');
     const sections = ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'];
     for (const heading of sections) expect(body).toContain(`## ${heading}`);
     expect(markdown.requirementsText(body)).toBe(body.trim());
-    writeFileSync(s.input, body.slice(body.indexOf('## ')).replace(quality, '- [ ] **AC-02** — make check и CI check зелёные на head SHA; независимое ревью.'));
+    files.writeFileSync(s.input, body.slice(body.indexOf('## ')).replace(quality, '- [ ] **AC-02** — make check и CI check зелёные на head SHA; независимое ревью.'));
     s.run(['--dry-run']);
     expect(JSON.parse(s.output[1]).body).toContain('независимое ревью');
     s.config.projects.sample.language = 'fr';
-    writeFileSync(s.configPath, JSON.stringify(s.config));
-    writeFileSync(s.input, source);
+    files.writeFileSync(s.configPath, JSON.stringify(s.config));
+    files.writeFileSync(s.input, source);
     s.run(['--dry-run']);
     expect(JSON.parse(s.output[2]).body).toContain('| Field | Value |');
 });
@@ -159,7 +159,7 @@ it('localizes Russian fields and headings, accepts English fallback, and falls b
 it.each(['en', 'ru'])('assigns a generated %s task through the owning harness and retains requirements on retry', language => {
   const s = scenario();
   s.config.projects.sample.language = language;
-  writeFileSync(s.configPath, JSON.stringify(s.config));
+  files.writeFileSync(s.configPath, JSON.stringify(s.config));
   s.run(['--dry-run']);
   const body: string = JSON.parse(s.output[0]).body;
   const fixture = githubFixture();
@@ -195,7 +195,7 @@ it('publishes literal title and body text from the environment and input file', 
   const title = literalText.replaceAll('\n', ' ');
   vi.stubEnv('TITLE', title);
   try {
-    writeFileSync(s.input, source.replace('Create bounded tasks.', literalText));
+    files.writeFileSync(s.input, source.replace('Create bounded tasks.', literalText));
     const at = s.args.indexOf('--title');
     s.run(['--make-env'], s.args.filter((_, i) => i !== at && i !== at + 1));
     const created = s.gh.mock.calls.find(([, args]) => args!.includes('POST'))!;

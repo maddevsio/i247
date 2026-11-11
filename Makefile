@@ -19,7 +19,7 @@ dependencies:
 
 node_modules/.package-lock.json: dependencies
 
-help build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready deliver deliver-queue task-new task-edit: node_modules/.package-lock.json
+board help build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready deliver deliver-queue task-new task-edit: node_modules/.package-lock.json
 
 build typecheck lint duplicates deadcode:
 	npm run $@
@@ -113,6 +113,10 @@ task-new:
 	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
 	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-new --format "$$FORMAT" --make-env --input-file "$$INPUT" $(if $(PARENT),--parent "$$PARENT") $(if $(DEPENDS),--depends "$$DEPENDS") $(if $(BLOCKS),--blocks "$$BLOCKS") $(if $(DRY_RUN),--dry-run)
 
+.PHONY: board
+board:
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --project "$$PROJECT" board
+
 .PHONY: task-edit
 task-edit:
 	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
@@ -139,7 +143,7 @@ make_role_origin := $(origin ROLE)
 make_session_origin := $(origin SESSION)
 $(foreach name,$(make_inputs),$(if $(filter file default undefined,$(origin $(name))),,$(eval override $(name) := $$(value $(name)))))
 # Keep defaults out of unrelated build/test processes and their nested Make calls.
-make_factory_targets := briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready deliver task-new task-edit handover deliver-queue
+make_factory_targets := briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready deliver task-new task-edit handover deliver-queue board
 $(foreach name,$(filter-out HARNESS_RUNTIME,$(make_inputs)),$(eval $(make_factory_targets): export $(name) := $$(value $(name))))
 harness-install harness-update harness-rollback: export HARNESS_RUNTIME := $(HARNESS_RUNTIME)
 

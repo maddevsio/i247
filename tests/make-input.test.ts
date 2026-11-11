@@ -30,17 +30,17 @@ it('transports literal Make input without Make expansion or shell execution for 
     files.writeFileSync(join(temp.path, 'bin/node'), `#!${process.execPath}
 process.stdout.write(JSON.stringify({args:process.argv.slice(2), summary:process.env.SUMMARY, title:process.env.TITLE, role:process.env.ROLE, session:process.env.SESSION})+'\\n');
 `, { mode: 0o755 });
-    const result = spawnSync('make', ['-s', '--no-print-directory', 'task-result', 'task-new', 'task-edit', 'review', 'decide', 'ROLE=coordinator', 'SESSION=worker', 'PROJECT=sample', 'ISSUE=8', 'PR=17', `SUMMARY=${text}`, `TITLE=${text}`, `INPUT=${text}`, `NOTES=${text}`], {
+    const result = spawnSync('make', ['-s', '--no-print-directory', 'task-result', 'task-new', 'task-edit', 'review', 'decide', 'board', 'ROLE=coordinator', 'SESSION=worker', `PROJECT=${text}`, 'ISSUE=8', 'PR=17', `SUMMARY=${text}`, `TITLE=${text}`, `INPUT=${text}`, `NOTES=${text}`], {
       cwd: temp.path, encoding: 'utf8', env: { ...process.env, PATH: `${temp.path}/bin:${process.env.PATH}` },
     });
     expect(result.status, result.stderr).toBe(0);
     const rows = result.stdout.trim().split('\n').map(line => JSON.parse(line));
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
     for (const row of rows) {
       expect(row.summary).toBe(text);
       expect(row.title).toBe(text);
       const args = row.args as string[];
-      for (const flag of ['--input-file', '--notes']) if (args.includes(flag)) expect(args[args.indexOf(flag) + 1]).toBe(text);
+      for (const flag of ['--input-file', '--notes', '--project']) if (args.includes(flag)) expect(args[args.indexOf(flag) + 1]).toBe(text);
     }
     expect(makeTextValues('task-result', { SUMMARY: rows[0].summary })).toEqual({ summary: text });
     expect(makeTextValues('task-new', { TITLE: rows[1].title })).toEqual({ title: text });
