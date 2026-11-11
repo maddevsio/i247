@@ -8,7 +8,10 @@ import { temporaryDirectory } from './temp-directory.js';
 it('runs Make directly from source without dist or compiler calls and preserves output and failure behavior', () => {
   const temp = temporaryDirectory('runtime-make-');
   const root = temp.path;
-  const make = (args: string[]) => spawnSync('make', ['--no-print-directory', ...args], { cwd: root, encoding: 'utf8', timeout: 30000 });
+  const make = (args: string[]) => spawnSync('make', ['--no-print-directory', ...args], {
+    cwd: root, encoding: 'utf8', timeout: 30000,
+    env: { ...process.env, ROLE: undefined, SESSION: undefined, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '' },
+  });
   try {
     for (const file of ['src', 'scripts', 'examples', 'Makefile', 'package.json', 'package-lock.json', 'tsconfig.json']) cpSync(file, join(root, file), { recursive: true, preserveTimestamps: true });
     const config = configuration();
@@ -28,9 +31,9 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     expect(editRefusal.stderr).not.toContain('at runTaskEdit');
     for (const command of ['pr-status-update', 'pr-check', 'task-deliver']) {
       const refused = make([command, 'PROJECT=sample', 'PR=17', 'ISSUE=8']);
-      expect(refused.status).toBe(2);
+      expect(refused.status, refused.stderr).toBe(2);
       expect(refused.stdout).toBe('');
-      expect(refused.stderr.match(/^Refused: .*$/gm)).toEqual([
+      expect(refused.stderr.match(/^Refused: .*$/gm), refused.stderr).toEqual([
         expect.stringContaining(`make ${command} PROJECT=sample ROLE=<role> SESSION=<thread> PR=17 ISSUE=8`),
       ]);
       expect(refused.stderr).not.toContain('at runGithubCommand');

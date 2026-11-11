@@ -28,7 +28,7 @@ it('transports literal Make input without Make expansion or shell execution for 
     files.mkdirSync(join(temp.path, 'bin'));
     const text = literalText;
     files.writeFileSync(join(temp.path, 'bin/node'), `#!${process.execPath}
-process.stdout.write(JSON.stringify({args:process.argv.slice(2), summary:process.env.SUMMARY, title:process.env.TITLE})+'\\n');
+process.stdout.write(JSON.stringify({args:process.argv.slice(2), summary:process.env.SUMMARY, title:process.env.TITLE, role:process.env.ROLE, session:process.env.SESSION})+'\\n');
 `, { mode: 0o755 });
     const result = spawnSync('make', ['-s', '--no-print-directory', 'task-result', 'task-new', 'task-edit', 'review', 'decide', 'ROLE=coordinator', 'SESSION=worker', 'PROJECT=sample', 'ISSUE=8', 'PR=17', `SUMMARY=${text}`, `TITLE=${text}`, `INPUT=${text}`, `NOTES=${text}`], {
       cwd: temp.path, encoding: 'utf8', env: { ...process.env, PATH: `${temp.path}/bin:${process.env.PATH}` },
@@ -44,6 +44,14 @@ process.stdout.write(JSON.stringify({args:process.argv.slice(2), summary:process
     }
     expect(makeTextValues('task-result', { SUMMARY: rows[0].summary })).toEqual({ summary: text });
     expect(makeTextValues('task-new', { TITLE: rows[1].title })).toEqual({ title: text });
+    const gates = spawnSync('make', ['-s', '--no-print-directory', 'ci-check', 'PHASE=gates'], {
+      cwd: temp.path, encoding: 'utf8', env: { ...process.env, ROLE: undefined, SESSION: undefined, MAKEFLAGS: '', MFLAGS: '', PATH: `${temp.path}/bin:${process.env.PATH}` },
+    });
+    expect(gates.status, gates.stderr).toBe(0);
+    const gateInput = JSON.parse(gates.stdout);
+    expect(gateInput.args.at(-1)).toBe('gates');
+    expect(gateInput.role).toBeUndefined();
+    expect(gateInput.session).toBeUndefined();
     expect(files.existsSync(join(temp.path, 'INJECTED'))).toBe(false);
   } finally { temp.remove(); }
 });

@@ -139,6 +139,11 @@ make_role_origin := $(origin ROLE)
 make_session_origin := $(origin SESSION)
 $(foreach name,$(make_inputs),$(if $(filter file default undefined,$(origin $(name))),,$(eval override $(name) := $$(value $(name)))))
 # Keep defaults out of unrelated build/test processes and their nested Make calls.
-make_factory_targets := briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help ci-check task-assign task-reconcile task-start task-result review decide task-release task-ready deliver task-new task-edit handover deliver-queue check-fast harness-install harness-update harness-rollback
+make_factory_targets := briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready deliver task-new task-edit handover deliver-queue
 $(foreach name,$(filter-out HARNESS_RUNTIME,$(make_inputs)),$(eval $(make_factory_targets): export $(name) := $$(value $(name))))
 harness-install harness-update harness-rollback: export HARNESS_RUNTIME := $(HARNESS_RUNTIME)
+
+# These entry points do not select a factory identity for their child processes.
+ci-check: export PHASE := $(PHASE)
+check-fast: export CHECK_FAST_BASE := $(CHECK_FAST_BASE)
+$(foreach name,CONFIG REF,$(eval harness-install harness-update harness-rollback: export $(name) := $$(value $(name))))
