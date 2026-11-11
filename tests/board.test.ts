@@ -106,6 +106,14 @@ it('links canonical candidate evidence even when PR prose is absent', () => {
   expect(board.tasks[0].pr?.number).toBe(candidate.number);
   expect(board.tasks[1].marks['TASK-RESULT']).toBe('unknown');
 });
+it('respects configured decisions that make an otherwise optional criterion required', () => {
+  const settings = config.projects.sample.githubReadiness!;
+  settings.taskDefaults!.outcomes.find(row => row.id === 'TASK-REVIEW')!.requiredForDelivery = false;
+  settings.decisions = { audit: { roles: ['reviewer'], criterion: 'TASK-REVIEW', marker: 'Audit',
+    verdicts: { positive: 'approve', negative: 'changes' }, humanHandoff: false, required: 'any', kind: 'agent', guidance: 'code-review' } };
+  issues = [issue(1, owned(1, 1))]; pulls = [pull(1)];
+  expect(projectBoard(config, 'sample').tasks[0].next.action).toContain('review');
+});
 it('supports text and JSON CLI, rejects extra selectors and unavailable projects', async () => {
   for (const args of [[], ['--project', 'sample'], ['--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'coordinator'], ['--config', 'examples/factory.yaml', '--project', 'sample', 'extra']]) {
     expect(() => runCli(['board', ...args], vi.fn())).toThrow('board requires');
