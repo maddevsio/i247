@@ -1,4 +1,5 @@
 import { bindTaskCheckout } from '../src/task-checkout.js';
+import * as githubProcess from '../src/github-process.js';
 import * as ciBrief from '../src/ci-brief.js';
 import { recordGithubDecision } from '../src/github-update.js';
 import { dependencyHeader as header } from './dependency-fixture.js';
@@ -35,6 +36,7 @@ function recoverDelivery(failure: string, reason: string) {
   return run('deliver', { pr: 17 }, actors.coordinator);
 }
 beforeEach(() => {
+  vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
   vi.mocked(execFileSync).mockReset();
   f = githubFixture();
   f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
@@ -737,4 +739,13 @@ it('requires all assigned reviewers when configured before assigning the next pu
   expect(() => assign('acceptor')).toThrow('Earlier decision review');
   run('decide', { pr: 17, verdict: 'approve', notes: 'Independent second review' }, { role: 'second', sessionId: 'second' });
   expect(assign('acceptor').alias).toBe('acceptor-8');
+});
+
+it('enforces only the assigning project reserve and permits equality and unknown', () => {
+  const core = { remaining: 1499, limit: 5000, resets_at: '2026-11-11T14:33:00Z' };
+  vi.mocked(githubProcess.githubCore).mockReturnValue(core);
+  expect(() => assign()).toThrow('GitHub reserve: 1499 left < 1500, resets 14:33');
+  expect(() => run('task-start')).not.toThrow();
+  f.config.projects.sample.capacity.github.reserve = 1499;
+  expect(() => assign()).not.toThrow();
 });

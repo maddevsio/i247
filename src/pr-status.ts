@@ -66,7 +66,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
         native.verdict = 'unknown'; native.status = '❔ unknown — configured independent decisions missing';
       }
       const resultSha = metadata?.progress?.sha;
-      const carriedResult = row.source === 'result' && resultSha && facts.pull.base && decisionCarryover({ approved: resultSha, head: facts.pull.head.sha, base: facts.pull.base.sha }).carry;
+      const carriedResult = row.source === 'result' && resultSha && facts.pull.base && decisionCarryover({ approved: resultSha, head: facts.pull.head.sha, base: facts.pull.base.sha, root: config.root }).carry;
       const outcome = row.source === 'result' ? currentResult(metadata, row.id, carriedResult ? resultSha : facts.pull.head.sha) : null;
       const icons = { passed: '✅ passed', failed: '❌ failed', pending: '⏳ pending', blocked: '⛔ blocked', unknown: '❔ unknown' };
       const result = outcome ? { verdict: outcome.verdict, status: `${icons[outcome.verdict]} — worker result: ${outcome.summary}`, owner: `${metadata!.progress!.role} / ${metadata!.assignment!.owner}`, refs: outcome.evidence } : decision && native.verdict !== 'blocked' ? { verdict: decision.verdict, status: `${decision.verdict === 'passed' ? '✅ passed' : decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked'} — ${decision.reason}${resolved!.carriedFrom ? `; ${purpose} ✅ (carried from ${resolved!.carriedFrom.slice(0, 7)})` : ''}`,
