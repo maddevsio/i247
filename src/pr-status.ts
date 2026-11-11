@@ -50,7 +50,7 @@ function nativeResult(source: string, config: ReadinessConfig, facts: PrObservat
 export function prStatus(config: ReadinessConfig, facts: PrObservation, verifiedCi?: ReturnType<typeof ciSnapshot> | null) {
   const metadata = facts.metadata;
   const report = metadata?.assignment?.active && metadata.progress?.sha === facts.pull.head.sha ? metadata.progress : null;
-  const pending = metadata?.requests.find(r => r.publication?.pr === facts.pull.number && r.publication.sha === facts.pull.head.sha && r.publication.workCycle === metadata?.assignment?.workCycle && r.publication.status === 'pending' && r.publication.error !== null);
+  const pending = metadata?.requests.find(r => r.publication?.pr === facts.pull.number && r.publication.sha === facts.pull.head.sha && r.publication.workCycle === metadata?.assignment?.workCycle && r.publication.status === 'pending');
   const rows = config.outcomes.map(row => {
       const native = nativeResult(row.source, config, facts, verifiedCi);
       const decision = row.source === 'ci' || row.source === 'result' ? null : currentDecision(metadata, row.source === 'review' ? 'review' : 'acceptance', row.id, facts.pull.head.sha,

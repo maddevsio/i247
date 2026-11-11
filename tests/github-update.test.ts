@@ -65,6 +65,23 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(f.state().requests.filter(r => r.id === 'own-result')).toHaveLength(1);
   });
 
+  it('shows an interrupted null-error publication and blocks the same gate until retry completes', () => {
+    update(result());
+    const interrupted = f.state();
+    interrupted.requests.at(-1)!.publication!.status = 'pending';
+    interrupted.requests.at(-1)!.publication!.error = null;
+    f.setState(interrupted);
+    const projection = prStatus(settings(), observePr(settings(), 17));
+    expect(projection).toMatchObject({ publication: expect.stringContaining('own-result'), wait: expect.stringContaining('Publication pending'), next: expect.stringContaining('own-result') });
+    expect(readinessMarkdown(projection)).toContain('Retry operation own-result');
+    const check = prCheck(settings(), 17);
+    expect(check).toMatchObject({ ready: false, published: true, criteriaReady: false });
+    expect(check.blockers).toContainEqual(projection.blockers[0]);
+    expect(update({ projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' }).status).toBe('published');
+    expect(prStatus(settings(), observePr(settings(), 17)).publication).toBe('No pending publication observed');
+    expect(prCheck(settings(), 17)).toMatchObject({ ready: true, published: true });
+  });
+
   it('reports a changed publication when native facts change during confirmation', () => {
     settings().outcomes[0].source = 'ci';
     const input = result(); input.progress.outcomes = [];
