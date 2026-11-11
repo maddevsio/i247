@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 import { authorize, type Actor } from './authorization.js';
-import { bodyStateSchema, progressSchema, currentDecision, pendingPublications, readBodyState, replaceBodyState, type BodyState } from './github-body.js';
+import { bodyStateSchema, progressSchema, checkpointFactsSchema, currentDecision, pendingPublications, readBodyState, replaceBodyState, type BodyState } from './github-body.js';
 import { prCheck } from './pr-status.js';
 import { managedSection } from './markdown-source.js';
 import { github, verifyBodyWriter, readinessForIssue, type ReadinessConfig } from './pr-observation.js';
@@ -18,6 +18,8 @@ export const githubUpdateInput = z.discriminatedUnion('action', [retryInput,
   z.strictObject({ ...base, action: z.literal('release'), assignmentId: text, workCycle: z.number().int().positive(), disposition: z.enum(['stopped', 'completed']), reason: text, reference: z.url() }),
   z.strictObject({ ...base, action: z.literal('assign'), targetId: text, targetOwner: text, targetRole: text, targetSession: text, targetReference: z.url().startsWith('t3-thread://'), scope }),
   z.strictObject({ ...base, action: z.literal('progress'), pr: z.number().int().positive(), workCycle: z.number().int().positive(), progress: progressSchema.omit({ at: true, role: true, sessionId: true, assignmentId: true, operationId: true, workCycle: true, requirementsHash: true }) }),
+  z.strictObject({ ...base, action: z.literal('start'), assignmentId: text, workCycle: z.number().int().positive(), facts: checkpointFactsSchema }),
+  z.strictObject({ ...base, action: z.literal('checkpoint'), assignmentId: text, workCycle: z.number().int().positive(), facts: checkpointFactsSchema, progress: text.nullable() }),
   z.strictObject({ ...base, action: z.literal('assign-decision'), purpose: z.enum(['review', 'acceptance']), targetId: text,
     targetOwner: text, targetRole: text, targetSession: text, targetReference: z.url().startsWith('t3-thread://'), scope }),
   z.strictObject({ ...base, action: z.literal('rework'), pr: z.number().int().positive(), workCycle: z.number().int().positive() }),
@@ -147,7 +149,7 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
   }
 }
 
-function retryGithub(config: FactoryConfig, actor: Actor, input: z.infer<typeof retryInput>, tool: 'github.update' | 'github.decision'): unknown {
+function retryGithub(config: FactoryConfig, actor: Actor, input: z.infer<typeof retryInput>, tool: 'github.update' | 'github.decision', clock: () => Date): unknown {
   const settings = config.projects[input.projectId]?.githubReadiness;
   if (!settings) throw new Error('Project has no GitHub BODY contract');
   const issue = issueResponse.parse(github(`repos/${settings.repository}/issues/${input.issue}`));
@@ -156,16 +158,16 @@ function retryGithub(config: FactoryConfig, actor: Actor, input: z.infer<typeof 
   if (!receipt?.operation || receipt.tool !== tool) throw new Error('Unknown/legacy retry receipt; provide the original request without inventing a new ID');
   const original = JSON.parse(receipt.operation);
   if (original.action === 'retry') throw new Error('Invalid recursive retry receipt');
-  return tool === 'github.update' ? updateGithubTask(config, actor, original) : recordGithubDecision(config, actor, original);
+  return tool === 'github.update' ? updateGithubTask(config, actor, original, clock) : recordGithubDecision(config, actor, original);
 }
 
 function runMutation<T extends Update | Decision>(config: FactoryConfig, actor: Actor, raw: unknown,
   tool: 'github.update' | 'github.decision', schema: z.ZodType<T | z.infer<typeof retryInput>>,
-  operation: (input: T, state: BodyState, settings: ReadinessConfig, now: string) => void): unknown {
+  operation: (input: T, state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date = () => new Date()): unknown {
   authorize(config, actor, tool);
   const input = schema.parse(raw);
-  if (input.action === 'retry') return retryGithub(config, actor, input, tool);
-  return mutate(config, actor, input, (state, settings, now) => operation(input as T, state, settings, now));
+  if (input.action === 'retry') return retryGithub(config, actor, input, tool, clock);
+  return mutate(config, actor, input, (state, settings, now) => operation(input as T, state, settings, now), clock);
 }
 
 export function recordGithubDecision(config: FactoryConfig, actor: Actor, raw: unknown): unknown {
@@ -193,7 +195,7 @@ function decisionOperation(config: FactoryConfig, actor: Actor) {
   };
 }
 
-function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, operation: (state: BodyState, settings: ReadinessConfig, now: string) => void) {
+function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, operation: (state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date) {
   const project = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no GitHub BODY contract');
   const settings = readinessForIssue(project.githubReadiness, input.issue);
@@ -215,7 +217,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
     return finishPublication(settings, endpoint, input.requestId, upgrade);
   }
   if ((current?.version ?? 0) !== input.expectedVersion) throw new Error('Stale BODY version; reconcile before explicit retry');
-  const now = new Date().toISOString();
+  const now = clock().toISOString();
   if (!current && input.action !== 'reconcile' && input.action !== 'assign' && input.action !== 'release') throw new Error('Reconcile/migrate BODY before ordinary updates');
   if (current && input.action !== 'reconcile' && input.action !== 'assign' && input.action !== 'release' && current.requirements.hash !== requirements(before.body).hash) throw new Error('Current MAIN requirements changed; reconcile first');
   const state = current ? structuredClone(current) : initialState(settings, project.githubReadiness, actor, input.issue, before.body, before.html_url, now, input.action === 'assign' && actor.role === config.topology.coordinator, input.action === 'release' && actor.role === config.topology.coordinator);
@@ -234,17 +236,18 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   return finishPublication(settings, endpoint, input.requestId, true);
 }
 
-export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unknown): unknown {
+export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unknown, clock?: () => Date): unknown {
   return runMutation(config, actor, raw, 'github.update', githubUpdateInput, (input, state, settings, now) => {
     if (input.action === 'release') {
       if (actor.role !== config.topology.coordinator) throw new Error('Only coordinator may release primary ownership');
       const assignment = state.assignment;
       if (!assignment?.active || assignment.id !== input.assignmentId || assignment.workCycle !== input.workCycle) throw new Error('Current primary assignment ID/cycle required; no foreign, stale or duplicate release');
       state.assignmentHistory ??= [];
-      state.assignmentHistory.push({ assignment: structuredClone(assignment), binding: state.binding, progress: state.progress,
+      state.assignmentHistory.push({ assignment: structuredClone(assignment), binding: state.binding, progress: state.progress, execution: state.execution,
         disposition: input.disposition, reason: input.reason, reference: input.reference, at: now });
       assignment.active = false;
       state.progress = null;
+      state.execution = null;
       state.decisionAssignments.forEach(a => { a.active = false; });
       state.binding = null;
     } else if (input.action === 'assign') {
@@ -255,15 +258,21 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
       state.assignment = { id: input.targetId, owner: input.targetOwner, role: input.targetRole, sessionId: input.targetSession, workCycle: (state.assignment?.workCycle ?? 0) + 1, scope: input.scope, reference: state.issue, at: now, active: true };
       state.binding = { threadId: input.targetSession, link: input.targetReference, reference: input.targetReference };
       state.progress = null;
+      state.execution = null;
       state.decisionAssignments.forEach(assignment => { assignment.active = false; });
     } else if (input.action === 'assign-decision' || input.action === 'rework') {
       if (actor.role !== config.topology.coordinator) throw new Error('Only configured coordinator can assign or rework');
       if (!state.assignment?.active) throw new Error('Active primary assignment required');
       if (input.action === 'rework') {
         if (input.workCycle !== state.assignment.workCycle) throw new Error('Stale work cycle');
+        if (state.execution) {
+          state.executionHistory ??= [];
+          state.executionHistory.push(state.execution);
+        }
         state.assignment.workCycle++;
         state.decisionAssignments.forEach(a => { a.active = false; });
         state.progress = null;
+        state.execution = null;
       } else {
         const roles = settings.decisionRoles?.[input.purpose];
         if (!roles?.includes(input.targetRole) || input.targetSession === state.assignment.sessionId) throw new Error('Unknown or non-independent decision role/session');
@@ -275,17 +284,32 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
     } else {
       if (actor.role === config.topology.coordinator) throw new Error('Coordinator cannot author specialist progress/reconciliation');
       if (state.assignment) owned(state, actor); else parentScope(config.projects[input.projectId].githubReadiness!, actor, input.issue);
-      if (input.action === 'progress') {
+      if (input.action === 'checkpoint' || input.action === 'start') {
+        const assignment = owned(state, actor);
+        if (assignment.id !== input.assignmentId || assignment.workCycle !== input.workCycle) throw new Error('Current primary assignment ID/cycle required');
+        const previous = state.execution;
+        if (input.action === 'start' && previous) throw new Error('Execution already recorded; cannot backdate start');
+        state.execution = { ...input.facts, assignmentId: assignment.id, workCycle: assignment.workCycle,
+          startedAt: input.action === 'start' ? now : previous?.startedAt ?? null,
+          progressedAt: input.action === 'checkpoint' && input.progress !== null && input.progress !== previous?.progress ? now : previous?.progressedAt ?? null,
+          progress: input.action === 'checkpoint' ? input.progress ?? previous?.progress ?? null : null };
+      } else if (input.action === 'progress') {
         const assignment = owned(state, actor);
         if (assignment.workCycle !== input.workCycle) throw new Error('Stale work cycle');
         const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
         if (head.head.sha !== input.progress.sha) throw new Error('Result SHA differs from actual PR head');
         if (input.progress.outcomes?.some(result => !assignment.scope.includes(result.id) || !settings.outcomes.some(row => row.id === result.id && row.source === 'result'))) throw new Error('Result outside owned configured criterion scope');
+        const previous = state.progress;
+        const substantive = (value: typeof input.progress) => digest({ sha: value.sha, evidence: value.evidence, outcomes: value.outcomes, slices: value.slices });
+        if (!previous || substantive(previous) !== substantive(input.progress)) {
+          state.execution ??= { assignmentId: assignment.id, workCycle: assignment.workCycle, input: null, output: null, resources: null, checkpointDue: null, wait: null, next: null, startedAt: null, progressedAt: null, progress: null };
+          state.execution.progressedAt = now;
+        }
         state.progress = { ...input.progress, at: now, role: actor.role, sessionId: actor.sessionId, assignmentId: assignment.id, workCycle: assignment.workCycle, operationId: input.requestId, requirementsHash: state.requirements.hash };
       } else {
         const current = observeTask(settings, input.issue).issue;
         refreshRequirements(state, current.body ?? '');
       }
     }
-  });
+  }, clock);
 }
