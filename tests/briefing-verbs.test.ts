@@ -30,6 +30,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
         expect(output).not.toMatch(new RegExp(`make ${legacy}\\b`));
       }
       if (!context.decisionGuidance || output === source) {
+        expect(output).toContain('pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION');
         expect(output).toContain('exact-SHA CI run is queued');
         expect(output).toContain('report the local result for that SHA');
       }

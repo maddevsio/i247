@@ -164,6 +164,16 @@ it('requires configured decision outcomes before execution', () => {
   expect(() => parseConfig(config)).toThrow('Decision criterion');
 });
 
+
+it('validates the metadata body target and retains an explicit project override', () => {
+  const config = configuration();
+  config.projects.sample.githubReadiness!.metadataBudgetBytes = 40000;
+  expect(parseConfig(config).projects.sample.githubReadiness!.metadataBudgetBytes).toBe(40000);
+  for (const metadataBudgetBytes of [0, -1, 61441, 65536, 1.5, '60000']) {
+    expect(() => parseConfig({ ...config, projects: { ...config.projects, sample: { ...config.projects.sample, githubReadiness: { ...config.projects.sample.githubReadiness, metadataBudgetBytes } } } })).toThrow();
+  }
+});
+
 it('defaults and validates the per-project GitHub reserve', () => {
   const config = configuration();
   expect(config.projects.sample.capacity.github.reserve).toBe(1000);
