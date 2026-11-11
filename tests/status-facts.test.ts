@@ -64,7 +64,7 @@ function candidate() {
   const config = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
   const status = projectTaskStatus(config, 8);
   const decision = { id: 'decision', pr: 17, assignmentId: 'reviewer', purpose: 'review', sha: candidateSha, requirementsHash: state.requirements.hash, workCycle: 1, scope: ['review'], at: githubFixtures.bodyTime, revokedAt: null, verdict: 'passed' as const, role: 'reviewer', sessionId: 'reviewer', reason: 'Checked', evidence: [] };
-  status.decisions = ['review', 'acceptance'].map(purpose => ({ purpose, scope: purpose, decision }));
+  status.decisions = ['review', 'acceptance'].map(purpose => ({ purpose, scope: purpose, decision, carriedFrom: null, recheck: null }));
   config.outcomes.push(...status.decisions.map(d => ({ id: d.scope, meaning: d.purpose, source: 'decision' as const, next: 'Decide', requiredForDelivery: true })));
   return { config, status, project: () => taskCandidate(config, status) };
 }
@@ -74,7 +74,7 @@ it('shows ready and deliver only with current result, CI and all required decisi
   const result = c.project();
   expect(result.summary).toBe('result ✅ verified aaaaaaa · CI ✅ · review ✅ · acceptance ✅');
   const taskText = renderTask(result, { project: 'sample', config: 'examples/factory.yaml' }, result.ci);
-  const handoverText = inventory.renderHandover({ kind: 'handover', project: 'sample', tasks: [{ ...result, pendingPublications: [] }], operatingRules: [], next: 'Use recorded actions' });
+  const handoverText = inventory.renderHandover({ kind: 'handover', project: 'sample', tasks: [{ ...result, candidate: result.pull, pendingPublications: [] }], operatingRules: [], next: 'Use recorded actions' });
   expect(handoverText).toContain(taskText.split('\n').find(line => line.startsWith('summary:'))!);
   for (const purpose of ['review', 'acceptance']) {
     const saved = c.status.decisions.find(d => d.purpose === purpose)!;
@@ -116,7 +116,7 @@ it('does not reuse old decisions after a changed head or a closed/merged candida
     }
   }
   c.status.progress!.refs = ['https://example.com', f.pull.html_url + '/files'];
-  expect(c.project().candidate).toBeNull();
+  expect(c.project().pull).toBeNull();
 });
 it('requires merging the current base before delivery when the candidate is behind', () => {
   const c = candidate();
@@ -132,7 +132,7 @@ it('requires configured decision purposes even on optional rows and ignores opti
   c.config.outcomes = c.config.outcomes.map(row => ({ ...row, requiredForDelivery: row.source === 'result' }));
   c.status.decisions.forEach(d => { d.decision = null; });
   expect(c.project().phase).toContain('ready');
-  const policy = { roles: ['reviewer'], criterion: 'review', marker: 'Review', verdicts: { positive: 'approve', negative: 'changes' }, required: 'any' as const, kind: 'agent' as const, guidance: 'code-review' as const, humanHandoff: false };
+  const policy = { roles: ['reviewer'], criterion: 'review', marker: 'Review', verdicts: { positive: 'approve', negative: 'changes' }, required: 'any' as const, kind: 'agent' as const, guidance: 'code-review' as const, carryOverOnBaseMerge: true, humanHandoff: false };
   c.config.decisions = { review: policy };
   expect(c.project().next).toBe('Assign/record review (reviewer) for this head');
   c.config.decisions = { other: { ...policy, criterion: 'other' } };

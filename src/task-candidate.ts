@@ -10,20 +10,21 @@ type Status = ReturnType<typeof projectTaskStatus>;
 /** One summary shared by task status and coordinator restart inventory. */
 export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> | null) {
   const revision = status.progress?.revision;
-  return [`result ${revision ? ci?.status === 'success' ? '✅ verified ' + revision.slice(0, 7) : '❔ reported ' + revision.slice(0, 7) + ' (exact-head CI required)' : '❔ missing'}`,
+  return [`result ${revision ? ci?.status === 'success' && ci.candidate_sha === revision ? '✅ verified ' + revision.slice(0, 7) : '❔ reported ' + revision.slice(0, 7) + (ci?.status === 'success' ? ' (current-head result required)' : ' (exact-head CI required)') : '❔ missing'}`,
     `CI ${ci ? ({ success: '✅', failure: '❌', pending: '⏳', cancelled: '❌ cancelled', 'no-run': '❔ no run', stale: '❔ stale', unavailable: '❔ unavailable' })[ci.status] : '❔ unobserved'}`,
-    ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}`)].join(' · ');
+    ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}${d.carriedFrom ? ` (carried from ${d.carriedFrom.slice(0, 7)})` : ''}`)].join(' · ');
 }
 
 /** Replace historical worker instructions only when current candidate evidence permits it. */
 export function taskCandidate(config: ReadinessConfig, status: Status) {
   const reference = status.progress?.refs.find(ref => new RegExp(`^https://github.com/${config.repository}/pull/[1-9][0-9]*$`).test(ref));
-  const candidate = reference ? z.object({ number: z.number().int().positive(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${reference.split('/').at(-1)}`)) : null;
-  let ci = status.progress ? ciSnapshot(config, { sha: status.progress.revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
+  const pr = status.candidatePr ?? (reference ? Number(reference.split('/').at(-1)) : null);
+  const candidate = pr ? z.object({ number: z.number().int().positive(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${pr}`)) : null;
+  let ci = status.progress ? ciSnapshot(config, { sha: candidate?.head.sha ?? status.progress.revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
   const current = candidate?.head.sha === status.progress?.revision;
-  if (ci && candidate && !current) ci = { ...ci, status: 'stale', reason: 'pr_identity_changed' };
+  if (ci && candidate && ci.candidate_sha !== candidate.head.sha) ci = { ...ci, status: 'stale', reason: 'pr_identity_changed' };
   const behind = candidate?.base ? z.object({ behind_by: z.number().int().nonnegative() }).parse(github(`repos/${config.repository}/compare/${candidate.base.sha}...${candidate.head.sha}`)).behind_by : null;
-  const decisions = current ? status.decisions : status.decisions.map(d => ({ ...d, decision: null }));
+  const decisions = candidate?.head.sha === (status.candidate ?? status.progress?.revision) ? status.decisions : status.decisions.map(d => ({ ...d, decision: null }));
   const projected = { ...status, decisions };
   if (status.nativeState === 'open' && status.progress && !status.publication.some(p => p.status === 'pending')) {
     if (!candidate || !current || candidate.state !== 'open' || candidate.merged) {
@@ -36,9 +37,9 @@ export function taskCandidate(config: ReadinessConfig, status: Status) {
       const missing = decisions.filter(d => (config.outcomes.some(row => row.id === d.scope && row.requiredForDelivery) || Object.values(config.decisions ?? {}).some(policy => policy.criterion === d.scope)) && d.decision?.verdict !== 'passed');
       projected.phase = behind ? '⏳ pending — merge main first' : missing.length ? '⏳ pending — independent decisions required' : '✅ ready — candidate evidence complete';
       projected.reason = missing.length ? 'Required current-head decisions are missing or not passed.' : 'Current result, exact-head CI and required independent decisions passed.';
-      projected.next = behind ? 'Merge main first, rerun exact-head CI and task-result, then re-check decisions before guarded delivery' : missing.length ? missing.map(d => `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].roles.join(', ')}) for this head`).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
+      projected.next = behind ? 'Merge main first, rerun exact-head CI and task-result, then re-check decisions before guarded delivery' : missing.length ? missing.map(d => `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].roles.join(', ')}) for this head${d.recheck ? `: ${d.recheck}` : ''}`).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
       projected.trigger = missing.length ? 'Missing current-head decisions published and passed' : 'Guarded delivery for this exact head';
     }
   }
-  return { ...projected, candidate, ci, summary: taskSummary(projected, ci) };
+  return { ...projected, pull: candidate, ci, summary: taskSummary(projected, ci) };
 }

@@ -15,7 +15,7 @@ export function handover(config: FactoryConfig, projectId: string, role: string,
   const issues = githubPages(`repos/${readiness.repository}/issues?state=open`, z.object({ number: z.number().int().positive(), pull_request: z.unknown().optional() }));
   const tasks = issues.filter(issue => issue.pull_request === undefined).map(issue => {
     const status = taskCandidate(readinessForIssue(readiness, issue.number), projectTaskStatus(readiness, issue.number));
-    return { ...status, pendingPublications: status.publication.filter(publication => publication.status === 'pending') };
+    return { ...status, candidate: status.pull, pendingPublications: status.publication.filter(publication => publication.status === 'pending') };
   });
   return { kind: 'handover', project: projectId, tasks, operatingRules: operatingRules(project, role),
     next: 'Use recorded task next actions. Record decisions and relevant facts through supported commands or comments; private memory is not a factory rule source.' };
