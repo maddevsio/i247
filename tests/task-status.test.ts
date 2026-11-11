@@ -225,8 +225,8 @@ describe('bounded actionable GitHub task status', () => {
     expect(writer.mock.calls[1][0]).toContain('**Next:**');
     expect(() => runCli([...args, '--pr', '16'], writer)).toThrow('requires');
     expect(() => runCli(args.filter(v => v !== '--issue' && v !== '8'), writer)).toThrow('requires');
-    const mixed = [...args.slice(0, -1), '--pr', '16', 'pr-status'];
-    expect(() => runCli(mixed, writer)).toThrow('requires');
+    const mixed = [...args.slice(0, -1), '--pr', '16', '--contract', 'ci-cache', 'pr-status'];
+    expect(() => runCli(mixed, writer)).toThrow('mismatch');
     expect(writer).toHaveBeenCalledTimes(2);
   });
 });

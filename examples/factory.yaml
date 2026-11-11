@@ -21,6 +21,25 @@ projects:
       decisionRoles:
         review: [reviewer]
         acceptance: [acceptor]
+      taskDefaults:
+        scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
+        outcomes:
+          - id: TASK-RESULT
+            meaning: Assigned worker result for this issue and exact candidate
+            source: result
+            next: Assigned owner records scoped evidence through task-update
+          - id: TASK-CHECK
+            meaning: Configured native CI passes for the exact candidate
+            source: ci
+            next: Observe configured native checks
+          - id: TASK-REVIEW
+            meaning: Independent current-cycle review for this issue
+            source: review
+            next: Assigned reviewer records own scoped decision
+          - id: TASK-ACCEPTANCE
+            meaning: Independent scoped acceptance for this issue and candidate
+            source: decision
+            next: Assigned acceptor records own scoped decision
       pilot:
         rootIssue: 8
         children: [11, 12, 13, 14, 15]

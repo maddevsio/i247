@@ -277,7 +277,7 @@ describe('independent decisions and permitted coordinator transitions', () => {
     issue.body = previous;
     expect(() => recordGithubDecision(f.config, actors.coordinator, decision())).toThrow('Forbidden');
     expect(() => update({ projectId: 'sample', issue: 18, expectedVersion: 0, requestId: 'no-migrate', action: 'rework', pr: 17, workCycle: 1 }, actors.coordinator)).toThrow();
-    const source = settings().contracts; settings().contracts = undefined; expect(readinessForIssue(settings(), 18)).toBe(settings()); settings().contracts = source;
+    const source = settings().contracts; settings().contracts = undefined; expect(readinessForIssue(settings(), 18).pilot?.rootIssue).toBe(18); settings().contracts = source;
   });
 });
 
@@ -539,4 +539,24 @@ it('handles missing source metadata, null native bodies and unknown declared sco
   expect(prCheck(settings(), 17).ready).toBe(false);
   f = githubFixture();
   expect(() => publishReadiness(settings(), 17, candidateSha, { text: '<!-- project-24-7:readiness:end -->', expectedBodyHash: '0'.repeat(64) })).toThrow('Invalid guarded');
+});
+
+it('releases the actual stopped legacy primary without impersonating it or inventing ownership', () => {
+  f.issues.get(8)!.body = canonicalText;
+  f.comments.set(8, legacyRecords());
+  const input = { projectId: 'sample', issue: 8, expectedVersion: 0, requestId: 'retire-legacy', action: 'release',
+    assignmentId: 'legacy-owned', workCycle: 1, disposition: 'stopped', reason: 'Native thread is stopped', reference: 't3-thread://v2/env/actual' };
+  expect(() => update({ ...input, assignmentId: 'foreign' }, actors.coordinator)).toThrow('Current primary');
+  expect(update(input, actors.coordinator)).toMatchObject({ status: 'recorded', changed: true });
+  expect(f.state().assignmentHistory?.[0]).toMatchObject({ assignment: { id: 'legacy-owned', owner: 'legacy-worker', sessionId: actors.implementer.sessionId, active: true }, disposition: 'stopped' });
+  expect(f.state().legacy.references).toHaveLength(3);
+  expect(f.state().assignment?.active).toBe(false);
+});
+
+it('fails closed without an issue-specific contract or configured shared defaults', () => {
+  const config = settings();
+  config.contracts = undefined; config.taskDefaults = undefined;
+  expect(() => readinessForIssue(config, 29)).toThrow('shared taskDefaults');
+  config.pilot = undefined;
+  expect(() => readinessForIssue(config, 8)).toThrow('shared taskDefaults');
 });

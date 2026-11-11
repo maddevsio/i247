@@ -46,6 +46,7 @@ const configSchema = z.strictObject({
       }).optional(),
       scopeLabel: text.optional(),
       contracts: dictionary(z.strictObject({ issue: z.number().int().positive(), scopeLabel: text, outcomes: outcomeRows })).optional(),
+      taskDefaults: z.strictObject({ scopeLabel: text, outcomes: outcomeRows }).optional(),
       outcomes: outcomeRows,
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional(),
     deliveryAuthority: z.strictObject({
