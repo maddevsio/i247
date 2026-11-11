@@ -15,6 +15,8 @@ Rendered tables are projections. Pending writes use explicit same-request retrie
 GitHub operations are not transactional. Independent decisions require their own actors.
 
 `verification.ts` runs configured Make targets on a clean exact revision.
-`capacity.ts` reads optional observations; missing capacity stays unknown.
+`capacity.ts` selects built-in subscription collectors or an optional external JSON command.
+`capacity-codex.ts` reads local app-server limits; `capacity-claude.ts` reads OAuth usage.
+Missing or failed observations stay unknown; credentials are never written or cached.
 Tests control process, filesystem and clock boundaries, including lifecycle,
 restart, ownership and invalid transitions. See [quality rules](../AGENTS.md).
