@@ -1,3 +1,4 @@
+import { handover, renderHandover } from './handover.js';
 import { verbCommands, runVerbCommand } from './verb-cli.js';
 import { renderCapacity, renderCi, renderBriefing, renderHelp, renderVerification, renderUpdate, renderDecision } from './output/cli.js';
 import { waitForCi } from './ci-wait.js';
@@ -83,7 +84,9 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
       const result = { brief: ciActionableBrief(snapshot, next), ...snapshot, next };
       output(result, () => renderCi(result));
     };
-    if (values.wait) return waitForCi(config, request, message => { process.stderr.write(message); }).then(snapshot => {
+    let progress = '';
+    if (values.wait) return waitForCi(config, request, message => { progress += message; }).then(snapshot => {
+      if (progress) process.stderr.write(progress);
       finish(snapshot);
       if (snapshot.status !== 'success') process.exitCode = 2;
     });
@@ -96,6 +99,12 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     const config = loadConfig(values.config);
     authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
     return capacitySnapshot(config).then(snapshot => { output(snapshot, () => renderCapacity(snapshot)); });
+  }
+  if (command === 'handover') {
+    if (!values.config || !values.project || !values.role || !values.session || positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'role', 'session', 'format'].includes(key))) throw new Error('handover requires config, project, coordinator role and session only');
+    const result = handover(loadConfig(values.config), values.project, values.role, values.session);
+    output(result, () => renderHandover(result));
+    return;
   }
   if (command === 'briefing') {
     if (!values.config || !values.role || !values.project) throw new Error('briefing requires --config PATH --role ROLE --project PROJECT');

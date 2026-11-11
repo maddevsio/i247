@@ -17,7 +17,8 @@ export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapsho
     // Each provider remains one physical line, even when it has multiple quota pools.
     return `${product} ${quota.status}${windows.length ? ' · ' + windows.join(' · ') : ''}`;
   });
+  providers.push(status.github ? `github ${status.github.remaining}/${status.github.limit} left · resets ${status.github.resets_at.slice(11, 16)} UTC` : 'github unknown');
   return text(`capacity ${status.status} · ${status.freshness}`, { reason: status.reason, detail: status.detail },
     'Use advisory observations with configured role candidates; unknown capacity stays unknown. FORMAT=json for full facts.')
-    .replace('\nnext:', `\n${providers.length ? providers.join('\n') + '\n' : ''}next:`);
+    .replace('\nnext:', `\n${providers.join('\n')}\nnext:`);
 }

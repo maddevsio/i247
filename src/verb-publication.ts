@@ -1,13 +1,15 @@
 import { deleteDeliveredBranch } from './delivery-branch.js';
+import { retirePublications } from './publication-state.js';
 import { readyDependents } from './task-dependencies.js';
 import { VerbRefusal } from './verb-refusal.js';
-import * as childProcess from 'node:child_process';
+import * as githubProcess from './github-process.js';
 import { z } from 'zod';
 import { github, githubPages, type ReadinessConfig } from './pr-observation.js';
 import { prCheck } from './pr-status.js';
 
 /** A durable decision receipt precedes this explicitly retryable external publication. */
 export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker = 'Review') {
+  retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
   const current = z.object({ head: z.object({ sha: z.string() }) }).parse(github(`${root}/pulls/${pr}`));
   if (current.head.sha !== sha) throw new Error('Decision candidate changed before comment publication');
@@ -16,7 +18,7 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
   const schema = z.object({ html_url: z.url(), body: z.string(), user: z.object({ login: z.string() }) });
   const endpoint = `${root}/issues/${pr}/comments`;
   const exists = () => githubPages(endpoint, schema).find(comment => comment.body === body && comment.user.login === user.login);
-  if (!exists()) childProcess.execFileSync('gh', ['api', endpoint, '--method', 'POST', '--input', '-'], {
+  if (!exists()) githubProcess.githubExec('gh', ['api', endpoint, '--method', 'POST', '--input', '-'], {
     encoding: 'utf8', input: JSON.stringify({ body }), timeout: 30000, maxBuffer: 1048576, stdio: ['pipe', 'pipe', 'pipe'],
   });
   const comment = exists();
@@ -26,6 +28,7 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
 
 /** Published exact-head readiness precedes merge; retries observe external outcomes first. */
 export function deliverCandidate(settings: ReadinessConfig, pr: number) {
+  retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
   const observe = () => z.object({ number: z.literal(pr), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`${root}/pulls/${pr}`));
   const before = observe();
@@ -34,13 +37,13 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number) {
   if (checked.criteriaReady && checked.published && checked.changed) checked = prCheck(settings, pr, before.head.sha);
   if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
   if (!before.merged) {
-    childProcess.execFileSync('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', before.head.sha], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
+    githubProcess.githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', before.head.sha], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   }
   const after = observe();
   if (!after.merged || after.head.sha !== before.head.sha) throw new Error('Merge readback failed or candidate changed; inspect and retry deliver');
   const branchCleanup = deleteDeliveredBranch(settings.repository, after.head);
   const issue = () => z.object({ state: z.string() }).parse(github(`${root}/issues/${settings.issue}`));
-  if (issue().state !== 'closed') childProcess.execFileSync('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
+  if (issue().state !== 'closed') githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   if (issue().state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
   const promoted = readyDependents(settings);
   return { promoted, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };

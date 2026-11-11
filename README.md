@@ -1,15 +1,43 @@
-# project-24-7
+# Изделие 247
 
-A CLI for coordinating GitHub work around T3 Code. Issues hold assignments,
-requirements, progress and decisions. T3 runs conversations and schedules.
+**Изделие 247** (*Izdeliye 247*, "Product No. 247") — an agent factory that works 24/7.
+GitHub issues hold requirements, assignments, progress and decisions.
+Commands enforce the work protocol and publish evidence for an exact revision.
+T3 owns conversations, execution and schedules.
 
-Use Node.js 22.13 or newer and authenticated `gh`. Start here:
+Read the [principles](docs/principles.md) and [agent instructions](AGENTS.md).
+
+## Prerequisites and quick start
+
+- Claude Code and Codex CLIs installed and authenticated, with subscriptions
+  that provide the capacity needed for your assigned work.
+- Node.js 22.13 or newer, npm, Git, GNU Make and the `flock` utility.
+- GitHub CLI (`gh`) authenticated with access to the target repositories.
+- T3 Code configured with each target project and the agent profiles it will use.
+- Mandatory CI in every target repository, with an available runner and the
+  configured required checks. This repository's workflow requires a runner
+  labelled `linux` and `fleet-ci`; see [manual CI](docs/manual-ci.md).
+
+From the repository checkout:
 
 ```sh
-make setup
-make briefing ROLE=implementer PROJECT=sample
-make help
+make -s setup
+gh auth status
+make -s briefing ROLE=implementer PROJECT=sample
+make -s help
 ```
+
+The sample config targets this repository. For your own target, copy
+`examples/factory.yaml`, set its project root, GitHub repository, body writer,
+CI workflow/checks and agent profiles, then pass `CONFIG=path/to/config.yaml`
+and its project key as `PROJECT` to each command. Roots resolve relative to
+the config file; see the [two-target example](examples/two-target.yaml).
+
+Open the target repository's GitHub Issues list as the work board:
+[ sample issues ](https://github.com/maddevsio/project-24-7/issues).
+There is no CLI board command. Read an assigned issue with
+`make -s task-status PROJECT=sample ISSUE=140` (replace 140 with your issue).
+Follow the [worker protocol](docs/worker-protocol.md) before starting work.
 
 Make targets install pinned dependencies automatically when `node_modules` is missing
 or older than `package.json` or `package-lock.json`. Installation notices and npm
@@ -62,6 +90,11 @@ Keep one writer per conflicting checkout, file set and PR body. Do not restart
 stopped workers. Use the actual assigned T3 thread ID as `SESSION`; role selection
 is a trusted local operator boundary, not authentication against shell users.
 
+`make capacity` also shows GitHub core remaining/limit and its UTC reset time,
+using the quota-free `gh api rate_limit` endpoint. Failed observations stay unknown.
+GitHub rate-limit refusals exit 2 with one sanitized stderr line; retry the same
+command after the reset.
+
 `make capacity` collects subscription quotas in TypeScript by default, without Fleet or Python.
 Codex uses the local `codex app-server` account/rate-limit read endpoints; Claude uses
 read-only OAuth usage with credentials from `$CLAUDE_CONFIG_DIR/.credentials.json`
@@ -110,3 +143,11 @@ See [architecture](docs/architecture.md), [CLI details](docs/interfaces.md),
 [coordinator entry](docs/coordinator-entry.md), [verification](docs/verification.md),
 [manual CI](docs/manual-ci.md), [CI results](docs/ci-brief.md) and
 [npm cache](docs/npm-cache.md).
+
+Live coordinators must use a verified runtime, never a development checkout.
+Run `make -s harness-install CONFIG=/absolute/factory.yaml REF=origin/main` once;
+subsequent explicit updates use `harness-update` with the same arguments. These
+commands default to `~/.local/share/project-24-7/runtime`; override
+`HARNESS_RUNTIME` for another location. Invoke live commands with
+`make -s -C <runtime>/current CONFIG=/absolute/factory.yaml ...`.
+See [runtime updates](docs/harness-runtime.md).
