@@ -46,6 +46,12 @@ Keep one writer per conflicting checkout, file set and PR body. Do not restart
 stopped workers. Use the actual assigned T3 thread ID as `SESSION`; role selection
 is a trusted local operator boundary, not authentication against shell users.
 
+`make capacity` uses `capacitySource` in `examples/factory.yaml`, connected to Fleet on this machine.
+To connect elsewhere, set its `cwd` to your Fleet checkout; `command` is `[make, -s, agent-capacity, FORMAT=json]`.
+`cacheFile` holds sanitized observations in ignored `.state/`; paths are relative to the config file.
+Read `products[].quota` for quotas and `observed_at`/`freshness` for age; `cached: true` means reuse within 60 seconds.
+Without `capacitySource`, capacity is `unknown`; failed sources also remain `unknown`, never inferred availability.
+
 Roles may optionally declare an ordered `candidates` list. Each entry specifies
 `profile`, `provider` and `model`; provider and model must exactly match that
 configured profile. For example:

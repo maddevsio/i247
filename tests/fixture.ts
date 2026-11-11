@@ -10,7 +10,10 @@ export const actors = {
 };
 
 export function configuration(): FactoryConfig {
-  return loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname);
+  const config = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname);
+  // Unit scenarios opt into controlled sources instead of the machine's live Fleet.
+  delete config.capacitySource;
+  return config;
 }
 
 /** Shared exact-revision identities for native CI and PR observation tests. */
