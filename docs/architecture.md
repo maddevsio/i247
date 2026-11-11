@@ -4,6 +4,9 @@ GitHub issue bodies hold versioned assignments, requirements, progress and
 independent decisions. Native PRs, reviews and CI supply observed facts.
 T3 owns conversations, execution and schedules.
 
+`task-new.ts` validates localized task sections and references before issue creation;
+its dry run performs no GitHub writes.
+
 `cli.ts` dispatches commands; Make runs TypeScript through pinned tsx.
 `command-catalog.ts` supplies help and role bootstrap. `config.ts` validates
 projects, roles and profiles; `authorization.ts` checks trusted startup identity.
