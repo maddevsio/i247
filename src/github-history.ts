@@ -13,11 +13,11 @@ export function boundHistory(state: BodyState, requestId = state.requests.at(-1)
     if (excess > 0) throw new VerbRefusal(`Metadata ${name} limit ${limit}: all remaining entries are pending or referenced`);
     return retained;
   }
-  const pendingIds = new Set(state.requests.filter(r => r.publication?.status === 'pending').map(r => r.id));
+  const pendingIds = new Set(state.requests.filter(r => r.publication?.status === 'pending' || (r as { command?: { finishedAt: string | null } }).command?.finishedAt === null).map(r => r.id));
   const histories = new Set(['requests', 'decisions', 'decisionAssignments', 'assignmentHistory', 'executionHistory', 'requirementsHistory']);
   // New live-state fields automatically become reference roots, including in-flight receipts.
   const roots = [JSON.stringify(Object.fromEntries(Object.entries(state).filter(([key]) => !histories.has(key)))),
-    ...state.requests.filter(r => pendingIds.has(r.id)).map(r => r.operation)];
+    ...state.requests.filter(r => pendingIds.has(r.id)).flatMap(r => [JSON.stringify(r), r.operation])];
   const referenced = (value: string) => roots.some(root => root?.includes(JSON.stringify(value)));
   const currentAssignments = new Set(state.decisionAssignments.filter(a => a.active).map(a => a.id));
   state.decisions = trim('decisions', state.decisions, 30, d => pendingIds.has(d.id) || d.id === requestId || referenced(d.id) || heads.get(d.pr) === d.sha || d.sha === state.progress?.sha

@@ -41,6 +41,20 @@ describe('bounded metadata history', () => {
     expect(empty.requests).toEqual([]);
   });
 
+  it('keeps #154 unfinished command receipts and their references at the 30-to-31 boundary', () => {
+    const state = canonicalState();
+    const command = { ...request('in-flight'), command: { finishedAt: null, recovery: 'referenced', startedAt: bodyTime } };
+    const finished = { ...request('completed-command'), command: { finishedAt: bodyTime } };
+    state.requests = [command, request('referenced'), finished, ...Array.from({ length: 28 }, (_, i) => request(`r-${i}`))];
+    boundHistory(state);
+    expect(state.requests).toHaveLength(30);
+    expect(state.requests[0]).toEqual(command);
+    expect(state.requests[1].id).toBe('referenced');
+    expect(state.requests.some(r => r.id === 'completed-command')).toBe(false);
+    state.requests = Array.from({ length: 31 }, (_, i) => ({ ...command, id: `unfinished-${i}` }));
+    expect(() => boundHistory(state)).toThrow('requests limit 30');
+  });
+
   it('refuses all-pending overflow with an expected bounded diagnostic', () => {
     const state = canonicalState(); state.requests = Array.from({ length: 31 }, (_, i) => request(`${i}`, 'pending'));
     expect(() => boundHistory(state)).toThrow(VerbRefusal);
