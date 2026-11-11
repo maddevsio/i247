@@ -67,6 +67,7 @@ export function updateRuntime(action: string, root: string, configPath: string, 
       run('git', ['checkout', '--detach', sha], release, env);
       run('npm', ['ci'], release, env);
       runtimeSmoke(manifest, release, action === 'harness-update' && current ? resolve(root, current) : null, env, run, log);
+      writeFileSync(join(release, '.verified-runtime.json'), JSON.stringify({ sha }));
       writeFileSync(journal, JSON.stringify({ from: current, to: release }));
       switchLink(root, 'current', release);
       finishActivation();
