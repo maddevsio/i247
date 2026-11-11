@@ -12,7 +12,7 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus>, context
   status = JSON.parse(JSON.stringify(status, (_key, value: unknown) => typeof value === 'string' ? sanitize(value) : value));
   const brief = taskBrief(status, context);
   const summary = [`result ❔ ${brief.revision ? 'reported ' + brief.revision.slice(0, 7) : 'missing'}`, `CI ${ci ? ({ success: '✅', failure: '❌', pending: '⏳', cancelled: '❌ cancelled', 'no-run': '❔ no run', stale: '❔ stale', unavailable: '❔ unavailable' })[ci.status] : '❔ unobserved'}`,
-    ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}`)].join(' · ');
+    ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}${d.carriedFrom ? ` (carried from ${d.carriedFrom.slice(0, 7)})` : ''}`)].join(' · ');
   if (status.phase === '⏳ pending — assigned; execution unverified' && status.execution?.startedAt) {
     status.phase = `⏳ in progress — started ${status.execution.startedAt}`;
     status.reason = `Current owner/cycle start recorded at ${status.execution.startedAt}.`;
@@ -22,6 +22,7 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus>, context
   const rendered = text(`#${status.issue} ${status.nativeState} · owner ${status.owner}`, {
     summary, depends: status.dependencies.complete ? status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—' : 'unknown', cycle: status.cycle, version: status.bodyVersion, phase: status.phase, reason: status.reason,
     wait: status.execution?.wait, trigger: status.trigger,
+    recheck: status.decisions.flatMap(d => d.recheck ? [`${d.purpose}: ${d.recheck}`] : []),
     decisions: status.decisions.filter(d => d.decision).map(d => `${d.scope} ${d.decision!.reason}`),
     advisory: Object.entries(status.advisory).filter(([, a]) => a.state !== 'unknown').map(([kind, a]) => `${kind}: ${a.state} (${a.reason})`), publication: status.publication,
   }, status.next);

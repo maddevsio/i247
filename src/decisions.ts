@@ -1,3 +1,4 @@
+import { decisionCarryover } from './decision-carryover.js';
 import type { ReadinessConfig } from './pr-observation.js';
 import { VerbRefusal } from './verb-refusal.js';
 import type { FactoryConfig } from './config.js';
@@ -10,7 +11,7 @@ export function decisionsFor(config: Contract) {
   return Object.fromEntries(Object.entries(config.decisionRoles ?? {}).map(([purpose, roles]) => [purpose, {
     roles, criterion: '', marker: purpose === 'review' ? 'Review' : 'Acceptance',
     verdicts: purpose === 'review' ? { positive: 'approve', negative: 'changes' } : { positive: 'accept', negative: 'reject' },
-    humanHandoff: false, required: 'any' as const, kind: 'agent' as const, guidance: purpose === 'review' ? 'code-review' as const : 'product' as const,
+    carryOverOnBaseMerge: true, humanHandoff: false, required: 'any' as const, kind: 'agent' as const, guidance: purpose === 'review' ? 'code-review' as const : 'product' as const,
   }]));
 }
 
@@ -58,4 +59,24 @@ export function requireEarlierDecisions(config: ReadinessConfig, state: BodyStat
   for (const earlier of earlierDecisionScopes(config, purpose)) {
     if (configuredDecision(config, state, earlier.purpose, earlier.scope, sha)?.verdict !== 'passed') throw new VerbRefusal(`Earlier decision ${earlier.purpose} must be published and passed for ${sha}`);
   }
+}
+
+/** Carry published receipts through proven base merges without rewriting their identity or SHA. */
+export function resolvedDecision(config: Contract, state: BodyState | null, purpose: string, scope: string, sha: string, base?: string): { decision: ReturnType<typeof configuredDecision>; carriedFrom?: string | null; recheck?: string | null } {
+  const exact = configuredDecision(config, state, purpose, scope, sha);
+  if (exact) return { decision: exact, carriedFrom: null, recheck: null };
+  const policy = decisionsFor(config)[purpose];
+  if (!policy || !state || !base || policy.carryOverOnBaseMerge === false) return { decision: null, carriedFrom: null, recheck: null };
+  const candidates = policy.roles.map(role => {
+    const latest = state.decisions.findLast(d => d.purpose === purpose && d.role === role && d.scope.includes(scope));
+    const decision = latest && currentDecision(state, purpose, scope, latest.sha, [role]);
+    if (!decision || decision.verdict !== 'passed') return { decision: null, recheck: null };
+    const comparison = decisionCarryover({ approved: decision.sha, head: sha, base });
+    return { decision: comparison.carry ? decision : null, recheck: comparison.recheck ?? null };
+  });
+  const passed = candidates.filter(c => c.decision);
+  const assigned = state.decisionAssignments.filter(a => a.active && a.workCycle === state.assignment?.workCycle && policy.roles.includes(a.role));
+  const enough = policy.required === 'any' ? passed.length > 0 : assigned.length > 0 && assigned.every(a => passed.some(c => c.decision!.role === a.role));
+  const decision = enough ? passed[0]!.decision : null;
+  return { decision, carriedFrom: decision?.sha ?? null, recheck: candidates.find(c => c.recheck)?.recheck ?? null };
 }
