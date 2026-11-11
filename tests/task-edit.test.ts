@@ -1,3 +1,4 @@
+import { commandReceipt } from '../src/command-receipt.js';
 import { GithubRateLimit } from '../src/github-process.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -35,6 +36,7 @@ function editing() {
 it('preserves exact metadata and execution bytes, including assignment/cycle/result/decisions across repeat edits and status reads', () => {
   const s = editing();
   const state = canonicalState();
+  state.requests.push(commandReceipt({ role: 'coordinator', sessionId: 'creation-thread' }, { verb: 'task-new', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Inspect the original creation request' }, { title: 'Task' }, state.updatedAt));
   state.progress = { sha: 'a'.repeat(40), reason: 'Previous result', next: 'Review', trigger: 'Ready', evidence: [], slices: [], at: state.updatedAt };
   state.decisions = [{ id: 'review', pr: 17, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer', sessionId: 'independent', sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [state.issue], reason: 'Old approval', at: state.updatedAt, revokedAt: null }];
   s.f.issues.get(8)!.body = replaceBodyState(s.f.issues.get(8)!.body, state);

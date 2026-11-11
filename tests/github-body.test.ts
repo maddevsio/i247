@@ -79,3 +79,20 @@ describe('one canonical bounded BODY protocol', () => {
     expect(() => bodyStateSchema.parse(duplicate)).toThrow('Duplicate progress slice');
   });
 });
+
+it('limits temporary creation bindings to unfinished receipts in the same repository', () => {
+  const state = canonicalState();
+  state.issue = taskUrl(0);
+  const command = { verb: 'task-new', issue: 0, pr: null, head: null, alias: 'coordinator', role: 'coordinator', sessionId: 'creator', startedAt: bodyTime, finishedAt: null as string | null, exit: null, recovery: 'Inspect the original task-new request' };
+  const receipt = { id: 'creation', digest: 'a'.repeat(64), publication: null, command };
+  state.requests = [receipt];
+  expect(readBodyState(replaceBodyState(canonicalText, state), taskUrl(90))).toEqual(state);
+  expect(() => readBodyState(replaceBodyState(canonicalText, state), 'https://github.com/another/repository/issues/90')).toThrow('different issue');
+  for (const mutate of [() => { state.requests = [{ id: 'legacy', digest: 'a'.repeat(64), publication: null }]; }, () => { command.verb = 'task-edit'; }, () => { command.issue = 90; }, () => { command.finishedAt = bodyTime; }]) {
+    state.requests = [structuredClone(receipt)];
+    state.requests[0].command = command;
+    command.verb = 'task-new'; command.issue = 0; command.finishedAt = null;
+    mutate();
+    expect(() => readBodyState(replaceBodyState(canonicalText, state), taskUrl(90))).toThrow('different issue');
+  }
+});

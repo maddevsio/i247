@@ -78,6 +78,13 @@ Russian sections are `## Проблема / цель`, `## Входит в за�
 Remove it to create the issue; text reports the issue URL and label. `FORMAT=json`
 returns the full machine-readable result. Creation is a single POST with no automatic
 retry: after an uncertain failure, inspect GitHub before invoking creation again.
+The creation POST includes a started command receipt in the managed metadata block.
+Until GitHub returns its issue number, the receipt uses issue `0`; readers accept
+that temporary binding only for an unfinished creation in the same repository.
+After the POST returns, creation binds the returned issue URL and number, records
+finish time and exit `0`, and verifies the completion PATCH by readback. If the
+POST or completion is uncertain, inspect the created issue; the command never
+repeats the POST automatically. Requirement edits preserve these receipt bytes.
 
 ## Editing task requirements
 
