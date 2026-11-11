@@ -132,6 +132,12 @@
     "permission": "github.update"
   },
   {
+    "name": "task-edit",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N INPUT=file.md [DRY_RUN=1 FORMAT=text|json]",
+    "description": "Replace task requirements while preserving managed metadata",
+    "permission": "github.update"
+  },
+  {
     "name": "board",
     "inputs": "PROJECT=id [CONFIG=path] [FORMAT=text|json]",
     "description": "Read project tasks and next actions in one overview",
