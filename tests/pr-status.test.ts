@@ -1,3 +1,7 @@
+import { afterAll } from 'vitest';
+import { fixtureConfigFile } from './fixture.js';
+const fixtureFile = fixtureConfigFile();
+afterAll(fixtureFile.remove);
 import { readinessForIssue } from '../src/pr-observation.js';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
@@ -171,7 +175,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
   });
 
   it('delivers CLI markdown/json read-only and explicit publication while rejecting all unsafe selectors', () => {
-    const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--pr', '16', '--issue', '8', '--format', 'markdown'];
+    const args = ['--config', fixtureFile.path, '--project', 'sample', '--pr', '16', '--issue', '8', '--format', 'markdown'];
     const output: string[] = [];
     const write = (text: string) => { output.push(text); };
     runCli([...args, 'pr-status'], write);

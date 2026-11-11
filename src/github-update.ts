@@ -47,7 +47,7 @@ const requirements = (body: string) => { const snapshot = issueRequirements(body
 function refreshRequirements(state: BodyState, body: string) {
   const next = requirements(body);
   if (state.requirements.hash !== next.hash) state.requirementsHistory.push({ requirements: state.requirements, reference: state.issue, at: state.updatedAt });
-  state.requirements = next;
+  state.requirements = { ...state.requirements, ...next };
 }
 
 function owned(state: BodyState, actor: Actor) {

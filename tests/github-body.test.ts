@@ -32,7 +32,7 @@ describe('one canonical bounded BODY protocol', () => {
     expect(() => readBodyState(`${metadataStart}\n${'x'.repeat(65537)}\n${metadataEnd}`, state.issue)).toThrow('65536');
     const large = 'x'.repeat(65537); state.requirements = { algorithm: 'sha256', hash: createHash('sha256').update(large).digest('hex'), snapshot: large };
     expect(() => replaceBodyState(canonicalText, state)).toThrow('65536');
-    expect(() => bodyStateSchema.parse({ ...state, unexpected: true })).toThrow();
+    expect(bodyStateSchema.parse({ ...state, unexpected: true }).unexpected).toBe(true);
   });
 
   it('requires current active independent assignment, role, exact SHA/cycle/scope and publication for decisions', () => {
@@ -95,4 +95,33 @@ it('limits temporary creation bindings to unfinished receipts in the same reposi
     mutate();
     expect(() => readBodyState(replaceBodyState(canonicalText, state), taskUrl(90))).toThrow('different issue');
   }
+});
+
+it('round trips unknown metadata fields at every stored depth and refuses future-version rewrites', () => {
+  const state = decided();
+  state.requests[0].command = { verb: 'task-result', issue: 8, alias: 'implementer-8', role: 'implementer', startedAt: bodyTime, finishedAt: bodyTime, exit: 0 };
+  state.progress = { sha: candidateSha, reason: 'Progress', next: 'Review', trigger: 'Review event', evidence: [], slices: [{ issue: 20, phase: 'implementing', reason: 'Work', next: 'Check', trigger: 'Done' }], at: bodyTime,
+    outcomes: [{ id: 'SCOPE', verdict: 'unknown', summary: 'Pending', evidence: [] }] };
+  state.execution = { input: null, output: null, resources: null, checkpointDue: null, wait: null, next: null, assignmentId: state.assignment!.id, workCycle: 1, startedAt: null, progressedAt: null, progress: null };
+  state.assignmentHistory = [{ assignment: state.assignment!, binding: state.binding, progress: state.progress, execution: state.execution, disposition: 'completed', reason: 'History', reference: taskUrl(), at: bodyTime }];
+  state.executionHistory = [state.execution];
+  state.requirementsHistory = [{ requirements: state.requirements, reference: taskUrl(), at: bodyTime }];
+  const addUnknown = (value: unknown): void => {
+    if (Array.isArray(value)) value.forEach(addUnknown);
+    else if (value && typeof value === 'object') {
+      Object.values(value).forEach(addUnknown);
+      Object.assign(value, { futureField: { retained: true } });
+    }
+  };
+  addUnknown(state);
+  const body = replaceBodyState(canonicalText, state);
+  const parsed = readBodyState(body, state.issue)!;
+  expect(parsed).toEqual(state);
+  expect(readBodyState(replaceBodyState(body, parsed), state.issue)).toEqual(state);
+  const future = body.replace('"schemaVersion": 1', '"schemaVersion": 2');
+  expect(readBodyState(future, state.issue)?.schemaVersion).toBe(2);
+  const message = 'metadata written by a newer factory; update the runtime';
+  expect(() => replaceBodyState(future, state)).toThrow(message);
+  state.schemaVersion = 2;
+  expect(() => replaceBodyState(body, state)).toThrow(message);
 });

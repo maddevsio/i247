@@ -67,6 +67,7 @@ it('installs isolated candidates, preserves current on failures and restores pre
     writeFileSync(config, source + manifest);
     updateRuntime('harness-install', root, config, 'HEAD', run, log);
     const first = readlinkSync(join(root, 'current'));
+    expect(JSON.parse(actualFs.readFileSync(join(first, '.verified-runtime.json'), 'utf8'))).toEqual({ sha: 'a'.repeat(40) });
     expect(log).toHaveBeenCalledWith('board: not provided by this revision');
     // Stable passed facts must survive, even if their rows disappear altogether.
     for (const changed of [
