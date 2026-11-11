@@ -61,8 +61,8 @@ FORMAT ?= text
 
 .PHONY: pr-status pr-status-update
 pr-status pr-status-update:
-	@test -n "$(PR)" || { echo 'requires PR=number' >&2; exit 1; }
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" --pr "$(PR)" $(if $(ISSUE),--issue "$(ISSUE)") $(if $(PROSE_FILE),--prose-file "$(PROSE_FILE)" --expected-body-hash "$(EXPECT_BODY_HASH)") $@
+	@test "$@" != pr-status || test -n "$(PR)" || { echo 'requires PR=number' >&2; exit 1; }
+	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" --pr "$(PR)" $(if $(ISSUE),--issue "$(ISSUE)") $(if $(filter pr-status-update,$@),$(if $(filter-out file,$(origin ROLE)),--role "$(ROLE)") $(if $(filter-out file,$(origin SESSION)),--session "$(SESSION)")) $(if $(PROSE_FILE),--prose-file "$(PROSE_FILE)" --expected-body-hash "$(EXPECT_BODY_HASH)") $@
 
 ISSUE ?=
 .PHONY: task-status
@@ -80,8 +80,7 @@ PROSE_FILE ?=
 EXPECT_BODY_HASH ?=
 .PHONY: pr-check task-deliver
 pr-check task-deliver:
-	@test -n "$(PR)" || { echo 'requires PR=number' >&2; exit 1; }
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" --pr "$(PR)" $(if $(ISSUE),--issue "$(ISSUE)") $(if $(SHA),--sha "$(SHA)") $@
+	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" --pr "$(PR)" $(if $(ISSUE),--issue "$(ISSUE)") $(if $(SHA),--sha "$(SHA)") $(if $(filter-out file,$(origin ROLE)),--role "$(ROLE)") $(if $(filter-out file,$(origin SESSION)),--session "$(SESSION)") $@
 
 COMMAND ?=
 .PHONY: command-help

@@ -77,7 +77,7 @@ it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 o
   await import('../src/main.js');
   expect(stderr.mock.calls).toEqual([[mode === 'history'
     ? 'Refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
-    : 'Refused: Production metadata exceeds 65536-byte cap\n']]);
+    : mode === 'read' ? 'Refused: Production metadata exceeds 65536-byte cap\n' : 'Refused: Metadata body cannot fit 60000-byte target within 65536-byte cap: remaining entries are current, unfinished or referenced\n']]);
   expect(process.exitCode).toBe(2);
 });
 
@@ -124,7 +124,7 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   const mode = join(directory.path, 'mode');
   const input = join(directory.path, 'task.md');
   writeFileSync(input, '## Problem / goal\n\nGoal.\n\n## In scope\n\nScope.\n\n## Out of scope\n\nOther work.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review.\n');
-  writeFileSync(gh, `#!${process.execPath}\nconst fs = require('node:fs');\nif (process.argv.includes('rate_limit')) console.log(JSON.stringify({resources:{core:{remaining:0,limit:5000,reset:1794407580}}}));\nelse if (fs.readFileSync(${JSON.stringify(mode)}, 'utf8') === 'fail') { console.error('gh: API rate limit exceeded (HTTP 403)'); process.exitCode=1; }\nelse console.log(JSON.stringify(process.argv.includes('POST') ? {number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'} : {total_count:0,workflow_runs:[]}));\n`, { mode: 0o700 });
+  writeFileSync(gh, `#!${process.execPath}\nconst fs = require('node:fs');\nif (process.argv.includes('rate_limit')) console.log(JSON.stringify({resources:{core:{remaining:0,limit:5000,reset:1794407580}}}));\nelse if (fs.readFileSync(${JSON.stringify(mode)}, 'utf8') === 'fail') { console.error('gh: API rate limit exceeded (HTTP 403)'); process.exitCode=1; }\nelse if (process.argv.includes('POST')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log(JSON.stringify({number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'})); }\nelse if (process.argv.includes('PATCH')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log('{}'); }\nelse if (process.argv.some(arg => arg.endsWith('/issues/99'))) console.log(fs.readFileSync(${JSON.stringify(join(directory.path, 'body'))}, 'utf8'));\nelse console.log(JSON.stringify(process.argv.includes('POST') ? {number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'} : {total_count:0,workflow_runs:[]}));\n`, { mode: 0o700 });
   const args = ['--import', 'tsx', 'src/main.ts', '--config', 'examples/factory.yaml', '--project', 'sample', command,
     ...(command === 'ci-status' ? ['--sha', 'a'.repeat(40)] : ['--role', 'coordinator', '--session', 'root', '--title', 'Task', '--input-file', input])];
   const options = { env: { ...process.env, PATH: `${directory.path}:${process.env.PATH}` }, encoding: 'utf8' as const, timeout: 30000 };

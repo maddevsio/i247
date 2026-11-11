@@ -1,3 +1,4 @@
+import { commandReceipt, finishCommand } from '../src/command-receipt.js';
 import { describe, expect, it } from 'vitest';
 import { boundHistory } from '../src/github-history.js';
 import { currentDecision, replaceBodyState, readBodyState, type BodyState } from '../src/github-body.js';
@@ -43,8 +44,10 @@ describe('bounded metadata history', () => {
 
   it('keeps #154 unfinished command receipts and their references at the 30-to-31 boundary', () => {
     const state = canonicalState();
-    const command = { ...request('in-flight'), command: { finishedAt: null, recovery: 'referenced', startedAt: bodyTime } };
-    const finished = { ...request('completed-command'), command: { finishedAt: bodyTime } };
+    const command = commandReceipt({ role: 'implementer', sessionId: 'worker' }, { verb: 'task-result', issue: 8, pr: 17, head: candidateSha, alias: 'implementer-8', recovery: 'referenced' }, { result: 'original' }, bodyTime);
+    const finished = structuredClone(command);
+    finished.id = 'completed-command';
+    finishCommand(finished, bodyTime, 0);
     state.requests = [command, request('referenced'), finished, ...Array.from({ length: 28 }, (_, i) => request(`r-${i}`))];
     boundHistory(state);
     expect(state.requests).toHaveLength(30);
@@ -142,4 +145,25 @@ describe('bounded metadata history', () => {
     state.decisions = Array.from({ length: 31 }, (_, i) => decision(`${i}`));
     expect(() => boundHistory(state)).toThrow('decisions limit 30');
   });
+});
+
+it('prunes the oldest eligible entry across every history array under byte pressure', () => {
+  const state = canonicalState();
+  const time = (day: number) => `2020-01-0${day}T00:00:00.000Z`;
+  state.executionHistory = [{ ...execution('ancient'), startedAt: time(1) }];
+  state.requirementsHistory = [{ requirements: { ...state.requirements, hash: 'b'.repeat(64) }, reference: taskUrl(), at: time(2) }];
+  state.assignmentHistory = [{ assignment: { ...assignment('released'), at: time(3) }, binding: null, progress: null, disposition: 'stopped', reason: 'Released', reference: taskUrl(), at: time(3) }];
+  state.decisions = [{ ...decision('old', 'inactive'), sha: previousSha, revokedAt: bodyTime, at: time(4) }];
+  state.decisionAssignments = [{ ...assignment('inactive'), at: time(6) }];
+  const completed = commandReceipt({ role: 'implementer', sessionId: 'worker' }, { verb: 'task-start', issue: 8, pr: null, head: null, alias: 'implementer-8', recovery: 'Original request' }, {}, time(5));
+  finishCommand(completed, time(5), 0);
+  state.requests = [completed, request('current', 'pending')];
+  const prune = () => boundHistory(state, 'current', new Map([[17, candidateSha]]), true);
+  expect(prune()).toBe(true); expect(state.executionHistory).toEqual([]);
+  expect(prune()).toBe(true); expect(state.requirementsHistory).toEqual([]);
+  expect(prune()).toBe(true); expect(state.assignmentHistory).toEqual([]);
+  expect(prune()).toBe(true); expect(state.decisions).toEqual([]);
+  expect(prune()).toBe(true); expect(state.requests.map(r => r.id)).toEqual(['current']);
+  expect(prune()).toBe(true); expect(state.decisionAssignments).toEqual([]);
+  expect(prune()).toBe(false);
 });
