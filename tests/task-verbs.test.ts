@@ -1,3 +1,4 @@
+import { bindTaskCheckout } from '../src/task-checkout.js';
 import * as ciBrief from '../src/ci-brief.js';
 import { recordGithubDecision } from '../src/github-update.js';
 import { dependencyHeader as header } from './dependency-fixture.js';
@@ -75,6 +76,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   const assignment = assign('implementer', actors.implementer.sessionId);
   expect(assign('implementer', actors.implementer.sessionId).requestId).toBe(assignment.requestId);
   run('task-start'); run('task-start');
+  expect(bindTaskCheckout).toHaveBeenCalledWith('maddevsio/project-24-7', 8, f.state().assignment!.id, actors.implementer);
   const result = run('task-result', { pr: 17, summary: 'Verified implementation' });
   expect(f.state().progress?.evidence).toContain('https://github.com/run/42');
   f.checks[0].conclusion = 'failure';

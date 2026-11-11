@@ -119,21 +119,30 @@ After verified delivery, implementers, reviewers and acceptors run:
 make task-cleanup PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=8
 ```
 
-`task-cleanup` verifies the caller's assignment, the published task PR's merge,
-and issue closure before any local cleanup. It removes only the current clean
-linked worktree and its local branch, using trusted startup cwd, role and session.
-It never removes the main checkout or another worktree. Run it as the final
-command from the task worktree: its current directory will be removed. From the
-main checkout, an unlisted checkout, or an already missing caller directory it
-prints `nothing to remove` and exits zero. Expected refusals exit 2 on one line;
-`FORMAT=json` includes the removed paths and branch.
+The owner's `task-start` or `task-result` records an ownership-bound checkout;
+independent decision roles record theirs through `decide` or `review`. Run these
+from the assigned linked worktree. The binding includes repository, issue,
+assignment, trusted role/session, worktree path, directory identity and branch. Another checkout or
+assignment cannot replace it. Legacy tasks without a binding require manual
+reconciliation; cleanup never infers ownership from cwd alone.
 
-No cleanup state is stored. Git cannot delete the branch while it is checked
-out, so cleanup removes the worktree before deleting the branch in the same run.
-A failure between these operations can leave an orphan local branch; a rerun
-from main deliberately does not guess its ownership or delete it. Inspect that
-rare orphan manually. Dirty worktrees, reused branches and branches checked out
-elsewhere are refused. GitHub failures remain explicit and can be retried.
+`task-cleanup` verifies canonical ownership, the published PR's merge and issue
+closure. It refuses dirty worktrees, changed or externally checked-out branches,
+and local commits not demonstrably contained in the exact merged PR head.
+Unknown commit ancestry also refuses with one stderr line and exit 2 before
+removal. The main checkout and other agents' worktrees are protected.
+
+Before either deletion, cleanup atomically stores its bound removal plan in the
+git common directory under `factory-checkouts`. This is local state, never a
+committed artifact. It removes the worktree, then the local branch, and verifies
+both outcomes. A failure requires an explicit retry of the same command from
+the surviving main checkout (use an accessible CONFIG path). The persisted plan
+selects the original checkout and branch; retries refuse reused paths, changed
+branches or a different delivered candidate. Completed retries print
+`nothing to remove`, exit zero. `FORMAT=json` lists what this attempt removed.
+The command removes its current directory, so run it last from the worktree.
+Git operations are not transactional and may complete before an error is seen;
+readback and the saved plan reconcile these outcomes without guessing ownership.
 
 `deliver` deletes the remote head through the GitHub API after verified merge,
 then verifies absence independently of local branches. It does not use

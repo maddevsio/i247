@@ -1,33 +1,48 @@
-import { runTaskVerb } from '../src/task-verbs.js';
+import * as checkout from '../src/task-checkout.js';
 import { temporaryDirectory } from './temp-directory.js';
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { runTaskVerb } from '../src/task-verbs.js';
 import { runCli } from '../src/cli.js';
 import { githubFixture } from './github-fixture.js';
 import { actors, candidateSha } from './fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+vi.mock('node:fs', async original => {
+  const source = await original<typeof import('node:fs')>();
+  return { ...source, renameSync: vi.fn(source.renameSync) };
+});
 let f: ReturnType<typeof githubFixture>;
 let directory: ReturnType<typeof temporaryDirectory>;
 let main: string, own: string, common: string;
 let trees: { path: string; branch?: string; sha: string }[];
-let refs: string, dirty: string, remote: string, failure: string;
+let refs: string, dirty: string, remote: string, failure: string, unique: string;
 const originalCwd = process.cwd();
 const run = (actor = actors.implementer) => runTaskVerb(f.config, actor, { command: 'task-cleanup', projectId: 'sample', issue: 8 });
+const bind = (actor = actors.implementer, issue = 8, assignmentId = 'owned-work') => checkout.bindTaskCheckout('maddevsio/project-24-7', issue, assignmentId, actor);
+const file = () => path.join(common, 'factory-checkouts', fs.readdirSync(path.join(common, 'factory-checkouts'))[0]);
+function changeRecord(value: Record<string, unknown>) {
+  fs.writeFileSync(file(), JSON.stringify({ ...JSON.parse(fs.readFileSync(file(), 'utf8')), ...value }));
+}
+function enterOther(branch: string) {
+  const other = path.join(directory.path, 'other'); fs.mkdirSync(other);
+  trees.push({ path: other, branch, sha: candidateSha });
+  vi.mocked(process.cwd).mockReturnValue(other);
+}
+function removedCalls() { return vi.mocked(execFileSync).mock.calls.filter(c => c[0] === 'git' && (c[1]!.includes('remove') || c[1]!.includes('-D'))); }
 beforeEach(() => {
-  vi.mocked(execFileSync).mockReset();
-  f = githubFixture();
+  vi.mocked(execFileSync).mockReset(); f = githubFixture();
+  vi.mocked(checkout.bindTaskCheckout).mockRestore();
   f.issues.get(8)!.state = 'closed'; f.pull.merged = true;
   const state = f.state();
-  state.requests.push({ id: 'published', digest: 'a'.repeat(64), publication: { pr: 17, status: 'published', sha: candidateSha, workCycle: 1, error: null } });
-  f.setState(state);
-  directory = temporaryDirectory('cleanup-');
+  state.requests.push({ id: 'published', digest: 'a'.repeat(64), publication: { pr: 17, status: 'published', sha: candidateSha, workCycle: 1, error: null } }); f.setState(state);
+  directory = temporaryDirectory('bound-cleanup-');
   main = path.join(directory.path, 'main'); own = path.join(directory.path, 'own'); common = path.join(main, '.git');
   fs.mkdirSync(common, { recursive: true }); fs.mkdirSync(own);
   trees = [{ path: main, branch: 'refs/heads/main', sha: candidateSha }, { path: own, branch: 'refs/heads/feature/task', sha: candidateSha }];
-  refs = candidateSha; dirty = ''; remote = 'https://github.com/maddevsio/project-24-7.git'; failure = '';
+  refs = candidateSha; dirty = ''; remote = 'https://github.com/maddevsio/project-24-7.git'; failure = ''; unique = '0';
   vi.spyOn(process, 'cwd').mockReturnValue(own);
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
@@ -36,74 +51,143 @@ beforeEach(() => {
     if (args!.includes('remote')) return remote;
     if (args!.includes('list')) return trees.map(w => `worktree ${w.path}\0HEAD ${w.sha}\0${w.branch ? 'branch ' + w.branch : 'detached'}\0\0`).join('');
     if (args!.includes('status')) return dirty;
+    if (args!.includes('rev-list')) { if (failure === 'ancestry') throw new Error('unknown commit'); return unique; }
     if (args!.includes('remove')) {
+      expect(JSON.parse(fs.readFileSync(file(), 'utf8')).plan).toMatchObject({ sha: candidateSha, head: candidateSha, pr: 17, done: false });
       if (failure === 'remove') throw new Error('remove uncertain');
-      trees = trees.filter(w => w.path !== own);
+      if (failure !== 'remove-readback') { trees = trees.filter(w => w.path !== own); fs.rmSync(own, { recursive: true }); }
+      if (failure === 'after-remove') throw new Error('remove outcome uncertain');
+      if (failure === 'changed-after-remove') refs = 'b'.repeat(40);
       return '';
     }
     if (args!.includes('for-each-ref')) return refs;
-    if (args!.includes('branch')) {
+    if (args!.includes('-D')) {
       if (failure === 'branch') throw new Error('branch uncertain');
-      refs = ''; return '';
+      if (failure !== 'branch-readback') refs = '';
+      if (failure === 'after-branch') throw new Error('branch outcome uncertain');
+      return '';
     }
     throw new Error('Unexpected git command: ' + args);
   });
+  bind();
 });
 afterEach(() => { vi.restoreAllMocks(); directory.remove(); });
-it('removes only the caller checkout and branch, supports JSON and idempotent restart', () => {
+it('binds ownership durably, deletes only delivered work and supports CLI JSON and completed retries', () => {
+  bind();
   const write = vi.fn();
   const args = ['--config', path.join(originalCwd, 'examples/factory.yaml'), '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', 'task-cleanup'];
   runCli([...args, '--format', 'json'], write);
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
   expect(trees).toHaveLength(1); expect(refs).toBe('');
-  vi.mocked(process.cwd).mockReturnValue(main);
-  expect(run()).toMatchObject({ removed: [], next: expect.stringContaining('nothing to remove') });
-  runCli(args, write);
-  expect(write.mock.calls[1][0]).toMatch(/^next: .*nothing to remove.*\n$/);
+  vi.mocked(process.cwd).mockReturnValue(main); runCli(args, write);
+  expect(write.mock.calls[1][0]).toContain('nothing to remove');
 });
-it('refuses until merged and closed, missing publication, wrong ownership and unauthorized roles', () => {
+it('refuses open issues, unmerged PRs, absent publication and foreign canonical ownership', () => {
   f.issues.get(8)!.state = 'open'; expect(() => run()).toThrow('merged PR and closed');
-  f.issues.get(8)!.state = 'closed'; f.pull.merged = false; expect(() => run()).toThrow('merged PR and closed');
-  f.pull.merged = true;
+  f.issues.get(8)!.state = 'closed'; f.pull.merged = false; expect(() => run()).toThrow('merged PR and closed'); f.pull.merged = true;
   const state = f.state(); state.requests = []; f.setState(state); expect(() => run()).toThrow('merged PR and closed');
   expect(() => run({ ...actors.implementer, sessionId: 'foreign' })).toThrow('own task');
   expect(() => run(actors.coordinator)).toThrow('Forbidden');
-  expect(() => run({ role: 'unknown', sessionId: 'unknown' })).toThrow('Forbidden');
+  expect(() => run({ role: 'constructor', sessionId: 'unknown' })).toThrow('Forbidden');
   f.issues.get(8)!.body = 'Legacy'; expect(() => run()).toThrow('own task');
   expect(() => runTaskVerb(f.config, actors.implementer, { command: 'task-cleanup', projectId: 'missing', issue: 8 })).toThrow('BODY contract');
   delete f.config.projects.sample.githubReadiness; expect(() => run()).toThrow('BODY contract');
+  expect(removedCalls()).toHaveLength(0);
 });
-it.each(['reviewer', 'acceptor'])('allows the independently assigned %s to clean their own checkout', role => {
+it.each(['reviewer', 'acceptor'])('cleans only the separately bound %s checkout', role => {
   const actor = { role, sessionId: role };
   const state = f.state(); state.decisionAssignments.push({ ...state.assignment!, role, sessionId: role }); f.setState(state);
-  expect(run(actor)).toMatchObject({ removed: [own, 'feature/task'] });
+  expect(() => run(actor)).toThrow('No owned checkout binding');
+  expect(() => bind(actor)).toThrow('another task/session');
+  fs.rmSync(file()); bind(actor); expect(run(actor)).toMatchObject({ removed: [own, 'feature/task'] });
 });
-it('rejects foreign repositories, main checkout, detached or unlisted cwd and dirty/changed worktrees', () => {
-  remote = 'git@github.com:other/repo.git'; expect(() => run()).toThrow('repository'); remote = 'git@github.com:maddevsio/project-24-7.git';
-  vi.mocked(process.cwd).mockReturnValue(main); expect(run()).toMatchObject({ removed: [] });
-  vi.mocked(process.cwd).mockReturnValue(directory.path); expect(run()).toMatchObject({ removed: [] });
-  vi.mocked(process.cwd).mockReturnValue(own); delete trees[1].branch; expect(() => run()).toThrow('own branch');
-  trees[1].branch = 'refs/heads/main'; expect(() => run()).toThrow('own branch');
-  trees[1].branch = 'refs/heads/feature/task'; dirty = '?? file'; expect(() => run()).toThrow('dirty');
+it('refuses unique local commits and unknown ancestry before any destructive operation or plan', () => {
+  unique = '1'; expect(() => run()).toThrow('not proven preserved');
+  expect(JSON.parse(fs.readFileSync(file(), 'utf8')).plan).toBeNull();
+  unique = '0'; failure = 'ancestry'; expect(() => run()).toThrow('not proven preserved');
+  expect(removedCalls()).toHaveLength(0); expect(trees).toHaveLength(2); expect(refs).toBe(candidateSha);
 });
-it('exposes removal and branch failures without guessing orphan branches on restart', () => {
-  failure = 'remove'; expect(() => run()).toThrow('remove uncertain');
-  failure = 'branch'; expect(() => run()).toThrow('branch uncertain');
-  vi.mocked(process.cwd).mockReturnValue(main);
-  expect(run()).toMatchObject({ removed: [], next: 'nothing to remove; finish' });
-  expect(refs).toBe(candidateSha);
+it('refuses another task or agent checkout even with valid issue ownership', () => {
+  enterOther('refs/heads/other-task');
+  expect(() => run()).toThrow('does not match'); expect(() => bind()).toThrow('already bound');
+  vi.mocked(process.cwd).mockReturnValue(main); expect(() => run()).toThrow('does not match');
+  vi.mocked(process.cwd).mockReturnValue(own);
+  fs.rmSync(file()); bind(actors.implementer, 99);
+  expect(() => run()).toThrow('No owned checkout binding');
+  expect(removedCalls()).toHaveLength(0);
 });
-it('refuses branch deletion when it changed or is checked out elsewhere after removal', () => {
-  trees.push({ path: path.join(directory.path, 'other'), branch: 'refs/heads/feature/task', sha: candidateSha });
-  expect(() => run()).toThrow('in use');
-  trees.pop(); trees.push({ path: own, branch: 'refs/heads/feature/task', sha: candidateSha });
-  refs = 'b'.repeat(40); expect(() => run()).toThrow('Local branch changed');
-  trees.push({ path: own, branch: 'refs/heads/feature/task', sha: candidateSha }); refs = '';
-  expect(run()).toMatchObject({ removed: [own] });
+it('protects main, detached, unlisted, dirty, changed, reused and externally checked-out branches', () => {
+  changeRecord({ path: main }); expect(() => run()).toThrow('main checkout'); changeRecord({ path: own, branch: 'refs/heads/main' }); expect(() => run()).toThrow('main checkout');
+  changeRecord({ branch: 'refs/heads/feature/task' });
+  dirty = '?? file'; expect(() => run()).toThrow('dirty'); dirty = '';
+  trees[1].branch = 'refs/heads/other'; expect(() => run()).toThrow('changed'); trees[1].branch = 'refs/heads/feature/task';
+  refs = 'b'.repeat(40); expect(() => run()).toThrow('changed'); refs = candidateSha;
+  trees.push({ path: '/another/checkout', branch: 'refs/heads/feature/task', sha: candidateSha }); expect(() => run()).toThrow('in use'); trees.pop();
+  trees.pop(); expect(() => run()).toThrow('missing without');
+  expect(removedCalls()).toHaveLength(0);
 });
-it('treats an already missing caller directory as a no-op and preserves unexpected cwd failures', () => {
-  vi.mocked(process.cwd).mockReturnValue(path.join(directory.path, 'gone'));
+it('rejects invalid binding identities, repositories and rebinding after a plan is persisted', () => {
+  remote = 'git@github.com:foreign/repo.git'; expect(() => run()).toThrow('repository'); remote = 'git@github.com:maddevsio/project-24-7.git';
+  changeRecord({ identity: { ...JSON.parse(fs.readFileSync(file(), 'utf8')).identity, sessionId: 'foreign' } }); expect(() => run()).toThrow('identity mismatch');
+  fs.rmSync(file());
+  vi.mocked(process.cwd).mockReturnValue(main); expect(() => bind()).toThrow('linked worktree');
+  vi.mocked(process.cwd).mockReturnValue(directory.path); expect(() => bind()).toThrow('linked worktree');
+  vi.mocked(process.cwd).mockReturnValue(own); delete trees[1].branch; expect(() => bind()).toThrow('linked worktree');
+  trees[1].branch = 'refs/heads/main'; expect(() => bind()).toThrow('linked worktree');
+  trees[1].branch = 'refs/heads/feature/task'; bind();
+  trees[1].branch = 'refs/heads/reused'; expect(() => bind()).toThrow('already bound'); trees[1].branch = 'refs/heads/feature/task';
+  failure = 'remove'; expect(() => run()).toThrow('uncertain'); expect(() => bind()).toThrow('cleanup started');
+});
+it.each(['remove', 'after-remove', 'branch', 'after-branch', 'branch-readback', 'remove-readback'])('recovers %s failure after restart from main using only the bound plan', failurePoint => {
+  failure = failurePoint; expect(() => run()).toThrow(/uncertain|readback/);
+  vi.mocked(process.cwd).mockReturnValue(main); failure = '';
+  expect(run()).toMatchObject({ command: 'task-cleanup', removed: expect.any(Array) });
+  expect(refs).toBe(''); expect(trees).toHaveLength(1);
   expect(run()).toMatchObject({ removed: [] });
-  vi.mocked(process.cwd).mockImplementation(() => { throw new Error('unexpected cwd failure'); });
-  expect(() => run()).toThrow('unexpected cwd failure');
+});
+it('preserves safety on retries when the delivered head, path or branch was reused', () => {
+  failure = 'branch'; expect(() => run()).toThrow('uncertain'); failure = '';
+  vi.mocked(process.cwd).mockReturnValue(main);
+  f.pull.head.sha = 'b'.repeat(40); expect(() => run()).toThrow('differs from cleanup plan'); f.pull.head.sha = candidateSha;
+  fs.mkdirSync(own); expect(() => run()).toThrow('missing without'); fs.rmSync(own, { recursive: true });
+  refs = 'b'.repeat(40); expect(() => run()).toThrow('changed'); refs = candidateSha;
+  unique = '1'; expect(() => run()).toThrow('not proven preserved'); unique = '0';
+  expect(run()).toMatchObject({ removed: ['feature/task'] });
+});
+it('checks post-removal changes and refuses before side effects if plan persistence fails', () => {
+  const save = vi.spyOn(fs, 'renameSync').mockImplementation(() => { throw new Error('disk unavailable'); });
+  expect(() => run()).toThrow('disk unavailable'); expect(removedCalls()).toHaveLength(0); save.mockRestore();
+  failure = 'changed-after-remove'; expect(() => run()).toThrow('changed after removal');
+});
+
+it('releases a completed reservation without letting an old cleanup remove a new checkout', () => {
+  run();
+  fs.mkdirSync(own); trees.push({ path: own, branch: 'refs/heads/feature/task', sha: candidateSha }); refs = candidateSha;
+  bind({ role: 'reviewer', sessionId: 'new-worker' });
+  vi.mocked(process.cwd).mockReturnValue(main); expect(run()).toMatchObject({ removed: [] });
+  expect(trees).toHaveLength(2); expect(refs).toBe(candidateSha);
+});
+it('reserves a branch across paths while allowing unrelated owned checkouts', () => {
+  enterOther('refs/heads/feature/task');
+  const actor = { role: 'reviewer', sessionId: 'another-owner' };
+  expect(() => bind(actor)).toThrow('another task/session');
+  trees[2].branch = 'refs/heads/unrelated'; bind(actor);
+  expect(fs.readdirSync(path.join(common, 'factory-checkouts'))).toHaveLength(2);
+});
+it('reports the remaining branch deletion as JSON after a restarted partial cleanup', () => {
+  failure = 'branch'; expect(() => run()).toThrow('uncertain'); failure = '';
+  vi.mocked(process.cwd).mockReturnValue(main);
+  const output = vi.fn();
+  runCli(['--config', path.join(originalCwd, 'examples/factory.yaml'), '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', '--format', 'json', 'task-cleanup'], output);
+  expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ command: 'task-cleanup', removed: ['feature/task'] });
+});
+
+it('refuses a recreated path even with the same branch and SHA, and missing worktree directories', () => {
+  const token = JSON.parse(fs.readFileSync(file(), 'utf8')).token;
+  changeRecord({ token: 'previous-directory-instance' });
+  expect(() => run()).toThrow('directory was replaced'); expect(() => bind()).toThrow('already bound');
+  expect(removedCalls()).toHaveLength(0);
+  changeRecord({ token }); failure = 'remove'; expect(() => run()).toThrow('uncertain');
+  fs.rmSync(own, { recursive: true }); vi.mocked(process.cwd).mockReturnValue(main);
+  expect(() => run()).toThrow('directory was replaced');
 });

@@ -1,60 +1,65 @@
-import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
 import { readBodyState } from './github-body.js';
 import { github, readinessForIssue } from './pr-observation.js';
+import { taskCheckout } from './task-checkout.js';
 import { VerbRefusal } from './verb-refusal.js';
 
-/** Trusted startup cwd selects only the caller's checkout; no payload accepts paths or branches. */
+/** Cleanup uses an ownership-bound checkout receipt and an explicitly retryable plan. */
 export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: string, issue: number) {
-  authorize(config, actor, config.roles[actor.role]?.permissions.includes('work.submit') ? 'work.submit' : 'github.decision');
+  authorize(config, actor, actor.role === 'implementer' ? 'work.submit' : 'github.decision');
   const contract = Object.hasOwn(config.projects, projectId) ? config.projects[projectId].githubReadiness : undefined;
   if (!contract) throw new VerbRefusal('Project has no GitHub BODY contract');
   const settings = readinessForIssue(contract, issue);
   const task = z.object({ number: z.literal(issue), state: z.string(), body: z.string(), html_url: z.string() }).parse(github(`repos/${settings.repository}/issues/${issue}`));
   const state = readBodyState(task.body, task.html_url);
-  const owned = [state?.assignment, ...state?.decisionAssignments ?? []].some(a => a?.role === actor.role && a.sessionId === actor.sessionId);
-  if (!owned) throw new VerbRefusal('Cleanup requires your own task assignment');
+  const assignment = [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.role === actor.role && a.sessionId === actor.sessionId);
+  if (!assignment) throw new VerbRefusal('Cleanup requires your own task assignment');
   const pr = state!.requests.findLast(r => r.publication?.status === 'published')?.publication?.pr;
   if (task.state !== 'closed' || !pr) throw new VerbRefusal('Cleanup requires merged PR and closed issue');
-  const pull = z.object({ number: z.literal(pr), merged: z.boolean() }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
+  const pull = z.object({ number: z.literal(pr), merged: z.boolean(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
   if (!pull.merged) throw new VerbRefusal('Cleanup requires merged PR and closed issue');
-  const requestId = `cleanup-${issue}`;
-  const nothing = () => ({ command: 'task-cleanup', requestId, alias: actor.role, removed: [], next: 'nothing to remove; finish' });
-  let gitRoot: string;
-  try { gitRoot = realpathSync(process.cwd()); } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return nothing();
-    throw error;
-  }
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: gitRoot, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-  const cwd = gitRoot;
-  const common = realpathSync(resolve(git('rev-parse', '--git-common-dir')));
-  gitRoot = common;
-  const remote = git('remote', 'get-url', 'origin');
-  if (![ `https://github.com/${settings.repository}.git`, `https://github.com/${settings.repository}`, `git@github.com:${settings.repository}.git` ].includes(remote)) throw new VerbRefusal('Checkout repository does not match task');
-  const worktrees = () => git('-C', common, 'worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map(block => {
-    const fields = block.split('\0');
-    return { path: fields.find(f => f.startsWith('worktree '))!.slice(9), branch: fields.find(f => f.startsWith('branch '))?.slice(7), sha: fields.find(f => f.startsWith('HEAD '))!.slice(5) };
-  });
-  const list = worktrees();
+  const context = taskCheckout({ repository: settings.repository, issue, assignmentId: assignment.id, ...actor });
+  const { record, git } = context;
+  if (!record) throw new VerbRefusal('No owned checkout binding; record it through your own task-start, task-result or decision verb before delivery');
+  const list = context.trees();
   const main = list[0].path;
-  if (cwd === main) return nothing();
-  const target = list.find(w => w.path === cwd);
-  if (!target) return nothing();
-  if (!target.branch || target.branch === list[0].branch) throw new VerbRefusal('Cleanup requires a linked worktree with its own branch');
-  if (git('-C', cwd, 'status', '--porcelain', '--untracked-files=all')) throw new VerbRefusal('Worktree dirty; cleanup refused');
-  git('-C', main, 'worktree', 'remove', '--', cwd);
-  // The current directory is gone; finish from the surviving checkout.
-  const fromMain = (...args: string[]) => git('-C', main, ...args);
-  if (worktrees().some(w => w.branch === target.branch)) throw new VerbRefusal('Branch is in use by another worktree');
-  const refs = fromMain('for-each-ref', '--format=%(objectname)', target.branch);
-  if (refs) {
-    if (refs !== target.sha) throw new VerbRefusal('Local branch changed; cleanup refused');
-    fromMain('branch', '-D', '--', target.branch.slice(11));
+  if (record.path === main || record.branch === list[0].branch) throw new VerbRefusal('Cleanup cannot remove the main checkout or branch');
+  if (context.cwd !== record.path && !(record.plan && context.cwd === main)) throw new VerbRefusal('Caller checkout does not match the task/session binding');
+  const nothing = () => ({ command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: actor.role, removed: [], next: 'nothing to remove; finish' });
+  if (record.plan?.done) return nothing();
+  if (record.plan && (record.plan.pr !== pr || record.plan.head !== pull.head.sha)) throw new VerbRefusal('Delivered candidate differs from cleanup plan');
+  const target = list.find(w => w.path === record.path);
+  if (list.some(w => w.path !== record.path && w.branch === record.branch)) throw new VerbRefusal('Branch is in use by another worktree');
+  if (!target && (!record.plan || existsSync(record.path))) throw new VerbRefusal('Bound worktree missing without a resumable removal');
+  if (target) {
+    try { if (context.fingerprint(target.path) !== record.token) throw new Error('reused path'); }
+    catch { throw new VerbRefusal('Bound worktree directory was replaced or is unavailable; cleanup refused'); }
   }
-  const removed = [cwd, ...(refs ? [target.branch.slice(11)] : [])];
-  return { command: 'task-cleanup', requestId, alias: actor.role, removed, next: `Removed ${removed.join(' and ')}; finish` };
+  const refs = () => git('for-each-ref', '--format=%(objectname)', record.branch);
+  const sha = record.plan?.sha ?? target!.sha;
+  if ((target && (target.branch !== record.branch || target.sha !== sha)) || (refs() && refs() !== sha)) throw new VerbRefusal('Bound worktree or branch changed; cleanup refused');
+  if (target && git('-C', target.path, 'status', '--porcelain', '--untracked-files=all')) throw new VerbRefusal('Worktree dirty; cleanup refused');
+  try {
+    if (git('rev-list', '--count', `${pull.head.sha}..${sha}`) !== '0') throw new Error('unique commits');
+  } catch { throw new VerbRefusal('Local commits are not proven preserved in the exact merged PR head; cleanup refused'); }
+  if (!record.plan) {
+    record.plan = { sha, head: pull.head.sha, pr, done: false };
+    context.save(record); // Durable intent precedes either destructive Git operation.
+  }
+  const removed: string[] = [];
+  if (target) { git('-C', main, 'worktree', 'remove', '--', target.path); removed.push(target.path); }
+  if (context.trees().some(w => w.path === record.path || w.branch === record.branch)) throw new VerbRefusal('Worktree removal readback failed; retry cleanup');
+  const remaining = refs();
+  if (remaining) {
+    if (remaining !== sha) throw new VerbRefusal('Local branch changed after removal; cleanup refused');
+    git('-C', main, 'branch', '-D', '--', record.branch.slice(11));
+    if (refs()) throw new Error('Branch deletion readback failed; retry task-cleanup');
+    removed.push(record.branch.slice(11));
+  }
+  record.plan.done = true;
+  context.save(record);
+  return { command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: actor.role, removed, next: `Removed ${removed.join(' and ')}; finish` };
 }

@@ -1,3 +1,4 @@
+import * as checkout from '../src/task-checkout.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { vi } from 'vitest';
@@ -17,6 +18,7 @@ export function canonicalState(number = 8): BodyState {
 }
 
 export function githubFixture() {
+  vi.spyOn(checkout, 'bindTaskCheckout').mockImplementation(() => {});
   const config = configuration();
   config.projects.sample.githubReadiness!.taskDefaults!.outcomes = [{ id: 'SCOPE', meaning: 'Bounded proof', source: 'result', next: 'Owner supplies proof', requiredForDelivery: true }];
   const issues = new Map<number, { number: number; body: string; html_url: string; title: string; updated_at: string; state: string; labels: { name: string }[] }>();
