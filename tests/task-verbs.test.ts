@@ -1,6 +1,9 @@
 import { configuration } from './fixture.js';
 import { dependencyHeader as header } from './dependency-fixture.js';
 import { publishReviewComment } from '../src/verb-publication.js';
+import { projectTaskStatus } from '../src/task-status.js';
+import { observePr } from '../src/pr-observation.js';
+import { prStatus } from '../src/pr-status.js';
 import { readinessForIssue } from '../src/pr-observation.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -30,7 +33,12 @@ function recoverDelivery(failure: string, reason: string) {
 }
 beforeEach(() => {
   vi.mocked(execFileSync).mockReset();
-  f = githubFixture(); comments = []; uncertain = ''; readback = true;
+  f = githubFixture();
+  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
+    { id: 'REVIEW', meaning: 'Independent review', source: 'review', next: 'Review candidate', requiredForDelivery: false },
+    { id: 'ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Accept candidate', requiredForDelivery: false },
+  );
+  comments = []; uncertain = ''; readback = true;
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
     if (args?.[0] === 'pr') {
@@ -53,7 +61,6 @@ beforeEach(() => {
 
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
   f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
-    { id: 'REVIEW', meaning: 'Independent current-cycle review', source: 'review', next: 'Review current candidate', requiredForDelivery: true },
     { id: 'CI', meaning: 'Exact-head checks', source: 'ci', next: 'Observe CI', requiredForDelivery: true },
   );
   const state = canonicalState(); state.assignment = null; state.binding = null; f.setState(state);
@@ -261,3 +268,44 @@ it('enforces coordinator identity and exposes task-ready CLI JSON and text', () 
   }
 });
 
+it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary scope and exposes a failed review in task and PR status', protocol => {
+  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
+    { id: 'CI', meaning: 'Candidate CI', source: 'ci', next: 'Observe checks', requiredForDelivery: true },
+  );
+  if (protocol === 'verb') {
+    const state = f.state(); state.assignment = null; state.binding = null; f.setState(state);
+    assign('implementer', actors.implementer.sessionId);
+  }
+  expect(f.state().assignment!.scope).toEqual(protocol === 'legacy' ? ['SCOPE'] : ['SCOPE', 'REVIEW', 'ACCEPTANCE', 'CI']);
+  run('task-result', { pr: 17, summary: 'Bounded primary result' });
+  assign();
+  expect(f.state().decisionAssignments[0].scope).toEqual(['REVIEW']);
+  assign('acceptor');
+  expect(f.state().decisionAssignments[1].scope).toEqual(['ACCEPTANCE']);
+  review('changes');
+  const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  expect(projectTaskStatus(settings, 8).decisions).toContainEqual(expect.objectContaining({ scope: 'REVIEW', decision: expect.objectContaining({ verdict: 'failed' }) }));
+  expect(prStatus(settings, observePr(settings, 17)).rows).toContainEqual(expect.objectContaining({ id: 'REVIEW', status: expect.stringContaining('failed') }));
+});
+
+it('rejects a wrongly scoped review and recovers through release and reassign, including an existing receipt', () => {
+  assign();
+  const wrong = f.state(); wrong.decisionAssignments[0].scope = ['SCOPE']; f.setState(wrong);
+  expect(() => review('changes')).toThrow('no current-cycle review criterion');
+  expect(() => review('changes')).toThrow('release and reassign');
+  expect(comments).toHaveLength(0);
+  run('task-release', { targetRole: 'reviewer' }, actors.coordinator);
+  assign(); review('changes');
+  expect(f.state().decisionAssignments.map(a => [a.active, a.scope])).toEqual([[false, ['SCOPE']], [true, ['REVIEW']]]);
+  expect(comments).toHaveLength(1);
+});
+
+it('refuses review success on retry when the configured review criterion or decision role is removed', () => {
+  assign(); review();
+  const settings = f.config.projects.sample.githubReadiness!;
+  delete settings.decisionRoles;
+  expect(() => review()).toThrow('no current-cycle review criterion');
+  settings.taskDefaults!.outcomes = settings.taskDefaults!.outcomes.filter(row => row.source !== 'review');
+  expect(() => review()).toThrow('no current-cycle review criterion');
+  expect(comments).toHaveLength(1);
+});
