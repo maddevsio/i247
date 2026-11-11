@@ -46,6 +46,12 @@ make ci-status SHA=full-candidate-sha
 make capacity
 ```
 
+`make capacity` uses `capacitySource` in `examples/factory.yaml`, connected to Fleet on this machine.
+To connect elsewhere, set its `cwd` to your Fleet checkout; `command` is `[make, -s, agent-capacity, FORMAT=json]`.
+`cacheFile` holds sanitized observations in ignored `.state/`; paths are relative to the config file.
+Read `products[].quota` for quotas and `observed_at`/`freshness` for age; `cached: true` means reuse within 60 seconds.
+Without `capacitySource`, capacity is `unknown`; failed sources also remain `unknown`, never inferred availability.
+
 CI adds a generated `brief` with exact SHA/run/attempt, failed stage, available
 bounded diagnostic, observed gate metrics and next action. The same structured
 result produces one Actions summary. See the [check-result contract](docs/ci-brief.md).
