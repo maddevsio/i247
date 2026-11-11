@@ -71,7 +71,7 @@ describe('CLI bootstrap contract', () => {
       expect(context.next).toContain('task-status');
     }
     const coordinator = JSON.parse(startupContext(config, 'coordinator', 'sample'));
-    expect(coordinator.commands.some((c: {command:string}) => c.command==='make task-update')).toBe(true);
+    expect(coordinator.commands.some((c: {command:string}) => c.command==='make task-update')).toBe(false);
     expect(coordinator.commands.some((c: {command:string}) => c.command==='make task-decision')).toBe(false);
     expect(coordinator.deliveryAuthority.scope).toContain('GitHub');
     expect(coordinator.coordinationPolicy.events.join(' ')).not.toContain('production.overview');
@@ -127,7 +127,7 @@ describe('CLI bootstrap contract', () => {
   });
   it('executes the public Make bootstrap from source', () => {
     const text=execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=coordinator','PROJECT=sample'],{encoding:'utf8', timeout: 30000});
-    expect(JSON.parse(text).commands).toContainEqual(expect.objectContaining({command:'make task-update'}));
+    expect(JSON.parse(text).commands).toContainEqual(expect.objectContaining({command:'make task-assign'}));
     expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=','PROJECT=sample'],{stdio:'pipe', timeout: 30000})).toThrow();
     expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=reviewer','PROJECT='],{stdio:'pipe', timeout: 30000})).toThrow();
   }, 60000);
@@ -136,7 +136,7 @@ describe('CLI bootstrap contract', () => {
       const config = 'examples/two-target.yaml';
       const bootstrap = JSON.parse(execFileSync('make', ['--no-print-directory', 'briefing', 'FORMAT=json', 'ROLE=implementer', `PROJECT=${project}`, `CONFIG=${config}`], { encoding: 'utf8', timeout: 30000 }));
       const selectors = `PROJECT='${project}' CONFIG='${config}'`;
-      for (const command of [bootstrap.prReadiness.start, bootstrap.prReadiness.check, bootstrap.prReadiness.delivery]) expect(command).toContain(selectors);
+      for (const command of [bootstrap.prReadiness.start, bootstrap.prReadiness.check]) expect(command).toContain(selectors);
       expect(bootstrap.next).toContain('docs/task-verbs.md');
       const guidance = `make --no-print-directory command-help FORMAT=json ROLE=implementer ${selectors} COMMAND=task-update`;
       const help = JSON.parse(execFileSync('sh', ['-c', guidance], { encoding: 'utf8', timeout: 30000 }));
@@ -153,7 +153,7 @@ describe('CLI bootstrap contract', () => {
       const env = { ...process.env, PATH: `${temp.path}:${process.env.PATH}`, HANDOFF_LOG: log };
       for (const project of ['alpha', 'beta']) {
         const bootstrap = JSON.parse(startupContext(loadConfig('examples/two-target.yaml'), 'implementer', project, 'examples/two-target.yaml'));
-        for (const handoff of [bootstrap.prReadiness.start, bootstrap.prReadiness.check, bootstrap.prReadiness.delivery]) {
+        for (const handoff of [bootstrap.prReadiness.start, bootstrap.prReadiness.check]) {
           writeFileSync(log, '');
           const command = handoff.replace('make ', 'make --no-print-directory FORMAT=json ').replace('ISSUE=N', 'ISSUE=8').replace('PR=N', 'PR=17')
             .replace('SHA=<full-head-sha>', `SHA=${'a'.repeat(40)}`);
@@ -186,7 +186,7 @@ it('renders briefing with large context pointers without inheriting the JSON boo
     const output: string[] = [];
     runCli(['--config', path, '--role', 'implementer', '--project', 'sample', 'briefing'], value => output.push(value));
     expect(output[0]).toContain('context.product: ' + config.projects.sample.context.product.slice(0, 300) + '… (full: FORMAT=json)');
-    expect(output[0]).toContain('commands: make task-update');
+    expect(output[0]).toContain('commands: make task-result');
     expect(output[0].trim().split('\n').at(-1)).toMatch(/^next:/);
     runCli(['--config', path, '--role', 'implementer', '--project', 'sample', '--format', 'json', 'briefing'], value => output.push(value));
     expect(JSON.parse(output[1]).project.context.product).toBe(config.projects.sample.context.product);
