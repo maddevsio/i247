@@ -30,6 +30,7 @@ export const externalCapacitySchema = z.object({
 });
 
 export const capacityResultSchema = z.object({
+  github: z.object({ remaining: z.number(), limit: z.number(), resets_at: timestamp }).nullable().optional(),
   source: z.enum(['builtin', 'command']),
   status: z.enum(['available', 'unknown']),
   reason: z.enum(['unconnected', 'timeout', 'output_limit', 'command_failed', 'malformed', 'stale']).nullable(),

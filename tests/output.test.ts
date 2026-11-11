@@ -189,14 +189,17 @@ it('shows every quota window on one provider line with concise duration, reset a
       ], credits: { has_credits: null, unlimited: true } },
       ...[true, false, null].map(has_credits => ({ windows: [], credits: { has_credits, unlimited: false } })) ] } }] };
   const original = JSON.stringify(snapshot);
-  expect(capacityOutput.renderCapacity(snapshot)).toBe('capacity available · fresh\ncodex unknown · 5h: 0% left, exhausted, resets 11-18 06:44Z · 7m: unknown, expired · window: 99% left · credits unlimited · credits available · credits none · credits unknown · last known age unknown\nnext: Use advisory observations with configured role candidates; unknown capacity stays unknown. FORMAT=json for full facts.\n');
+  expect(capacityOutput.renderCapacity(snapshot)).toBe('capacity available · fresh\ncodex unknown · 5h: 0% left, exhausted, resets 11-18 06:44Z · 7m: unknown, expired · window: 99% left · credits unlimited · credits available · credits none · credits unknown · last known age unknown\ngithub unknown\nnext: Use advisory observations with configured role candidates; unknown capacity stays unknown. FORMAT=json for full facts.\n');
   expect(JSON.stringify(snapshot)).toBe(original);
   snapshot.products[0].quota.pools = [];
   snapshot.products[0].quota.freshness = null;
   expect(capacityOutput.renderCapacity(snapshot)).toContain('\ncodex unknown\n');
+  snapshot.github = { remaining: 123, limit: 5000, resets_at: '2026-11-11T14:33:00Z' };
+  expect(capacityOutput.renderCapacity(snapshot)).toContain('github 123/5000 left · resets 14:33 UTC');
+  snapshot.github = null;
   snapshot.products = [];
   snapshot.reason = 'malformed'; snapshot.detail = 'Invalid schema';
-  expect(capacityOutput.renderCapacity(snapshot)).toContain('reason: malformed\ndetail: Invalid schema\nnext:');
+  expect(capacityOutput.renderCapacity(snapshot)).toContain('reason: malformed\ndetail: Invalid schema\ngithub unknown\nnext:');
 });
 
 it('keeps verdict distinctions and configured criterion labels without claiming unobserved task CI', async () => {

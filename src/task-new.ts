@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { githubExec as execFileSync } from './github-process.js';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
