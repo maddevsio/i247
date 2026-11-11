@@ -4,7 +4,6 @@ import { parseArgs } from 'node:util';
 import * as fs from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { capacitySnapshot } from './capacity.js';
-import { routingProjection } from './routing.js';
 import { authorize } from './authorization.js';
 import { runVerification } from './verification.js';
 import { commandHelp, commandCatalog } from './command-catalog.js';
@@ -15,7 +14,7 @@ import { runGithubCommand } from './github-cli.js';
 /** CLI commands use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
-    'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, contract: { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
+    'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
     sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
     task: { type: 'string' }, revision: { type: 'string' }, check: { type: 'string' }, checkout: { type: 'string' },
@@ -65,7 +64,7 @@ export function runCli(args: string[], write: (text: string) => void): void {
     const config = loadConfig(values.config);
     authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
     const snapshot = capacitySnapshot(config);
-    write(`${JSON.stringify({ ...snapshot, routing: routingProjection(config, snapshot) }, null, 2)}\n`);
+    write(`${JSON.stringify(snapshot, null, 2)}\n`);
     return;
   }
   if (command === 'context-get') {

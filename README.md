@@ -49,6 +49,12 @@ make ci-status PROJECT=sample SHA=full-candidate-sha
 make capacity
 ```
 
+`make capacity` uses `capacitySource` in `examples/factory.yaml`, connected to Fleet on this machine.
+To connect elsewhere, set its `cwd` to your Fleet checkout; `command` is `[make, -s, agent-capacity, FORMAT=json]`.
+`cacheFile` holds sanitized observations in ignored `.state/`; paths are relative to the config file.
+Read `products[].quota` for quotas and `observed_at`/`freshness` for age; `cached: true` means reuse within 60 seconds.
+Without `capacitySource`, capacity is `unknown`; failed sources also remain `unknown`, never inferred availability.
+
 Every project-scoped command requires an explicit configured `PROJECT`; use the
 same `CONFIG` and project in subsequent commands, and match `projectId` in task
 operation JSON. `capacity` and `ci-check` are factory-wide. Project roots are
