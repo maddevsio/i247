@@ -76,15 +76,16 @@ export function resolvedDecision(config: Contract, state: BodyState | null, purp
 }
 
 
-/** A role keeps only its effective latest receipt when proven or still awaiting Git facts. */
+/** Preserve the effective receipt and latest supersession fact without reviving older approvals. */
 export function roleDecision(config: Pick<Contract, 'decisions' | 'decisionRoles' | 'root'>, state: BodyState, purpose: string, scope: string, role: string, sha: string, base?: string) {
   const policy = decisionsFor(config)[purpose];
   const latest = state.decisions.findLast(d => d.purpose === purpose && d.role === role && d.scope.includes(scope));
   const decision = latest && currentDecision(state, purpose, scope, latest.sha, [role]);
-  if (!decision || decision.verdict !== 'passed' || policy.carryOverOnBaseMerge === false) return { decision: null, recheck: null, retainedId: null };
+  const retainedId = policy.carryOverOnBaseMerge === false ? null : latest?.id ?? null;
+  if (!decision || decision.verdict !== 'passed' || policy.carryOverOnBaseMerge === false) return { decision: null, recheck: null, retainedId };
   const comparison = base ? decisionCarryover({ approved: decision.sha, head: sha, base, root: config.root }) : { carry: false, reason: 'git evidence unavailable' };
   const unavailable = comparison.reason === 'git evidence unavailable';
   return { decision: comparison.carry ? decision : null,
     recheck: comparison.recheck ?? (unavailable ? 'Carry-over unavailable: git evidence unavailable' : null),
-    retainedId: comparison.carry || unavailable ? decision.id : null };
+    retainedId: comparison.carry || unavailable ? decision.id : retainedId };
 }

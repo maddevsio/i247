@@ -7,6 +7,7 @@ import { runTaskVerb } from '../src/task-verbs.js';
 import { updateGithubTask } from '../src/github-update.js';
 import { resolvedDecision, decisionsFor } from '../src/decisions.js';
 import { historyProtection } from '../src/history-protection.js';
+import { boundHistory } from '../src/github-history.js';
 import * as github from './github-fixture.js';
 import { actors, candidateSha } from './fixture.js';
 import { VerbRefusal } from '../src/verb-refusal.js';
@@ -142,4 +143,29 @@ it('does not prune or publish when the native current head is malformed', () => 
   expect(() => checkpoint()).toThrow();
   expect(f.calls.some(call => call.patch)).toBe(false);
   expect(f.issues.get(8)!.body).toBe(before);
+});
+
+it.each(['failed', 'revoked'])('does not revive an older approval when pruning a later %s decision', mode => {
+  const state = live111Shape();
+  const earlier = state.decisions.find(d => d.id === 'reviewer-3')!;
+  earlier.sha = oldHeads[4];
+  for (const id of [earlier.id, `comment-${earlier.id}`]) state.requests.find(r => r.id === id)!.publication!.sha = oldHeads[4];
+  const latest = state.decisions.find(d => d.id === 'reviewer-4')!;
+  if (mode === 'failed') latest.verdict = 'failed';
+  else { latest.sha = 'e'.repeat(40); latest.revokedAt = github.bodyTime; }
+  const recovery = state.requests.find(r => r.id === 'other-completed')!;
+  recovery.operation = JSON.stringify({ decisionId: earlier.id });
+  recovery.command = { verb: 'task-update', issue: 8, alias: 'implementer-8', role: 'implementer', sessionId: actors.implementer.sessionId, startedAt: github.bodyTime, finishedAt: null, exit: null, recovery: 'Original unfinished operation' };
+  f.issues.get(8)!.body = historyBody(state);
+  f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 30000;
+  expect(resolvedDecision(settings(), f.state(), 'review', 'REVIEW', candidateSha, base).decision).toBeNull();
+  checkpoint();
+  expect(f.state().decisions.map(d => d.id)).toEqual(expect.arrayContaining([earlier.id, latest.id]));
+  expect(f.state().decisions.some(d => d.id === 'reviewer-0')).toBe(false);
+  expect(resolvedDecision(settings(), f.state(), 'review', 'REVIEW', candidateSha, base).decision).toBeNull();
+  const pruned = f.state();
+  const protection = historyProtection(settings(), pruned);
+  while (boundHistory(pruned, undefined, protection.heads, true, protection.carried)) {
+    expect(resolvedDecision(settings(), pruned, 'review', 'REVIEW', candidateSha, base).decision).toBeNull();
+  }
 });
