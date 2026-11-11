@@ -22,7 +22,7 @@ let credentialPath: string;
 let child: EventEmitter & { stdout: PassThrough; stdin: Writable; kill: ReturnType<typeof vi.fn> };
 let sent: Record<string, unknown>[];
 let reply: (message: Record<string, unknown>) => unknown;
-let httpReply: { status: number | undefined; body: string; error?: boolean; never?: boolean };
+let httpReply: { status: number | undefined; body: string; error?: boolean; never?: boolean; beforeResponse?: () => void };
 let request: EventEmitter & { destroy: ReturnType<typeof vi.fn> };
 let get: MockInstance<typeof https.get>;
 
@@ -37,7 +37,7 @@ function useHomeCredentials(configured: string) {
 }
 function codexReply(value: Record<string, unknown>) {
   if (value.method === 'initialize') message({ id: 0, result: {} });
-  if (value.method === 'account/read') message({ id: 1, result: { account: { type: 'chatgpt', email: 'PRIVATE' } } });
+  if (value.method === 'account/read') message({ id: value.id, result: { account: { type: 'chatgpt', email: 'PRIVATE' } } });
   if (value.method === 'account/rateLimits/read') message({ id: 2, result: limits });
 }
 
@@ -80,6 +80,7 @@ it('collects both subscriptions without Fleet, retaining credits and separate wi
     { method: 'initialize', id: 0, params: { clientInfo: { name: 'project_24_7_capacity', version: '1' } } },
     { method: 'initialized', params: {} }, { method: 'account/read', id: 1, params: { refreshToken: false } },
     { method: 'account/rateLimits/read', id: 2, params: { excludeResetCreditDetails: true } },
+    { method: 'account/read', id: 3, params: { refreshToken: false } },
   ]);
   expect(child.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL');
   expect(get).toHaveBeenCalledWith('https://api.anthropic.com/api/oauth/usage', expect.objectContaining({ headers: expect.objectContaining({ authorization: 'Bearer PRIVATE_TOKEN' }) }), expect.any(Function));
@@ -185,15 +186,10 @@ it.each(['bad-json', 'schema', 'empty', 'expired', 'changed', 'changed-invalid',
   if (failure === 'oversize') writeFileSync(credentialPath, 'PRIVATE'.repeat(10000));
   if (failure === 'directory') { rmSync(credentialPath); mkdirSync(credentialPath); }
   if (failure === 'symlink') { rmSync(credentialPath); symlinkSync(join(directory, 'missing'), credentialPath); }
-  if (failure.startsWith('changed')) get.mockImplementationOnce((...args: unknown[]) => {
-    queueMicrotask(() => {
-      if (failure === 'changed') credential('PRIVATE_CHANGED'); else rmSync(credentialPath);
-      const response = Object.assign(new EventEmitter(), { statusCode: 200 });
-      (args[2] as (value: unknown) => void)(response); response.emit('data', Buffer.from('{}')); response.emit('end'); request.emit('close');
-    });
-    return request as unknown as ReturnType<typeof https.get>;
-  });
-  expect((await collectClaude()).quota.reason).toBe(failure === 'expired' ? 'token_expired' : failure === 'oversize' ? 'output_limit' : failure === 'changed' ? 'credential_changed' : 'credentials_unavailable');
+  if (failure.startsWith('changed')) httpReply.beforeResponse = () => {
+    if (failure === 'changed') credential('PRIVATE_CHANGED'); else rmSync(credentialPath);
+  };
+  expect((await collectClaude()).quota.reason).toBe(failure === 'expired' ? 'token_expired' : failure === 'oversize' ? 'output_limit' : failure === 'changed' ? 'credential_changed' : failure === 'changed-invalid' ? 'credential_changed' : 'credentials_unavailable');
 });
 
 it.each(['{PRIVATE', '{}', '{"five_hour":{"utilization":"PRIVATE"}}'])('rejects malformed Claude usage %s', async body => {
@@ -265,4 +261,27 @@ it('retains Codex observations on a later rate-limit RPC failure only after conf
 it('keeps an arbitrary CLI startup rejection sanitized', async () => {
   vi.mocked(processes.spawn).mockImplementationOnce(() => { throw undefined; });
   expect((await collectCodex()).quota.reason).toBe('schema_mismatch');
+});
+
+it.each([429, 200, 'network'])('rejects Claude account changes during HTTP %s before consulting or replacing history', async status => {
+  httpReply.body = JSON.stringify({ five_hour: { utilization: 37 } });
+  await collectClaude();
+  const path = join(directory, 'cache', 'project-24-7', 'capacity', 'claude.json');
+  const original = readFileSync(path, 'utf8');
+  httpReply.status = typeof status === 'number' ? status : 200;
+  httpReply.error = status === 'network';
+  httpReply.beforeResponse = () => credential('PRIVATE_B');
+  const result = await collectClaude();
+  expect(result.quota).toMatchObject({ status: 'unknown', reason: 'credential_changed', freshness: null, observed_at: null, pools: [] });
+  expect(readFileSync(path, 'utf8')).toBe(original);
+});
+
+it.each(['changed', 'verify-error'])('rejects Codex %s after a rate-limit failure without previous-account windows', async kind => {
+  await collectCodex();
+  reply = value => {
+    if (value.method === 'account/rateLimits/read') message({ id: 2, error: { message: 'PRIVATE' } });
+    else if (value.id === 3) message(kind === 'changed' ? { id: 3, result: { account: { type: 'chatgpt', email: 'PRIVATE_B' } } } : { id: 3, error: {} });
+    else codexReply(value);
+  };
+  expect((await collectCodex()).quota).toMatchObject({ reason: kind === 'changed' ? 'credential_changed' : 'rpc_error', observed_at: null, pools: [] });
 });

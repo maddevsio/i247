@@ -45,7 +45,7 @@ export async function collectOpenCode(): Promise<ProductQuota> {
         return quotaWindow([300, 10080, null][index], value.status === 'rate-limited' ? 100 : value.percent, value.resetsAt);
       });
       return observedQuota('opencode.zen_go_usage', [{ windows }], null);
-    });
+    }, keyFromStore);
     return { product: 'opencode', quota };
   } catch (error) {
     return { product: 'opencode', quota: failedQuota(quotaReason(error)) };

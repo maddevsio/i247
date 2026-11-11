@@ -24,7 +24,6 @@ export async function collectClaude(): Promise<ProductQuota> {
     if (credential.expiresAt != null && credential.expiresAt <= Date.now() + 30000) throw new QuotaFailure('token_expired');
     const quota = await quotaHistory('claude', credential.accessToken, async () => {
       const raw = await readQuotaUsage('claude', credential.accessToken);
-      if (credentials(path).accessToken !== credential.accessToken) throw new QuotaFailure('credential_changed');
       const input = usageSchema.parse(raw);
       const base: ProductQuota['quota']['pools'][number]['windows'] = [];
       const scoped: ProductQuota['quota']['pools'] = [];
@@ -47,7 +46,7 @@ export async function collectClaude(): Promise<ProductQuota> {
       if (base.length > 8 || base.length + scoped.length === 0) throw new QuotaFailure('schema_mismatch');
       const pools = base.length > 0 ? [{ windows: base }, ...scoped] : scoped;
       return observedQuota('claude.oauth_usage', pools, null);
-    });
+    }, () => credentials(path).accessToken);
     return { product: 'claude', quota };
   } catch (error) {
     return { product: 'claude', quota: failedQuota(quotaReason(error)) };

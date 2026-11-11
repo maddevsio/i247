@@ -20,13 +20,16 @@ function codexLimits(): Promise<{ identity: string; limits?: unknown; failure?: 
     let bytes = 0;
     let stage = 0;
     let identity = '';
+    let limits: unknown;
+    let failure: QuotaFailure | null = null;
+    let confirmed = false;
     let done = false;
     const finish = (error: QuotaFailure | null, value?: unknown) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       child.kill('SIGKILL');
-      if (error && stage !== 2) reject(error);
+      if (error && !confirmed) reject(error);
       else resolve(error ? { identity, failure: error } : { identity, limits: value });
     };
     const timer = setTimeout(() => finish(new QuotaFailure('timeout')), 10000);
@@ -49,7 +52,10 @@ function codexLimits(): Promise<{ identity: string; limits?: unknown; failure?: 
             continue;
           }
           if (message.id !== stage) continue;
-          if (message.error !== undefined) throw new QuotaFailure('rpc_error');
+          if (message.error !== undefined) {
+            if (stage !== 2) throw new QuotaFailure('rpc_error');
+            failure = new QuotaFailure('rpc_error');
+          }
           if (stage === 0) {
             z.object({}).parse(message.result);
             stage = 1;
@@ -62,7 +68,15 @@ function codexLimits(): Promise<{ identity: string; limits?: unknown; failure?: 
             identity = JSON.stringify(message.result);
             stage = 2;
             send({ method: 'account/rateLimits/read', id: 2, params: { excludeResetCreditDetails: true } });
-          } else { finish(null, message.result); return; }
+          } else if (stage === 2) {
+            limits = message.result;
+            stage = 3;
+            send({ method: 'account/read', id: 3, params: { refreshToken: false } });
+          } else {
+            if (JSON.stringify(message.result) !== identity) throw new QuotaFailure('credential_changed');
+            confirmed = true;
+            finish(failure, limits); return;
+          }
         } catch (error) {
           finish(error instanceof QuotaFailure ? error : new QuotaFailure('protocol_error')); return;
         }

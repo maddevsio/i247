@@ -75,17 +75,22 @@ function kimiWindows(raw: unknown): Window[] {
   return [...windows.values()];
 }
 
+function kimiIdentity(): { token: string; source: 'kimi.code_usages' | 'kimi.code_usages_api_key'; identity: string } {
+  const credential = credentialSchema.parse(usageIO.readQuotaJson(join(homedir(), '.kimi-code', 'credentials', 'kimi-code.json')));
+  const expired = credential.expires_at != null && credential.expires_at * 1000 <= Date.now() + 30000;
+  const token = expired ? usageIO.quotaToken.safeParse(process.env.KIMI_API_KEY) : usageIO.quotaToken.safeParse(credential.access_token);
+  if (!token.success) throw new QuotaFailure('token_expired');
+  const source = expired ? 'kimi.code_usages_api_key' : 'kimi.code_usages';
+  return { token: token.data, source, identity: source + '\0' + token.data };
+}
+
 export async function collectKimi(): Promise<ProductQuota> {
   try {
-    const credential = credentialSchema.parse(usageIO.readQuotaJson(join(homedir(), '.kimi-code', 'credentials', 'kimi-code.json')));
-    const expired = credential.expires_at != null && credential.expires_at * 1000 <= Date.now() + 30000;
-    const token = expired ? usageIO.quotaToken.safeParse(process.env.KIMI_API_KEY) : usageIO.quotaToken.safeParse(credential.access_token);
-    if (!token.success) throw new QuotaFailure('token_expired');
-    const source = expired ? 'kimi.code_usages_api_key' : 'kimi.code_usages';
-    const quota = await quotaHistory('kimi', source + '\0' + token.data, async () => {
-      const windows = kimiWindows(await usageIO.readQuotaUsage('kimi', token.data));
+    const { token, source, identity } = kimiIdentity();
+    const quota = await quotaHistory('kimi', identity, async () => {
+      const windows = kimiWindows(await usageIO.readQuotaUsage('kimi', token));
       return observedQuota(source, [{ windows }], null);
-    });
+    }, () => kimiIdentity().identity);
     return { product: 'kimi', quota };
   } catch (error) {
     return { product: 'kimi', quota: failedQuota(quotaReason(error)) };
