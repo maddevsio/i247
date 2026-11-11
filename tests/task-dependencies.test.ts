@@ -17,6 +17,7 @@ beforeEach(() => {
     issues.set(number, { number, body: header(deps), state, labels: [{ name: 'waiting' }, { name: 'custom' }] });
   }
   vi.mocked(execFileSync).mockReset().mockImplementation((_command, args) => {
+    if (_command === 'flock') return '';
     const endpoint = args![1];
     if (endpoint.includes('/issues?')) return JSON.stringify([...issues.values()]);
     const number = Number(/\/issues\/(\d+)/.exec(endpoint)![1]);

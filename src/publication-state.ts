@@ -1,16 +1,29 @@
 import { historyProtection, type HistorySettings } from './history-protection.js';
+import { withIssueWriter } from './issue-writer.js';
+import type { Actor } from './authorization.js';
+import { refuseUnfinishedCommand } from './command-receipt.js';
 import { assertBodyBudget } from './body-budget.js';
 import { z } from 'zod';
 import { VerbRefusal } from './verb-refusal.js';
 import { readBodyState, replaceBodyState, type BodyState } from './github-body.js';
 import { github, verifyBodyWriter, type ReadinessConfig } from './pr-observation.js';
 
+const issueBodySchema = z.object({ body: z.string().nullable() });
+
+/** CLI publication admission observes the issue before any publisher can write. */
+export function admitPublicationWriter(settings: ReadinessConfig, actor: Actor) {
+  const issue = issueBodySchema.parse(github(`repos/${settings.repository}/issues/${settings.issue}`));
+  const state = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${settings.issue}`);
+  supersedePublications(settings, state);
+  refuseUnfinishedCommand(state, actor);
+}
+
 /** Supersession is observed from native PR facts; saved decisions retain their original SHA. */
 export function supersedePublications(settings: Pick<ReadinessConfig, 'repository'>, state: BodyState | null) {
   const pulls = new Map<number, { head: { sha: string }; state: string; merged: boolean }>();
   for (const receipt of state?.requests ?? []) {
     const publication = receipt.publication;
-    if (publication?.status !== 'pending') continue;
+    if (!publication || publication.status === 'superseded' || (publication.status !== 'pending' && receipt.command?.finishedAt !== null)) continue;
     let pull = pulls.get(publication.pr);
     if (!pull) {
       pull = z.object({ head: z.object({ sha: z.string() }), state: z.string(), merged: z.boolean() }).parse(github(`repos/${settings.repository}/pulls/${publication.pr}`));
@@ -35,9 +48,10 @@ export function retiredPublicationBody(settings: HistorySettings, body: string, 
 }
 
 /** Persist retirement before non-metadata side effects, with preflight and exact readback. */
-export function retirePublications(settings: ReadinessConfig, number: number) {
+export function retirePublications(settings: ReadinessConfig, number: number, reserved = false): boolean {
+  if (!reserved) return withIssueWriter(settings.repository, number, () => retirePublications(settings, number, true));
   const endpoint = `repos/${settings.repository}/issues/${number}`;
-  const schema = z.object({ body: z.string().nullable() });
+  const schema = issueBodySchema;
   const before = schema.parse(github(endpoint));
   if (before.body === null) return false;
   const body = retiredPublicationBody(settings, before.body, `https://github.com/${settings.repository}/issues/${number}`);

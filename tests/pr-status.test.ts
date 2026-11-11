@@ -150,7 +150,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     });
     expect(() => publishReadiness(sample(), 16)).toThrow('readback mismatch');
     expect(writes).toHaveLength(2);
-    vi.mocked(execFileSync).mockImplementation(() => { throw new Error('API unavailable; explicitly retry after reconciliation'); });
+    vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw new Error('API unavailable; explicitly retry after reconciliation'); });
     expect(() => publishReadiness(sample(), 16)).toThrow('API unavailable');
     expect(writes).toHaveLength(2);
   });

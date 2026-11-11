@@ -1,4 +1,5 @@
 import { historyProtection } from './history-protection.js';
+import { withIssueWriter } from './issue-writer.js';
 import { english, translations, taskText, references, renderTaskTemplate } from './task-template.js';
 import { z } from 'zod';
 import { loadConfig } from './config-file.js';
@@ -26,6 +27,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
     if (!project?.githubReadiness) throw new Error('Project has no configured GitHub repository');
     const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, number);
+    return withIssueWriter(settings.repository, number, () => {
     const locale = translations[project.language] ?? english;
     const input = readFileSync(String(values['input-file']), 'utf8').replaceAll('\r\n', '\n').trim();
     const lines = input.split('\n');
@@ -44,7 +46,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const original = schema.parse(github(endpoint));
     const state = bodyMetadata.readBodyState(original.body, original.html_url);
     supersedePublications(settings, state);
-    bodyMetadata.refusePendingPublication(state);
+    bodyMetadata.refusePendingPublication(state, undefined, actor);
     if (!state) throw new Error('task-edit requires existing managed metadata; no migration');
     const source = original.body;
     const sections = [[bodyMetadata.metadataStart, bodyMetadata.metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
@@ -96,6 +98,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     }
     const next = `Owner must run make task-reconcile PROJECT=${values.project} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${number}`;
     write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);
+    });
   } catch (error) {
     if (error instanceof VerbRefusal) throw error;
     throw new VerbRefusal(String(error));

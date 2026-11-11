@@ -1,3 +1,5 @@
+import type { Actor } from './authorization.js';
+import { refuseUnfinishedCommand } from './command-receipt.js';
 import * as bodyBudget from './body-budget.js';
 import * as commandStorage from './command-storage.js';
 import { boundHistory, type HistoryProtection } from './github-history.js';
@@ -108,12 +110,14 @@ export function currentResult(state: BodyState | null, scope: string, revision: 
   return result.outcomes?.find(outcome => outcome.id === scope) ?? null;
 }
 
-/** A different durable publication must finish before another writer proceeds. */
-export function refusePendingPublication(state: BodyState | null, requestId?: string) {
-  const pending = state?.requests.find(r => r.publication?.status === 'pending' && r.id !== requestId);
+/** Persisted request order is admission order: only the oldest pending request may retry. */
+export function refusePendingPublication(state: BodyState | null, requestId?: string, actor?: Actor) {
+  const pending = state?.requests.find(r => r.publication?.status === 'pending');
+  if (pending && pending.id === requestId) return;
+  if (actor) refuseUnfinishedCommand(state, actor);
   if (!pending) return;
   const owner = publicationOwner(state!, pending.id);
-  throw new VerbRefusal(`Publication pending: requestId=${pending.id}; owner=${owner.role}/${owner.owner} (${owner.sessionId}) must retry the same command`);
+  throw new VerbRefusal(`Publication pending: requestId=${pending.id}; owner=${owner.role}/${owner.owner} (${owner.sessionId}) must retry the same command; wait for ${pending.id}`);
 }
 
 /** Comment evidence receipts belong to the same specialist as their decision. */
