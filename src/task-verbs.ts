@@ -1,3 +1,4 @@
+import { agentAlias } from './agent-alias.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
@@ -41,10 +42,11 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
     return deliverCandidate(settings, input.pr);
   }
   const assignment = decision ? state?.decisionAssignments.find(a => a.active && a.role === actor.role && a.sessionId === actor.sessionId) : state?.assignment;
+  if (!coordinator && (!assignment?.active || assignment.role !== actor.role || assignment.sessionId !== actor.sessionId)) throw new Error('Current owned assignment required');
   const pull = 'pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null;
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
   // Assignment receipts keep their derived target ID; find retries by the semantic fingerprint.
-  const semantic = hash({ actor, input, head: pull?.head.sha, generation: coordinator ? null : assignment?.id ?? null });
+  const semantic = hash({ actor, input, head: pull?.head.sha, generation: coordinator ? null : assignment!.id });
   const prefix = `verb-${semantic}-`;
   const candidate = state?.requests.findLast(r => r.id.startsWith(prefix));
   const target = 'targetRole' in input ? [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.active && a.role === input.targetRole) : null;
@@ -57,30 +59,31 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
     operation = { projectId: input.projectId, issue: input.issue, requestId, action: 'retry' };
   } else if (input.command === 'task-assign') {
     const purpose = settings.decisionRoles?.review.includes(input.targetRole) ? 'review' : settings.decisionRoles?.acceptance.includes(input.targetRole) ? 'acceptance' : null;
+    if (purpose && !state?.assignment?.active) throw new Error('Active primary assignment required before decision assignment');
     operation = { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,
-      targetOwner: input.targetSession, targetRole: input.targetRole, targetSession: input.targetSession, targetReference: `t3-thread://thread/${encodeURIComponent(input.targetSession)}`,
-      scope: purpose ? state?.assignment?.scope : settings.outcomes.map(row => row.id) };
+      targetOwner: agentAlias(input.targetRole, input.issue, purpose ? state!.assignment!.workCycle : (state?.assignment?.workCycle ?? 0) + 1), targetRole: input.targetRole, targetSession: input.targetSession, targetReference: `t3-thread://${config.t3?.environmentId ? `v2/${encodeURIComponent(config.t3.environmentId)}/` : 'thread/'}${encodeURIComponent(input.targetSession)}`,
+      scope: purpose ? state!.assignment!.scope : settings.outcomes.map(row => row.id) };
   } else if (input.command === 'task-release') {
     const matches = [state?.assignment, ...state?.decisionAssignments ?? []].filter(a => a?.active && a.role === input.targetRole);
     if (matches.length !== 1) throw new Error('Exactly one active assignment of the requested role required');
     operation = { ...common, action: 'release', assignmentId: matches[0]!.id, workCycle: matches[0]!.workCycle, disposition: 'stopped', reason: 'Coordinator released current role assignment', reference: issue.html_url };
   } else {
-    if (!assignment?.active || assignment.role !== actor.role || assignment.sessionId !== actor.sessionId) throw new Error('Current owned assignment required');
     if (input.command === 'task-start') {
-      operation = { ...common, action: 'start', assignmentId: assignment.id, workCycle: assignment.workCycle,
+      operation = { ...common, action: 'start', assignmentId: assignment!.id, workCycle: assignment!.workCycle,
         facts: { input: issue.html_url, output: 'Assigned scoped result', resources: [issue.html_url], checkpointDue: null, wait: null, next: 'Implement and publish task-result' } };
     } else if (input.command === 'task-result') {
       const ci = ciSnapshot(config, { project: input.projectId, sha: pull!.head.sha, pr: String(input.pr) });
       const evidence = [pull!.html_url, ...(ci.status === 'success' ? [ci.run!.html_url] : [])];
-      operation = { ...common, action: 'progress', pr: input.pr, workCycle: assignment.workCycle, progress: { sha: pull!.head.sha, reason: input.summary,
+      operation = { ...common, action: 'progress', pr: input.pr, workCycle: assignment!.workCycle, progress: { sha: pull!.head.sha, reason: input.summary,
         next: 'Independent review and acceptance of this candidate', trigger: 'Current candidate decision', evidence, slices: [],
-        outcomes: settings.outcomes.filter(row => row.source === 'result' && assignment.scope.includes(row.id)).map(row => ({ id: row.id, verdict: 'passed', summary: input.summary, evidence })) } };
+        outcomes: settings.outcomes.filter(row => row.source === 'result' && assignment!.scope.includes(row.id)).map(row => ({ id: row.id, verdict: 'passed', summary: input.summary, evidence })) } };
     } else {
-      operation = { ...common, action: 'record', assignmentId: assignment.id, purpose: 'review', pr: input.pr, sha: pull!.head.sha,
-        workCycle: assignment.workCycle, scope: assignment.scope, verdict: input.verdict === 'approve' ? 'passed' : 'failed', evidence: [pull!.html_url], reason: input.notes };
+      operation = { ...common, action: 'record', assignmentId: assignment!.id, purpose: 'review', pr: input.pr, sha: pull!.head.sha,
+        workCycle: assignment!.workCycle, scope: assignment!.scope, verdict: input.verdict === 'approve' ? 'passed' : 'failed', evidence: [pull!.html_url], reason: input.notes };
     }
   }
   const result = publish(operation);
   if (input.command === 'review') publishReviewComment(settings, input.pr, pull!.head.sha, input.verdict, input.notes, requestId);
-  return { command: input.command, requestId, result, next: input.command === 'review' ? 'Observe candidate readiness and independent acceptance' : 'Read task-status for the current owner and next action' };
+  const alias = input.command === 'task-assign' ? agentAlias(input.targetRole, input.issue, readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)!.assignment!.workCycle) : agentAlias(actor.role, input.issue, state!.assignment!.workCycle);
+  return { command: input.command, requestId, alias, result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : input.command === 'review' ? 'Observe candidate readiness and independent acceptance' : 'Read task-status for the current owner and next action' };
 }

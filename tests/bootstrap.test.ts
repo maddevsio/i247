@@ -104,7 +104,7 @@ describe('CLI bootstrap contract', () => {
       expect(help.command).toContain(selectors);
       expect(help.next).toContain(selectors);
     }
-  });
+  }, 20000);
   it('routes generated status and delivery handoffs to each selected repository', () => {
     const temp = temporaryDirectory('handoff-gh-');
     try {

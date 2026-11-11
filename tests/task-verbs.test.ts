@@ -1,3 +1,9 @@
+import { publishReviewComment } from '../src/verb-publication.js';
+import { readinessForIssue } from '../src/pr-observation.js';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { runCli } from '../src/cli.js';
+import { temporaryDirectory } from './temp-directory.js';
 import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { runTaskVerb } from '../src/task-verbs.js';
@@ -14,17 +20,24 @@ function run(command: string, fields = {}, actor = actors.implementer) {
 }
 const assign = (role = 'reviewer', session = role) => run('task-assign', { targetRole: role, targetSession: session }, actors.coordinator);
 const review = (verdict = 'approve') => run('review', { pr: 17, verdict, notes: 'Independent evidence' }, actors.reviewer);
+function recoverDelivery(failure: string, reason: string) {
+  uncertain = failure;
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow(reason);
+  uncertain = '';
+  return run('deliver', { pr: 17 }, actors.coordinator);
+}
 beforeEach(() => {
   vi.mocked(execFileSync).mockReset();
   f = githubFixture(); comments = []; uncertain = ''; readback = true;
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
     if (args?.[0] === 'pr') {
-      f.pull.merged = true;
+      f.pull.merged = uncertain !== 'unmerged';
+      if (uncertain === 'changed') f.pull.head.sha = previousSha;
       if (uncertain === 'merge') throw new Error('Merge outcome uncertain');
       return '';
     }
-    if (args?.[0] === 'issue') { f.issues.get(8)!.state = 'closed'; return ''; }
+    if (args?.[0] === 'issue') { if (uncertain !== 'closure') f.issues.get(8)!.state = 'closed'; return ''; }
     if (String(args?.[1]).includes('/issues/17/comments')) {
       if (args?.includes('POST')) {
         comments.push({ body: JSON.parse(String((options as { input: string }).input)).body, user: { login: 'blitz-1306' } });
@@ -37,6 +50,10 @@ beforeEach(() => {
 });
 
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
+  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
+    { id: 'REVIEW', meaning: 'Independent current-cycle review', source: 'review', next: 'Review current candidate', requiredForDelivery: true },
+    { id: 'CI', meaning: 'Exact-head checks', source: 'ci', next: 'Observe CI', requiredForDelivery: true },
+  );
   const state = canonicalState(); state.assignment = null; state.binding = null; f.setState(state);
   const assignment = assign('implementer', actors.implementer.sessionId);
   expect(assign('implementer', actors.implementer.sessionId).requestId).toBe(assignment.requestId);
@@ -95,7 +112,9 @@ it('releases primary and decision ownership and assigns fresh identities without
   const first = release(); expect(release().requestId).toBe(first.requestId);
   const old = f.state().decisionAssignments[0].id;
   assign(); expect(f.state().decisionAssignments[1].id).not.toBe(old);
+  run('task-start');
   run('task-release', { targetRole: 'implementer' }, actors.coordinator);
+  expect(() => run('task-start')).toThrow('owned');
   assign('implementer', actors.implementer.sessionId);
   expect(f.state().assignment?.workCycle).toBe(2);
   expect(f.state().schemaVersion).toBe(1);
@@ -139,8 +158,72 @@ it('blocks delivery before readiness and recovers merge/closure failures without
   f.checks[0].conclusion = 'failure';
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Delivery blocked');
   f.checks[0].conclusion = 'success';
-  uncertain = 'merge';
-  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('uncertain');
-  uncertain = '';
-  run('deliver', { pr: 17 }, actors.coordinator);
+  expect(recoverDelivery('merge', 'uncertain')).toMatchObject({ merged: true, closed: true });
+});
+
+it('derives stable aliases, advances aliases with the cycle and derives configured thread links', () => {
+  f.config.t3 = { environmentId: 'test-env' };
+  run('task-release', { targetRole: 'implementer' }, actors.coordinator);
+  const second = assign('implementer', actors.implementer.sessionId);
+  expect(second).toMatchObject({ alias: 'implementer-8-c2', next: 'Title the assigned thread: implementer-8-c2' });
+  expect(assign('implementer', actors.implementer.sessionId)).toMatchObject({ alias: 'implementer-8-c2', requestId: second.requestId });
+  expect(f.state().binding?.link).toBe('t3-thread://v2/test-env/builder');
+  expect(run('task-start')).toMatchObject({ alias: 'implementer-8-c2' });
+  expect(assign()).toMatchObject({ alias: 'reviewer-8-c2' });
+  delete f.config.projects.sample.githubReadiness!.decisionRoles;
+  expect(() => assign('unknown-role')).toThrow('no duplicate ownership');
+});
+
+const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8'];
+
+it('dispatches meaning-only CLI verbs with one next line and machine JSON', () => {
+  const output: string[] = [];
+  runCli([...args, 'task-start'], value => output.push(value));
+  expect(output[0]).toMatch(/^next: [^\n]+\n$/);
+  runCli([...args, '--format', 'json', 'task-start'], value => output.push(value));
+  expect(JSON.parse(output[1])).toMatchObject({ command: 'task-start', requestId: expect.stringContaining('verb-') });
+});
+
+it('reads notes and maps meaning arguments, rejecting malformed selectors and extra identity fields', () => {
+  const directory = temporaryDirectory('verb-notes-');
+  const notes = join(directory.path, 'notes.txt'); writeFileSync(notes, 'Independent findings');
+  const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = 'reviewer';
+  expect(() => runCli([...reviewer, '--pr', '17', '--verdict', 'approve', '--notes', notes, 'review'], () => {})).toThrow('owned');
+  runCli([...args, '--pr', '17', '--summary', 'Result', 'task-result'], value => expect(value).toMatch(/^next:/));
+  for (const extra of [[], ['--db', 'forbidden'], ['--summary', 'irrelevant']]) {
+    const selected = extra.length ? args : args.slice(0, -2);
+    expect(() => runCli([...selected, ...extra, 'task-start'], () => {})).toThrow('Verb requires');
+  }
+  expect(() => runCli([...args, 'task-start', 'extra'], () => {})).toThrow('Verb requires');
+  for (const value of ['0', '-1', '1.5', 'abc']) expect(() => runCli([...args.slice(0, -2), `--issue=${value}`, 'task-start'], () => {})).toThrow('positive integer');
+  expect(() => runCli([...args, '--format', 'markdown', 'task-start'], () => {})).toThrow('format');
+  expect(() => runCli([...args, '--target-role', 'reviewer', '--target-session', 'reviewer', 'task-assign'], () => {})).toThrow('Only coordinator');
+  expect(() => runCli([...args, '--target-role', 'reviewer', 'task-release'], () => {})).toThrow('Only coordinator');
+  expect(() => runCli([...args, '--pr', '17', 'deliver'], () => {})).toThrow('Only coordinator');
+  directory.remove();
+});
+
+
+it('rejects unknown projects and absent assignments without manufacturing identity', () => {
+  expect(() => runTaskVerb(f.config, actors.implementer, { command: 'task-start', projectId: 'constructor', issue: 8 })).toThrow('BODY contract');
+  f.issues.get(8)!.body = '## New task\n';
+  expect(() => review()).toThrow('owned');
+  expect(() => assign()).toThrow('Active primary');
+  expect(() => run('task-release', { targetRole: 'implementer' }, actors.coordinator)).toThrow('Exactly one');
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('published candidate');
+});
+
+it('rejects stale review publication and verifies each external delivery readback', () => {
+  const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  expect(() => publishReviewComment(settings, 17, previousSha, 'approve', 'Notes', 'receipt')).toThrow('candidate changed');
+  run('task-result', { pr: 17, summary: 'Done' });
+  f.pull.draft = false;
+  f.pull.state = 'closed';
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('open, ready');
+  f.pull.state = 'open'; uncertain = 'unmerged';
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Merge readback');
+  uncertain = 'changed';
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Merge readback');
+  f.pull.head.sha = candidateSha;
+  expect(recoverDelivery('closure', 'closure readback')).toMatchObject({ closed: true });
 });
