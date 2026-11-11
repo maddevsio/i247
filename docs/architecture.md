@@ -31,3 +31,9 @@ provider/credential binding. Missing observations stay unknown; credentials are
 never written or cached.
 Tests control process, filesystem and clock boundaries, including lifecycle,
 restart, ownership and invalid transitions. See [quality rules](../AGENTS.md).
+
+`deliver-queue.ts` selects published approved issues by configured priority labels
+and approval age, then re-observes each candidate before guarded delivery. It reports
+per-item blockers and retry input without replacing specialist evidence. Current-base
+exact-head green candidates use the canonical delivery publisher; automated clean base
+merges and CI recovery remain a separate integration slice.

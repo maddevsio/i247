@@ -39,6 +39,7 @@ const configSchema = z.strictObject({
       timeoutMs: z.number().int().min(1).max(1200000),
     })).optional(),
     capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500) }).prefault({}) }).prefault({}),
+    deliveryQueue: z.strictObject({ priorityLabels: z.array(text).refine(unique, 'Priority labels must be unique').default(['priority:urgent', 'priority:high', 'priority:medium', 'priority:low']) }).prefault({}),
     t3ProjectId: text.optional(),
     githubReadiness: z.strictObject({
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
