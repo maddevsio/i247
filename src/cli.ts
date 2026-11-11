@@ -1,4 +1,5 @@
-import { makeTextValues } from './make-input.js';
+import * as makeInput from './make-input.js';
+import { requireReleasedWriter } from './writer-release.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { deliverQueue, renderDeliveryQueue } from './deliver-queue.js';
 import { handover, renderHandover } from './handover.js';
@@ -33,7 +34,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   } });
   const [command, name] = positionals;
   if (values['make-env']) {
-    Object.assign(values, makeTextValues(command, process.env));
+    Object.assign(values, makeInput.makeTextValues(command, process.env));
     delete values['make-env'];
   }
   if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new Error('Output format must be text or json (brief/markdown alias text)');
@@ -42,6 +43,11 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   if (command === 'help') {
     write(['project-24-7 commands', ...commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | build'].join('\n') + '\n');
     return;
+  }
+  if ([...verbCommands, 'deliver-queue', 'task-edit', 'task-new', 'github-call', 'pr-status-update', 'pr-check', 'task-deliver'].includes(command) && values.config && values.project) {
+    const config = loadConfig(values.config);
+    const settings = config.projects[values.project]?.githubReadiness;
+    if (settings) requireReleasedWriter(settings.testFixture, values.config, values.project);
   }
   if (command === 'task-edit') {
     runTaskEdit(values, positionals, write);
