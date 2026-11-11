@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { ciActionableBrief } from './ci-brief.js';
 import { ciNext, ciSnapshot } from './ci.js';
 import { managedSection } from './markdown-source.js';
-import { currentResult } from './github-body.js';
+import { refusePendingPublication, currentResult } from './github-body.js';
 import type { ReadinessConfig, PrObservation } from './pr-observation.js';
 import { github, observePr, verifyBodyWriter } from './pr-observation.js';
 
@@ -140,6 +140,7 @@ function publishWithJobs(config: ReadinessConfig, number: number, completedJobs:
   const current = first.pull.body ?? '';
   let body: string;
   if (prose) {
+    refusePendingPublication(first.metadata);
     if (Buffer.byteLength(prose.text) > 32768 || prose.text.includes(start) || prose.text.includes(end)) throw new Error('Invalid guarded prose input');
     const desired = replaceReadiness(prose.text, section);
     if (createHash('sha256').update(current).digest('hex') !== prose.expectedBodyHash) {

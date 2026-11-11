@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
-import { currentDecision, readBodyState } from './github-body.js';
+import { currentDecision, readBodyState, refusePendingPublication } from './github-body.js';
 import { updateGithubTask, recordGithubDecision } from './github-update.js';
 import { github, readinessForIssue } from './pr-observation.js';
 import { ciSnapshot } from './ci.js';
@@ -52,6 +52,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
   const state = readBodyState(issue.body, issue.html_url);
   if (input.command === 'deliver') {
+    refusePendingPublication(state);
     if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new VerbRefusal('Delivery requires a published candidate for this issue');
     return { ...deliverCandidate(settings, input.pr), alias: agentAlias(actor.role, input.issue, state.assignment!.workCycle) };
   }
@@ -64,6 +65,16 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   const pull = 'pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null;
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
   // Assignment receipts keep their derived target ID; find retries by the semantic fingerprint.
+  if (pull) {
+    for (const receipt of state?.requests ?? []) {
+      if (!receipt.publication) continue;
+      const originalHead = receipt.publication.sha;
+      const originalSemantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: originalHead, generation: coordinator ? null : assignment!.id });
+      if ((receipt.id.startsWith(`verb-${originalSemantic}-`) || receipt.id.startsWith(`comment-verb-${originalSemantic}-`)) && originalHead !== pull.head.sha) {
+        throw new VerbRefusal(`head changed since the original request (${originalHead} → ${pull.head.sha}); re-check the new head`);
+      }
+    }
+  }
   const semantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: pull?.head.sha, generation: coordinator ? null : assignment!.id });
   const prefix = `verb-${semantic}-`;
   const candidate = state?.requests.findLast(r => r.id.startsWith(prefix));
@@ -99,6 +110,9 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
       operation = { ...common, action: 'record', assignmentId: assignment!.id, purpose: purpose!, pr: input.pr, sha: pull!.head.sha,
         workCycle: assignment!.workCycle, scope: assignment!.scope, verdict: input.verdict === policy!.verdicts.positive ? 'passed' : 'failed', evidence: [pull!.html_url], reason: input.notes.trim().slice(0, 500) };
     }
+  }
+  if (retained && decision && state?.requests.some(r => r.id === `comment-${requestId}` && r.publication?.status === 'pending')) {
+    recordGithubDecision(config, actor, { projectId: input.projectId, issue: input.issue, requestId: `comment-${requestId}`, action: 'retry' });
   }
   let result = publish(operation);
   if (input.command === 'review' || input.command === 'decide') {

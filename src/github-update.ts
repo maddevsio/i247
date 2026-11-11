@@ -1,11 +1,11 @@
 import { VerbRefusal } from './verb-refusal.js';
 import { decisionNotesSchema } from './decision-notes.js';
-import { decisionsFor, decisionPermission } from './decisions.js';
+import { configuredDecision, decisionsFor, decisionPermission } from './decisions.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 import { authorize, type Actor } from './authorization.js';
-import { bodyStateSchema, progressSchema, checkpointFactsSchema, currentDecision, pendingPublications, readBodyState, replaceBodyState, type BodyState } from './github-body.js';
+import { bodyStateSchema, progressSchema, checkpointFactsSchema, currentDecision, refusePendingPublication, pendingPublications, readBodyState, replaceBodyState, type BodyState } from './github-body.js';
 import { prCheck } from './pr-status.js';
 import { managedSection } from './markdown-source.js';
 import { github, verifyBodyWriter, readinessForIssue, type ReadinessConfig } from './pr-observation.js';
@@ -208,6 +208,12 @@ function decisionOperation(config: FactoryConfig, actor: Actor) {
       || state.assignment.sessionId === actor.sessionId || input.scope.some(s => !assigned.scope.includes(s))) throw new Error('Current independent decision assignment/cycle/scope required');
     const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
     if (head.head.sha !== input.sha) throw new Error('Decision SHA differs from actual PR head');
+    for (const [purpose, policy] of Object.entries(decisionsFor(settings))) {
+      if (purpose === input.purpose) break;
+      const scope = policy.criterion || settings.outcomes.find(row => row.source === (purpose === 'review' ? 'review' : 'decision'))?.id;
+      if (!scope) continue;
+      if (configuredDecision(settings, state, purpose, scope, input.sha)?.verdict !== 'passed') throw new VerbRefusal(`Earlier decision ${purpose} must be published and passed for ${input.sha}`);
+    }
     state.decisions.push({ id: input.requestId, assignmentId: assigned.id, purpose: input.purpose, role: actor.role, sessionId: actor.sessionId,
       pr: input.pr, sha: input.sha, requirementsHash: state.requirements.hash, workCycle: input.workCycle, scope: input.scope, verdict: input.verdict, evidence: input.evidence, reason: input.reason, at: now, revokedAt: null });
   };
@@ -222,6 +228,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const before = issueResponse.parse(github(endpoint));
   if (before.number !== input.issue) throw new Error('GitHub returned another issue');
   const current = readBodyState(before.body, before.html_url);
+  refusePendingPublication(current, input.requestId);
   const hash = digest({ actor, input });
   const previous = current?.requests.find(r => r.id === input.requestId);
   if (previous) {

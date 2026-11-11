@@ -92,3 +92,17 @@ export function currentResult(state: BodyState | null, scope: string, revision: 
     || !state!.requests.some(r => r.id === result.operationId && r.publication?.status === 'published' && r.publication.error === null && r.publication.sha === revision && r.publication.workCycle === assignment.workCycle)) return null;
   return result.outcomes?.find(outcome => outcome.id === scope) ?? null;
 }
+
+/** A different durable publication must finish before another writer proceeds. */
+export function refusePendingPublication(state: BodyState | null, requestId?: string) {
+  const pending = state?.requests.find(r => r.publication?.status === 'pending' && r.id !== requestId);
+  if (!pending) return;
+  const owner = publicationOwner(state!, pending.id);
+  throw new VerbRefusal(`Publication pending: requestId=${pending.id}; owner=${owner.role}/${owner.owner} (${owner.sessionId}) must retry the same command`);
+}
+
+/** Comment evidence receipts belong to the same specialist as their decision. */
+export function publicationOwner(state: BodyState, requestId: string) {
+  const decision = state.decisions.find(d => d.id === requestId || `comment-${d.id}` === requestId);
+  return decision ? state.decisionAssignments.find(a => a.id === decision.assignmentId)! : state.assignment!;
+}

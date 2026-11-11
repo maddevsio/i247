@@ -360,6 +360,7 @@ it('validates product evidence, optional human handoff and reserved human public
   settings.decisions!.acceptance.humanHandoff = true;
   expect(() => decide()).toThrow('For a human');
   const notes = checked + '\n## For a human\nRun make help; check the advertised CLI commands.';
+  assign(); review(); comments = [];
   decide('acceptor', 'reject', notes);
   expect(comments[0].body).toContain(notes);
   settings.decisions!.acceptance.kind = 'human';
@@ -369,7 +370,7 @@ it('validates product evidence, optional human handoff and reserved human public
 });
 
 it.each([1, 2, 3, 4, 5])('accepts product evidence in subsections beneath a level %i Checked heading', level => {
-  configured(); assign('acceptor');
+  configured(); assign('acceptor'); assign(); review(); comments = [];
   const notes = `${'#'.repeat(level)} Checked\r\n\r\n${'#'.repeat(level + 1)} AC-01\r\nRan the exact-head CLI; observed the expected output.\r\n${'#'.repeat(level)} Other\r\nSeparate notes.`;
   decide('acceptor', 'accept', notes);
   expect(f.state().decisions.at(-1)!.verdict).toBe('passed');
@@ -378,7 +379,7 @@ it.each([1, 2, 3, 4, 5])('accepts product evidence in subsections beneath a leve
 
 it('uses configured any policy and rejects a changed head during product comment publication', () => {
   const settings = configured(); settings.decisions!.acceptance.required = 'any';
-  assign('acceptor'); assign('business');
+  assign('acceptor'); assign('business'); assign(); review(); comments = [];
   decide();
   const contract = readinessForIssue(settings, 8);
   expect(prStatus(contract, observePr(contract, 17)).rows.find(r => r.id === 'ACCEPTANCE')!.verdict).toBe('passed');
@@ -402,7 +403,7 @@ it('shares review-alias retry receipts and supports purpose and verdict words be
 });
 
 it('publishes product decisions through the CLI with JSON receipts and recovers uncertain comment writes', () => {
-  configured(); assign('acceptor');
+  configured(); assign('acceptor'); assign(); review(); comments = [];
   const directory = temporaryDirectory('product-decision-');
   const notes = path.join(directory.path, 'notes.md');
   const config = path.join(directory.path, 'config.json');
@@ -412,13 +413,13 @@ it('publishes product decisions through the CLI with JSON receipts and recovers 
   expect(() => runCli(argv, () => {})).toThrow('uncertain');
   uncertain = '';
   const output: string[] = []; runCli(argv, value => output.push(value));
-  expect(JSON.parse(output[0])).toMatchObject({ command: 'decide', requestId: f.state().decisions[0].id });
+  expect(JSON.parse(output[0])).toMatchObject({ command: 'decide', requestId: f.state().decisions.at(-1)!.id });
   expect(comments).toHaveLength(1);
   directory.remove();
 });
 
 it('rejects product scope without its configured criterion and never accepts caller-supplied revision or purpose', () => {
-  configured(); assign('acceptor');
+  configured(); assign('acceptor'); assign(); review(); comments = [];
   const state = f.state(); state.decisionAssignments[0].scope = ['SCOPE']; f.setState(state);
   expect(() => decide()).toThrow('no current-cycle acceptance criterion');
   expect(comments).toHaveLength(0);
@@ -438,7 +439,7 @@ it('keeps the compatibility decision interface from impersonating reserved human
 });
 
 it('supports legacy acceptance roles and reports unknown after their policy is removed', () => {
-  assign('acceptor'); decide();
+  assign('acceptor'); assign(); review(); comments = []; decide();
   expect(comments[0].body).toContain(`Acceptance: ACCEPT @ ${candidateSha}`);
   delete f.config.projects.sample.githubReadiness!.decisionRoles;
   const contract = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
@@ -526,4 +527,68 @@ it('requires the same actor and a current independent decision before linking co
   f.pull.head.sha = candidateSha; f.setState(baseline);
   delete f.config.projects.sample.githubReadiness!.decisions!.review;
   expect(() => link()).toThrow('Current owned decision');
+});
+
+it('refuses acceptance until earlier review is published and passed for the same head', () => {
+  configured(); assign('acceptor');
+  expect(() => decide()).toThrow('Earlier decision review');
+  assign(); review('changes');
+  expect(() => decide()).toThrow('Earlier decision review');
+  review();
+  f.pull.head.sha = previousSha;
+  expect(() => decide()).toThrow('Earlier decision review');
+  f.pull.head.sha = candidateSha;
+  expect(decide().result).toMatchObject({ status: 'published' });
+});
+
+it('refuses other writers during a pending result and permits the owning command retry', () => {
+  configured();
+  f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('Unavailable'); });
+  expect(() => run('task-result', { pr: 17, summary: 'Candidate' })).toThrow('Publication pending');
+  const pending = f.state().requests.at(-1)!.id;
+  for (const [command, fields, actor] of [
+    ['task-assign', { targetRole: 'reviewer', targetSession: 'reviewer' }, actors.coordinator],
+    ['task-release', { targetRole: 'implementer' }, actors.coordinator],
+    ['task-start', {}, actors.implementer],
+    ['deliver', { pr: 17 }, actors.coordinator],
+    ['task-ready', {}, actors.coordinator],
+  ] as const) expect(() => run(command, fields, actor)).toThrow(pending);
+  f.hook();
+  expect(run('task-result', { pr: 17, summary: 'Candidate' }).result).toMatchObject({ status: 'published' });
+});
+
+it.each(['review', 'decide', 'task-result'])('keeps a failed %s invocation bound to its original head across CLI restart', command => {
+  configured();
+  if (command !== 'task-result') assign();
+  const directory = temporaryDirectory('bound-retry-');
+  const notes = path.join(directory.path, 'notes.md');
+  const config = path.join(directory.path, 'config.json');
+  fs.writeFileSync(notes, 'Reviewed original head');
+  fs.writeFileSync(config, JSON.stringify(f.config));
+  const argv = ['--config', config, '--project', 'sample', '--role', command === 'task-result' ? 'implementer' : 'reviewer',
+    '--session', command === 'task-result' ? actors.implementer.sessionId : actors.reviewer.sessionId,
+    '--issue', '8', '--pr', '17', '--format', 'json',
+    ...(command === 'task-result' ? ['--summary', 'Verified original head'] : ['--verdict', 'approve', '--notes', notes]), command];
+  f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('Unavailable'); });
+  expect(() => runCli(argv, () => {})).toThrow('Publication pending');
+  const retained = f.state();
+  f.hook(); f.pull.head.sha = previousSha;
+  let refusal: unknown;
+  try { runCli(argv, () => {}); } catch (error) { refusal = error; }
+  expect(refusal).toBeInstanceOf(VerbRefusal);
+  expect((refusal as Error).message).toBe(`head changed since the original request (${candidateSha} → ${previousSha}); re-check the new head`);
+  expect(f.state()).toEqual(retained);
+  expect(comments).toEqual([]);
+  f.pull.head.sha = candidateSha;
+  const output: string[] = [];
+  runCli(argv, value => output.push(value));
+  expect(JSON.parse(output[0]).result).toMatchObject({ status: 'published' });
+  directory.remove();
+});
+
+it('requires earlier legacy acceptance before a third configured purpose', () => {
+  f.config.roles.business = { ...f.config.roles.acceptor };
+  f.config.projects.sample.githubReadiness!.decisionRoles!.business = ['business'];
+  assign(); review(); assign('business');
+  expect(() => decide('business')).toThrow('Earlier decision acceptance');
 });
