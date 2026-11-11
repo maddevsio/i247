@@ -2,8 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { githubFixture, bodyTime } from './github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
-import * as configFile from '../src/config-file.js';
-import { runGithubCommand } from '../src/github-cli.js';
+import { taskCandidate } from '../src/task-candidate.js';
 import { resolvedDecision } from '../src/decisions.js';
 import { observePr, readinessForIssue } from '../src/pr-observation.js';
 import { prStatus } from '../src/pr-status.js';
@@ -36,6 +35,7 @@ beforeEach(() => {
       if (args![0] === 'merge-base') return args![1] === previousSha ? oldBase : base;
       return changed && args!.at(-2) !== oldBase ? 'changed patch' : 'same patch';
     }
+    if (args![1]?.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
     if (args![0] === 'pr') { f.pull.merged = true; return ''; }
     if (args![0] === 'issue') { f.issues.get(8)!.state = 'closed'; return ''; }
     return transport(command, args, options);
@@ -105,7 +105,9 @@ function failGit() {
     return transport(command, args, options);
   });
 }
-it('shows current-head review and acceptance from the factory cwd even when carry-over Git fails', () => {
+it('shows current-head review and acceptance from the factory cwd even when carry-over Git fails', async () => {
+  const configFile = await import('../src/config-file.js');
+  const { runGithubCommand } = await import('../src/github-cli.js');
   const root = '/media/blitz/hdd/development/notetaker';
   expect(root).not.toBe(process.cwd());
   f.config.projects.notetaker = { ...f.config.projects.sample, root };
@@ -134,4 +136,19 @@ it('uses the target root for all carry-over Git calls and reports unavailable ev
   const failed = projectTaskStatus(settings(), 8);
   expect(failed.decisions.every(row => row.decision === null && row.recheck === 'Carry-over unavailable: git evidence unavailable')).toBe(true);
   expect(JSON.stringify(failed)).not.toContain('fatal:');
+});
+it('retains carry-over and narrow re-check guidance in the current-candidate projection', () => {
+  const config = readinessForIssue(settings(), 8);
+  const current = () => taskCandidate(config, projectTaskStatus(settings(), 8));
+  const carried = current();
+  expect(carried.summary).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
+  expect(carried.summary).toContain('current-head result required');
+  expect(carried.ci?.candidate_sha).toBe(candidateSha);
+  expect(carried.next).toContain('task-result');
+  changed = true;
+  const recheck = current();
+  expect(recheck.decisions.every(d => d.recheck?.includes('git range-diff'))).toBe(true);
+  expect(renderTask(recheck, { project: 'sample', config: 'examples/factory.yaml' }, recheck.ci)).toContain('git range-diff');
+  const state = f.state(); state.progress!.sha = candidateSha; f.setState(state);
+  expect(current().next).toContain('git range-diff');
 });
