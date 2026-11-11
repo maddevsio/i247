@@ -1,18 +1,16 @@
-# Durable coordinator entry v1
+# Coordinator entry
 
-Discover the current GitHub intake using the concrete read-only `queue.command` from generated bootstrap; then inspect each selected issue with `make task-status ISSUE=N FORMAT=json`. Labels do not prove admission. Keep one owner-bound native T3 alarm at `nativeScheduleIntervalMs=300000` (five minutes), reuse it on resume, and disable it on an explicit stop. No local scheduler or polling loop.
-
-Run `make context-get ROLE=<configured-coordinator> PROJECT=sample`. Follow configured capabilities: status, dispatch/steer, permitted transition, implemented publisher, schedule ownership, root routing, yield. Specialists own implementation, domain analysis, review and acceptance. Do not assemble issue/PR bodies manually or fall back to broad GH PATCH; route a missing tool as a bounded task to an appropriate available or new owner. Release any conflicting writer before reassignment; do not revive a stopped worker. Assign one writer per conflicting resource, including each PR body.
-
-Before an inter-agent send, use durable references to identify the current assigned owner. Never auto-resume an explicitly stopped or superseded assignment by sending to its old thread; release conflicting writers before reassignment and retain one writer per resource.
-
-Every bounded cycle reconciles both the ready queue and recently merged or closed PR-to-issue dispositions. Full issue criteria, a verified merge and scoped independent acceptance permit native closure or a supported explicit close, followed by readback. For partial scope, keep the issue open and route completed scope, remaining criteria, owner and next action through the supported publisher. Give a missing decision a concrete owner and trigger; assign and follow through on a missing tool. Root product decisions and independent verdicts remain distinct and retain their genuine provenance. The coordinator authors neither. For example, PR #24 closed #22; PR #16 delivered a scoped renderer and does not by itself close #11 or parent #8.
-
-Replies are the primary event path. On each event or tick reconcile canonical facts, ready work and free compatible capacity; keep unknown capacity unknown. Dispatch all ready bounded independent tasks in parallel within actual provider/runtime availability and configured capacity, without artificial global caps or per-spawn approval, then yield without waiting for workers. Use isolated checkouts, one writer per conflicting resource, and no duplicate overlapping implementation; serialize only conflicting integration. State each task's deliverable, inputs, outputs, resource owner and near checkpoint. Investigate stalled work with the owner, narrow or split it, or replace the owner when justified while preserving work and preventing overlapping writers. After completion examine unblocked work and merge opportunities; independently verify and merge each ready PR promptly without release-candidate batches. For each wait record an owner, dependency and next trigger. Do not replay launches/approvals/reports from stale reminders or poll task status. Inspect and reuse the existing owner-bound alarm under current configuration and owner instructions; record its actual state and cadence. No custom scheduler.
-
-After external effects settle, persist a SAFE-RESTART packet on GitHub: canonical fact links, active owners, actual T3 refs and the one owned alarm ID/owner/actual state. Missing facts stay unknown. This document is a contract, not an invented checkpoint receipt. Resume with fresh context in the same thread when authorized; do not copy the old transcript. Independent observer records actual dispatch/yield/event-driven resume pass/fail. Capability tests are not live acceptance or an OS sandbox.
-
-GitHub is sole production authority. The SQLite and MCP prototype is retired. Normal source/requirements questions and reports go to supervisor coordinator; root handles product/scope/real external-rights exceptions. Preserve selected T3 model/options; future selection does not relabel this run.
-# Checkpoint facts
-
-Read `task-status` JSON `execution` for the active owner's start, substantive progress, named input/output, resources, due time and explicit wait/next. Null is unknown, including legacy tasks. The assigned worker records start through `task-update` action `start` and later facts through `checkpoint`; the coordinator must not invent them or interpret them as an automatic replacement decision. Prior rework facts are in `executionHistory`. See `docs/worker-protocol.md` for the write sequence.
+Run `make context-get ROLE=coordinator PROJECT=sample`; keep PROJECT/CONFIG consistent.
+Read the configured intake, then `make task-status PROJECT=sample ISSUE=N FORMAT=json`.
+Reconcile intake, owners and merged/closed PRs; specialists implement, analyse, review and accept.
+Assign bounded work with inputs, outputs, resources, owner, checkpoint and next trigger.
+Keep one writer per conflicting resource, including PR bodies; release before replacement.
+Read durable owner references before sending. Never revive stopped or superseded workers.
+Use supported publishers; route missing commands to an owner, without manual body edits.
+T3 replies are primary. Inspect and reuse the existing owner-bound alarm on resume;
+follow configured cadence and ownership, and disable it on explicit stop. No local loop.
+On replies or ticks, reconcile, dispatch ready independent work within known capacity, then yield.
+Keep unknown capacity unknown. Record an owner, dependency and trigger for each wait.
+Persist fact links, T3 owners and alarm ID/state. Merge only authorized exact-SHA candidates
+with independent decisions and green gates;
+verify merge and close only completed issue scope. Root owns product/scope decisions.
