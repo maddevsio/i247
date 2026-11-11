@@ -15,11 +15,13 @@ import { temporaryDirectory } from './temp-directory.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let config: ReturnType<typeof configuration>;
 let issues: Map<number, { number: number; body: string; html_url: string; state: string; labels: { name: string }[] }>;
-let pulls: Map<number, { number: number; head: { sha: string; ref?: string }; base: { sha: string }; state: string; draft: boolean; merged: boolean; merge_commit_sha: string | null; html_url: string; body: string; user: { login: string } }>;
+let pulls: Map<number, { number: number; head: { sha: string; ref?: string; repo: { full_name: string } }; base: { sha: string }; state: string; draft: boolean; merged: boolean; merge_commit_sha: string | null; html_url: string; body: string; user: { login: string } }>;
 let behind: Set<number>;
 let merged: number[];
 let failure: string;
 let cleanBaseMerge: boolean;
+let prepareMerge: boolean;
+let rejectPush: boolean;
 const root = 'repos/maddevsio/project-24-7';
 function add(number: number, labels: string[] = [], at = bodyTime) {
   const state = canonicalState(number);
@@ -34,7 +36,7 @@ function add(number: number, labels: string[] = [], at = bodyTime) {
   }
   state.requests = ['result', 'reviewer', 'acceptor'].map(id => ({ id, digest: 'a'.repeat(64), publication: { pr: number, sha: candidateSha, workCycle: 1, status: 'published', error: null } }));
   issues.set(number, { number, body: replaceBodyState(canonicalText, state), html_url: taskUrl(number), state: 'open', labels: labels.map(name => ({ name })) });
-  pulls.set(number, { number, head: { sha: candidateSha, ref: 'feature' }, base: { sha: 'b'.repeat(40) }, state: 'open', draft: false, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/project-24-7/pull/${number}`, body: '', user: { login: 'author' } });
+  pulls.set(number, { number, head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'maddevsio/project-24-7' } }, base: { sha: 'b'.repeat(40) }, state: 'open', draft: false, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/project-24-7/pull/${number}`, body: '', user: { login: 'author' } });
 }
 function edit(number: number, change: (state: BodyState) => void) {
   const issue = issues.get(number)!;
@@ -42,11 +44,24 @@ function edit(number: number, change: (state: BodyState) => void) {
   issue.body = replaceBodyState(canonicalText, state);
 }
 const run = (max?: number) => deliverQueue(config, 'sample', actors.coordinator, max);
+function withQueueRoot(action: () => void) {
+  const temp = temporaryDirectory('queue-state-');
+  try { config.projects.sample.root = temp.path; action(); }
+  finally { temp.remove(); }
+}
+
 beforeEach(() => {
-  config = configuration(); issues = new Map(); pulls = new Map(); behind = new Set(); merged = []; failure = ''; cleanBaseMerge = false;
+  config = configuration(); issues = new Map(); pulls = new Map(); behind = new Set(); merged = []; failure = ''; cleanBaseMerge = false; prepareMerge = false; rejectPush = false;
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     if (_command === 'git') {
+      if (['check-ref-format', 'fetch'].includes(String(args?.[0]))) return '';
+      if (args?.[0] === 'merge-tree') {
+        if (!prepareMerge) throw Object.assign(new Error('Conflict'), { status: 1 });
+        return 'd'.repeat(40);
+      }
+      if (args?.[0] === 'commit-tree') return 'c'.repeat(40);
+      if (args?.[0] === 'push') { if (rejectPush) { behind.clear(); throw Object.assign(new Error('stale info'), { status: 1 }); } pulls.get(1)!.head.sha = 'c'.repeat(40); behind.clear(); return ''; }
       if (!cleanBaseMerge) throw new Error('Git evidence unavailable');
       if (args?.includes('--remerge-diff')) return '';
       return args?.[0] === 'show' ? `${candidateSha} ${'b'.repeat(40)}` : 'b'.repeat(40);
@@ -114,7 +129,7 @@ it('requires configured decision purposes rather than selecting unreviewed scope
   expect(run().entries).toEqual([]);
 });
 it('skips behind-main and stale decisions with named owners without stalling', () => {
-  add(1); behind.add(1); expect(run().entries[0].next).toContain('worker: merge main'); behind.clear();
+  add(1); behind.add(1); expect(run().entries[0].next).toContain('worker: merge conflict; git fetch origin; git switch feature; git merge '); behind.clear();
   pulls.get(1)!.head.sha = 'c'.repeat(40);
   add(2);
   expect(run()).toMatchObject({ skipped: 1, delivered: 1, entries: [
@@ -211,4 +226,34 @@ it.each([false, true])('retains earlier approvals after a new task-result and re
     expect(merged).toEqual([2]);
     expect(run().entries).toMatchObject([{ issue: 1, status: 'skipped' }]);
   }
+});
+
+it('prepares a behind head once, re-observes carry-over and reports exact merged-head CI guidance on rerun', () => {
+  withQueueRoot(() => {
+    add(1); behind.add(1); prepareMerge = true; cleanBaseMerge = true;
+    vi.mocked(ci.ciSnapshot).mockImplementation((_config, request) => ({ ...nativeCiEvidence(), candidate_sha: request.sha!, tested_sha: request.sha!, status: 'no-run', run: null }));
+    const first = run();
+    expect(first).toMatchObject({ delivered: 0, skipped: 1 });
+    expect(first.entries[0].next).toContain('expected_sha=' + "'" + 'c'.repeat(40));
+    expect(run().entries).toEqual(first.entries);
+    const commands = vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'git').map(call => call[1]?.[0]);
+    for (const operation of ['merge-tree', 'commit-tree', 'push']) expect(commands.filter(command => command === operation)).toHaveLength(1);
+    expect(merged).toEqual([]);
+  });
+});
+it('refuses preparation when the live branch is unknown', () => {
+  add(1); behind.add(1); delete pulls.get(1)!.head.ref;
+  expect(run().entries[0].next).toContain('worker: PR branch unknown');
+});
+
+it('reports the assigned owner and exact task-status command on lease rejection while later items proceed', () => {
+  withQueueRoot(() => {
+    add(1); add(2); behind.add(2); prepareMerge = true; cleanBaseMerge = true; rejectPush = true;
+    const result = run();
+    expect(result).toMatchObject({ skipped: 1, delivered: 1 });
+    expect(result.entries[0].next).toContain('worker:');
+    expect(result.entries[0].next).toContain('PR #1');
+    expect(result.entries[0].next).toContain('make -s task-status PROJECT=sample ISSUE=1');
+    expect(merged).toEqual([2]);
+  });
 });
