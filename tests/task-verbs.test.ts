@@ -4,7 +4,7 @@ import { VerbRefusal } from '../src/verb-refusal.js';
 import { publishReviewComment } from '../src/verb-publication.js';
 import { projectTaskStatus } from '../src/task-status.js';
 import { observePr, readinessForIssue } from '../src/pr-observation.js';
-import { prStatus } from '../src/pr-status.js';
+import { prCheck, prStatus } from '../src/pr-status.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { runCli } from '../src/cli.js';
@@ -535,4 +535,12 @@ it('requires the same actor and a current independent decision before linking co
   f.pull.head.sha = candidateSha; f.setState(baseline);
   delete f.config.projects.sample.githubReadiness!.decisions!.review;
   expect(() => link()).toThrow('Current owned decision');
+});
+
+it('preserves exact-SHA CI readiness when the observed PR has no branch name', () => {
+  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Native candidate CI', source: 'ci', next: 'Observe configured checks', requiredForDelivery: true });
+  run('task-result', { pr: 17, summary: 'Verified candidate' });
+  Reflect.deleteProperty(f.pull.head, 'ref');
+  const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  expect(prCheck(settings, 17).ci).toMatchObject({ state: 'verified-green', sha: candidateSha, ref: '', ref_url: null, command: null });
 });
