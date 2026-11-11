@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { inspect } from 'node:util';
 import { execFileSync } from 'node:child_process';
@@ -262,7 +263,7 @@ describe('independent decisions and permitted coordinator transitions', () => {
     expect(() => assign('another-assignment')).toThrow('Decision scope already assigned');
   });
 
-  it.each(['## Outcome and problem\n\nCurrent child requirements after manual refinement.\n', '## Цель\nНазначить задачу.\n## Сделать\nПроверить результат.\n', 'Plain child requirements.'])('assigns changed child requirements atomically: %s', text => {
+  it.each(['## Outcome and problem\n\nCurrent child requirements after manual refinement.\n', '## Цель\nНазначить задачу.\n## Сделать\nПроверить результат.\n', 'Plain child requirements.', readFileSync('.github/ISSUE_TEMPLATE/task.md', 'utf8')])('assigns changed child requirements atomically: %s', text => {
     const state = unassignedIssue12();
     const parent = f.state(); parent.assignment!.active = false; f.setState(parent);
     const issue = f.issues.get(12)!;
