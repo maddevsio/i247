@@ -19,7 +19,7 @@ dependencies:
 
 node_modules/.package-lock.json: dependencies
 
-help build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver deliver-queue task-new task-edit: node_modules/.package-lock.json
+board help build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver deliver-queue task-new task-edit: node_modules/.package-lock.json
 
 build typecheck lint duplicates deadcode:
 	npm run $@
@@ -113,6 +113,10 @@ task_new_quote = '$(subst ','"'"',$(1))'
 task-new:
 	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n $(call task_new_quote,$(ROLE)) && test -n $(call task_new_quote,$(SESSION)) || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
 	@node --import tsx src/main.ts --config $(call task_new_quote,$(CONFIG)) --project $(call task_new_quote,$(PROJECT)) --role $(call task_new_quote,$(ROLE)) --session $(call task_new_quote,$(SESSION)) task-new --format $(call task_new_quote,$(FORMAT)) --title $(call task_new_quote,$(TITLE)) --input-file $(call task_new_quote,$(INPUT)) $(if $(PARENT),--parent $(call task_new_quote,$(PARENT))) $(if $(DEPENDS),--depends $(call task_new_quote,$(DEPENDS))) $(if $(BLOCKS),--blocks $(call task_new_quote,$(BLOCKS))) $(if $(DRY_RUN),--dry-run)
+
+.PHONY: board
+board:
+	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" board
 
 .PHONY: task-edit
 task-edit:
