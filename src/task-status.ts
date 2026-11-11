@@ -1,7 +1,8 @@
+import { supersedePublications } from './publication-state.js';
 import { configuredDecision, decisionsFor } from './decisions.js';
 import { observeDependencies } from './task-dependencies.js';
 import { evaluateAdvisory } from './advisory.js';
-import { pendingPublications } from './github-body.js';
+import { publicationOwner, pendingPublications } from './github-body.js';
 import { createHash } from 'node:crypto';
 import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
 import { readinessForIssue } from './pr-observation.js';
@@ -71,16 +72,17 @@ export function taskStatus(facts: TaskObservation) {
 export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0], number: number, now = Date.now()) {
   const config = readinessForIssue(input, number);
   const observation = observeTask(config, number);
+  supersedePublications(config, observation.metadata);
   const parent = taskStatus(observation);
   const metadata = observation.metadata;
   const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
     const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
     return { scope: row.id, purpose, decision: configuredDecision(config, parent.requirementsCurrent ? metadata : null, purpose, row.id, metadata?.progress?.sha ?? parent.progress?.revision ?? '') };
   });
-  const publication = pendingPublications(metadata).map(r => ({ requestId: r.id, ...r.publication }));
-  const failed = publication.filter(r => r.error !== null);
+  const publication = (metadata?.requests.filter(r => r.publication?.status === 'superseded') ?? []).concat(pendingPublications(metadata)).map(r => ({ requestId: r.id, owner: publicationOwner(metadata!, r.id), ...r.publication }));
+  const failed = publication.filter(r => r.status === 'pending');
   const screen = parent.nativeState !== 'closed' && parent.requirementsCurrent && failed.length ? { ...parent, phase: '⏳ pending — result recorded; publication incomplete',
-    reason: 'Canonical result retained; publication failed or uncertain.', next: `${parent.owner} retries the same command/request: ${failed.map(r => r.requestId).join(', ')}`,
+    reason: 'Canonical result retained; publication failed or uncertain.', next: `${failed.map(r => `${r.owner.role} ${r.owner.owner} retries the same command/request: ${r.requestId}`).join('; ')}`,
     trigger: 'Observe current SHA/cycle/requirements, then retry the existing operation; do not create another verdict' } : parent;
   const execution = metadata?.assignment?.active && metadata.execution?.assignmentId === metadata.assignment.id && metadata.execution.workCycle === metadata.assignment.workCycle ? metadata.execution : null;
   const dependencies = observeDependencies(config.repository, observation.issue.body ?? '');

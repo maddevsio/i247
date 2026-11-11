@@ -31,13 +31,13 @@ it('records bounded observations and retains fresh guards across publication and
   });
   const measure = (action: () => void) => { fixture.calls.length = 0; requests = []; action(); return fixture.calls.length + requests.length; };
   expect(measure(() => { const facts = observePr(config, 17); observeCi(config, facts); })).toBe(7);
-  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(true); })).toBe(19);
+  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(true); })).toBe(20);
   expect(requests.filter(path => path.includes('/jobs?'))).toHaveLength(1);
-  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(false); })).toBe(14);
+  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(false); })).toBe(15);
   expect(requests.filter(path => path.includes('/jobs?'))).toHaveLength(1);
   let pulls = 0;
   fixture.hook((endpoint, patch) => { if (!patch && endpoint.endsWith('/pulls/17') && ++pulls === 2) fixture.pull.body = 'Concurrent edit'; });
-  expect(measure(() => { expect(() => publishReadiness(config, 17)).toThrow('facts changed'); })).toBe(14);
+  expect(measure(() => { expect(() => publishReadiness(config, 17)).toThrow('facts changed'); })).toBe(15);
   expect(fixture.calls.some(call => call.patch)).toBe(false);
   fixture.hook(); fixture.pull.body = 'Human context';
   pulls = 0;

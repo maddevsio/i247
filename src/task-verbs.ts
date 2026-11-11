@@ -1,14 +1,15 @@
 import { githubCore } from './github-process.js';
+import { supersedePublications } from './publication-state.js';
 import { validateNotesLength } from './decision-notes.js';
 import { decisionsFor, validateDecisionNotes } from './decisions.js';
 import { readyTask } from './task-dependencies.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { GithubReserve, VerbRefusal } from './verb-refusal.js';
 import { agentAlias, assignmentAlias } from './agent-alias.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
-import { currentDecision, readBodyState } from './github-body.js';
+import { currentDecision, readBodyState, refusePendingPublication } from './github-body.js';
 import { updateGithubTask, recordGithubDecision } from './github-update.js';
 import { github, readinessForIssue } from './pr-observation.js';
 import { ciSnapshot } from './ci.js';
@@ -52,7 +53,9 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   const issue = z.object({ number: positive, body: z.string(), html_url: z.url() }).parse(github(endpoint));
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
   const state = readBodyState(issue.body, issue.html_url);
+  supersedePublications(settings, state);
   if (input.command === 'deliver') {
+    refusePendingPublication(state);
     if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new VerbRefusal('Delivery requires a published candidate for this issue');
     return { ...deliverCandidate(settings, input.pr), alias: agentAlias(actor.role, input.issue, state.assignment!.workCycle) };
   }
@@ -64,14 +67,25 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   }
   const pull = 'pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null;
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
-  if (decision && (!state?.progress || state.progress.sha !== pull!.head.sha || state.progress.requirementsHash !== state.requirements.hash)) throw new VerbRefusal(`no task-result for ${pull!.head.sha}; wait for the implementer`);
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
   // Assignment receipts keep their derived target ID; find retries by the semantic fingerprint.
+  if (pull) {
+    for (const receipt of state!.requests) {
+      if (!receipt.publication) continue;
+      const originalHead = receipt.publication.sha;
+      const originalSemantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: originalHead, generation: assignment!.id });
+      if ((receipt.id.startsWith(`verb-${originalSemantic}-`) || receipt.id.startsWith(`comment-verb-${originalSemantic}-`)) && originalHead !== pull.head.sha) {
+        throw new VerbRefusal(`head changed since the original request (${originalHead} → ${pull.head.sha}); re-check the new head`);
+      }
+    }
+  }
+  if (decision && (!state?.progress || state.progress.sha !== pull!.head.sha || state.progress.requirementsHash !== state.requirements.hash)) throw new VerbRefusal(`no task-result for ${pull!.head.sha}; wait for the implementer`);
   const semantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: pull?.head.sha, generation: coordinator ? null : assignment!.id });
   const prefix = `verb-${semantic}-`;
   const candidate = state?.requests.findLast(r => r.id.startsWith(prefix));
   const target = 'targetRole' in input ? [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.active && a.role === input.targetRole) : null;
   const retained = input.command === 'task-assign' && (!target || target.id !== candidate?.id) ? undefined : input.command === 'task-release' && target ? undefined : candidate;
+  if (retained && (retained.publication?.status === 'superseded' || state!.requests.some(r => r.id === `comment-${retained.id}` && r.publication?.status === 'superseded'))) throw new VerbRefusal('Publication superseded; never retry this request');
   const requestId = retained?.id ?? prefix + hash(state?.version ?? 0).slice(0, 12);
   const common = { projectId: input.projectId, issue: input.issue, requestId, expectedVersion: state?.version ?? 0 };
   const observations = { ci: new Map<string, ReturnType<typeof ciSnapshot>>(), briefs: new Map() };
@@ -82,7 +96,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   } else if (input.command === 'task-assign') {
     const core = githubCore();
     const reserve = config.projects[input.projectId].capacity.github.reserve;
-    if (core && core.remaining < reserve) throw new VerbRefusal(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
+    if (core && core.remaining < reserve) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
     const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
     if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
     operation = { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,
@@ -107,6 +121,9 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
       operation = { ...common, action: 'record', assignmentId: assignment!.id, purpose: purpose!, pr: input.pr, sha: pull!.head.sha,
         workCycle: assignment!.workCycle, scope: assignment!.scope, verdict: input.verdict === policy!.verdicts.positive ? 'passed' : 'failed', evidence: [pull!.html_url], reason: input.notes.trim().slice(0, 500) };
     }
+  }
+  if (retained && decision && state?.requests.some(r => r.id === `comment-${requestId}` && r.publication?.status === 'pending')) {
+    recordGithubDecision(config, actor, { projectId: input.projectId, issue: input.issue, requestId: `comment-${requestId}`, action: 'retry' });
   }
   let result = publish(operation);
   if (input.command === 'review' || input.command === 'decide') {

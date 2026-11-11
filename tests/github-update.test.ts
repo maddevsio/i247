@@ -531,10 +531,10 @@ it('handles an empty native body observed during reconciliation without inventin
   expect(f.calls.some(call => call.patch)).toBe(false);
 });
 
-it('preserves pending result when candidate/cycle/requirements change during publication', () => {
+it('retires moved-head results and preserves pending recovery for cycle or requirements changes', () => {
   f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.pull.head.sha = previousSha; });
   expect(() => update(result())).toThrow('Publication pending');
-  expect(f.state().requests.at(-1)?.publication?.status).toBe('pending');
+  expect(f.state().requests.at(-1)?.publication?.status).toBe('superseded');
   for (const mode of ['initial-requirements', 'initial-cycle', 'late-requirements', 'late-cycle', 'confirmed-head']) {
     f = githubFixture(); let sourceWrites = 0; let targetWritten = false; let sourceReads = 0; let done = false;
     f.afterWrite(endpoint => {
@@ -551,7 +551,7 @@ it('preserves pending result when candidate/cycle/requirements change during pub
       else { const state = f.state(); state.assignment!.workCycle++; f.setState(state); }
     });
     expect(() => update(result())).toThrow(/Publication pending/);
-    expect(f.state().requests.at(-1)?.publication?.status).toBe('pending');
+    expect(f.state().requests.at(-1)?.publication?.status).toBe(mode === 'confirmed-head' ? 'superseded' : 'pending');
   }
 });
 

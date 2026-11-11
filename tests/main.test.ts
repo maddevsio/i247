@@ -10,18 +10,18 @@ vi.mock('../src/cli.js', () => ({ runCli: vi.fn() }));
 afterEach(() => { process.exitCode = undefined; vi.restoreAllMocks(); });
 
 it('prints expected refusals on one stderr line with exit 2 and preserves unexpected failures', async () => {
-  for (const expected of ['domain', 'rate-limit', null]) {
+  for (const expected of ['domain', 'rate-limit', 'reserve', null]) {
     vi.resetModules();
-    const { VerbRefusal } = await import('../src/verb-refusal.js');
+    const { GithubReserve, VerbRefusal } = await import('../src/verb-refusal.js');
     const { runCli } = await import('../src/cli.js');
     const { GithubRateLimit } = await import('../src/github-process.js');
-    const error = expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
+    const error = expected === 'reserve' ? new GithubReserve('GitHub reserve: 1499 left < 1500, resets 14:33') : expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
     vi.mocked(runCli).mockImplementation(() => { throw error; });
     const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     if (expected) {
       await import('../src/main.js');
-      expect(stderr.mock.calls).toEqual([[expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : 'Refused: Delivery blocked: Missing result Review required\n']]);
+      expect(stderr.mock.calls).toEqual([[expected === 'reserve' ? 'GitHub reserve: 1499 left < 1500, resets 14:33\n' : expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : 'Refused: Delivery blocked: Missing result Review required\n']]);
       expect(process.exitCode).toBe(2);
     } else {
       await expect(import('../src/main.js')).rejects.toBe(error);
