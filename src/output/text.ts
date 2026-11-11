@@ -1,4 +1,8 @@
-const clean = (value: string) => value.replace(/[\r\n]+/g, ' ').replace(/[⏳⛔]/gu, '❔');
+const clean = (value: string) => {
+  const normalized = value.replace(/[\r\n]+/g, ' ').replace(/[⏳⛔]/gu, '❔');
+  const characters = Array.from(normalized);
+  return characters.length > 300 ? characters.slice(0, 300).join('') + '… (full: FORMAT=json)' : normalized;
+};
 
 /** Compact facts share escaping, omission and ordering; observation stays outside rendering. */
 export function facts(value: object): string[] {

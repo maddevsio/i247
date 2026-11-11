@@ -44,7 +44,7 @@ describe('CLI bootstrap contract', () => {
     config.capacitySource={command:['capacity'],cwd:'/tmp',cacheFile:'/tmp/capacity'};
     expect(JSON.parse(startupContext(config,'observer','sample')).capacity.source).toBe('command');
   });
-  it('shares execution schemas, rejects forbidden/inherited identities and bounds output', () => {
+  it('shares execution schemas, rejects forbidden/inherited identities and keeps complete context in JSON', () => {
     const config = configuration();
     for (const role of ['missing','constructor']) {
       expect(()=>roleCommands(config,role)).toThrow('Unknown role');
@@ -56,7 +56,7 @@ describe('CLI bootstrap contract', () => {
     expect(()=>commandHelp(config,'reviewer','task-update','sample','examples/factory.yaml')).toThrow('unavailable');
     expect(()=>commandHelp(config,'reviewer','pr-status','sample','examples/factory.yaml')).toThrow('supports');
     config.projects.sample.context.product='я'.repeat(10000);
-    expect(()=>startupContext(config,'reviewer','sample')).toThrow('exceeds');
+    expect(JSON.parse(startupContext(config,'reviewer','sample')).project.context.product).toBe(config.projects.sample.context.product);
     expect(()=>authorize(config,{role:'constructor',sessionId:'x'},'github.update')).toThrow('Forbidden');
     expect(()=>authorize(config,{role:'coordinator',sessionId:' '},'github.update')).toThrow('Forbidden');
     expect(()=>authorize(config,actors.reviewer,'github.update')).toThrow('Forbidden');
@@ -134,4 +134,22 @@ it('main executes the same CLI entry and writes one bootstrap document', async (
   const write = vi.spyOn(process.stdout,'write').mockReturnValue(true);
   try { await import('../src/main.js'); expect(JSON.parse(String(write.mock.calls[0][0])).role).toBe('observer'); }
   finally { process.argv=previous;write.mockRestore(); }
+});
+
+
+it('renders briefing with large context pointers without inheriting the JSON bootstrap budget', async () => {
+  const temp = temporaryDirectory('long-briefing-');
+  try {
+    const config = configuration();
+    config.projects.sample.context.product = 'Context pointer '.repeat(2000);
+    const path = join(temp.path, 'config.yaml');
+    writeFileSync(path, (await import('yaml')).stringify(config));
+    const output: string[] = [];
+    runCli(['--config', path, '--role', 'implementer', '--project', 'sample', 'briefing'], value => output.push(value));
+    expect(output[0]).toContain('context.product: ' + config.projects.sample.context.product.slice(0, 300) + '… (full: FORMAT=json)');
+    expect(output[0]).toContain('commands: make task-update');
+    expect(output[0].trim().split('\n').at(-1)).toMatch(/^next:/);
+    runCli(['--config', path, '--role', 'implementer', '--project', 'sample', '--format', 'json', 'briefing'], value => output.push(value));
+    expect(JSON.parse(output[1]).project.context.product).toBe(config.projects.sample.context.product);
+  } finally { temp.remove(); }
 });

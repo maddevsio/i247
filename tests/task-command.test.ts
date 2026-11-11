@@ -23,11 +23,10 @@ it('renders compact read-only task Markdown through the CLI using controlled Git
   expect(execFileSync).toHaveBeenCalled();
 });
 
-it('exposes bounded brief JSON through the public task command and retains full JSON', () => {
+it('exposes brief as text through the public task command and retains full JSON', () => {
   const output: string[] = [];
   const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8'];
   runCli([...args, '--format', 'brief', 'task-status'], value => output.push(value));
-  expect(Buffer.byteLength(output[0], 'utf8')).toBeLessThanOrEqual(6144);
   expect(output[0]).toContain('next: Coordinator');
   expect(output[0]).not.toContain('null');
   runCli([...args, '--format', 'json', 'task-status'], value => output.push(value));
