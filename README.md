@@ -13,13 +13,16 @@ Start with the configured role and project:
 
 ```sh
 make context-get ROLE=coordinator PROJECT=sample
-make task-status ISSUE=26 FORMAT=json
+make task-status PROJECT=sample ISSUE=26 FORMAT=brief
+make task-status PROJECT=sample ISSUE=26 FORMAT=json
 make command-help COMMAND=task-update ROLE=coordinator PROJECT=sample
 ```
 
 Bootstrap lists executable role-appropriate Make commands, required inputs,
 context pointers and authority. It reads configuration only; it claims no work.
-`command-help` returns the same JSON input schema used by execution. Get current
+`command-help` returns the same JSON input schema used by execution. The brief is UTF-8 JSON bounded to 6 KiB; full JSON contains history and evidence.
+Its advisory observations retain yes/no/unknown, reasons, references and next actions; admission yes is advice, not runtime permission. If essential facts cannot fit, brief fails with the full JSON command instead of hiding them.
+Get current
 version, assignment/cycle and permitted next action from `task-status`; use the
 actual assigned T3 thread ID as `SESSION`. Configuration `roles.<id>.permissions` holds internal authorization policy,
 not advertised endpoints. Selecting a role is a trusted local operator boundary,
@@ -28,8 +31,8 @@ not OS authentication against unrestricted shell users.
 Publish an authorized operation from a JSON file:
 
 ```sh
-make task-update ROLE=implementer SESSION=actual-thread-id INPUT=operation.json
-make task-decision ROLE=reviewer SESSION=actual-review-thread-id INPUT=decision.json
+make task-update PROJECT=sample ROLE=implementer SESSION=actual-thread-id INPUT=operation.json
+make task-decision PROJECT=sample ROLE=reviewer SESSION=actual-review-thread-id INPUT=decision.json
 ```
 
 Commands enforce role, current ownership, version, requirements hash, revision,
@@ -40,9 +43,9 @@ One writer acts on each conflicting body at a time. The configured account must
 match the body writer. No manual body editing is needed for normal operation.
 
 ```sh
-make pr-status PR=30 ISSUE=26 FORMAT=markdown
-make pr-check PR=30 ISSUE=26 SHA=full-candidate-sha
-make ci-status SHA=full-candidate-sha
+make pr-status PROJECT=sample PR=30 ISSUE=26 FORMAT=markdown
+make pr-check PROJECT=sample PR=30 ISSUE=26 SHA=full-candidate-sha
+make ci-status PROJECT=sample SHA=full-candidate-sha
 make capacity
 ```
 
@@ -51,6 +54,22 @@ To connect elsewhere, set its `cwd` to your Fleet checkout; `command` is `[make,
 `cacheFile` holds sanitized observations in ignored `.state/`; paths are relative to the config file.
 Read `products[].quota` for quotas and `observed_at`/`freshness` for age; `cached: true` means reuse within 60 seconds.
 Without `capacitySource`, capacity is `unknown`; failed sources also remain `unknown`, never inferred availability.
+
+Every project-scoped command requires an explicit configured `PROJECT`; use the
+same `CONFIG` and project in subsequent commands, and match `projectId` in task
+operation JSON. `capacity` and `ci-check` are factory-wide. Project roots are
+relative to the configuration file, and project readiness selects the repository
+and CI workflow. Missing project CI is reported as unavailable. For a two-target
+configuration, adapt [examples/two-target.yaml](examples/two-target.yaml), then run:
+
+```sh
+make context-get ROLE=implementer PROJECT=alpha CONFIG=examples/two-target.yaml
+make ci-status PROJECT=alpha CONFIG=examples/two-target.yaml SHA=full-candidate-sha
+make context-get ROLE=implementer PROJECT=beta CONFIG=examples/two-target.yaml
+```
+
+The example repositories and checkouts are placeholders and must be configured
+for the actual targets before use.
 
 CI adds a generated `brief` with exact SHA/run/attempt, failed stage, available
 bounded diagnostic, observed gate metrics and next action. The same structured

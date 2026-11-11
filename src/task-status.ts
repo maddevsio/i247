@@ -17,6 +17,7 @@ function executionStatus(facts: TaskObservation) {
     trigger: 'Canonical assignment with reconciled requirements and actual worker receipt',
     sourceTimestamp: null as string | null, sourceRefs: [facts.issue.html_url],
     requirementsCurrent: false, requirements: 'Unknown — no assigned snapshot', progress: null as null | { revision: string; timestamp: string; refs: string[] },
+    reported: null as null | { reason: string; next: string; trigger: string; at: string; reference: string; revision: string; requirementsHash: string | null; requirementsCurrent: boolean | null },
     slices: [] as Extract<TaskObservation['records'][number]['record'], { kind: 'worker-progress' }>['slices'] };
   if (!assigned || assignment?.kind !== 'assignment') return baseline;
   if (assignment.issue !== facts.issue.html_url) throw new Error('Assignment names a different canonical issue');
@@ -31,6 +32,9 @@ function executionStatus(facts: TaskObservation) {
   const requirementSource = reconciled ?? assigned;
   const common = { ...baseline, owner: assignment.owner, cycle: assignment.workCycle,
     thread: binding?.record.kind === 'binding-receipt' ? binding.record.link : baseline.thread,
+    reported: reported?.record.kind === 'worker-progress' ? { reason: reported.record.reason, next: reported.record.next,
+      trigger: reported.record.trigger, at: reported.timestamp, reference: reported.url, revision: reported.record.revision,
+      requirementsHash: reported.record.requirementsHash ?? null, requirementsCurrent: reported.record.requirementsHash ? reported.record.requirementsHash === observed && observed === expected.hash : null } : null,
     sourceTimestamp: requirementSource.timestamp,
     sourceRefs: [facts.issue.html_url, assigned.url, requirementSource.url, ...(binding ? [binding.url] : [])] };
   if (observed !== expected.hash) return { ...common, phase: '⛔ blocked — requirements changed',
@@ -41,6 +45,9 @@ function executionStatus(facts: TaskObservation) {
     reason: 'Assignment exists; no current owner/cycle progress record proves execution started.',
     next: `${assignment.owner} publishes own actual progress/stop/next trigger; coordinator does not invent running state.`,
     trigger: 'Worker-authored progress record for this assignment/cycle', requirementsCurrent: true, requirements: 'Matched — current MAIN snapshot' };
+  if (!reported.record.requirementsHash || reported.record.requirementsHash !== observed) return { ...common, phase: '❔ unknown — worker report unverified',
+    reason: 'Worker report is unverified for current requirements.', next: `${assignment.owner} records a result for current requirements.`,
+    trigger: 'Worker-authored result for the current requirements', requirementsCurrent: true, requirements: 'Matched — current MAIN snapshot' };
   return { ...common, phase: '⏳ pending — reported work; independent verification required', requirementsCurrent: true, requirements: 'Matched — current MAIN snapshot',
     reason: reported.record.reason, next: reported.record.next, trigger: reported.record.trigger,
     sourceTimestamp: reported.timestamp, sourceRefs: [...common.sourceRefs, reported.url],
@@ -52,9 +59,9 @@ export function taskStatus(facts: TaskObservation) {
   const status = executionStatus(facts);
   return { ...status, nativeState: facts.issue.state, executionPhase: status.phase,
     ...(facts.issue.state === 'closed' ? { phase: 'Closed — native GitHub issue',
-      reason: 'GitHub reports this issue closed; closure alone does not prove criteria passed.',
-      next: 'Inspect scoped evidence and decisions before claiming delivery; no new assignment implied.',
-      trigger: 'Explicit follow-up or reopening, with current ownership reconciled',
+      reason: `GitHub reports this issue closed; closure alone does not prove criteria passed. Reported reason: ${status.reason}`,
+      next: `Inspect scoped evidence and decisions before claiming delivery; no new assignment implied. Reported next: ${status.next}`,
+      trigger: `Explicit follow-up or reopening, with current ownership reconciled. Reported trigger: ${status.trigger}`,
       sourceTimestamp: facts.issue.updated_at } : {}) };
 }
 
@@ -71,7 +78,7 @@ export function projectTaskStatus(config: ReadinessConfig, number: number, now =
   const metadata = observation.metadata;
   const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
     const purpose = row.source === 'review' ? 'review' as const : 'acceptance' as const;
-    return { scope: row.id, purpose, decision: currentDecision(parent.requirementsCurrent ? metadata : null, purpose, row.id, parent.progress?.revision ?? '', config.decisionRoles?.[purpose]) };
+    return { scope: row.id, purpose, decision: currentDecision(parent.requirementsCurrent ? metadata : null, purpose, row.id, metadata?.progress?.sha ?? parent.progress?.revision ?? '', config.decisionRoles?.[purpose]) };
   });
   const publication = pendingPublications(metadata).map(r => ({ requestId: r.id, ...r.publication }));
   const failed = publication.filter(r => r.error !== null);
