@@ -63,6 +63,10 @@ it('uses the selected repository for issue and PR observations with overlapping 
   runCli([...args, '--pr', '17', 'pr-status'], () => {});
   expect(f.calls.length).toBeGreaterThan(0);
   expect(f.calls.every(call => call.endpoint.includes('maddevsio/project-24-7'))).toBe(true);
+  f.calls.length = 0;
+  const file = request({ projectId: 'other', issue: 8, requestId: 'cross-project', expectedVersion: 1, action: 'reconcile' });
+  expect(() => runCli(['--config', configPath, '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--input-file', file, 'github-call', 'github.update'], () => {})).toThrow('must match');
+  expect(f.calls).toEqual([]);
 });
 
 it('prints published-but-blocked result and rejects completion while preserving its canonical record', () => {
