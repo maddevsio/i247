@@ -3,6 +3,9 @@ projects:
   sample:
     root: ..
     language: en
+    capacity:
+      github:
+        reserve: 1000
     operatingRules:
       - id: head-contains-main
         text: "Before deliver the PR head must contain origin/main; otherwise merge main, CI, task-result, then narrow re-check."
