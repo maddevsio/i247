@@ -1,10 +1,10 @@
+import { earlierDecisionScopes, requireEarlierDecisions, decisionsFor, decisionPermission } from './decisions.js';
 import { supersedePublications } from './publication-state.js';
 import { rethrowGithubRateLimit } from './github-process.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { decisionNotesSchema } from './decision-notes.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { earlierDecisionScopes, requireEarlierDecisions, decisionsFor, decisionPermission } from './decisions.js';
 import type { FactoryConfig } from './config.js';
 import { authorize, type Actor } from './authorization.js';
 import { bodyStateSchema, progressSchema, checkpointFactsSchema, currentDecision, refusePendingPublication, pendingPublications, readBodyState, replaceBodyState, type BodyState } from './github-body.js';
