@@ -1,4 +1,9 @@
 version: 1
+# Fleet checkout on this machine; change cwd for another installation.
+capacitySource:
+  command: [make, -s, agent-capacity, FORMAT=json]
+  cwd: /path/to/example-fleet
+  cacheFile: ../.state/capacity-cache.json
 projects:
   sample:
     root: ..
