@@ -180,7 +180,22 @@ describe('bounded actionable GitHub task status', () => {
     expect(status().sourceRefs).toContain(`${root}#issuecomment-3`);
     currentBody = null;
     expect(status).toThrow('lacks canonical');
-    expect(() => issueRequirements('no required heading')).toThrow('unknown');
+    expect(issueRequirements('no required heading')).toBe('no required heading');
+  });
+
+  it('hashes arbitrary issue text without managed metadata or execution views and rejects empty requirements', () => {
+    const metadata = '<!-- project-24-7:metadata:start -->\nManaged metadata\n<!-- project-24-7:metadata:end -->';
+    const execution = '<!-- project-24-7:execution:start -->\n## Outcome and problem\nGenerated view\n<!-- project-24-7:execution:end -->';
+    for (const text of ['## Цель\r\nНазначить задачу.\r\n## Сделать\r\nПроверить результат.\r\n', 'Plain requirements without headings.']) {
+      const unmanaged = text.trim();
+      const source = metadata + '\n\n' + text + '\n\n' + execution;
+      expect(issueRequirements(source)).toBe(unmanaged);
+      expect(digest(issueRequirements(source))).toBe(digest(unmanaged));
+      expect(issueRequirements(source.replace('Managed metadata', 'Updated metadata').replace('Generated view', 'Updated view'))).toBe(unmanaged);
+    }
+    for (const empty of ['', ' \r\n\t', metadata, execution, metadata + '\n\n' + execution]) {
+      expect(() => issueRequirements(empty)).toThrow('unknown');
+    }
   });
 
   it('reports owner-declared concrete wait/next/trigger and bounded child blockers without inventing child assignments', () => {
@@ -218,7 +233,7 @@ describe('bounded actionable GitHub task status', () => {
       expect(() => issueRequirements(broken)).toThrow('managed metadata markers');
     }
     expect(() => issueRequirements(body + body)).toThrow('Ambiguous');
-    expect(() => issueRequirements('<!--\n## Outcome\n-->\nText\n')).toThrow('unknown');
+    expect(issueRequirements('<!--\n## Outcome\n-->\nText\n')).toBe('<!--\n## Outcome\n-->\nText');
     const commented = body + '\n<!--\n## Outcome and problem\n-->\n';
     expect(issueRequirements(commented)).toBe(commented);
     expect(issueRequirements('<!--\n## Outcome\n-->\n' + body)).toBe(body);
@@ -230,7 +245,8 @@ describe('bounded actionable GitHub task status', () => {
     for (const prefix of ['Literal `<!--` marker.\n\n', 'Escaped \\<!-- marker.\n\n', 'Literal ``<!-- ` marker``.\n\n']) {
       expect(issueRequirements(prefix + body)).toBe(body);
     }
-    expect(() => issueRequirements('Escaped backslash \\\\<!--\n## Outcome\n-->\n')).toThrow('unknown');
+    const escapedComment = 'Escaped backslash \\\\<!--\n## Outcome\n-->\n';
+    expect(issueRequirements(escapedComment)).toBe(escapedComment.trim());
   });
 
   it('accepts the concise outcome heading without changing its bytes or guessing missing content', () => {
@@ -247,7 +263,7 @@ describe('bounded actionable GitHub task status', () => {
     const literal = '## Outcome\nDocument `<!--` and \\<!-- markers.\n';
     expect(issueRequirements(literal)).toBe(literal);
     expect(() => issueRequirements('## Outcome\nText\n\n' + body)).toThrow('Ambiguous');
-    expect(() => issueRequirements('```\n## Outcome\nText\n```')).toThrow('unknown');
+    expect(issueRequirements('```\n## Outcome\nText\n```')).toBe('```\n## Outcome\nText\n```');
   });
 
   it('keeps narrative and repeated provenance out of the compact view while retaining full historical detail', () => {
