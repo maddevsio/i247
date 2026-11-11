@@ -52,9 +52,9 @@ export function taskStatus(facts: TaskObservation) {
   const status = executionStatus(facts);
   return { ...status, nativeState: facts.issue.state, executionPhase: status.phase,
     ...(facts.issue.state === 'closed' ? { phase: 'Closed — native GitHub issue',
-      reason: 'GitHub reports this issue closed; closure alone does not prove criteria passed.',
-      next: 'Inspect scoped evidence and decisions before claiming delivery; no new assignment implied.',
-      trigger: 'Explicit follow-up or reopening, with current ownership reconciled',
+      reason: `GitHub reports this issue closed; closure alone does not prove criteria passed. Reported reason: ${status.reason}`,
+      next: `Inspect scoped evidence and decisions before claiming delivery; no new assignment implied. Reported next: ${status.next}`,
+      trigger: `Explicit follow-up or reopening, with current ownership reconciled. Reported trigger: ${status.trigger}`,
       sourceTimestamp: facts.issue.updated_at } : {}) };
 }
 

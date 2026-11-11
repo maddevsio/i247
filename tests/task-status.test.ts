@@ -6,6 +6,7 @@ import { loadConfig } from '../src/config-file.js';
 import { runCli } from '../src/cli.js';
 import { observeTask, issueRequirements } from '../src/task-observation.js';
 import { projectTaskStatus, taskStatus, taskStatusMarkdown } from '../src/task-status.js';
+import { taskBrief } from '../src/task-brief.js';
 import { replaceBodyState } from '../src/github-body.js';
 import { canonicalState, canonicalText } from './github-fixture.js';
 
@@ -30,6 +31,7 @@ const progress = () => ({ ...relation, kind: 'worker-progress', requestId: 'own-
     { issue: 12, phase: 'implementing', reason: 'Read-only status under development; lifecycle not delivered.', next: 'Deliver read-only candidate.', trigger: 'Exact candidate gate' }] });
 const settings = () => loadConfig('examples/factory.yaml').projects.sample.githubReadiness!;
 let currentBody: string | null;
+let nativeState: 'open' | 'closed';
 let records: ReturnType<typeof comment>[];
 let childRecords: Map<number, ReturnType<typeof comment>[]>;
 let childBodies: Map<number, string>;
@@ -39,13 +41,23 @@ function install() {
     const number = Number(endpoint.match(/\/issues\/(\d+)/)![1]);
     if (endpoint.includes('/comments')) return JSON.stringify(number === 8 ? records : childRecords.get(number) ?? []);
     return JSON.stringify({ number, title: `Issue ${number}`, body: childBodies.get(number) ?? currentBody, html_url: `https://github.com/maddevsio/project-24-7/issues/${number}`, updated_at: now,
-      state: 'open', labels: [{ name: 'ready' }] });
+      state: nativeState, labels: [{ name: 'ready' }] });
   });
 }
-beforeEach(() => { childRecords = new Map(); childBodies = new Map(); currentBody = body; records = [comment(1, assignment)]; vi.mocked(execFileSync).mockReset(); install(); });
+beforeEach(() => { childRecords = new Map(); childBodies = new Map(); currentBody = body; nativeState = 'open'; records = [comment(1, assignment)]; vi.mocked(execFileSync).mockReset(); install(); });
 const status = () => taskStatus(observeTask(settings(), 8));
 
 describe('bounded actionable GitHub task status', () => {
+  it('preserves a reported blocker through the closed-issue projection and brief', () => {
+    nativeState = 'closed';
+    records.push(comment(3, { ...progress(), reason: 'Blocked: waiting for security review', next: 'Request security review', trigger: 'Security review reply' }));
+    const projected = projectTaskStatus(settings(), 8);
+    const brief = JSON.parse(taskBrief(projected, { project: 'sample', config: 'examples/factory.yaml' }));
+    expect(brief).toMatchObject({ state: 'closed', phase: 'Closed — native GitHub issue' });
+    expect(brief.reason).toContain('Blocked: waiting for security review');
+    expect(brief.next).toContain('Request security review');
+    expect(brief.trigger).toContain('Security review reply');
+  });
   it('accepts the actual shipped issue template as a canonical task description', () => {
     const template = readFileSync('.github/ISSUE_TEMPLATE/production-task.md', 'utf8');
     expect(issueRequirements(template)).toContain('## Acceptance');
