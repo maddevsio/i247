@@ -30,6 +30,20 @@ describe('direct authenticated CI observation', () => {
     expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain(`repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=${head}&per_page=100`);
   });
 
+  it('reuses only terminal, identity-validated jobs within the supplied operation and rechecks the run', () => {
+    const jobs = new Map<string, (typeof job)[]>();
+    reply(run, { total_count: 1, jobs: [job] }, run);
+    expect(ciSnapshot(config(), { sha: head, run: '42' }, jobs).status).toBe('success');
+    expect(ciSnapshot(config(), { sha: head, run: '42' }, jobs).status).toBe('success');
+    expect(childProcess.spawnSync).toHaveBeenCalledTimes(3);
+    reply({ ...run, run_attempt: 2 }, { total_count: 1, jobs: [{ ...job, run_attempt: 2 }] });
+    expect(ciSnapshot(config(), { sha: head, run: '42' }, jobs).run?.run_attempt).toBe(2);
+    reply({ ...run, status: 'in_progress', conclusion: null }, { total_count: 1, jobs: [{ ...job, status: 'in_progress' }] });
+    expect(ciSnapshot(config(), { sha: head, run: '42' }, jobs).status).toBe('pending');
+    reply({ ...run, head_sha: merge });
+    expect(ciSnapshot(config(), { sha: head, run: '42' }, jobs).status).toBe('stale');
+  });
+
   it('never treats empty discovery, empty jobs or missing required jobs as success', () => {
     reply({ total_count: 0, workflow_runs: [] });
     expect(ciSnapshot(config(), { sha: head })).toMatchObject({ status: 'no-run', run: null });

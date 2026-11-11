@@ -87,17 +87,21 @@ export function replaceReadiness(body: string, section: string): string {
   return body.slice(0, body.indexOf(start)) + section + body.slice(body.indexOf(end) + end.length);
 }
 
-export function observeCi(config: ReadinessConfig, facts: PrObservation) {
+export function observeCi(config: ReadinessConfig, facts: PrObservation, completedJobs?: Parameters<typeof ciSnapshot>[2]) {
   return config.outcomes.some(row => row.source === 'ci')
-    ? ciSnapshot({ ciSource: config.ciSource }, { sha: facts.pull.head.sha }) : null;
+    ? ciSnapshot({ ciSource: config.ciSource }, { sha: facts.pull.head.sha }, completedJobs) : null;
 }
 
 /** Explicit sole-writer publication: observe, guard, mutate once, then exact readback. */
 export function publishReadiness(config: ReadinessConfig, number: number, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }) {
+  return publishWithJobs(config, number, new Map(), expectedHead, prose);
+}
+
+function publishWithJobs(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }) {
   verifyBodyWriter(config);
   const first = observePr(config, number);
   if (expectedHead !== undefined && first.pull.head.sha !== expectedHead) throw new Error('Publication candidate SHA is stale');
-  const firstCi = observeCi(config, first);
+  const firstCi = observeCi(config, first, completedJobs);
   const section = readinessMarkdown(prStatus(config, first, firstCi));
   const current = first.pull.body ?? '';
   let body: string;
@@ -112,7 +116,7 @@ export function publishReadiness(config: ReadinessConfig, number: number, expect
     body = desired;
   } else body = replaceReadiness(current, section);
   const second = observePr(config, number);
-  const secondCi = observeCi(config, second);
+  const secondCi = observeCi(config, second, completedJobs);
   if (JSON.stringify(first) !== JSON.stringify(second)
     || section !== readinessMarkdown(prStatus(config, second, secondCi))
     || JSON.stringify({ ...firstCi, observed_at: undefined }) !== JSON.stringify({ ...secondCi, observed_at: undefined })) throw new Error('PR facts changed before publication; reconcile and explicitly retry');
@@ -125,6 +129,7 @@ export function publishReadiness(config: ReadinessConfig, number: number, expect
 
 /** Reconcile and publish first; delivery remains blocked if the incoming table was missing/stale. */
 export function prCheck(config: ReadinessConfig, number: number, expectedHead?: string) {
+  const completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]> = new Map();
   const observed = observePr(config, number);
   const blockers: { criterion: string; owner: string; next: string }[] = [];
   if (expectedHead !== undefined && observed.pull.head.sha !== expectedHead) return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
@@ -134,12 +139,12 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
   try { section = managedSection(beforeBody, start, end); }
   catch { return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
     blockers: [{ criterion: 'Malformed managed table', owner: config.bodyWriter, next: 'Use guarded prose cleanup with the current body hash, then retry pr-check' }] }; }
-  const initialCi = observeCi(config, observed);
+  const initialCi = observeCi(config, observed, completedJobs);
   const initial = prStatus(config, observed, initialCi);
   const priorCurrent = section !== null && beforeBody.slice(section.start, section.end) === readinessMarkdown(initial);
-  const publication = publishReadiness(config, number, observed.pull.head.sha);
+  const publication = publishWithJobs(config, number, completedJobs, observed.pull.head.sha);
   const after = observePr(config, number);
-  const nativeCi = observeCi(config, after);
+  const nativeCi = observeCi(config, after, completedJobs);
   const ci = nativeCi ? ciNext(nativeCi, after.pull.head.ref ?? '', String(number)) : null;
   if (ci && ci.state !== 'verified-green') blockers.push({ criterion: `Current-SHA native CI: ${ci.state}`,
     owner: 'GitHub Actions / authorized CI operator', next: ci.command ?? ci.next });
