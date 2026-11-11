@@ -43,7 +43,10 @@ never independent acceptance. No assignment means unassigned/unknown, even if a
 ready label or human header says running. Child progress is explicitly scoped to
 the parent's existing owner, never a separate assignment invented by the renderer.
 
-Requirements hash uses the exact MAIN body starting at `## Outcome and problem`.
+Requirements hash uses the exact MAIN body starting at one real `## Outcome and problem`
+or `## Outcome` heading, outside code fences and HTML comments. The concise heading
+requires nonempty outcome content before the next heading; comment-only content
+does not qualify. Returned requirements retain their original bytes.
 Managed header is excluded; history is not reverse-parsed as current authority.
 Snapshots are SHA-256 checked. Latest matching owner/cycle reconciliation supersedes
 the old snapshot without deleting it. Projection timestamps come from source
