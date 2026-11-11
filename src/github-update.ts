@@ -18,6 +18,7 @@ export const githubUpdateInput = z.discriminatedUnion('action', [retryInput,
   z.strictObject({ ...base, action: z.literal('release'), assignmentId: text, workCycle: z.number().int().positive(), disposition: z.enum(['stopped', 'completed']), reason: text, reference: z.url() }),
   z.strictObject({ ...base, action: z.literal('assign'), targetId: text, targetOwner: text, targetRole: text, targetSession: text, targetReference: z.url().startsWith('t3-thread://'), scope }),
   z.strictObject({ ...base, action: z.literal('progress'), pr: z.number().int().positive(), workCycle: z.number().int().positive(), progress: progressSchema.omit({ at: true, role: true, sessionId: true, assignmentId: true, operationId: true, workCycle: true, requirementsHash: true }) }),
+  z.strictObject({ ...base, action: z.literal('start'), assignmentId: text, workCycle: z.number().int().positive(), facts: checkpointFactsSchema }),
   z.strictObject({ ...base, action: z.literal('checkpoint'), assignmentId: text, workCycle: z.number().int().positive(), facts: checkpointFactsSchema, progress: text.nullable() }),
   z.strictObject({ ...base, action: z.literal('assign-decision'), purpose: z.enum(['review', 'acceptance']), targetId: text,
     targetOwner: text, targetRole: text, targetSession: text, targetReference: z.url().startsWith('t3-thread://'), scope }),
@@ -264,6 +265,10 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
       if (!state.assignment?.active) throw new Error('Active primary assignment required');
       if (input.action === 'rework') {
         if (input.workCycle !== state.assignment.workCycle) throw new Error('Stale work cycle');
+        if (state.execution) {
+          state.executionHistory ??= [];
+          state.executionHistory.push(state.execution);
+        }
         state.assignment.workCycle++;
         state.decisionAssignments.forEach(a => { a.active = false; });
         state.progress = null;
@@ -279,19 +284,27 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
     } else {
       if (actor.role === config.topology.coordinator) throw new Error('Coordinator cannot author specialist progress/reconciliation');
       if (state.assignment) owned(state, actor); else parentScope(config.projects[input.projectId].githubReadiness!, actor, input.issue);
-      if (input.action === 'checkpoint') {
+      if (input.action === 'checkpoint' || input.action === 'start') {
         const assignment = owned(state, actor);
         if (assignment.id !== input.assignmentId || assignment.workCycle !== input.workCycle) throw new Error('Current primary assignment ID/cycle required');
         const previous = state.execution;
+        if (input.action === 'start' && previous) throw new Error('Execution already recorded; cannot backdate start');
         state.execution = { ...input.facts, assignmentId: assignment.id, workCycle: assignment.workCycle,
-          startedAt: previous?.startedAt ?? now, progressedAt: input.progress !== null && input.progress !== previous?.progress ? now : previous?.progressedAt ?? null,
-          progress: input.progress ?? previous?.progress ?? null };
+          startedAt: input.action === 'start' ? now : previous?.startedAt ?? null,
+          progressedAt: input.action === 'checkpoint' && input.progress !== null && input.progress !== previous?.progress ? now : previous?.progressedAt ?? null,
+          progress: input.action === 'checkpoint' ? input.progress ?? previous?.progress ?? null : null };
       } else if (input.action === 'progress') {
         const assignment = owned(state, actor);
         if (assignment.workCycle !== input.workCycle) throw new Error('Stale work cycle');
         const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
         if (head.head.sha !== input.progress.sha) throw new Error('Result SHA differs from actual PR head');
         if (input.progress.outcomes?.some(result => !assignment.scope.includes(result.id) || !settings.outcomes.some(row => row.id === result.id && row.source === 'result'))) throw new Error('Result outside owned configured criterion scope');
+        const previous = state.progress;
+        const substantive = (value: typeof input.progress) => digest({ sha: value.sha, evidence: value.evidence, outcomes: value.outcomes, slices: value.slices });
+        if (!previous || substantive(previous) !== substantive(input.progress)) {
+          state.execution ??= { assignmentId: assignment.id, workCycle: assignment.workCycle, input: null, output: null, resources: null, checkpointDue: null, wait: null, next: null, startedAt: null, progressedAt: null, progress: null };
+          state.execution.progressedAt = now;
+        }
         state.progress = { ...input.progress, at: now, role: actor.role, sessionId: actor.sessionId, assignmentId: assignment.id, workCycle: assignment.workCycle, operationId: input.requestId, requirementsHash: state.requirements.hash };
       } else {
         const current = observeTask(settings, input.issue).issue;

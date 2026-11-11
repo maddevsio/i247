@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { actors } from './fixture.js';
 import { githubFixture } from './github-fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { projectTaskStatus } from '../src/task-status.js';
+import { actors, candidateSha } from './fixture.js';
 import { updateGithubTask } from '../src/github-update.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -10,18 +10,20 @@ let f: ReturnType<typeof githubFixture>;
 beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); });
 const facts = { input: 'Current BODY', output: 'Candidate PR', resources: ['schema'], checkpointDue: '2026-11-12T00:00:00Z', wait: null, next: 'Implement' };
 const request = (id: string, version: number) => ({ projectId: 'sample', issue: 8, expectedVersion: version, requestId: id, action: 'checkpoint', assignmentId: 'owned-work', workCycle: 1, facts, progress: null });
+const startRequest = (id: string, version: number) => ({ projectId: 'sample', issue: 8, expectedVersion: version, requestId: id, action: 'start', assignmentId: 'owned-work', workCycle: 1, facts });
 const at = (time: string) => () => new Date(time);
 
 it('records owned execution, substantive progress and a wait without refreshing progress on repeat or retry', () => {
-  const first = request('start', 1);
+  const first = startRequest('start', 1);
   updateGithubTask(f.config, actors.implementer, first, at('2026-11-11T00:00:00Z'));
   expect(f.state().execution).toMatchObject({ startedAt: '2026-11-11T00:00:00.000Z', progressedAt: null, ...facts });
-  const next = { ...request('progress', 2), progress: 'Implemented schema' };
+  updateGithubTask(f.config, actors.implementer, request('later-checkpoint', 2), at('2026-11-11T00:30:00Z'));
+  const next = { ...request('progress', 3), progress: 'Implemented schema' };
   updateGithubTask(f.config, actors.implementer, next, at('2026-11-11T01:00:00Z'));
-  const wait = { ...request('wait', 3), facts: { ...facts, wait: 'Review', next: null } };
+  const wait = { ...request('wait', 4), facts: { ...facts, wait: 'Review', next: null } };
   updateGithubTask(f.config, actors.implementer, wait, at('2026-11-11T02:00:00Z'));
   expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).execution).toMatchObject({ wait: 'Review', next: null, progressedAt: '2026-11-11T01:00:00.000Z' });
-  updateGithubTask(f.config, actors.implementer, { ...request('repeat', 4), progress: 'Implemented schema' }, at('2026-11-11T03:00:00Z'));
+  updateGithubTask(f.config, actors.implementer, { ...request('repeat', 5), progress: 'Implemented schema' }, at('2026-11-11T03:00:00Z'));
   updateGithubTask(f.config, actors.implementer, { projectId: 'sample', issue: 8, requestId: 'repeat', action: 'retry' }, at('2026-11-11T04:00:00Z'));
   expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).execution).toMatchObject({ startedAt: '2026-11-11T00:00:00.000Z', progressedAt: '2026-11-11T01:00:00.000Z', progress: 'Implemented schema' });
 });
@@ -36,13 +38,31 @@ it('rejects malformed facts and foreign or stale ownership and projects legacy f
 });
 
 it('preserves facts on release and starts a fresh assigned cycle without inheriting them', () => {
-  updateGithubTask(f.config, actors.implementer, request('start', 1), at('2026-11-11T00:00:00Z'));
+  const start = startRequest('start', 1);
+  updateGithubTask(f.config, actors.implementer, start, at('2026-11-11T00:00:00Z'));
   updateGithubTask(f.config, actors.coordinator, { projectId: 'sample', issue: 8, expectedVersion: 2, requestId: 'release', action: 'release',
     assignmentId: 'owned-work', workCycle: 1, disposition: 'stopped', reason: 'Owner stopped', reference: 't3-thread://v2/environment/worker' });
   expect(f.state().assignmentHistory?.[0].execution?.startedAt).toBe('2026-11-11T00:00:00.000Z');
   updateGithubTask(f.config, actors.coordinator, { projectId: 'sample', issue: 8, expectedVersion: 3, requestId: 'assign', action: 'assign',
     targetId: 'new', targetOwner: 'new', targetRole: 'implementer', targetSession: 'new', targetReference: 't3-thread://v2/environment/new', scope: ['SCOPE'] });
   expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).execution).toBeNull();
-  updateGithubTask(f.config, { ...actors.implementer, sessionId: 'new' }, { ...request('new-start', 4), assignmentId: 'new', workCycle: 2 }, at('2026-11-12T00:00:00Z'));
+  updateGithubTask(f.config, { ...actors.implementer, sessionId: 'new' }, { ...start, requestId: 'new-start', expectedVersion: 4, assignmentId: 'new', workCycle: 2 }, at('2026-11-12T00:00:00Z'));
   expect(f.state().execution).toMatchObject({ startedAt: '2026-11-12T00:00:00.000Z', progressedAt: null, workCycle: 2 });
+});
+
+it('keeps an unrecorded start unknown, records candidate progress only when substantive, and retains the cycle on rework', () => {
+  updateGithubTask(f.config, actors.implementer, request('late', 1), at('2026-11-11T00:30:00Z'));
+  expect(f.state().execution?.startedAt).toBeNull();
+  const start = startRequest('late-start', 2);
+  expect(() => updateGithubTask(f.config, actors.implementer, start)).toThrow('cannot backdate');
+  const result = { projectId: 'sample', issue: 8, expectedVersion: 2, requestId: 'result', action: 'progress', pr: 17, workCycle: 1,
+    progress: { sha: candidateSha, reason: 'Candidate', next: 'Review', trigger: 'Reply', evidence: [], slices: [] } };
+  updateGithubTask(f.config, actors.implementer, result, at('2026-11-11T01:00:00Z'));
+  expect(f.state().execution?.progressedAt).toBe('2026-11-11T01:00:00.000Z');
+  updateGithubTask(f.config, actors.implementer, { projectId: 'sample', issue: 8, requestId: 'result', action: 'retry' }, at('2026-11-11T02:00:00Z'));
+  updateGithubTask(f.config, actors.implementer, { ...result, requestId: 'same-result', expectedVersion: f.state().version, progress: { ...result.progress, next: 'Still waiting' } }, at('2026-11-11T03:00:00Z'));
+  expect(f.state().execution?.progressedAt).toBe('2026-11-11T01:00:00.000Z');
+  updateGithubTask(f.config, actors.coordinator, { projectId: 'sample', issue: 8, expectedVersion: f.state().version, requestId: 'rework', action: 'rework', pr: 17, workCycle: 1 });
+  expect(f.state().execution).toBeNull();
+  expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).executionHistory[0]).toMatchObject({ workCycle: 1, progressedAt: '2026-11-11T01:00:00.000Z' });
 });
