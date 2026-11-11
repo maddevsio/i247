@@ -66,10 +66,10 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
   // Assignment receipts keep their derived target ID; find retries by the semantic fingerprint.
   if (pull) {
-    for (const receipt of state?.requests ?? []) {
+    for (const receipt of state!.requests) {
       if (!receipt.publication) continue;
       const originalHead = receipt.publication.sha;
-      const originalSemantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: originalHead, generation: coordinator ? null : assignment!.id });
+      const originalSemantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: originalHead, generation: assignment!.id });
       if ((receipt.id.startsWith(`verb-${originalSemantic}-`) || receipt.id.startsWith(`comment-verb-${originalSemantic}-`)) && originalHead !== pull.head.sha) {
         throw new VerbRefusal(`head changed since the original request (${originalHead} → ${pull.head.sha}); re-check the new head`);
       }

@@ -14,6 +14,8 @@ it('identifies the decision owner and distinguishes an exact retry from a new re
   state.requests.push({ id: 'review', digest: 'a'.repeat(64), publication: { pr: 17, sha: candidateSha, workCycle: 1, status: 'pending', error: null } });
   expect(() => refusePendingPublication(state, 'other')).toThrow(/review.*reviewer/);
   refusePendingPublication(state, 'review');
+  state.requests[0].id = 'comment-review';
+  expect(() => refusePendingPublication(state)).toThrow(/comment-review.*reviewer/);
   state.requests[0].publication!.status = 'published';
   refusePendingPublication(state);
 });
