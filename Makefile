@@ -9,15 +9,15 @@ help:
 	@node --import tsx src/main.ts help
 
 setup:
-	@npm ci >&2
-	@touch node_modules/.package-lock.json
+	@sh scripts/install-dependencies.sh setup
 
 # npm writes this marker only after installing the locked dependency tree.
 # Keep installation output off stdout so harness JSON/text stays machine-readable.
-node_modules/.package-lock.json: package.json package-lock.json
-	@echo 'Installing locked dependencies (missing or stale node_modules).' >&2
-	@npm ci >&2
-	@touch $@
+.PHONY: dependencies
+dependencies:
+	@sh scripts/install-dependencies.sh auto
+
+node_modules/.package-lock.json: dependencies
 
 help build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-start task-result review decide task-release task-ready deliver task-new task-edit: node_modules/.package-lock.json
 
