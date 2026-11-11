@@ -2,6 +2,7 @@
 
 Run `make briefing ROLE=coordinator PROJECT=sample`; keep PROJECT/CONFIG consistent.
 Read the configured intake, then `make task-status PROJECT=sample ISSUE=N FORMAT=json`.
+Create tasks only through `make task-new`; see [creation inputs](interfaces.md#creating-tasks).
 Reconcile intake, owners and merged/closed PRs; specialists implement, analyse, review and accept.
 Assign bounded work with inputs, outputs, resources, owner, checkpoint and next trigger.
 Keep one writer per conflicting resource, including PR bodies; release before replacement.
