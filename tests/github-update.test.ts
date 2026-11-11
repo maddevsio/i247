@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { inspect } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGithubTools, callTool } from '../src/tools.js';
@@ -74,6 +75,33 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(f.state().requests.filter(r => r.id === 'own-result')).toHaveLength(1);
   });
 
+  it.each([
+    [Object.assign(new Error('Command failed: secret request body'), { stderr: Buffer.from('gh: Bad Gateway (HTTP 502) secret-token') }), 'GitHub API error (HTTP 502)'],
+    [Object.assign(new Error('Command failed'), { stderr: 'gh: Forbidden (HTTP 403) private-body' }), 'GitHub API error (HTTP 403)'],
+    [new Error('gh: Unprocessable Entity (HTTP 422) private-body'), 'GitHub API error (HTTP 422)'],
+    [new TypeError('private-body'), 'TypeError: publication failed; no safe diagnostic fact available'],
+    [Object.assign(new Error('private-body'), { name: 'secret-token' }), 'Unknown error: publication failed; no safe diagnostic fact available'],
+    ['secret-token', 'Unknown error: publication failed; no safe diagnostic fact available'],
+  ])('exposes only bounded diagnostic facts for publisher failure %# and keeps explicit retry', (failure, reason) => {
+    f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw failure; });
+    const input = result();
+    let caught: unknown;
+    try { update(input); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as Error).message).toContain(`Publication pending: ${reason}; canonical result preserved.`);
+    expect(inspect(caught)).not.toMatch(/secret-token|private-body|secret request body/);
+    const status = projectTaskStatus(settings(), 8);
+    expect(status.publication).toEqual([expect.objectContaining({ requestId: input.requestId, status: 'pending', error: reason })]);
+    expect(String(reason).length).toBeLessThanOrEqual(200);
+    expect(JSON.stringify(status.publication)).not.toMatch(/secret-token|private-body/);
+    expect(f.state().progress?.sha).toBe(candidateSha);
+    f.hook();
+    expect(update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' }).status).toBe('published');
+    expect(f.state().assignment?.workCycle).toBe(1);
+    expect(f.state().requests).toHaveLength(1);
+    expect(f.state().requests[0].publication?.error).toBeNull();
+  });
+
   it('shows an interrupted null-error publication and blocks the same gate until retry completes', () => {
     update(result());
     const interrupted = f.state();
@@ -103,7 +131,8 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
 
   it('reports uncertain target readback, tolerates unavailable error persistence, and never claims rollback', () => {
     f.afterWrite(endpoint => { if (endpoint.endsWith('/pulls/17')) f.pull.body = 'Concurrent prose after write'; });
-    expect(() => update(result())).toThrow('Publication pending');
+    expect(() => update(result())).toThrow('Publication error: Publication readback mismatch');
+    expect(projectTaskStatus(settings(), 8).publication[0].error).toBe('Publication error: Publication readback mismatch');
     expect(f.state().progress).not.toBeNull();
     f.afterWrite();
     expect(update({ projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' }).ready).toBe(true);
