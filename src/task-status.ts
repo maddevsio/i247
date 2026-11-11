@@ -17,6 +17,7 @@ function executionStatus(facts: TaskObservation) {
     trigger: 'Canonical assignment with reconciled requirements and actual worker receipt',
     sourceTimestamp: null as string | null, sourceRefs: [facts.issue.html_url],
     requirementsCurrent: false, requirements: 'Unknown — no assigned snapshot', progress: null as null | { revision: string; timestamp: string; refs: string[] },
+    reported: null as null | { reason: string; next: string; trigger: string; at: string; reference: string; requirementsCurrent: boolean },
     slices: [] as Extract<TaskObservation['records'][number]['record'], { kind: 'worker-progress' }>['slices'] };
   if (!assigned || assignment?.kind !== 'assignment') return baseline;
   if (assignment.issue !== facts.issue.html_url) throw new Error('Assignment names a different canonical issue');
@@ -31,6 +32,8 @@ function executionStatus(facts: TaskObservation) {
   const requirementSource = reconciled ?? assigned;
   const common = { ...baseline, owner: assignment.owner, cycle: assignment.workCycle,
     thread: binding?.record.kind === 'binding-receipt' ? binding.record.link : baseline.thread,
+    reported: reported?.record.kind === 'worker-progress' ? { reason: reported.record.reason, next: reported.record.next,
+      trigger: reported.record.trigger, at: reported.timestamp, reference: reported.url, requirementsCurrent: observed === expected.hash } : null,
     sourceTimestamp: requirementSource.timestamp,
     sourceRefs: [facts.issue.html_url, assigned.url, requirementSource.url, ...(binding ? [binding.url] : [])] };
   if (observed !== expected.hash) return { ...common, phase: '⛔ blocked — requirements changed',

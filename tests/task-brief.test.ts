@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateAdvisory } from '../src/advisory.js';
 import { taskBrief } from '../src/task-brief.js';
-import type { projectTaskStatus } from '../src/task-status.js';
-
-type Status = Pick<ReturnType<typeof projectTaskStatus>, 'issue' | 'bodyVersion' | 'cycle' | 'nativeState' | 'phase' | 'owner' | 'reason' | 'next' | 'trigger' | 'url' | 'sourceRefs' | 'execution' | 'progress' | 'decisions' | 'advisory'>;
+type Status = Parameters<typeof taskBrief>[0];
 const context = { project: 'second-target', config: 'examples/two targets.yaml' };
 const brief = (value: Status) => taskBrief(value, context);
 const status = (): Status => ({
   issue: 45, bodyVersion: 3, cycle: 2, nativeState: 'open', phase: 'blocked', owner: 'worker',
-  reason: 'Waiting for dependency', next: 'Inspect dependency', trigger: 'Dependency result',
+  reason: 'Waiting for dependency', next: 'Inspect dependency', trigger: 'Dependency result', reported: null,
   url: 'https://example.test/issues/45', sourceRefs: ['https://example.test/issues/45'],
   execution: { assignmentId: 'current', workCycle: 2, input: 'input', output: 'output', resources: [],
     startedAt: '2026-01-01T00:00:00Z', progressedAt: '2026-01-02T00:00:00Z', checkpointDue: null,
