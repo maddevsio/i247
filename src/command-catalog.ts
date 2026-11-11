@@ -18,7 +18,7 @@ function availableCommands(config: FactoryConfig, role: string) {
 /** Briefing advertises read commands and role verbs; compatibility stays callable. */
 export function roleCommands(config: FactoryConfig, role: string) {
   const advertised = ['handover', 'briefing', 'task-status', 'pr-status', 'ci-status', 'capacity',
-    'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver', 'task-start', 'task-result', 'review', 'decide'];
+    'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver', 'task-reconcile', 'task-start', 'task-result', 'review', 'decide'];
   return availableCommands(config, role).filter(command => advertised.includes(command.name))
     .map(({ name, inputs, description }) => ({ command: `make ${name}`, inputs, description }));
 }
