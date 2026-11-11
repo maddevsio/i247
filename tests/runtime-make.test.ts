@@ -43,6 +43,7 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     // CLI scenarios own behavior; this wrapper smoke verifies selector forwarding.
     const wiring = make(['--just-print', 'pr-status', 'pr-status-update', 'pr-check', 'task-deliver', 'PR=29', 'ISSUE=25']).stdout;
     expect(wiring.match(/--issue "25"/g)).toHaveLength(4);
+    expect(make(['--just-print', 'check-fast', 'CHECK_FAST_BASE=origin/topic']).stdout).toContain('src/check-fast-main.ts "origin/topic"');
     writeFileSync(join(root, 'src/smoke-value.ts'), "throw new Error('source-failed'); export const value = 43;\n");
     const failed = make(['capacity', 'FORMAT=json']);
     expect(failed.status).not.toBe(0);

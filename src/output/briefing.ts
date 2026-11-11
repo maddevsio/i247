@@ -4,6 +4,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>): strin
   const status = JSON.parse(source);
   return text(`briefing · ${status.role} · ${status.project.id}`, {
     root: status.project.root, language: status.project.language, artifacts: status.artifactGuidance, taskTemplate: status.taskTemplate, taskCreation: status.taskCreation, context: status.project.context, authority: status.authority,
+    validation: status.validation,
     commands: status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`),
   }, status.next);
 }
