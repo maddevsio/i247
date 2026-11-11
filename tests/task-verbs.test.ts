@@ -354,7 +354,7 @@ it('delivers with configured verbs only after both independent product acceptors
 
 it('validates product evidence, optional human handoff and reserved human publication', () => {
   const settings = configured(); assign('acceptor');
-  for (const notes of ['Missing headings', '## Checked\n\n## Other\nSomething']) expect(() => decide('acceptor', 'accept', notes)).toThrow('Checked');
+  for (const notes of ['Missing headings', '## Checked\n\n## Other\nSomething', '## Checked\n\n# Other\nSomething', '## Checked\n\n']) expect(() => decide('acceptor', 'accept', notes)).toThrow('Checked');
   expect(f.state().decisions).toHaveLength(0);
   expect(() => decide('acceptor', 'approve')).toThrow('verdict');
   settings.decisions!.acceptance.humanHandoff = true;
@@ -366,6 +366,14 @@ it('validates product evidence, optional human handoff and reserved human public
   expect(() => decide('acceptor', 'accept', notes)).toThrow('reserved');
   settings.decisions!.acceptance.kind = 'agent';
   expect(() => run('review', { pr: 17, verdict: 'accept', notes }, actors.acceptor)).toThrow('purpose');
+});
+
+it.each([1, 2, 3, 4, 5])('accepts product evidence in subsections beneath a level %i Checked heading', level => {
+  configured(); assign('acceptor');
+  const notes = `${'#'.repeat(level)} Checked\r\n\r\n${'#'.repeat(level + 1)} AC-01\r\nRan the exact-head CLI; observed the expected output.\r\n${'#'.repeat(level)} Other\r\nSeparate notes.`;
+  decide('acceptor', 'accept', notes);
+  expect(f.state().decisions.at(-1)!.verdict).toBe('passed');
+  expect(comments[0].body).toContain(notes);
 });
 
 it('uses configured any policy and rejects a changed head during product comment publication', () => {
