@@ -17,11 +17,16 @@ type Entry = { issue: number; pr: number | null; status: 'delivered' | 'skipped'
 function approval(config: ReadinessConfig, state: NonNullable<ReturnType<typeof readBodyState>>) {
   const policies = decisionsFor(config);
   const rows = config.outcomes.filter(row => row.requiredForDelivery && ['review', 'decision'].includes(row.source));
-  const decisions = rows.map(row => {
-    const purpose = Object.keys(policies).find(key => policies[key].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
-    return configuredDecision(config, state, purpose, row.id, state.progress!.sha);
+  // Admission remembers completed approvals from earlier heads. Live readiness,
+  // including proven base-merge carry-over, still decides whether delivery is safe.
+  const approvals = [...new Set(state.decisions.map(decision => decision.sha))].map(revision => {
+    const decisions = rows.map(row => {
+      const purpose = Object.keys(policies).find(key => policies[key].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
+      return configuredDecision(config, state, purpose, row.id, revision);
+    });
+    return decisions.length && decisions.every(decision => decision?.verdict === 'passed') ? decisions.map(decision => decision!.at).sort().at(-1)! : null;
   });
-  return decisions.length && decisions.every(decision => decision?.verdict === 'passed') ? decisions.map(decision => decision!.at).sort().at(-1)! : null;
+  return approvals.filter(at => at !== null).sort()[0] ?? null;
 }
 
 /** Explicit bounded coordinator batch. Existing publishers retain ownership and retry guards. */

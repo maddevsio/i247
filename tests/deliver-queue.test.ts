@@ -19,6 +19,7 @@ let pulls: Map<number, { number: number; head: { sha: string; ref?: string }; ba
 let behind: Set<number>;
 let merged: number[];
 let failure: string;
+let cleanBaseMerge: boolean;
 const root = 'repos/maddevsio/project-24-7';
 function add(number: number, labels: string[] = [], at = bodyTime) {
   const state = canonicalState(number);
@@ -42,9 +43,14 @@ function edit(number: number, change: (state: BodyState) => void) {
 }
 const run = (max?: number) => deliverQueue(config, 'sample', actors.coordinator, max);
 beforeEach(() => {
-  config = configuration(); issues = new Map(); pulls = new Map(); behind = new Set(); merged = []; failure = '';
+  config = configuration(); issues = new Map(); pulls = new Map(); behind = new Set(); merged = []; failure = ''; cleanBaseMerge = false;
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
+    if (_command === 'git') {
+      if (!cleanBaseMerge) throw new Error('Git evidence unavailable');
+      if (args?.includes('--remerge-diff')) return '';
+      return args?.[0] === 'show' ? `${candidateSha} ${'b'.repeat(40)}` : 'b'.repeat(40);
+    }
     if (args?.[0] === 'pr') {
       const number = Number(args[2]); merged.push(number); pulls.get(number)!.merged = true;
       if (failure === 'merge') throw new Error('uncertain');
@@ -173,4 +179,36 @@ it('preserves rate-limit refusals and validates priority configuration', () => {
 it('refuses stale requirements even when old approvals remain published', () => {
   add(1); issues.get(1)!.body += '\nChanged scope\n';
   expect(run().entries[0].next).toContain('Owner records evidence'); expect(merged).toEqual([]);
+});
+
+it.each([false, true])('retains earlier approvals after a new task-result and resolves clean base carry-over %s', carry => {
+  add(1); add(2);
+  const head = 'c'.repeat(40);
+  pulls.get(1)!.head.sha = head;
+  edit(1, state => {
+    state.progress!.sha = head;
+    state.requests[0].publication!.sha = head;
+  });
+  cleanBaseMerge = carry;
+  vi.mocked(ci.ciSnapshot).mockImplementation((_config, request) => {
+    const evidence = nativeCiEvidence();
+    evidence.candidate_sha = request.sha!; evidence.tested_sha = request.sha!;
+    evidence.run.head_sha = request.sha!; evidence.jobs[0].head_sha = request.sha!;
+    return evidence;
+  });
+  const result = run();
+  expect(result.entries.map(entry => entry.issue)).toEqual([1, 2]);
+  if (carry) {
+    expect(result.delivered).toBe(2);
+    expect(merged).toEqual([1, 2]);
+    expect(run().entries).toEqual([]);
+  } else {
+    const next = result.entries[0].next;
+    for (const [role, verdict] of [['reviewer', 'approve'], ['acceptor', 'accept']]) {
+      expect(next).toContain(`${role}: re-check ${head}; make decide PROJECT=sample ROLE=${role} SESSION=${role} ISSUE=1 PR=1 VERDICT=${verdict} NOTES=decision.txt`);
+    }
+    expect(result).toMatchObject({ skipped: 1, delivered: 1 });
+    expect(merged).toEqual([2]);
+    expect(run().entries).toMatchObject([{ issue: 1, status: 'skipped' }]);
+  }
 });
