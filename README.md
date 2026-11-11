@@ -223,9 +223,9 @@ continues separately. Project `githubReadiness` configuration defines repository
 sole body-writer account, required native check names and stable outcome rows.
 
 ```sh
-make pr-status PR=16 FORMAT=markdown
-make pr-status PR=16 FORMAT=json
-make pr-status-update PR=16
+make pr-status PR=16 ISSUE=8 FORMAT=markdown
+make pr-status PR=16 ISSUE=8 FORMAT=json
+make pr-status-update PR=16 ISSUE=8
 # Optional configured project/config: PROJECT=sample CONFIG=examples/factory.yaml
 ```
 
@@ -259,3 +259,12 @@ The sample coordinator uses its separate `coordinator` profile declaring
 unchanged. This declaration does not apply a model to an existing T3 thread.
 T3 runtime selects the actual model and medium reasoning effort. There is no
 automatic adapter or reasoning-options schema in the factory.
+
+Ordinary PRs use the same harness with their actual issue: for example,
+`make pr-status PR=29 ISSUE=25 FORMAT=json` and
+`make pr-status-update PR=29 ISSUE=25`. `ISSUE` selects configured issue criteria
+or shared task defaults; PR numbers never select issues. Explicit `CONTRACT`
+remains supported and must match `ISSUE` when both are supplied. PR commands
+reject an omitted issue/contract instead of reading retired pilot facts. See the
+[worker protocol](docs/worker-protocol.md#ordinary-issue-selectors-and-publication)
+for guarded prose cleanup, delivery, and primary owner release.

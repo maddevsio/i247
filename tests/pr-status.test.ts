@@ -166,7 +166,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
   });
 
   it('delivers CLI markdown/json read-only and explicit publication while rejecting all unsafe selectors', () => {
-    const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--pr', '16', '--format', 'markdown'];
+    const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--pr', '16', '--issue', '8', '--format', 'markdown'];
     const output: string[] = [];
     const write = (text: string) => { output.push(text); };
     runCli([...args, 'pr-status'], write);
