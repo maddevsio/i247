@@ -10,22 +10,31 @@ import { join } from 'node:path';
 import { temporaryDirectory } from './temp-directory.js';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import * as yaml from 'yaml';
+import * as configFile from '../src/config-file.js';
+
 vi.mock('../src/cli.js', () => ({ runCli: vi.fn() }));
 afterEach(() => { process.exitCode = undefined; vi.restoreAllMocks(); });
 
 it('prints expected refusals on one stderr line with exit 2 and preserves unexpected failures', async () => {
-  for (const expected of ['domain', 'rate-limit', 'reserve', null]) {
+  for (const expected of ['domain', 'schema', 'rate-limit', 'reserve', 'unexpected']) {
+
     vi.resetModules();
     const { GithubReserve, VerbRefusal } = await import('../src/verb-refusal.js');
     const { runCli } = await import('../src/cli.js');
     const { GithubRateLimit } = await import('../src/github-process.js');
-    const error = expected === 'reserve' ? new GithubReserve('GitHub reserve: 1499 left < 1500, resets 14:33') : expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
+    const { z } = await import('zod');
+    const schema = z.object({ profiles: z.object({ default: z.object({ effort: z.string() }) }) }).safeParse({ profiles: { default: { effort: 7 } } });
+    const error = expected === 'reserve' ? new GithubReserve('GitHub reserve: 1499 left < 1500, resets 14:33') : expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected === 'schema' ? schema.error : expected === 'domain' ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
+
+
     vi.mocked(runCli).mockImplementation(() => { throw error; });
     const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-    if (expected) {
+    if (expected !== 'unexpected') {
       await import('../src/main.js');
-      expect(stderr.mock.calls).toEqual([[expected === 'reserve' ? 'GitHub reserve: 1499 left < 1500, resets 14:33\n' : expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : 'Refused: Delivery blocked: Missing result Review required\n'], ['github calls: 0 (writes 0)\n']]);
+      expect(stderr.mock.calls).toEqual([[expected === 'reserve' ? 'GitHub reserve: 1499 left < 1500, resets 14:33\n' : expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : expected === 'domain' ? 'Refused: Delivery blocked: Missing result Review required\n' : 'Refused: profiles.default.effort: Invalid input: expected string, received number\n'], ['github calls: 0 (writes 0)\n']]);
+
       expect(process.exitCode).toBe(2);
     } else {
       await expect(import('../src/main.js')).rejects.toBe(error);
@@ -83,6 +92,34 @@ it.each(['task-assign', 'task-start', 'task-result', 'review', 'decide', 'task-r
   expect(result.stdout).toBe('');
 }, 35000);
 
+it.each([
+  ['effort', '', 'Too small'],
+  ['effort', 7, 'expected string'],
+  ['effort', null, 'expected string'],
+  ['effort', false, 'expected string'],
+  ['effort', [], 'expected string'],
+  ['effort', {}, 'expected string'],
+  ['options', [], 'expected record'],
+  ['options', 'text', 'expected record'],
+  ['options', 7, 'expected record'],
+  ['options', null, 'expected record'],
+  ['options', false, 'expected record'],
+  ['unexpected', true, 'Unrecognized key'],
+] as const)('refuses invalid profile %s=%j without a stack trace', (field, value, diagnostic) => {
+  const directory = temporaryDirectory('invalid-profile-');
+  try {
+    const config = configFile.loadConfig('examples/factory.yaml');
+    const path = join(directory.path, 'config.yaml');
+    writeFileSync(path, yaml.stringify({ ...config, profiles: { ...config.profiles, coordinator: { ...config.profiles.coordinator, [field]: value } } }));
+    const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', path, '--project', 'sample', '--role', 'coordinator', '--format', 'json', 'briefing'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+    expectSingleRefusal(result);
+    expect(result.stderr).toContain('Refused: profiles.coordinator');
+    expect(result.stderr).toContain(field);
+    expect(result.stderr).toContain(diagnostic);
+    expect(result.stderr).not.toContain('at ');
+  } finally { directory.remove(); }
+}, 35000);
+
 it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit refusal through the CLI process', command => {
   const directory = temporaryDirectory('github-rate-cli-');
   const gh = join(directory.path, 'gh');
@@ -103,12 +140,18 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   expect(retry.status).toBe(0);
   expect(retry.stderr).toMatch(/^github calls: \d+ \(writes \d+\)\n$/);
   directory.remove();
+
 }, 35000);
 
 it('refuses branch writes with a single runtime diagnostic before any external write', () => {
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-  expect(result.stderr.trim().split('\n')).toHaveLength(2);
+  expectSingleRefusal(result);
   expect(result.stderr).toContain('Refused: Live writes require a verified release; use make -s -C');
 });
+
+function expectSingleRefusal(result: ReturnType<typeof spawnSync>) {
+  expect(result.status).toBe(2);
+  expect(result.stdout).toBe('');
+  expect(String(result.stderr).trim().split('\n')).toHaveLength(2);
+  expect(result.stderr).toContain('github calls: 0 (writes 0)\n');
+}

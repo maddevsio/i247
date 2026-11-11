@@ -59,9 +59,11 @@ it('counts all GitHub boundaries, reuses only the viewer and resets on the next 
     githubExec('gh', ['api', 'repos/test', '--method', 'GET'], options);
     githubExec('gh', ['api', 'repos/test', '--method', 'PATCH'], options);
     githubSpawn('gh', ['pr', 'merge'], options);
+    githubSpawn('gh', ['issue', 'close'], options);
+    githubSpawn('gh', ['run', 'download'], options);
     githubCore();
   });
-  expect(stderr).toHaveBeenLastCalledWith('github calls: 5 (writes 2)\n');
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 7 (writes 3)\n');
   await withGithubCommand(async () => { await Promise.resolve(); githubExec('gh', ['api', 'user'], options); });
   expect(stderr).toHaveBeenLastCalledWith('github calls: 1 (writes 0)\n');
   expect(() => withGithubCommand(() => { throw new Error('refused'); })).toThrow('refused');

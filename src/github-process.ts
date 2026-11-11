@@ -77,5 +77,6 @@ function countCall(command: string, args: readonly string[]) {
   const counts = commands.getStore();
   if (command !== 'gh' || !counts) return;
   counts.calls++;
-  if (args[0] !== 'api' || args.includes('--method') && !args.includes('GET')) counts.writes++;
+  const writes = args[0] === 'api' ? args.includes('--method') && !args.includes('GET') : args[1] === 'merge' || args[1] === 'close';
+  if (writes) counts.writes++;
 }
