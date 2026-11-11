@@ -1,6 +1,6 @@
 import type { projectTaskStatus } from './task-status.js';
 
-type Status = Pick<ReturnType<typeof projectTaskStatus>, 'issue' | 'bodyVersion' | 'cycle' | 'nativeState' | 'phase' | 'owner' | 'reason' | 'next' | 'trigger' | 'url' | 'sourceRefs' | 'execution' | 'progress' | 'decisions' | 'advisory'>;
+type Status = Pick<ReturnType<typeof projectTaskStatus>, 'issue' | 'bodyVersion' | 'cycle' | 'nativeState' | 'phase' | 'owner' | 'reason' | 'next' | 'trigger' | 'url' | 'sourceRefs' | 'execution' | 'progress' | 'decisions' | 'advisory' | 'reported'>;
 
 /** Produce a bounded current-facts view; fail closed rather than discard blockers or verdicts. */
 export function taskBrief(status: Status, context: { project: string; config: string }): string {
@@ -19,6 +19,7 @@ export function taskBrief(status: Status, context: { project: string; config: st
     next: status.next,
     ownerNext: execution?.next ?? null,
     trigger: status.trigger,
+    reported: status.reported,
     nextCommand: null,
     advisory: status.advisory,
     progress,

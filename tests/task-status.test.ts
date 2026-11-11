@@ -48,6 +48,25 @@ beforeEach(() => { childRecords = new Map(); childBodies = new Map(); currentBod
 const status = () => taskStatus(observeTask(settings(), 8));
 
 describe('bounded actionable GitHub task status', () => {
+  it('retains reported facts and retry guidance through a failed publication projection', () => {
+    const state = canonicalState();
+    state.progress = { sha: 'a'.repeat(40), at: now, reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', evidence: [], slices: [] };
+    state.requests = [{ id: 'result-request', digest: 'b'.repeat(64), publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: 'Publication uncertain' } }];
+    currentBody = replaceBodyState(canonicalText, state);
+    const config = settings(); delete config.pilot;
+    const result = projectTaskStatus(config, 8);
+    const brief = JSON.parse(taskBrief(result, { project: 'sample', config: 'examples/factory.yaml' }));
+    expect(brief.reason).toContain('publication failed or uncertain');
+    expect(brief.next).toContain('result-request');
+    expect(brief.reported).toMatchObject({ reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply' });
+  });
+  it('retains attributed worker facts when requirements have changed', () => {
+    records.push(comment(3, { ...progress(), reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply' }));
+    currentBody = body + 'Changed requirements.\n';
+    const brief = JSON.parse(taskBrief(projectTaskStatus(settings(), 8), { project: 'sample', config: 'examples/factory.yaml' }));
+    expect(brief.reason).toContain('requirements hash');
+    expect(brief.reported).toMatchObject({ reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', requirementsCurrent: false });
+  });
   it('preserves a reported blocker through the closed-issue projection and brief', () => {
     nativeState = 'closed';
     records.push(comment(3, { ...progress(), reason: 'Blocked: waiting for security review', next: 'Request security review', trigger: 'Security review reply' }));
