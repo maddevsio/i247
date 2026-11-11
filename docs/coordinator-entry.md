@@ -13,3 +13,6 @@ Replies are the primary event path. On each event or tick reconcile canonical fa
 After external effects settle, persist a SAFE-RESTART packet on GitHub: canonical fact links, active owners, actual T3 refs and the one owned alarm ID/owner/actual state. Missing facts stay unknown. This document is a contract, not an invented checkpoint receipt. Resume with fresh context in the same thread when authorized; do not copy the old transcript. Independent observer records actual dispatch/yield/event-driven resume pass/fail. Capability tests are not live acceptance or an OS sandbox.
 
 GitHub is sole production authority. The SQLite and MCP prototype is retired. Normal source/requirements questions and reports go to supervisor coordinator; root handles product/scope/real external-rights exceptions. Preserve selected T3 model/options; future selection does not relabel this run.
+# Checkpoint facts
+
+Read `task-status` JSON `execution` for the active owner's start, substantive progress, named input/output, resources, due time and explicit wait/next. Null is unknown, including legacy tasks. The assigned worker records these through `task-update` action `checkpoint`; the coordinator must not invent them or interpret them as an automatic replacement decision. See `docs/worker-protocol.md` for the write sequence.
