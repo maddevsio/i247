@@ -17,3 +17,19 @@ Retain the actual output/log and publish references through the existing owned
 GitHub progress operation; the runner does not create a local evidence database
 or assert GitHub ownership or acceptance. Independent review and acceptance still
 require their own assigned exact-revision/current-cycle decisions.
+
+## Real-process smoke tests
+
+The four Make/tsx smoke tests in `tests/runtime-make.test.ts` and
+`tests/bootstrap.test.ts` use an explicit 60-second per-test timeout and
+30-second child-process timeouts. Starting Make and loading TypeScript can take
+longer when several workers run `make check` on the same machine. This budget
+allows several sequential spawns per scenario under parallel load while keeping
+hung processes bounded. Unit tests retain
+Vitest's default timeout; smoke scenarios, parallel execution and all quality
+thresholds are unchanged.
+
+To verify parallel-load resilience, prepare three separate copies of the same
+revision with their own installed dependencies, then start `make check` in all
+three at once. Keep separate logs and confirm that every process exits zero,
+including coverage, duplication, dead-code and build gates.
