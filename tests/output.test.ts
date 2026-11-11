@@ -36,7 +36,7 @@ it('renders missing, stale, exhausted and credit observations without inventing 
     products: [{ product: 'codex', quota: { status: 'unknown', reason: 'provider_rate_limited', source: null,
       observed_at: null, freshness: 'last_known', age_seconds: 720, ordinary_usage_allowed: false,
       pools: [{ windows: [{ window_minutes: 10080, used_percent: 100, remaining_percent: 0, resets_at: '2026-11-12T06:44:00Z', state: 'exhausted' }], credits: { has_credits: true, unlimited: false } }] } }] });
-  for (const fact of ['unknown', 'last_known', 'remaining_percent: 0', 'exhausted', 'has_credits: true', 'provider_rate_limited']) expect(output).toContain(fact);
+  for (const fact of ['unknown', 'last known 720s', '7d: 0% left', 'exhausted', 'credits available', 'provider_rate_limited']) expect(output).toContain(fact);
   expect(output).not.toContain('null');
 });
 
@@ -86,11 +86,12 @@ it('keeps PR blockers and CI diagnostics plus their next actions when their fiel
   const prObservation = await import('../src/pr-observation.js');
   const settings = prObservation.readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
   const pr = (await import('../src/pr-status.js')).prStatus(settings, prObservation.observePr(settings, 17));
+  pr.rows[0].verdict = 'failed';
   pr.rows[0].status = '❌ failed ' + long;
   pr.rows[0].next = long;
   pr.next = long;
   const output = (await import('../src/output/pr-status.js')).renderPr(pr, null);
-  expect(output).toContain('status: ❌ failed ');
+  expect(output).toContain('SCOPE: ❌ failed ');
   expect(output).toContain(' · next: ' + short);
   expect(output.trim().split('\n').at(-1)).toBe('next: ' + short);
   const snapshot = { ...nativeCiEvidence(), status: 'failure' as const };
@@ -125,6 +126,7 @@ it('renders deterministic aliases for canonical, historical and reviewer identit
   expect(linked.trim().split('\n').at(-1)).toMatch(/^next:/);
   expect(status.assignment!.sessionId).toBe(worker);
   const pr = (await import('../src/pr-status.js')).prStatus(settings, observer.observePr(settings, 17));
+  pr.rows[0].verdict = 'blocked';
   pr.rows[0].owner = `reviewer / ${reviewer}`; pr.next = `${worker} waits for ${reviewer}; historical-thread stopped`;
   const rendered = (await import('../src/output/pr-status.js')).renderPr(pr, state);
   for (const raw of [worker, reviewer, 'historical-thread']) expect(rendered).not.toContain(raw);
@@ -175,4 +177,55 @@ it('does not invent a thread link for an unbound owner and renders unassigned PR
   expect(render(unassigned, { project: 'sample', config: 'config.yaml' })).toContain('owner Unassigned');
   const pr = (await import('../src/pr-status.js')).prStatus(settings, observation.observePr(settings, 17));
   expect((await import('../src/output/pr-status.js')).renderPr(pr, state)).toContain('Unknown — no current canonical owner');
+});
+
+it('shows every quota window on one provider line with concise duration, reset and credit facts', () => {
+  const snapshot: Parameters<typeof capacityOutput.renderCapacity>[0] = { source: 'builtin', status: 'available', reason: null, observed_at: null, freshness: 'fresh', cached: false,
+    products: [{ product: 'codex', quota: { status: 'unknown', reason: null, source: null, observed_at: null, freshness: 'last_known', age_seconds: null, ordinary_usage_allowed: null,
+      pools: [ { windows: [
+        { window_minutes: 300, remaining_percent: 0, used_percent: 100, resets_at: '2026-11-18T06:44:31Z', state: 'exhausted' },
+        { window_minutes: 7, remaining_percent: null, used_percent: null, resets_at: null, state: 'expired_window' },
+        { window_minutes: null, remaining_percent: 99, used_percent: 1, resets_at: null, state: 'open' },
+      ], credits: { has_credits: null, unlimited: true } },
+      ...[true, false, null].map(has_credits => ({ windows: [], credits: { has_credits, unlimited: false } })) ] } }] };
+  const original = JSON.stringify(snapshot);
+  expect(capacityOutput.renderCapacity(snapshot)).toBe('capacity available · fresh\ncodex unknown · 5h: 0% left, exhausted, resets 11-18 06:44Z · 7m: unknown, expired · window: 99% left · credits unlimited · credits available · credits none · credits unknown · last known age unknown\nnext: Use advisory observations with configured role candidates; unknown capacity stays unknown. FORMAT=json for full facts.\n');
+  expect(JSON.stringify(snapshot)).toBe(original);
+  snapshot.products[0].quota.pools = [];
+  snapshot.products[0].quota.freshness = null;
+  expect(capacityOutput.renderCapacity(snapshot)).toContain('\ncodex unknown\n');
+  snapshot.products = [];
+  snapshot.reason = 'malformed'; snapshot.detail = 'Invalid schema';
+  expect(capacityOutput.renderCapacity(snapshot)).toContain('reason: malformed\ndetail: Invalid schema\nnext:');
+});
+
+it('keeps verdict distinctions and configured criterion labels without claiming unobserved task CI', async () => {
+  const { verdictText } = await import('../src/output/status-summary.js');
+  const { renderPr } = await import('../src/output/pr-status.js');
+  const { prStatus } = await import('../src/pr-status.js');
+  expect(['passed', 'failed', 'unknown', 'blocked', 'pending'].map(verdictText)).toEqual(['✅', '❌', '❔ missing', '❔ blocked', '❔ pending']);
+  const f = githubFixture();
+  const { settings: config, status, renderTask, observer } = await taskView(f);
+  const before = JSON.stringify(status);
+  status.advisory.overdue.state = 'unknown';
+  const rendered = renderTask(status, { project: 'sample', config: 'examples/factory.yaml' });
+  expect(rendered).toContain('summary: result ❔ missing · CI ❔ unobserved');
+  expect(rendered).not.toContain('overdue: unknown');
+  expect(JSON.stringify(status)).toBe(before);
+  status.advisory.overdue = { ...status.advisory.overdue, state: 'yes', reason: 'checkpoint_due' };
+  status.advisory.wait = { ...status.advisory.wait, state: 'no', reason: 'no_explicit_wait' };
+  const known = renderTask(status, { project: 'sample', config: 'config' });
+  expect(known).toContain('advisory: overdue: yes (checkpoint_due)');
+  expect(known).toContain('advisory: wait: no (no_explicit_wait)');
+  status.progress = { revision: 'a'.repeat(40), timestamp: '2026-11-11T00:00:00Z', refs: [] };
+  status.decisions = [{ scope: 'CUSTOM', purpose: 'review', decision: { reason: 'Needs changes', verdict: 'failed' } as NonNullable<typeof status.decisions[number]['decision']> }];
+  expect(renderTask(status, { project: 'sample', config: 'config' })).toContain('summary: result ❔ reported aaaaaaa · CI ❔ unobserved · review ❌');
+  expect(renderTask(status, { project: 'sample', config: 'config' })).toContain('decisions: CUSTOM Needs changes');
+  const pr = prStatus(config, observer.observePr(config, 17));
+  const row = pr.rows[0];
+  pr.rows = ['TASK-RESULT', 'TASK-CHECK', 'TASK-REVIEW', 'TASK-ACCEPTANCE', 'CUSTOM'].map((id, index) => ({ ...row, id, verdict: index === 0 ? 'passed' : 'unknown' }));
+  const original = JSON.stringify(pr);
+  expect(renderPr(pr, null)).toContain('summary: result ✅ aaaaaaa · CI ❔ missing · review ❔ missing · acceptance ❔ missing · CUSTOM ❔ missing');
+  expect(renderPr(pr, null)).not.toContain('criteria: TASK-RESULT');
+  expect(JSON.stringify(pr)).toBe(original);
 });
