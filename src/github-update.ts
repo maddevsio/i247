@@ -1,4 +1,5 @@
 import { supersedePublications } from './publication-state.js';
+import { rethrowGithubRateLimit } from './github-process.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { decisionNotesSchema } from './decision-notes.js';
 import { createHash } from 'node:crypto';
@@ -154,6 +155,7 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     const blockers = confirmed.blockers.filter(b => b.criterion !== 'Incoming required table was missing/stale; truthful table now published');
     return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: blockers.length === 0, complete: blockers.length === 0, blockers, next: blockers.map(b => b.next).join('; ') || 'Delivery ready' };
   } catch (error) {
+    rethrowGithubRateLimit(error);
     const failure = publicationError(error);
     const reason = failure.message;
     try {
@@ -163,7 +165,9 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
       pending.status = 'pending'; pending.error = reason;
       retained.version++; retained.updatedAt = new Date().toISOString();
       writeIssue(endpoint, latest, retained, settings);
-    } catch { /* The previously recorded pending receipt remains the recovery source if API is unavailable. */ }
+    } catch (error) {
+      rethrowGithubRateLimit(error);
+      /* The previously recorded pending receipt remains the recovery source if API is unavailable. */ }
     failure.message = `Publication pending: ${reason}; canonical result preserved. Retry the same command with requestId=${requestId}; no new decision or cycle.`;
     throw failure;
   }
@@ -275,6 +279,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   }
   state.requests.push({ id: input.requestId, digest: hash, publication, operation: JSON.stringify(input), tool: ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update' });
   try { writeIssue(endpoint, before, state, settings); } catch (error) {
+    rethrowGithubRateLimit(error);
     const failure = publicationError(error);
     failure.message = `Canonical write failed or uncertain: ${failure.message}; inspect and retry the same requestId=${input.requestId}`;
     throw failure;

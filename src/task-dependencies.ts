@@ -1,7 +1,7 @@
 import { retirePublications, supersedePublications } from './publication-state.js';
 import { readBodyState, refusePendingPublication } from './github-body.js';
 import { VerbRefusal } from './verb-refusal.js';
-import { execFileSync } from 'node:child_process';
+import { githubExec as execFileSync } from './github-process.js';
 import { z } from 'zod';
 import { markdownLines, managedSection, maskComments } from './markdown-source.js';
 import { github, githubPages, type ReadinessConfig } from './pr-observation.js';

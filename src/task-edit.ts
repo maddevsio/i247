@@ -59,6 +59,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     }
     write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}`);
   } catch (error) {
+    if (error instanceof VerbRefusal) throw error;
     throw new VerbRefusal(String(error));
   }
 }
