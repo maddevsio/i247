@@ -778,9 +778,10 @@ it.each(['task-ready', 'deliver'])('refuses %s while another actor has an unfini
   expect(f.calls.some(c => c.patch)).toBe(false);
 });
 
-it('review probe: preserves a writer arriving between canonical preflight and PATCH', () => {
-  assign();
+it('serializes a second writer arriving between canonical preflight and PATCH', () => {
   run('task-result', { pr: 17, summary: 'Initial result' });
+  const initialResult = f.state().progress;
+  assign();
   let interleaved = false;
   let refusal: unknown;
   f.hook((endpoint, patch) => {
@@ -791,6 +792,6 @@ it('review probe: preserves a writer arriving between canonical preflight and PA
   review();
   expect(interleaved).toBe(true);
   expect(refusal).toBeInstanceOf(VerbRefusal);
-  expect(f.state().progress?.reason).toBe('Initial result');
+  expect(f.state().progress).toEqual(initialResult);
   expect(f.state().requests.some(r => r.command?.verb === 'task-result')).toBe(true);
 });
