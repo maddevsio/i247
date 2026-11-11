@@ -240,7 +240,7 @@ describe('advisory command capacity port', () => {
 
 it('validates declared candidates without projecting or selecting a runtime', () => {
   const config = configuration();
-  const candidate = { profile: 'default', provider: 'codex' as const, model: 'configured-in-t3' };
+  const candidate = { profile: 'default', provider: 'codex' as const, model: 'gpt-6.1-sol' };
   config.roles.implementer.candidates = [candidate];
   expect(parseConfig(config).roles.implementer.candidates).toEqual([candidate]);
   for (const change of [{ profile: 'missing' }, { provider: 'claude' }, { model: 'other' }]) {
