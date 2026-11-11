@@ -264,3 +264,34 @@ observation, not an atomic lock against later pushes/reruns or a permanent green
 state. Invoke once on relevant events/ticks and preserve the resulting JSON for
 revision-bound evidence. There is no cache, retry, watcher, scheduler or loop;
 watcher silence, mergeability and check-rollup emptiness grant no success.
+
+## GitHub managed task protocol
+
+The pilot uses GitHub alone for production facts ([issue
+#8](https://github.com/maddevsio/project-24-7/issues/8)). One bounded, versioned managed
+BODY schema holds requirements snapshots/hashes, assignments, actual T3 bindings, worker
+results, exact-SHA/work-cycle/scope decisions and revocations, and retry receipts. Issue
+headers and PR tables are projections of these facts. Historical comments remain
+provenance and read-only fallback before explicit owner-bound migration; canonical BODY
+takes precedence. No pilot state is mirrored into SQLite.
+
+Use the [worker completion protocol](worker-protocol.md) for command instructions.
+The underlying contract uses trusted startup identity, not caller identity in the
+payload. Historical migration preserves the actual owner/binding or configured
+unassigned child scope. Same-SHA rework starts a new cycle while retaining history;
+missing, stale, foreign-cycle or revoked decisions cannot pass. Canonical results
+and pending publication receipts precede external publication. The same
+request/actor/input resumes fresh observations without duplicating verdicts or cycles;
+a reused request with different input fails. Preflight and exact readback recheck
+head, cycle and requirements. GitHub writes are nontransactional and do not promise
+rollback or exactly-once execution; native observations refresh without a daemon.
+
+Requirements hashing retains exact bytes from the actual `## Outcome and problem`
+heading outside fences/projections. Parent-scoped declarations cannot replace an
+independently assigned child's own blocker, next action, trigger or source timestamp.
+Compact Markdown exposes next/owner/wait/trigger and child/title/state/owner/wait/next,
+with common references once and full details in JSON or collapsed sections. Historical
+alarm reports never prove current native T3 state. Independent acceptance uses a frozen
+exact-SHA checkout; live recovery remains a separate requirement under [issue
+#13](https://github.com/maddevsio/project-24-7/issues/13), and coordinator instructions
+remain owned by [issue #22](https://github.com/maddevsio/project-24-7/issues/22).

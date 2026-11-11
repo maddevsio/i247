@@ -188,18 +188,13 @@ allowlisted verification are reusable contracts for the separate pilot owner.
 
 - [Architecture and module boundaries](docs/architecture.md)
 - [Accepted Fleet process provenance](docs/salvage/fleet-process.md)
-- [Active startup and quality-gate change](openspec/changes/role-context-bootstrap/proposal.md)
-- [Scoped delegated delivery change](openspec/changes/scoped-delivery-authority/proposal.md)
-- [Prototype change](openspec/changes/bootstrap-factory/proposal.md)
-- [Acceptance requirements](openspec/changes/bootstrap-factory/specs/factory/spec.md)
-- [Implementation checklist](openspec/changes/bootstrap-factory/tasks.md)
+- [GitHub pilot requirements](https://github.com/maddevsio/project-24-7/issues/8)
 - [Verification record](docs/acceptance.md)
 
-OpenSpec is used to develop this repository, not to feed factory work. Its
-repo-local structure was initialized with OpenSpec 1.17.0. The proposed design
-draws on the supplied DeepSeek Super-agent article; direct specialist dialogs
-and role-specific state-machine tools are explicit user requirements that differ
-from the article's centralized external interaction.
+GitHub issues are the task source. The proposed design draws on the supplied
+DeepSeek Super-agent article; direct specialist dialogs and role-specific
+state-machine tools are explicit user requirements that differ from the article's
+centralized external interaction.
 
 For a direct authenticated CI observation independent of T3's watcher:
 
@@ -246,7 +241,9 @@ nontransactional update: this is not exactly-once or OS-level role authenticatio
 Current output combines native exact-head CI/reviews with canonical managed BODY
 results and independent decisions. Native CI pass alone is not overall readiness.
 Use the [worker completion protocol](docs/worker-protocol.md) for assignment,
-result publication, explicit retry, CI and delivery. See [pilot design](openspec/changes/github-production-pilot/design.md),
+result publication, explicit retry, CI and delivery. See the
+[managed task contract](docs/interfaces.md#github-managed-task-protocol),
+[pilot requirements](https://github.com/maddevsio/project-24-7/issues/8),
 [coordinator entry](docs/coordinator-entry.md) and [filled example](docs/examples/pr-readiness.md).
 
 The dependent task-status slice adds `make task-status ISSUE=8 FORMAT=markdown`
@@ -257,7 +254,7 @@ source timestamp and references. Parent-scoped child progress is a declaration,
 not a fabricated child assignment or independent readiness verdict. Current MAIN
 requirements are hashed; changed requirements block work until reconciliation.
 Rendering, labels and managed headers never create progress or ownership. This
-slice does not implement assignment/decision mutation or live acceptance.
+read-only slice does not mutate assignments/decisions or prove live acceptance.
 
 The sample coordinator uses its separate `coordinator` profile declaring
 `codex` / `gpt-6.1-terra`; shared `default` and specialist role profiles are
