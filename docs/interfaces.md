@@ -1,5 +1,17 @@
 # CLI details
 
+The compatibility publishers `pr-status-update`, `pr-check` and `task-deliver`
+also require explicit trusted `ROLE` and `SESSION` (with `github.update` permission).
+Make's default coordinator/operator values do not establish that identity.
+Missing identity refuses before any GitHub observation or write, with exit 2 and
+one stderr diagnostic containing the command to run:
+
+```sh
+make pr-status-update PROJECT=sample ROLE=implementer SESSION=actual-thread-id PR=17 ISSUE=8
+make pr-check PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
+make task-deliver PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
+```
+
 `make help` lists supported commands and required inputs. `briefing` reads
 configured role/project guidance without claiming work. Use explicit PROJECT
 and consistent CONFIG; task JSON projectId must match. SESSION is the assigned
@@ -66,6 +78,13 @@ Russian sections are `## Проблема / цель`, `## Входит в за�
 Remove it to create the issue; text reports the issue URL and label. `FORMAT=json`
 returns the full machine-readable result. Creation is a single POST with no automatic
 retry: after an uncertain failure, inspect GitHub before invoking creation again.
+The creation POST includes a started command receipt in the managed metadata block.
+Until GitHub returns its issue number, the receipt uses issue `0`; readers accept
+that temporary binding only for an unfinished creation in the same repository.
+After the POST returns, creation binds the returned issue URL and number, records
+finish time and exit `0`, and verifies the completion PATCH by readback. If the
+POST or completion is uncertain, inspect the created issue; the command never
+repeats the POST automatically. Requirement edits preserve these receipt bytes.
 
 ## Editing task requirements
 
@@ -79,8 +98,14 @@ make task-edit PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
 Unlike creation input, editing input includes the full header table (columns and
 three rows in the project's language), followed by the same four validated sections.
 Reference validation and section rendering are shared with `task-new`.
-The command preserves the metadata and execution sections byte-for-byte, including
-assignment, cycle, results and decisions. Their requirements snapshot stays unchanged,
+The command preserves existing receipt values, assignments, cycle, results and
+decisions, and retains the execution section bytes. It adds a command receipt
+before editing requirements and records its end and exit 0 after edit readback.
+An uncertain write leaves the saved receipt available for explicit retry with
+the original input; retries retain its start time. New transitions use the
+source metadata version, so restoring earlier requirements starts a fresh
+receipt instead of reusing an earlier completed edit. The receipt includes the
+original shell-quoted recovery command. The requirements snapshot stays unchanged,
 so `task-status` reports previous-requirements evidence until supported reconciliation.
 
 Dry run prints the resulting body without writing. Remove `DRY_RUN` to edit;
@@ -103,3 +128,21 @@ metacharacters and Make dollar expressions in these values are not evaluated.
 Existing command validation still applies, including single-line task titles.
 Quote values when invoking Make so the calling shell also treats them as data;
 for multiline content, prefer an environment variable or the existing input file.
+
+## In-flight command receipts
+
+`task-status` exposes `commands` in JSON with the original actor alias, role,
+session, verb, issue, candidate, start, end and exit. Text shows
+`in flight: <alias> <verb> since HH:MM` (UTC) until the receipt has an end.
+Completed receipts show their end timestamp and exit code. Older receipts
+without command metadata remain readable and do not imply a running command.
+Unfinished receipts and their referenced evidence are protected by the bounded
+history rule; completed unreferenced receipts may be pruned at the 30-entry cap.
+
+Task creation and requirement edits use these receipts, as does the canonical
+publication path for assignments, starts, results and decisions. The start is
+saved before publication; uncertain publication leaves the receipt unfinished
+for explicit retry. Decision verbs complete after their comment and evidence
+publications return. Receipts report persisted command observations; they do
+not establish the state of a T3 thread. Assignment guards, stale detection and
+delivery identity propagation are tracked separately in #161.
