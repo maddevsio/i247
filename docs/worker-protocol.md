@@ -80,3 +80,9 @@ idempotent. A later `assign` needs a fresh assignment ID and advances the cycle.
 Legacy migration for release reads the actual historical owner/binding and never
 impersonates that stopped worker. Native closed issues display as closed; closure
 alone never proves criteria passed or authorizes new ownership.
+
+## Advisory task status
+
+`task-status` includes advisory `overdue`, `wait`, `conflicts` and `admission` observations. Each has `state` (`yes`, `no`, or `unknown`), a stable `reason`, source `references` and suggested `next`. `overdue` yes means the checkpoint due time or configured substantive-progress limit has been reached; no means both are known and within their limits. `wait` yes identifies an owner-declared wait in `detail`; no means the recorded checkpoint has no explicit wait. `conflicts` yes names observed matches with `resource`, `owner` and `reference`; no requires a complete active-owner set with known resources and no match. `admission` yes means known ownership, satisfied explicit dependencies and no resource conflict; no means a known blocker or conflict. Unknown inputs remain unknown, while a known conflict or blocked dependency remains decisive even with incomplete observations. Admission is advice, not runtime permission or a capacity claim.
+
+Configure the optional `projects.<id>.githubReadiness.progressLimitMs` for a substantive progress age limit. This is separate from verification command timeout. Missing limits or checkpoint timestamps remain unknown. The evaluator accepts an injected time and explicitly complete or incomplete dependency and active-owner sets. The current task-status projection has no canonical complete source for those sets, so it supplies unknown rather than infer them from labels, running flags or comments. Source discovery is outside this advisory slice.

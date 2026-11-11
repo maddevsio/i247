@@ -31,6 +31,7 @@ const configSchema = z.strictObject({
     t3ProjectId: text.optional(),
     githubReadiness: z.strictObject({
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+      progressLimitMs: z.number().int().positive().optional(),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique'),
       ciSource: ciSource.optional(),

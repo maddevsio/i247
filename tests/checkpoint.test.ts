@@ -23,6 +23,8 @@ it('records owned execution, substantive progress and a wait without refreshing 
   const wait = { ...request('wait', 4), facts: { ...facts, wait: 'Review', next: null } };
   updateGithubTask(f.config, actors.implementer, wait, at('2026-11-11T02:00:00Z'));
   expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).execution).toMatchObject({ wait: 'Review', next: null, progressedAt: '2026-11-11T01:00:00.000Z' });
+  const advisory = projectTaskStatus({ ...f.config.projects.sample.githubReadiness!, progressLimitMs: 3600000 }, 8, Date.parse('2026-11-11T02:00:00Z')).advisory;
+  expect(advisory).toMatchObject({ overdue: { state: 'yes', reason: 'progress_stale' }, wait: { state: 'yes', detail: 'Review' }, conflicts: { state: 'unknown' }, admission: { state: 'unknown' } });
   updateGithubTask(f.config, actors.implementer, { ...request('repeat', 5), progress: 'Implemented schema' }, at('2026-11-11T03:00:00Z'));
   updateGithubTask(f.config, actors.implementer, { projectId: 'sample', issue: 8, requestId: 'repeat', action: 'retry' }, at('2026-11-11T04:00:00Z'));
   expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).execution).toMatchObject({ startedAt: '2026-11-11T00:00:00.000Z', progressedAt: '2026-11-11T01:00:00.000Z', progress: 'Implemented schema' });
