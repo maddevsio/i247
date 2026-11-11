@@ -26,6 +26,7 @@ function current(snapshot: CapacitySnapshot, now: number): CapacitySnapshot {
   for (const { quota } of snapshot.products) {
     const providerAge = age(quota.observed_at, now);
     quota.age_seconds = providerAge === null ? null : Math.floor(providerAge / 1000);
+    if (quota.status === 'unavailable' && (snapshot.freshness === 'stale' || providerAge !== null && (providerAge < 0 || providerAge > freshMilliseconds))) quota.freshness = 'last_known';
     if (quota.status !== 'unavailable' && (snapshot.freshness === 'stale' || providerAge === null || providerAge < 0
       || providerAge > freshMilliseconds || quota.freshness === 'last_known')) {
       quota.status = 'unknown';

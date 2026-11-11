@@ -52,7 +52,21 @@ result produces one Actions summary. See the [check-result contract](docs/ci-bri
 The workflow retains mandatory locked installation, marker/lock verification and
 conditional cloud caching; see [cache behavior](docs/npm-cache.md).
 
-Missing checks or observations stay unknown. Read JSON status as the CI result;
+Roles may optionally declare an ordered `candidates` list. Each entry specifies
+`profile`, `provider` and `model`; provider and model must exactly match that
+configured profile. For example:
+
+```yaml
+candidates:
+  - profile: default
+    provider: codex
+    model: configured-in-t3
+```
+
+`make capacity` includes each role's configured candidates, their advisory
+provider-level observation and freshness, and a next action. It does not infer
+candidates from the role's default profile or authorize a launch. A provider
+observation does not establish model-specific availability. Missing checks or observations stay unknown. Read JSON status as the CI result;
 command exit success alone does not prove CI success. Configured contract selectors
 and required checks govern readiness. Root handles current user-approved GitHub
 tasks and explicit manual reconciliation within the delegated product scope.

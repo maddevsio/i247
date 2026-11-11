@@ -60,6 +60,7 @@ const configSchema = z.strictObject({
     .refine(nonempty, 'At least one profile is required'),
   roles: dictionary(z.strictObject({
     profile: identifier,
+    candidates: z.array(z.strictObject({ profile: identifier, provider: z.enum(['codex', 'claude', 'opencode', 'kimi']), model: z.string().trim().min(1) })).min(1).max(32).optional(),
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique'),
   })).refine(nonempty, 'At least one role is required'),
   topology: z.strictObject({
@@ -84,7 +85,13 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
     config.capacitySource.cwd = resolve(baseDirectory, config.capacitySource.cwd);
     config.capacitySource.cacheFile = resolve(baseDirectory, config.capacitySource.cacheFile);
   }
-  for (const role of Object.values(config.roles)) reference(config.profiles, role.profile, 'profile');
+  for (const role of Object.values(config.roles)) {
+    reference(config.profiles, role.profile, 'profile');
+    for (const candidate of role.candidates ?? []) {
+      const profile = reference(config.profiles, candidate.profile, 'candidate profile');
+      if (profile.provider !== candidate.provider || profile.model !== candidate.model) throw new Error('Candidate selectors must match configured profile');
+    }
+  }
   const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role');
   if (coordinator.permissions.some((tool) => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {
     throw new Error('Coordinator cannot own specialist assignments, read domain context or submit specialist evidence');
