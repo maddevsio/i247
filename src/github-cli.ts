@@ -1,8 +1,9 @@
+import { ciSnapshot } from './ci.js';
 import { renderPublication } from './output/pr-status-update.js';
 import { renderDelivery } from './output/task-deliver.js';
 import { renderCheck } from './output/pr-check.js';
 import { renderPr } from './output/pr-status.js';
-import { renderTask } from './output/task-status.js';
+import * as taskOutput from './output/task-status.js';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { observePr, readinessForIssue } from './pr-observation.js';
@@ -27,7 +28,7 @@ export function runGithubCommand(command: string, values: Record<string, string 
   const settings = readinessForIssue(project.githubReadiness, Number(values.issue));
   if (task) {
     const status = projectTaskStatus(settings, Number(selector));
-    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }));
+    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.progress ? ciSnapshot(settings, { sha: status.progress.revision }) : null));
   } else if (gate) {
     const result = prCheck(settings, Number(selector), values.sha);
     write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : command === 'task-deliver' ? renderDelivery(result) : renderCheck(result));
