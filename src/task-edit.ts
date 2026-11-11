@@ -22,7 +22,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     if (actor.role !== config.topology.coordinator) throw new Error('Only the configured coordinator may edit tasks');
     const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
     if (!project?.githubReadiness) throw new Error('Project has no configured GitHub repository');
-    const settings = readinessForIssue(project.githubReadiness, number);
+    const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, number);
     const locale = translations[project.language] ?? english;
     const input = readFileSync(String(values['input-file']), 'utf8').replaceAll('\r\n', '\n').trim();
     const lines = input.split('\n');

@@ -42,7 +42,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   if (input.command === 'task-start' || input.command === 'task-result') authorize(config, actor, 'work.submit');
   const contract = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId].githubReadiness : undefined;
   if (!contract) throw new Error('Project has no GitHub BODY contract');
-  const settings = readinessForIssue(contract, input.issue);
+  const settings = readinessForIssue({ ...contract, root: config.projects[input.projectId].root }, input.issue);
   const policies = decisionsFor(settings);
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(actor.role));
   const policy = purpose ? policies[purpose] : undefined;

@@ -41,7 +41,7 @@ beforeEach(() => {
     return transport(command, args, options);
   });
 });
-const settings = () => f.config.projects.sample.githubReadiness!;
+const settings = () => ({ ...f.config.projects.sample.githubReadiness!, root: '/target/notetaker' });
 const resolution = (purpose = 'review', scope = 'REVIEW', sha = candidateSha, baseSha: string | undefined = base) => resolvedDecision(settings(), f.state(), purpose, scope, sha, baseSha);
 it('carries review and acceptance into status and delivery only with new-head CI', () => {
   const config = readinessForIssue(settings(), 8);
@@ -85,7 +85,7 @@ it('retains exact decisions and refuses unavailable or invalid independent recei
 });
 it('honors opt-out and all-role aggregation without borrowing unassigned or absent decisions', () => {
   const policy = { roles: ['reviewer', 'other'], criterion: 'REVIEW', marker: 'Review', verdicts: { positive: 'approve', negative: 'changes' }, required: 'all' as const, kind: 'agent' as const, guidance: 'code-review' as const, humanHandoff: false, carryOverOnBaseMerge: false };
-  settings().decisions = { review: policy };
+  f.config.projects.sample.githubReadiness!.decisions = { review: policy };
   expect(resolution().decision).toBeNull();
   policy.carryOverOnBaseMerge = true;
   expect(resolution().decision?.verdict).toBe('passed');
@@ -98,6 +98,45 @@ it('honors opt-out and all-role aggregation without borrowing unassigned or abse
   expect(resolvedDecision(settings(), state, 'review', 'REVIEW', candidateSha, base).decision).toBeNull();
 });
 
+function failGit() {
+  const transport = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (command === 'git') throw new Error('fatal: bad object');
+    return transport(command, args, options);
+  });
+}
+it('shows current-head review and acceptance from the factory cwd even when carry-over Git fails', async () => {
+  const configFile = await import('../src/config-file.js');
+  const { runGithubCommand } = await import('../src/github-cli.js');
+  const root = '/media/blitz/hdd/development/notetaker';
+  expect(root).not.toBe(process.cwd());
+  f.config.projects.notetaker = { ...f.config.projects.sample, root };
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
+  const state = f.state();
+  for (const decision of state.decisions) decision.sha = candidateSha;
+  for (const request of state.requests.slice(0, 2)) request.publication!.sha = candidateSha;
+  f.setState(state);
+  failGit();
+  const output: string[] = [];
+  runGithubCommand('task-status', { config: 'factory.yaml', project: 'notetaker', issue: '8' }, ['task-status'], text => output.push(text));
+  expect(output.join('')).toContain('review ✅');
+  expect(output.join('')).toContain('acceptance ✅');
+  const config = readinessForIssue({ ...settings(), root }, 8);
+  const status = prStatus(config, observePr(config, 17));
+  expect(status.rows.filter(row => ['REVIEW', 'ACCEPTANCE'].includes(row.id)).every(row => row.verdict === 'passed')).toBe(true);
+  expect(execFileSync).toHaveBeenCalledWith('git', expect.any(Array), expect.objectContaining({ cwd: root, stdio: ['pipe', 'pipe', 'pipe'] }));
+});
+it('uses the target root for all carry-over Git calls and reports unavailable evidence once per decision', () => {
+  const task = projectTaskStatus(settings(), 8);
+  expect(task.decisions.every(row => row.decision?.verdict === 'passed')).toBe(true);
+  const calls = vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'git');
+  expect(calls.length).toBeGreaterThan(1);
+  for (const call of calls) expect(call[2]).toMatchObject({ cwd: settings().root, stdio: ['pipe', 'pipe', 'pipe'] });
+  failGit();
+  const failed = projectTaskStatus(settings(), 8);
+  expect(failed.decisions.every(row => row.decision === null && row.recheck === 'Carry-over unavailable: git evidence unavailable')).toBe(true);
+  expect(JSON.stringify(failed)).not.toContain('fatal:');
+});
 it('retains carry-over and narrow re-check guidance in the current-candidate projection', () => {
   const config = readinessForIssue(settings(), 8);
   const current = () => taskCandidate(config, projectTaskStatus(settings(), 8));
