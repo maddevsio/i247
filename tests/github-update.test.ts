@@ -32,6 +32,8 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     const retained = f.state(); const body = f.pull.body;
     expect(retained.progress).toMatchObject({ sha: candidateSha, role: 'implementer', sessionId: actors.implementer.sessionId, workCycle: 1 });
     expect(f.pull.body).toContain('✅ passed — worker result: Verified warm/miss paths');
+    expect(f.pull.body).toContain('Worker declaration (historical)');
+    expect(f.pull.body).toContain('scoped checks complete');
     expect(f.pull.body.startsWith('Human context before readiness.\n')).toBe(true);
     expect(update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ status: 'published', ready: true, changed: false });
     expect(f.state()).toEqual(retained); expect(f.pull.body).toBe(body);
@@ -49,7 +51,10 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(() => update(input)).toThrow(/Publication pending.*own-result/);
     expect(f.state().progress?.sha).toBe(candidateSha);
     expect(f.state().requests.at(-1)?.publication).toMatchObject({ status: 'pending', error: expect.any(String) });
-    expect(prStatus(settings(), observePr(settings(), 17)).publication).toContain('own-result');
+    const pending = prStatus(settings(), observePr(settings(), 17));
+    expect(pending.publication).toContain('own-result');
+    expect(pending.next).toContain('Retry operation own-result');
+    expect(pending.wait).toContain('Publication pending');
     expect(projectTaskStatus(settings(), 8)).toMatchObject({ phase: '⏳ pending — result recorded; publication incomplete', next: expect.stringContaining('own-result') });
     fail = false;
     const restartedTools = createGithubTools(f.config, actors.implementer);
@@ -58,6 +63,23 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(f.state().assignment?.workCycle).toBe(1);
     expect(f.state().decisions).toEqual([]);
     expect(f.state().requests.filter(r => r.id === 'own-result')).toHaveLength(1);
+  });
+
+  it('shows an interrupted null-error publication and blocks the same gate until retry completes', () => {
+    update(result());
+    const interrupted = f.state();
+    interrupted.requests.at(-1)!.publication!.status = 'pending';
+    interrupted.requests.at(-1)!.publication!.error = null;
+    f.setState(interrupted);
+    const projection = prStatus(settings(), observePr(settings(), 17));
+    expect(projection).toMatchObject({ publication: expect.stringContaining('own-result'), wait: expect.stringContaining('Publication pending'), next: expect.stringContaining('own-result') });
+    expect(readinessMarkdown(projection)).toContain('Retry operation own-result');
+    const check = prCheck(settings(), 17);
+    expect(check).toMatchObject({ ready: false, published: true, criteriaReady: false });
+    expect(check.blockers).toContainEqual(projection.blockers[0]);
+    expect(update({ projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' }).status).toBe('published');
+    expect(prStatus(settings(), observePr(settings(), 17)).publication).toBe('No pending publication observed');
+    expect(prCheck(settings(), 17)).toMatchObject({ ready: true, published: true });
   });
 
   it('reports a changed publication when native facts change during confirmation', () => {
@@ -95,7 +117,10 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(() => recordGithubDecision(f.config, actors.implementer, decision())).toThrow('Forbidden');
     f.issues.get(8)!.body += '\nChanged MAIN requirements.\n';
     expect(() => update(result())).toThrow('requirements changed');
-    expect(prStatus(settings(), observePr(settings(), 17)).rows[0].verdict).toBe('unknown');
+    const stale = prStatus(settings(), observePr(settings(), 17));
+    expect(stale.rows[0].verdict).toBe('unknown');
+    expect(stale.wait).toContain(stale.rows[0].status);
+    expect(stale.next).toBe(stale.rows[0].next);
     expect(update(base('reconcile-current', 'reconcile')).status).toBe('recorded');
     expect(f.state().requirementsHistory).toHaveLength(1);
     expect(() => update({ ...result(), expectedVersion: 0 })).toThrow('Stale BODY');
@@ -311,6 +336,11 @@ describe('mandatory current table delivery gate and explicit prose guard', () =>
     expect(first).toMatchObject({ ready: false, criteriaReady: true, published: true, changed: true });
     expect(first.blockers[0].criterion).toContain('missing/stale');
     expect(prCheck(settings(), 17)).toMatchObject({ ready: true, published: true, changed: false });
+    const complete = prStatus(settings(), observePr(settings(), 17));
+    expect(complete.readiness).toContain('scoped checks complete');
+    expect(complete.next).toContain('product decision');
+    expect(readinessMarkdown(complete)).toContain('✅ passed');
+    expect(complete.rows[0].next).toBe('No action for this scoped criterion');
     f.pull.body = f.pull.body.replace('native CI', 'outdated CI');
     expect(prCheck(settings(), 17).ready).toBe(false);
     const writes = f.calls.filter(c => c.patch).length;
@@ -372,6 +402,8 @@ describe('mandatory current table delivery gate and explicit prose guard', () =>
     f.pull.merged = true; f.pull.state = 'closed'; f.pull.merge_commit_sha = previousSha;
     const status = prStatus(settings(), observePr(settings(), 17));
     expect(status.disposition).toContain(previousSha);
+    expect(status.readiness).toContain('incomplete');
+    expect(status.rows[0].verdict).toBe('unknown');
     expect(readinessMarkdown(status)).toContain('deferred parent outcome');
     f.pull.merge_commit_sha = null;
     expect(prStatus(settings(), observePr(settings(), 17)).disposition).toContain('unknown merge SHA');
@@ -493,7 +525,10 @@ it('keeps failed/blocked independent decisions visible and rejects each invalid 
   settings().outcomes[0].source = 'decision'; assign();
   for (const verdict of ['failed', 'blocked']) {
     expect(decide({ ...decision('verdict-'+verdict), verdict }).ready).toBe(false);
-    expect(prStatus(settings(), observePr(settings(), 17)).rows[0].verdict).toBe(verdict);
+    const failed = prStatus(settings(), observePr(settings(), 17));
+    expect(failed.rows[0].verdict).toBe(verdict);
+    expect(failed.wait).toContain(failed.rows[0].status);
+    expect(failed.next).toBe(failed.rows[0].next);
     const screen = projectTaskStatus(settings(), 8);
     const state = f.state(); state.progress = { sha: candidateSha, at: bodyTime, reason: 'Handoff', next: 'Observe', trigger: 'Event', evidence: [], slices: [] }; f.setState(state);
     expect(screen.requirementsCurrent).toBe(true);
