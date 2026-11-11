@@ -381,7 +381,7 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
         if (assignment.id !== input.assignmentId || assignment.workCycle !== input.workCycle) throw new Error('Current primary assignment ID/cycle required');
         const previous = state.execution;
         if (input.action === 'start' && previous) throw new Error('Execution already recorded; cannot backdate start');
-        state.execution = { ...input.facts, assignmentId: assignment.id, workCycle: assignment.workCycle,
+        state.execution = { ...previous, ...input.facts, assignmentId: assignment.id, workCycle: assignment.workCycle,
           startedAt: input.action === 'start' ? now : previous?.startedAt ?? null,
           progressedAt: input.action === 'checkpoint' && input.progress !== null && input.progress !== previous?.progress ? now : previous?.progressedAt ?? null,
           progress: input.action === 'checkpoint' ? input.progress ?? previous?.progress ?? null : null };
@@ -397,7 +397,9 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
           state.execution ??= { assignmentId: assignment.id, workCycle: assignment.workCycle, input: null, output: null, resources: null, checkpointDue: null, wait: null, next: null, startedAt: null, progressedAt: null, progress: null };
           state.execution.progressedAt = now;
         }
-        state.progress = { ...input.progress, at: now, role: actor.role, sessionId: actor.sessionId, assignmentId: assignment.id, workCycle: assignment.workCycle, operationId: input.requestId, requirementsHash: state.requirements.hash };
+        state.progress = { ...previous, ...input.progress,
+          outcomes: input.progress.outcomes?.map(outcome => ({ ...previous?.outcomes?.find(old => old.id === outcome.id), ...outcome })),
+          slices: input.progress.slices.map(slice => ({ ...previous?.slices.find(old => old.issue === slice.issue), ...slice })), at: now, role: actor.role, sessionId: actor.sessionId, assignmentId: assignment.id, workCycle: assignment.workCycle, operationId: input.requestId, requirementsHash: state.requirements.hash };
       } else {
         const current = observeTask(settings, input.issue).issue;
         refreshRequirements(state, current.body ?? '');
