@@ -55,7 +55,8 @@ export function observePr(config: ReadinessConfig, number: number) {
   const body = issue.body ?? '';
   let metadata: BodyState | null = readBodyState(body, issue.html_url);
   if (metadata && createHash('sha256').update(requirementsText(body)).digest('hex') !== metadata.requirements.hash) metadata = null;
-  return { pull, checks: checks.check_runs, reviews, metadata };
+  return { pull, checks: checks.check_runs.sort((a, b) => a.id - b.id), reviews: reviews.sort((a, b) => a.id - b.id),
+    issueBodyHash: createHash('sha256').update(body).digest('hex'), metadata };
 }
 
 export type PrObservation = ReturnType<typeof observePr>;
