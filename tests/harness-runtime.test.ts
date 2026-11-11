@@ -37,6 +37,11 @@ it('installs isolated candidates, preserves current on failures and restores pre
   const calls: string[][] = [];
   let board = false;
   let fail = '';
+  const passed = { owner: 'implementer', decisions: [{ scope: 'REVIEW', purpose: 'review', decision: { verdict: 'passed' } }],
+    rows: [{ id: 'RESULT', verdict: 'passed' }, { id: 'CI', verdict: 'passed' }] };
+  let baseline: Omit<typeof passed, 'decisions'> & { decisions: { scope: string; purpose: string; decision: { verdict: string } | null }[] } = passed;
+  let candidate: unknown = null;
+
   const run = (command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) => {
     calls.push([command, ...args]);
     if (args.includes(fail)) throw new Error('controlled failure');
@@ -45,7 +50,13 @@ it('installs isolated candidates, preserves current on failures and restores pre
       mkdirSync(join(cwd === process.cwd() ? args.at(-1)! : cwd, 'src'));
       writeFileSync(join(args.at(-1)!, 'src/commands.json'), JSON.stringify(['briefing', 'task-status', 'pr-status', 'capacity', ...(board ? ['board'] : [])].map(name => ({ name }))));
     }
-    if (command === 'node') expect(env.XDG_CACHE_HOME).toBe(join(cwd, '.smoke'));
+    if (command === 'node') {
+      expect(env.XDG_CACHE_HOME).toMatch(/release-.*\/\.smoke$/);
+      expect(args).toContain('--format');
+      expect(args).toContain('json');
+      const active = existsSync(join(root, 'current')) && cwd === readlinkSync(join(root, 'current'));
+      return JSON.stringify(active ? baseline : candidate);
+    }
     return '';
   };
   try {
@@ -57,6 +68,37 @@ it('installs isolated candidates, preserves current on failures and restores pre
     updateRuntime('harness-install', root, config, 'HEAD', run, log);
     const first = readlinkSync(join(root, 'current'));
     expect(log).toHaveBeenCalledWith('board: not provided by this revision');
+    // Stable passed facts must survive, even if their rows disappear altogether.
+    for (const changed of [
+      { ...passed, decisions: [{ ...passed.decisions[0], decision: null }] },
+      { ...passed, decisions: [] },
+      { ...passed, decisions: [{ ...passed.decisions[0], decision: { verdict: 'failed' } }] },
+      { ...passed, rows: [{ id: 'RESULT', verdict: 'unknown' }] },
+      { ...passed, rows: [{ id: 'RESULT', verdict: 'passed' }] },
+      { ...passed, rows: [{ id: 'RESULT', verdict: 'passed' }, { id: 'CI', verdict: 'failed' }] },
+      { ...passed, owner: 'Unknown — no canonical owner' },
+      { ...passed, owner: 'another implementer' },
+    ]) {
+      candidate = changed;
+      expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow(/Smoke regression: sample issue #133 (task-status|pr-status)\./);
+      expect(readlinkSync(join(root, 'current'))).toBe(first);
+      expect(existsSync(join(root, 'previous'))).toBe(false);
+      expect(actualFs.readdirSync(root)).toEqual(['current', first.split('/').at(-1)]);
+    }
+    for (const malformed of [null, { owner: 'ok', decisions: 'invalid' }]) {
+      candidate = malformed;
+      expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow();
+      expect(readlinkSync(join(root, 'current'))).toBe(first);
+    }
+    candidate = passed;
+    baseline = { owner: 'Unassigned', decisions: [{ ...passed.decisions[0], decision: { verdict: 'unknown' } }], rows: [{ id: 'RESULT', verdict: 'failed' }] };
+    updateRuntime('harness-update', root, config, 'HEAD', run, log);
+    updateRuntime('harness-rollback', root, config, '', run, log);
+    baseline = { ...baseline, owner: '❔ unknown', decisions: [{ ...passed.decisions[0], decision: null }] };
+    updateRuntime('harness-update', root, config, 'HEAD', run, log);
+    updateRuntime('harness-rollback', root, config, '', run, log);
+    baseline = passed;
+    candidate = { ...passed, reason: 'new wording', next: 'new guidance', rows: passed.rows.map(row => ({ ...row, status: 'different wording' })) };
     fail = 'task-status';
     expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow('controlled failure');
     expect(readlinkSync(join(root, 'current'))).toBe(first);
@@ -110,10 +152,10 @@ it('installs isolated candidates, preserves current on failures and restores pre
         if ((failure === 'journal' && path === join(root, 'activation.json')) || (failure === 'lock' && path === join(root, '.update-lock'))) throw new Error('post activation');
         return remove(path, options);
       });
-      const reporting = (line: string) => { if (failure === 'report') throw new Error('post activation'); log(line); };
+      const reporting = (line: string) => { if (failure === 'report' && line.startsWith('Runtime verified:')) throw new Error('post activation'); log(line); };
       expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, reporting)).toThrow('post activation');
       const committed = readlinkSync(join(root, 'current'));
-      expect(committed).not.toBe(prior);
+      expect({ failure, committed }).not.toEqual({ failure, committed: prior });
       expect(existsSync(committed)).toBe(true);
       renameFault.mockRestore();
       removeFault.mockRestore();
