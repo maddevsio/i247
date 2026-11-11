@@ -13,6 +13,9 @@ projects, roles and profiles; `authorization.ts` checks trusted startup identity
 `delivery-branch.ts` deletes and verifies remote PR heads through the GitHub API;
 `task-cleanup.ts` removes only the caller's current linked worktree and branch
 after verified delivery, without storing cleanup state.
+`decisions.ts` normalizes configured purposes and legacy role selectors, validates
+product evidence and aggregates assigned decisions for delivery. `decide` selects
+the purpose from trusted caller role; `review` is its review-purpose alias.
 `command-help` uses the same Zod schemas as execution.
 
 `github-body.ts` defines managed data. `github-update.ts` guards writes and

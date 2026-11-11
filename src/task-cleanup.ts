@@ -10,7 +10,7 @@ import { VerbRefusal } from './verb-refusal.js';
 
 /** Trusted startup cwd selects only the caller's checkout; no payload accepts paths or branches. */
 export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: string, issue: number) {
-  authorize(config, actor, actor.role === 'implementer' ? 'work.submit' : actor.role === 'reviewer' ? 'review.record' : 'acceptance.record');
+  authorize(config, actor, config.roles[actor.role]?.permissions.includes('work.submit') ? 'work.submit' : 'github.decision');
   const contract = Object.hasOwn(config.projects, projectId) ? config.projects[projectId].githubReadiness : undefined;
   if (!contract) throw new VerbRefusal('Project has no GitHub BODY contract');
   const settings = readinessForIssue(contract, issue);

@@ -68,6 +68,7 @@ it('refuses until merged and closed, missing publication, wrong ownership and un
   const state = f.state(); state.requests = []; f.setState(state); expect(() => run()).toThrow('merged PR and closed');
   expect(() => run({ ...actors.implementer, sessionId: 'foreign' })).toThrow('own task');
   expect(() => run(actors.coordinator)).toThrow('Forbidden');
+  expect(() => run({ role: 'unknown', sessionId: 'unknown' })).toThrow('Forbidden');
   f.issues.get(8)!.body = 'Legacy'; expect(() => run()).toThrow('own task');
   expect(() => runTaskVerb(f.config, actors.implementer, { command: 'task-cleanup', projectId: 'missing', issue: 8 })).toThrow('BODY contract');
   delete f.config.projects.sample.githubReadiness; expect(() => run()).toThrow('BODY contract');

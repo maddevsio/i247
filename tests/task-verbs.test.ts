@@ -1,3 +1,4 @@
+import { recordGithubDecision } from '../src/github-update.js';
 import { dependencyHeader as header } from './dependency-fixture.js';
 import { VerbRefusal } from '../src/verb-refusal.js';
 import { publishReviewComment } from '../src/verb-publication.js';
@@ -12,11 +13,11 @@ import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { runTaskVerb } from '../src/task-verbs.js';
 import { githubFixture, canonicalState } from './github-fixture.js';
-import { configuration, actors, candidateSha, previousSha } from './fixture.js';
+import { configuration, actors, candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
-let comments: { body: string; user: { login: string } }[];
+let comments: { html_url: string; body: string; user: { login: string } }[];
 let uncertain = '';
 let readback = true;
 let branchExists = true;
@@ -56,7 +57,7 @@ beforeEach(() => {
     if (args?.[0] === 'issue') { if (uncertain !== 'closure') f.issues.get(8)!.state = 'closed'; return ''; }
     if (String(args?.[1]).includes('/issues/17/comments')) {
       if (args?.includes('POST')) {
-        comments.push({ body: JSON.parse(String((options as { input: string }).input)).body, user: { login: 'blitz-1306' } });
+        comments.push({ html_url: `https://github.com/maddevsio/project-24-7/pull/17#issuecomment-${comments.length + 1}`, body: JSON.parse(String((options as { input: string }).input)).body, user: { login: 'blitz-1306' } });
         if (uncertain === 'comment') throw new Error('Comment outcome uncertain');
       }
       return JSON.stringify(readback ? comments : []);
@@ -316,4 +317,222 @@ it('refuses review success on retry when the configured review criterion or deci
   settings.taskDefaults!.outcomes = settings.taskDefaults!.outcomes.filter(row => row.source !== 'review');
   expect(() => review()).toThrow('no current-cycle review criterion');
   expect(comments).toHaveLength(1);
+});
+
+function configured() {
+  const settings = f.config.projects.sample.githubReadiness!;
+  settings.decisions = {
+    review: { roles: ['reviewer'], criterion: 'REVIEW', marker: 'Inspection', verdicts: { positive: 'approve', negative: 'changes' }, required: 'all', kind: 'agent', guidance: 'code-review', humanHandoff: false },
+    acceptance: { roles: ['acceptor', 'business'], criterion: 'ACCEPTANCE', marker: 'Product', verdicts: { positive: 'accept', negative: 'reject' }, required: 'all', kind: 'agent', guidance: 'product', humanHandoff: false },
+  };
+  f.config.roles.business = { ...f.config.roles.acceptor };
+  for (const row of settings.taskDefaults!.outcomes) row.requiredForDelivery = true;
+  return settings;
+}
+const checked = '## Checked\nAC-01: ran the CLI from the PR head; observed the expected output.';
+const decide = (role = 'acceptor', verdict = 'accept', notes = checked) => run('decide', { pr: 17, verdict, notes }, { role, sessionId: role });
+
+it('delivers with configured verbs only after both independent product acceptors accept', () => {
+  const settings = configured();
+  settings.taskDefaults!.outcomes.push({ id: 'TASK-CHECK', meaning: 'Exact candidate CI', source: 'ci', next: 'Observe checks', requiredForDelivery: true });
+  const readiness = () => prStatus(readinessForIssue(settings, 8), observePr(readinessForIssue(settings, 8), 17), nativeCiEvidence());
+  expect(readiness().rows.find(row => row.id === 'TASK-CHECK')).toMatchObject({ verdict: 'passed', status: '✅ passed — native CI, configured workflow: success' });
+  expect(readiness().rows.find(row => row.id === 'SCOPE')!.status).toBe('❔ unknown — independent decision required');
+  for (const id of ['REVIEW', 'ACCEPTANCE']) expect(readiness().rows.find(row => row.id === id)!.status).toBe('❔ unknown — configured independent decisions missing');
+  expect(readiness().blockers.some(blocker => blocker.criterion.startsWith('TASK-CHECK:'))).toBe(false);
+  const dependent = f.issues.get(11)!; dependent.body = header('#8'); dependent.labels = [{ name: 'waiting' }];
+  run('task-start'); run('task-result', { pr: 17, summary: 'Verified candidate' });
+  assign(); decide('reviewer', 'approve', 'Independent review');
+  expect(comments[0].body).toContain(`Inspection: APPROVE @ ${candidateSha}`);
+  assign('acceptor'); assign('business');
+  f.pull.draft = false;
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('ACCEPTANCE');
+  expect(dependent.labels).toEqual([{ name: 'waiting' }]);
+  decide();
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('ACCEPTANCE');
+  decide('business', 'reject');
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('ACCEPTANCE');
+  const result = decide('business');
+  expect(decide('business').requestId).toBe(result.requestId);
+  expect(comments.at(-1)!.body).toContain(`Product: ACCEPT @ ${candidateSha}`);
+  const status = projectTaskStatus(readinessForIssue(settings, 8), 8);
+  expect(status.decisions.at(-1)!.decision?.verdict).toBe('passed');
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
+  expect(dependent.labels).toEqual([{ name: 'ready' }]);
+});
+
+it('validates product evidence, optional human handoff and reserved human publication', () => {
+  const settings = configured(); assign('acceptor');
+  for (const notes of ['Missing headings', '## Checked\n\n## Other\nSomething', '## Checked\n\n# Other\nSomething', '## Checked\n\n']) expect(() => decide('acceptor', 'accept', notes)).toThrow('Checked');
+  expect(f.state().decisions).toHaveLength(0);
+  expect(() => decide('acceptor', 'approve')).toThrow('verdict');
+  settings.decisions!.acceptance.humanHandoff = true;
+  expect(() => decide()).toThrow('For a human');
+  const notes = checked + '\n## For a human\nRun make help; check the advertised CLI commands.';
+  decide('acceptor', 'reject', notes);
+  expect(comments[0].body).toContain(notes);
+  settings.decisions!.acceptance.kind = 'human';
+  expect(() => decide('acceptor', 'accept', notes)).toThrow('reserved');
+  settings.decisions!.acceptance.kind = 'agent';
+  expect(() => run('review', { pr: 17, verdict: 'accept', notes }, actors.acceptor)).toThrow('purpose');
+});
+
+it.each([1, 2, 3, 4, 5])('accepts product evidence in subsections beneath a level %i Checked heading', level => {
+  configured(); assign('acceptor');
+  const notes = `${'#'.repeat(level)} Checked\r\n\r\n${'#'.repeat(level + 1)} AC-01\r\nRan the exact-head CLI; observed the expected output.\r\n${'#'.repeat(level)} Other\r\nSeparate notes.`;
+  decide('acceptor', 'accept', notes);
+  expect(f.state().decisions.at(-1)!.verdict).toBe('passed');
+  expect(comments[0].body).toContain(notes);
+});
+
+it('uses configured any policy and rejects a changed head during product comment publication', () => {
+  const settings = configured(); settings.decisions!.acceptance.required = 'any';
+  assign('acceptor'); assign('business');
+  decide();
+  const contract = readinessForIssue(settings, 8);
+  expect(prStatus(contract, observePr(contract, 17)).rows.find(r => r.id === 'ACCEPTANCE')!.verdict).toBe('passed');
+  f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.pull.head.sha = previousSha; });
+  expect(() => decide('business')).toThrow(/candidate changed|Confirmed candidate|Publication pending/);
+});
+
+it('shares review-alias retry receipts and supports purpose and verdict words beyond review or acceptance', () => {
+  const settings = configured(); assign();
+  const original = review();
+  const alias = run('decide', { pr: 17, verdict: 'approve', notes: 'Independent evidence' }, actors.reviewer);
+  expect(alias.requestId).toBe(original.requestId);
+  expect(comments).toHaveLength(1);
+  f.config.roles.business.permissions = ['github.decision'];
+  settings.decisions!.business = { ...settings.decisions!.acceptance, roles: ['business'], marker: 'Release', verdicts: { positive: 'ready', negative: 'hold' } };
+  delete settings.decisions!.acceptance;
+  assign('business'); decide('business', 'ready');
+  expect(f.state().decisions.at(-1)!.purpose).toBe('business');
+  expect(comments.at(-1)!.body).toContain(`Release: READY @ ${candidateSha}`);
+  expect(projectTaskStatus(readinessForIssue(settings, 8), 8).decisions.at(-1)!.purpose).toBe('business');
+});
+
+it('publishes product decisions through the CLI with JSON receipts and recovers uncertain comment writes', () => {
+  configured(); assign('acceptor');
+  const directory = temporaryDirectory('product-decision-');
+  const notes = path.join(directory.path, 'notes.md');
+  const config = path.join(directory.path, 'config.json');
+  fs.writeFileSync(notes, checked); fs.writeFileSync(config, JSON.stringify(f.config));
+  const argv = ['--config', config, '--project', 'sample', '--role', 'acceptor', '--session', 'acceptor', '--issue', '8', '--pr', '17', '--verdict', 'accept', '--notes', notes, '--format', 'json', 'decide'];
+  uncertain = 'comment';
+  expect(() => runCli(argv, () => {})).toThrow('uncertain');
+  uncertain = '';
+  const output: string[] = []; runCli(argv, value => output.push(value));
+  expect(JSON.parse(output[0])).toMatchObject({ command: 'decide', requestId: f.state().decisions[0].id });
+  expect(comments).toHaveLength(1);
+  directory.remove();
+});
+
+it('rejects product scope without its configured criterion and never accepts caller-supplied revision or purpose', () => {
+  configured(); assign('acceptor');
+  const state = f.state(); state.decisionAssignments[0].scope = ['SCOPE']; f.setState(state);
+  expect(() => decide()).toThrow('no current-cycle acceptance criterion');
+  expect(comments).toHaveLength(0);
+  for (const extra of [{ sha: previousSha }, { purpose: 'review' }]) expect(() => run('decide', { pr: 17, verdict: 'accept', notes: checked, ...extra }, actors.acceptor)).toThrow();
+});
+
+it('keeps the compatibility decision interface from impersonating reserved human decisions', () => {
+  const settings = configured(); assign('acceptor');
+  settings.decisions!.acceptance.kind = 'human';
+  const state = f.state();
+  expect(() => recordGithubDecision(f.config, actors.acceptor, {
+    projectId: 'sample', issue: 8, action: 'record', requestId: 'human-attempt', expectedVersion: state.version,
+    assignmentId: state.decisionAssignments[0].id, purpose: 'acceptance', pr: 17, sha: candidateSha, workCycle: 1,
+    scope: ['ACCEPTANCE'], verdict: 'passed', evidence: [f.pull.html_url], reason: checked,
+  })).toThrow('reserved');
+  expect(f.state().decisions).toHaveLength(0);
+});
+
+it('supports legacy acceptance roles and reports unknown after their policy is removed', () => {
+  assign('acceptor'); decide();
+  expect(comments[0].body).toContain(`Acceptance: ACCEPT @ ${candidateSha}`);
+  delete f.config.projects.sample.githubReadiness!.decisionRoles;
+  const contract = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  expect(projectTaskStatus(contract, 8).decisions.at(-1)!.decision).toBeNull();
+  expect(prStatus(contract, observePr(contract, 17)).rows.find(row => row.id === 'ACCEPTANCE')!.verdict).toBe('unknown');
+});
+
+it('requires configured decision criteria even when an outcome was marked optional', () => {
+  const settings = configured();
+  settings.taskDefaults!.outcomes.find(row => row.id === 'ACCEPTANCE')!.requiredForDelivery = false;
+  const contract = readinessForIssue(settings, 8);
+  const status = prStatus(contract, observePr(contract, 17));
+  expect(status.rows.find(row => row.id === 'ACCEPTANCE')!.requiredForDelivery).toBe(true);
+  expect(status.blockers.some(blocker => blocker.criterion.includes('ACCEPTANCE'))).toBe(true);
+});
+
+it.each([['review', 'x'], ['decide', 'x'], ['review', '"'], ['decide', '"'], ['review', 'я'], ['decide', 'я']])('supports 16000-character %s notes (%s) and refuses larger notes before side effects', (command, character) => {
+  configured(); assign();
+  const notes = character.repeat(16000);
+  const fields = { pr: 17, verdict: 'approve', notes };
+  const result = run(command, fields, actors.reviewer);
+  expect(f.state().decisions.at(-1)!.reason).toBe(notes.slice(0, 500));
+  expect(f.state().decisions.at(-1)!.evidence).toContain(comments.at(-1)!.html_url);
+  expect(comments.at(-1)!.body).toContain(notes);
+  expect(JSON.parse(f.state().requests.find(r => r.id === result.requestId)!.operation!).reason).toHaveLength(500);
+  expect(JSON.stringify(f.state())).not.toContain(notes);
+  expect(Buffer.byteLength(f.issues.get(8)!.body, 'utf8')).toBeLessThan(65536);
+  expect(run(command, fields, actors.reviewer).requestId).toBe(result.requestId);
+  expect(comments).toHaveLength(1);
+  for (const notes of ['x'.repeat(16001), ' '.repeat(16002)]) expect(() => run(command, { ...fields, notes }, actors.reviewer)).toThrow(`NOTES limit is 16000 characters; actual length ${notes.length}`);
+  expect(() => run(command, { ...fields, notes: ' \n' }, actors.reviewer)).toThrow('NOTES must contain');
+  expect(f.state().decisions).toHaveLength(1);
+});
+
+it('recovers comment evidence publication after a persisted write throws without duplicating full notes', () => {
+  configured(); assign();
+  const notes = '"'.repeat(16000);
+  f.afterWrite(endpoint => {
+    if (endpoint.endsWith('/issues/8') && f.state().requests.some(r => r.id.startsWith('comment-'))) throw new Error('Evidence write uncertain');
+  });
+  expect(() => run('review', { pr: 17, verdict: 'approve', notes }, actors.reviewer)).toThrow('Canonical write failed or uncertain');
+  expect(comments).toHaveLength(1);
+  f.afterWrite();
+  run('review', { pr: 17, verdict: 'approve', notes }, actors.reviewer);
+  expect(comments).toHaveLength(1);
+  expect(f.state().decisions[0].evidence).toEqual([f.pull.html_url, comments[0].html_url]);
+  expect(f.state().requests.every(r => !r.operation!.includes(notes))).toBe(true);
+});
+
+it('refuses metadata overflow before a decision or comment is saved and names the byte cap', () => {
+  configured(); assign();
+  const state = f.state();
+  state.legacy.references = ['https://example.com/' + 'x'.repeat(64000 - Buffer.byteLength(JSON.stringify(state, null, 2), 'utf8'))];
+  f.setState(state);
+  const patches = f.calls.filter(c => c.patch).length;
+  try {
+    run('review', { pr: 17, verdict: 'approve', notes: '"'.repeat(16000) }, actors.reviewer);
+    expect.fail('Metadata overflow must be refused');
+  } catch (error) {
+    expect(error).toBeInstanceOf(VerbRefusal);
+    expect((error as Error).message).toContain('65536-byte cap');
+  }
+  expect(f.calls.filter(c => c.patch)).toHaveLength(patches);
+  expect(f.state().decisions).toHaveLength(0);
+  expect(comments).toHaveLength(0);
+});
+
+it('requires the same actor and a current independent decision before linking comment evidence', () => {
+  configured(); assign(); const result = review();
+  const baseline = f.state();
+  const link = (actor = actors.reviewer) => recordGithubDecision(f.config, actor, { projectId: 'sample', issue: 8, requestId: 'evidence-check', expectedVersion: f.state().version, action: 'link-comment', decisionId: result.requestId, reference: comments[0].html_url });
+  expect(() => link(actors.acceptor)).toThrow('Own decision');
+  const mutations = [
+    (state: typeof baseline) => { state.decisionAssignments = []; },
+    (state: typeof baseline) => { state.decisionAssignments[0].workCycle++; },
+    (state: typeof baseline) => { state.assignment = null; },
+    (state: typeof baseline) => { state.decisions[0].requirementsHash = 'b'.repeat(64); },
+    () => { f.pull.head.sha = previousSha; },
+    (state: typeof baseline) => { state.decisions[0].revokedAt = state.updatedAt; },
+  ];
+  for (const change of mutations) {
+    const state = structuredClone(baseline); f.pull.head.sha = candidateSha; change(state); f.setState(state);
+    expect(() => link()).toThrow('Current owned decision');
+  }
+  f.pull.head.sha = candidateSha; f.setState(baseline);
+  delete f.config.projects.sample.githubReadiness!.decisions!.review;
+  expect(() => link()).toThrow('Current owned decision');
 });

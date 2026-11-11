@@ -2,9 +2,10 @@ import type { startupContext } from '../bootstrap.js';
 import { text } from './text.js';
 export function renderBriefing(source: ReturnType<typeof startupContext>): string {
   const status = JSON.parse(source);
+  if (status.decisionGuidance) return [`briefing · ${status.role} · ${status.project.id} · language: ${status.project.language}. ${status.artifactGuidance}`, ...status.decisionGuidance, ...status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`)].join('\n') + `; ${status.cleanup}\n`;
   return text(`briefing · ${status.role} · ${status.project.id}`, {
     thread_titles: status.threadTitles, root: status.project.root, language: status.project.language, artifacts: status.artifactGuidance, taskTemplate: status.taskTemplate, taskCreation: status.taskCreation, context: status.project.context, authority: status.authority,
-    validation: status.validation,
+    validation: status.validation, decisionSequence: status.decisionSequence,
     commands: status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`),
-  }, status.next);
+  }, status.next + (status.cleanup ? '; ' + status.cleanup : ''));
 }

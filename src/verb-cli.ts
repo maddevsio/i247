@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { runTaskVerb } from './task-verbs.js';
 
-export const verbCommands = ['task-assign', 'task-start', 'task-result', 'review', 'task-release', 'task-ready', 'task-cleanup', 'deliver'];
+export const verbCommands = ['task-assign', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'task-cleanup', 'deliver'];
 
 export function runVerbCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void) {
-  const fields = command === 'task-assign' ? ['target-role', 'target-session'] : command === 'task-release' ? ['target-role'] : command === 'task-result' ? ['pr', 'summary'] : command === 'review' ? ['pr', 'verdict', 'notes'] : command === 'deliver' ? ['pr'] : [];
+  const fields = command === 'task-assign' ? ['target-role', 'target-session'] : command === 'task-release' ? ['target-role'] : command === 'task-result' ? ['pr', 'summary'] : ['review', 'decide'].includes(command) ? ['pr', 'verdict', 'notes'] : command === 'deliver' ? ['pr'] : [];
   const allowed = ['config', 'project', 'role', 'session', 'issue', 'format', ...fields];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || ['config', 'project', 'role', 'session', 'issue', ...fields].some(key => !values[key])) throw new VerbRefusal('Verb requires configured project, trusted role/session, issue and meaning arguments only');
   const number = (value: string) => {

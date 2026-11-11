@@ -25,7 +25,7 @@
   },
   {
     "name": "ci-status",
-    "inputs": "PROJECT=id [CONFIG=path] SHA=full-sha [PR=N REF=branch RUN=id]",
+    "inputs": "PROJECT=id [CONFIG=path] SHA=full-sha [PR=N REF=branch RUN=id WAIT=1]",
     "description": "Observe exact-candidate hosted CI",
     "permission": null
   },
@@ -100,6 +100,12 @@
     "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N PR=N VERDICT=approve|changes NOTES=path [FORMAT=json]",
     "description": "Publish canonical review comment and current-cycle decision",
     "permission": "review.record"
+  },
+  {
+    "name": "decide",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N PR=N VERDICT=configured-verdict NOTES=path [FORMAT=json]",
+    "description": "Record the configured independent decision",
+    "permission": "github.decision"
   },
   {
     "name": "task-release",
