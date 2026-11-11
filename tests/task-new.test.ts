@@ -1,3 +1,4 @@
+import { literalText } from './literal-text.js';
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../src/cli.js';
@@ -178,4 +179,18 @@ it('defaults to compact text for creation and includes the complete body in dry-
   expect(s.output[1]).toContain('task-new validated (dry run)');
   expect(s.output[1]).toContain(source);
   expect(s.output[1]).toContain('labels: ready');
+});
+
+it('publishes literal title and body text from the environment and input file', () => {
+  const s = scenario();
+  const title = literalText.replaceAll('\n', ' ');
+  vi.stubEnv('TITLE', title);
+  try {
+    writeFileSync(s.input, source.replace('Create bounded tasks.', literalText));
+    const at = s.args.indexOf('--title');
+    s.run(['--make-env'], s.args.filter((_, i) => i !== at && i !== at + 1));
+    const payload = JSON.parse(String((s.gh.mock.calls.at(-1)![2] as { input: string }).input));
+    expect(payload.title).toBe(title);
+    expect(payload.body).toContain(literalText);
+  } finally { vi.unstubAllEnvs(); }
 });

@@ -1,3 +1,4 @@
+import { makeTextValues } from './make-input.js';
 import { handover, renderHandover } from './handover.js';
 import { verbCommands, runVerbCommand } from './verb-cli.js';
 import { renderCapacity, renderCi, renderBriefing, renderHelp, renderVerification, renderUpdate, renderDecision } from './output/cli.js';
@@ -20,7 +21,7 @@ import { runGithubCommand } from './github-cli.js';
 /** CLI commands use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void | Promise<void> {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
-    'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
+    'make-env': { type: 'boolean' }, 'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
 
     title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
     'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
@@ -29,6 +30,10 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     task: { type: 'string' }, revision: { type: 'string' }, check: { type: 'string' }, checkout: { type: 'string' },
   } });
   const [command, name] = positionals;
+  if (values['make-env']) {
+    Object.assign(values, makeTextValues(command, process.env));
+    delete values['make-env'];
+  }
   if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new Error('Output format must be text or json (brief/markdown alias text)');
   const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
   if (values.wait && command !== 'ci-status') throw new Error('--wait requires ci-status');

@@ -1,6 +1,7 @@
+import { literalText } from './literal-text.js';
 import { GithubRateLimit } from '../src/github-process.js';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import * as files from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../src/cli.js';
 import { metadataStart, metadataEnd, readBodyState, replaceBodyState } from '../src/github-body.js';
@@ -23,8 +24,8 @@ function editing() {
   const f = githubFixture();
   const path = `${temp.path}/config.json`;
   const input = `${temp.path}/edit.md`;
-  writeFileSync(path, JSON.stringify(f.config));
-  writeFileSync(input, template);
+  files.writeFileSync(path, JSON.stringify(f.config));
+  files.writeFileSync(input, template);
   f.issues.get(8)!.body = `${execution}\n\n${f.issues.get(8)!.body}`;
   const output: string[] = [];
   const args = ['task-edit', '--config', path, '--project', 'sample', '--role', 'coordinator', '--session', 'root', '--issue', '8', '--input-file', input];
@@ -52,7 +53,7 @@ it('preserves exact metadata and execution bytes, including assignment/cycle/res
 
 it('dry runs validate references without writes and print the entire resulting body in both formats', () => {
   const s = editing();
-  writeFileSync(s.input, template.replace('| Parent | — |', '| Parent | #11 |').replaceAll('\n', '\r\n'));
+  files.writeFileSync(s.input, template.replace('| Parent | — |', '| Parent | #11 |').replaceAll('\n', '\r\n'));
   s.run(['--dry-run']);
   s.run(['--dry-run', '--format', 'json']);
   expect(s.output[0]).toContain('validated (dry run) #8');
@@ -72,11 +73,11 @@ it('rejects malformed selectors, identities and headers before any write', () =>
   }
   for (const extra of [['extra'], ['--title', 'Wrong']]) expect(() => s.run(extra)).toThrow('requires');
   for (const source of [template.replace('Field', 'Wrong'), template.replace('| Parent |', '| Wrong |'), template.replace('| Parent | — |', '| Parent | —'), template.slice(0, template.indexOf('| Parent')), template.replace('**AC-01**', '**AC-02**'), template.replace('| Blocks | — |', '| Blocks | #11,#11 |')]) {
-    writeFileSync(s.input, source);
+    files.writeFileSync(s.input, source);
     expect(() => s.run()).toThrow(VerbRefusal);
   }
   delete s.f.config.projects.sample.githubReadiness;
-  writeFileSync(s.path, JSON.stringify(s.f.config));
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('repository');
   expect(s.f.calls.some(call => call.patch)).toBe(false);
 });
@@ -95,7 +96,7 @@ it('supports metadata without execution and language fallback', () => {
   const s = editing();
   s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace(execution, '');
   s.f.config.projects.sample.language = 'fr';
-  writeFileSync(s.path, JSON.stringify(s.f.config));
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
   s.run(['--dry-run']);
   expect(s.output[0]).toContain(template);
 });
@@ -109,7 +110,7 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   expect(() => s.run()).toThrow('readback mismatch');
   expect(s.f.calls.filter(call => call.patch)).toHaveLength(1);
   s.f.config.projects.sample.githubReadiness!.bodyWriter = 'another-writer';
-  writeFileSync(s.path, JSON.stringify(s.f.config));
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('sole body writer');
   vi.mocked(execFileSync).mockImplementation(() => { throw new Error('Network unavailable'); });
   expect(() => s.run()).toThrow('Network unavailable');
@@ -141,4 +142,11 @@ it.each(['head', 'closed'])('persists retirement across an edit and later %s res
   s.f.pull.head.sha = 'a'.repeat(40); s.f.pull.state = 'open';
   s.run();
   expect(s.f.state().requests[0].publication!.status).toBe('superseded');
+});
+
+it('publishes literal text from the input file without interpreting its contents', () => {
+  const s = editing();
+  files.writeFileSync(s.input, template.replace('New requirements.', literalText));
+  s.run();
+  expect(s.f.issues.get(8)!.body).toContain(literalText);
 });
