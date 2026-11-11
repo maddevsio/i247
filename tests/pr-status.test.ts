@@ -16,7 +16,7 @@ vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 const prUrl = 'https://github.com/maddevsio/project-24-7/pull/16';
 const sample = () => readinessForIssue(configuration().projects.sample.githubReadiness!, 8);
 function pull(body: string | null = 'Human introduction.\n\nClosing notes.\n') {
-  return { draft: true, state: 'open', merged: false, merge_commit_sha: null, number: 16, body, html_url: prUrl, head: { sha: head }, user: { login: 'writer' } };
+  return { base: { sha: other, ref: 'main' }, draft: true, state: 'open', merged: false, merge_commit_sha: null, number: 16, body, html_url: prUrl, head: { sha: head }, user: { login: 'writer' } };
 }
 function check(id = 1, name = 'check', status = 'completed', conclusion: string | null = 'success', revision = head) {
   return { id, name, app: { slug: 'github-actions' }, head_sha: revision, status, conclusion, html_url: `${prUrl}/checks?check_run_id=${id}` };
@@ -31,6 +31,7 @@ let writes: string[];
 function install() {
   vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
     const endpoint = args![1];
+    if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
     if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });
     if (args!.includes('PATCH')) {
       const body = JSON.parse(String((options as { input: string }).input)).body;
@@ -201,4 +202,16 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     expect(() => runCli([...args, '--project', 'constructor', 'pr-status'], write)).toThrow('no configured');
     expect(output).toEqual([]);
   });
+});
+
+it('prioritizes behind-base instructions and keeps absent ancestry unknown', () => {
+  const original = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]![1]).includes('/compare/') ? JSON.stringify({ behind_by: 2 }) : original(...args));
+  expect(status()).toMatchObject({ wait: 'behind main — Implementer', next: 'Merge origin/main, rerun CI, task-result' });
+  current.base.ref = 'release';
+  expect(status().next).toBe('Merge origin/release, rerun CI, task-result');
+  delete (current as { base?: unknown }).base;
+  expect(status().wait).toContain('Base ancestry unknown');
+  current.state = 'closed';
+  expect(status().wait).not.toContain('Base ancestry unknown');
 });
