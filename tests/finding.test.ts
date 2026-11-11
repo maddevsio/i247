@@ -38,7 +38,7 @@ function scenario() {
     return JSON.stringify({ number: Number(endpoint.split('/').at(-1)), state: 'closed' });
   });
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
-  return { config, path, input, args, output, gh, run, issue, setExists: () => { exists = true; } };
+  return { config, path, input, args, output, gh, run, issue, original: gh.getMockImplementation()!, setExists: () => { exists = true; } };
 }
 it('creates, then increments and appends to the same finding with merged fixes and JSON output', () => {
   const s = scenario();
@@ -78,15 +78,14 @@ it('validates structural finding input and headers including legacy lower bounds
 });
 it('refuses ambiguous matches, writer mismatch, concurrent changes and uncertain writes without automatic retries', () => {
   const s = scenario(); s.setExists();
-  const original = s.gh.getMockImplementation()!;
-  s.gh.mockImplementation((cmd, args, options) => String(args![1]).includes('labels=finding') ? JSON.stringify([s.issue(), s.issue()]) : original(cmd, args, options));
+  s.gh.mockImplementation((cmd, args, options) => String(args![1]).includes('labels=finding') ? JSON.stringify([s.issue(), s.issue()]) : s.original(cmd, args, options));
   expect(() => s.run()).toThrow('Multiple matching');
-  s.gh.mockImplementation((cmd, args, options) => args![1] === 'user' ? '{"login":"wrong"}' : original(cmd, args, options));
+  s.gh.mockImplementation((cmd, args, options) => args![1] === 'user' ? '{"login":"wrong"}' : s.original(cmd, args, options));
   expect(() => s.run()).toThrow('sole body writer');
-  s.gh.mockImplementation((cmd, args, options) => args![1] === 'repos/maddevsio/project-24-7/issues/142' ? '{"body":"changed"}' : original(cmd, args, options));
+  s.gh.mockImplementation((cmd, args, options) => args![1] === 'repos/maddevsio/project-24-7/issues/142' ? '{"body":"changed"}' : s.original(cmd, args, options));
   expect(() => s.run()).toThrow('changed before');
   let reads = 0;
-  s.gh.mockImplementation((cmd, args, options) => args![1] === 'repos/maddevsio/project-24-7/issues/142' && !args!.includes('PATCH') && ++reads === 2 ? '{"body":"changed"}' : original(cmd, args, options));
+  s.gh.mockImplementation((cmd, args, options) => args![1] === 'repos/maddevsio/project-24-7/issues/142' && !args!.includes('PATCH') && ++reads === 2 ? '{"body":"changed"}' : s.original(cmd, args, options));
   expect(() => s.run()).toThrow('readback mismatch');
   s.gh.mockImplementation(() => { throw new Error('network'); }); s.gh.mockClear();
   expect(() => s.run()).toThrow('network'); expect(s.gh).toHaveBeenCalledTimes(1);
@@ -96,12 +95,11 @@ it('projects findings, counts, fixes and conservative 24-hour closing suggestion
   const now = Date.parse('2026-11-12T00:00:00Z');
   expect(findingsProjection('maddevsio/project-24-7', now)[0]).toMatchObject({ occurrences: '4+', fixes: ['#1'], suggestClosing: true });
   expect(findingsProjection('maddevsio/project-24-7', now - 1)[0].suggestClosing).toBe(false);
-  const original = s.gh.getMockImplementation()!;
   for (const fixes of ['—', 'bad', 'other/repo#2']) {
-    s.gh.mockImplementation((cmd, args, options) => String(args![1]).includes('labels=finding') ? JSON.stringify([{...s.issue(), body: s.issue().body.replace('#1', fixes)}, {...s.issue(), pull_request: {}}]) : original(cmd, args, options));
+    s.gh.mockImplementation((cmd, args, options) => String(args![1]).includes('labels=finding') ? JSON.stringify([{...s.issue(), body: s.issue().body.replace('#1', fixes)}, {...s.issue(), pull_request: {}}]) : s.original(cmd, args, options));
     expect(findingsProjection('maddevsio/project-24-7', now)[0].suggestClosing).toBe(fixes === 'other/repo#2');
   }
-  s.gh.mockImplementation((cmd, args, options) => String(args![1]).endsWith('/1') ? '{"state":"open"}' : original(cmd, args, options));
+  s.gh.mockImplementation((cmd, args, options) => String(args![1]).endsWith('/1') ? '{"state":"open"}' : s.original(cmd, args, options));
   expect(findingsProjection('maddevsio/project-24-7', now)[0].suggestClosing).toBe(false);
 });
 it('allows configured root authority and custom classes while refusing unknown repositories', () => {
@@ -117,19 +115,17 @@ it('allows configured root authority and custom classes while refusing unknown r
 });
 it('ignores other titles, classes and pull requests when matching findings', () => {
   const s = scenario();
-  const original = s.gh.getMockImplementation()!;
   s.gh.mockImplementation((cmd, args, options) => String(args![1]).includes('labels=finding') ? JSON.stringify([
     {...s.issue(), title: 'Other'}, {...s.issue(), body: s.issue().body.replace('| race |', '| stall |')}, {...s.issue(), pull_request: {}},
-  ]) : original(cmd, args, options));
+  ]) : s.original(cmd, args, options));
   s.run();
   expect(s.output[0]).toContain('created');
 });
 it('persists an increased count before an uncertain occurrence-comment failure and never retries automatically', () => {
   const s = scenario(); s.setExists();
-  const original = s.gh.getMockImplementation()!;
   s.gh.mockImplementation((cmd, args, options) => {
     if (String(args![1]).endsWith('/comments')) throw new Error('comment transport failed');
-    return original(cmd, args, options);
+    return s.original(cmd, args, options);
   });
   expect(() => s.run()).toThrow('comment transport failed');
   expect(s.issue().body).toContain('| 5+ |');
