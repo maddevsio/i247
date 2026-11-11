@@ -62,7 +62,8 @@ On an uncertain merge or closure, repeat `deliver`; it observes the external
 state before attempting another side effect. It never bypasses GitHub guards.
 
 Successful verbs exit zero with one `next:` line. Pass `FORMAT=json` for their
-structured result. Real errors exit nonzero with a reason. The JSON
+structured result. Expected role, ownership, argument and delivery refusals print one stderr line and
+exit 2 without a stack trace. Unexpected failures retain their stack trace. The JSON
 `task-update` and `task-decision` commands remain available for compatibility.
 
 `make task-ready PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N`

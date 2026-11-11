@@ -2,7 +2,7 @@ import { readinessForIssue } from '../src/pr-observation.js';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { candidateSha as head, previousSha as other } from './fixture.js';
-import { loadConfig } from '../src/config-file.js';
+import { configuration } from './fixture.js';
 import { runCli } from '../src/cli.js';
 import { github, observePr, verifyBodyWriter, type ReadinessConfig } from '../src/pr-observation.js';
 import { prStatus, readinessMarkdown, replaceReadiness, publishReadiness } from '../src/pr-status.js';
@@ -10,7 +10,7 @@ import { prStatus, readinessMarkdown, replaceReadiness, publishReadiness } from 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
 const prUrl = 'https://github.com/maddevsio/project-24-7/pull/16';
-const sample = () => readinessForIssue(loadConfig('examples/factory.yaml').projects.sample.githubReadiness!, 8);
+const sample = () => readinessForIssue(configuration().projects.sample.githubReadiness!, 8);
 function pull(body: string | null = 'Human introduction.\n\nClosing notes.\n') {
   return { draft: true, state: 'open', merged: false, merge_commit_sha: null, number: 16, body, html_url: prUrl, head: { sha: head }, user: { login: 'writer' } };
 }
