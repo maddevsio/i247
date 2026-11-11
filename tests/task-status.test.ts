@@ -57,7 +57,7 @@ describe('bounded actionable GitHub task status', () => {
     for (const hash of [undefined, requirements.hash, digest(changed)]) {
       records = [comment(1, assignment), comment(2, { ...progress(), requirementsHash: hash }), comment(3, reconciled)];
       const projected = projectTaskStatus(settings(), 8);
-      const brief = JSON.parse(taskBrief(projected, { project: 'sample', config: 'examples/factory.yaml' }));
+      const brief = taskBrief(projected, { project: 'sample', config: 'examples/factory.yaml' });
       if (hash === digest(changed)) {
         expect(projected.progress?.revision).toBe('a'.repeat(40));
         expect(brief.reason).toContain('Waiting for independent reviewer');
@@ -77,7 +77,7 @@ describe('bounded actionable GitHub task status', () => {
     currentBody = replaceBodyState(canonicalText, state);
     const config = settings();
     const result = projectTaskStatus(config, 8);
-    const brief = JSON.parse(taskBrief(result, { project: 'sample', config: 'examples/factory.yaml' }));
+    const brief = taskBrief(result, { project: 'sample', config: 'examples/factory.yaml' });
     expect(brief.reason).toContain('publication failed or uncertain');
     expect(brief.next).toContain('result-request');
     expect(brief.reported).toMatchObject({ reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply' });
@@ -85,7 +85,7 @@ describe('bounded actionable GitHub task status', () => {
   it('retains attributed worker facts when requirements have changed', () => {
     records.push(comment(3, { ...progress(), reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply' }));
     currentBody = body + 'Changed requirements.\n';
-    const brief = JSON.parse(taskBrief(projectTaskStatus(settings(), 8), { project: 'sample', config: 'examples/factory.yaml' }));
+    const brief = taskBrief(projectTaskStatus(settings(), 8), { project: 'sample', config: 'examples/factory.yaml' });
     expect(brief.reason).toContain('requirements hash');
     expect(brief.reported).toMatchObject({ reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', requirementsCurrent: false });
   });
@@ -102,7 +102,7 @@ describe('bounded actionable GitHub task status', () => {
         state.requests = failed ? [{ id: 'failed-result', digest: 'b'.repeat(64), publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: 'Uncertain' } }] : [];
         currentBody = replaceBodyState(newText, state);
         const result = projectTaskStatus(config, 8);
-        const brief = JSON.parse(taskBrief(result, { project: 'sample', config: 'examples/factory.yaml' }));
+        const brief = taskBrief(result, { project: 'sample', config: 'examples/factory.yaml' });
         expect(brief.reported).toMatchObject({ reason: 'Blocked on dependency', next: 'Ask owner', trigger: 'Owner reply', requirementsHash: oldHash, requirementsCurrent: false });
         expect(result.progress).toBeNull();
         if (failed && !closed) expect(brief.next).toContain('failed-result');
@@ -128,7 +128,7 @@ describe('bounded actionable GitHub task status', () => {
     nativeState = 'closed';
     records.push(comment(3, { ...progress(), reason: 'Blocked: waiting for security review', next: 'Request security review', trigger: 'Security review reply' }));
     const projected = projectTaskStatus(settings(), 8);
-    const brief = JSON.parse(taskBrief(projected, { project: 'sample', config: 'examples/factory.yaml' }));
+    const brief = taskBrief(projected, { project: 'sample', config: 'examples/factory.yaml' });
     expect(brief).toMatchObject({ state: 'closed', phase: 'Closed — native GitHub issue' });
     expect(brief.reason).toContain('Blocked: waiting for security review');
     expect(brief.next).toContain('Request security review');
@@ -315,11 +315,31 @@ describe('bounded actionable GitHub task status', () => {
     runCli(args, writer);
     expect(JSON.parse(writer.mock.calls[0][0])).not.toHaveProperty('children');
     runCli([...args, '--format', 'markdown'], writer);
-    expect(writer.mock.calls[1][0]).toContain('**Next:**');
+    expect(writer.mock.calls[1][0]).toContain('next:');
     expect(() => runCli([...args, '--pr', '16'], writer)).toThrow('requires');
     expect(() => runCli(args.filter(v => v !== '--issue' && v !== '8'), writer)).toThrow('requires');
     const mixed = [...args.slice(0, -1), '--contract', 'removed', 'pr-status'];
     expect(() => runCli(mixed, writer)).toThrow('Unknown option');
     expect(writer).toHaveBeenCalledTimes(2);
   });
+});
+
+
+it('renders the reviewer regression: valid 3565-character managed result without a text-size failure', () => {
+  const state = canonicalState();
+  const reason = 'Valid detailed result. '.repeat(155);
+  expect(reason).toHaveLength(3565);
+  state.progress = { sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, at: now,
+    reason, next: 'Independent review', trigger: 'Reviewer reply', evidence: [root], slices: [] };
+  currentBody = replaceBodyState(canonicalText, state);
+  const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', 'task-status'];
+  const output: string[] = [];
+  for (const format of [[], ['--format', 'brief'], ['--format', 'markdown'], ['--format', 'json']]) runCli([...args, ...format], value => output.push(value));
+  for (const value of output.slice(0, 3)) {
+    expect(value).toContain(`reason: ${reason.slice(0, 300)}… (full: FORMAT=json)`);
+    expect(value.trim().split('\n').at(-1)).toBe('next: Independent review');
+  }
+  expect(JSON.parse(output[3]).reason).toBe(reason.trim());
+  expect(JSON.parse(output[3]).reported.requirementsCurrent).toBe(true);
+  expect(execFileSync).not.toHaveBeenCalledWith(expect.anything(), expect.arrayContaining(['PATCH']), expect.anything());
 });

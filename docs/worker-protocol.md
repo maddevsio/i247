@@ -1,6 +1,6 @@
 # Worker protocol
 
-1. Run `make context-get ROLE=implementer PROJECT=sample`, then
+1. Run `make briefing ROLE=implementer PROJECT=sample`, then
    `make task-status PROJECT=sample ISSUE=N FORMAT=json`. Read the issue and current
    assignment. Use the same PROJECT/CONFIG and actual assigned SESSION throughout.
    Missing ownership or required facts go to the coordinator; never guess them.

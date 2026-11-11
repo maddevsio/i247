@@ -1,6 +1,6 @@
 # Coordinator entry
 
-Run `make context-get ROLE=coordinator PROJECT=sample`; keep PROJECT/CONFIG consistent.
+Run `make briefing ROLE=coordinator PROJECT=sample`; keep PROJECT/CONFIG consistent.
 Read the configured intake, then `make task-status PROJECT=sample ISSUE=N FORMAT=json`.
 Reconcile intake, owners and merged/closed PRs; specialists implement, analyse, review and accept.
 Assign bounded work with inputs, outputs, resources, owner, checkpoint and next trigger.
