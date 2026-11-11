@@ -64,7 +64,7 @@ it with `task-release TARGET_ROLE=reviewer`, then assigns it again before review
 
 If publication fails, repeat the same command with the same notes and arguments.
 It recovers the saved receipt and observes an existing matching comment before
-posting again. A pending publication is superseded when its PR head changes or the PR closes or merges. Superseded receipts remain visible in task and PR status, retain their decisions for the original SHA, do not block writers, and cannot be retried. A subsequent write preserves the observed superseded status.
+posting again. A pending publication is superseded when its PR head changes or the PR closes or merges. Superseded receipts remain visible in task and PR status, retain their decisions for the original SHA, do not block writers, and cannot be retried. Every successful metadata or body publisher persists observed retirement before its external side effects, including task-edit, task-ready and deliver. Restoring a prior head or reopening a PR cannot revive a retired request.
 
 While a publication is pending, other requests on that issue are refused; the named owner must retry the original command. Review, decision and result retries retain the original candidate SHA. If the head changed, re-check the new head and provide a new scoped report instead of replaying the original evidence. Later configured decision purposes require earlier purposes to have published passing decisions for the same head.
 

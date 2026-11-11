@@ -1,4 +1,4 @@
-import { supersedePublications } from './publication-state.js';
+import { retirePublications, supersedePublications } from './publication-state.js';
 import { readBodyState, refusePendingPublication } from './github-body.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { execFileSync } from 'node:child_process';
@@ -49,6 +49,7 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   if (!dependencies.complete) throw new VerbRefusal('Dependencies unknown: require one valid task header');
   const open = dependencies.items.filter(item => !item.satisfied);
   if (open.length) throw new VerbRefusal(`Open dependencies: ${open.map(item => '#' + item.number).join(', ')}`);
+  const retired = retirePublications(settings, number);
   const labels = issue.labels.map(label => label.name);
   const mutate = (args: string[]) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   if (!labels.includes('ready')) mutate([`${endpoint}/labels`, '--method', 'POST', '-f', 'labels[]=ready']);
@@ -56,7 +57,7 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   if (labels.includes('waiting')) mutate([`${endpoint}/labels/waiting`, '--method', 'DELETE']);
   const after = observe();
   if (after.state !== 'open' || !after.labels.some(label => label.name === 'ready') || after.labels.some(label => label.name === 'waiting')) throw new Error('Ready transition readback failed; retry task-ready');
-  return { issue: number, dependencies, changed: !labels.includes('ready') || labels.includes('waiting') };
+  return { issue: number, dependencies, changed: retired || !labels.includes('ready') || labels.includes('waiting') };
 }
 
 /** Recompute only waiting open dependents of the verified closed issue. */

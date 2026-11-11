@@ -7,7 +7,7 @@ import { metadataStart, metadataEnd, readBodyState, refusePendingPublication } f
 import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js';
 import { readFileSync } from 'node:fs';
 import { VerbRefusal } from './verb-refusal.js';
-import { supersedePublications } from './publication-state.js';
+import { retiredPublicationBody, supersedePublications } from './publication-state.js';
 
 /** Replace requirements only; retain all managed bytes and leave old evidence bound to its old hash. */
 export function runTaskEdit(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {
@@ -43,13 +43,14 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     supersedePublications(settings, state);
     refusePendingPublication(state);
     if (!state) throw new Error('task-edit requires existing managed metadata; no migration');
+    const source = retiredPublicationBody(settings, original.body, original.html_url);
     const sections = [[metadataStart, metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
       .flatMap(([start, end]) => {
-        const section = managedSection(original.body, start, end);
+        const section = managedSection(source, start, end);
         return section ? [section] : [];
       }).sort((a, b) => a.start - b.start);
     if (sections.length === 2 && sections[0].end > sections[1].start) throw new Error('Overlapping managed sections');
-    const body = sections.map(section => original.body.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
+    const body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
     if (!values['dry-run']) {
       verifyBodyWriter(settings);
       if (schema.parse(github(endpoint)).body !== original.body) throw new Error('Issue changed before edit; read again before retry');

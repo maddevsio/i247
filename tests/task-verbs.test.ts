@@ -5,7 +5,7 @@ import { VerbRefusal } from '../src/verb-refusal.js';
 import { publishReviewComment } from '../src/verb-publication.js';
 import { projectTaskStatus } from '../src/task-status.js';
 import { observePr, readinessForIssue } from '../src/pr-observation.js';
-import { prStatus } from '../src/pr-status.js';
+import { prCheck, prStatus } from '../src/pr-status.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { runCli } from '../src/cli.js';
@@ -661,4 +661,27 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
     }
   }
   directory.remove();
+  f.pull.head.sha = candidateSha; f.pull.state = 'open'; f.pull.merged = false;
+  expect(() => recordGithubDecision(f.config, actors.reviewer, { projectId: 'sample', issue: 8, requestId: pending.id, action: 'retry' })).toThrow('Publication superseded');
+  run('task-result', { pr: 17, summary: 'Restored candidate verified again' });
+  expect(() => review()).toThrow('Publication superseded');
+});
+
+it.each(['task-ready', 'deliver', 'pr-status-update'])('persists retirement before %s side effects so restored heads cannot resurrect receipts', command => {
+  configured();
+  const state = f.state();
+  state.requests.push({ id: 'abandoned', digest: 'b'.repeat(64), publication: { pr: 17, sha: previousSha, workCycle: 1, status: 'pending', error: null } });
+  f.setState(state);
+  f.issues.get(8)!.body = header('—') + '\n' + f.issues.get(8)!.body;
+  if (command === 'task-ready') run(command, {}, actors.coordinator);
+  else if (command === 'deliver') {
+    f.pull.draft = false;
+    expect(() => run(command, { pr: 17 }, actors.coordinator)).toThrow('Delivery blocked');
+  } else {
+    const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+    prCheck(settings, 17);
+  }
+  expect(f.state().requests.find(r => r.id === 'abandoned')!.publication!.status).toBe('superseded');
+  f.pull.head.sha = previousSha;
+  expect(projectTaskStatus(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 8).publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: 'abandoned', status: 'superseded' })]));
 });

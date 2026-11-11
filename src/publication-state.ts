@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import type { BodyState } from './github-body.js';
-import { github, type ReadinessConfig } from './pr-observation.js';
+import { VerbRefusal } from './verb-refusal.js';
+import { readBodyState, replaceBodyState, type BodyState } from './github-body.js';
+import { github, verifyBodyWriter, type ReadinessConfig } from './pr-observation.js';
 
 /** Supersession is observed from native PR facts; saved decisions retain their original SHA. */
 export function supersedePublications(settings: Pick<ReadinessConfig, 'repository'>, state: BodyState | null) {
@@ -15,4 +16,30 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
     }
     if (pull.head.sha !== publication.sha || pull.state === 'closed' || pull.merged) publication.status = 'superseded';
   }
+}
+
+/** A body writer retires observed receipts durably, preserving all other metadata. */
+export function retiredPublicationBody(settings: Pick<ReadinessConfig, 'repository'>, body: string, url: string) {
+  const state = readBodyState(body, url);
+  const original = JSON.stringify(state);
+  supersedePublications(settings, state);
+  if (JSON.stringify(state) === original) return body;
+  state!.version++;
+  state!.updatedAt = new Date().toISOString();
+  return replaceBodyState(body, state!);
+}
+
+/** Persist retirement before non-metadata side effects, with preflight and exact readback. */
+export function retirePublications(settings: ReadinessConfig, number: number) {
+  const endpoint = `repos/${settings.repository}/issues/${number}`;
+  const schema = z.object({ body: z.string().nullable() });
+  const before = schema.parse(github(endpoint));
+  if (before.body === null) return false;
+  const body = retiredPublicationBody(settings, before.body, `https://github.com/${settings.repository}/issues/${number}`);
+  if (body === before.body) return false;
+  verifyBodyWriter(settings);
+  if (schema.parse(github(endpoint)).body !== before.body) throw new VerbRefusal('Issue changed before retirement; retry the command');
+  github(endpoint, { body });
+  if (schema.parse(github(endpoint)).body !== body) throw new VerbRefusal('Retirement readback mismatch; retry the command');
+  return true;
 }

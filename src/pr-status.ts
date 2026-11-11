@@ -6,7 +6,7 @@ import { managedSection } from './markdown-source.js';
 import { refusePendingPublication, currentResult } from './github-body.js';
 import type { ReadinessConfig, PrObservation } from './pr-observation.js';
 import { github, observePr, verifyBodyWriter } from './pr-observation.js';
-import { supersedePublications } from './publication-state.js';
+import { retirePublications, supersedePublications } from './publication-state.js';
 
 const start = '<!-- project-24-7:readiness:start -->';
 const end = '<!-- project-24-7:readiness:end -->';
@@ -139,6 +139,7 @@ export function publishReadiness(config: ReadinessConfig, number: number, expect
 }
 
 function publishWithJobs(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, observations?: PublicationObservations) {
+  retirePublications(config, config.issue);
   verifyBodyWriter(config);
   const first = observePr(config, number);
   if (expectedHead !== undefined && first.pull.head.sha !== expectedHead) throw new Error('Publication candidate SHA is stale');

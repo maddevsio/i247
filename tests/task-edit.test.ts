@@ -6,7 +6,7 @@ import { metadataStart, metadataEnd, readBodyState, replaceBodyState } from '../
 import { managedSection } from '../src/markdown-source.js';
 import { projectTaskStatus } from '../src/task-status.js';
 import { VerbRefusal } from '../src/verb-refusal.js';
-import { canonicalState, githubFixture } from './github-fixture.js';
+import { canonicalState, githubFixture, pendingPublicationState } from './github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -116,11 +116,25 @@ it('stops on transport failure, concurrent modification, failed readback and wro
 
 it('refuses edits during another publication before any write and names its owner', () => {
   const s = editing();
-  const state = canonicalState();
-  state.requests.push({ id: 'pending-result', digest: 'a'.repeat(64), publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: null } });
+  const state = pendingPublicationState('pending-result');
   s.f.setState(state);
   const before = s.f.issues.get(8)!.body;
   expect(() => s.run(['--format', 'json'])).toThrow(/pending-result.*implementer/);
   expect(s.f.issues.get(8)!.body).toBe(before);
   expect(s.output).toEqual([]);
+});
+
+it.each(['head', 'closed'])('persists retirement across an edit and later %s restoration', reason => {
+  const s = editing();
+  const state = pendingPublicationState('retired-edit');
+  s.f.setState(state);
+  if (reason === 'head') s.f.pull.head.sha = 'b'.repeat(40);
+  else s.f.pull.state = 'closed';
+  s.run();
+  const retired = s.f.state();
+  expect(retired.requests[0].publication!.status).toBe('superseded');
+  expect(retired.version).toBe(state.version + 1);
+  s.f.pull.head.sha = 'a'.repeat(40); s.f.pull.state = 'open';
+  s.run();
+  expect(s.f.state().requests[0].publication!.status).toBe('superseded');
 });

@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { refusePendingPublication } from '../src/github-body.js';
-import { supersedePublications } from '../src/publication-state.js';
-import { canonicalState, githubFixture } from './github-fixture.js';
+import { retirePublications, supersedePublications } from '../src/publication-state.js';
+import { canonicalState, githubFixture, pendingPublicationState } from './github-fixture.js';
+import { readinessForIssue } from '../src/pr-observation.js';
 import { actors, candidateSha } from './fixture.js';
 
 it('identifies the decision owner and distinguishes an exact retry from a new request', () => {
@@ -32,4 +33,17 @@ it('uses one native PR observation for multiple pending receipts on the same PR'
   supersedePublications(f.config.projects.sample.githubReadiness!, state);
   expect(state.requests.map(r => r.publication!.status)).toEqual(['superseded', 'superseded']);
   expect(f.calls.filter(c => c.endpoint.endsWith('/pulls/17'))).toHaveLength(1);
+});
+
+it.each(['preflight', 'readback'])('refuses uncertain retirement at %s and preserves the explicit retry boundary', failure => {
+  const f = githubFixture();
+  const state = pendingPublicationState('old');
+  f.setState(state); f.pull.state = 'closed';
+  if (failure === 'preflight') {
+    let reads = 0;
+    f.hook((endpoint, patch) => {
+      if (!patch && endpoint.endsWith('/issues/8') && ++reads === 2) f.issues.get(8)!.body += 'Concurrent edit';
+    });
+  } else f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.issues.get(8)!.body += 'Uncertain edit'; });
+  expect(() => retirePublications(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 8)).toThrow(failure === 'preflight' ? 'Issue changed before retirement' : 'Retirement readback mismatch');
 });
