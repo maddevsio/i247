@@ -22,3 +22,13 @@ it('renders compact read-only task Markdown through the CLI using controlled Git
   expect(output[0]).toContain('**Owner:** Unassigned');
   expect(execFileSync).toHaveBeenCalled();
 });
+
+it('exposes bounded brief JSON through the public task command and retains full JSON', () => {
+  const output: string[] = [];
+  const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8'];
+  runCli([...args, '--format', 'brief', 'task-status'], value => output.push(value));
+  expect(Buffer.byteLength(output[0], 'utf8')).toBeLessThanOrEqual(6144);
+  expect(JSON.parse(output[0])).toMatchObject({ issue: 8, advisory: { admission: { state: 'unknown' } }, nextCommand: null });
+  runCli([...args, '--format', 'json', 'task-status'], value => output.push(value));
+  expect(JSON.parse(output[1])).toHaveProperty('assignmentHistory');
+});
