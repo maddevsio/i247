@@ -151,7 +151,13 @@ The queue prepares behind-base candidates with Git object commands, without chan
 the working tree or index. It fetches the observed head and default-branch revision,
 uses `merge-tree` and `commit-tree` for a clean two-parent factory commit, and refuses
 conflicts with the assigned owner and manual merge commands. Immutable plan files
-bind the repository, PR, branch, original head, base and prepared commit. A complete
+bind the repository, PR, branch, original head, base and prepared commit.
+Recovery discovers plans by stable repository, PR, branch and original-head identity,
+including older files named with the base. Advancing main does not discard a saved
+base or candidate; ambiguous plans require owner reconciliation. A retained merge
+that is still behind the observed default branch is reported for reconciliation
+before delivery. Push rejection or uncertain readback names the assigned owner, PR
+and exact task-status command; every retry observes the live head before any push. A complete
 plan is published atomically before an exact `--force-with-lease` push. Reruns reuse
 that commit and observe a completed push before repeating an external operation.
 Changed PR heads, forks, drafts, invalid plans and nonempty remerge diffs fail closed.

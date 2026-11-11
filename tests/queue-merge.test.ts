@@ -16,7 +16,7 @@ let repository: string;
 let draft: boolean;
 let observeCount: number;
 let settings: ReturnType<typeof configuration>['projects'][string]['deliveryQueue'];
-const run = () => prepareQueueMerge({ root: temp.path, repository: 'maddevsio/project-24-7', pr: 17, head: original, base, ref: 'feature', owner: 'implementer-8' }, settings);
+const run = (requestedBase = base) => prepareQueueMerge({ root: temp.path, repository: 'maddevsio/project-24-7', pr: 17, head: original, base: requestedBase, ref: 'feature', owner: 'implementer-8', projectId: 'sample', issue: 8 }, settings);
 const plans = () => fs.readdirSync(temp.path + '/.state/delivery-queue').filter(name => name.endsWith('.json'));
 const gitCalls = (operation: string) => vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'git' && call[1]?.[0] === operation);
 beforeEach(() => {
@@ -100,4 +100,27 @@ it('rejects malformed tree output without publishing a plan or pushing', () => {
   expect(run).toThrow();
   expect(fs.existsSync(temp.path + '/.state/delivery-queue')).toBe(false);
   expect(gitCalls('push')).toHaveLength(0);
+});
+
+it('reuses the persisted original base and merge after an interrupted push while main advances', () => {
+  problem = 'push'; expect(() => run()).toThrow();
+  problem = '';
+  expect(run('e'.repeat(40))).toBe(merge);
+  expect(plans()).toHaveLength(1);
+  expect(gitCalls('commit-tree')).toHaveLength(1);
+  expect(gitCalls('push').map(call => call[1]?.at(-1))).toEqual([`${merge}:refs/heads/feature`, `${merge}:refs/heads/feature`]);
+});
+
+it('discovers legacy plans by identity and refuses ambiguous saved candidates', () => {
+  problem = 'push'; expect(() => run()).toThrow(); problem = '';
+  const directory = temp.path + '/.state/delivery-queue/';
+  const originalPath = directory + plans()[0];
+  const legacyPath = directory + 'legacy.json';
+  fs.renameSync(originalPath, legacyPath);
+  fs.writeFileSync(directory + 'unrelated.json', JSON.stringify({ repository: 'another/project' }));
+  fs.writeFileSync(directory + 'notes.txt', 'not a plan');
+  expect(run('e'.repeat(40))).toBe(merge);
+  expect(gitCalls('commit-tree')).toHaveLength(1);
+  fs.copyFileSync(legacyPath, originalPath);
+  expect(() => run()).toThrow('implementer-8: multiple retained plans for PR #17; make -s task-status PROJECT=sample ISSUE=8');
 });
