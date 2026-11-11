@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -34,12 +34,22 @@ export function updateRuntime(action: string, root: string, configPath: string, 
   const lock = join(root, '.update-lock');
   mkdirSync(lock);
   try {
+    const journal = join(root, 'activation.json');
+    const finishActivation = () => {
+      if (!existsSync(journal)) return;
+      const saved = JSON.parse(readFileSync(journal, 'utf8')) as { from: string | null; to: string };
+      if (target(join(root, 'current')) === saved.to && saved.from) switchLink(root, 'previous', saved.from);
+      rmSync(journal);
+    };
+    // Complete an interrupted pointer update before accepting another operation.
+    finishActivation();
     const current = target(join(root, 'current'));
     if (action === 'harness-rollback') {
       const previous = target(join(root, 'previous'));
       if (!previous) throw new Error('No previous runtime; install a verified release first');
+      writeFileSync(journal, JSON.stringify({ from: current, to: previous }));
       switchLink(root, 'current', previous);
-      if (current) switchLink(root, 'previous', current);
+      finishActivation();
       log(`Runtime restored: ${previous}`);
       return;
     }
@@ -74,11 +84,13 @@ export function updateRuntime(action: string, root: string, configPath: string, 
           run('node', [...args, '--issue', String(entry.issue), '--pr', String(entry.pr), name], release, smokeEnv);
         }
       }
-      if (current) switchLink(root, 'previous', current);
+      writeFileSync(journal, JSON.stringify({ from: current, to: release }));
       switchLink(root, 'current', release);
+      finishActivation();
       log(`Runtime verified: ${sha} at ${release}`);
     } catch (error) {
-      rmSync(release, { recursive: true, force: true });
+      // Activation is committed once current points at this release, even if reporting fails.
+      if (target(join(root, 'current')) !== release && target(join(root, 'previous')) !== release) rmSync(release, { recursive: true, force: true });
       throw error;
     }
   } finally { rmSync(lock, { recursive: true }); }

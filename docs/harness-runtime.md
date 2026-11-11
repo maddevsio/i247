@@ -41,3 +41,10 @@ folders while referenced by current or previous. Updates serialize using an
 exclusive .update-lock directory. After a crash, inspect current, previous and
 the incomplete release before manually removing a stale lock and retrying.
 There is no automatic retry or promise of exactly-once external execution.
+
+Activation persists an activation.json journal before switching current. Once
+current switches, the release is committed: a later reporting or filesystem
+failure never deletes it. Retry the same command after fixing the reported
+failure; startup completes the previous-pointer update from the journal before
+starting another operation. A failure before current switches preserves both
+existing pointers. Cleanup only removes candidates referenced by neither pointer.
