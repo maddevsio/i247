@@ -14,7 +14,14 @@ make help
 Make targets install pinned dependencies automatically when `node_modules` is missing
 or older than `package.json` or `package-lock.json`. Installation notices and npm
 output go to stderr; command output stays on stdout. `make setup` forces a fresh
-install. CI keeps its explicit installation flow.
+install. Installation uses a checkout-local `flock` under `.state/`; concurrent
+callers wait and recheck the dependency marker before installing. Abandoned holder
+records are reported and recovered automatically. This requires the `flock` utility: on Debian/Ubuntu install `util-linux` with
+`sudo apt-get install util-linux`; on Fedora use `sudo dnf install util-linux`;
+on macOS use Homebrew `brew install flock`. On Windows, run Make inside WSL
+and install `util-linux` in that Linux distribution. Missing `flock` refuses
+installation with exit 2 and an actionable diagnostic.
+CI keeps its explicit installation flow.
 
 The default config is [examples/factory.yaml](examples/factory.yaml). For another
 repository, copy it and set the project root, repository, body writer, CI workflow,
