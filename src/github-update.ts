@@ -3,7 +3,7 @@ import { VerbRefusal } from './verb-refusal.js';
 import { decisionNotesSchema } from './decision-notes.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { configuredDecision, decisionsFor, decisionPermission } from './decisions.js';
+import { earlierDecisionScopes, requireEarlierDecisions, decisionsFor, decisionPermission } from './decisions.js';
 import type { FactoryConfig } from './config.js';
 import { authorize, type Actor } from './authorization.js';
 import { bodyStateSchema, progressSchema, checkpointFactsSchema, currentDecision, refusePendingPublication, pendingPublications, readBodyState, replaceBodyState, type BodyState } from './github-body.js';
@@ -215,15 +215,18 @@ function decisionOperation(config: FactoryConfig, actor: Actor) {
       || state.assignment.sessionId === actor.sessionId || input.scope.some(s => !assigned.scope.includes(s))) throw new Error('Current independent decision assignment/cycle/scope required');
     const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
     if (head.head.sha !== input.sha) throw new Error('Decision SHA differs from actual PR head');
-    for (const [purpose, policy] of Object.entries(decisionsFor(settings))) {
-      if (purpose === input.purpose) break;
-      const scope = policy.criterion || settings.outcomes.find(row => row.source === (purpose === 'review' ? 'review' : 'decision'))?.id;
-      if (!scope) continue;
-      if (configuredDecision(settings, state, purpose, scope, input.sha)?.verdict !== 'passed') throw new VerbRefusal(`Earlier decision ${purpose} must be published and passed for ${input.sha}`);
-    }
+    requireEarlierDecisions(settings, state, input.purpose, input.sha);
     state.decisions.push({ id: input.requestId, assignmentId: assigned.id, purpose: input.purpose, role: actor.role, sessionId: actor.sessionId,
       pr: input.pr, sha: input.sha, requirementsHash: state.requirements.hash, workCycle: input.workCycle, scope: input.scope, verdict: input.verdict, evidence: input.evidence, reason: input.reason, at: now, revokedAt: null });
   };
+}
+
+function requireDecisionAssignment(settings: ReadinessConfig, state: BodyState, purpose: string) {
+  if (!earlierDecisionScopes(settings, purpose).length) return;
+  const publication = state.requests.find(r => r.id === state.progress?.operationId)?.publication;
+  if (!publication) throw new VerbRefusal('Current task-result required before later decision assignment');
+  const pull = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${publication.pr}`));
+  requireEarlierDecisions(settings, state, purpose, pull.head.sha);
 }
 
 function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, operation: (state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date, observations?: PublicationObservations) {
@@ -242,6 +245,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   if (previous) {
     if (previous.publication?.status === 'superseded') throw new VerbRefusal('Publication superseded; never retry this request');
     if (previous.digest !== hash) throw new Error('Request ID already has a different actor or payload');
+    if (input.action === 'assign-decision') requireDecisionAssignment(settings, current!, input.purpose);
     const tool = ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update';
     const upgrade = previous.operation === undefined;
     if (upgrade) {
@@ -326,6 +330,7 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
         if (!roles?.includes(input.targetRole) || input.targetSession === state.assignment.sessionId) throw new Error('Unknown or non-independent decision role/session');
         authorize(config, { role: input.targetRole, sessionId: input.targetSession }, decisionPermission(settings, input.purpose));
         if (state.decisionAssignments.some(a => a.id === input.targetId || (a.active && a.scope.some(s => input.scope.includes(s)) && a.role === input.targetRole))) throw new Error('Decision scope already assigned; no duplicate assignment');
+        requireDecisionAssignment(settings, state, input.purpose);
         state.decisionAssignments.push({ id: input.targetId, owner: input.targetOwner, role: input.targetRole, sessionId: input.targetSession,
           workCycle: state.assignment.workCycle, scope: input.scope, reference: input.targetReference, at: now, active: true });
       }

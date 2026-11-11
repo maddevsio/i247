@@ -49,7 +49,7 @@ NOTES must contain a nonempty `## Checked` section with commands and observation
 `humanHandoff: false` is the default. When true, NOTES also require a nonempty
 `## For a human` section with a URL/command, manual steps and expected result.
 Both sections are preserved in the PR comment. Reject with the failing AC-NN and
-reproduction. Assign acceptors after review passes; deliver after all required
+reproduction. Assignment of a later configured purpose refuses until earlier required decisions are published and positive for the live PR head, including assignment retries. Assign acceptors after review passes; deliver after all required
 decisions. The comment starts `<marker>: <VERDICT> @ <full-head-sha>`.
 The compatibility `task-decision` JSON interface remains available.
 

@@ -157,8 +157,9 @@ it('enforces roles, ownership, configured contracts, response identity and unamb
 it('handles absent metadata, result without green CI and coordinator decision role assignment', () => {
   f.issues.get(8)!.body = '## New task\n';
   assign('implementer', actors.implementer.sessionId);
-  assign('acceptor');
-  expect(f.state().decisionAssignments[0].role).toBe('acceptor');
+  expect(() => assign('acceptor')).toThrow('Current task-result');
+  run('task-result', { pr: 17, summary: 'Initial result' }); assign(); review(); assign('acceptor');
+  expect(f.state().decisionAssignments.at(-1)!.role).toBe('acceptor');
   f.checks[0].conclusion = 'failure';
   run('task-result', { pr: 17, summary: 'Implemented, CI needs investigation' });
   expect(f.state().progress?.evidence).toHaveLength(1);
@@ -283,7 +284,7 @@ it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary 
   run('task-result', { pr: 17, summary: 'Bounded primary result' });
   assign();
   expect(f.state().decisionAssignments[0].scope).toEqual(['REVIEW']);
-  assign('acceptor');
+  review(); assign('acceptor');
   expect(f.state().decisionAssignments[1].scope).toEqual(['ACCEPTANCE']);
   review('changes');
   const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
@@ -365,14 +366,13 @@ it('delivers with configured verbs only after both independent product acceptors
 });
 
 it('validates product evidence, optional human handoff and reserved human publication', () => {
-  const settings = configured(); assign('acceptor');
+  const settings = configured(); assign(); review(); comments = []; assign('acceptor');
   for (const notes of ['Missing headings', '## Checked\n\n## Other\nSomething', '## Checked\n\n# Other\nSomething', '## Checked\n\n']) expect(() => decide('acceptor', 'accept', notes)).toThrow('Checked');
-  expect(f.state().decisions).toHaveLength(0);
+  expect(f.state().decisions).toHaveLength(1);
   expect(() => decide('acceptor', 'approve')).toThrow('verdict');
   settings.decisions!.acceptance.humanHandoff = true;
   expect(() => decide()).toThrow('For a human');
   const notes = checked + '\n## For a human\nRun make help; check the advertised CLI commands.';
-  assign(); review(); comments = [];
   decide('acceptor', 'reject', notes);
   expect(comments[0].body).toContain(notes);
   settings.decisions!.acceptance.kind = 'human';
@@ -382,7 +382,7 @@ it('validates product evidence, optional human handoff and reserved human public
 });
 
 it.each([1, 2, 3, 4, 5])('accepts product evidence in subsections beneath a level %i Checked heading', level => {
-  configured(); assign('acceptor'); assign(); review(); comments = [];
+  configured(); assign(); review(); comments = []; assign('acceptor');
   const notes = `${'#'.repeat(level)} Checked\r\n\r\n${'#'.repeat(level + 1)} AC-01\r\nRan the exact-head CLI; observed the expected output.\r\n${'#'.repeat(level)} Other\r\nSeparate notes.`;
   decide('acceptor', 'accept', notes);
   expect(f.state().decisions.at(-1)!.verdict).toBe('passed');
@@ -391,7 +391,7 @@ it.each([1, 2, 3, 4, 5])('accepts product evidence in subsections beneath a leve
 
 it('uses configured any policy and rejects a changed head during product comment publication', () => {
   const settings = configured(); settings.decisions!.acceptance.required = 'any';
-  assign('acceptor'); assign('business'); assign(); review(); comments = [];
+  assign(); review(); comments = []; assign('acceptor'); assign('business');
   decide();
   const contract = readinessForIssue(settings, 8);
   expect(prStatus(contract, observePr(contract, 17)).rows.find(r => r.id === 'ACCEPTANCE')!.verdict).toBe('passed');
@@ -417,7 +417,7 @@ it('shares review-alias retry receipts and supports purpose and verdict words be
 });
 
 it('publishes product decisions through the CLI with JSON receipts and recovers uncertain comment writes', () => {
-  configured(); assign('acceptor'); assign(); review(); comments = [];
+  configured(); assign(); review(); comments = []; assign('acceptor');
   const directory = temporaryDirectory('product-decision-');
   const notes = path.join(directory.path, 'notes.md');
   const config = path.join(directory.path, 'config.json');
@@ -433,28 +433,28 @@ it('publishes product decisions through the CLI with JSON receipts and recovers 
 });
 
 it('rejects product scope without its configured criterion and never accepts caller-supplied revision or purpose', () => {
-  configured(); assign('acceptor'); assign(); review(); comments = [];
-  const state = f.state(); state.decisionAssignments[0].scope = ['SCOPE']; f.setState(state);
+  configured(); assign(); review(); comments = []; assign('acceptor');
+  const state = f.state(); state.decisionAssignments.find(a => a.role === 'acceptor')!.scope = ['SCOPE']; f.setState(state);
   expect(() => decide()).toThrow('no current-cycle acceptance criterion');
   expect(comments).toHaveLength(0);
   for (const extra of [{ sha: previousSha }, { purpose: 'review' }]) expect(() => run('decide', { pr: 17, verdict: 'accept', notes: checked, ...extra }, actors.acceptor)).toThrow();
 });
 
 it('keeps the compatibility decision interface from impersonating reserved human decisions', () => {
-  const settings = configured(); assign('acceptor');
+  const settings = configured(); assign(); review(); comments = []; assign('acceptor');
   settings.decisions!.acceptance.kind = 'human';
   const state = f.state();
   expect(() => recordGithubDecision(f.config, actors.acceptor, {
     projectId: 'sample', issue: 8, action: 'record', requestId: 'human-attempt', expectedVersion: state.version,
-    assignmentId: state.decisionAssignments[0].id, purpose: 'acceptance', pr: 17, sha: candidateSha, workCycle: 1,
+    assignmentId: state.decisionAssignments.find(a => a.role === 'acceptor')!.id, purpose: 'acceptance', pr: 17, sha: candidateSha, workCycle: 1,
     scope: ['ACCEPTANCE'], verdict: 'passed', evidence: [f.pull.html_url], reason: checked,
   })).toThrow('reserved');
-  expect(f.state().decisions).toHaveLength(0);
+  expect(f.state().decisions).toHaveLength(1);
 });
 
 it('supports legacy acceptance roles and reports unknown after their policy is removed', () => {
   run('task-result', { pr: 17, summary: 'Done' });
-  assign('acceptor'); assign(); review(); comments = []; decide();
+  assign(); review(); comments = []; assign('acceptor'); decide();
 
   expect(comments[0].body).toContain(`Acceptance: ACCEPT @ ${candidateSha}`);
   delete f.config.projects.sample.githubReadiness!.decisionRoles;
@@ -545,17 +545,19 @@ it('requires the same actor and a current independent decision before linking co
   expect(() => link()).toThrow('Current owned decision');
 });
 
-it('refuses acceptance until earlier review is published and passed for the same head', () => {
-  configured(); assign('acceptor');
-  expect(() => decide()).toThrow('Earlier decision review');
+it('refuses assignment and acceptance until earlier review is published and passed for the same head', () => {
+  configured();
+  expect(() => assign('acceptor')).toThrow('Earlier decision review');
   assign(); review('changes');
-  expect(() => decide()).toThrow('Earlier decision review');
-  review();
+  expect(() => assign('acceptor')).toThrow('Earlier decision review');
+  review(); assign('acceptor');
   f.pull.head.sha = previousSha;
   run('task-result', { pr: 17, summary: 'New head verified' });
+  expect(() => assign('acceptor')).toThrow('Earlier decision review');
   expect(() => decide()).toThrow('Earlier decision review');
   f.pull.head.sha = candidateSha;
   run('task-result', { pr: 17, summary: 'Original head restored' });
+  expect(assign('acceptor').alias).toBe('acceptor-8');
   expect(decide().result).toMatchObject({ status: 'published' });
 });
 
@@ -609,8 +611,8 @@ it('requires earlier legacy acceptance before a third configured purpose', () =>
   settings.decisions!.acceptance.criterion = '';
   settings.decisions!.acceptance.roles = ['acceptor'];
   settings.decisions!.business = { ...settings.decisions!.acceptance, roles: ['business'] };
-  assign(); review(); assign('business');
-  expect(() => decide('business')).toThrow('Earlier decision acceptance');
+  assign(); review();
+  expect(() => assign('business')).toThrow('Earlier decision acceptance');
 });
 
 it('assigns replacement ordinals within a cycle, keeps retries stable and projects distinct thread identities', () => {
@@ -646,8 +648,10 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   expect(() => review()).toThrow(VerbRefusal);
   expect(f.state().decisions[0]).toEqual(recorded);
   run('task-result', { pr: 17, summary: 'Fresh result after supersession' });
-  assign('business');
-  run('task-release', { targetRole: 'business' }, actors.coordinator);
+  f.config.roles.replacement = { ...f.config.roles.reviewer };
+  f.config.projects.sample.githubReadiness!.decisions!.review.roles.push('replacement');
+  assign('replacement');
+  run('task-release', { targetRole: 'replacement' }, actors.coordinator);
   expect(f.state().requests.find(r => r.id === pending.id)!.publication!.status).toBe('superseded');
   expect(f.state().decisions[0]).toEqual(recorded);
   const directory = temporaryDirectory('superseded-status-');
@@ -684,4 +688,34 @@ it.each(['task-ready', 'deliver', 'pr-status-update'])('persists retirement befo
   expect(f.state().requests.find(r => r.id === 'abandoned')!.publication!.status).toBe('superseded');
   f.pull.head.sha = previousSha;
   expect(projectTaskStatus(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 8).publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: 'abandoned', status: 'superseded' })]));
+});
+
+it('returns JSON only after the current-head review permits acceptor assignment', () => {
+  configured();
+  const directory = temporaryDirectory('ordered-assignment-');
+  const config = path.join(directory.path, 'config.json');
+  fs.writeFileSync(config, JSON.stringify(f.config));
+  const argv = ['--config', config, '--project', 'sample', '--role', 'coordinator', '--session', actors.coordinator.sessionId,
+    '--issue', '8', '--target-role', 'acceptor', '--target-session', 'acceptor', '--format', 'json', 'task-assign'];
+  const output: string[] = [];
+  let refusal: unknown;
+  try { runCli(argv, value => output.push(value)); } catch (error) { refusal = error; }
+  expect(refusal).toBeInstanceOf(VerbRefusal);
+  expect((refusal as Error).message).toMatch(/^Earlier decision review must be published and passed for [a-f0-9]{40}$/);
+  expect(output).toEqual([]);
+  assign(); review();
+  runCli(argv, value => output.push(value));
+  expect(JSON.parse(output[0])).toMatchObject({ command: 'task-assign', alias: 'acceptor-8' });
+  directory.remove();
+});
+
+it('requires all assigned reviewers when configured before assigning the next purpose', () => {
+  const settings = configured();
+  f.config.roles.second = { ...f.config.roles.reviewer };
+  settings.decisions!.review.roles.push('second');
+  assign(); assign('second');
+  review();
+  expect(() => assign('acceptor')).toThrow('Earlier decision review');
+  run('decide', { pr: 17, verdict: 'approve', notes: 'Independent second review' }, { role: 'second', sessionId: 'second' });
+  expect(assign('acceptor').alias).toBe('acceptor-8');
 });
