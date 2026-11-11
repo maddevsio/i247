@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { configuration } from './fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 
 it('runs Make directly from source without dist or compiler calls and preserves output and failure behavior', () => {
@@ -10,6 +11,7 @@ it('runs Make directly from source without dist or compiler calls and preserves 
   const make = (args: string[]) => spawnSync('make', ['--no-print-directory', ...args], { cwd: root, encoding: 'utf8', timeout: 5000 });
   try {
     for (const file of ['src', 'examples', 'Makefile', 'package.json', 'tsconfig.json']) cpSync(file, join(root, file), { recursive: true });
+    writeFileSync(join(root, 'examples/factory.yaml'), JSON.stringify(configuration()));
     symlinkSync(join(process.cwd(), 'node_modules'), join(root, 'node_modules'));
     const args = ['context-get', 'ROLE=implementer', 'PROJECT=sample'];
     for (const selectors of [[], ['ROLE=', 'PROJECT=sample'], ['ROLE=reviewer', 'PROJECT=']]) {

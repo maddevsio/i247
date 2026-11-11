@@ -11,6 +11,10 @@ On 2026-11-10, the implementer configured an ignored local YAML file with the
 existing Fleet repository as cwd and argv `make -s agent-capacity FORMAT=json`.
 The portable committed example remained unconnected.
 
+The default example now connects that Fleet checkout through `capacitySource`;
+plain `make capacity` needs no separate local YAML. Update `cwd` on other machines
+or remove `capacitySource` to leave capacity explicitly unconnected/unknown.
+
 ```sh
 make capacity CONFIG=.state/live-capacity.yaml
 make capacity CONFIG=.state/live-capacity.yaml
