@@ -1,3 +1,5 @@
+import { withIssueWriter } from './issue-writer.js';
+import type { Actor } from './authorization.js';
 import { decisionCarryover } from './decision-carryover.js';
 import { resolvedDecision, decisionsFor } from './decisions.js';
 import { createHash } from 'node:crypto';
@@ -7,7 +9,7 @@ import { managedSection } from './markdown-source.js';
 import { refusePendingPublication, currentResult } from './github-body.js';
 import type { ReadinessConfig, PrObservation } from './pr-observation.js';
 import { github, observePr, verifyBodyWriter } from './pr-observation.js';
-import { retirePublications, supersedePublications } from './publication-state.js';
+import { admitPublicationWriter, retirePublications, supersedePublications } from './publication-state.js';
 
 const start = '<!-- project-24-7:readiness:start -->';
 const end = '<!-- project-24-7:readiness:end -->';
@@ -143,12 +145,14 @@ function changedFacts(first: ReturnType<typeof publicationFacts>, second: Return
 }
 
 /** Explicit sole-writer publication: observe, guard, mutate once, then exact readback. */
-export function publishReadiness(config: ReadinessConfig, number: number, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }) {
-  return publishWithJobs(config, number, new Map(), expectedHead, prose);
+export function publishReadiness(config: ReadinessConfig, number: number, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, actor?: Actor) {
+  return publishWithJobs(config, number, new Map(), expectedHead, prose, undefined, actor);
 }
 
-function publishWithJobs(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, observations?: PublicationObservations) {
-  retirePublications(config, config.issue);
+function publishWithJobs(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, observations?: PublicationObservations, actor?: Actor) {
+  return withIssueWriter(config.repository, config.issue, () => {
+  if (actor) admitPublicationWriter(config, actor);
+  retirePublications(config, config.issue, true);
   verifyBodyWriter(config);
   const first = observePr(config, number);
   if (expectedHead !== undefined && first.pull.head.sha !== expectedHead) throw new Error('Publication candidate SHA is stale');
@@ -177,10 +181,11 @@ function publishWithJobs(config: ReadinessConfig, number: number, completedJobs:
   const readback = observePr(config, number);
   if (changedFacts(publicationFacts(readback), publicationFacts({ ...first, pull: { ...first.pull, body } })).length) throw new Error('Publication readback mismatch; outcome uncertain, inspect before explicit retry');
   return { changed: true, url: first.pull.html_url, head: first.pull.head.sha };
+  });
 }
 
 /** Reconcile and publish first; delivery remains blocked if the incoming table was missing/stale. */
-export function prCheck(config: ReadinessConfig, number: number, expectedHead?: string, observations?: PublicationObservations) {
+export function prCheck(config: ReadinessConfig, number: number, expectedHead?: string, observations?: PublicationObservations, actor?: Actor) {
   const completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]> = new Map();
   const observed = observePr(config, number);
   const blockers: { criterion: string; owner: string; next: string }[] = [];
@@ -194,7 +199,7 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
   const initialCi = observeCi(config, observed, completedJobs, observations);
   const initial = prStatus(config, observed, initialCi);
   const priorCurrent = section !== null && beforeBody.slice(section.start, section.end) === readinessMarkdown(initial);
-  const publication = publishWithJobs(config, number, completedJobs, observed.pull.head.sha, undefined, observations);
+  const publication = publishWithJobs(config, number, completedJobs, observed.pull.head.sha, undefined, observations, actor);
   const after = observePr(config, number);
   const nativeCi = observeCi(config, after, completedJobs, observations);
   const ci = nativeCi ? ciNext(nativeCi, after.pull.head.ref ?? '', String(number)) : null;

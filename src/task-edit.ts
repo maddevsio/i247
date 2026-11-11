@@ -1,3 +1,4 @@
+import { withIssueWriter } from './issue-writer.js';
 import { newTaskState } from './task-metadata.js';
 import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js';
 import * as commandLifecycle from './command-receipt.js';
@@ -28,6 +29,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
     if (!project?.githubReadiness) throw new Error('Project has no configured GitHub repository');
     const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, number);
+    return withIssueWriter(settings.repository, number, () => {
     const endpoint = `repos/${settings.repository}/issues/${number}`;
     const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), labels: z.array(z.object({ name: z.string() })), pull_request: z.never().optional() });
     const original = schema.parse(github(endpoint));
@@ -49,7 +51,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const labels = [...original.labels.map(l => l.name).filter(name => !['ready', 'waiting', 'backlog'].includes(name)), label];
     let state = bodyState.readBodyState(original.body, original.html_url);
     supersedePublications(settings, state);
-    bodyState.refusePendingPublication(state);
+    bodyState.refusePendingPublication(state, undefined, actor);
     if (!state && values['input-file']) throw new Error('task-edit requires existing managed metadata; no migration');
     const source = original.body;
     const sections = [[bodyState.metadataStart, bodyState.metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
@@ -102,6 +104,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     }
     const next = `Owner must run make task-reconcile PROJECT=${values.project} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${number}`;
     write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);
+    });
   } catch (error) {
     if (error instanceof VerbRefusal) throw error;
     throw new VerbRefusal(String(error));

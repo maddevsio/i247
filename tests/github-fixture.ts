@@ -38,6 +38,7 @@ export function githubFixture() {
   let afterWrite: ((endpoint: string) => void) | undefined;
   const comments = new Map<number, unknown[]>();
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
+    if (_command === 'flock') return '';
     const endpoint = args![1]; const patch = args!.includes('PATCH');
     calls.push({ endpoint, patch }); hook?.(endpoint, patch);
     if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
