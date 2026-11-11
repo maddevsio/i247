@@ -1,3 +1,4 @@
+import { VerbRefusal } from './verb-refusal.js';
 import type { FactoryConfig } from './config.js';
 import { currentDecision, type BodyState } from './github-body.js';
 type Contract = NonNullable<FactoryConfig['projects'][string]['githubReadiness']>;
@@ -27,12 +28,12 @@ export function configuredDecision(config: Contract, state: BodyState | null, pu
 
 /** Product evidence stays in the same published notes; empty headings prove nothing. */
 export function validateDecisionNotes(policy: ReturnType<typeof decisionsFor>[string], verdict: string, notes: string) {
-  if (policy.kind === 'human') throw new Error('Human decisions are reserved; agent publication unavailable');
-  if (![policy.verdicts.positive, policy.verdicts.negative].includes(verdict)) throw new Error('Invalid configured decision verdict');
+  if (policy.kind === 'human') throw new VerbRefusal('Human decisions are reserved; agent publication unavailable');
+  if (![policy.verdicts.positive, policy.verdicts.negative].includes(verdict)) throw new VerbRefusal('Invalid configured decision verdict');
   if (policy.guidance !== 'product') return;
   const sections = policy.humanHandoff ? ['Checked', 'For a human'] : ['Checked'];
   for (const section of sections) {
     const content = new RegExp('^#{1,6} +'+section+' *\\r?\\n([\\s\\S]*?)(?=^#{1,6} |$(?![\\s\\S]))', 'm').exec(notes)?.[1];
-    if (!content?.trim()) throw new Error(`Product NOTES require a nonempty ${section} section`);
+    if (!content?.trim()) throw new VerbRefusal(`Product NOTES require a nonempty ${section} section`);
   }
 }

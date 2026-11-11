@@ -1,3 +1,4 @@
+import { VerbRefusal } from './verb-refusal.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import { github, githubPages, type ReadinessConfig } from './pr-observation.js';
@@ -24,10 +25,10 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number) {
   const root = `repos/${settings.repository}`;
   const observe = () => z.object({ number: z.literal(pr), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`${root}/pulls/${pr}`));
   const before = observe();
-  if (!before.merged && (before.draft || before.state !== 'open')) throw new Error('Delivery requires an open, ready PR');
+  if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
   let checked = prCheck(settings, pr, before.head.sha);
   if (checked.criteriaReady && checked.published && checked.changed) checked = prCheck(settings, pr, before.head.sha);
-  if (!checked.ready) throw new Error(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
+  if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
   if (!before.merged) {
     execFileSync('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', before.head.sha], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   }

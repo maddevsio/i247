@@ -11,6 +11,14 @@ export const actors = {
 
 export function configuration(): FactoryConfig {
   const config = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname);
+  config.projects.sample.githubReadiness!.taskDefaults!.outcomes = [
+    { id: 'TASK-RESULT', meaning: 'Assigned worker result', source: 'result', next: 'Owner records evidence', requiredForDelivery: true },
+    { id: 'TASK-CHECK', meaning: 'Exact candidate CI', source: 'ci', next: 'Observe checks', requiredForDelivery: true },
+    { id: 'TASK-REVIEW', meaning: 'Independent review', source: 'review', next: 'Independent review required', requiredForDelivery: true },
+    { id: 'TASK-ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Acceptor records decision', requiredForDelivery: true },
+  ];
+  delete config.projects.sample.githubReadiness!.decisions;
+  config.projects.sample.githubReadiness!.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
   // Unit scenarios opt into controlled sources instead of the machine's live Fleet.
   delete config.capacitySource;
   return config;

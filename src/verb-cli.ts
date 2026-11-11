@@ -1,3 +1,4 @@
+import { VerbRefusal } from './verb-refusal.js';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { runTaskVerb } from './task-verbs.js';
@@ -7,9 +8,9 @@ export const verbCommands = ['task-assign', 'task-start', 'task-result', 'review
 export function runVerbCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void) {
   const fields = command === 'task-assign' ? ['target-role', 'target-session'] : command === 'task-release' ? ['target-role'] : command === 'task-result' ? ['pr', 'summary'] : ['review', 'decide'].includes(command) ? ['pr', 'verdict', 'notes'] : command === 'deliver' ? ['pr'] : [];
   const allowed = ['config', 'project', 'role', 'session', 'issue', 'format', ...fields];
-  if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || ['config', 'project', 'role', 'session', 'issue', ...fields].some(key => !values[key])) throw new Error('Verb requires configured project, trusted role/session, issue and meaning arguments only');
+  if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || ['config', 'project', 'role', 'session', 'issue', ...fields].some(key => !values[key])) throw new VerbRefusal('Verb requires configured project, trusted role/session, issue and meaning arguments only');
   const number = (value: string) => {
-    if (!/^[1-9][0-9]*$/.test(value)) throw new Error('Issue/PR must be a positive integer');
+    if (!/^[1-9][0-9]*$/.test(value)) throw new VerbRefusal('Issue/PR must be a positive integer');
     return Number(value);
   };
   const input: Record<string, unknown> = { command, projectId: values.project, issue: number(values.issue!) };
