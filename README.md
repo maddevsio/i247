@@ -103,3 +103,11 @@ See [architecture](docs/architecture.md), [CLI details](docs/interfaces.md),
 [coordinator entry](docs/coordinator-entry.md), [verification](docs/verification.md),
 [manual CI](docs/manual-ci.md), [CI results](docs/ci-brief.md) and
 [npm cache](docs/npm-cache.md).
+
+Live coordinators must use a verified runtime, never a development checkout.
+Run `make -s harness-install CONFIG=/absolute/factory.yaml REF=origin/main` once;
+subsequent explicit updates use `harness-update` with the same arguments. These
+commands default to `~/.local/share/project-24-7/runtime`; override
+`HARNESS_RUNTIME` for another location. Invoke live commands with
+`make -s -C <runtime>/current CONFIG=/absolute/factory.yaml ...`.
+See [runtime updates](docs/harness-runtime.md).
