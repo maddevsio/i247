@@ -646,3 +646,34 @@ it('lets the primary owner disposition a review receipt and rejects races before
   expect(f.state().decisions.find(d => d.id === original.requestId)).toMatchObject({ sha: candidateSha, verdict: 'passed' });
   expect(update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: false });
 });
+
+it.each(['completion', 'failure'])('preserves supersession when an in-flight publication resumes through %s', path => {
+  update(result());
+  const pending = f.state();
+  pending.requests.at(-1)!.publication!.status = 'pending';
+  pending.requests.at(-1)!.publication!.error = 'Original failure is unknown';
+  f.setState(pending);
+  let pullWritten = false;
+  let issueReads = 0;
+  let superseded: ReturnType<typeof f.state> | undefined;
+  f.hook((endpoint, patch) => {
+    if (endpoint.endsWith('/pulls/17') && patch) {
+      pullWritten = true;
+      if (path === 'failure') {
+        f.hook(); f.pull.head.sha = previousSha;
+        update({ ...base('concurrent-disposition', 'supersede-publication'), receiptId: 'own-result', pr: 17, originalSha: candidateSha, workCycle: 1, observedHead: previousSha, reason: 'Head moved', reference: taskUrl() });
+        superseded = f.state();
+        throw new Error('Publication outcome uncertain');
+      }
+    }
+    if (path === 'completion' && pullWritten && !patch && endpoint.endsWith('/issues/8') && ++issueReads === 3) {
+      f.hook(); f.pull.head.sha = previousSha;
+      update({ ...base('concurrent-disposition', 'supersede-publication'), receiptId: 'own-result', pr: 17, originalSha: candidateSha, workCycle: 1, observedHead: previousSha, reason: 'Head moved', reference: taskUrl() });
+      superseded = f.state();
+    }
+  });
+  expect(() => update({ projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' })).toThrow('Publication superseded');
+  expect(superseded).toBeDefined();
+  expect(f.state()).toEqual(superseded);
+  expect(f.state().requests.find(r => r.id === 'own-result')?.publication).toMatchObject({ status: 'superseded', error: 'Original failure is unknown', disposition: { originalHead: candidateSha, observedHead: previousSha } });
+});

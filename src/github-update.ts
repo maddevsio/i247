@@ -118,37 +118,38 @@ function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, s
 function finishPublication(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean) {
   let observed = issueResponse.parse(github(endpoint));
   let state = readBodyState(observed.body, observed.html_url)!;
-  let receipt = state.requests.find(r => r.id === requestId)!;
+  const receipt = state.requests.find(r => r.id === requestId)!;
   if (!receipt.publication) return { changed, status: 'recorded', version: state.version, url: observed.html_url };
   if (receipt.publication.status === 'superseded') throw new Error('Publication superseded; original request is historical and cannot retry');
   try {
     if (state.requirements.hash !== requirements(observed.body).hash || state.assignment?.workCycle !== receipt.publication.workCycle) throw new Error('Publication requirements/cycle are stale');
-    if (receipt.publication.error !== null) {
-      receipt.publication.error = null; state.version++; state.updatedAt = new Date().toISOString();
-      observed = writeIssue(endpoint, observed, state, settings);
-    }
     const published = prCheck(settings, receipt.publication.pr, receipt.publication.sha);
     if (!published.published || published.head !== receipt.publication.sha) throw new Error('Authorized candidate publication did not complete');
     observed = issueResponse.parse(github(endpoint));
     state = readBodyState(observed.body, observed.html_url)!;
-    receipt = state.requests.find(r => r.id === requestId)!;
-    if (state.requirements.hash !== requirements(observed.body).hash || state.assignment?.workCycle !== receipt.publication!.workCycle) throw new Error('Publication requirements/cycle changed');
-    if (receipt.publication!.status === 'published' && !published.changed) return { changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: published.ready, complete: published.ready, blockers: published.blockers };
-    receipt.publication!.status = 'published'; receipt.publication!.error = null;
+    const refreshed = state.requests.find(r => r.id === requestId)!;
+    if (refreshed.publication!.status === 'superseded') throw new Error('Publication superseded');
+    if (state.requirements.hash !== requirements(observed.body).hash || state.assignment?.workCycle !== refreshed.publication!.workCycle) throw new Error('Publication requirements/cycle changed');
+    if (refreshed.publication!.status === 'published' && !published.changed) return { changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: published.ready, complete: published.ready, blockers: published.blockers };
+    refreshed.publication!.status = 'published'; refreshed.publication!.error = null;
     state.version++; state.updatedAt = new Date().toISOString();
     writeIssue(endpoint, observed, state, settings);
-    const confirmed = prCheck(settings, receipt.publication!.pr, receipt.publication!.sha);
-    if (!confirmed.published || confirmed.head !== receipt.publication!.sha) throw new Error('Confirmed candidate changed');
+    const confirmed = prCheck(settings, refreshed.publication!.pr, refreshed.publication!.sha);
+    if (!confirmed.published || confirmed.head !== refreshed.publication!.sha) throw new Error('Confirmed candidate changed');
     return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: false, complete: false, blockers: [...published.blockers, ...confirmed.blockers] };
   } catch {
+    let superseded = false;
     try {
       const latest = issueResponse.parse(github(endpoint));
       const retained = readBodyState(latest.body, latest.html_url)!;
       const pending = retained.requests.find(r => r.id === requestId)!.publication!;
+      superseded = pending.status === 'superseded';
+      if (superseded) throw new Error('Publication superseded');
       pending.status = 'pending'; pending.error = 'Publication failed or uncertain; inspect current candidate and retry the same command/request';
       retained.version++; retained.updatedAt = new Date().toISOString();
       writeIssue(endpoint, latest, retained, settings);
     } catch { /* The previously recorded pending receipt remains the recovery source if API is unavailable. */ }
+    if (superseded) throw new Error('Publication superseded; original request is historical and cannot retry');
     throw new Error(`Publication pending; canonical result preserved. Retry the same command with requestId=${requestId}; no new decision or cycle.`);
   }
 }
