@@ -97,6 +97,7 @@ it('retains progress across publication failure and resumes the same command aft
 });
 
 it('recovers an uncertain comment POST by reading back and writes CHANGES canonically', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
   assign(); uncertain = 'comment';
   expect(() => review('changes')).toThrow('uncertain');
   expect(f.state().decisions).toHaveLength(1);
@@ -109,6 +110,7 @@ it('recovers an uncertain comment POST by reading back and writes CHANGES canoni
 });
 
 it('requires comment readback and rejects a head change between decision and comment', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
   assign(); readback = false;
   expect(() => review()).toThrow('comment readback');
   readback = true; review();
@@ -288,6 +290,7 @@ it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary 
 });
 
 it('rejects a wrongly scoped review and recovers through release and reassign, including an existing receipt', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
   assign();
   const wrong = f.state(); wrong.decisionAssignments[0].scope = ['SCOPE']; f.setState(wrong);
   expect(() => review('changes')).toThrow('no current-cycle review criterion');
@@ -300,6 +303,7 @@ it('rejects a wrongly scoped review and recovers through release and reassign, i
 });
 
 it('refuses review success on retry when the configured review criterion or decision role is removed', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
   assign(); review();
   const settings = f.config.projects.sample.githubReadiness!;
   delete settings.decisionRoles;

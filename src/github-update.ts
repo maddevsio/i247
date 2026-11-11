@@ -98,7 +98,7 @@ function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessC
 function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig) {
   const body = issueBody(before, bodyStateSchema.parse(state), settings);
   const preflight = issueResponse.parse(github(endpoint));
-  if (JSON.stringify(preflight) !== JSON.stringify(before)) throw new Error('Issue changed before write; reconcile and explicitly retry');
+  if (JSON.stringify(preflight) !== JSON.stringify(before)) throw new Error(`Issue changed before write: ${readBodyState(preflight.body, preflight.html_url)?.version !== readBodyState(before.body, before.html_url)?.version ? 'issue metadata version' : 'issue body'}; reconcile and explicitly retry`);
   github(endpoint, { body });
   const readback = issueResponse.parse(github(endpoint));
   if (readback.body !== body) throw new Error('BODY readback mismatch; outcome uncertain, inspect before explicit retry');
@@ -111,7 +111,11 @@ function publicationError(error: unknown): Error {
   const http = /\bHTTP[ :]+([45]\d{2})\b/i.exec(detail);
   if (http) return new Error(`GitHub API error (HTTP ${http[1]})`);
   const fact = /^(BODY readback mismatch|Publication readback mismatch|PR facts changed before publication|Publication candidate SHA is stale|Issue changed before write|Publication requirements\/cycle (?:are stale|changed)|Authorized candidate publication did not complete|Confirmed candidate changed)\b/.exec(detail);
-  if (fact) return new Error(`Publication error: ${fact[1]}`);
+  if (fact) {
+    const changed = /^(?:PR facts changed before publication|Issue changed before write): ([a-z_, ]+); reconcile and explicitly retry$/.exec(detail);
+    const names = changed?.[1].split(', ').filter(name => ['head', 'body', 'draft', 'state', 'merged', 'merge_commit_sha', 'number', 'html_url', 'user', 'issue', 'checks', 'reviews', 'ci', 'issue metadata version', 'issue body'].includes(name));
+    return new Error(`Publication error: ${fact[1]}${names?.length ? ': ' + names.join(', ') : ''}`);
+  }
   const kind = error instanceof Error && /^(Error|TypeError|SyntaxError|RangeError|ZodError)$/.test(error.name) ? error.name : 'Unknown error';
   return new Error(`${kind}: publication failed; no safe diagnostic fact available`);
 }

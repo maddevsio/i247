@@ -110,7 +110,7 @@ export function observeCi(config: ReadinessConfig, facts: PrObservation, complet
 function publicationFacts(facts: PrObservation, ci?: ReturnType<typeof ciSnapshot> | null) {
   const { head, merge_commit_sha, ...pull } = facts.pull;
   return { head, ...pull, merge_commit_sha: facts.pull.merged ? merge_commit_sha : null,
-    issue: { hash: facts.issueBodyHash, metadata: facts.metadata }, checks: facts.checks, reviews: facts.reviews,
+    'issue metadata version': facts.metadata?.version, issue: { hash: facts.issueBodyHash, metadata: facts.metadata }, checks: facts.checks, reviews: facts.reviews,
     ci: ci ? { status: ci.status, reason: ci.reason, candidate: ci.candidate_sha, tested: ci.tested_sha,
       run: ci.run ? { id: ci.run.id, attempt: ci.run.run_attempt, sha: ci.run.head_sha, status: ci.run.status,
         conclusion: ci.run.conclusion, url: ci.run.html_url } : null,
