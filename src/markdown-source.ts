@@ -23,7 +23,7 @@ export function managedSection(body: string, start: string, end: string) {
 }
 
 /** Mask comments without changing offsets or interpreting comment markers in fenced code. */
-function maskComments(body: string): string {
+export function maskComments(body: string): string {
   let comment = false;
   let fence: { character: string; width: number } | null = null;
   return body.split('\n').map(line => {
