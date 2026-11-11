@@ -8,6 +8,8 @@ import { VerbRefusal } from './verb-refusal.js';
 import { readBodyState, replaceBodyState, type BodyState } from './github-body.js';
 import { github, verifyBodyWriter, type ReadinessConfig } from './pr-observation.js';
 
+type PublicationPull = { head: { sha: string }; state: string; merged: boolean };
+
 const issueBodySchema = z.object({ body: z.string().nullable() });
 
 /** CLI publication admission observes the issue before any publisher can write. */
@@ -19,14 +21,18 @@ export function admitPublicationWriter(settings: ReadinessConfig, actor: Actor) 
 }
 
 /** Supersession is observed from native PR facts; saved decisions retain their original SHA. */
-export function supersedePublications(settings: Pick<ReadinessConfig, 'repository'>, state: BodyState | null) {
-  const pulls = new Map<number, { head: { sha: string }; state: string; merged: boolean }>();
+export function supersedePublications(settings: Pick<ReadinessConfig, 'repository'>, state: BodyState | null,
+  observePull = (number: number): PublicationPull | null => z.object({ head: z.object({ sha: z.string() }), state: z.string(), merged: z.boolean() }).parse(github(`repos/${settings.repository}/pulls/${number}`)),
+) {
+  const pulls = new Map<number, PublicationPull>();
   for (const receipt of state?.requests ?? []) {
     const publication = receipt.publication;
     if (!publication || publication.status === 'superseded' || (publication.status !== 'pending' && receipt.command?.finishedAt !== null)) continue;
     let pull = pulls.get(publication.pr);
     if (!pull) {
-      pull = z.object({ head: z.object({ sha: z.string() }), state: z.string(), merged: z.boolean() }).parse(github(`repos/${settings.repository}/pulls/${publication.pr}`));
+      const observed = observePull(publication.pr);
+      if (!observed) continue;
+      pull = observed;
       pulls.set(publication.pr, pull);
     }
     if (pull.head.sha !== publication.sha || pull.state === 'closed' || pull.merged) publication.status = 'superseded';

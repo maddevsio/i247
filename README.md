@@ -35,7 +35,8 @@ the config file; see the [two-target example](examples/two-target.yaml).
 
 Open the target repository's GitHub Issues list as the work board:
 [ sample issues ](https://github.com/maddevsio/project-24-7/issues).
-There is no CLI board command. Read an assigned issue with
+`make -s board PROJECT=sample` provides the read-only CLI overview; use
+`FORMAT=json` for full facts. Read an assigned issue with
 `make -s task-status PROJECT=sample ISSUE=140` (replace 140 with your issue).
 Follow the [worker protocol](docs/worker-protocol.md) before starting work.
 
