@@ -31,12 +31,14 @@ it('retains failed old operations as history without assigning impossible retrie
   const config = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
   expect(projectTaskStatus(config, 8).publication).toHaveLength(1);
   f.hook();
+  expect(() => updateGithubTask(f.config, actors.coordinator, release())).toThrow(/old-pending-result.*implementer/);
+  updateGithubTask(f.config, actors.implementer, { projectId: 'sample', issue: 8, action: 'retry', requestId: 'old-pending-result' });
   updateGithubTask(f.config, actors.coordinator, release());
   expect(projectTaskStatus(config, 8).publication).toEqual([]);
   updateGithubTask(f.config, actors.coordinator, { projectId: 'sample', issue: 8, expectedVersion: f.state().version,
     requestId: 'next-cycle-owner', action: 'assign', targetId: 'next-owner', targetOwner: 'next-worker', targetRole: 'implementer',
     targetSession: 'next-session', targetReference: 't3-thread://v2/environment/next', scope: ['SCOPE'] });
-  expect(f.state().requests.find(request => request.id === 'old-pending-result')?.publication?.status).toBe('pending');
+  expect(f.state().requests.find(request => request.id === 'old-pending-result')?.publication?.status).toBe('published');
   expect(projectTaskStatus(config, 8)).toMatchObject({ owner: 'next-worker', cycle: 2, publication: [] });
   const execution = f.issues.get(8)!.body.split('<!-- project-24-7:execution:start -->')[1].split('<!-- project-24-7:execution:end -->')[0];
   expect(execution).not.toContain('old-pending-result');

@@ -42,6 +42,7 @@ let childBodies: Map<number, string>;
 function install() {
   vi.mocked(execFileSync).mockImplementation((_cmd, args) => {
     const endpoint = args![1];
+    if (endpoint.includes('/pulls/')) return JSON.stringify({ head: { sha: 'a'.repeat(40) }, state: 'open', merged: false });
     const number = Number(endpoint.match(/\/issues\/(\d+)/)![1]);
     if (endpoint.includes('/comments')) return JSON.stringify(number === 8 ? records : childRecords.get(number) ?? []);
     return JSON.stringify({ number, title: `Issue ${number}`, body: childBodies.get(number) ?? currentBody, html_url: `https://github.com/maddevsio/project-24-7/issues/${number}`, updated_at: now,
