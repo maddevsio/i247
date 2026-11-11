@@ -5,22 +5,13 @@ import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 
-export type ReadinessConfig = NonNullable<FactoryConfig['projects'][string]['githubReadiness']>;
-/** Explicit configured scope selection, never a routing/model heuristic. */
-export function selectReadiness(config: ReadinessConfig, name?: string, issue?: number): ReadinessConfig {
-  if (name === undefined || name === '') return issue === undefined ? config : readinessForIssue(config, issue);
-  if (!config.contracts || !Object.hasOwn(config.contracts, name)) throw new Error('Unknown configured readiness contract');
-  const contract = config.contracts[name];
-  if (issue !== undefined && issue !== contract.issue) throw new Error('Issue/contract mismatch');
-  return { ...config, outcomes: contract.outcomes, scopeLabel: contract.scopeLabel, pilot: { rootIssue: contract.issue, children: [] } };
-}
-export function readinessForIssue(config: ReadinessConfig, issue: number): ReadinessConfig {
-  const matches = Object.entries(config.contracts ?? {}).filter(([, contract]) => contract.issue === issue);
-  if (matches.length > 1) throw new Error('Ambiguous configured issue contract');
-  if (matches.length) return selectReadiness(config, matches[0][0]);
-  if (config.pilot?.rootIssue === issue) return config;
-  if (!config.taskDefaults) throw new Error('Issue has no configured contract or shared taskDefaults');
-  return { ...config, ...config.taskDefaults, pilot: { rootIssue: issue, children: [] } };
+type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']>;
+export type ReadinessConfig = ProjectReadiness & NonNullable<ProjectReadiness['taskDefaults']> & { issue: number };
+
+/** Every issue uses the same configured task criteria. */
+export function readinessForIssue(config: ProjectReadiness, issue: number): ReadinessConfig {
+  if (!config.taskDefaults) throw new Error('Issue requires configured shared taskDefaults');
+  return { ...config, ...config.taskDefaults, issue };
 }
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
@@ -60,13 +51,10 @@ export function observePr(config: ReadinessConfig, number: number) {
     .parse(github(`${base}/commits/${pull.head.sha}/check-runs?per_page=100&filter=latest`));
   if (checks.total_count !== checks.check_runs.length) throw new Error('Incomplete CI observation; unknown, no publication');
   const reviews = githubPages(`${base}/pulls/${number}/reviews`, reviewSchema);
-  let metadata: BodyState | null = null;
-  if (config.pilot) {
-    const issue = z.object({ body: z.string().nullable(), html_url: url }).parse(github(`${base}/issues/${config.pilot.rootIssue}`));
-    const body = issue.body ?? '';
-    metadata = readBodyState(body, issue.html_url);
-    if (metadata && createHash('sha256').update(requirementsText(body)).digest('hex') !== metadata.requirements.hash) metadata = null;
-  }
+  const issue = z.object({ body: z.string().nullable(), html_url: url }).parse(github(`${base}/issues/${config.issue}`));
+  const body = issue.body ?? '';
+  let metadata: BodyState | null = readBodyState(body, issue.html_url);
+  if (metadata && createHash('sha256').update(requirementsText(body)).digest('hex') !== metadata.requirements.hash) metadata = null;
   return { pull, checks: checks.check_runs, reviews, metadata };
 }
 
