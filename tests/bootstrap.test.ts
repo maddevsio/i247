@@ -203,3 +203,36 @@ it('briefs implementers on fast local feedback and one exact-SHA CI dispatch', (
   expect(context).toContain('Exact-SHA CI must pass make check');
   expect(renderBriefing(context)).toContain('make check-fast');
 });
+
+it('shows every configured launch profile only to the coordinator in text and JSON', () => {
+  const config = loadConfig('examples/factory.yaml');
+  const source = startupContext(config, 'coordinator', 'sample');
+  const launch = JSON.parse(source).launch;
+  const rendered = renderBriefing(source);
+  expect(launch).toHaveLength(Object.keys(config.roles).length);
+  expect(launch).toContainEqual({ role: 'coordinator', profile: 'coordinator', provider: 'claude', model: 'claude-opus-5-5', effort: 'medium' });
+  for (const [role, profile, effort] of [
+    ['implementer', 'default', 'high'],
+    ['reviewer', 'decision', 'medium'],
+    ['acceptor', 'decision', 'medium'],
+    ['observer', 'default', 'high'],
+  ]) {
+    expect(launch).toContainEqual({ role, profile, provider: 'codex', model: 'gpt-6.1-sol', effort });
+    expect(rendered).toContain(`launch: role: ${role} · profile: ${profile} · provider: codex · model: gpt-6.1-sol · effort: ${effort}`);
+  }
+  expect(JSON.parse(startupContext(config, 'implementer', 'sample')).launch).toBeNull();
+});
+
+it('preserves literal Make commands in nested profile and launch options', () => {
+  const config = configuration();
+  const options = { prompt: 'make review', nested: { args: ['make task-status', 'make decide'] } };
+  for (const profile of Object.values(config.profiles)) profile.options = options;
+  for (const role of ['coordinator', 'implementer']) {
+    const context = JSON.parse(startupContext(config, role, 'sample'));
+    expect(context.profile.options).toEqual(options);
+    if (role === 'coordinator') {
+      for (const launch of context.launch) expect(launch.options).toEqual(options);
+    }
+    expect(context.next).toContain("PROJECT='sample'");
+  }
+});
