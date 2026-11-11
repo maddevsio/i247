@@ -33,9 +33,10 @@ function api(path: string): unknown {
 }
 
 /** One explicit authenticated observation; no watcher, cache, polling or production writes. */
-export function ciSnapshot(config: Pick<FactoryConfig, 'ciSource'>, request: { sha?: string; run?: string; mode?: string; pr?: string }, completedJobs = new Map<string, z.infer<typeof jobSchema>[]>()) {
+export function ciSnapshot(config: Pick<FactoryConfig, 'ciSource'> & Partial<Pick<FactoryConfig, 'projects'>>, request: { sha?: string; run?: string; mode?: string; pr?: string; project?: string }, completedJobs = new Map<string, z.infer<typeof jobSchema>[]>()) {
   const input = requestSchema.parse(request);
-  const source = config.ciSource;
+  if (request.project !== undefined && (!request.project || !config.projects || !Object.hasOwn(config.projects, request.project))) throw new Error('Unknown project');
+  const source = request.project === undefined ? config.ciSource : config.projects![request.project].githubReadiness?.ciSource;
   const evidence = {
     source: 'github-actions/gh-api', observed_at: new Date().toISOString(),
     repository: source?.repository ?? null, workflow: source?.workflow ?? null, required_jobs: source?.requiredJobs ?? [],
