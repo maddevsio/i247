@@ -1,3 +1,4 @@
+import { prStateLabel, writePrStateLabel } from './pr-state-label.js';
 import { withIssueWriter } from './issue-writer.js';
 import type { Actor } from './authorization.js';
 import { decisionCarryover } from './decision-carryover.js';
@@ -96,7 +97,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
     workerDeclaration: report ? { reason: report.reason, next: report.next } : null,
     publication: [...(pending ? [`⏳ pending — operation ${pending.id}; retry the same command/request`] : []), ...(superseded.length ? [`superseded — ${superseded.map(r => r.id).join(', ')}; never retry`] : [])].join('; ') || 'No pending publication observed',
     readiness: first ? '⏳ incomplete — scoped checks require action; product decision is separate' : '✅ scoped checks complete — product decision and merge permission are separate',
-    rows, blockers };
+    stateLabel: prStateLabel(config, facts, rows), rows, blockers };
 }
 
 function scopedBlockers(rows: { id: string; status: string; owner: string; next: string; requiredForDelivery: boolean; verdict: string }[]) {
@@ -146,7 +147,9 @@ function changedFacts(first: ReturnType<typeof publicationFacts>, second: Return
 
 /** Explicit sole-writer publication: observe, guard, mutate once, then exact readback. */
 export function publishReadiness(config: ReadinessConfig, number: number, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, actor?: Actor) {
-  return publishWithJobs(config, number, new Map(), expectedHead, prose, undefined, actor);
+  const result = publishWithJobs(config, number, new Map(), expectedHead, prose, undefined, actor);
+  writePrStateLabel(config, number, result.stateLabel);
+  return result;
 }
 
 function publishWithJobs(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, observations?: PublicationObservations, actor?: Actor) {
@@ -157,7 +160,8 @@ function publishWithJobs(config: ReadinessConfig, number: number, completedJobs:
   const first = observePr(config, number);
   if (expectedHead !== undefined && first.pull.head.sha !== expectedHead) throw new Error('Publication candidate SHA is stale');
   const firstCi = observeCi(config, first, completedJobs, observations);
-  const section = readinessMarkdown(prStatus(config, first, firstCi));
+  const status = prStatus(config, first, firstCi);
+  const section = readinessMarkdown(status);
   const current = first.pull.body ?? '';
   let body: string;
   if (prose) {
@@ -176,11 +180,11 @@ function publishWithJobs(config: ReadinessConfig, number: number, completedJobs:
   const secondCi = observeCi(config, second, completedJobs, observations);
   const changed = changedFacts(publicationFacts(first, firstCi), publicationFacts(second, secondCi));
   if (changed.length) throw new Error(`PR facts changed before publication: ${changed.join(', ')}; reconcile and explicitly retry`);
-  if (body === current) return { changed: false, url: first.pull.html_url, head: first.pull.head.sha };
+  if (body === current) return { changed: false, url: first.pull.html_url, head: first.pull.head.sha, stateLabel: status.stateLabel };
   github(`repos/${config.repository}/pulls/${number}`, { body });
   const readback = observePr(config, number);
   if (changedFacts(publicationFacts(readback), publicationFacts({ ...first, pull: { ...first.pull, body } })).length) throw new Error('Publication readback mismatch; outcome uncertain, inspect before explicit retry');
-  return { changed: true, url: first.pull.html_url, head: first.pull.head.sha };
+  return { changed: true, url: first.pull.html_url, head: first.pull.head.sha, stateLabel: status.stateLabel };
   });
 }
 
@@ -213,5 +217,5 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
   if (!tableCurrent) blockers.push({ criterion: 'Facts changed after publication', owner: config.bodyWriter, next: 'Reconcile once more on the current event' });
   const ciBrief = nativeCi ? observations?.briefs.get(current.head) ?? ciActionableBrief(nativeCi, ci!) : null;
   if (ciBrief) observations?.briefs.set(current.head, ciBrief);
-  return { ciBrief, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady, published: tableCurrent, changed: publication.changed, head: current.head, nativeCi, ci, blockers };
+  return { stateLabel: current.stateLabel, ciBrief, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady, published: tableCurrent, changed: publication.changed, head: current.head, nativeCi, ci, blockers };
 }

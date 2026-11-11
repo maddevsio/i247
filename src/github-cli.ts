@@ -1,3 +1,4 @@
+import { writePrStateLabel } from './pr-state-label.js';
 import { admitPublicationWriter } from './publication-state.js';
 import { authorize } from './authorization.js';
 import { VerbRefusal } from './verb-refusal.js';
@@ -41,6 +42,7 @@ export function runGithubCommand(command: string, values: Record<string, string 
     write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci));
   } else if (gate) {
     const result = prCheck(settings, Number(selector), values.sha, undefined, { role: values.role!, sessionId: values.session! });
+    writePrStateLabel(settings, Number(selector), result.stateLabel);
     write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : command === 'task-deliver' ? deliveryOutput.renderDelivery(result) : checkOutput.renderCheck(result));
     if (!result.ready) throw new Error('Delivery blocked; publication is separate from candidate readiness');
   } else if (command === 'pr-status-update') {
@@ -50,6 +52,7 @@ export function runGithubCommand(command: string, values: Record<string, string 
   } else {
     const facts = observePr(settings, Number(selector));
     const status = prStatus(settings, facts, observeCi(settings, facts));
+    if (status.stateLabel) status.stateLabel.fix = status.stateLabel.fix.replace('PROJECT=<project>', `PROJECT=${values.project}`).replace('ROLE=<body-writer-role>', `ROLE=${config.topology.coordinator}`);
     write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : prOutput.renderPr(status, facts.metadata));
   }
 }

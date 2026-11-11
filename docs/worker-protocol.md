@@ -67,3 +67,12 @@ Managed metadata preserves unknown fields when reading and rewriting records. A 
 `schemaVersion` can be observed, but any rewrite refuses with
 `metadata written by a newer factory; update the runtime`. Update the runtime rather
 than removing unknown data or retrying with branch code.
+
+Projects may configure `githubReadiness.stateLabels` with the six PR states and
+label names/colors (see the sample config). Existing PR observations supply label
+membership; publishers use resolved current-head outcome rows, including decision
+carry-over, and preserve unrelated labels. A label write has no extra observation
+or readback. Missing labels are created on first-use validation failure, then the
+same write is retried. Other failures propagate through existing publication retry
+handling. `pr-status` reports expected/current labels and drift; its suggested
+`pr-status-update` command repairs drift through the existing authorized publisher.
