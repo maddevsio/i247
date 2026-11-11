@@ -47,14 +47,14 @@ describe('task brief', () => {
     expect(JSON.parse(brief(input)).decisions[0]).toMatchObject({ verdict: 'blocked', reason: 'Needs independent evidence',
       evidence: ['https://example.test/review'] });
   });
-  it('bounds long Unicode progress without splitting code points or dropping blockers', () => {
+  it('preserves a blocker after long Unicode progress and fails closed when it exceeds the budget', () => {
     const input = status();
-    input.execution!.progress = '😀'.repeat(3000);
+    input.execution!.progress = `${'😀'.repeat(300)} Blocked: waiting for security review`;
     const output = brief(input);
     expect(Buffer.byteLength(output, 'utf8')).toBeLessThanOrEqual(6144);
-    const parsed = JSON.parse(output);
-    expect(parsed.progress).toBe(`${'😀'.repeat(256)}…`);
-    expect(parsed.reason).toBe('Waiting for dependency');
+    expect(JSON.parse(output).progress).toBe(input.execution!.progress);
+    input.execution!.progress = `${'😀'.repeat(3000)} Blocked: waiting for security review`;
+    expect(() => brief(input)).toThrow("use make task-status ISSUE=45 FORMAT=json PROJECT='second-target' CONFIG='examples/two targets.yaml'");
   });
   it('preserves tested advisory observations and conflict details with incomplete inputs', () => {
     const input = status();
