@@ -49,6 +49,9 @@ describe('bounded actionable GitHub task status', () => {
   it('accepts the actual shipped issue template as a canonical task description', () => {
     const template = readFileSync('.github/ISSUE_TEMPLATE/production-task.md', 'utf8');
     expect(issueRequirements(template)).toContain('## Acceptance');
+    const previousTemplate = template.replace('## Outcome and problem', '## Problem and bounded result');
+    expect(issueRequirements(previousTemplate)).toContain('## Acceptance');
+    expect(() => issueRequirements('## Problem and bounded result\n\n## Acceptance\nOnly criteria')).toThrow('outcome requirements');
   });
   it('keeps a managed assignment without a binding unknown and renders an empty decision scope', () => {
     const state = canonicalState();
