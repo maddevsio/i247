@@ -35,7 +35,7 @@ export const bodyStateSchema = z.strictObject({ schemaVersion: z.literal(1), ver
   executionHistory: z.array(executionSchema).max(30).optional(),
   decisions: z.array(decisionSchema).max(30), requirementsHistory: z.array(z.object({ requirements: requirementsSchema, reference, at: z.iso.datetime() })).max(8),
   legacy: z.strictObject({ disposition: z.literal('historical-provenance-only'), references: z.array(reference).max(30) }),
-  requests: z.array(z.strictObject({ id: text, digest: z.string().regex(/^[a-f0-9]{64}$/), tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(16384).optional(), publication: z.strictObject({ pr: z.number().int().positive(), sha, workCycle: z.number().int().positive(), status: z.enum(['pending', 'published']), error: text.nullable() }).nullable() })).max(30),
+  requests: z.array(z.strictObject({ id: text, digest: z.string().regex(/^[a-f0-9]{64}$/), tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(16384).optional(), publication: z.strictObject({ pr: z.number().int().positive(), sha, workCycle: z.number().int().positive(), status: z.enum(['pending', 'published', 'superseded']), error: text.nullable(), disposition: z.strictObject({ actorRole: text, actorSession: text, reason: text, originalHead: sha, observedHead: sha, at: z.iso.datetime(), reference }).optional() }).nullable() })).max(30),
 });
 export type BodyState = z.infer<typeof bodyStateSchema>;
 

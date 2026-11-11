@@ -73,8 +73,8 @@ export function projectTaskStatus(config: ReadinessConfig, number: number, now =
     const purpose = row.source === 'review' ? 'review' as const : 'acceptance' as const;
     return { scope: row.id, purpose, decision: currentDecision(parent.requirementsCurrent ? metadata : null, purpose, row.id, parent.progress?.revision ?? '', config.decisionRoles?.[purpose]) };
   });
-  const publication = pendingPublications(metadata).map(r => ({ requestId: r.id, ...r.publication }));
-  const failed = publication.filter(r => r.error !== null);
+  const publication = [...pendingPublications(metadata), ...(metadata?.requests.filter(r => r.publication?.status === 'superseded') ?? [])].map(r => ({ requestId: r.id, ...r.publication }));
+  const failed = publication.filter(r => r.status === 'pending' && r.error !== null);
   const screen = parent.nativeState !== 'closed' && parent.requirementsCurrent && failed.length ? { ...parent, phase: '⏳ pending — result recorded; publication incomplete',
     reason: 'Canonical result retained; publication failed or uncertain.', next: `${parent.owner} retries the same command/request: ${failed.map(r => r.requestId).join(', ')}`,
     trigger: 'Observe current SHA/cycle/requirements, then retry the existing operation; do not create another verdict' } : parent;

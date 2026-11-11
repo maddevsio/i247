@@ -13,8 +13,10 @@ const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const base = { projectId: text, issue: z.number().int().positive(), expectedVersion: z.number().int().nonnegative(), requestId: text };
 const retryInput = z.strictObject({ projectId: text, issue: z.number().int().positive(), requestId: text, action: z.literal('retry') });
 const scope = z.array(text).min(1).max(30).refine(v => new Set(v).size === v.length, 'Duplicate scope');
+const supersedeInput = z.strictObject({ ...base, action: z.literal('supersede-publication'), receiptId: text, pr: z.number().int().positive(), originalSha: sha, workCycle: z.number().int().positive(), observedHead: sha, reason: text, reference: z.url() });
 export const githubUpdateInput = z.discriminatedUnion('action', [retryInput,
   z.strictObject({ ...base, action: z.literal('reconcile') }),
+  supersedeInput,
   z.strictObject({ ...base, action: z.literal('release'), assignmentId: text, workCycle: z.number().int().positive(), disposition: z.enum(['stopped', 'completed']), reason: text, reference: z.url() }),
   z.strictObject({ ...base, action: z.literal('assign'), targetId: text, targetOwner: text, targetRole: text, targetSession: text, targetReference: z.url().startsWith('t3-thread://'), scope }),
   z.strictObject({ ...base, action: z.literal('progress'), pr: z.number().int().positive(), workCycle: z.number().int().positive(), progress: progressSchema.omit({ at: true, role: true, sessionId: true, assignmentId: true, operationId: true, workCycle: true, requirementsHash: true }) }),
@@ -102,10 +104,11 @@ function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessC
   return section ? body.slice(0, section.start) + lines.join('\n') + body.slice(section.end) : lines.join('\n') + '\n\n' + body;
 }
 
-function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig) {
+function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig, guard?: () => void) {
   const body = issueBody(before, bodyStateSchema.parse(state), settings);
   const preflight = issueResponse.parse(github(endpoint));
   if (JSON.stringify(preflight) !== JSON.stringify(before)) throw new Error('Issue changed before write; reconcile and explicitly retry');
+  guard?.();
   github(endpoint, { body });
   const readback = issueResponse.parse(github(endpoint));
   if (readback.body !== body) throw new Error('BODY readback mismatch; outcome uncertain, inspect before explicit retry');
@@ -117,6 +120,7 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
   let state = readBodyState(observed.body, observed.html_url)!;
   let receipt = state.requests.find(r => r.id === requestId)!;
   if (!receipt.publication) return { changed, status: 'recorded', version: state.version, url: observed.html_url };
+  if (receipt.publication.status === 'superseded') throw new Error('Publication superseded; original request is historical and cannot retry');
   try {
     if (state.requirements.hash !== requirements(observed.body).hash || state.assignment?.workCycle !== receipt.publication.workCycle) throw new Error('Publication requirements/cycle are stale');
     if (receipt.publication.error !== null) {
@@ -167,7 +171,7 @@ function runMutation<T extends Update | Decision>(config: FactoryConfig, actor: 
   authorize(config, actor, tool);
   const input = schema.parse(raw);
   if (input.action === 'retry') return retryGithub(config, actor, input, tool, clock);
-  return mutate(config, actor, input, (state, settings, now) => operation(input as T, state, settings, now), clock);
+  return mutate(config, actor, input, tool, (state, settings, now) => operation(input as T, state, settings, now), clock);
 }
 
 export function recordGithubDecision(config: FactoryConfig, actor: Actor, raw: unknown): unknown {
@@ -195,7 +199,7 @@ function decisionOperation(config: FactoryConfig, actor: Actor) {
   };
 }
 
-function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, operation: (state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date) {
+function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, tool: 'github.update' | 'github.decision', operation: (state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date) {
   const project = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no GitHub BODY contract');
   const settings = readinessForIssue(project.githubReadiness, input.issue);
@@ -207,8 +211,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const hash = digest({ actor, input });
   const previous = current?.requests.find(r => r.id === input.requestId);
   if (previous) {
-    if (previous.digest !== hash) throw new Error('Request ID already has a different actor or payload');
-    const tool = input.action === 'record' || input.action === 'revoke' ? 'github.decision' : 'github.update';
+    if (previous.digest !== hash || (previous.tool !== undefined && previous.tool !== tool)) throw new Error('Request ID already has a different actor or payload or tool');
     const upgrade = previous.operation === undefined;
     if (upgrade) {
       previous.operation = JSON.stringify(input); previous.tool = tool; current!.version++;
@@ -231,14 +234,34 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
     const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
     publication = { pr, sha: head.head.sha, workCycle: state.assignment!.workCycle, status: 'pending', error: null };
   }
-  state.requests.push({ id: input.requestId, digest: hash, publication, operation: JSON.stringify(input), tool: input.action === 'record' || input.action === 'revoke' ? 'github.decision' : 'github.update' });
-  try { writeIssue(endpoint, before, state, settings); } catch { throw new Error(`Canonical write failed or uncertain; inspect and retry the same requestId=${input.requestId}`); }
+  state.requests.push({ id: input.requestId, digest: hash, publication, operation: JSON.stringify(input), tool });
+  const guard = input.action === 'supersede-publication' ? () => {
+    observeSupersedingHead(settings, input);
+  } : undefined;
+  try { writeIssue(endpoint, before, state, settings, guard); } catch { throw new Error(`Canonical write failed or uncertain; inspect and retry the same requestId=${input.requestId}`); }
   return finishPublication(settings, endpoint, input.requestId, true);
+}
+
+function observeSupersedingHead(settings: ReadinessConfig, input: z.infer<typeof supersedeInput>) {
+  const pull = z.object({ number: z.number().int().positive(), head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
+  if (pull.number !== input.pr || pull.head.sha !== input.observedHead || pull.head.sha === input.originalSha) throw new Error('Observed PR head must match and supersede original head');
+}
+
+function supersede(input: z.infer<typeof supersedeInput>, state: BodyState, settings: ReadinessConfig, now: string, actor: Actor) {
+  owned(state, actor);
+  const receipt = state.requests.find(r => r.id === input.receiptId);
+  const publication = receipt?.publication;
+  if (!receipt?.operation || !publication || publication.status !== 'pending' || publication.pr !== input.pr || publication.sha !== input.originalSha || publication.workCycle !== input.workCycle) throw new Error('Matching pending publication receipt required');
+  observeSupersedingHead(settings, input);
+  publication.status = 'superseded';
+  publication.disposition = { actorRole: actor.role, actorSession: actor.sessionId, reason: input.reason, originalHead: input.originalSha, observedHead: input.observedHead, at: now, reference: input.reference };
 }
 
 export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unknown, clock?: () => Date): unknown {
   return runMutation(config, actor, raw, 'github.update', githubUpdateInput, (input, state, settings, now) => {
-    if (input.action === 'release') {
+    if (input.action === 'supersede-publication') {
+      supersede(input, state, settings, now, actor);
+    } else if (input.action === 'release') {
       if (actor.role !== config.topology.coordinator) throw new Error('Only coordinator may release primary ownership');
       const assignment = state.assignment;
       if (!assignment?.active || assignment.id !== input.assignmentId || assignment.workCycle !== input.workCycle) throw new Error('Current primary assignment ID/cycle required; no foreign, stale or duplicate release');

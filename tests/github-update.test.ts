@@ -595,3 +595,54 @@ it('fails closed without an issue-specific contract or configured shared default
   config.pilot = undefined;
   expect(() => readinessForIssue(config, 8)).toThrow('shared taskDefaults');
 });
+
+it('disposes only the original actor’s stale pending receipt and preserves its provenance', () => {
+  update(result());
+  const interrupted = f.state();
+  interrupted.requests.at(-1)!.publication!.status = 'pending';
+  f.setState(interrupted);
+  const before = f.state().requests.find(r => r.id === 'own-result')!;
+  f.pull.head.sha = previousSha;
+  const input = { ...base('dispose', 'supersede-publication'), receiptId: 'own-result', pr: 17, originalSha: candidateSha, workCycle: 1, observedHead: previousSha, reason: 'Candidate moved', reference: taskUrl() };
+  expect(() => update(input, { role: 'implementer', sessionId: 'foreign' })).toThrow('ownership');
+  for (const changed of [{ receiptId: 'missing' }, { pr: 18 }, { originalSha: previousSha }, { workCycle: 2 }]) expect(() => update({ ...input, ...changed })).toThrow('Matching pending');
+  expect(() => update({ ...input, observedHead: candidateSha })).toThrow('Observed PR head');
+  expect(() => update({ ...input, expectedVersion: 0 })).toThrow('Stale BODY version');
+  expect(() => update({ ...input, projectId: 'foreign' })).toThrow('Project has no');
+  f.pull.head.sha = candidateSha;
+  expect(() => update({ ...input, observedHead: candidateSha })).toThrow('Observed PR head');
+  f.pull.head.sha = previousSha;
+  f.pull.number = 18;
+  expect(() => update(input)).toThrow('Observed PR head');
+  f.pull.number = 17;
+  let reads = 0;
+  f.hook((endpoint, patch) => { if (!patch && endpoint.endsWith('/issues/8') && ++reads === 2) f.issues.get(8)!.body += 'concurrent edit'; });
+  expect(() => update(input)).toThrow('Canonical write failed');
+  f.hook();
+  f.issues.get(8)!.body = f.issues.get(8)!.body.replace('concurrent edit', '');
+  expect(update(input)).toMatchObject({ status: 'recorded', changed: true });
+  const after = f.state().requests.find(r => r.id === 'own-result')!;
+  expect(after).toMatchObject({ ...before, publication: { ...before.publication, status: 'superseded', disposition: { actorRole: 'implementer', originalHead: candidateSha, observedHead: previousSha, reason: 'Candidate moved', reference: taskUrl() } } });
+  expect(update({ projectId: 'sample', issue: 8, requestId: 'dispose', action: 'retry' })).toMatchObject({ changed: false });
+  expect(() => update({ projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' })).toThrow('superseded');
+  expect(projectTaskStatus(settings(), 8).publication).toContainEqual(expect.objectContaining({ requestId: 'own-result', status: 'superseded' }));
+  expect(prStatus(settings(), observePr(settings(), 17)).publication).toContain('Historical superseded');
+});
+
+it('lets the primary owner disposition a review receipt and rejects races before writing', () => {
+  assign('review-assignment', 'review');
+  f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('outage'); });
+  const original = { ...decision('review-receipt'), assignmentId: 'review-assignment', purpose: 'review' };
+  expect(() => decide(original, actors.reviewer)).toThrow('Publication pending');
+  f.hook();
+  f.pull.head.sha = previousSha;
+  const input = { ...base('review-dispose', 'supersede-publication'), receiptId: original.requestId, pr: 17, originalSha: candidateSha, workCycle: 1, observedHead: previousSha, reason: 'Head moved', reference: taskUrl() };
+  let headReads = 0;
+  f.hook((endpoint, patch) => { if (!patch && endpoint.endsWith('/pulls/17') && ++headReads === 2) f.pull.head.sha = candidateSha; });
+  expect(() => update(input)).toThrow('Canonical write failed');
+  expect(f.state().requests.find(r => r.id === original.requestId)?.publication?.status).toBe('pending');
+  f.hook(); f.pull.head.sha = previousSha;
+  expect(update(input)).toMatchObject({ status: 'recorded' });
+  expect(f.state().decisions.find(d => d.id === original.requestId)).toMatchObject({ sha: candidateSha, verdict: 'passed' });
+  expect(update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: false });
+});

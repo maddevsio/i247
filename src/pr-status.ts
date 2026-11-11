@@ -51,6 +51,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   const metadata = facts.metadata;
   const report = metadata?.assignment?.active && metadata.progress?.sha === facts.pull.head.sha ? metadata.progress : null;
   const pending = metadata?.requests.find(r => r.publication?.pr === facts.pull.number && r.publication.sha === facts.pull.head.sha && r.publication.workCycle === metadata?.assignment?.workCycle && r.publication.status === 'pending');
+  const historical = metadata?.requests.filter(r => r.publication?.pr === facts.pull.number && r.publication.status === 'superseded') ?? [];
   const rows = config.outcomes.map(row => {
       const native = nativeResult(row.source, config, facts, verifiedCi);
       const decision = row.source === 'ci' || row.source === 'result' ? null : currentDecision(metadata, row.source === 'review' ? 'review' : 'acceptance', row.id, facts.pull.head.sha,
@@ -75,7 +76,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
     wait: first ? `${first.criterion} — ${first.owner}` : 'No scoped evidence blockers; publication requires verification.',
     next: first ? first.next : 'Verify publication and obtain any separate product decision before merge.',
     workerDeclaration: report ? { reason: report.reason, next: report.next } : null,
-    publication: pending ? `⏳ pending — operation ${pending.id}; retry the same command/request` : 'No pending publication observed',
+    publication: pending ? `⏳ pending — operation ${pending.id}; retry the same command/request` : historical.length ? `Historical superseded publication: ${historical.map(r => r.id).join(', ')}` : 'No pending publication observed',
     readiness: first ? '⏳ incomplete — scoped checks require action; product decision is separate' : '✅ scoped checks complete — product decision and merge permission are separate',
     rows, blockers };
 }

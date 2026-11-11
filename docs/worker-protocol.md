@@ -86,3 +86,15 @@ alone never proves criteria passed or authorizes new ownership.
 `task-status` includes advisory `overdue`, `wait`, `conflicts` and `admission` observations. Each has `state` (`yes`, `no`, or `unknown`), a stable `reason`, source `references` and suggested `next`. `overdue` yes means the checkpoint due time or configured substantive-progress limit has been reached; no means both are known and within their limits. `wait` yes identifies an owner-declared wait in `detail`; no means the recorded checkpoint has no explicit wait. `conflicts` yes names observed matches with `resource`, `owner` and `reference`; no requires a complete active-owner set with known assignment identities and resources and no match. The candidate assignment is excluded by its canonical assignment ID; missing identities remain unknown. `admission` yes means known ownership, satisfied explicit dependencies and no resource conflict; no means a known blocker or conflict. Unknown inputs remain unknown, while a known conflict or blocked dependency remains decisive even with incomplete observations. Admission is advice, not runtime permission or a capacity claim.
 
 Configure the optional `projects.<id>.githubReadiness.progressLimitMs` for a substantive progress age limit. This is separate from verification command timeout. Missing limits or checkpoint timestamps remain unknown. The evaluator accepts an injected time and explicitly complete or incomplete dependency and active-owner sets. The current task-status projection has no canonical complete source for those sets, so it supplies unknown rather than infer them from labels, running flags or comments. Source discovery is outside this advisory slice.
+
+## Superseded pending publications
+
+The active primary owner can explicitly dispose a pending publication when its
+PR head has moved. Use the owner's `task-update` route, with `action: supersede-publication`, current `expectedVersion`, a new
+stable `requestId`, `receiptId`, `pr`, `originalSha`, `workCycle`, `observedHead`,
+`reason` and evidence `reference`. The command verifies the active primary owner and
+receipt and observes the PR twice before the guarded issue write. Retry the same
+request after an uncertain outcome. This preserves the old error and decision;
+it does not establish whether the original external write occurred or satisfy
+current candidate readiness. The original publication request is no longer
+retryable after disposition. Only the actual owner may perform live reconciliation.
