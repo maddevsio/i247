@@ -53,3 +53,17 @@ fetch the PR and base history before observing carry-over. New task commits neve
 carry decisions. When a merge has a nonempty remerge diff, status provides the exact
 `git range-diff` and `git show --remerge-diff` commands naming every non-clean merge for a narrow independent
 re-check. Pending or superseded publications never become published decisions.
+
+Harness implementation branches must test write operations against fixture repositories
+with `githubReadiness.testFixture: true` (default false). This is trusted configuration
+for an isolated test target, never a live repository. Never run branch code against
+live issues, even to publish its own progress or result. Use the verified runtime
+command shown by briefing; the primary main checkout is also permitted only when
+its tracked files are clean and its HEAD equals origin/main. Reads remain available
+from development checkouts. Runtime activation records the smoke-verified revision;
+old installations need an explicit runtime update before publishing.
+
+Managed metadata preserves unknown fields when reading and rewriting records. A newer
+`schemaVersion` can be observed, but any rewrite refuses with
+`metadata written by a newer factory; update the runtime`. Update the runtime rather
+than removing unknown data or retrying with branch code.

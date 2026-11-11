@@ -49,7 +49,7 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number) {
   const beforeBody = z.object({ body: z.string() }).parse(github(endpoint)).body;
   const state = readBodyState(beforeBody, `https://github.com/${settings.repository}/issues/${settings.issue}`)!;
   if (state.delivery?.pr !== pr || state.delivery.sha !== after.head.sha) {
-    state.delivery = { pr, sha: after.head.sha, at: new Date().toISOString() };
+    state.delivery = { ...state.delivery, pr, sha: after.head.sha, at: new Date().toISOString() };
     state.version++;
     state.updatedAt = state.delivery.at;
     const body = replaceBodyState(beforeBody, state, settings.metadataBudgetBytes, undefined, historyProtection(settings, state));
