@@ -812,9 +812,9 @@ it('refuses conflicting delivery record writes and recovers uncertain readback',
   f.afterWrite();
   f.setState(f.state());
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
-  const state = f.state(); state.delivery!.sha = previousSha; f.setState(state);
+  const state = f.state(); state.delivery!.sha = previousSha; state.delivery!.futureField = { retained: true }; f.setState(state);
   run('deliver', { pr: 17 }, actors.coordinator);
-  expect(f.state().delivery!.sha).toBe(candidateSha);
+  expect(f.state().delivery).toMatchObject({ sha: candidateSha, futureField: { retained: true } });
 });
 
 it('keeps delivery successful when dependent discovery is unavailable', () => {

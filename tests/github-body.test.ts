@@ -106,6 +106,7 @@ it('round trips unknown metadata fields at every stored depth and refuses future
   state.assignmentHistory = [{ assignment: state.assignment!, binding: state.binding, progress: state.progress, execution: state.execution, disposition: 'completed', reason: 'History', reference: taskUrl(), at: bodyTime }];
   state.executionHistory = [state.execution];
   state.requirementsHistory = [{ requirements: state.requirements, reference: taskUrl(), at: bodyTime }];
+  state.delivery = { pr: 17, sha: candidateSha, at: bodyTime };
   const addUnknown = (value: unknown): void => {
     if (Array.isArray(value)) value.forEach(addUnknown);
     else if (value && typeof value === 'object') {
