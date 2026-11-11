@@ -1,14 +1,14 @@
-import { commandReceipt } from '../src/command-receipt.js';
+import { metadataStart, metadataEnd, readBodyState, replaceBodyState } from '../src/github-body.js';
 import { GithubRateLimit } from '../src/github-process.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
+import * as commandLifecycle from '../src/command-receipt.js';
 import { runCli } from '../src/cli.js';
-import { metadataStart, metadataEnd, readBodyState, replaceBodyState } from '../src/github-body.js';
 import { managedSection } from '../src/markdown-source.js';
 import { projectTaskStatus } from '../src/task-status.js';
 import { VerbRefusal } from '../src/verb-refusal.js';
-import { canonicalState, githubFixture, pendingPublicationState } from './github-fixture.js';
+import * as taskFixtures from './github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -21,7 +21,7 @@ const execution = '<!-- project-24-7:execution:start -->\r\nHistorical projectio
 function editing() {
   const temp = temporaryDirectory('task-edit-');
   cleanups.push(() => temp.remove());
-  const f = githubFixture();
+  const f = taskFixtures.githubFixture();
   const path = `${temp.path}/config.json`;
   const input = `${temp.path}/edit.md`;
   writeFileSync(path, JSON.stringify(f.config));
@@ -48,8 +48,8 @@ function interruptRequirementsPatch(s: ReturnType<typeof editing>, observe: () =
 
 it('preserves existing receipts and evidence while recording task-edit across repeat edits and status reads', () => {
   const s = editing();
-  const state = canonicalState();
-  state.requests.push(commandReceipt({ role: 'coordinator', sessionId: 'creation-thread' }, { verb: 'task-new', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Inspect the original creation request' }, { title: 'Task' }, state.updatedAt));
+  const state = taskFixtures.canonicalState();
+  state.requests.push(commandLifecycle.commandReceipt({ role: 'coordinator', sessionId: 'creation-thread' }, { verb: 'task-new', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Inspect the original creation request' }, { title: 'Task' }, state.updatedAt));
   state.progress = { sha: 'a'.repeat(40), reason: 'Previous result', next: 'Review', trigger: 'Ready', evidence: [], slices: [], at: state.updatedAt };
   state.decisions = [{ id: 'review', pr: 17, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer', sessionId: 'independent', sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [state.issue], reason: 'Old approval', at: state.updatedAt, revokedAt: null }];
   s.f.issues.get(8)!.body = replaceBodyState(s.f.issues.get(8)!.body, state);
@@ -137,7 +137,7 @@ it('stops on transport failure, concurrent modification, failed readback and wro
 
 it('refuses edits during another publication before any write and names its owner', () => {
   const s = editing();
-  const state = pendingPublicationState('pending-result');
+  const state = taskFixtures.pendingPublicationState('pending-result');
   s.f.setState(state);
   const before = s.f.issues.get(8)!.body;
   expect(() => s.run(['--format', 'json'])).toThrow(/pending-result.*implementer/);
@@ -147,7 +147,7 @@ it('refuses edits during another publication before any write and names its owne
 
 it.each(['head', 'closed'])('persists retirement across an edit and later %s restoration', reason => {
   const s = editing();
-  const state = pendingPublicationState('retired-edit');
+  const state = taskFixtures.pendingPublicationState('retired-edit');
   s.f.setState(state);
   if (reason === 'head') s.f.pull.head.sha = 'b'.repeat(40);
   else s.f.pull.state = 'closed';
@@ -233,7 +233,7 @@ it('starts a new A to B to A transition and resumes an interrupted restoring PAT
 it('resumes an unfinished task-edit receipt saved before transition identities were introduced', () => {
   const s = editing();
   const state = s.f.state();
-  const legacy = commandReceipt({ role: 'coordinator', sessionId: 'root' },
+  const legacy = commandLifecycle.commandReceipt({ role: 'coordinator', sessionId: 'root' },
     { verb: 'task-edit', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Repeat original edit' },
     { requirements: template }, '2026-11-11T14:00:00.000Z');
   state.requests.push(legacy);

@@ -1,20 +1,22 @@
 import { expect, it, vi } from 'vitest';
 import { handover, renderHandover } from '../src/handover.js';
-import { configuration } from './fixture.js';
+import * as ci from '../src/ci.js';
+import { writeFileSync } from 'node:fs';
+import { configuration, nativeCiEvidence } from './fixture.js';
 import * as observation from '../src/pr-observation.js';
 import * as status from '../src/task-status.js';
 import { runCli } from '../src/cli.js';
-import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { temporaryDirectory } from './temp-directory.js';
 vi.mock('../src/pr-observation.js', async original => ({ ...await original<typeof observation>(), github: vi.fn(), githubPages: vi.fn() }));
+vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
 vi.mock('../src/task-status.js', async original => ({ ...await original<typeof status>(), projectTaskStatus: vi.fn() }));
 it('rebuilds open-task inventory with bindings, pending publication and current PR head', () => {
   const config = configuration();
   vi.mocked(observation.githubPages).mockReturnValue([{ number: 1 }, { number: 2, pull_request: {} }]);
-  const task = { issue: 1, phase: 'pending', owner: 'implementer-1', thread: 't3-thread://worker', next: 'retry same request', progress: { refs: ['https://github.com/maddevsio/project-24-7/pull/17'] }, publication: [{ pr: 12, status: 'superseded' }, { pr: 17, status: 'pending' }] };
-  vi.mocked(status.projectTaskStatus).mockReturnValue(task as ReturnType<typeof status.projectTaskStatus>);
-  vi.mocked(observation.github).mockReturnValue({ number: 17, head: { sha: 'a'.repeat(40) } });
+  const task = { decisions: [], nativeState: 'open', issue: 1, phase: 'pending', owner: 'implementer-1', thread: 't3-thread://worker', next: 'retry same request', progress: { revision: 'a'.repeat(40), refs: ['https://github.com/maddevsio/project-24-7/pull/17'] }, publication: [{ pr: 12, status: 'superseded' }, { pr: 17, status: 'pending' }] };
+  vi.mocked(status.projectTaskStatus).mockReturnValue(task as unknown as ReturnType<typeof status.projectTaskStatus>);
+  vi.mocked(observation.github).mockReturnValue({ number: 17, state: 'open', merged: false, head: { sha: 'a'.repeat(40) } });
   const result = handover(config, 'sample', 'coordinator', 'bound');
   expect(result.tasks).toHaveLength(1);
   expect(result.tasks[0].candidate?.number).toBe(17);
@@ -23,6 +25,7 @@ it('rebuilds open-task inventory with bindings, pending publication and current 
   expect(renderHandover(result)).not.toContain('superseded');
   expect(renderHandover(result)).toContain('#17/' + 'a'.repeat(40));
   expect(renderHandover(result)).toContain('t3-thread://worker');
+  expect(renderHandover(result)).toContain('summary: ' + result.tasks[0].summary);
   for (const role of ['implementer', 'missing']) expect(() => handover(config, 'sample', role, 'bound')).toThrow('coordinator');
   expect(() => handover(config, 'sample', 'coordinator', ' ')).toThrow('session');
   expect(() => handover(config, 'missing', 'coordinator', 'bound')).toThrow('readiness');
@@ -33,11 +36,11 @@ it('keeps missing candidates unknown and uses recorded PR evidence on restart', 
   const config = configuration();
   config.projects.sample.operatingRules = [{ id: 'permanent', text: 'Use recorded facts', appliesTo: ['coordinator'], until: null, source: 'root' }];
   vi.mocked(observation.githubPages).mockReturnValue([{ number: 1 }]);
-  const task = { issue: 1, phase: 'unknown', owner: 'Unassigned', thread: 'unknown', next: 'assign', publication: [{ pr: 12, status: 'superseded' }, { pr: 17, status: 'pending' }], progress: null };
+  const task = { decisions: [], nativeState: 'open', issue: 1, phase: 'unknown', owner: 'Unassigned', thread: 'unknown', next: 'assign', publication: [{ pr: 12, status: 'superseded' }, { pr: 17, status: 'pending' }], progress: null };
   vi.mocked(status.projectTaskStatus).mockReturnValue(task as unknown as ReturnType<typeof status.projectTaskStatus>);
   expect(renderHandover(handover(config, 'sample', 'coordinator', 'bound'))).toContain('PR/head: unknown');
   expect(renderHandover(handover(config, 'sample', 'coordinator', 'bound'))).toContain('permanent [active]');
-  vi.mocked(status.projectTaskStatus).mockReturnValue({ ...task, progress: { refs: ['https://example.com', 'https://github.com/maddevsio/project-24-7/pull/17'] } } as unknown as ReturnType<typeof status.projectTaskStatus>);
+  vi.mocked(status.projectTaskStatus).mockReturnValue({ ...task, progress: { revision: 'a'.repeat(40), refs: ['https://example.com', 'https://github.com/maddevsio/project-24-7/pull/17'] } } as unknown as ReturnType<typeof status.projectTaskStatus>);
   expect(handover(config, 'sample', 'coordinator', 'bound').tasks[0].candidate?.number).toBe(17);
 });
 it('routes CLI text and JSON with strict startup selectors', () => {

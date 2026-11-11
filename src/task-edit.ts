@@ -2,13 +2,14 @@ import { english, translations, taskText, references, renderTaskTemplate } from 
 import { z } from 'zod';
 import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
-import { commandReceipt, finishCommand } from './command-receipt.js';
-import { metadataStart, metadataEnd, readBodyState, refusePendingPublication, replaceBodyState } from './github-body.js';
+import * as commandLifecycle from './command-receipt.js';
 import { managedSection, requirementsText } from './markdown-source.js';
 import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js';
 import { readFileSync } from 'node:fs';
+import * as bodyMetadata from './github-body.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { retiredPublicationBody, supersedePublications } from './publication-state.js';
+
 
 /** Replace requirements with a durable command start; leave old evidence bound to its old hash. */
 export function runTaskEdit(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {
@@ -40,12 +41,12 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const endpoint = `repos/${settings.repository}/issues/${number}`;
     const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), pull_request: z.never().optional() });
     const original = schema.parse(github(endpoint));
-    const state = readBodyState(original.body, original.html_url);
+    const state = bodyMetadata.readBodyState(original.body, original.html_url);
     supersedePublications(settings, state);
-    refusePendingPublication(state);
+    bodyMetadata.refusePendingPublication(state);
     if (!state) throw new Error('task-edit requires existing managed metadata; no migration');
     const source = retiredPublicationBody(settings, original.body, original.html_url);
-    const sections = [[metadataStart, metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
+    const sections = [[bodyMetadata.metadataStart, bodyMetadata.metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
       .flatMap(([start, end]) => {
         const section = managedSection(source, start, end);
         return section ? [section] : [];
@@ -59,8 +60,8 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
       const recovery = 'make -s task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file'].map(key => `${key === 'input-file' ? 'INPUT' : key.toUpperCase()}=${quote(values[key]!)}`).join(' ');
       const now = new Date().toISOString();
       const details = { verb: 'task-edit', issue: number, pr: null, head: null, alias: actor.role, recovery };
-      const semantic = commandReceipt(actor, details, { requirements }, now);
-      const proposed = commandReceipt(actor, details, { requirements, version: state.version }, now);
+      const semantic = commandLifecycle.commandReceipt(actor, details, { requirements }, now);
+      const proposed = commandLifecycle.commandReceipt(actor, details, { requirements, version: state.version }, now);
       proposed.operation = JSON.stringify({ edit: semantic.digest });
       const unchanged = requirementsText(source) === requirements.trim();
       const receipt = state.requests.findLast(entry => (entry.operation === proposed.operation || entry.id === semantic.id)
@@ -69,20 +70,20 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
         state.requests.push(receipt);
         state.version++;
         state.updatedAt = receipt.command!.startedAt;
-        const started = replaceBodyState(source, state);
+        const started = bodyMetadata.replaceBodyState(source, state);
         github(endpoint, { body: started });
         if (schema.parse(github(endpoint)).body !== started) throw new Error('Task edit start readback mismatch; inspect before retry');
       }
       const latest = schema.parse(github(endpoint));
-      if (latest.body !== replaceBodyState(source, state)) throw new Error('Issue changed before edit completion; inspect before retry');
-      body = replaceBodyState(body, state);
+      if (latest.body !== bodyMetadata.replaceBodyState(source, state)) throw new Error('Issue changed before edit completion; inspect before retry');
+      body = bodyMetadata.replaceBodyState(body, state);
       github(endpoint, { body });
       if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit readback mismatch; inspect before retry');
       if (receipt.command!.finishedAt === null) {
-        finishCommand(receipt, new Date().toISOString(), 0);
+        commandLifecycle.finishCommand(receipt, new Date().toISOString(), 0);
         state.version++;
         state.updatedAt = receipt.command!.finishedAt!;
-        body = replaceBodyState(body, state);
+        body = bodyMetadata.replaceBodyState(body, state);
         github(endpoint, { body });
         if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit completion readback mismatch; inspect before retry');
       }

@@ -341,7 +341,7 @@ it('renders the reviewer regression: valid 3565-character managed result without
   for (const format of [[], ['--format', 'brief'], ['--format', 'markdown'], ['--format', 'json']]) runCli([...args, ...format], value => output.push(value));
   for (const value of output.slice(0, 3)) {
     expect(value).toContain(`reason: ${reason.slice(0, 300)}… (full: FORMAT=json)`);
-    expect(value.trim().split('\n').at(-1)).toBe('next: Independent review');
+    expect(value.trim().split('\n').at(-1)).toBe('next: Reconcile the live PR and publish task-result for its current head');
   }
   expect(JSON.parse(output[3]).reason).toBe(reason.trim());
   expect(JSON.parse(output[3]).reported.requirementsCurrent).toBe(true);
