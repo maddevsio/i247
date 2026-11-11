@@ -94,6 +94,9 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     expect(status().rows[2]).toMatchObject({ status: '⛔ blocked — reviewer requests changes', owner: 'reviewer' });
     reviews.push(review(6, 'APPROVED'), review(5, 'CHANGES_REQUESTED'));
     expect(status().rows[2].status).toContain('cycle freshness unverified');
+    const unordered = observePr(sample(), 16);
+    unordered.reviews.reverse();
+    expect(prStatus(sample(), unordered).rows[2].status).toContain('pending');
     reviews.push(review(7, 'DISMISSED'));
     expect(status().rows[2].status).toContain('pending');
   });
