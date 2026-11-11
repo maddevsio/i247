@@ -1,3 +1,4 @@
+import { deleteDeliveredBranch } from './delivery-branch.js';
 import { readyDependents } from './task-dependencies.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { execFileSync } from 'node:child_process';
@@ -24,7 +25,7 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
 /** Published exact-head readiness precedes merge; retries observe external outcomes first. */
 export function deliverCandidate(settings: ReadinessConfig, pr: number) {
   const root = `repos/${settings.repository}`;
-  const observe = () => z.object({ number: z.literal(pr), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`${root}/pulls/${pr}`));
+  const observe = () => z.object({ number: z.literal(pr), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`${root}/pulls/${pr}`));
   const before = observe();
   if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
   let checked = prCheck(settings, pr, before.head.sha);
@@ -35,9 +36,10 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number) {
   }
   const after = observe();
   if (!after.merged || after.head.sha !== before.head.sha) throw new Error('Merge readback failed or candidate changed; inspect and retry deliver');
+  const branchCleanup = deleteDeliveredBranch(settings.repository, after.head);
   const issue = () => z.object({ state: z.string() }).parse(github(`${root}/issues/${settings.issue}`));
   if (issue().state !== 'closed') execFileSync('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   if (issue().state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
   const promoted = readyDependents(settings);
-  return { promoted, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `Report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
+  return { promoted, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }

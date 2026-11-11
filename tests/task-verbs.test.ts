@@ -19,6 +19,7 @@ let f: ReturnType<typeof githubFixture>;
 let comments: { body: string; user: { login: string } }[];
 let uncertain = '';
 let readback = true;
+let branchExists = true;
 function run(command: string, fields = {}, actor = actors.implementer) {
   return runTaskVerb(f.config, actor, { command, projectId: 'sample', issue: 8, ...fields });
 }
@@ -37,9 +38,15 @@ beforeEach(() => {
     { id: 'REVIEW', meaning: 'Independent review', source: 'review', next: 'Review candidate', requiredForDelivery: false },
     { id: 'ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Accept candidate', requiredForDelivery: false },
   );
-  comments = []; uncertain = ''; readback = true;
+  comments = []; uncertain = ''; readback = true; branchExists = true;
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    const endpoint = String(args?.[1]);
+    if (endpoint.includes('/branches/')) {
+      if (!branchExists) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
+      return JSON.stringify({ protected: false, commit: { sha: candidateSha } });
+    }
+    if (endpoint.includes('/git/refs/heads/')) { branchExists = false; return ''; }
     if (args?.[0] === 'pr') {
       f.pull.merged = uncertain !== 'unmerged';
       if (uncertain === 'changed') f.pull.head.sha = previousSha;
@@ -82,6 +89,8 @@ it('runs the synthetic issue → assign → start → result → review → deli
   f.issues.get(11)!.body = '| Depends on | #8 |';
   f.issues.get(11)!.labels = [{ name: 'waiting' }];
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
+  expect(branchExists).toBe(false);
+  expect(vi.mocked(execFileSync).mock.calls.find(c => c[1]?.[0] === 'pr')![1]).not.toContain('--delete-branch');
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true });
   expect(vi.mocked(execFileSync).mock.calls.filter(c => c[1]?.[0] === 'pr')).toHaveLength(1);
 });

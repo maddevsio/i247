@@ -79,3 +79,31 @@ to the configured repository; missing source or failed reads never imply closure
 
 Header admission reports dependency readiness only. Resource conflicts, ownership and
 runtime capacity remain separate checks before assignment.
+
+After verified delivery, implementers, reviewers and acceptors run:
+
+```sh
+make task-cleanup PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=8
+```
+
+`task-cleanup` verifies the caller's assignment, the published task PR's merge,
+and issue closure before any local cleanup. It removes only the current clean
+linked worktree and its local branch, using trusted startup cwd, role and session.
+It never removes the main checkout or another worktree. Run it as the final
+command from the task worktree: its current directory will be removed. From the
+main checkout, an unlisted checkout, or an already missing caller directory it
+prints `nothing to remove` and exits zero. Expected refusals exit 2 on one line;
+`FORMAT=json` includes the removed paths and branch.
+
+No cleanup state is stored. Git cannot delete the branch while it is checked
+out, so cleanup removes the worktree before deleting the branch in the same run.
+A failure between these operations can leave an orphan local branch; a rerun
+from main deliberately does not guess its ownership or delete it. Inspect that
+rare orphan manually. Dirty worktrees, reused branches and branches checked out
+elsewhere are refused. GitHub failures remain explicit and can be retried.
+
+`deliver` deletes the remote head through the GitHub API after verified merge,
+then verifies absence independently of local branches. It does not use
+`gh pr merge --delete-branch`, which can fail on a checked-out local branch and
+skip remote deletion. Already absent, protected or fork branches receive a
+one-line note; an unexpected failure or changed remote head stops delivery.
