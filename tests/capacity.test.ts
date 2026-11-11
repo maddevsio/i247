@@ -170,7 +170,7 @@ describe('advisory command capacity port', () => {
 
   it('validates configured argv and relative source paths before command execution', () => {
     const configured = parseConfig({ ...config, capacitySource: { command: ['make', '-s', 'agent-capacity'], cwd: 'fleet', cacheFile: 'cache.json' } }, directory);
-    expect(JSON.parse(startupContext(configured, 'coordinator', 'sample')).capacity).toEqual({ source: 'command', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows configured role candidates and current advisory observations' });
+    expect(JSON.parse(startupContext(configured, 'coordinator', 'sample')).capacity).toEqual({ source: 'command', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows current advisory provider observations' });
     expect(execute).not.toHaveBeenCalled();
     expect(configured.capacitySource).toMatchObject({ cwd: join(directory, 'fleet'), cacheFile: join(directory, 'cache.json') });
     for (const bad of [{ command: [] }, { cwd: ' ' }, { cacheFile: '' }, { unknown: true }]) {
@@ -209,4 +209,14 @@ describe('advisory command capacity port', () => {
     config.capacitySource!.command = [process.execPath, path];
     expect(capacitySnapshot(config)).toMatchObject({ source: 'command', status: 'available', freshness: 'fresh' });
   }, 15000);
+});
+
+it('validates declared candidates without projecting or selecting a runtime', () => {
+  const config = configuration();
+  const candidate = { profile: 'default', provider: 'codex' as const, model: 'configured-in-t3' };
+  config.roles.implementer.candidates = [candidate];
+  expect(parseConfig(config).roles.implementer.candidates).toEqual([candidate]);
+  for (const change of [{ profile: 'missing' }, { provider: 'claude' }, { model: 'other' }]) {
+    expect(() => parseConfig({ ...config, roles: { ...config.roles, implementer: { ...config.roles.implementer, candidates: [{ ...candidate, ...change }] } } })).toThrow();
+  }
 });

@@ -3,15 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGithubTools, callTool } from '../src/tools.js';
 import { updateGithubTask, recordGithubDecision } from '../src/github-update.js';
 import { prStatus, prCheck, readinessMarkdown, publishReadiness } from '../src/pr-status.js';
-import { observePr, readinessForIssue, selectReadiness } from '../src/pr-observation.js';
+import { observePr, readinessForIssue } from '../src/pr-observation.js';
 import { projectTaskStatus, taskStatusMarkdown } from '../src/task-status.js';
 import { replaceBodyState, metadataStart, metadataEnd } from '../src/github-body.js';
 import { githubFixture, canonicalState, canonicalText, bodyTime, taskUrl } from './github-fixture.js';
-import { actors, candidateSha, previousSha } from './fixture.js';
+import { actors, candidateSha, previousSha, configuration } from './fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
-const settings = () => f.config.projects.sample.githubReadiness!;
+const settings = () => readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
 const tool = (actor = actors.implementer) => createGithubTools(f.config, actor);
 const update = (input: unknown, actor = actors.implementer) => callTool(tool(actor), 'github.update', input) as { ready?: boolean; status: string; changed: boolean; version: number };
 const decide = (input: unknown, actor = actors.acceptor) => callTool(tool(actor), 'github.decision', input) as { ready: boolean; changed: boolean };
@@ -23,6 +23,14 @@ function assign(id = 'accept-assignment', purpose = 'acceptance', requestId = 'a
     targetSession: purpose === 'review' ? actors.reviewer.sessionId : actors.acceptor.sessionId, targetReference: 't3-thread://v2/environment/independent', scope: ['SCOPE'] }, actors.coordinator);
 }
 const decision = (id = 'decision') => ({ ...base(id, 'record'), assignmentId: 'accept-assignment', purpose: 'acceptance', pr: 17, sha: candidateSha, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [taskUrl()], reason: 'Own independent acceptance' });
+function unassignedIssue12() {
+  f.config.projects.sample.githubReadiness!.taskDefaults = configuration().projects.sample.githubReadiness!.taskDefaults;
+  const state = canonicalState(12);
+  state.assignment = null;
+  state.binding = null;
+  f.setState(state);
+  return state;
+}
 beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); });
 
 describe('result → canonical BODY → mandatory pr-check/publication/readback', () => {
@@ -211,7 +219,7 @@ describe('independent decisions and permitted coordinator transitions', () => {
     expect(() => update(assignment)).toThrow('Only configured coordinator');
     const state = f.state(); state.assignment!.active = false; f.setState(state);
     expect(() => update(assignment, actors.coordinator)).toThrow('Active primary');
-    const newAssignment = { projectId: 'sample', issue: 18, expectedVersion: 0, requestId: 'cache-assignment', action: 'assign', targetId: 'ci18-owner', targetOwner: 'ci07', targetRole: 'implementer', targetSession: 'actual-ci-thread', targetReference: 't3-thread://v2/env/ci', scope: ['CACHE-01'] };
+    const newAssignment = { projectId: 'sample', issue: 18, expectedVersion: 0, requestId: 'cache-assignment', action: 'assign', targetId: 'ci18-owner', targetOwner: 'ci07', targetRole: 'implementer', targetSession: 'actual-ci-thread', targetReference: 't3-thread://v2/env/ci', scope: ['SCOPE'] };
     expect(() => update({ ...newAssignment, scope: ['FOREIGN'] }, actors.coordinator)).toThrow('outside configured');
     expect(update(newAssignment, actors.coordinator).status).toBe('recorded');
     expect(f.state(18).assignment).toMatchObject({ owner: 'ci07', workCycle: 1 });
@@ -225,14 +233,14 @@ describe('independent decisions and permitted coordinator transitions', () => {
   });
 
   it('assigns changed requirements on an unassigned child atomically without reviving its parent owner', () => {
-    const state = canonicalState(12); state.assignment = null; state.binding = null; f.setState(state);
+    const state = unassignedIssue12();
     const parent = f.state(); parent.assignment!.active = false; f.setState(parent);
     const issue = f.issues.get(12)!;
     issue.body = replaceBodyState('## Outcome and problem\n\nCurrent child requirements after manual refinement.\n', state);
     const untouched = issue.body;
     const input = { projectId: 'sample', issue: 12, expectedVersion: state.version, requestId: 'fresh-child-owner', action: 'assign',
       targetId: 'child-implementation', targetOwner: 'fresh-worker', targetRole: 'implementer', targetSession: actors.implementer.sessionId,
-      targetReference: 't3-thread://v2/environment/fresh-worker', scope: ['P12-RESULT'] };
+      targetReference: 't3-thread://v2/environment/fresh-worker', scope: ['TASK-RESULT'] };
     expect(() => update(input)).toThrow('Only coordinator');
     expect(() => update({ ...input, scope: ['FOREIGN'] }, actors.coordinator)).toThrow('outside configured');
     expect(() => update({ ...input, expectedVersion: 0 }, actors.coordinator)).toThrow('Stale BODY version');
@@ -248,14 +256,14 @@ describe('independent decisions and permitted coordinator transitions', () => {
     expect(f.state(12)).toEqual(assigned);
     expect(() => update({ ...input, requestId: 'duplicate-child-owner', expectedVersion: assigned.version }, actors.coordinator)).toThrow('no duplicate ownership');
     const progress = { ...result('fresh-child-result'), issue: 12, expectedVersion: assigned.version,
-      progress: { ...result().progress, outcomes: [{ id: 'P12-RESULT', verdict: 'passed', summary: 'Own current result', evidence: [taskUrl(12)] }] } };
+      progress: { ...result().progress, outcomes: [{ id: 'TASK-RESULT', verdict: 'passed', summary: 'Own current result', evidence: [taskUrl(12)] }] } };
     expect(update(progress)).toMatchObject({ status: 'published' });
     expect(f.state(12).progress).toMatchObject({ assignmentId: input.targetId, requirementsHash: assigned.requirements.hash, sessionId: actors.implementer.sessionId });
     expect(f.state().assignment?.active).toBe(false);
   });
 
   it('does not assign a child when requirements change between observation and write', () => {
-    const state = canonicalState(12); state.assignment = null; state.binding = null; f.setState(state);
+    const state = unassignedIssue12();
     const issue = f.issues.get(12)!;
     issue.body += '\nCurrent human requirements before assignment.\n';
     let reads = 0;
@@ -264,7 +272,7 @@ describe('independent decisions and permitted coordinator transitions', () => {
     });
     expect(() => update({ projectId: 'sample', issue: 12, expectedVersion: state.version, requestId: 'racing-child-owner', action: 'assign',
       targetId: 'child-owner', targetOwner: 'worker', targetRole: 'implementer', targetSession: actors.implementer.sessionId,
-      targetReference: 't3-thread://v2/environment/worker', scope: ['P12-RESULT'] }, actors.coordinator)).toThrow('Canonical write failed or uncertain');
+      targetReference: 't3-thread://v2/environment/worker', scope: ['TASK-RESULT'] }, actors.coordinator)).toThrow('Canonical write failed or uncertain');
     expect(f.calls.some(call => call.patch)).toBe(false);
     expect(f.state(12)).toEqual(state);
     expect(issue.body).toContain('Concurrent human requirement.');
@@ -288,13 +296,6 @@ describe('independent decisions and permitted coordinator transitions', () => {
   });
 
   it('fails closed on malformed/current requirements and context configuration rather than guessing role or source', () => {
-    expect(() => selectReadiness(settings(), 'constructor')).toThrow('Unknown');
-    expect(selectReadiness(settings(), '').scopeLabel).toBe(settings().scopeLabel);
-    const cache = selectReadiness(settings(), 'ci-cache'); expect(cache.pilot?.rootIssue).toBe(18);
-    expect(readinessForIssue(settings(), 18).outcomes[0].id).toBe('CACHE-01');
-    settings().contracts!.duplicate = settings().contracts!['ci-cache'];
-    expect(() => readinessForIssue(settings(), 18)).toThrow('Ambiguous');
-    delete settings().contracts!.duplicate;
     const issue = f.issues.get(8)!;
     const previous = issue.body;
     issue.body += '\nnew requirements';
@@ -302,28 +303,28 @@ describe('independent decisions and permitted coordinator transitions', () => {
     issue.body = previous;
     expect(() => recordGithubDecision(f.config, actors.coordinator, decision())).toThrow('Forbidden');
     expect(() => update({ projectId: 'sample', issue: 18, expectedVersion: 0, requestId: 'no-migrate', action: 'rework', pr: 17, workCycle: 1 }, actors.coordinator)).toThrow();
-    const source = settings().contracts; settings().contracts = undefined; expect(readinessForIssue(settings(), 18).pilot?.rootIssue).toBe(18); settings().contracts = source;
   });
 });
 
 
 describe('mandatory current table delivery gate and explicit prose guard', () => {
   it('publishes the issue 12 result and independent review from its own configured facts', () => {
+    f.config.projects.sample.githubReadiness!.taskDefaults = configuration().projects.sample.githubReadiness!.taskDefaults;
     const state = canonicalState(12);
-    state.assignment!.scope = ['P12-RESULT'];
+    state.assignment!.scope = ['TASK-RESULT'];
     f.setState(state);
     const input = { ...result('issue12-result'), issue: 12, progress: { ...result().progress,
-      outcomes: [{ id: 'P12-RESULT', verdict: 'passed', summary: 'Issue 12 evidence', evidence: [taskUrl(12)] }] } };
+      outcomes: [{ id: 'TASK-RESULT', verdict: 'passed', summary: 'Issue 12 evidence', evidence: [taskUrl(12)] }] } };
     expect(update(input)).toMatchObject({ ready: false, status: 'published' });
     expect(f.pull.body).toContain('Issue 12 evidence');
-    expect(f.pull.body).toContain('P12-RESULT');
+    expect(f.pull.body).toContain('TASK-RESULT');
     expect(f.pull.body).not.toContain('P8-OUTPUT');
     expect(f.state().progress).toBeNull();
     expect(f.state(12).progress?.sha).toBe(candidateSha);
     expect(update({ projectId: 'sample', issue: 12, requestId: input.requestId, action: 'retry' }).status).toBe('published');
-    const assigned = { projectId: 'sample', issue: 12, expectedVersion: f.state(12).version, requestId: 'issue12-review-assignment', action: 'assign-decision', purpose: 'review', targetId: 'review-12', targetOwner: 'reviewer', targetRole: 'reviewer', targetSession: actors.reviewer.sessionId, targetReference: 't3-thread://v2/environment/independent', scope: ['P12-REVIEW'] };
+    const assigned = { projectId: 'sample', issue: 12, expectedVersion: f.state(12).version, requestId: 'issue12-review-assignment', action: 'assign-decision', purpose: 'review', targetId: 'review-12', targetOwner: 'reviewer', targetRole: 'reviewer', targetSession: actors.reviewer.sessionId, targetReference: 't3-thread://v2/environment/independent', scope: ['TASK-REVIEW'] };
     update(assigned, actors.coordinator);
-    const review = { projectId: 'sample', issue: 12, expectedVersion: f.state(12).version, requestId: 'issue12-review', action: 'record', assignmentId: 'review-12', purpose: 'review', pr: 17, sha: candidateSha, workCycle: 1, scope: ['P12-REVIEW'], verdict: 'passed', evidence: [taskUrl(12)], reason: 'Independent review' };
+    const review = { projectId: 'sample', issue: 12, expectedVersion: f.state(12).version, requestId: 'issue12-review', action: 'record', assignmentId: 'review-12', purpose: 'review', pr: 17, sha: candidateSha, workCycle: 1, scope: ['TASK-REVIEW'], verdict: 'passed', evidence: [taskUrl(12)], reason: 'Independent review' };
     expect(() => decide(review, actors.implementer)).toThrow();
     expect(decide(review, actors.reviewer)).toMatchObject({ ready: false });
     expect(f.state(12).decisions).toHaveLength(1);
@@ -397,14 +398,14 @@ describe('mandatory current table delivery gate and explicit prose guard', () =>
     expect(publishReadiness(settings(), 17, candidateSha, { text: 'Explicit authorized repair', expectedBodyHash: hash }).changed).toBe(true);
   });
 
-  it('shows deferred parent criteria and current native merge disposition without inventing parent acceptance', () => {
+  it('shows optional task criteria and native merge disposition without inventing acceptance', () => {
     settings().outcomes.push({ id: 'PARENT', meaning: 'Separate parent outcome', source: 'decision', next: 'Later independent owner', requiredForDelivery: false });
     f.pull.merged = true; f.pull.state = 'closed'; f.pull.merge_commit_sha = previousSha;
     const status = prStatus(settings(), observePr(settings(), 17));
     expect(status.disposition).toContain(previousSha);
     expect(status.readiness).toContain('incomplete');
     expect(status.rows[0].verdict).toBe('unknown');
-    expect(readinessMarkdown(status)).toContain('deferred parent outcome');
+    expect(readinessMarkdown(status)).toContain('optional criterion');
     f.pull.merge_commit_sha = null;
     expect(prStatus(settings(), observePr(settings(), 17)).disposition).toContain('unknown merge SHA');
     f.pull.merged = false;
@@ -463,21 +464,8 @@ it('migrates only the actual legacy assignment/binding, preserves snapshot prove
   expect(update(input).status).toBe('recorded');
 });
 
-it('reconciles unassigned child scope without inventing ownership and enforces parent prerequisites', () => {
-  const input = { projectId: 'sample', issue: 12, expectedVersion: 0, requestId: 'child-reconcile', action: 'reconcile' };
-  expect(update(input).status).toBe('recorded');
-  expect(f.state(12).assignment).toBeNull();
-  expect(projectTaskStatus(settings(), 12).owner).toBe('Unassigned');
-  const state = f.state(); state.assignment!.active = false; f.setState(state);
-  expect(projectTaskStatus(settings(), 8).owner).toBe('Unassigned');
-  f = githubFixture();
-  expect(() => update(input, { role: 'implementer', sessionId: 'other' })).toThrow('ownership');
-  f = githubFixture(); f.issues.get(8)!.body = canonicalText;
-  expect(() => update(input)).toThrow('Canonical parent BODY');
-  f = githubFixture(); settings().pilot = undefined;
-  expect(() => update(input)).toThrow('outside existing parent scope');
-  f = githubFixture();
-  expect(() => update({ ...input, issue: 18 })).toThrow('outside existing parent scope');
+it('rejects reconciliation without an assigned owner', () => {
+  expect(() => update({ ...base('unassigned', 'reconcile'), issue: 11, expectedVersion: 0 })).toThrow('assignment ownership');
   f.issues.get(8)!.number = 99;
   expect(() => update(base('wrong-issue-response', 'reconcile'))).toThrow('another issue');
 });
@@ -546,7 +534,7 @@ it('keeps failed/blocked independent decisions visible and rejects each invalid 
   const baseline = f.state();
   for (const change of mutators) { const state = structuredClone(baseline); change(state); f.setState(state); expect(() => decide(decision('invalid'))).toThrow('assignment/cycle/scope'); }
   f.setState(baseline);
-  settings().decisionRoles = undefined;
+  f.config.projects.sample.githubReadiness!.decisionRoles = undefined;
   expect(() => decide(decision('no-role-contract'))).toThrow('assignment/cycle/scope');
 });
 
@@ -564,9 +552,8 @@ it('keeps unknown/failure worker outcomes truthful and observes native review bl
 });
 
 it('handles missing source metadata, null native bodies and unknown declared scope without fabricated evidence', () => {
-  settings().scopeLabel = undefined;
-  settings().pilot = undefined;
-  expect(readinessMarkdown(prStatus(settings(), observePr(settings(), 17)))).toContain('expected source: unknown');
+  f.issues.get(8)!.body = canonicalText;
+  expect(readinessMarkdown(prStatus(settings(), observePr(settings(), 17)))).toContain('expected source: [source]');
   f = githubFixture(); Object.assign(f.pull, { body: null });
   expect(prCheck(settings(), 17)).toMatchObject({ ready: false, published: true });
   f = githubFixture(); let reads = 0;
@@ -590,8 +577,7 @@ it('releases the actual stopped legacy primary without impersonating it or inven
 
 it('fails closed without an issue-specific contract or configured shared defaults', () => {
   const config = settings();
-  config.contracts = undefined; config.taskDefaults = undefined;
+  config.taskDefaults = undefined;
   expect(() => readinessForIssue(config, 29)).toThrow('shared taskDefaults');
-  config.pilot = undefined;
   expect(() => readinessForIssue(config, 8)).toThrow('shared taskDefaults');
 });
