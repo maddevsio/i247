@@ -53,6 +53,30 @@ Remove it to create the issue; text reports the issue URL and label. `FORMAT=jso
 returns the full machine-readable result. Creation is a single POST with no automatic
 retry: after an uncertain failure, inspect GitHub before invoking creation again.
 
+## Editing task requirements
+
+The coordinator can replace an existing managed task's requirements:
+
+```sh
+make task-edit PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
+  ISSUE=117 INPUT=updated-task.md DRY_RUN=1
+```
+
+Unlike creation input, editing input includes the full header table (columns and
+three rows in the project's language), followed by the same four validated sections.
+Reference validation and section rendering are shared with `task-new`.
+The command preserves the metadata and execution sections byte-for-byte, including
+assignment, cycle, results and decisions. Their requirements snapshot stays unchanged,
+so `task-status` reports previous-requirements evidence until supported reconciliation.
+
+Dry run prints the resulting body without writing. Remove `DRY_RUN` to edit;
+`FORMAT=json` includes the complete body and dry-run flag. Missing or malformed
+managed metadata and invalid input produce a one-line refusal and exit 2.
+The command checks the configured body writer, re-reads before the PATCH, and
+verifies readback. These checks cannot make GitHub writes transactional; no write
+is retried automatically. Inspect the issue after an uncertain failure before retrying.
+Labels, comments and PR bodies are outside this operation.
+
 ## Advisory capacity command
 
 `make capacity [CONFIG=path]` is factory-wide and advisory. Unavailable or missing
