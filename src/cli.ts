@@ -12,6 +12,7 @@ import { runVerification } from './verification.js';
 import { commandHelp, commandCatalog } from './command-catalog.js';
 import { callTool, createGithubTools } from './tools.js';
 import { startupContext } from './bootstrap.js';
+import { runTaskEdit } from './task-edit.js';
 import { runTaskNew } from './task-new.js';
 import { runGithubCommand } from './github-cli.js';
 
@@ -32,6 +33,10 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   if (values.wait && command !== 'ci-status') throw new Error('--wait requires ci-status');
   if (command === 'help') {
     write(['project-24-7 commands', ...commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | build'].join('\n') + '\n');
+    return;
+  }
+  if (command === 'task-edit') {
+    runTaskEdit(values, positionals, write);
     return;
   }
   if (command === 'task-new') {
@@ -78,7 +83,9 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
       const result = { brief: ciActionableBrief(snapshot, next), ...snapshot, next };
       output(result, () => renderCi(result));
     };
-    if (values.wait) return waitForCi(config, request, message => { process.stderr.write(message); }).then(snapshot => {
+    let progress = '';
+    if (values.wait) return waitForCi(config, request, message => { progress += message; }).then(snapshot => {
+      if (progress) process.stderr.write(progress);
       finish(snapshot);
       if (snapshot.status !== 'success') process.exitCode = 2;
     });

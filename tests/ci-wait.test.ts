@@ -26,12 +26,12 @@ it.each(['success', 'failure', 'cancelled'])('waits through discovery, queue and
   github('queued', null);
   const progress = vi.fn();
   const waiting = waitForCi(configuration(), { project: 'sample', sha: candidateSha }, progress);
-  await vi.advanceTimersByTimeAsync(1000);
-  expect(progress).toHaveBeenCalledWith(expect.stringContaining('CI queued 1s'));
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(progress).toHaveBeenCalledWith(expect.stringContaining('CI queued 15s'));
   github('in_progress', null);
-  await vi.advanceTimersByTimeAsync(2000);
+  await vi.advanceTimersByTimeAsync(30000);
   github('completed', conclusion);
-  await vi.advanceTimersByTimeAsync(4000);
+  await vi.advanceTimersByTimeAsync(60000);
   expect(await waiting).toMatchObject({ status: conclusion, candidate_sha: candidateSha, run: { id: run.id } });
   const paths = vi.mocked(childProcess.spawnSync).mock.calls.map(call => (call[1] as string[]).at(-1));
   expect(paths.filter(path => path!.includes('/workflows/'))).toHaveLength(2);
@@ -42,6 +42,7 @@ it.each(['queued', 'no-run'])('bounds %s waits to 30 minutes with capped backoff
   vi.setSystemTime(new Date(run.created_at));
   if (state === 'queued') github('queued', null);
   else vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) } as ReturnType<typeof childProcess.spawnSync>);
+  const delays = vi.spyOn(globalThis, 'setTimeout');
   const write = vi.fn();
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const waiting = runCli(['--config', 'examples/factory.yaml', '--project', 'sample', '--format', 'json', 'ci-status', '--sha', candidateSha, '--wait'], write);
@@ -50,6 +51,9 @@ it.each(['queued', 'no-run'])('bounds %s waits to 30 minutes with capped backoff
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'unavailable', reason: 'wait_timeout', brief: { diagnostic: expect.stringContaining('wait_timeout') } });
   expect(process.exitCode).toBe(2);
   expect(Date.now()).toBe(Date.parse(run.created_at) + 1800000);
+  const intervals = delays.mock.calls.map(call => call[1]);
+  expect(intervals.slice(0, 4)).toEqual([15000, 30000, 60000, 60000]);
+  expect(intervals.every(interval => interval! <= 60000)).toBe(true);
   expect(vi.mocked(childProcess.spawnSync).mock.calls.length).toBeLessThan(200);
 });
 
@@ -76,4 +80,17 @@ it('refuses waiting for unrelated commands and advertises the worker chain and c
       }
     }
   }
+});
+
+it('keeps queued progress off stderr when a later WAIT check hits the rate limit', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(run.created_at));
+  github('queued', null);
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const waiting = runCli(['--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', candidateSha, '--wait'], vi.fn());
+  vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 1, stderr: 'gh: API rate limit exceeded (HTTP 403)' } as ReturnType<typeof childProcess.spawnSync>);
+  const refusal = expect(waiting).rejects.toThrow('GitHub rate limit: unknown left, resets unknown');
+  await vi.advanceTimersByTimeAsync(15000);
+  await refusal;
+  expect(stderr).not.toHaveBeenCalled();
 });

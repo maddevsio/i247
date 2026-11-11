@@ -1,3 +1,4 @@
+import { VerbRefusal } from './verb-refusal.js';
 import commandMetadata from './commands.json' with { type: 'json' };
 import { z } from 'zod';
 import { capabilitySchema, type FactoryConfig } from './config.js';
@@ -11,13 +12,13 @@ export const commandCatalog = z.array(z.strictObject({
 
 function availableCommands(config: FactoryConfig, role: string) {
   if (!Object.hasOwn(config.roles, role)) throw new Error(`Unknown role: ${role}`);
-  return commandCatalog.filter(command => (!['task-new', 'task-assign', 'task-release', 'task-ready', 'deliver'].includes(command.name) || role === config.topology.coordinator) && (command.permission === null || config.roles[role].permissions.includes(command.permission)));
+  return commandCatalog.filter(command => (!['task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver'].includes(command.name) || role === config.topology.coordinator) && (command.permission === null || config.roles[role].permissions.includes(command.permission)));
 }
 
 /** Briefing advertises read commands and role verbs; compatibility stays callable. */
 export function roleCommands(config: FactoryConfig, role: string) {
   const advertised = ['briefing', 'task-status', 'pr-status', 'ci-status', 'capacity',
-    'task-new', 'task-assign', 'task-release', 'task-ready', 'deliver', 'task-start', 'task-result', 'review', 'decide'];
+    'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver', 'task-start', 'task-result', 'review', 'decide'];
   return availableCommands(config, role).filter(command => advertised.includes(command.name))
     .map(({ name, inputs, description }) => ({ command: `make ${name}`, inputs, description }));
 }
@@ -25,9 +26,9 @@ export function roleCommands(config: FactoryConfig, role: string) {
 /** Uses the same operation schemas as execution, so help cannot drift into a second protocol. */
 export function commandHelp(config: FactoryConfig, role: string, command: string, project: string, configPath: string) {
   if (!Object.hasOwn(config.projects, project)) throw new Error('Unknown project');
-  if (!availableCommands(config, role).some(entry => entry.name === command)) throw new Error('Command unavailable for configured role');
   const schema = command === 'task-update' ? githubUpdateInput : command === 'task-decision' ? githubDecisionInput : undefined;
-  if (!schema) throw new Error('Input schema help supports task-update and task-decision');
+  if (!schema) throw new VerbRefusal('Input schema help supports task-update and task-decision; use make help for verb parameters');
+  if (!availableCommands(config, role).some(entry => entry.name === command)) throw new Error('Command unavailable for configured role');
   return { command: `make ${command} ROLE=${role} PROJECT='${project.replaceAll("'", "'\\''")}' CONFIG='${configPath.replaceAll("'", "'\\''")}' SESSION=<actual-T3-thread-id> INPUT=operation.json`, schema: z.toJSONSchema(schema),
     next: `Read make task-status PROJECT='${project.replaceAll("'", "'\\''")}' CONFIG='${configPath.replaceAll("'", "'\\''")}' ISSUE=N for canonical version, ownership, cycle, criteria and next action. Record start when work begins using start, then use checkpoint for owned input, output, resources, due time, wait/next and changed substantive progress. Use the actual assigned T3 thread as SESSION. Preserve requestId on explicit retry; never guess mechanical identifiers.` };
 }

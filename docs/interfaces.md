@@ -16,6 +16,20 @@ Writes check current ownership, version, requirements, candidate and work cycle.
 One writer owns each conflicting body. Retain request identity for explicit retry;
 readback confirms publication, not acceptance or exactly-once execution.
 
+`task-status` text uses the current owner/cycle start receipt for its in-progress
+phase and observes exact-revision CI when a current result exists. The JSON
+projection retains the underlying execution and historical report facts.
+`review` and `decide` require a task-result for the candidate head; otherwise they
+refuse with exit 2 before recording a decision. Publication conflicts name the
+changed facts and retain the same-request retry route. Decision verbs print progress
+to stderr and derive their next action from the remaining candidate blockers. CI
+and its diagnostic artifact are observed once per verb call; each explicit retry
+gets fresh observations. PR head and publication facts are still rechecked.
+Replacement assignments within a cycle append an ordinal, such as reviewer-8-2
+or reviewer-8-c2-2. Use the recorded task-assign alias for the thread title.
+Verb schema help refuses on one line with exit 2; make help lists verb parameters.
+Workers direct questions to their coordinator via t3_thread_send.
+
 PR commands need both PR and ISSUE. CI observations must match the exact SHA,
 configured workflow, current run attempt and required jobs; missing CI is not green.
 See [worker protocol](worker-protocol.md), [manual CI](manual-ci.md) and
@@ -52,6 +66,30 @@ Russian sections are `## Проблема / цель`, `## Входит в за�
 Remove it to create the issue; text reports the issue URL and label. `FORMAT=json`
 returns the full machine-readable result. Creation is a single POST with no automatic
 retry: after an uncertain failure, inspect GitHub before invoking creation again.
+
+## Editing task requirements
+
+The coordinator can replace an existing managed task's requirements:
+
+```sh
+make task-edit PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
+  ISSUE=117 INPUT=updated-task.md DRY_RUN=1
+```
+
+Unlike creation input, editing input includes the full header table (columns and
+three rows in the project's language), followed by the same four validated sections.
+Reference validation and section rendering are shared with `task-new`.
+The command preserves the metadata and execution sections byte-for-byte, including
+assignment, cycle, results and decisions. Their requirements snapshot stays unchanged,
+so `task-status` reports previous-requirements evidence until supported reconciliation.
+
+Dry run prints the resulting body without writing. Remove `DRY_RUN` to edit;
+`FORMAT=json` includes the complete body and dry-run flag. Missing or malformed
+managed metadata and invalid input produce a one-line refusal and exit 2.
+The command checks the configured body writer, re-reads before the PATCH, and
+verifies readback. These checks cannot make GitHub writes transactional; no write
+is retried automatically. Inspect the issue after an uncertain failure before retrying.
+Labels, comments and PR bodies are outside this operation.
 
 ## Advisory capacity command
 

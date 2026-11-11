@@ -10,7 +10,7 @@ it('runs Make directly from source without dist or compiler calls and preserves 
   const root = temp.path;
   const make = (args: string[]) => spawnSync('make', ['--no-print-directory', ...args], { cwd: root, encoding: 'utf8', timeout: 30000 });
   try {
-    for (const file of ['src', 'examples', 'Makefile', 'package.json', 'package-lock.json', 'tsconfig.json']) cpSync(file, join(root, file), { recursive: true, preserveTimestamps: true });
+    for (const file of ['src', 'scripts', 'examples', 'Makefile', 'package.json', 'package-lock.json', 'tsconfig.json']) cpSync(file, join(root, file), { recursive: true, preserveTimestamps: true });
     const config = configuration();
     config.capacitySource = { command: [process.execPath, '-e', "process.stdout.write('{}')"], cwd: root, cacheFile: join(root, 'capacity-cache') };
     writeFileSync(join(root, 'examples/factory.yaml'), JSON.stringify(config));
@@ -21,6 +21,13 @@ it('runs Make directly from source without dist or compiler calls and preserves 
       expect(rejected.status).not.toBe(0);
       expect(rejected.stdout).toBe('');
     }
+    const editRefusal = make(['task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=sample', 'ISSUE=8']);
+    expect(editRefusal.status).toBe(2);
+    expect(editRefusal.stdout).toBe('');
+    expect(editRefusal.stderr.match(/^Refused: .*$/gm)).toHaveLength(1);
+    expect(editRefusal.stderr).not.toContain('at runTaskEdit');
+    const forwarded = make(['--just-print', 'task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=sample', 'ISSUE=8', 'INPUT=updated.md', 'DRY_RUN=1']).stdout;
+    expect(forwarded).toContain("task-edit --format 'text' --issue '8' --input-file 'updated.md' --dry-run");
     const started = performance.now();
     const cold = make(args);
     const coldMs = performance.now() - started;

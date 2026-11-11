@@ -62,3 +62,9 @@ export function githubFixture() {
     setState: (state: BodyState) => { issues.get(Number(state.issue.split('/').at(-1)))!.body = replaceBodyState(canonicalText, state); },
     hook: (value?: typeof hook) => { hook = value; }, afterWrite: (value?: typeof afterWrite) => { afterWrite = value; } };
 }
+
+export function pendingPublicationState(id: string, sha = candidateSha) {
+  const state = canonicalState();
+  state.requests.push({ id, digest: 'a'.repeat(64), publication: { pr: 17, sha, workCycle: 1, status: 'pending', error: null } });
+  return state;
+}

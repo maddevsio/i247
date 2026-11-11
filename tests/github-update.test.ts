@@ -80,6 +80,9 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     [Object.assign(new Error('Command failed: secret request body'), { stderr: Buffer.from('gh: Bad Gateway (HTTP 502) secret-token') }), 'GitHub API error (HTTP 502)'],
     [Object.assign(new Error('Command failed'), { stderr: 'gh: Forbidden (HTTP 403) private-body' }), 'GitHub API error (HTTP 403)'],
     [new Error('gh: Unprocessable Entity (HTTP 422) private-body'), 'GitHub API error (HTTP 422)'],
+    [new Error('PR facts changed before publication: head, checks, reviews, issue; reconcile and explicitly retry'), 'Publication error: PR facts changed before publication: head, checks, reviews, issue'],
+    [new Error('Issue changed before write: issue metadata version; reconcile and explicitly retry'), 'Publication error: Issue changed before write: issue metadata version'],
+    [new Error('PR facts changed before publication: secret_token; reconcile and explicitly retry'), 'Publication error: PR facts changed before publication'],
     [new TypeError('private-body'), 'TypeError: publication failed; no safe diagnostic fact available'],
     [Object.assign(new Error('private-body'), { name: 'secret-token' }), 'Unknown error: publication failed; no safe diagnostic fact available'],
     ['secret-token', 'Unknown error: publication failed; no safe diagnostic fact available'],
@@ -163,6 +166,17 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(update(base('reconcile-current', 'reconcile')).status).toBe('recorded');
     expect(f.state().requirementsHistory).toHaveLength(1);
     expect(() => update({ ...result(), expectedVersion: 0 })).toThrow('Stale BODY');
+  });
+
+  it('names the concurrent metadata version before a write and does not overwrite the competing writer', () => {
+    let reads = 0;
+    f.hook((endpoint, patch) => {
+      if (endpoint.endsWith('/issues/8') && !patch && ++reads === 2) {
+        const state = f.state(); state.version++; f.setState(state);
+      }
+    });
+    expect(() => update(result())).toThrow('Issue changed before write: issue metadata version');
+    expect(f.state().progress).toBeNull();
   });
 
   it('preserves result and stable operation when source preflight/readback is uncertain', () => {
@@ -517,10 +531,10 @@ it('handles an empty native body observed during reconciliation without inventin
   expect(f.calls.some(call => call.patch)).toBe(false);
 });
 
-it('preserves pending result when candidate/cycle/requirements change during publication', () => {
+it('retires moved-head results and preserves pending recovery for cycle or requirements changes', () => {
   f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.pull.head.sha = previousSha; });
   expect(() => update(result())).toThrow('Publication pending');
-  expect(f.state().requests.at(-1)?.publication?.status).toBe('pending');
+  expect(f.state().requests.at(-1)?.publication?.status).toBe('superseded');
   for (const mode of ['initial-requirements', 'initial-cycle', 'late-requirements', 'late-cycle', 'confirmed-head']) {
     f = githubFixture(); let sourceWrites = 0; let targetWritten = false; let sourceReads = 0; let done = false;
     f.afterWrite(endpoint => {
@@ -537,7 +551,7 @@ it('preserves pending result when candidate/cycle/requirements change during pub
       else { const state = f.state(); state.assignment!.workCycle++; f.setState(state); }
     });
     expect(() => update(result())).toThrow(/Publication pending/);
-    expect(f.state().requests.at(-1)?.publication?.status).toBe('pending');
+    expect(f.state().requests.at(-1)?.publication?.status).toBe(mode === 'confirmed-head' ? 'superseded' : 'pending');
   }
 });
 

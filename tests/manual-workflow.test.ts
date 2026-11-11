@@ -4,6 +4,10 @@ import { expect, it } from 'vitest';
 
 it('keeps stable required job, explicit title inputs and one always-generated structured summary', () => {
   const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
+  expect(workflow.concurrency).toEqual({
+    group: "${{ (inputs.candidate_ref || github.ref) == 'main' && format('check-main-{0}', github.run_id) || (inputs.candidate_ref || github.ref) == 'refs/heads/main' && format('check-main-{0}', github.run_id) || format('check-{0}', inputs.candidate_ref && format('refs/heads/{0}', inputs.candidate_ref) || github.ref) }}",
+    'cancel-in-progress': "${{ (inputs.candidate_ref || github.ref) != 'main' && (inputs.candidate_ref || github.ref) != 'refs/heads/main' }}",
+  });
   expect(Object.keys(workflow.on)).toEqual(['push', 'workflow_dispatch']);
   expect(workflow.on.push).toEqual({ branches: ['main'] });
   expect(workflow.on.workflow_dispatch.inputs.expected_sha).toMatchObject({ required: true, type: 'string' });

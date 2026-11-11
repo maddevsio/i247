@@ -18,6 +18,8 @@ export function runVerbCommand(command: string, values: Record<string, string | 
     const value = values[field]!;
     input[field === 'target-role' ? 'targetRole' : field === 'target-session' ? 'targetSession' : field] = field === 'pr' ? number(value) : field === 'notes' ? readFileSync(value, 'utf8') : value;
   }
-  const result = runTaskVerb(loadConfig(values.config!), { role: values.role!, sessionId: values.session! }, input);
+  let progress = '';
+  const result = runTaskVerb(loadConfig(values.config!), { role: values.role!, sessionId: values.session! }, input, message => { progress += message; });
+  if (progress) process.stderr.write(progress);
   write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${command === 'task-assign' ? '' : result.alias + ': '}${result.next.replace(/[\r\n]+/g, ' ')}\n`);
 }

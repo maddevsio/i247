@@ -10,7 +10,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
   const config = configuration();
   const reads = ['briefing', 'task-status', 'pr-status', 'ci-status'];
   const roles = {
-    coordinator: [...reads, 'capacity', 'task-assign', 'task-release', 'deliver', 'task-new', 'task-ready'],
+    coordinator: [...reads, 'capacity', 'task-assign', 'task-release', 'deliver', 'task-new', 'task-ready', 'task-edit'],
     implementer: [...reads, 'task-start', 'task-result'],
     reviewer: [...reads, 'review', 'decide'],
     acceptor: [...reads, 'decide'],
@@ -19,6 +19,10 @@ it('advertises read commands and only permitted role verbs in both briefing form
   for (const [role, names] of Object.entries(roles)) {
     const source = startupContext(config, role, 'sample');
     const context = JSON.parse(source);
+    for (const output of [source, renderBriefing(source)]) {
+      if (role === 'coordinator') expect(output).not.toContain('never ask the user');
+      else expect(output).toContain('Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.');
+    }
     if (context.decisionGuidance) expect(renderBriefing(source)).toContain('16000 characters');
     expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual(names.map(name => `make ${name}`));
     for (const output of [source, renderBriefing(source)]) {

@@ -10,17 +10,18 @@ vi.mock('../src/cli.js', () => ({ runCli: vi.fn() }));
 afterEach(() => { process.exitCode = undefined; vi.restoreAllMocks(); });
 
 it('prints expected refusals on one stderr line with exit 2 and preserves unexpected failures', async () => {
-  for (const expected of [true, false]) {
+  for (const expected of ['domain', 'rate-limit', null]) {
     vi.resetModules();
     const { VerbRefusal } = await import('../src/verb-refusal.js');
     const { runCli } = await import('../src/cli.js');
-    const error = expected ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
+    const { GithubRateLimit } = await import('../src/github-process.js');
+    const error = expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
     vi.mocked(runCli).mockImplementation(() => { throw error; });
     const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     if (expected) {
       await import('../src/main.js');
-      expect(stderr.mock.calls).toEqual([['Refused: Delivery blocked: Missing result Review required\n']]);
+      expect(stderr.mock.calls).toEqual([[expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : 'Refused: Delivery blocked: Missing result Review required\n']]);
       expect(process.exitCode).toBe(2);
     } else {
       await expect(import('../src/main.js')).rejects.toBe(error);
@@ -42,7 +43,7 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
   expect(result.stdout).toBe('');
   expect(result.stderr).toBe('Refused: NOTES limit is 16000 characters; actual length 16001\n');
   directory.remove();
-});
+}, 35000);
 
 it.each(['read', 'write'])('reports the metadata %s byte cap with exit 2 on one stderr line', async mode => {
   vi.resetModules();
@@ -60,3 +61,32 @@ it.each(['read', 'write'])('reports the metadata %s byte cap with exit 2 on one 
   expect(stderr.mock.calls).toEqual([['Refused: Production metadata exceeds 65536-byte cap\n']]);
   expect(process.exitCode).toBe(2);
 });
+
+it.each(['task-assign', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'deliver'])('refuses unsupported %s schema help with exit 2 instead of a stack trace', command => {
+  const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', 'command-help', command], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+  expect(result.status).toBe(2);
+  expect(result.stderr).toBe('Refused: Input schema help supports task-update and task-decision; use make help for verb parameters\n');
+  expect(result.stdout).toBe('');
+}, 35000);
+
+it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit refusal through the CLI process', command => {
+  const directory = temporaryDirectory('github-rate-cli-');
+  const gh = join(directory.path, 'gh');
+  const mode = join(directory.path, 'mode');
+  const input = join(directory.path, 'task.md');
+  writeFileSync(input, '## Problem / goal\n\nGoal.\n\n## In scope\n\nScope.\n\n## Out of scope\n\nOther work.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review.\n');
+  writeFileSync(gh, `#!${process.execPath}\nconst fs = require('node:fs');\nif (process.argv.includes('rate_limit')) console.log(JSON.stringify({resources:{core:{remaining:0,limit:5000,reset:1794407580}}}));\nelse if (fs.readFileSync(${JSON.stringify(mode)}, 'utf8') === 'fail') { console.error('gh: API rate limit exceeded (HTTP 403)'); process.exitCode=1; }\nelse console.log(JSON.stringify(process.argv.includes('POST') ? {number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'} : {total_count:0,workflow_runs:[]}));\n`, { mode: 0o700 });
+  const args = ['--import', 'tsx', 'src/main.ts', '--config', 'examples/factory.yaml', '--project', 'sample', command,
+    ...(command === 'ci-status' ? ['--sha', 'a'.repeat(40)] : ['--role', 'coordinator', '--session', 'root', '--title', 'Task', '--input-file', input])];
+  const options = { env: { ...process.env, PATH: `${directory.path}:${process.env.PATH}` }, encoding: 'utf8' as const, timeout: 30000 };
+  writeFileSync(mode, 'fail');
+  const refused = spawnSync(process.execPath, args, options);
+  expect(refused.status).toBe(2);
+  expect(refused.stdout).toBe('');
+  expect(refused.stderr).toBe('GitHub rate limit: 0 left, resets 14:33\n');
+  writeFileSync(mode, 'success');
+  const retry = spawnSync(process.execPath, args, options);
+  expect(retry.status).toBe(0);
+  expect(retry.stderr).toBe('');
+  directory.remove();
+}, 35000);
