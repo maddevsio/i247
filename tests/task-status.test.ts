@@ -149,6 +149,36 @@ describe('bounded actionable GitHub task status', () => {
       expect(() => issueRequirements(broken)).toThrow('managed metadata markers');
     }
     expect(() => issueRequirements(body + body)).toThrow('Ambiguous');
+    expect(() => issueRequirements('<!--\n## Outcome\n-->\nText\n')).toThrow('unknown');
+    const commented = body + '\n<!--\n## Outcome and problem\n-->\n';
+    expect(issueRequirements(commented)).toBe(commented);
+    expect(issueRequirements('<!--\n## Outcome\n-->\n' + body)).toBe(body);
+    for (const fenced of ['```md\n<!--\n```', '~~~md <!--\n## Outcome\n~~~']) {
+      expect(issueRequirements(fenced + '\n' + body)).toBe(body);
+    }
+    expect(issueRequirements('<!--\n```\n## Outcome\n-->\n' + body)).toBe(body);
+    expect(issueRequirements('Unclosed ` <!--\n## Outcome\n-->\n' + body)).toBe(body);
+    for (const prefix of ['Literal `<!--` marker.\n\n', 'Escaped \\<!-- marker.\n\n', 'Literal ``<!-- ` marker``.\n\n']) {
+      expect(issueRequirements(prefix + body)).toBe(body);
+    }
+    expect(() => issueRequirements('Escaped backslash \\\\<!--\n## Outcome\n-->\n')).toThrow('unknown');
+  });
+
+  it('accepts the concise outcome heading without changing its bytes or guessing missing content', () => {
+    const concise = '## Outcome\r\n\r\nRemove the old workflow.\r\n\r\n## Acceptance\r\n\r\nVerify the result.\r\n';
+    expect(issueRequirements('Header\r\n' + concise)).toBe(concise);
+    expect(digest(issueRequirements(concise))).toBe(digest(concise));
+    expect(() => issueRequirements('## Outcome\n\n## Acceptance\n\nOnly criteria.')).toThrow('outcome requirements');
+    for (const empty of ['\n\n##\tAcceptance\nCriteria', '\n<!-- only a comment -->\n', '\n<!-- multi\nline -->\n## Acceptance\nCriteria', '\n<!-- unclosed comment']) {
+      expect(() => issueRequirements('## Outcome' + empty)).toThrow('outcome requirements');
+    }
+    const withComment = '## Outcome\n<!-- context -->\nReal outcome.\n\n##\tAcceptance\nCriteria';
+    expect(issueRequirements(withComment)).toBe(withComment);
+    expect(digest(issueRequirements(withComment))).toBe(digest(withComment));
+    const literal = '## Outcome\nDocument `<!--` and \\<!-- markers.\n';
+    expect(issueRequirements(literal)).toBe(literal);
+    expect(() => issueRequirements('## Outcome\nText\n\n' + body)).toThrow('Ambiguous');
+    expect(() => issueRequirements('```\n## Outcome\nText\n```')).toThrow('unknown');
   });
 
   it('keeps narrative and repeated provenance out of the compact view while retaining full historical detail', () => {
