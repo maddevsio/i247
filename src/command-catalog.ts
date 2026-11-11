@@ -12,6 +12,7 @@ export const commandCatalog = z.array(z.strictObject({
 export function roleCommands(config: FactoryConfig, role: string) {
   if (!Object.hasOwn(config.roles, role)) throw new Error(`Unknown role: ${role}`);
   return commandCatalog.filter(command => command.permission === null || config.roles[role].permissions.includes(command.permission))
+    .filter(command => command.name !== 'task-new' || role === config.topology.coordinator)
     .map(({ name, inputs, description }) => ({ command: `make ${name}`, inputs, description }));
 }
 
