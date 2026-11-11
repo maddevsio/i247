@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { decisionCarryover } from '../src/decision-carryover.js';
 import { temporaryDirectory } from './temp-directory.js';
 let directory: ReturnType<typeof temporaryDirectory>;
-const git = (args: string[], input?: string) => execFileSync('git', ['-c', 'user.name=Carry Test', '-c', 'user.email=carry@example.test', '-c', 'commit.gpgsign=false', ...args], { cwd: directory.path, encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] });
+const identity = ['-c', 'user.name=Carry Test', '-c', 'user.email=carry@example.test', '-c', 'commit.gpgsign=false'];
+const git = (args: string[], input?: string) => execFileSync('git', [...identity, ...args], { cwd: directory.path, encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] });
 const revision = () => git(['rev-parse', 'HEAD']).trim();
 function commit(file: string, content: string) {
   writeFileSync(join(directory.path, file), content);
@@ -42,8 +43,9 @@ it('names every earlier non-clean merge when the last base merge is clean', () =
   const approved = commit('message.js', "export const message = 'hello world';\n");
   git(['checkout', 'main']); commit('message.js', "export const message = 'base change';\n");
   git(['checkout', 'task']);
-  const conflict = spawnSync('git', ['merge', '--no-commit', '--no-ff', 'main'], { cwd: directory.path, encoding: 'utf8' });
+  const conflict = spawnSync('git', [...identity, 'merge', '--no-commit', '--no-ff', 'main'], { cwd: directory.path, encoding: 'utf8' });
   expect(conflict.status).toBe(1);
+  expect(conflict.stdout).toContain('CONFLICT');
   const first = commit('message.js', "export const message = 'resolved once';\n");
   git(['checkout', 'main']); commit('second.txt', 'second base\n');
   git(['checkout', 'task']); git(['merge', '--no-commit', '--no-ff', 'main']);
