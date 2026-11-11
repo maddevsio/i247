@@ -749,6 +749,20 @@ it('enforces only the assigning project reserve and permits equality and unknown
   expect(() => assign()).not.toThrow();
 });
 
+it('refuses delivery of green reviewed heads behind the current base before any merge or closure', () => {
+  run('task-start');
+  run('task-result', { pr: 17, summary: 'Verified candidate' });
+  assign(); review(); f.pull.draft = false;
+  const original = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 1 }) : original(...args));
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('behind main: Merge origin/main, rerun CI, task-result');
+  expect(f.pull.merged).toBe(false);
+  expect(f.issues.get(8)!.state).toBe('open');
+  expect(vi.mocked(execFileSync).mock.calls.some(c => c[1]?.[0] === 'pr' || c[1]?.[0] === 'issue')).toBe(false);
+  vi.mocked(execFileSync).mockImplementation(original);
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
+});
+
 it('records delivery before deferring a pending dependent and recovers on explicit retry', () => {
   run('task-result', { pr: 17, summary: 'Done' });
   f.pull.draft = false;

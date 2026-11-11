@@ -123,9 +123,11 @@ it('requires merging the current base before delivery when the candidate is behi
   Object.assign(f.pull, { base: { sha: 'c'.repeat(40) } });
   const original = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]![1]).includes('/compare/') ? JSON.stringify({ behind_by: 2 }) : original(...args));
-  expect(c.project()).toMatchObject({ phase: expect.stringContaining('merge main first'), next: expect.stringContaining('Merge main first') });
+  expect(c.project()).toMatchObject({ phase: expect.stringContaining('behind main'), next: expect.stringContaining('merge origin/main') });
   vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]![1]).includes('/compare/') ? JSON.stringify({ behind_by: 0 }) : original(...args));
   expect(c.project().phase).toContain('ready');
+  delete (f.pull as { base?: unknown }).base;
+  expect(c.project().phase).toContain('base ancestry unknown');
 });
 it('requires configured decision purposes even on optional rows and ignores optional unconfigured decisions', () => {
   const c = candidate();
