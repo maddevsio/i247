@@ -21,19 +21,19 @@ describe('task brief', () => {
     const input = status();
     const withHistory = { ...input, executionHistory: Array.from({ length: 500 }, () => input.execution!) };
     const output = brief(withHistory);
-    expect(Buffer.byteLength(output)).toBeLessThanOrEqual(6144);
-    expect(JSON.parse(output)).toMatchObject({ issue: 45, version: 3, cycle: 2, phase: 'blocked',
+
+    expect(output).toMatchObject({ issue: 45, version: 3, cycle: 2, phase: 'blocked',
       owner: 'worker', wait: 'Dependency owner', next: 'Inspect dependency', ownerNext: 'Await reply', nextCommand: null,
       progress: 'Implemented formatter', decisions: [{ verdict: 'unknown' }],
       links: ['https://example.test/issues/45', 'https://example.test/pull/1'], fullCommand: "make task-status ISSUE=45 FORMAT=json PROJECT='second-target' CONFIG='examples/two targets.yaml'" });
-    expect(output).not.toContain('executionHistory');
+    expect(output).not.toHaveProperty('executionHistory');
   });
   it('keeps missing facts unknown and preserves native closed state', () => {
     const input = status();
     input.execution = null;
     input.progress = null;
     input.nativeState = 'closed';
-    expect(JSON.parse(brief(input))).toMatchObject({ state: 'closed', wait: null, progress: null,
+    expect(brief(input)).toMatchObject({ state: 'closed', wait: null, progress: null,
       progressedAt: null, checkpointDue: null, revision: null, next: 'Inspect dependency' });
   });
   it('preserves an independent blocked verdict and its reason and evidence', () => {
@@ -42,37 +42,37 @@ describe('task brief', () => {
       sessionId: 'review-session', sha: 'a'.repeat(40), requirementsHash: 'b'.repeat(64), workCycle: 2, scope: ['TASK-REVIEW'],
       verdict: 'blocked', evidence: ['https://example.test/review'], reason: 'Needs independent evidence',
       at: '2026-01-02T00:00:00Z', revokedAt: null };
-    expect(JSON.parse(brief(input)).decisions[0]).toMatchObject({ verdict: 'blocked', reason: 'Needs independent evidence',
+    expect(brief(input).decisions[0]).toMatchObject({ verdict: 'blocked', reason: 'Needs independent evidence',
       evidence: ['https://example.test/review'] });
   });
-  it('preserves a blocker after long Unicode progress and fails closed when it exceeds the budget', () => {
+  it('retains long Unicode progress without imposing a serialized size budget', () => {
     const input = status();
     input.execution!.progress = `${'😀'.repeat(300)} Blocked: waiting for security review`;
     const output = brief(input);
-    expect(Buffer.byteLength(output, 'utf8')).toBeLessThanOrEqual(6144);
-    expect(JSON.parse(output).progress).toBe(input.execution!.progress);
+
+    expect(output.progress).toBe(input.execution!.progress);
     input.execution!.progress = `${'😀'.repeat(3000)} Blocked: waiting for security review`;
-    expect(() => brief(input)).toThrow("use make task-status ISSUE=45 FORMAT=json PROJECT='second-target' CONFIG='examples/two targets.yaml'");
+    expect(brief(input).progress).toBe(input.execution!.progress);
   });
   it('preserves tested advisory observations and conflict details with incomplete inputs', () => {
     const input = status();
     input.advisory = evaluateAdvisory({ reference: input.url, assignmentId: 'current', owner: 'worker', progressLimitMs: null,
       execution: { startedAt: null, progressedAt: null, checkpointDue: null, wait: 'Await owner', next: 'Coordinate', resources: ['schema'] },
       dependencies: { items: [], complete: false }, active: { items: [{ assignmentId: 'other-id', owner: 'other', reference: 'https://example.test/other', resources: ['schema'] }], complete: false } }, 0);
-    const advisory = JSON.parse(brief(input)).advisory;
+    const advisory = brief(input).advisory;
     expect(advisory).toEqual(input.advisory);
     expect(advisory).toMatchObject({ overdue: { state: 'unknown' }, wait: { state: 'yes', detail: 'Await owner' },
       conflicts: { state: 'yes', matches: [{ resource: 'schema', owner: 'other', reference: 'https://example.test/other' }] }, admission: { state: 'no' } });
     input.advisory = evaluateAdvisory({ reference: input.url, assignmentId: 'current', owner: 'worker', execution: null, progressLimitMs: null, dependencies: null, active: null }, 0);
-    expect(JSON.parse(brief(input)).advisory).toMatchObject({ conflicts: { state: 'unknown' }, admission: { state: 'unknown' } });
+    expect(brief(input).advisory).toMatchObject({ conflicts: { state: 'unknown' }, admission: { state: 'unknown' } });
   });
   it('quotes apostrophes in the selected context', () => {
-    const output = JSON.parse(taskBrief(status(), { project: "owner's", config: 'examples/factory.yaml' }));
+    const output = taskBrief(status(), { project: "owner's", config: 'examples/factory.yaml' });
     expect(output.fullCommand).toContain("PROJECT='owner'\\''s'");
   });
-  it('fails explicitly if essential facts cannot fit instead of truncating a blocker', () => {
+  it('keeps full essential facts for the renderer to shorten', () => {
     const input = status();
     input.reason = 'blocker'.repeat(2000);
-    expect(() => brief(input)).toThrow('exceeds 6 KiB without dropping essential facts');
+    expect(brief(input).reason).toBe(input.reason);
   });
 });

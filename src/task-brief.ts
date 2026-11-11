@@ -2,8 +2,8 @@ import type { projectTaskStatus } from './task-status.js';
 
 type Status = Pick<ReturnType<typeof projectTaskStatus>, 'issue' | 'bodyVersion' | 'cycle' | 'nativeState' | 'phase' | 'owner' | 'reason' | 'next' | 'trigger' | 'url' | 'sourceRefs' | 'execution' | 'progress' | 'decisions' | 'advisory' | 'reported'>;
 
-/** Produce a bounded current-facts view; fail closed rather than discard blockers or verdicts. */
-export function taskBrief(status: Status, context: { project: string; config: string }): string {
+/** Select current facts without inlining history; the text renderer owns display limits. */
+export function taskBrief(status: Status, context: { project: string; config: string }) {
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   const execution = status.execution;
   const progress = execution?.progress ?? null;
@@ -32,9 +32,5 @@ export function taskBrief(status: Status, context: { project: string; config: st
     links: [...new Set([status.url, ...status.sourceRefs, ...(status.progress?.refs ?? [])])],
     fullCommand: `make task-status ISSUE=${status.issue} FORMAT=json PROJECT=${quote(context.project)} CONFIG=${quote(context.config)}`,
   };
-  const output = `${JSON.stringify(brief)}\n`;
-  if (Buffer.byteLength(output, 'utf8') > 6 * 1024) {
-    throw new Error(`Task brief exceeds 6 KiB without dropping essential facts; use ${brief.fullCommand}`);
-  }
-  return output;
+  return brief;
 }

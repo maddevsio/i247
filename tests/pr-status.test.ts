@@ -175,11 +175,11 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     const output: string[] = [];
     const write = (text: string) => { output.push(text); };
     runCli([...args, 'pr-status'], write);
-    expect(output.pop()).toContain('## Readiness');
+    expect(output.pop()).toContain('PR #16');
     const jsonArgs = args.map(v => v === 'markdown' ? 'json' : v);
     runCli([...jsonArgs, 'pr-status'], write);
     expect(JSON.parse(output.pop()!).head).toBe(head);
-    runCli([...args, 'pr-status-update'], write);
+    runCli([...jsonArgs, 'pr-status-update'], write);
     expect(JSON.parse(output.pop()!).changed).toBe(true);
     for (const flag of ['--config', '--project', '--pr']) {
       const broken = args.slice(); broken.splice(broken.indexOf(flag), 2);
@@ -191,8 +191,9 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     for (const extra of [['--db', '/forbidden'], ['--role', 'coordinator'], ['--session', 'forged'], ['extra']]) {
       expect(() => runCli([...args, ...extra, 'pr-status'], write)).toThrow();
     }
-    for (const format of ['text', '']) expect(() => runCli([...args, '--format', format, 'pr-status'], write)).toThrow();
-    expect(() => runCli([...args.filter(v => v !== 'markdown' && v !== '--format'), 'pr-status'], write)).toThrow('format');
+    for (const format of ['invalid', '']) expect(() => runCli([...args, '--format', format, 'pr-status'], write)).toThrow();
+    runCli([...args.filter(v => v !== 'markdown' && v !== '--format'), 'pr-status'], write);
+    expect(output.pop()).toContain('next:');
     expect(() => runCli([...args, '--project', 'constructor', 'pr-status'], write)).toThrow('no configured');
     expect(output).toEqual([]);
   });
