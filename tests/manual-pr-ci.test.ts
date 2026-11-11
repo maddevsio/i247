@@ -157,3 +157,18 @@ it.each(['attempt', 'run'])('rejects a changed pending %s identity despite ident
   expect(f.calls.some(call => call.patch)).toBe(false);
   onlyCiReads();
 });
+
+it.each(['queued', 'in_progress', 'completed'])('never suggests dispatch for an existing exact-SHA %s run', status => {
+  wire.run.status = status;
+  const result = observe();
+  expect(result.ci?.command).toBeNull();
+  expect(result.ci?.state).toBe(status === 'completed' ? 'verified-green' : 'wait');
+  onlyCiReads();
+});
+
+it('reports an explicitly selected cancelled superseded SHA as stale rather than current failure', () => {
+  wire.run.head_sha = previousSha;
+  wire.run.conclusion = 'cancelled';
+  expect(observe()).toMatchObject({ ready: false, nativeCi: { status: 'stale', reason: 'run_identity_mismatch' } });
+  onlyCiReads();
+});
