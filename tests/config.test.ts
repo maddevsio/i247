@@ -8,7 +8,9 @@ import { capabilitySchema, parseConfig } from '../src/config.js';
 import type { FactoryConfig } from '../src/config.js';
 
 function configuration(): FactoryConfig {
-  return loadConfig('examples/factory.yaml');
+  const config = loadConfig('examples/factory.yaml');
+  delete config.projects.sample.operatingRules;
+  return config;
 }
 
 describe('configuration', () => {
