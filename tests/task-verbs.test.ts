@@ -552,3 +552,15 @@ it('assigns replacement ordinals within a cycle, keeps retries stable and projec
   expect(assign('reviewer', 'replacement-thread').alias).toBe('reviewer-8-2');
   expect(f.state().decisionAssignments.map(a => a.owner)).toEqual(['reviewer-8', 'reviewer-8-2']);
 });
+
+it('reconciles changed requirements only for the owner and retains explicit retry receipts', () => {
+  expect(() => run('task-reconcile')).toThrow('not changed');
+  f.issues.get(8)!.body += '\nNew requirement.\n';
+  expect(() => run('task-reconcile', {}, { ...actors.implementer, sessionId: 'foreign' })).toThrow('owned');
+  expect(f.calls.filter(call => call.patch)).toHaveLength(0);
+  const result = run('task-reconcile');
+  expect(run('task-reconcile').requestId).toBe(result.requestId);
+  expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).requirementsCurrent).toBe(true);
+  f.issues.get(8)!.body += '\nAnother requirement.\n';
+  expect(run('task-reconcile').requestId).not.toBe(result.requestId);
+});

@@ -1,3 +1,4 @@
+import { issueRequirements } from './task-observation.js';
 import { validateNotesLength } from './decision-notes.js';
 import { decisionsFor, validateDecisionNotes } from './decisions.js';
 import { readyTask } from './task-dependencies.js';
@@ -19,6 +20,7 @@ const base = { projectId: text, issue: positive };
 const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('task-assign'), targetRole: text, targetSession: text }),
   z.strictObject({ ...base, command: z.literal('task-release'), targetRole: text }),
+  z.strictObject({ ...base, command: z.literal('task-reconcile') }),
   z.strictObject({ ...base, command: z.literal('task-start') }),
   z.strictObject({ ...base, command: z.literal('task-ready') }),
   z.strictObject({ ...base, command: z.literal('task-result'), pr: positive, summary: text }),
@@ -66,7 +68,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   if (decision && (!state?.progress || state.progress.sha !== pull!.head.sha || state.progress.requirementsHash !== state.requirements.hash)) throw new VerbRefusal(`no task-result for ${pull!.head.sha}; wait for the implementer`);
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
   // Assignment receipts keep their derived target ID; find retries by the semantic fingerprint.
-  const semantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: pull?.head.sha, generation: coordinator ? null : assignment!.id });
+  const semantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: pull?.head.sha, requirements: input.command === 'task-reconcile' ? createHash('sha256').update(issueRequirements(issue.body)).digest('hex') : null, generation: coordinator ? null : assignment!.id });
   const prefix = `verb-${semantic}-`;
   const candidate = state?.requests.findLast(r => r.id.startsWith(prefix));
   const target = 'targetRole' in input ? [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.active && a.role === input.targetRole) : null;
@@ -78,6 +80,9 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   let operation: unknown;
   if (retained) {
     operation = { projectId: input.projectId, issue: input.issue, requestId, action: 'retry' };
+  } else if (input.command === 'task-reconcile') {
+    if (state!.requirements.hash === createHash('sha256').update(issueRequirements(issue.body)).digest('hex')) throw new VerbRefusal('Requirements have not changed');
+    operation = { ...common, action: 'reconcile' };
   } else if (input.command === 'task-assign') {
     const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
     if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');

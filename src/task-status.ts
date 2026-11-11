@@ -41,7 +41,7 @@ function executionStatus(facts: TaskObservation) {
     sourceRefs: [facts.issue.html_url, assigned.url, requirementSource.url, ...(binding ? [binding.url] : [])] };
   if (observed !== expected.hash) return { ...common, phase: '⛔ blocked — requirements changed',
     reason: `MAIN requirements hash ${observed} differs from assigned/reconciled ${expected.hash}.`,
-    next: `${assignment.owner} reconciles current MAIN snapshot/hash preserving history before implementation or acceptance.`,
+    next: `${assignment.owner} runs make task-reconcile PROJECT=<project> ROLE=${assignment.role} SESSION=<assigned-thread> ISSUE=${facts.issue.number}`,
     trigger: 'New matching owner/cycle requirements-reconcile record', requirements: 'Changed — reconciliation required' };
   if (reported?.record.kind !== 'worker-progress') return { ...common, phase: '⏳ pending — assigned; execution unverified',
     reason: 'Assignment exists; no current owner/cycle progress record proves execution started.',

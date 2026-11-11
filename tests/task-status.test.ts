@@ -182,7 +182,7 @@ describe('bounded actionable GitHub task status', () => {
     currentBody = 'header not authoritative\n'+body;
     expect(status().requirements).toContain('Matched');
     currentBody += 'New requirements\n';
-    expect(status()).toMatchObject({ phase: '⛔ blocked — requirements changed', owner: 'github-pilot-worker', trigger: 'New matching owner/cycle requirements-reconcile record' });
+    expect(status()).toMatchObject({ next: expect.stringContaining('make task-reconcile'), phase: '⛔ blocked — requirements changed', owner: 'github-pilot-worker', trigger: 'New matching owner/cycle requirements-reconcile record' });
     expect(status().reason).toContain(digest(issueRequirements(currentBody)));
     const snapshot = issueRequirements(currentBody);
     records.push(comment(3, { ...relation, kind: 'requirements-reconcile', requestId: 'explicit-reconciliation', requirements: { ...requirements, hash: digest(snapshot), snapshot } }));
