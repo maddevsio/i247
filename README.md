@@ -51,8 +51,13 @@ Codex uses the local `codex app-server` account/rate-limit read endpoints; Claud
 read-only OAuth usage with credentials from `$CLAUDE_CONFIG_DIR/.credentials.json`
 or `~/.claude/.credentials.json`. Tokens are never refreshed, logged or cached.
 Read `products[].quota` for windows, Codex credit flags and `observed_at`/`freshness`.
-OpenCode and Kimi remain explicitly unknown until their collectors are ported.
-Built-in observations are live and uncached; failures stay unknown with a closed reason.
+OpenCode reads the active local Go credential and its usage endpoint; Kimi reads its
+2.x OAuth store, using an explicitly configured `KIMI_API_KEY` only after OAuth expiry.
+Successful observations are saved without secrets under `$XDG_CACHE_HOME/project-24-7/capacity`
+(or `~/.cache/project-24-7/capacity`). On 429 or a transient provider failure, the same
+provider/account's latest success remains visible for up to one hour with
+`status: unknown`, `freshness: last_known` and its original observation age.
+Failures never replace saved successes; without a matching success, capacity stays unknown.
 
 Optional `capacitySource: { command: [program, arg], cwd: /path, cacheFile: ../.state/capacity.json }`
 selects an external JSON source. Paths are relative to the config file. Only successful
