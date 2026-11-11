@@ -84,7 +84,7 @@ If publication fails, repeat the same command with the same notes and arguments.
 It recovers the saved receipt and observes an existing matching comment before
 posting again. A pending publication is superseded when its PR head changes or the PR closes or merges. Superseded receipts remain visible in task and PR status, retain their decisions for the original SHA, do not block writers, and cannot be retried. Every successful metadata or body publisher persists observed retirement before its external side effects, including task-edit, task-ready and deliver. Restoring a prior head or reopening a PR cannot revive a retired request.
 
-While a publication is pending, other requests on that issue are refused; the named owner must retry the original command. Review, decision and result retries retain the original candidate SHA. If the head changed, re-check the new head and provide a new scoped report instead of replaying the original evidence. Later configured decision purposes require earlier purposes to have published passing decisions for the same head.
+A write waits for another actor whose command receipt has started but not finished, including the interval after canonical persistence and before confirmed publication. The refusal names the actor alias, verb and request. Superseded publications do not retain admission. Pending publications retry in persisted request order: only the oldest may retry now, as named by task-status. Younger requests wait for it to finish. While a publication is pending, new requests on that issue are refused; the named owner must retry the original command. Review, decision and result retries retain the original candidate SHA. If the head changed, re-check the new head and provide a new scoped report instead of replaying the original evidence. Later configured decision purposes require earlier purposes to have published passing decisions for the same head.
 
 GitHub writes are not transactional; this is explicit recovery,
 not an exactly-once execution guarantee.
@@ -114,7 +114,10 @@ independent assignments use the current primary cycle.
 `--match-head-commit`, verifies the merged head, then closes and reads back the
 issue. Missing criteria, independent decisions or configured CI block delivery.
 On an uncertain merge or closure, repeat `deliver`; it observes the external
-state before attempting another side effect. It never bypasses GitHub guards.
+state before attempting another side effect. An open PR behind its live base is refused even with green head CI and decisions.
+The implementer must merge the base, rerun CI and publish task-result; status
+prioritizes this action. Missing base ancestry stays unknown and blocks delivery.
+It never bypasses GitHub guards.
 
 Successful verbs exit zero with one `next:` line. Pass `FORMAT=json` for their
 structured result. Expected role, ownership, argument and delivery refusals print one stderr line and
@@ -183,6 +186,15 @@ one-line note; an unexpected failure or changed remote head stops delivery.
 After requirements change, the current owner acknowledges them with
 `make task-reconcile PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
 Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
+
+Canonical BODY persistence and compatibility publication hold a nonblocking kernel
+lock per repository and issue, shared across checkouts through the account cache.
+The lock covers final observation, admission, PATCH and readback. A competing
+local process is refused before writing and must explicitly retry its original
+command. Process exit releases the kernel lock; no timeout or stale lock removal
+is used. This serializes cooperating writers on one host. Writers on different
+hosts or external GitHub clients still require operational single-writer routing;
+GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
 
 `make deliver-queue PROJECT=id ROLE=coordinator SESSION=actual-thread-id [MAX=n]`
 processes published approved candidates in `projects.<id>.deliveryQueue.priorityLabels`

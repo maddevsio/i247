@@ -52,17 +52,19 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   const policies = decisionsFor(settings);
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(actor.role));
   const policy = purpose ? policies[purpose] : undefined;
-  if (input.command === 'task-ready') {
-    const result = readyTask(settings, input.issue);
-    return { command: input.command, alias: `Issue #${input.issue}`, result, next: `Ready: #${input.issue}` };
-  }
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
   const issue = z.object({ number: positive, body: z.string(), html_url: z.url() }).parse(github(endpoint));
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
   const state = readBodyState(issue.body, issue.html_url);
   supersedePublications(settings, state);
+  if (input.command === 'task-ready') {
+    refusePendingPublication(state, undefined, actor);
+    const result = readyTask(settings, input.issue);
+    return { command: input.command, alias: `Issue #${input.issue}`, result, next: `Ready: #${input.issue}` };
+  }
+
   if (input.command === 'deliver') {
-    refusePendingPublication(state);
+    refusePendingPublication(state, undefined, actor);
     if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new VerbRefusal('Delivery requires a published candidate for this issue');
     const delivery = deliverCandidate(settings, input.pr);
     const deferred = delivery.deferred.map(item => ({ ...item, command: `make task-ready PROJECT=${input.projectId} ROLE=${actor.role} SESSION=${actor.sessionId} ISSUE=${item.issue}` }));
@@ -143,7 +145,10 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
     const recorded = readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url);
     const coversPurpose = settings.outcomes.some(row => (policy!.criterion ? row.id === policy!.criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))
       && currentDecision(recorded, purpose!, row.id, pull!.head.sha, policy!.roles)?.id === requestId);
-    if (!coversPurpose) throw new VerbRefusal(`Decision recorded no current-cycle ${purpose} criterion; release and reassign the decision scope`);
+    if (!coversPurpose) {
+      finishGithubCommand(settings, requestId, 2);
+      throw new VerbRefusal(`Decision recorded no current-cycle ${purpose} criterion; release and reassign the decision scope`);
+    }
     const reference = publishReviewComment(settings, input.pr, pull!.head.sha, input.verdict, input.notes, requestId, policy!.marker);
     const latest = readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)!;
     const linkId = `comment-${requestId}`;

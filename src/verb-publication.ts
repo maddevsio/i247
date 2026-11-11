@@ -1,5 +1,6 @@
 import { deleteDeliveredBranch } from './delivery-branch.js';
 import { readBodyState, replaceBodyState } from './github-body.js';
+import { historyProtection } from './history-protection.js';
 import { retirePublications } from './publication-state.js';
 import { readyDependents } from './task-dependencies.js';
 import { VerbRefusal } from './verb-refusal.js';
@@ -53,7 +54,7 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number) {
     state.delivery = { pr, sha: after.head.sha, at: new Date().toISOString() };
     state.version++;
     state.updatedAt = state.delivery.at;
-    const body = replaceBodyState(beforeBody, state);
+    const body = replaceBodyState(beforeBody, state, settings.metadataBudgetBytes, undefined, historyProtection(settings, state));
     verifyBodyWriter(settings);
     if (z.object({ body: z.string() }).parse(github(endpoint)).body !== beforeBody) throw new VerbRefusal('Issue changed before delivery record; retry deliver');
     github(endpoint, { body });

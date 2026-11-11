@@ -26,7 +26,7 @@ export function githubFixture() {
   issues.set(8, issue(8, replaceBodyState(canonicalText, canonicalState())));
   for (const number of [11, 12, 13, 14, 15, 18]) issues.set(number, issue(number, canonicalText));
   const pull = { number: 17, body: 'Human context before readiness.\n', html_url: 'https://github.com/maddevsio/project-24-7/pull/17',
-    draft: true, state: 'open', merged: false, merge_commit_sha: null as string | null, head: { sha: candidateSha, ref: 'feature/task', repo: { full_name: 'maddevsio/project-24-7' } }, user: { login: 'author' } };
+    base: { sha: candidateSha }, draft: true, state: 'open', merged: false, merge_commit_sha: null as string | null, head: { sha: candidateSha, ref: 'feature/task', repo: { full_name: 'maddevsio/project-24-7' } }, user: { login: 'author' } };
   const checks = [{ id: 1, name: 'check', head_sha: candidateSha, status: 'completed', conclusion: 'success', html_url: 'https://github.com/maddevsio/project-24-7/actions/runs/1', app: { slug: 'github-actions' } }];
   const ciSpy = vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => {
     const evidence = nativeCiEvidence();
@@ -40,9 +40,11 @@ export function githubFixture() {
   let afterWrite: ((endpoint: string) => void) | undefined;
   const comments = new Map<number, unknown[]>();
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
+    if (_command === 'flock') return '';
     const endpoint = args![1]; const patch = args!.includes('PATCH');
     calls.push({ endpoint, patch }); hook?.(endpoint, patch);
     if (endpoint.includes('/branches/')) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
+    if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
     if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });
     if (endpoint.includes('/issues?')) return JSON.stringify([...issues.values()].filter(issue => issue.state === 'open' && issue.labels.some(label => label.name === 'waiting')));
     if (endpoint.includes('/check-runs')) return JSON.stringify({ total_count: checks.length, check_runs: checks });
@@ -50,7 +52,15 @@ export function githubFixture() {
     const match = /\/issues\/(\d+)/.exec(endpoint);
     if (match) {
       const number = Number(match[1]);
-      if (endpoint.includes('/comments')) return JSON.stringify(comments.get(number) ?? []);
+      if (endpoint.includes('/comments')) {
+        const entries = comments.get(number) ?? [];
+        if (args!.includes('POST')) {
+          const submitted = JSON.parse(String((options as { input: string }).input)).body;
+          entries.push({ body: submitted, user: { login: 'blitz-1306' }, html_url: `${pull.html_url}#issuecomment-${entries.length + 1}` });
+          comments.set(number, entries);
+        }
+        return JSON.stringify(entries);
+      }
       const entry = issues.get(number)!;
       if (args!.includes('POST') && endpoint.endsWith('/labels')) entry.labels.push({ name: 'ready' });
       if (args!.includes('DELETE') && endpoint.endsWith('/labels/waiting')) entry.labels = entry.labels.filter(label => label.name !== 'waiting');
@@ -70,4 +80,20 @@ export function pendingPublicationState(id: string, sha = candidateSha) {
   const state = canonicalState();
   state.requests.push({ id, digest: 'a'.repeat(64), publication: { pr: 17, sha, workCycle: 1, status: 'pending', error: null } });
   return state;
+}
+
+/** Build legacy data of an exact byte size without invoking the new pruning writer. */
+export function sizedHistoryBody(requests: BodyState['requests'], render: () => string, bytes: number) {
+  let remaining = bytes - Buffer.byteLength(render());
+  for (const [index, request] of requests.entries()) {
+    const count = Math.floor(remaining / (requests.length - index));
+    request.operation = JSON.stringify({ historical: 'x'.repeat(count) });
+    remaining -= count;
+  }
+  return render();
+}
+
+export function checkpointRequest(state: BodyState, requestId: string) {
+  return { projectId: 'sample', issue: Number(state.issue.split('/').at(-1)), expectedVersion: state.version, requestId, action: 'checkpoint', assignmentId: state.assignment!.id, workCycle: state.assignment!.workCycle, progress: null,
+    facts: { input: 'Current requirements', output: 'Candidate', resources: ['schema'], checkpointDue: null, wait: null, next: 'Review' } };
 }

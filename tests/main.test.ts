@@ -51,6 +51,7 @@ it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 o
   const { runCli } = await import('../src/cli.js');
   const large = 'x'.repeat(65537);
   const state = canonicalState();
+  state.execution = undefined;
   state.requirements = { algorithm: 'sha256', hash: createHash('sha256').update(large).digest('hex'), snapshot: large };
   vi.mocked(runCli).mockImplementation(() => {
     if (mode === 'read') readBodyState(`${metadataStart}\n${large}\n${metadataEnd}`, state.issue);
@@ -67,7 +68,7 @@ it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 o
   await import('../src/main.js');
   expect(stderr.mock.calls).toEqual([[mode === 'history'
     ? 'Refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
-    : mode === 'read' ? 'Refused: Production metadata exceeds 65536-byte cap\n' : 'Refused: Metadata body cannot fit 60000-byte target within 65536-byte cap: remaining entries are current, unfinished or referenced\n']]);
+    : mode === 'read' ? 'Refused: Production metadata exceeds 65536-byte cap\n' : expect.stringMatching(/^Refused: Metadata body cannot fit 60000-byte target within 65536-byte cap: largest protected fields requirements=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes\n$/)]]);
   expect(process.exitCode).toBe(2);
 });
 
