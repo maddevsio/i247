@@ -1,14 +1,15 @@
+import { currentDecision, readBodyState, refusePendingPublication } from './github-body.js';
 import { supersedePublications } from './publication-state.js';
 import { validateNotesLength } from './decision-notes.js';
 import { decisionsFor, validateDecisionNotes } from './decisions.js';
+import * as githubProcess from './github-process.js';
 import { readyTask } from './task-dependencies.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { GithubReserve, VerbRefusal } from './verb-refusal.js';
 import { agentAlias, assignmentAlias } from './agent-alias.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
-import { currentDecision, readBodyState, refusePendingPublication } from './github-body.js';
 import { updateGithubTask, recordGithubDecision } from './github-update.js';
 import { github, readinessForIssue } from './pr-observation.js';
 import { ciSnapshot } from './ci.js';
@@ -93,6 +94,9 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   if (retained) {
     operation = { projectId: input.projectId, issue: input.issue, requestId, action: 'retry' };
   } else if (input.command === 'task-assign') {
+    const core = githubProcess.githubCore();
+    const reserve = config.projects[input.projectId].capacity.github.reserve;
+    if (core && core.remaining < reserve) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
     const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
     if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
     operation = { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,
