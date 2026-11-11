@@ -23,7 +23,7 @@ async function taskView(fixture: ReturnType<typeof githubFixture>) {
 it('omits absent facts, keeps zero and false, escapes multiline text and ends with the next action', () => {
   expect(rendering.text('result', { missing: null, absent: undefined, empty: '', zero: 0, flag: false,
     nested: { reason: 'first\nsecond\rline ⏳ ⛔' }, list: ['one', { verdict: 'failed' }, null, {}], emptyList: [] }, 'read\nagain'))
-    .toBe('result\nzero: 0\nflag: false\nnested.reason: first second line ❔ ❔\nlist: one\nlist: verdict: failed\nnext: read again\n');
+    .toBe('result\nzero: 0\nflag: false\nnested.reason: first second line ⏳ ❔\nlist: one\nlist: verdict: failed\nnext: read again\n');
   for (const status of [{ status: 'published', next: 'review' }, { ready: true }, { ready: false }, { passed: true }, { passed: false }, {}]) {
     const output = rendering.operation('command', status);
     expect(output).not.toContain('null');
