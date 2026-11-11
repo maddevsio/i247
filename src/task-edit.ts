@@ -57,7 +57,8 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
       github(endpoint, { body });
       if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit readback mismatch; inspect before retry');
     }
-    write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}`);
+    const next = `Owner must run make task-reconcile PROJECT=${values.project} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${number}`;
+    write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);
   } catch (error) {
     if (error instanceof VerbRefusal) throw error;
     throw new VerbRefusal(String(error));

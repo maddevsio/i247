@@ -84,6 +84,12 @@
     "permission": "github.update"
   },
   {
+    "name": "task-reconcile",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N [FORMAT=json]",
+    "description": "Acknowledge changed requirements as the current owner",
+    "permission": "github.update"
+  },
+  {
     "name": "task-start",
     "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N [FORMAT=json]",
     "description": "Start your current assignment",

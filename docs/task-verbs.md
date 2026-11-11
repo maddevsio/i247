@@ -159,3 +159,7 @@ then verifies absence independently of local branches. It does not use
 `gh pr merge --delete-branch`, which can fail on a checked-out local branch and
 skip remote deletion. Already absent, protected or fork branches receive a
 one-line note; an unexpected failure or changed remote head stops delivery.
+
+After requirements change, the current owner acknowledges them with
+`make task-reconcile PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
+Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
