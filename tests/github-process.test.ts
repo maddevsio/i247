@@ -46,3 +46,26 @@ it('preserves rate-limit identity across domain recovery boundaries', () => {
   expect(() => rethrowGithubRateLimit(error)).toThrow(error);
   expect(rethrowGithubRateLimit(new Error('ordinary failure'))).toBeUndefined();
 });
+
+it('counts all GitHub boundaries, reuses only the viewer and resets on the next command', async () => {
+  const { withGithubCommand } = await import('../src/github-process.js');
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  vi.mocked(child.execFileSync).mockReturnValue('{}');
+  vi.mocked(child.spawnSync).mockReturnValue({ status: 0 } as ReturnType<typeof child.spawnSync>);
+  withGithubCommand(() => {
+    githubExec('gh', ['api', 'user'], options);
+    githubExec('gh', ['api', 'user'], options);
+    githubExec('git', ['status'], options);
+    githubExec('gh', ['api', 'repos/test', '--method', 'GET'], options);
+    githubExec('gh', ['api', 'repos/test', '--method', 'PATCH'], options);
+    githubSpawn('gh', ['pr', 'merge'], options);
+    githubCore();
+  });
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 5 (writes 2)\n');
+  await withGithubCommand(async () => { await Promise.resolve(); githubExec('gh', ['api', 'user'], options); });
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 1 (writes 0)\n');
+  expect(() => withGithubCommand(() => { throw new Error('refused'); })).toThrow('refused');
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 0 (writes 0)\n');
+  await expect(withGithubCommand(() => Promise.reject(new Error('async refusal')))).rejects.toThrow('async refusal');
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 0 (writes 0)\n');
+});

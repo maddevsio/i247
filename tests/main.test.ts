@@ -25,11 +25,11 @@ it('prints expected refusals on one stderr line with exit 2 and preserves unexpe
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     if (expected) {
       await import('../src/main.js');
-      expect(stderr.mock.calls).toEqual([[expected === 'reserve' ? 'GitHub reserve: 1499 left < 1500, resets 14:33\n' : expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : 'Refused: Delivery blocked: Missing result Review required\n']]);
+      expect(stderr.mock.calls).toEqual([[expected === 'reserve' ? 'GitHub reserve: 1499 left < 1500, resets 14:33\n' : expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : 'Refused: Delivery blocked: Missing result Review required\n'], ['github calls: 0 (writes 0)\n']]);
       expect(process.exitCode).toBe(2);
     } else {
       await expect(import('../src/main.js')).rejects.toBe(error);
-      expect(stderr).not.toHaveBeenCalled();
+      expect(stderr.mock.calls).toEqual([['github calls: 0 (writes 0)\n']]);
       expect(process.exitCode).toBeUndefined();
     }
     expect(stdout).not.toHaveBeenCalled();
@@ -45,7 +45,7 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'sample', '--role', 'reviewer', '--session', 'test', '--issue', '8', '--pr', '17', '--verdict', 'approve', '--notes', notes, command], { cwd: process.cwd(), env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expect(result.status).toBe(2);
   expect(result.stdout).toBe('');
-  expect(result.stderr).toBe('Refused: NOTES limit is 16000 characters; actual length 16001\n');
+  expect(result.stderr).toBe('Refused: NOTES limit is 16000 characters; actual length 16001\ngithub calls: 0 (writes 0)\n');
   directory.remove();
 }, 35000);
 
@@ -72,14 +72,14 @@ it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 o
   await import('../src/main.js');
   expect(stderr.mock.calls).toEqual([[mode === 'history'
     ? 'Refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
-    : mode === 'read' ? 'Refused: Production metadata exceeds 65536-byte cap\n' : expect.stringMatching(/^Refused: Metadata body cannot fit 60000-byte target within 65536-byte cap: largest protected fields requirements=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes\n$/)]]);
+    : mode === 'read' ? 'Refused: Production metadata exceeds 65536-byte cap\n' : expect.stringMatching(/^Refused: Metadata body cannot fit 60000-byte target within 65536-byte cap: largest protected fields requirements=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes\n$/)], ['github calls: 0 (writes 0)\n']]);
   expect(process.exitCode).toBe(2);
 });
 
 it.each(['task-assign', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'deliver'])('refuses unsupported %s schema help with exit 2 instead of a stack trace', command => {
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', 'command-help', command], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expect(result.status).toBe(2);
-  expect(result.stderr).toBe('Refused: Input schema help supports task-update and task-decision; use make help for verb parameters\n');
+  expect(result.stderr).toBe('Refused: Input schema help supports task-update and task-decision; use make help for verb parameters\ngithub calls: 0 (writes 0)\n');
   expect(result.stdout).toBe('');
 }, 35000);
 
@@ -97,11 +97,11 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   const refused = spawnSync(process.execPath, args, options);
   expect(refused.status).toBe(2);
   expect(refused.stdout).toBe('');
-  expect(refused.stderr).toBe('GitHub rate limit: 0 left, resets 14:33\n');
+  expect(refused.stderr).toBe(`GitHub rate limit: 0 left, resets 14:33\ngithub calls: 2 (writes ${command === 'task-new' ? 1 : 0})\n`);
   writeFileSync(mode, 'success');
   const retry = spawnSync(process.execPath, args, options);
   expect(retry.status).toBe(0);
-  expect(retry.stderr).toBe('');
+  expect(retry.stderr).toMatch(/^github calls: \d+ \(writes \d+\)\n$/);
   directory.remove();
 }, 35000);
 
@@ -109,6 +109,6 @@ it('refuses branch writes with a single runtime diagnostic before any external w
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expect(result.status).toBe(2);
   expect(result.stdout).toBe('');
-  expect(result.stderr.trim().split('\n')).toHaveLength(1);
+  expect(result.stderr.trim().split('\n')).toHaveLength(2);
   expect(result.stderr).toContain('Refused: Live writes require a verified release; use make -s -C');
 });
