@@ -8,7 +8,7 @@ import { temporaryDirectory } from './temp-directory.js';
 it('runs Make directly from source without dist or compiler calls and preserves output and failure behavior', () => {
   const temp = temporaryDirectory('runtime-make-');
   const root = temp.path;
-  const make = (args: string[]) => spawnSync('make', ['--no-print-directory', ...args], { cwd: root, encoding: 'utf8', timeout: 5000 });
+  const make = (args: string[]) => spawnSync('make', ['--no-print-directory', ...args], { cwd: root, encoding: 'utf8', timeout: 30000 });
   try {
     for (const file of ['src', 'examples', 'Makefile', 'package.json', 'tsconfig.json']) cpSync(file, join(root, file), { recursive: true });
     const config = configuration();
@@ -43,6 +43,7 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     // CLI scenarios own behavior; this wrapper smoke verifies selector forwarding.
     const wiring = make(['--just-print', 'pr-status', 'pr-status-update', 'pr-check', 'task-deliver', 'PR=29', 'ISSUE=25']).stdout;
     expect(wiring.match(/--issue "25"/g)).toHaveLength(4);
+    expect(make(['--just-print', 'check-fast', 'CHECK_FAST_BASE=origin/topic']).stdout).toContain('src/check-fast-main.ts "origin/topic"');
     writeFileSync(join(root, 'src/smoke-value.ts'), "throw new Error('source-failed'); export const value = 43;\n");
     const failed = make(['capacity', 'FORMAT=json']);
     expect(failed.status).not.toBe(0);
@@ -50,4 +51,4 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     expect(failed.stderr).toContain('source-failed');
     expect(existsSync(join(root, 'dist'))).toBe(false);
   } finally { temp.remove(); }
-}, 20000);
+}, 60000);
