@@ -18,7 +18,7 @@ const quota = z.object({
   observed_at: timestamp.nullable(),
   ordinary_usage_allowed: z.boolean().nullable(),
   freshness: z.enum(['live', 'cache_fresh', 'last_known']).nullable().optional(),
-  pools: z.array(z.object({ windows: z.array(window).max(8) })).max(32),
+  pools: z.array(z.object({ windows: z.array(window).max(8), credits: z.object({ has_credits: z.boolean().nullable(), unlimited: z.boolean().nullable() }).nullable().optional() })).max(32),
 });
 
 /** Strip identities, account/catalog metadata, labels and arbitrary source/error strings. */
@@ -30,7 +30,7 @@ export const externalCapacitySchema = z.object({
 });
 
 export const capacityResultSchema = z.object({
-  source: z.enum(['unconnected', 'command']),
+  source: z.enum(['builtin', 'command']),
   status: z.enum(['available', 'unknown']),
   reason: z.enum(['unconnected', 'timeout', 'output_limit', 'command_failed', 'malformed', 'stale']).nullable(),
   observed_at: timestamp.nullable(),

@@ -1,3 +1,4 @@
+import { builtinCapacity } from './capacity-native.js';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -72,10 +73,10 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>): Snapshot
   }
 }
 
-/** Advisory command port: no model calls, routing, polling, or provider collector duplication. */
-export function capacitySnapshot(config: FactoryConfig): Snapshot {
+/** Advisory observations only: no model calls, routing or polling. */
+export async function capacitySnapshot(config: FactoryConfig): Promise<Snapshot> {
   const source = config.capacitySource;
-  if (!source) return unknown('unconnected', 'unconnected');
+  if (!source) return builtinCapacity();
   const key = createHash('sha256').update(JSON.stringify([source.command, source.cwd])).digest('hex');
   const now = Date.now();
   try {

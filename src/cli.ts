@@ -12,7 +12,7 @@ import { startupContext } from './bootstrap.js';
 import { runGithubCommand } from './github-cli.js';
 
 /** CLI commands use the same schemas, identity binding and domain authorization. */
-export function runCli(args: string[], write: (text: string) => void): void {
+export function runCli(args: string[], write: (text: string) => void): void | Promise<void> {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
     sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
@@ -62,9 +62,7 @@ export function runCli(args: string[], write: (text: string) => void): void {
     if (values.project !== undefined) throw new Error('capacity is factory-wide and does not accept project');
     const config = loadConfig(values.config);
     authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
-    const snapshot = capacitySnapshot(config);
-    write(`${JSON.stringify(snapshot, null, 2)}\n`);
-    return;
+    return capacitySnapshot(config).then(snapshot => { write(`${JSON.stringify(snapshot, null, 2)}\n`); });
   }
   if (command === 'context-get') {
     if (!values.config || !values.role || !values.project) throw new Error('context-get requires --config PATH --role ROLE --project PROJECT');
