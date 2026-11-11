@@ -18,7 +18,7 @@ function availableCommands(config: FactoryConfig, role: string) {
 export function roleCommands(config: FactoryConfig, role: string) {
   const advertised = ['briefing', 'task-status', 'pr-status', 'ci-status', 'capacity',
     'task-new', 'task-assign', 'task-release', 'task-ready', 'deliver', 'task-start', 'task-result', 'review', 'decide', 'board'];
-  return availableCommands(config, role).filter(command => advertised.includes(command.name))
+  return availableCommands(config, role).filter(command => advertised.includes(command.name) && (command.name !== 'board' || role === config.topology.coordinator))
     .map(({ name, inputs, description }) => ({ command: `make ${name}`, inputs, description }));
 }
 

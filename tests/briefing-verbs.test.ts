@@ -20,7 +20,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
     const source = startupContext(config, role, 'sample');
     const context = JSON.parse(source);
     if (context.decisionGuidance) expect(renderBriefing(source)).toContain('16000 characters');
-    expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual([...names, 'board'].map(name => `make ${name}`));
+    expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual([...names, ...(role === 'coordinator' ? ['board'] : [])].map(name => `make ${name}`));
     for (const output of [source, renderBriefing(source)]) {
       for (const legacy of ['task-update', 'task-decision', 'command-help', 'pr-check', 'pr-status-update', 'task-deliver', 'ci-check', 'verify']) {
         expect(output).not.toMatch(new RegExp(`make ${legacy}\\b`));

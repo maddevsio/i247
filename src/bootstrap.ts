@@ -21,7 +21,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     validation: { local: 'make check-fast: typecheck, lint, Vitest changed tests against merge base with origin/main (override CHECK_FAST_BASE). Full make check locally when explicitly needed or the exact-SHA CI run is queued; report the local result for that SHA.',
       ci: 'Push; dispatch once per ci-status hint; make ci-status SHA=<full-head-sha> REF=<branch> PR=N WAIT=1; on success publish task-result immediately. Exact-SHA CI must pass make check.',
       failure: 'Read ci-status brief, fix, run make check-fast and push.',
-      ...(roleId === config.topology.coordinator ? { action: 'Run make board first on start and every event/tick. Act immediately on start and every event/tick while actionable: assign ready tasks, prompt green-CI owners for results, assign review after results, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
+      ...(roleId === config.topology.coordinator ? { action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, prompt green-CI owners for results, assign review after results, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
     taskTemplate: roleId === config.topology.coordinator ? '.github/ISSUE_TEMPLATE/task.md' : null,
     taskCreation: roleId === config.topology.coordinator && role.permissions.includes('github.update')

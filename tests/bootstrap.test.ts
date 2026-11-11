@@ -54,7 +54,6 @@ describe('CLI bootstrap contract', () => {
     const config = configuration();
     const context = JSON.parse(startupContext(config, 'coordinator', 'sample'));
     expect(context.queue.command).toBe("make board PROJECT='sample' CONFIG='examples/factory.yaml'");
-    expect(context.validation.action).toContain('make board');
     expect(context.next).toContain('make board');
     expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
     expect(JSON.parse(startupContext(config, 'implementer', 'sample')).queue).toBeNull();
