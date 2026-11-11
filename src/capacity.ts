@@ -1,3 +1,4 @@
+import { githubCore } from './github-process.js';
 import { builtinCapacity } from './capacity-native.js';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -75,6 +76,10 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>): Snapshot
 
 /** Advisory observations only: no model calls, routing or polling. */
 export async function capacitySnapshot(config: FactoryConfig): Promise<Snapshot> {
+  return { ...await subscriptionCapacity(config), github: githubCore() };
+}
+
+async function subscriptionCapacity(config: FactoryConfig): Promise<Snapshot> {
   const source = config.capacitySource;
   if (!source) return builtinCapacity();
   const key = createHash('sha256').update(JSON.stringify([source.command, source.cwd])).digest('hex');

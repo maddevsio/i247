@@ -1,3 +1,4 @@
+import { GithubRateLimit } from '../src/github-process.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -112,4 +113,7 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   expect(() => s.run()).toThrow('sole body writer');
   vi.mocked(execFileSync).mockImplementation(() => { throw new Error('Network unavailable'); });
   expect(() => s.run()).toThrow('Network unavailable');
+  const limited = new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33');
+  vi.mocked(execFileSync).mockImplementation(() => { throw limited; });
+  expect(() => s.run()).toThrow(limited);
 });

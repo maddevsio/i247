@@ -1,0 +1,46 @@
+import { VerbRefusal } from './verb-refusal.js';
+import { execFileSync, spawnSync, type ExecFileSyncOptionsWithStringEncoding, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
+import { z } from 'zod';
+
+const coreSchema = z.object({ resources: z.object({ core: z.object({
+  remaining: z.number().int().nonnegative(), limit: z.number().int().positive(), reset: z.number().int().nonnegative(),
+}) }) });
+
+/** This endpoint does not consume the core quota; failures remain unknown. */
+export function githubCore() {
+  try {
+    const result = spawnSync('gh', ['api', '--hostname', 'github.com', 'rate_limit'], {
+      encoding: 'utf8', timeout: 30000, maxBuffer: 65536, stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    if (result.error || result.status !== 0) return null;
+    const core = coreSchema.parse(JSON.parse(result.stdout)).resources.core;
+    return { remaining: core.remaining, limit: core.limit, resets_at: new Date(core.reset * 1000).toISOString() };
+  } catch { return null; }
+}
+
+export class GithubRateLimit extends VerbRefusal {}
+
+export function rethrowGithubRateLimit(error: unknown) {
+  if (error instanceof GithubRateLimit) throw error;
+}
+
+function checkRateLimit(stderr: unknown) {
+  if (!/\b(?:403|429)\b/.test(String(stderr)) || !/rate.?limit/i.test(String(stderr))) return;
+  const core = githubCore();
+  throw new GithubRateLimit(`GitHub rate limit: ${core?.remaining ?? 'unknown'} left, resets ${core?.resets_at.slice(11, 16) ?? 'unknown'}`);
+}
+
+/** Keep subprocess failures private until the CLI renders a sanitized refusal. */
+export function githubExec(command: string, args: readonly string[], options: ExecFileSyncOptionsWithStringEncoding): string {
+  try { return execFileSync(command, args, { ...options, stdio: ['pipe', 'pipe', 'pipe'] }); }
+  catch (error) {
+    checkRateLimit((error as { stderr?: unknown }).stderr);
+    throw error;
+  }
+}
+
+export function githubSpawn(command: string, args: readonly string[], options: SpawnSyncOptionsWithStringEncoding) {
+  const result = spawnSync(command, args, options);
+  if (result.status !== 0) checkRateLimit(result.stderr);
+  return result;
+}

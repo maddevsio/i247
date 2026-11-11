@@ -1,7 +1,7 @@
 import { readBodyState, type BodyState } from './github-body.js';
 import { requirementsText } from './markdown-source.js';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { githubExec as execFileSync } from './github-process.js';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 
