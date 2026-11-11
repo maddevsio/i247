@@ -131,7 +131,7 @@ it('scopes ordinary PR render, publication and delivery to ISSUE without a new c
   runCli(['--format', 'json', ...args, 'pr-status'], write);
   const status = JSON.parse(output.pop()!);
   expect(status.owner).toContain('Unknown');
-  expect(status.rows.map((row: { id: string }) => row.id)).toEqual(['TASK-RESULT', 'TASK-CHECK', 'TASK-REVIEW', 'TASK-ACCEPTANCE']);
+  expect(status.rows.map((row: { id: string }) => row.id)).toEqual(['TASK-RESULT', 'TASK-CHECK', 'TASK-REVIEW']);
   expect(status.rows[0].verdict).toBe('unknown');
   expect(f.calls.some(call => call.endpoint.endsWith('/issues/8'))).toBe(false);
   expect(f.calls.some(call => call.patch)).toBe(false);

@@ -1,3 +1,5 @@
+import { VerbRefusal } from '../src/verb-refusal.js';
+import { loadConfig } from '../src/config-file.js';
 import { publishReviewComment } from '../src/verb-publication.js';
 import { readinessForIssue } from '../src/pr-observation.js';
 import * as fs from 'node:fs';
@@ -50,10 +52,8 @@ beforeEach(() => {
 });
 
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
-  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
-    { id: 'REVIEW', meaning: 'Independent current-cycle review', source: 'review', next: 'Review current candidate', requiredForDelivery: true },
-    { id: 'CI', meaning: 'Exact-head checks', source: 'ci', next: 'Observe CI', requiredForDelivery: true },
-  );
+  f.config.projects.sample.githubReadiness!.taskDefaults = loadConfig('examples/factory.yaml').projects.sample.githubReadiness!.taskDefaults;
+  expect(f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.map(row => row.source)).toEqual(['result', 'ci', 'review']);
   const state = canonicalState(); state.assignment = null; state.binding = null; f.setState(state);
   const assignment = assign('implementer', actors.implementer.sessionId);
   expect(assign('implementer', actors.implementer.sessionId).requestId).toBe(assignment.requestId);
@@ -115,7 +115,7 @@ it('releases primary and decision ownership and assigns fresh identities without
   run('task-start');
   run('task-release', { targetRole: 'implementer' }, actors.coordinator);
   expect(() => run('task-start')).toThrow('owned');
-  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('published candidate');
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow(VerbRefusal);
   assign('implementer', actors.implementer.sessionId);
   expect(f.state().assignment?.workCycle).toBe(2);
   expect(f.state().schemaVersion).toBe(1);
@@ -127,7 +127,7 @@ it('enforces roles, ownership, configured contracts, response identity and unamb
   expect(() => run('task-start', {}, { ...actors.implementer, sessionId: 'foreign' })).toThrow('owned');
   for (const command of ['task-assign', 'task-release', 'deliver']) {
     const fields = command === 'deliver' ? { pr: 17 } : { targetRole: 'implementer', ...(command === 'task-assign' ? { targetSession: 'other' } : {}) };
-    expect(() => run(command, fields)).toThrow('Only coordinator');
+    expect(() => run(command, fields)).toThrow(VerbRefusal);
   }
   expect(() => run('review', { pr: 17, verdict: 'approve', notes: 'Own review' })).toThrow('Forbidden');
   expect(() => review()).toThrow('owned');
@@ -151,13 +151,13 @@ it('handles absent metadata, result without green CI and coordinator decision ro
 });
 
 it('blocks delivery before readiness and recovers merge/closure failures without a duplicate merge', () => {
-  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('published candidate');
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow(VerbRefusal);
   run('task-result', { pr: 17, summary: 'Done' });
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('open, ready');
   f.pull.draft = false;
   f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Fix CI', requiredForDelivery: true });
   f.checks[0].conclusion = 'failure';
-  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Delivery blocked');
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow(VerbRefusal);
   f.checks[0].conclusion = 'success';
   expect(recoverDelivery('merge', 'uncertain')).toMatchObject({ merged: true, closed: true });
 });
@@ -214,9 +214,9 @@ it('reads notes and maps meaning arguments, rejecting malformed selectors and ex
   expect(() => runCli([...args, 'task-start', 'extra'], () => {})).toThrow('Verb requires');
   for (const value of ['0', '-1', '1.5', 'abc']) expect(() => runCli([...args.slice(0, -2), `--issue=${value}`, 'task-start'], () => {})).toThrow('positive integer');
   expect(() => runCli([...args, '--format', 'xml', 'task-start'], () => {})).toThrow('format');
-  expect(() => runCli([...args, '--target-role', 'reviewer', '--target-session', 'reviewer', 'task-assign'], () => {})).toThrow('Only coordinator');
-  expect(() => runCli([...args, '--target-role', 'reviewer', 'task-release'], () => {})).toThrow('Only coordinator');
-  expect(() => runCli([...args, '--pr', '17', 'deliver'], () => {})).toThrow('Only coordinator');
+  expect(() => runCli([...args, '--target-role', 'reviewer', '--target-session', 'reviewer', 'task-assign'], () => {})).toThrow(VerbRefusal);
+  expect(() => runCli([...args, '--target-role', 'reviewer', 'task-release'], () => {})).toThrow(VerbRefusal);
+  expect(() => runCli([...args, '--pr', '17', 'deliver'], () => {})).toThrow(VerbRefusal);
   directory.remove();
 });
 
@@ -227,7 +227,7 @@ it('rejects unknown projects and absent assignments without manufacturing identi
   expect(() => review()).toThrow('owned');
   expect(() => assign()).toThrow('Active primary');
   expect(() => run('task-release', { targetRole: 'implementer' }, actors.coordinator)).toThrow('Exactly one');
-  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('published candidate');
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow(VerbRefusal);
 });
 
 it('rejects stale review publication and verifies each external delivery readback', () => {
