@@ -73,8 +73,8 @@ Main commands (replace example IDs with your assigned issue, PR and full SHA):
 | `make decide PROJECT=sample ROLE=acceptor SESSION=thread ISSUE=65 PR=123 VERDICT=accept NOTES=notes.md` | Publish the role’s configured independent decision |
 | `make pr-status PROJECT=sample PR=123 ISSUE=65` | Read PR readiness |
 | `make ci-status PROJECT=sample SHA=full-sha PR=123 REF=feature-branch` | Observe candidate CI and suggested action |
-| `make pr-check PROJECT=sample PR=123 ISSUE=65 SHA=full-sha` | Check delivery prerequisites |
-| `make task-deliver PROJECT=sample PR=123 ISSUE=65 SHA=full-sha` | Evaluate the delivery gate |
+| `make pr-check PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=123 ISSUE=65 SHA=full-sha` | Check delivery prerequisites |
+| `make task-deliver PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=123 ISSUE=65 SHA=full-sha` | Evaluate the delivery gate |
 | `make check` | Run all quality gates |
 
 For example, after bootstrap, read issue 65 and its assignment with

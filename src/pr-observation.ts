@@ -1,4 +1,5 @@
 import { VerbRefusal } from './verb-refusal.js';
+import { assertBodyBudget, githubBodyByteLimit } from './body-budget.js';
 import { readBodyState, type BodyState } from './github-body.js';
 import { requirementsText } from './markdown-source.js';
 import { createHash } from 'node:crypto';
@@ -6,7 +7,7 @@ import { githubExec as execFileSync } from './github-process.js';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 
-type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']>;
+type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string };
 export type ReadinessConfig = ProjectReadiness & NonNullable<ProjectReadiness['taskDefaults']> & { issue: number };
 
 /** Every issue uses the same configured task criteria. */
@@ -27,7 +28,7 @@ const reviewSchema = z.object({ id: z.number(), commit_id: sha, state: z.string(
 /** Bounded GitHub transport. No shell interpolation, local production store or cached success. */
 export function github(endpoint: string, body?: { body: string }): unknown {
   const args = ['api', endpoint];
-  if (body) args.push('--method', 'PATCH', '--input', '-');
+  if (body) { assertBodyBudget(body.body, githubBodyByteLimit); args.push('--method', 'PATCH', '--input', '-'); }
   try {
     return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', timeout: 30000,
       maxBuffer: 16 * 1024 * 1024, input: body ? JSON.stringify(body) : undefined, stdio: ['pipe', 'pipe', 'pipe'] }));

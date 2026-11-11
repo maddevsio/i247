@@ -10,8 +10,8 @@ it('advertises read commands and only permitted role verbs in both briefing form
   const config = configuration();
   const reads = ['briefing', 'task-status', 'pr-status', 'ci-status'];
   const roles = {
-    coordinator: [...reads, 'capacity', 'task-assign', 'task-release', 'deliver', 'task-new', 'task-ready', 'task-edit', 'handover'],
-    implementer: [...reads, 'task-start', 'task-result'],
+    coordinator: [...reads, 'capacity', 'task-assign', 'task-reconcile', 'task-release', 'deliver', 'task-new', 'task-ready', 'task-edit', 'handover'],
+    implementer: [...reads, 'task-reconcile', 'task-start', 'task-result'],
     reviewer: [...reads, 'review', 'decide'],
     acceptor: [...reads, 'decide'],
     observer: [...reads, 'capacity'],
@@ -30,6 +30,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
         expect(output).not.toMatch(new RegExp(`make ${legacy}\\b`));
       }
       if (!context.decisionGuidance || output === source) {
+        expect(output).toContain('pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION');
         expect(output).toContain('exact-SHA CI run is queued');
         expect(output).toContain('report the local result for that SHA');
       }

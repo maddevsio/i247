@@ -1,3 +1,4 @@
+import { commandReceipt, finishCommand } from '../src/command-receipt.js';
 import { dependencyHeader as header } from './dependency-fixture.js';
 import * as taskOutput from '../src/output/task-status.js';
 import { readinessForIssue } from '../src/pr-observation.js';
@@ -183,7 +184,7 @@ describe('bounded actionable GitHub task status', () => {
     currentBody = 'header not authoritative\n'+body;
     expect(status().requirements).toContain('Matched');
     currentBody += 'New requirements\n';
-    expect(status()).toMatchObject({ phase: '⛔ blocked — requirements changed', owner: 'github-pilot-worker', trigger: 'New matching owner/cycle requirements-reconcile record' });
+    expect(status()).toMatchObject({ next: expect.stringContaining('make task-reconcile'), phase: '⛔ blocked — requirements changed', owner: 'github-pilot-worker', trigger: 'New matching owner/cycle requirements-reconcile record' });
     expect(status().reason).toContain(digest(issueRequirements(currentBody)));
     const snapshot = issueRequirements(currentBody);
     records.push(comment(3, { ...relation, kind: 'requirements-reconcile', requestId: 'explicit-reconciliation', requirements: { ...requirements, hash: digest(snapshot), snapshot } }));
@@ -368,4 +369,25 @@ it('projects English and Russian dependency states in status JSON, text and mark
     expect(taskOutput.renderTask(projectTaskStatus(settings(), 8), { project: 'sample', config: 'x' })).toContain('depends: —');
     expect(taskStatusMarkdown(projectTaskStatus(settings(), 8))).toContain('**Depends:** —');
   }
+});
+
+
+it('projects command starts and completion in task-status JSON, text and markdown', () => {
+  const f = githubFixtures.githubFixture();
+  const state = githubFixtures.canonicalState();
+  const receipt = commandReceipt({ role: 'implementer', sessionId: state.assignment!.sessionId },
+    { verb: 'task-result', issue: 8, pr: 17, head: 'a'.repeat(40), alias: 'implementer-8', recovery: 'Repeat original task-result' }, { requestId: 'original' }, '2026-11-11T14:12:00.000Z');
+  state.requests.push(receipt, { id: 'legacy', digest: 'a'.repeat(64), publication: null });
+  f.setState(state);
+  const project = f.config.projects.sample.githubReadiness!;
+  const running = projectTaskStatus(project, 8);
+  expect(running.commands).toEqual([expect.objectContaining({ requestId: receipt.id, summary: 'in flight: implementer-8 task-result since 14:12', finishedAt: null, exit: null })]);
+  expect(taskOutput.renderTask(running, { project: 'sample', config: 'examples/factory.yaml' })).toContain('in flight: implementer-8 task-result since 14:12');
+  expect(taskStatusMarkdown(running)).toContain('in flight: implementer-8 task-result since 14:12');
+  finishCommand(receipt, '2026-11-11T14:13:02.000Z', 2);
+  f.setState(state);
+  const finished = projectTaskStatus(project, 8);
+  expect(finished.commands[0]).toMatchObject({ startedAt: receipt.command!.startedAt, finishedAt: '2026-11-11T14:13:02.000Z', exit: 2 });
+  expect(taskOutput.renderTask(finished, { project: 'sample', config: 'examples/factory.yaml' })).toContain('finished: implementer-8 task-result since 14:12; end 2026-11-11T14:13:02.000Z; exit 2');
+  expect(taskStatusMarkdown(finished)).not.toContain('in flight:');
 });

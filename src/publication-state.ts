@@ -1,3 +1,4 @@
+import { assertBodyBudget } from './body-budget.js';
 import { z } from 'zod';
 import { VerbRefusal } from './verb-refusal.js';
 import { readBodyState, replaceBodyState, type BodyState } from './github-body.js';
@@ -25,14 +26,16 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
 }
 
 /** A body writer retires observed receipts durably, preserving all other metadata. */
-export function retiredPublicationBody(settings: Pick<ReadinessConfig, 'repository'>, body: string, url: string) {
+export function retiredPublicationBody(settings: Pick<ReadinessConfig, 'repository' | 'metadataBudgetBytes'>, body: string, url: string) {
   const state = readBodyState(body, url);
   const original = JSON.stringify(state);
   supersedePublications(settings, state);
-  if (JSON.stringify(state) === original) return body;
+  if (!state) { assertBodyBudget(body, settings.metadataBudgetBytes); return body; }
+  const prepared = replaceBodyState(body, state, settings.metadataBudgetBytes);
+  if (prepared === body && JSON.stringify(state) === original) return body;
   state!.version++;
   state!.updatedAt = new Date().toISOString();
-  return replaceBodyState(body, state!);
+  return replaceBodyState(body, state!, settings.metadataBudgetBytes);
 }
 
 /** Persist retirement before non-metadata side effects, with preflight and exact readback. */
