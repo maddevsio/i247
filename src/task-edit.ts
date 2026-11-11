@@ -1,15 +1,15 @@
 import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js';
 import { issueRequirements } from './task-observation.js';
-import { metadataStart, metadataEnd, readBodyState, refusePendingPublication } from './github-body.js';
 import { taskState } from './task-state.js';
+import * as bodyState from './github-body.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { z } from 'zod';
-import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
+import * as fs from 'node:fs';
 import { retiredPublicationBody, supersedePublications } from './publication-state.js';
 import { authorize } from './authorization.js';
-import { english, translations, taskText, references, renderTaskTemplate } from './task-template.js';
 import { managedSection } from './markdown-source.js';
+import * as template from './task-template.js';
 
 /** Edit requirements and admission labels; retain managed evidence bound to its original hash. */
 export function runTaskEdit(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {
@@ -29,8 +29,8 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const endpoint = `repos/${settings.repository}/issues/${number}`;
     const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), labels: z.array(z.object({ name: z.string() })), pull_request: z.never().optional() });
     const original = schema.parse(github(endpoint));
-    const locale = translations[project.language] ?? english;
-    const input = (values['input-file'] ? readFileSync(String(values['input-file']), 'utf8') : issueRequirements(original.body)).replaceAll('\r\n', '\n').trim();
+    const locale = template.translations[project.language] ?? template.english;
+    const input = (values['input-file'] ? fs.readFileSync(String(values['input-file']), 'utf8') : issueRequirements(original.body)).replaceAll('\r\n', '\n').trim();
     const lines = input.split('\n');
     if (lines[0] !== `| ${locale.columns.join(' | ')} |` || lines[1] !== '| --- | --- |') throw new Error('Expected task header table in project language');
     const links = locale.rows.map((row, index) => {
@@ -38,19 +38,19 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
       const line = lines[index + 2];
       if (!line?.startsWith(prefix) || !line.endsWith(' |')) throw new Error(`Expected header row: ${row}`);
       const value = line.slice(prefix.length, -2);
-      return references(value === '—' ? undefined : value.replaceAll(', ', ','), english.rows[index]);
+      return template.references(value === '—' ? undefined : value.replaceAll(', ', ','), template.english.rows[index]);
     });
-    const text = taskText(lines.slice(5).join('\n'), locale);
-    const { body: requirements, ready } = renderTaskTemplate(settings.repository, locale, text, links);
+    const text = template.taskText(lines.slice(5).join('\n'), locale);
+    const { body: requirements, ready } = template.renderTaskTemplate(settings.repository, locale, text, links);
     const label = requestedState === 'backlog' ? 'backlog' : ready ? 'ready' : 'waiting';
     if (original.labels.some(l => l.name === 'backlog') && requestedState === 'auto' && actor.role !== 'root') throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
     const labels = [...original.labels.map(l => l.name).filter(name => !['ready', 'waiting', 'backlog'].includes(name)), label];
-    const state = readBodyState(original.body, original.html_url);
+    const state = bodyState.readBodyState(original.body, original.html_url);
     supersedePublications(settings, state);
-    refusePendingPublication(state);
+    bodyState.refusePendingPublication(state);
     if (!state && values['input-file']) throw new Error('task-edit requires existing managed metadata; no migration');
     const source = retiredPublicationBody(settings, original.body, original.html_url);
-    const sections = [[metadataStart, metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
+    const sections = [[bodyState.metadataStart, bodyState.metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
       .flatMap(([start, end]) => {
         const section = managedSection(source, start, end);
         return section ? [section] : [];
