@@ -39,5 +39,8 @@ restart, ownership and invalid transitions. See [quality rules](../AGENTS.md).
 `deliver-queue.ts` selects published approved issues by configured priority labels
 and approval age, then re-observes each candidate before guarded delivery. It reports
 per-item blockers and retry input without replacing specialist evidence. Current-base
-exact-head green candidates use the canonical delivery publisher; automated clean base
-merges and CI recovery remain a separate integration slice.
+exact-head green candidates use the canonical delivery publisher. `queue-merge.ts`
+prepares clean two-parent Git objects, retains an immutable bound plan before its
+exact-lease push, and observes the remote head on retry. It never changes a checkout.
+The queue re-observes readiness after preparation; automatic CI dispatch/wait recovery
+remains the follow-up integration in #197.
