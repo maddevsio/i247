@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
+import { renderTaskNew } from './output/task-new.js';
 import { markdownLines } from './markdown-source.js';
 
 const english = { columns: ['Field', 'Value'], rows: ['Parent', 'Depends on', 'Blocks'], sections: ['Problem / goal', 'In scope', 'Out of scope', 'Acceptance criteria'] };
@@ -49,7 +50,7 @@ function taskText(source: string, locale: typeof english): string {
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
 export function runTaskNew(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {
-  const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'parent', 'depends', 'blocks', 'dry-run'];
+  const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'parent', 'depends', 'blocks', 'dry-run', 'format'];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
       !values.config || !values.project || !values.role || !values.session || !values.title || !values['input-file']) throw new Error('task-new requires config, project, trusted role/session, title and input-file; no extra arguments');
   const config = loadConfig(String(values.config));
@@ -78,9 +79,11 @@ export function runTaskNew(values: Record<string, string | boolean | undefined>,
   const label = ready ? 'ready' : 'waiting';
   const payload = { title, body, labels: [label] };
   if (values['dry-run']) {
-    write(`${JSON.stringify({ dryRun: true, repository, language: project.language, ...payload })}\n`);
+    const preview = { dryRun: true, repository, language: project.language, ...payload };
+    write(values.format === 'json' ? `${JSON.stringify(preview)}\n` : renderTaskNew(preview));
     return;
   }
-  const result: unknown = JSON.parse(execFileSync('gh', ['api', '--method', 'POST', `repos/${repository}/issues`, '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) }));
-  write(`${JSON.stringify({ repository, label, issue: result })}\n`);
+  const result = JSON.parse(execFileSync('gh', ['api', '--method', 'POST', `repos/${repository}/issues`, '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) })) as { number: number; html_url: string };
+  const receipt = { repository, label, issue: result };
+  write(values.format === 'json' ? `${JSON.stringify(receipt)}\n` : renderTaskNew(receipt));
 }

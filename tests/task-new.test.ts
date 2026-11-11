@@ -24,12 +24,12 @@ function scenario() {
   writeFileSync(configPath, JSON.stringify(config));
   writeFileSync(input, source);
   const output: string[] = [];
-  const args = ['--config', configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--input-file', input, 'task-new'];
+  const args = ['--config', configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--format', 'json', '--input-file', input, 'task-new'];
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
   const gh = vi.mocked(execFileSync);
   gh.mockReset();
   gh.mockImplementation((_cmd, args, options) => {
-    if (args!.includes('POST')) return JSON.stringify({ number: 90, body: JSON.parse(String((options as { input: string }).input)).body });
+    if (args!.includes('POST')) return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: JSON.parse(String((options as { input: string }).input)).body });
     const number = Number(String(args![1]).split('/').at(-1));
     return JSON.stringify({ number, state: 'closed' });
   });
@@ -165,4 +165,17 @@ it.each(['en', 'ru'])('assigns a generated %s task through the owning harness an
   mutations.updateGithubTask(fixture.config, actors.coordinator, operation, clock);
   expect(fixture.state(18).requirements).toEqual(before);
   fixture.ciSpy.mockRestore();
+});
+
+it('defaults to compact text for creation and includes the complete body in dry-run text', () => {
+  const s = scenario();
+  const args = s.args.filter((value, index) => value !== '--format' && s.args[index - 1] !== '--format');
+  s.run([], args);
+  expect(s.output[0]).toContain('task-new created');
+  expect(s.output[0]).toContain('https://github.com/maddevsio/project-24-7/issues/90');
+  expect(s.output[0]).toContain('label: ready');
+  s.run(['--dry-run'], args);
+  expect(s.output[1]).toContain('task-new validated (dry run)');
+  expect(s.output[1]).toContain(source);
+  expect(s.output[1]).toContain('labels: ready');
 });
