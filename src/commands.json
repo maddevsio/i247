@@ -102,6 +102,12 @@
     "permission": "review.record"
   },
   {
+    "name": "decide",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N PR=N VERDICT=configured-verdict NOTES=path [FORMAT=json]",
+    "description": "Record the configured independent decision",
+    "permission": "github.decision"
+  },
+  {
     "name": "task-release",
     "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N TARGET_ROLE=id [FORMAT=json]",
     "description": "Release current role assignment",

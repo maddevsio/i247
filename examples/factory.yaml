@@ -22,11 +22,24 @@ projects:
         workflow: check.yml
         requiredJobs:
           - check
-      decisionRoles:
+      decisions:
         review:
-          - reviewer
+          roles: [reviewer]
+          criterion: TASK-REVIEW
+          marker: Review
+          verdicts: { positive: approve, negative: changes }
+          required: all
+          kind: agent
+          guidance: code-review
         acceptance:
-          - acceptor
+          roles: [acceptor]
+          criterion: TASK-ACCEPTANCE
+          marker: Acceptance
+          verdicts: { positive: accept, negative: reject }
+          required: all
+          kind: agent
+          guidance: product
+          humanHandoff: false
       taskDefaults:
         scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
         outcomes:
@@ -51,8 +64,8 @@ projects:
       architecture: docs/architecture.md
 profiles:
   coordinator:
-    provider: codex
-    model: gpt-6.1-terra
+    provider: claude
+    model: claude-opus-5-5
   default:
     provider: codex
     model: configured-in-t3
