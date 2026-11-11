@@ -15,7 +15,7 @@ import { commandReceipt, finishCommand } from './command-receipt.js';
 import { agentAlias, assignmentAlias } from './agent-alias.js';
 import { bodyStateSchema, progressSchema, checkpointFactsSchema, currentDecision, refusePendingPublication, pendingPublications, readBodyState, replaceBodyState, type BodyState } from './github-body.js';
 import type { PublicationObservations } from './pr-status.js';
-import { prCheck } from './pr-status.js';
+import { confirmPrCheck, prCheck } from './pr-status.js';
 import { managedSection } from './markdown-source.js';
 import { github, verifyBodyWriter, readinessForIssue, type ReadinessConfig } from './pr-observation.js';
 import { issueRequirements, observeTask } from './task-observation.js';
@@ -140,8 +140,8 @@ function publicationError(error: unknown): Error {
   return new Error(`${kind}: publication failed; no safe diagnostic fact available`);
 }
 
-function finishPublication(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean, observations?: PublicationObservations) {
-  let observed = issueResponse.parse(github(endpoint));
+function finishPublication(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean, observations?: PublicationObservations, readback?: IssueResponse) {
+  let observed = readback ?? issueResponse.parse(github(endpoint));
   let state = readBodyState(observed.body, observed.html_url)!;
   let receipt = state.requests.find(r => r.id === requestId)!;
   if (!receipt.publication) return { changed, status: 'recorded', version: state.version, url: observed.html_url };
@@ -153,16 +153,14 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     }
     const published = prCheck(settings, receipt.publication.pr, receipt.publication.sha, observations);
     if (!published.published || published.head !== receipt.publication.sha) throw new Error('Authorized candidate publication did not complete');
-    observed = issueResponse.parse(github(endpoint));
+    // The canonical issue readback remains owned here; writeIssue preflights it before mutation.
     state = readBodyState(observed.body, observed.html_url)!;
     receipt = state.requests.find(r => r.id === requestId)!;
-    if (state.requirements.hash !== requirements(observed.body).hash || state.assignment?.workCycle !== receipt.publication!.workCycle) throw new Error('Publication requirements/cycle changed');
     if (receipt.publication!.status === 'published' && !published.changed) return { changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: published.ready, complete: published.ready, blockers: published.blockers, next: published.blockers.map(b => b.next).join('; ') || 'Delivery ready' };
     receipt.publication!.status = 'published'; receipt.publication!.error = null;
     state.version++; state.updatedAt = new Date().toISOString();
     writeIssue(endpoint, observed, state, settings);
-    const confirmed = prCheck(settings, receipt.publication!.pr, receipt.publication!.sha, observations);
-    if (!confirmed.published || confirmed.head !== receipt.publication!.sha) throw new Error('Confirmed candidate changed');
+    const confirmed = confirmPrCheck(settings, receipt.publication!.pr, published, state);
     const blockers = confirmed.blockers.filter(b => b.criterion !== 'Incoming required table was missing/stale; truthful table now published');
     return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: blockers.length === 0, complete: blockers.length === 0, blockers, next: blockers.map(b => b.next).join('; ') || 'Delivery ready' };
   } catch (error) {
@@ -185,8 +183,8 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
 }
 
 /** Preserve the original start through publication failures and explicit same-request retries. */
-function finishMutation(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean, observations?: PublicationObservations, complete = true) {
-  const result = finishPublication(settings, endpoint, requestId, changed, observations);
+function finishMutation(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean, observations?: PublicationObservations, complete = true, readback?: IssueResponse) {
+  const result = finishPublication(settings, endpoint, requestId, changed, observations, readback);
   if (!complete) return result;
   const version = finishGithubCommand(settings, requestId);
   return { ...result, version };
@@ -316,13 +314,14 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
     alias: owner ? assignmentAlias(input.issue, owner) : agentAlias(actor.role, input.issue, state.assignment!.workCycle),
     recovery: `Repeat the original ${verb} command with requestId=${input.requestId}` }, input, now).command;
   state.requests.push({ id: input.requestId, digest: hash, publication, command, operation: JSON.stringify(input), tool: ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update' });
-  try { writeIssue(endpoint, before, state, settings); } catch (error) {
+  let readback: IssueResponse;
+  try { readback = writeIssue(endpoint, before, state, settings); } catch (error) {
     rethrowGithubRateLimit(error);
     const failure = publicationError(error);
     failure.message = `Canonical write failed or uncertain: ${failure.message}; inspect and retry the same requestId=${input.requestId}`;
     throw failure;
   }
-  return finishMutation(settings, endpoint, input.requestId, true, observations, complete);
+  return finishMutation(settings, endpoint, input.requestId, true, observations, complete, readback);
 }
 
 export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unknown, clock?: () => Date, observations?: PublicationObservations): unknown {

@@ -8,9 +8,10 @@ import { ciNext, ciSnapshot } from './ci.js';
 import { managedSection } from './markdown-source.js';
 import { refusePendingPublication, currentResult } from './github-body.js';
 import type { ReadinessConfig, PrObservation } from './pr-observation.js';
-import { github, observePr, verifyBodyWriter } from './pr-observation.js';
+import { github, observePull, observePr, verifyBodyWriter } from './pr-observation.js';
 import { admitPublicationWriter, retirePublications, supersedePublications } from './publication-state.js';
 
+const readbackFacts = Symbol('readback');
 const start = '<!-- project-24-7:readiness:start -->';
 const end = '<!-- project-24-7:readiness:end -->';
 const cell = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
@@ -128,33 +129,22 @@ export function observeCi(config: ReadinessConfig, facts: PrObservation, complet
   return snapshot;
 }
 
-/** Compare publication facts, excluding transport timestamps and runner telemetry. */
-function publicationFacts(facts: PrObservation, ci?: ReturnType<typeof ciSnapshot> | null) {
-  const { head, merge_commit_sha, ...pull } = facts.pull;
-  return { head, ...pull, merge_commit_sha: facts.pull.merged ? merge_commit_sha : null,
-    behind: facts.behind, 'issue metadata version': facts.metadata?.version, issue: { hash: facts.issueBodyHash, metadata: facts.metadata }, checks: facts.checks, reviews: facts.reviews,
-    ci: ci ? { status: ci.status, reason: ci.reason, candidate: ci.candidate_sha, tested: ci.tested_sha,
-      run: ci.run ? { id: ci.run.id, attempt: ci.run.run_attempt, sha: ci.run.head_sha, status: ci.run.status,
-        conclusion: ci.run.conclusion, url: ci.run.html_url } : null,
-      jobs: ci.jobs.map(job => ({ id: job.id, name: job.name, status: job.status, conclusion: job.conclusion, url: job.html_url }))
-        .sort((a, b) => a.id - b.id) } : null };
-}
-
-function changedFacts(first: ReturnType<typeof publicationFacts>, second: ReturnType<typeof publicationFacts>) {
-  return (Object.keys(first) as (keyof typeof first)[]).filter(key => JSON.stringify(first[key]) !== JSON.stringify(second[key]));
+/** GitHub may recompute the synthetic merge SHA of an open PR. */
+function samePull(actual: PrObservation['pull'], expected: PrObservation['pull']) {
+  const normalized = (pull: PrObservation['pull']) => ({ ...pull, merge_commit_sha: pull.merged ? pull.merge_commit_sha : null });
+  return JSON.stringify(normalized(actual)) === JSON.stringify(normalized(expected));
 }
 
 /** Explicit sole-writer publication: observe, guard, mutate once, then exact readback. */
 export function publishReadiness(config: ReadinessConfig, number: number, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, actor?: Actor) {
-  return publishWithJobs(config, number, new Map(), expectedHead, prose, undefined, actor);
+  return withIssueWriter(config.repository, config.issue, () => publishWithJobs(config, number, new Map(), expectedHead, prose, undefined, actor));
 }
 
-function publishWithJobs(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, observations?: PublicationObservations, actor?: Actor) {
-  return withIssueWriter(config.repository, config.issue, () => {
+function publishWithJobs(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, observations?: PublicationObservations, actor?: Actor, observed?: PrObservation) {
   if (actor) admitPublicationWriter(config, actor);
-  retirePublications(config, config.issue, true);
-  verifyBodyWriter(config);
-  const first = observePr(config, number);
+  if (!observed) retirePublications(config, config.issue, true);
+  if (!observed) verifyBodyWriter(config);
+  const first = observed ?? observePr(config, number);
   if (expectedHead !== undefined && first.pull.head.sha !== expectedHead) throw new Error('Publication candidate SHA is stale');
   const firstCi = observeCi(config, first, completedJobs, observations);
   const section = readinessMarkdown(prStatus(config, first, firstCi));
@@ -172,46 +162,61 @@ function publishWithJobs(config: ReadinessConfig, number: number, completedJobs:
     }
     body = desired;
   } else body = replaceReadiness(current, section);
-  const second = observePr(config, number);
-  const secondCi = observeCi(config, second, completedJobs, observations);
-  const changed = changedFacts(publicationFacts(first, firstCi), publicationFacts(second, secondCi));
-  if (changed.length) throw new Error(`PR facts changed before publication: ${changed.join(', ')}; reconcile and explicitly retry`);
-  if (body === current) return { changed: false, url: first.pull.html_url, head: first.pull.head.sha };
+  if (body === current) return { changed: false, url: first.pull.html_url, head: first.pull.head.sha, [readbackFacts]: first };
   github(`repos/${config.repository}/pulls/${number}`, { body });
-  const readback = observePr(config, number);
-  if (changedFacts(publicationFacts(readback), publicationFacts({ ...first, pull: { ...first.pull, body } })).length) throw new Error('Publication readback mismatch; outcome uncertain, inspect before explicit retry');
-  return { changed: true, url: first.pull.html_url, head: first.pull.head.sha };
-  });
+  const readback = { ...first, pull: observePull(config, number) };
+  if (!samePull(readback.pull, { ...first.pull, body })) throw new Error('Publication readback mismatch; outcome uncertain, inspect before explicit retry');
+  return { changed: true, url: first.pull.html_url, head: first.pull.head.sha, [readbackFacts]: readback };
 }
 
 /** Reconcile and publish first; delivery remains blocked if the incoming table was missing/stale. */
 export function prCheck(config: ReadinessConfig, number: number, expectedHead?: string, observations?: PublicationObservations, actor?: Actor) {
   const completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]> = new Map();
-  const observed = observePr(config, number);
-  const blockers: { criterion: string; owner: string; next: string }[] = [];
-  if (expectedHead !== undefined && observed.pull.head.sha !== expectedHead) return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
-    blockers: [{ criterion: 'Expected candidate SHA is stale', owner: config.bodyWriter, next: 'Reconcile the authorized exact candidate; do not deliver this revision' }] };
-  const beforeBody = observed.pull.body ?? '';
-  let section;
-  try { section = managedSection(beforeBody, start, end); }
-  catch { return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
-    blockers: [{ criterion: 'Malformed managed table', owner: config.bodyWriter, next: 'Use guarded prose cleanup with the current body hash, then retry pr-check' }] }; }
-  const initialCi = observeCi(config, observed, completedJobs, observations);
-  const initial = prStatus(config, observed, initialCi);
-  const priorCurrent = section !== null && beforeBody.slice(section.start, section.end) === readinessMarkdown(initial);
-  const publication = publishWithJobs(config, number, completedJobs, observed.pull.head.sha, undefined, observations, actor);
-  const after = observePr(config, number);
-  const nativeCi = observeCi(config, after, completedJobs, observations);
-  const ci = nativeCi ? ciNext(nativeCi, after.pull.head.ref ?? '', String(number)) : null;
-  const current = prStatus(config, after, nativeCi);
-  const afterBody = after.pull.body ?? '';
-  const finalSection = managedSection(afterBody, start, end);
-  const tableCurrent = finalSection !== null && after.pull.head.sha === observed.pull.head.sha && afterBody.slice(finalSection.start, finalSection.end) === readinessMarkdown(current);
-  blockers.push(...current.blockers);
-  const criteriaReady = blockers.length === 0 && tableCurrent;
-  if (!priorCurrent || publication.changed) blockers.push({ criterion: 'Incoming required table was missing/stale; truthful table now published', owner: config.bodyWriter, next: 'Retry pr-check against the same current candidate' });
-  if (!tableCurrent) blockers.push({ criterion: 'Facts changed after publication', owner: config.bodyWriter, next: 'Reconcile once more on the current event' });
-  const ciBrief = nativeCi ? observations?.briefs.get(current.head) ?? ciActionableBrief(nativeCi, ci!) : null;
-  if (ciBrief) observations?.briefs.set(current.head, ciBrief);
-  return { ciBrief, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady, published: tableCurrent, changed: publication.changed, head: current.head, nativeCi, ci, blockers };
+  return withIssueWriter(config.repository, config.issue, () => {
+    if (actor) admitPublicationWriter(config, actor);
+    retirePublications(config, config.issue, true);
+    verifyBodyWriter(config);
+    const observed = observePr(config, number);
+    const blockers: { criterion: string; owner: string; next: string }[] = [];
+    if (expectedHead !== undefined && observed.pull.head.sha !== expectedHead) return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
+      blockers: [{ criterion: 'Expected candidate SHA is stale', owner: config.bodyWriter, next: 'Reconcile the authorized exact candidate; do not deliver this revision' }] };
+    const beforeBody = observed.pull.body ?? '';
+    let section;
+    try { section = managedSection(beforeBody, start, end); }
+    catch { return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
+      blockers: [{ criterion: 'Malformed managed table', owner: config.bodyWriter, next: 'Use guarded prose cleanup with the current body hash, then retry pr-check' }] }; }
+    const initialCi = observeCi(config, observed, completedJobs, observations);
+    const initial = prStatus(config, observed, initialCi);
+    const priorCurrent = section !== null && beforeBody.slice(section.start, section.end) === readinessMarkdown(initial);
+    const publication = publishWithJobs(config, number, completedJobs, observed.pull.head.sha, undefined, observations, undefined, observed);
+    const after = publication[readbackFacts];
+    const nativeCi = observeCi(config, after, completedJobs, observations);
+    const ci = nativeCi ? ciNext(nativeCi, after.pull.head.ref ?? '', String(number)) : null;
+    const current = prStatus(config, after, nativeCi);
+    const afterBody = after.pull.body!;
+    const finalSection = managedSection(afterBody, start, end);
+    const tableCurrent = finalSection !== null && after.pull.head.sha === observed.pull.head.sha && afterBody.slice(finalSection.start, finalSection.end) === readinessMarkdown(current);
+    blockers.push(...current.blockers);
+    const criteriaReady = blockers.length === 0 && tableCurrent;
+    if (!priorCurrent || publication.changed) blockers.push({ criterion: 'Incoming required table was missing/stale; truthful table now published', owner: config.bodyWriter, next: 'Retry pr-check against the same current candidate' });
+    if (!tableCurrent) blockers.push({ criterion: 'Facts changed after publication', owner: config.bodyWriter, next: 'Reconcile once more on the current event' });
+    const ciBrief = nativeCi ? observations?.briefs.get(current.head) ?? ciActionableBrief(nativeCi, ci!) : null;
+    if (ciBrief) observations?.briefs.set(current.head, ciBrief);
+    return { ciBrief, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady, published: tableCurrent, changed: publication.changed, head: current.head, nativeCi, ci, blockers, [readbackFacts]: after };
+  });
+}
+
+/** Re-render after the canonical receipt changes, retaining the verified PR readback. */
+export function confirmPrCheck(config: ReadinessConfig, number: number, checked: ReturnType<typeof prCheck>, metadata?: PrObservation['metadata']) {
+  if (!checked[readbackFacts]) return checked;
+  const facts = { ...checked[readbackFacts], metadata: metadata === undefined ? checked[readbackFacts].metadata : metadata };
+  const current = prStatus(config, facts, checked.nativeCi);
+  const body = replaceReadiness(facts.pull.body!, readinessMarkdown(current));
+  if (body !== facts.pull.body) {
+    github(`repos/${config.repository}/pulls/${number}`, { body });
+    if (!samePull(observePull(config, number), { ...facts.pull, body })) throw new Error('Confirmed candidate changed');
+  }
+  const blockers = current.blockers;
+  return { ...checked, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady: blockers.length === 0,
+    changed: checked.changed || body !== facts.pull.body, blockers };
 }

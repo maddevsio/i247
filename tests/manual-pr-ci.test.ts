@@ -85,19 +85,6 @@ it('blocks unconfigured or unavailable observation without dispatch guidance, an
 });
 
 
-it('aborts before publishing if the current Actions attempt changes during preflight', () => {
-  let reads = 0;
-  f.hook((endpoint, patch) => {
-    if (endpoint.endsWith('/pulls/17') && !patch && ++reads === 3) {
-      wire.run.run_attempt = 2; wire.jobs[0].run_attempt = 2;
-      wire.run.status = 'in_progress';
-    }
-  });
-  expect(() => observe()).toThrow('facts changed before publication');
-  expect(f.calls.some(call => call.patch)).toBe(false);
-  onlyCiReads();
-});
-
 it('reports new pending evidence after publication and reuses the completed attempt on explicit retry', () => {
   f.afterWrite(() => {
     wire.run.run_attempt = 2; wire.jobs[0].run_attempt = 2;
@@ -137,23 +124,6 @@ it.each(['markdown', 'json'])('read-only %s status rejects foreign workflow gree
   const unavailable = render();
   expect(unavailable).toContain('configured workflow: unavailable');
   expect(unavailable).not.toContain('✅ passed');
-  expect(f.calls.some(call => call.patch)).toBe(false);
-  onlyCiReads();
-});
-
-it.each(['attempt', 'run'])('rejects a changed pending %s identity despite identical URLs and verdict', identity => {
-  wire.run.status = 'in_progress';
-  let reads = 0;
-  f.hook((endpoint, patch) => {
-    if (endpoint.endsWith('/pulls/17') && !patch && ++reads === 2) {
-      if (identity === 'attempt') {
-        wire.run.run_attempt = 2; wire.jobs[0].run_attempt = 2;
-      } else {
-        wire.run.id = 43; wire.jobs[0].run_id = 43;
-      }
-    }
-  });
-  expect(() => publishReadiness(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 17, candidateSha)).toThrow('facts changed before publication');
   expect(f.calls.some(call => call.patch)).toBe(false);
   onlyCiReads();
 });

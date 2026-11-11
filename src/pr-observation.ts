@@ -55,11 +55,17 @@ export function baseBehind(config: Pick<ReadinessConfig, 'repository'>, pull: { 
   return pull.base ? z.object({ behind_by: z.number().int().nonnegative() }).parse(github(`repos/${config.repository}/compare/${pull.base.sha}...${pull.head.sha}`)).behind_by : null;
 }
 
+/** Read the PR for publication and its exact body readback. */
+export function observePull(config: Pick<ReadinessConfig, 'repository'>, number: number) {
+  const pull = pullSchema.parse(github(`repos/${config.repository}/pulls/${number}`));
+  if (pull.number !== number) throw new Error('GitHub returned a different PR');
+  return pull;
+}
+
 /** Observe native facts afresh. A missing check/review never becomes success. */
 export function observePr(config: ReadinessConfig, number: number) {
   const base = `repos/${config.repository}`;
-  const pull = pullSchema.parse(github(`${base}/pulls/${number}`));
-  if (pull.number !== number) throw new Error('GitHub returned a different PR');
+  const pull = observePull(config, number);
   // Check runs endpoint wraps each page; request a bounded page and reject truncation.
   const checks = z.object({ total_count: z.number().int().nonnegative(), check_runs: z.array(checkSchema) })
     .parse(github(`${base}/commits/${pull.head.sha}/check-runs?per_page=100&filter=latest`));
