@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
-import { updateGithubTask, recordGithubDecision } from './github-update.js';
+import { updateGithubTask, recordGithubDecision, finishGithubCommand } from './github-update.js';
 import { github, readinessForIssue } from './pr-observation.js';
 import { ciSnapshot } from './ci.js';
 import { deliverCandidate, publishReviewComment } from './verb-publication.js';
@@ -96,7 +96,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   const requestId = retained?.id ?? prefix + hash(state?.version ?? 0).slice(0, 12);
   const common = { projectId: input.projectId, issue: input.issue, requestId, expectedVersion: state?.version ?? 0 };
   const observations = { ci: new Map<string, ReturnType<typeof ciSnapshot>>(), briefs: new Map() };
-  const publish = (operation: unknown) => decision ? recordGithubDecision(config, actor, operation, observations) : updateGithubTask(config, actor, operation, undefined, observations);
+  const publish = (operation: unknown) => decision ? recordGithubDecision(config, actor, operation, observations, false) : updateGithubTask(config, actor, operation, undefined, observations);
   let operation: unknown;
   if (retained) {
     operation = { projectId: input.projectId, issue: input.issue, requestId, action: 'retry' };
@@ -148,6 +148,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
       ? { projectId: input.projectId, issue: input.issue, requestId: linkId, action: 'retry' }
       : { ...common, expectedVersion: latest.version, requestId: linkId, action: 'link-comment', decisionId: requestId, reference }, observations);
   }
+  if (decision) finishGithubCommand(settings, requestId);
   const assignedState = input.command === 'task-assign' ? readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)! : state!;
   const alias = input.command === 'task-assign' ? assignmentAlias(input.issue, [assignedState.assignment, ...assignedState.decisionAssignments].find(a => a?.active && a.role === input.targetRole)!) : coordinator ? agentAlias(actor.role, input.issue, state!.assignment!.workCycle) : assignmentAlias(input.issue, assignment!);
   return { command: input.command, requestId, alias, result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : (input.command === 'review' || input.command === 'decide') ? (result as { next: string }).next : 'Read task-status for the current owner and next action' };

@@ -19,7 +19,7 @@ dependencies:
 
 node_modules/.package-lock.json: dependencies
 
-help build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready deliver task-new task-edit: node_modules/.package-lock.json
+help build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready deliver deliver-queue task-new task-edit: node_modules/.package-lock.json
 
 build typecheck lint duplicates deadcode:
 	npm run $@
@@ -61,8 +61,8 @@ FORMAT ?= text
 
 .PHONY: pr-status pr-status-update
 pr-status pr-status-update:
-	@test -n "$(PR)" || { echo 'requires PR=number' >&2; exit 1; }
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" --pr "$(PR)" $(if $(ISSUE),--issue "$(ISSUE)") $(if $(PROSE_FILE),--prose-file "$(PROSE_FILE)" --expected-body-hash "$(EXPECT_BODY_HASH)") $@
+	@test "$@" != pr-status || test -n "$(PR)" || { echo 'requires PR=number' >&2; exit 1; }
+	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" --pr "$(PR)" $(if $(ISSUE),--issue "$(ISSUE)") $(if $(filter pr-status-update,$@),$(if $(filter-out file,$(origin ROLE)),--role "$(ROLE)") $(if $(filter-out file,$(origin SESSION)),--session "$(SESSION)")) $(if $(PROSE_FILE),--prose-file "$(PROSE_FILE)" --expected-body-hash "$(EXPECT_BODY_HASH)") $@
 
 ISSUE ?=
 .PHONY: task-status
@@ -80,8 +80,7 @@ PROSE_FILE ?=
 EXPECT_BODY_HASH ?=
 .PHONY: pr-check task-deliver
 pr-check task-deliver:
-	@test -n "$(PR)" || { echo 'requires PR=number' >&2; exit 1; }
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" --pr "$(PR)" $(if $(ISSUE),--issue "$(ISSUE)") $(if $(SHA),--sha "$(SHA)") $@
+	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" --pr "$(PR)" $(if $(ISSUE),--issue "$(ISSUE)") $(if $(SHA),--sha "$(SHA)") $(if $(filter-out file,$(origin ROLE)),--role "$(ROLE)") $(if $(filter-out file,$(origin SESSION)),--session "$(SESSION)") $@
 
 COMMAND ?=
 .PHONY: command-help
@@ -130,3 +129,8 @@ HARNESS_RUNTIME ?= $(HOME)/.local/share/project-24-7/runtime
 .PHONY: harness-install harness-update harness-rollback
 harness-install harness-update harness-rollback: node_modules/.package-lock.json
 	@HARNESS_RUNTIME="$(HARNESS_RUNTIME)" node --import tsx src/harness-runtime-main.ts "$@" "$(abspath $(CONFIG))" "$(or $(REF),origin/main)"
+
+.PHONY: deliver-queue
+deliver-queue:
+	@test -n "$(PROJECT)" -a -n "$(ROLE)" -a -n "$(SESSION)"
+	@node --import tsx src/main.ts --config "$(CONFIG)" --project "$(PROJECT)" --role "$(ROLE)" --session "$(SESSION)" $(if $(MAX),--max "$(MAX)") --format "$(FORMAT)" deliver-queue

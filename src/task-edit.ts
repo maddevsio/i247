@@ -1,15 +1,17 @@
+import { newTaskState } from './task-metadata.js';
 import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js';
+import * as commandLifecycle from './command-receipt.js';
 import { issueRequirements } from './task-observation.js';
 import { taskState } from './task-state.js';
-import * as bodyState from './github-body.js';
 import { VerbRefusal } from './verb-refusal.js';
+import * as bodyState from './github-body.js';
 import { z } from 'zod';
 import { loadConfig } from './config-file.js';
 import * as fs from 'node:fs';
-import { retiredPublicationBody, supersedePublications } from './publication-state.js';
+import { supersedePublications } from './publication-state.js';
 import { authorize } from './authorization.js';
-import { managedSection } from './markdown-source.js';
 import * as template from './task-template.js';
+import { managedSection, requirementsText } from './markdown-source.js';
 
 /** Edit requirements and admission labels; retain managed evidence bound to its original hash. */
 export function runTaskEdit(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {
@@ -45,24 +47,58 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const label = requestedState === 'backlog' ? 'backlog' : ready ? 'ready' : 'waiting';
     if (original.labels.some(l => l.name === 'backlog') && requestedState === 'auto' && actor.role !== 'root') throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
     const labels = [...original.labels.map(l => l.name).filter(name => !['ready', 'waiting', 'backlog'].includes(name)), label];
-    const state = bodyState.readBodyState(original.body, original.html_url);
+    let state = bodyState.readBodyState(original.body, original.html_url);
     supersedePublications(settings, state);
     bodyState.refusePendingPublication(state);
     if (!state && values['input-file']) throw new Error('task-edit requires existing managed metadata; no migration');
-    const source = retiredPublicationBody(settings, original.body, original.html_url);
+    const source = original.body;
     const sections = [[bodyState.metadataStart, bodyState.metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
       .flatMap(([start, end]) => {
         const section = managedSection(source, start, end);
         return section ? [section] : [];
       }).sort((a, b) => a.start - b.start);
     if (sections.length === 2 && sections[0].end > sections[1].start) throw new Error('Overlapping managed sections');
-    const body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
+    let body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
     if (!values['dry-run']) {
       verifyBodyWriter(settings);
       if (JSON.stringify(schema.parse(github(endpoint))) !== JSON.stringify(original)) throw new Error('Issue changed before edit; read again before retry');
+      const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
+      const recovery = 'make -s task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'state'].filter(key => values[key] !== undefined).map(key => `${key === 'input-file' ? 'INPUT' : key.toUpperCase()}=${quote(values[key]!)}`).join(' ');
+      const now = new Date().toISOString();
+      state ??= newTaskState(original.html_url, source, now);
+      const details = { verb: 'task-edit', issue: number, pr: null, head: null, alias: actor.role, recovery };
+      const semantic = commandLifecycle.commandReceipt(actor, details, { requirements }, now);
+      const proposed = commandLifecycle.commandReceipt(actor, details, { requirements, state: requestedState, version: state.version }, now);
+      proposed.operation = JSON.stringify({ edit: semantic.digest, ...(requestedState === 'backlog' ? { state: requestedState } : {}) });
+      const unchanged = requirementsText(source) === requirements.trim() && JSON.stringify(original.labels.map(l => l.name).sort()) === JSON.stringify([...labels].sort());
+      const receipt = state.requests.findLast(entry => (entry.operation === proposed.operation || (entry.id === semantic.id && requestedState === 'auto'))
+        && (entry.command!.finishedAt === null || unchanged)) ?? proposed;
+      if (receipt === proposed) {
+        state.requests.push(receipt);
+        state.version++;
+        state.updatedAt = receipt.command!.startedAt;
+      }
+      // Budget the requested requirements and receipt before persisting any start.
+      body = bodyState.replaceBodyState(body, state, settings.metadataBudgetBytes);
+      if (receipt === proposed) {
+        const started = bodyState.replaceBodyState(source, state, settings.metadataBudgetBytes);
+        github(endpoint, { body: started });
+        if (schema.parse(github(endpoint)).body !== started) throw new Error('Task edit start readback mismatch; inspect before retry');
+      }
+      const latest = schema.parse(github(endpoint));
+      if (latest.body !== bodyState.replaceBodyState(source, state, settings.metadataBudgetBytes) || JSON.stringify(latest.labels) !== JSON.stringify(original.labels)) throw new Error('Issue changed before edit completion; inspect before retry');
+      body = bodyState.replaceBodyState(body, state, settings.metadataBudgetBytes);
       github(endpoint, { body, labels });
       const after = schema.parse(github(endpoint));
       if (after.body !== body || JSON.stringify(after.labels.map(l => l.name).sort()) !== JSON.stringify([...labels].sort())) throw new Error('Task edit readback mismatch; inspect before retry');
+      if (receipt.command!.finishedAt === null) {
+        commandLifecycle.finishCommand(receipt, new Date().toISOString(), 0);
+        state.version++;
+        state.updatedAt = receipt.command!.finishedAt!;
+        body = bodyState.replaceBodyState(body, state, settings.metadataBudgetBytes);
+        github(endpoint, { body, labels });
+        if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit completion readback mismatch; inspect before retry');
+      }
     }
     const next = `Owner must run make task-reconcile PROJECT=${values.project} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${number}`;
     write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);

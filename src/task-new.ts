@@ -1,3 +1,6 @@
+import { newTaskState } from './task-metadata.js';
+import { replaceBodyState } from './github-body.js';
+import { commandReceipt, finishCommand } from './command-receipt.js';
 import { githubExec as execFileSync } from './github-process.js';
 import { readFileSync } from 'node:fs';
 import { taskState } from './task-state.js';
@@ -32,7 +35,27 @@ export function runTaskNew(values: Record<string, string | boolean | undefined>,
     write(values.format === 'json' ? `${JSON.stringify(preview)}\n` : renderTaskNew(preview));
     return;
   }
+  const now = new Date().toISOString();
+  const command = commandReceipt({ role, sessionId: String(values.session) }, {
+    verb: 'task-new', issue: 0, pr: null, head: null, alias: role,
+    recovery: `Inspect GitHub for the created issue before explicitly repeating the original task-new request (INPUT=${String(values['input-file'])})`,
+  }, payload, now);
+  const state = newTaskState(`https://github.com/${repository}/issues/0`, body, now);
+  state.requests.push(command);
+  payload.body = replaceBodyState(body, state, project.githubReadiness.metadataBudgetBytes);
   const result = JSON.parse(execFileSync('gh', ['api', '--method', 'POST', `repos/${repository}/issues`, '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) })) as { number: number; html_url: string };
+  const endpoint = `repos/${repository}/issues/${result.number}`;
+  const preflight = JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8' })) as { body: string };
+  if (preflight.body !== payload.body) throw new Error('Created issue changed before receipt completion; inspect before retrying task-new');
+  state.issue = result.html_url;
+  command.command!.issue = result.number;
+  finishCommand(command, new Date().toISOString(), 0);
+  state.updatedAt = command.command!.finishedAt!;
+  state.version++;
+  const completedBody = replaceBodyState(body, state, project.githubReadiness.metadataBudgetBytes);
+  execFileSync('gh', ['api', '--method', 'PATCH', endpoint, '--input', '-'], { encoding: 'utf8', input: JSON.stringify({ body: completedBody }) });
+  const observed = JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8' })) as { body: string };
+  if (observed.body !== completedBody) throw new Error('Task creation receipt readback mismatch; inspect the created issue before retrying task-new');
   const receipt = { repository, label, issue: result };
   write(values.format === 'json' ? `${JSON.stringify(receipt)}\n` : renderTaskNew(receipt));
 }
