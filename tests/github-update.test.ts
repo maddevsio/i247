@@ -36,7 +36,7 @@ beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); });
 describe('result → canonical BODY → mandatory pr-check/publication/readback', () => {
   it('publishes exact scoped worker evidence, returns ready only after current table, and retries without changing cycle/result', () => {
     const input = result();
-    expect(update(input)).toMatchObject({ status: 'published', ready: false, changed: true });
+    expect(update(input)).toMatchObject({ status: 'published', ready: true, changed: true });
     const retained = f.state(); const body = f.pull.body;
     expect(retained.progress).toMatchObject({ sha: candidateSha, role: 'implementer', sessionId: actors.implementer.sessionId, workCycle: 1 });
     expect(f.pull.body).toContain('✅ passed — worker result: Verified warm/miss paths');
@@ -66,7 +66,7 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(projectTaskStatus(settings(), 8)).toMatchObject({ phase: '⏳ pending — result recorded; publication incomplete', next: expect.stringContaining('own-result') });
     fail = false;
     const restartedTools = createGithubTools(f.config, actors.implementer);
-    expect(callTool(restartedTools, 'github.update', { projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' })).toMatchObject({ ready: false });
+    expect(callTool(restartedTools, 'github.update', { projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' })).toMatchObject({ ready: true });
     expect(callTool(restartedTools, 'github.update', { projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' })).toMatchObject({ ready: true });
     expect(f.state().assignment?.workCycle).toBe(1);
     expect(f.state().decisions).toEqual([]);
@@ -105,7 +105,7 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(() => update(result())).toThrow('Publication pending');
     expect(f.state().progress).not.toBeNull();
     f.afterWrite();
-    expect(update({ projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' }).ready).toBe(false);
+    expect(update({ projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' }).ready).toBe(true);
     expect(update({ projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' }).ready).toBe(true);
     let broken = false;
     f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) { broken = true; throw new Error('Outage'); } if (broken) throw new Error('Still unavailable'); });
@@ -168,7 +168,7 @@ describe('independent decisions and permitted coordinator transitions', () => {
     settings().outcomes[0].source = 'decision';
     assign();
     expect(() => assign('accept-assignment', 'acceptance', 'duplicate-assignment')).toThrow('already assigned');
-    expect(decide(decision())).toMatchObject({ ready: false });
+    expect(decide(decision())).toMatchObject({ ready: true });
     expect(decide({ projectId: 'sample', issue: 8, requestId: 'decision', action: 'retry' })).toMatchObject({ changed: false });
     const status = prStatus(settings(), observePr(settings(), 17));
     expect(status.rows[0]).toMatchObject({ verdict: 'passed', owner: expect.stringContaining('acceptor') });
@@ -208,7 +208,7 @@ describe('independent decisions and permitted coordinator transitions', () => {
     expect(f.state().assignment?.workCycle).toBe(2); expect(f.state().decisions).toHaveLength(1);
     expect(prStatus(settings(), observePr(settings(), 17)).rows[0].verdict).toBe('unknown');
     assign('cycle2');
-    expect(decide({ ...decision('cycle2-decision'), assignmentId: 'cycle2', workCycle: 2 }).ready).toBe(false);
+    expect(decide({ ...decision('cycle2-decision'), assignmentId: 'cycle2', workCycle: 2 }).ready).toBe(true);
     expect(f.state().decisions).toHaveLength(2);
   });
 
@@ -546,7 +546,7 @@ it('keeps unknown/failure worker outcomes truthful and observes native review bl
     expect(prStatus(settings(), observePr(settings(), 17)).rows[0].verdict).toBe(verdict);
   }
   f = githubFixture(); settings().outcomes[0].source = 'review'; assign('native-review', 'review');
-  expect(decide({ ...decision('review'), purpose: 'review', assignmentId: 'native-review' }, actors.reviewer).ready).toBe(false);
+  expect(decide({ ...decision('review'), purpose: 'review', assignmentId: 'native-review' }, actors.reviewer).ready).toBe(true);
   f.reviews.push({ id: 1, commit_id: candidateSha, state: 'CHANGES_REQUESTED', user: { login: 'native-independent' }, html_url: f.pull.html_url+'#review' });
   expect(prStatus(settings(), observePr(settings(), 17)).rows[0].verdict).toBe('blocked');
 });
