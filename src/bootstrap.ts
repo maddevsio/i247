@@ -26,6 +26,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     taskCreation: roleId === config.topology.coordinator && role.permissions.includes('github.update')
       ? `Create tasks only with make task-new ROLE=${roleId} SESSION=<actual-T3-thread-id> TITLE=<title> INPUT=<sections.md>. Do not create issues manually.` : null,
     profile: { id: role.profile, ...config.profiles[role.profile] },
+    launch: roleId === config.topology.coordinator ? Object.entries(config.roles).map(([id, settings]) => ({ role: id, profile: settings.profile, ...config.profiles[settings.profile] })) : null,
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
     deliveryAuthority: project.deliveryAuthority ?? { kind: 'user' },
     policies: [

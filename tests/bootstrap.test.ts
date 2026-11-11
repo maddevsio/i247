@@ -201,3 +201,14 @@ it('briefs implementers on fast local feedback and one exact-SHA CI dispatch', (
   expect(context).toContain('Exact-SHA CI must pass make check');
   expect(renderBriefing(context)).toContain('make check-fast');
 });
+
+it('shows every configured launch profile only to the coordinator in text and JSON', () => {
+  const config = loadConfig('examples/factory.yaml');
+  const source = startupContext(config, 'coordinator', 'sample');
+  const launch = JSON.parse(source).launch;
+  expect(launch).toHaveLength(Object.keys(config.roles).length);
+  expect(launch).toContainEqual({ role: 'coordinator', profile: 'coordinator', provider: 'claude', model: 'claude-opus-5-5', effort: 'medium' });
+  expect(renderBriefing(source)).toContain('launch: role: implementer');
+  expect(renderBriefing(source)).toContain('effort: high');
+  expect(JSON.parse(startupContext(config, 'implementer', 'sample')).launch).toBeNull();
+});
