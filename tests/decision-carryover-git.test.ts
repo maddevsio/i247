@@ -45,7 +45,7 @@ it('names every earlier non-clean merge when the last base merge is clean', () =
   git(['checkout', 'task']);
   const conflict = spawnSync('git', [...identity, 'merge', '--no-commit', '--no-ff', 'main'], { cwd: directory.path, encoding: 'utf8' });
   expect(conflict.status).toBe(1);
-  expect(conflict.stdout).toContain('CONFLICT');
+  expect(git(['ls-files', '--unmerged'])).toContain('\tmessage.js');
   const first = commit('message.js', "export const message = 'resolved once';\n");
   git(['checkout', 'main']); commit('second.txt', 'second base\n');
   git(['checkout', 'task']); git(['merge', '--no-commit', '--no-ff', 'main']);
