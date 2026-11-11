@@ -71,6 +71,10 @@ profiles:
     provider: codex
     model: gpt-6.1-sol
     effort: high
+  decision:
+    provider: codex
+    model: gpt-6.1-sol
+    effort: medium
 roles:
   coordinator:
     profile: coordinator
@@ -84,12 +88,12 @@ roles:
       - verification.run
       - work.submit
   reviewer:
-    profile: default
+    profile: decision
     permissions:
       - github.decision
       - review.record
   acceptor:
-    profile: default
+    profile: decision
     permissions:
       - github.decision
       - acceptance.record

@@ -208,16 +208,22 @@ it('shows every configured launch profile only to the coordinator in text and JS
   const launch = JSON.parse(source).launch;
   expect(launch).toHaveLength(Object.keys(config.roles).length);
   expect(launch).toContainEqual({ role: 'coordinator', profile: 'coordinator', provider: 'claude', model: 'claude-opus-5-5', effort: 'medium' });
-  expect(renderBriefing(source)).toContain('launch: role: implementer');
-  expect(renderBriefing(source)).toContain('effort: high');
+  for (const [role, profile, effort] of [
+    ['implementer', 'default', 'high'],
+    ['reviewer', 'decision', 'medium'],
+    ['acceptor', 'decision', 'medium'],
+    ['observer', 'default', 'high'],
+  ]) {
+    expect(launch).toContainEqual({ role, profile, provider: 'codex', model: 'gpt-6.1-sol', effort });
+    expect(renderBriefing(source)).toContain(`launch: role: ${role} · profile: ${profile} · provider: codex · model: gpt-6.1-sol · effort: ${effort}`);
+  }
   expect(JSON.parse(startupContext(config, 'implementer', 'sample')).launch).toBeNull();
 });
 
 it('preserves literal Make commands in nested profile and launch options', () => {
   const config = configuration();
   const options = { prompt: 'make review', nested: { args: ['make task-status', 'make decide'] } };
-  config.profiles.default.options = options;
-  config.profiles.coordinator.options = options;
+  for (const profile of Object.values(config.profiles)) profile.options = options;
   for (const role of ['coordinator', 'implementer']) {
     const context = JSON.parse(startupContext(config, role, 'sample'));
     expect(context.profile.options).toEqual(options);
