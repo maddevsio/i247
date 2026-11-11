@@ -33,7 +33,8 @@ export function validateDecisionNotes(policy: ReturnType<typeof decisionsFor>[st
   if (policy.guidance !== 'product') return;
   const sections = policy.humanHandoff ? ['Checked', 'For a human'] : ['Checked'];
   for (const section of sections) {
-    const content = new RegExp('^#{1,6} +'+section+' *\\r?\\n([\\s\\S]*?)(?=^#{1,6} |$(?![\\s\\S]))', 'm').exec(notes)?.[1];
+    const heading = new RegExp('^(#{1,6}) +'+section+' *\\r?\\n', 'm').exec(notes);
+    const content = heading && notes.slice(heading.index + heading[0].length).split(new RegExp('^#{1,'+heading[1].length+'} +', 'm'))[0];
     if (!content?.trim()) throw new VerbRefusal(`Product NOTES require a nonempty ${section} section`);
   }
 }
