@@ -12,7 +12,9 @@ with current independent evidence.
 
 The board reads one bounded issues collection (including closed dependencies),
 one bounded open PR collection, and configured CI per unique candidate head.
-Collections use at most ten pages of 100 entries; truncation fails explicitly.
+Collections use at most ten pages of 100 entries. Each GitHub response is bounded
+to 16 MiB; an oversized page fails with an explicit incomplete-observation error
+without returning a partial board. Record-count truncation also fails explicitly.
 PRs link through canonical result evidence or a closing reference in their body.
 Multiple candidates require reconciliation. Legacy comment-only assignments are
 not fetched per issue; inspect `task-status` before assigning a legacy task.
