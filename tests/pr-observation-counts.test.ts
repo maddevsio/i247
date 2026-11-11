@@ -1,19 +1,24 @@
-import { readinessForIssue } from '../src/pr-observation.js';
 import { spawnSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
 import { githubFixture } from './github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
-import { observePr } from '../src/pr-observation.js';
-import { observeCi, publishReadiness } from '../src/pr-status.js';
+import { observePr, readinessForIssue } from '../src/pr-observation.js';
+import { observeCi, publishReadiness, prCheck } from '../src/pr-status.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 afterEach(() => vi.restoreAllMocks());
 
+function ciFixture() {
+  const fixture = githubFixture();
+  const readiness = readinessForIssue(fixture.config.projects.sample.githubReadiness!, 8);
+  readiness.outcomes[0].source = 'ci';
+  readiness.ciSource = { repository: 'maddevsio/project-24-7', workflow: 'check.yml', requiredJobs: ['check'] };
+  return { ...fixture, readiness };
+}
+
 it('records bounded observations and retains fresh guards across publication and retries', () => {
-  const fixture = githubFixture(); fixture.ciSpy.mockRestore();
-  const config = readinessForIssue(fixture.config.projects.sample.githubReadiness!, 8);
-  config.outcomes[0].source = 'ci';
-  config.ciSource = { repository: 'maddevsio/project-24-7', workflow: 'check.yml', requiredJobs: ['check'] };
+  const fixture = ciFixture(); fixture.ciSpy.mockRestore();
+  const config = fixture.readiness;
   const evidence = nativeCiEvidence();
   let attempt = 1;
   let requests: string[] = [];
@@ -43,9 +48,8 @@ it('records bounded observations and retains fresh guards across publication and
 });
 
 it('publishes and reads back despite reordered native sets, synthetic merge SHA and CI telemetry', () => {
-  const f = githubFixture();
-  const config = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
-  config.outcomes[0].source = 'ci';
+  const f = ciFixture();
+  const config = f.readiness;
   f.checks.push({ ...f.checks[0], id: 2 });
   f.reviews.push(...[1, 2].map(id => ({ id, commit_id: candidateSha, state: 'APPROVED', user: { login: `reviewer${id}` }, html_url: `https://github.com/review/${id}` })));
   let reads = 0;
@@ -55,7 +59,7 @@ it('publishes and reads back despite reordered native sets, synthetic merge SHA 
     ci.run.updated_at = ci.observed_at;
     ci.jobs[0].runner_name = `runner${reads}`;
     ci.jobs[0].labels = [`label${reads}`];
-    ci.jobs.push({ ...ci.jobs[0], id: 101 });
+    ci.jobs.push({ ...ci.jobs[0], id: 101, html_url: 'https://github.com/job/101' });
     if (reads % 2 === 0) ci.jobs.reverse();
     return ci;
   });
@@ -72,9 +76,8 @@ it('publishes and reads back despite reordered native sets, synthetic merge SHA 
 });
 
 it.each(['head', 'checks', 'reviews', 'issue', 'pull', 'ci', 'merge'] as const)('rejects changed %s with a named fact before writing', field => {
-  const f = githubFixture();
-  const config = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
-  config.outcomes[0].source = 'ci';
+  const f = ciFixture();
+  const config = f.readiness;
   if (field === 'merge') f.pull.merged = true;
   let reads = 0;
   f.hook((endpoint, patch) => {
@@ -90,4 +93,41 @@ it.each(['head', 'checks', 'reviews', 'issue', 'pull', 'ci', 'merge'] as const)(
   });
   expect(() => publishReadiness(config, 17)).toThrow(`publication: ${field === 'merge' ? 'merge_commit_sha' : field === 'pull' ? 'draft' : field}`);
   expect(f.calls.some(c => c.patch)).toBe(false);
+});
+
+it('only workflow_runs order changes: publication must pass', () => {
+  const f = ciFixture(); f.ciSpy.mockRestore();
+  const config = f.readiness;
+  const e = nativeCiEvidence();
+  const runs = [42, 43].map(id => ({ ...e.run, id, html_url: `https://github.com/run/${id}` }));
+  let lists = 0;
+  vi.mocked(spawnSync).mockImplementation((_cmd, args) => {
+    const path = String(args!.at(-1));
+    const id = Number(/\/runs\/(\d+)/.exec(path)?.[1]);
+    const value = path.includes('/workflows/') ? { total_count: 2, workflow_runs: ++lists % 2 ? runs : [...runs].reverse() }
+      : path.includes('/jobs?') ? { total_count: 2, jobs: [101, 100].map(offset => ({ ...e.jobs[0], id: id + offset, run_id: id, html_url: `https://github.com/job/${id + offset}` })) }
+      : runs.find(run => run.id === id);
+    return { status: 0, stdout: JSON.stringify(value) } as never;
+  });
+  expect(publishReadiness(config, 17).changed).toBe(true);
+  const result = prCheck(config, 17);
+  expect(result).toMatchObject({ ready: true, changed: false, nativeCi: { run: { id: 43 } } });
+  expect(result.nativeCi!.jobs.map(job => job.id)).toEqual([143, 144]);
+});
+it('only job order changes: repeated publication should be read-only', () => {
+  const f = ciFixture();
+  const config = f.readiness;
+  let reversed = false;
+  f.ciSpy.mockImplementation(() => {
+    const e = nativeCiEvidence();
+    e.jobs.push({ ...e.jobs[0], id: 101, html_url: 'https://github.com/job/101' });
+    if(reversed) e.jobs.reverse();
+    return e;
+  });
+  expect(publishReadiness(config, 17).changed).toBe(true);
+  expect(prCheck(config, 17).ready).toBe(true);
+  reversed = true;
+  const result = prCheck(config, 17);
+  expect(result).toMatchObject({ ready: true, changed: false, published: true, blockers: [] });
+  expect(f.calls.filter(call => call.patch)).toHaveLength(1);
 });

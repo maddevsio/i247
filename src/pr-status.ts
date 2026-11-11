@@ -18,7 +18,7 @@ function nativeResult(source: string, config: ReadinessConfig, facts: PrObservat
         : verifiedCi.status === 'failure' ? 'failed' : verifiedCi.status === 'cancelled' ? 'blocked' : 'unknown';
       const icons = { passed: '✅ passed', pending: '⏳ pending', failed: '❌ failed', blocked: '⛔ blocked', unknown: '❔ unknown' };
       return { verdict, status: `${icons[verdict]} — native CI, configured workflow: ${verifiedCi.status}`, owner: 'GitHub Actions',
-        refs: verifiedCi.run ? [verifiedCi.run.html_url, ...verifiedCi.jobs.map(job => job.html_url)] : [] };
+        refs: verifiedCi.run ? [verifiedCi.run.html_url, ...[...verifiedCi.jobs].sort((a, b) => a.id - b.id).map(job => job.html_url)] : [] };
     }
     const checks = config.requiredChecks.map(name => facts.checks.filter(c => c.name === name && c.head_sha === head && c.app.slug === 'github-actions').sort((a, b) => b.id - a.id)[0]);
     if (checks.some(c => c === undefined)) return { verdict: 'unknown' as const, status: '❔ unknown — required CI missing', owner: 'GitHub Actions', refs: [] as string[] };

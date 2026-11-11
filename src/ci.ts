@@ -70,10 +70,10 @@ export function ciSnapshot(config: { ciSource?: NonNullable<FactoryConfig['proje
       const cached = run.status === 'completed' ? completedJobs.get(key) : undefined;
       const collection = cached ? { total_count: cached.length, jobs: cached } : z.object({ total_count: z.number().int().nonnegative(), jobs: z.array(jobSchema) })
         .parse(api(`${root}/actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`));
-      evidence.jobs = collection.jobs;
+      evidence.jobs = [...collection.jobs].sort((a, b) => a.id - b.id);
       if (collection.total_count !== collection.jobs.length) return finish('unavailable', 'incomplete_jobs');
       if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== testedSha)) return finish('stale', 'job_identity_mismatch');
-      if (run.status === 'completed' && collection.jobs.every(job => job.status === 'completed')) completedJobs.set(key, collection.jobs);
+      if (run.status === 'completed' && collection.jobs.every(job => job.status === 'completed')) completedJobs.set(key, evidence.jobs);
       if (run.status !== 'completed' || collection.jobs.some(job => job.status !== 'completed')) return finish('pending', 'not_terminal');
       if (run.conclusion === 'cancelled' || collection.jobs.some(job => job.conclusion === 'cancelled')) return finish('cancelled', 'cancelled');
       if (run.conclusion !== 'success' || collection.jobs.some(job => job.conclusion !== 'success' || job.completed_at === null)) return finish('failure', 'unsuccessful_conclusion');
@@ -84,7 +84,7 @@ export function ciSnapshot(config: { ciSource?: NonNullable<FactoryConfig['proje
     const list = z.object({ total_count: z.number().int().nonnegative(), workflow_runs: z.array(runSchema) })
       .parse(api(`${root}/actions/workflows/${source.workflow}/runs?head_sha=${testedSha}&per_page=100`));
     if (list.total_count !== list.workflow_runs.length) return finish('unavailable', 'incomplete_runs');
-    const candidates = list.workflow_runs.filter(run => ['push', 'workflow_dispatch'].includes(run.event));
+    const candidates = list.workflow_runs.filter(run => ['push', 'workflow_dispatch'].includes(run.event)).sort((a, b) => b.id - a.id);
     if (candidates.length === 0) return finish('no-run', 'no_matching_run');
     // A separate cancellation/pending run does not invalidate verified green at this SHA.
     const successful = candidates.filter(run => run.status === 'completed' && run.conclusion === 'success');
