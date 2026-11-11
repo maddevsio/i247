@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { renderBriefing } from '../src/output/briefing.js';
 import { startupContext } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config-file.js';
 import { runCli } from '../src/cli.js';
@@ -12,6 +13,35 @@ import { actors, configuration } from './fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 
 describe('CLI bootstrap contract', () => {
+  it('shows configured artifact language to every role in JSON and text, and routes the configured coordinator to the template', () => {
+    const config = configuration();
+    config.roles.dispatcher = config.roles.coordinator;
+    delete config.roles.coordinator;
+    config.topology.coordinator = 'dispatcher';
+    for (const language of ['en', 'ru']) {
+      config.projects.sample.language = language;
+      for (const role of Object.keys(config.roles)) {
+        const source = startupContext(config, role, 'sample');
+        const context = JSON.parse(source);
+        const instruction = `Write issues, PRs, review comments, commits and docs in ${language}.`;
+        expect(context.project.language).toBe(language);
+        expect(context.artifactGuidance).toBe(instruction);
+        const text = renderBriefing(source);
+        expect(text).toContain(`language: ${language}`);
+        expect(text).toContain(instruction);
+        if (role === 'dispatcher') {
+          expect(context.taskTemplate).toBe('.github/ISSUE_TEMPLATE/task.md');
+          expect(text).toContain('taskTemplate: .github/ISSUE_TEMPLATE/task.md');
+        } else {
+          expect(context.taskTemplate).toBeNull();
+          expect(text).not.toContain('taskTemplate:');
+        }
+      }
+    }
+    const defaults = loadConfig('examples/two-target.yaml');
+    expect(JSON.parse(startupContext(defaults, 'implementer', 'alpha')).artifactGuidance)
+      .toBe('Write issues, PRs, review comments, commits and docs in en.');
+  });
   it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
     const config = configuration();
     const context = JSON.parse(startupContext(config, 'coordinator', 'sample'));

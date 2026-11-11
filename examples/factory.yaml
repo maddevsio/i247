@@ -2,6 +2,7 @@ version: 1
 projects:
   sample:
     root: ..
+    language: en
     deliveryAuthority:
       kind: delegated-product-owner
       threadId: d69972c8-156d-496e-a796-b03d90d7ad44
