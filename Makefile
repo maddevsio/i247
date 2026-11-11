@@ -1,4 +1,4 @@
-.PHONY: help setup build typecheck lint test duplicates deadcode specs check context-get capacity ci-status verify
+.PHONY: help setup build typecheck lint test duplicates deadcode check context-get capacity ci-status verify
 
 CONFIG ?= examples/factory.yaml
 ROLE ?= coordinator
@@ -11,7 +11,7 @@ help:
 setup:
 	npm ci
 
-build typecheck lint test duplicates deadcode specs:
+build typecheck lint test duplicates deadcode:
 	npm run $@
 
 check:

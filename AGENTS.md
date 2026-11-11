@@ -31,7 +31,7 @@ Evidence names the exact task revision it verifies. No coordinator-authored
 worker evidence or self-review acceptance. Persist state before side effects;
 make retries explicit and avoid claiming exactly-once external execution.
 
-OpenSpec describes development of this service; it is not its task source.
+GitHub issues are the task source for this service.
 Do not add task-source integrations, model routing heuristics, a scheduler, an
 agent loop, or a new UI without a separate requirement. T3 owns those runtime
 features. Keep unknown capacity unknown. Never commit credentials or local state.

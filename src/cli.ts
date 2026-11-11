@@ -20,7 +20,7 @@ export function runCli(args: string[], write: (text: string) => void): void {
   } });
   const [command, name] = positionals;
   if (command === 'help') {
-    write(['project-24-7 commands', ...commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | specs | build'].join('\n') + '\n');
+    write(['project-24-7 commands', ...commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | build'].join('\n') + '\n');
     return;
   }
   if (command !== 'verify' && [values.task, values.revision, values.check, values.checkout].some(value => value !== undefined)) throw new Error('Verification selectors require verify');

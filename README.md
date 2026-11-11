@@ -62,11 +62,10 @@ ownership, acceptance or a durable verification record. See
 
 Every finished implementation must pass `make check`: typecheck, lint, tests with
 100% statements/branches/functions/lines, zero JSCPD clones, zero dead-code findings,
-build and existing specification validation. No threshold weakening or suppressions.
+and build. No threshold weakening or suppressions.
 GitHub Actions runs the same gate on the configured Fleet runner; verify exact SHA,
 runner and terminal job results. `NAPI_RS_FORCE_WASI=error make check` reproduces
 the supported WASI binding path. Build artifacts are optional outputs, not CLI
-inputs. Historical OpenSpec changes document earlier designs, including the retired
-SQLite/MCP prototype; they are not production instructions or a parallel task source.
+inputs. GitHub issues are the sole task and requirements source; no parallel specification workflow is required.
 
 Follow [worker completion protocol](docs/worker-protocol.md) for assignment, publication, explicit retries, manual candidate CI and independent decisions.
