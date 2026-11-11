@@ -18,5 +18,5 @@ export function runVerbCommand(command: string, values: Record<string, string | 
     input[field === 'target-role' ? 'targetRole' : field === 'target-session' ? 'targetSession' : field] = field === 'pr' ? number(value) : field === 'notes' ? readFileSync(value, 'utf8') : value;
   }
   const result = runTaskVerb(loadConfig(values.config!), { role: values.role!, sessionId: values.session! }, input);
-  write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${result.next.replace(/[\r\n]+/g, ' ')}\n`);
+  write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${command === 'task-assign' ? '' : result.alias + ': '}${result.next.replace(/[\r\n]+/g, ' ')}\n`);
 }

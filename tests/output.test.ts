@@ -136,6 +136,7 @@ it('keeps identity aliases stable across briefing, Make defaults and verb text a
   for (const format of ['text', 'brief', 'markdown']) await cli.runCli([...args, '--format', format], value => outputs.push(value));
   expect(new Set(outputs).size).toBe(1);
   expect(outputs[0]).not.toContain('builder');
+  expect(outputs[0]).toContain('implementer-8');
   const identities = (await import('../src/output/agent-identity.js')).aliasText(8, [{ role: 'implementer', workCycle: 1, owner: '', sessionId: '' }]);
   expect(identities('No known identity')).toBe('No known identity');
 });
@@ -165,6 +166,8 @@ it('does not invent a thread link for an unbound owner and renders unassigned PR
   const render = (await import('../src/output/task-status.js')).renderTask;
   expect(render(status, { project: 'sample', config: 'config.yaml', environmentId: 'env' })).not.toContain('thread:');
   state.assignment = null; f.setState(state);
+  const unassigned = (await import('../src/task-status.js')).projectTaskStatus(settings, 8);
+  expect(render(unassigned, { project: 'sample', config: 'config.yaml' })).toContain('owner Unassigned');
   const pr = (await import('../src/pr-status.js')).prStatus(settings, observation.observePr(settings, 17));
   expect((await import('../src/output/pr-status.js')).renderPr(pr, state)).toContain('Unknown — no current canonical owner');
 });
