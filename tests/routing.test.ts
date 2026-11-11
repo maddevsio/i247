@@ -37,7 +37,10 @@ it('distinguishes unavailable, stale and absent observations and gives a wait ac
   expect(routingProjection(setup(), state).implementer.candidates[0].disposition).toBe('stale');
   state.products[0].quota.age_seconds = 0; state.freshness = 'stale';
   expect(routingProjection(setup(), state).implementer.candidates[0].disposition).toBe('stale');
-  state.freshness = 'unknown'; state.source = 'unconnected'; state.products = [];
+  state.products = [];
+  const missing = routingProjection(setup(), state).implementer.candidates[0];
+  expect(missing).toMatchObject({ disposition: 'unknown', evidence: { source: null, observed_at: null, freshness: 'unknown' } });
+  state.freshness = 'unknown'; state.source = 'unconnected';
   const result = routingProjection(setup(), state).implementer;
   expect(result.candidates.map(item => item.disposition)).toEqual(['unknown', 'unknown']);
   expect(result.next).toContain('Wait');
@@ -50,6 +53,11 @@ it('uses fresh window evidence only and never invents quota from missing data', 
   quota.pools = [{ windows: [{ window_minutes: 60, used_percent: 100, remaining_percent: 0, resets_at: null, state: 'exhausted' }] }];
   expect(routingProjection(setup(), state).implementer.candidates[0].disposition).toBe('exhausted');
   quota.pools[0].windows[0].state = 'open'; quota.pools[0].windows[0].remaining_percent = 10;
+  expect(routingProjection(setup(), state).implementer.candidates[0].disposition).toBe('unknown');
+  quota.ordinary_usage_allowed = true;
+  quota.pools[0].windows.push({ ...quota.pools[0].windows[0], remaining_percent: null });
+  expect(routingProjection(setup(), state).implementer.candidates[0].disposition).toBe('unknown');
+  quota.pools[0].windows[1].remaining_percent = 20;
   expect(routingProjection(setup(), state).implementer.candidates[0].disposition).toBe('available');
   quota.pools[0].windows[0].remaining_percent = null;
   expect(routingProjection(setup(), state).implementer.candidates[0].disposition).toBe('unknown');
