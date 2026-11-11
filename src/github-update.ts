@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 import type { Actor } from './domain/types.js';
-import { authorize } from './domain/engine.js';
+import { authorize } from './authorization.js';
 import { bodyStateSchema, progressSchema, currentDecision, readBodyState, replaceBodyState, type BodyState } from './github-body.js';
 import { prCheck } from './pr-status.js';
 import { managedSection } from './markdown-source.js';

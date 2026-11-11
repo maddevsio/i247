@@ -1,3 +1,5 @@
+> Historical prototype record. SQLite/MCP operations below are retired. Use README.md and `make help` for the supported CLI.
+
 # Prototype acceptance
 
 ## Criteria

@@ -1,7 +1,8 @@
 # Working on project-24-7
 
 This repository owns a small production-process service around T3 Code. Read
-README.md, docs/architecture.md and the active OpenSpec change before editing.
+README.md and docs/architecture.md before editing. Current approved GitHub tasks
+and explicit manual reconciliation define work scope.
 Use Makefile targets as the public interface. Work on feature branches and open
 pull requests; never push ordinary changes directly to main.
 
@@ -17,8 +18,8 @@ relaxation, coverage ignores, test-only production facades, unused exports,
 scanner suppressions or scan-scope evasion to clear a gate. Meaningful lifecycle,
 restart, ownership and invalid-transition tests are required.
 
-Role identity comes from trusted MCP process startup configuration, never a tool
-argument. Tools enforce role, assignment ownership and state transitions.
+Role identity comes from trusted CLI startup role/session selectors, never a tool
+argument. Commands enforce role, assignment ownership and state transitions.
 Evidence names the exact task revision it verifies. No coordinator-authored
 worker evidence or self-review acceptance. Persist state before side effects;
 make retries explicit and avoid claiming exactly-once external execution.
@@ -26,7 +27,7 @@ make retries explicit and avoid claiming exactly-once external execution.
 OpenSpec describes development of this service; it is not its task source.
 Do not add task-source integrations, model routing heuristics, a scheduler, an
 agent loop, or a new UI without a separate requirement. T3 owns those runtime
-features. Keep unknown capacity unknown. Never commit credentials or local DBs.
+features. Keep unknown capacity unknown. Never commit credentials or local state.
 
 Durable coordinator entry: follow `docs/coordinator-entry.md` and generated
 configured-role bootstrap. Reconcile → dispatch → yield; replies are primary.

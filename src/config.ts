@@ -1,12 +1,7 @@
 import { resolve } from 'node:path';
 import { z } from 'zod';
 
-const capabilities = [
-  'github.update', 'github.decision', 'production.overview', 'task.create', 'assignment.claim', 'work.submit',
-  'check.record', 'check.run', 'review.record', 'acceptance.record', 'task.advance',
-  'launch.request', 'launch.bind', 'capacity.snapshot', 'context.get', 'task.stop', 'task.resume',
-] as const;
-const evidenceKinds = ['work', 'check', 'review', 'acceptance'] as const;
+const capabilities = ['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'] as const;
 const identifier = z.string().regex(/^[a-z][a-z0-9_-]*$/);
 const text = z.string().min(1);
 const dictionary = <T extends z.ZodType>(schema: T) => z.record(identifier, schema);
@@ -64,16 +59,6 @@ const configSchema = z.strictObject({
     profile: identifier,
     tools: z.array(z.enum(capabilities)).refine(unique, 'Capabilities must be unique'),
   })).refine(nonempty, 'At least one role is required'),
-  processes: dictionary(z.strictObject({
-    initial: identifier,
-    stages: dictionary(z.strictObject({
-      role: identifier.nullable(),
-      transitions: dictionary(z.strictObject({
-        to: identifier,
-        requires: z.array(z.enum(evidenceKinds)).refine(unique, 'Evidence requirements must be unique'),
-      })),
-    })),
-  })).refine(nonempty, 'At least one process is required'),
   topology: z.strictObject({
     coordinator: identifier,
     observers: z.array(identifier).refine(unique, 'Observers must be unique'),
@@ -81,7 +66,6 @@ const configSchema = z.strictObject({
 });
 
 export type Capability = typeof capabilities[number];
-export type EvidenceKind = typeof evidenceKinds[number];
 export type FactoryConfig = z.infer<typeof configSchema>;
 
 function reference<T>(items: Record<string, T>, key: string, label: string): T {
@@ -89,42 +73,7 @@ function reference<T>(items: Record<string, T>, key: string, label: string): T {
   return items[key];
 }
 
-function reachable(config: FactoryConfig['processes'][string], start: string): Set<string> {
-  const visited = new Set<string>();
-  const pending = [start];
-  while (pending.length > 0) {
-    const current = pending.pop()!;
-    if (visited.has(current)) continue;
-    visited.add(current);
-    pending.push(...Object.values(config.stages[current].transitions).map((transition) => transition.to));
-  }
-  return visited;
-}
-
-function validateProcess(process: FactoryConfig['processes'][string], config: FactoryConfig): void {
-  reference(process.stages, process.initial, 'initial stage');
-  const terminals = new Set<string>();
-  for (const [name, stage] of Object.entries(process.stages)) {
-    const transitions = Object.values(stage.transitions);
-    if (stage.role === null) {
-      if (transitions.length !== 0) throw new Error(`Terminal stage has transitions: ${name}`);
-      terminals.add(name);
-    } else {
-      reference(config.roles, stage.role, 'stage role');
-      if (transitions.length === 0) throw new Error(`Active stage has no transitions: ${name}`);
-    }
-    for (const transition of transitions) reference(process.stages, transition.to, 'transition stage');
-  }
-  const fromInitial = reachable(process, process.initial);
-  for (const name of Object.keys(process.stages)) {
-    if (!fromInitial.has(name)) throw new Error(`Unreachable stage: ${name}`);
-    if (![...reachable(process, name)].some((stage) => terminals.has(stage))) {
-      throw new Error(`Stage cannot reach completion: ${name}`);
-    }
-  }
-}
-
-/** Parse trusted factory configuration and reject invalid topology before opening a database. */
+/** Parse trusted factory configuration and reject invalid topology before command execution. */
 export function parseConfig(input: unknown, baseDirectory = process.cwd()): FactoryConfig {
   const config = configSchema.parse(input);
   for (const project of Object.values(config.projects)) project.root = resolve(baseDirectory, project.root);
@@ -134,15 +83,14 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   }
   for (const role of Object.values(config.roles)) reference(config.profiles, role.profile, 'profile');
   const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role');
-  if (coordinator.tools.some((tool) => ['github.decision', 'assignment.claim', 'context.get', 'work.submit', 'check.record', 'check.run', 'review.record', 'acceptance.record'].includes(tool))) {
+  if (coordinator.tools.some((tool) => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {
     throw new Error('Coordinator cannot own specialist assignments, read domain context or submit specialist evidence');
   }
   for (const observer of config.topology.observers) {
     const role = reference(config.roles, observer, 'observer role');
-    if (role.tools.some((tool) => !['production.overview', 'capacity.snapshot'].includes(tool))) {
-      throw new Error(`Observer supports overview and capacity only: ${observer}`);
+    if (role.tools.some((tool) => !['capacity.snapshot'].includes(tool))) {
+      throw new Error(`Observer supports capacity only: ${observer}`);
     }
   }
-  for (const process of Object.values(config.processes)) validateProcess(process, config);
   return config;
 }

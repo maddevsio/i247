@@ -8,10 +8,7 @@ import { capacitySnapshot } from '../src/capacity.js';
 import { startupContext } from '../src/bootstrap.js';
 import { runCli } from '../src/cli.js';
 import { parseConfig } from '../src/config.js';
-import { actors, configuration } from './fixture.js';
-import { createTools, callTool } from '../src/tools.js';
-import { Factory } from '../src/domain/engine.js';
-import { Store } from '../src/storage.js';
+import { configuration } from './fixture.js';
 
 vi.mock('node:child_process', { spy: true });
 
@@ -40,6 +37,11 @@ describe('advisory command capacity port', () => {
   });
   afterEach(() => { vi.restoreAllMocks(); rmSync(directory, { recursive: true, force: true }); });
 
+  it('keeps an unconnected source unknown', () => {
+    delete config.capacitySource;
+    expect(capacitySnapshot(config)).toMatchObject({source:'unconnected',status:'unknown'});
+  });
+
   it('projects only safe observed quota fields and reuses one fresh snapshot across calls', () => {
     const result = capacitySnapshot(config);
     expect(result).toMatchObject({ source: 'command', status: 'available', freshness: 'fresh', cached: false,
@@ -52,22 +54,6 @@ describe('advisory command capacity port', () => {
     vi.mocked(Date.now).mockReturnValue(Date.parse(observed) + 60000);
     expect(capacitySnapshot(config).cached).toBe(false);
     expect(execute).toHaveBeenCalledTimes(2);
-  });
-
-  it('shares sanitized command capacity with role-bound tools and keeps absent quota unknown', () => {
-    const store = new Store(':memory:');
-    try {
-      const factory = new Factory(config, store);
-      const result = callTool(createTools(config, actors.observer, factory), 'capacity.snapshot', {});
-      expect(result).toMatchObject({ source: 'command', status: 'available', products: [{ product: 'codex' }] });
-      expect(JSON.stringify(result)).not.toContain('PRIVATE');
-      expect(capacitySnapshot(config).cached).toBe(true);
-      expect(execute).toHaveBeenCalledOnce();
-      delete config.capacitySource;
-      expect(capacitySnapshot(config)).toMatchObject({ source: 'unconnected', status: 'unknown', products: [] });
-      expect(callTool(createTools(config, actors.observer, factory), 'capacity.snapshot', {})).toMatchObject({ source: 'unconnected' });
-      expect(() => callTool(createTools(config, actors.implementer, factory), 'capacity.snapshot', {})).toThrow('unavailable');
-    } finally { store.close(); }
   });
 
   it.each(['ETIMEDOUT', 'ENOBUFS', 'ENOENT'])('bounds source failures and backs off repeated %s', (code) => {

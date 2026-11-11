@@ -5,7 +5,8 @@ projects:
     deliveryAuthority:
       kind: delegated-product-owner
       threadId: d69972c8-156d-496e-a796-b03d90d7ad44
-      scope: project-24-7 prototype tasks prototype-owner-01 through prototype-owner-09 until prototype acceptance
+      scope: Current user-approved GitHub tasks and explicit manual reconciliation for
+        project-24-7; root accepts scope and product decisions.
     verification:
       quality:
         target: check
@@ -13,13 +14,21 @@ projects:
     githubReadiness:
       repository: maddevsio/project-24-7
       bodyWriter: blitz-1306
-      requiredChecks: [check]
+      requiredChecks:
+        - check
       decisionRoles:
-        review: [reviewer]
-        acceptance: [acceptor]
+        review:
+          - reviewer
+        acceptance:
+          - acceptor
       pilot:
         rootIssue: 8
-        children: [11, 12, 13, 14, 15]
+        children:
+          - 11
+          - 12
+          - 13
+          - 14
+          - 15
       scopeLabel: Pilot command slice; parent live outcomes are deferred
       outcomes:
         - id: P8-OUTPUT
@@ -29,7 +38,8 @@ projects:
         - id: P8-CHECK
           meaning: Exact candidate quality gate and real hosted CI (parent AC13)
           source: ci
-          next: Worker supplies make check log; reviewer verifies native CI and exact revision
+          next: Worker supplies make check log; reviewer verifies native CI and exact
+            revision
         - id: P8-REVIEW
           meaning: Independent review at exact SHA and work cycle (parent AC06/07/13)
           source: review
@@ -38,7 +48,8 @@ projects:
           requiredForDelivery: false
           meaning: Live pilot and product acceptance (parent AC12/14/19/20)
           source: decision
-          next: Independent observer and acceptor run live acceptance after lifecycle delivery
+          next: Independent observer and acceptor run live acceptance after lifecycle
+            delivery
       contracts:
         ci-cache:
           issue: 18
@@ -83,7 +94,8 @@ projects:
             - id: CI18-ROOT
               meaning: Product acceptance for this exact cache candidate
               source: decision
-              next: Assigned acceptor records applicable root decision; never reuse 7dd acceptance
+              next: Assigned acceptor records applicable root decision; never reuse 7dd
+                acceptance
             - id: CI18-MERGE
               meaning: Independent expected merge-tree identity and scoped delivery permission
               source: decision
@@ -94,7 +106,8 @@ projects:
 ciSource:
   repository: maddevsio/project-24-7
   workflow: check.yml
-  requiredJobs: [check]
+  requiredJobs:
+    - check
 profiles:
   coordinator:
     provider: codex
@@ -107,57 +120,28 @@ roles:
     profile: coordinator
     tools:
       - github.update
-      - production.overview
-      - task.create
-      - task.advance
-      - task.stop
-      - task.resume
-      - launch.request
-      - launch.bind
       - capacity.snapshot
   implementer:
     profile: default
-    tools: [github.update, assignment.claim, work.submit, check.record, check.run, context.get, task.stop]
+    tools:
+      - github.update
+      - verification.run
+      - work.submit
   reviewer:
     profile: default
-    tools: [github.decision, assignment.claim, review.record, context.get, task.stop]
+    tools:
+      - github.decision
+      - review.record
   acceptor:
     profile: default
-    tools: [github.decision, assignment.claim, acceptance.record, context.get, task.stop]
+    tools:
+      - github.decision
+      - acceptance.record
   observer:
     profile: default
-    tools: [production.overview, capacity.snapshot]
-processes:
-  feature:
-    initial: implementation
-    stages:
-      implementation:
-        role: implementer
-        transitions:
-          submit:
-            to: review
-            requires: [work, check]
-      review:
-        role: reviewer
-        transitions:
-          approve:
-            to: acceptance
-            requires: [review]
-          rework:
-            to: implementation
-            requires: []
-      acceptance:
-        role: acceptor
-        transitions:
-          rework:
-            to: implementation
-            requires: []
-          finish:
-            to: done
-            requires: [work, check, review, acceptance]
-      done:
-        role: null
-        transitions: {}
+    tools:
+      - capacity.snapshot
 topology:
   coordinator: coordinator
-  observers: [observer]
+  observers:
+    - observer
