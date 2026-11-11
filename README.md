@@ -58,6 +58,11 @@ path on candidate `1d819018` failed before tests with SIGILL (exit 132) on
 failure propagation, not a passing quality gate. CPU incompatibility is a
 working hypothesis, not a confirmed diagnosis.
 
+CI attempts project/ref-scoped local npm content before a conditional cloud
+archive restore. Local state is an untrusted performance hint; every run still
+executes locked `npm ci` and the full gate. See [npm cache behavior and trust
+limits](docs/npm-cache.md) for identity, recovery and evidence.
+
 ## Specialist startup
 
 Give a specialist one command, with any configured role name:
