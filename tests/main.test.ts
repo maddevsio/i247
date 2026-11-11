@@ -45,7 +45,7 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
   directory.remove();
 }, 35000);
 
-it.each(['read', 'write'])('reports the metadata %s byte cap with exit 2 on one stderr line', async mode => {
+it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 on one stderr line', async mode => {
   vi.resetModules();
   const { readBodyState, replaceBodyState, metadataStart, metadataEnd } = await import('../src/github-body.js');
   const { runCli } = await import('../src/cli.js');
@@ -54,11 +54,20 @@ it.each(['read', 'write'])('reports the metadata %s byte cap with exit 2 on one 
   state.requirements = { algorithm: 'sha256', hash: createHash('sha256').update(large).digest('hex'), snapshot: large };
   vi.mocked(runCli).mockImplementation(() => {
     if (mode === 'read') readBodyState(`${metadataStart}\n${large}\n${metadataEnd}`, state.issue);
-    else replaceBodyState('', state);
+    else {
+      if (mode === 'history') {
+        state.requirements = canonicalState().requirements;
+        state.requests = Array.from({ length: 31 }, (_, i) => ({ id: `pending-${i}`, digest: 'a'.repeat(64),
+          publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: null } }));
+      }
+      replaceBodyState('', state);
+    }
   });
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   await import('../src/main.js');
-  expect(stderr.mock.calls).toEqual([['Refused: Production metadata exceeds 65536-byte cap\n']]);
+  expect(stderr.mock.calls).toEqual([[mode === 'history'
+    ? 'Refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
+    : 'Refused: Production metadata exceeds 65536-byte cap\n']]);
   expect(process.exitCode).toBe(2);
 });
 

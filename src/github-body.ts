@@ -1,3 +1,4 @@
+import { boundHistory } from './github-history.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { decisionNotesSchema } from './decision-notes.js';
 import { createHash } from 'node:crypto';
@@ -62,6 +63,7 @@ export function readBodyState(body: string, issue: string): BodyState | null {
 }
 
 export function replaceBodyState(body: string, state: BodyState): string {
+  boundHistory(state);
   const value = bodyStateSchema.parse(state);
   const section = [metadataStart, '<details><summary>Production metadata v1 (managed)</summary>', '', '```json', JSON.stringify(value, null, 2), '```', '</details>', metadataEnd].join('\n');
   if (Buffer.byteLength(section, 'utf8') > 65536) throw new VerbRefusal('Production metadata exceeds 65536-byte cap');

@@ -35,7 +35,8 @@ export function runGithubCommand(command: string, values: Record<string, string 
   const settings = readinessForIssue(project.githubReadiness, Number(values.issue));
   if (task) {
     const status = projectTaskStatus(settings, Number(selector));
-    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.progress ? ciSnapshot(settings, { sha: status.progress.revision }) : null));
+    const candidate = status.candidate ?? status.progress?.revision;
+    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, candidate ? ciSnapshot(settings, { sha: candidate }) : null));
   } else if (gate) {
     const result = prCheck(settings, Number(selector), values.sha);
     write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : command === 'task-deliver' ? renderDelivery(result) : renderCheck(result));

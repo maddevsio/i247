@@ -1,4 +1,5 @@
-import { configuredDecision, decisionsFor } from './decisions.js';
+import { decisionCarryover } from './decision-carryover.js';
+import { resolvedDecision, decisionsFor } from './decisions.js';
 import { createHash } from 'node:crypto';
 import { ciActionableBrief } from './ci-brief.js';
 import { ciNext, ciSnapshot } from './ci.js';
@@ -59,15 +60,18 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   const rows = config.outcomes.map(row => {
       const native = nativeResult(row.source, config, facts, verifiedCi);
       const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
-      const decision = row.source === 'ci' || row.source === 'result' ? null : configuredDecision(config, metadata, purpose, row.id, facts.pull.head.sha);
+      const resolved = row.source === 'ci' || row.source === 'result' ? null : resolvedDecision(config, metadata, purpose, row.id, facts.pull.head.sha, facts.pull.base?.sha);
+      const decision = resolved?.decision;
       if ((row.source === 'review' || row.source === 'decision') && config.decisions && config.decisions[purpose] && !decision && native.verdict !== 'blocked') {
         native.verdict = 'unknown'; native.status = '❔ unknown — configured independent decisions missing';
       }
-      const outcome = row.source === 'result' ? currentResult(metadata, row.id, facts.pull.head.sha) : null;
+      const resultSha = metadata?.progress?.sha;
+      const carriedResult = row.source === 'result' && resultSha && facts.pull.base && decisionCarryover({ approved: resultSha, head: facts.pull.head.sha, base: facts.pull.base.sha }).carry;
+      const outcome = row.source === 'result' ? currentResult(metadata, row.id, carriedResult ? resultSha : facts.pull.head.sha) : null;
       const icons = { passed: '✅ passed', failed: '❌ failed', pending: '⏳ pending', blocked: '⛔ blocked', unknown: '❔ unknown' };
-      const result = outcome ? { verdict: outcome.verdict, status: `${icons[outcome.verdict]} — worker result: ${outcome.summary}`, owner: `${metadata!.progress!.role} / ${metadata!.assignment!.owner}`, refs: outcome.evidence } : decision && native.verdict !== 'blocked' ? { verdict: decision.verdict, status: `${decision.verdict === 'passed' ? '✅ passed' : decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked'} — ${decision.reason}`,
+      const result = outcome ? { verdict: outcome.verdict, status: `${icons[outcome.verdict]} — worker result: ${outcome.summary}`, owner: `${metadata!.progress!.role} / ${metadata!.assignment!.owner}`, refs: outcome.evidence } : decision && native.verdict !== 'blocked' ? { verdict: decision.verdict, status: `${decision.verdict === 'passed' ? '✅ passed' : decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked'} — ${decision.reason}${resolved!.carriedFrom ? `; ${purpose} ✅ (carried from ${resolved!.carriedFrom.slice(0, 7)})` : ''}`,
         owner: `${decision.role} / ${decision.sessionId}`, refs: [metadata!.issue, ...decision.evidence] } : native;
-      return { id: row.id, meaning: row.meaning, requiredForDelivery: row.requiredForDelivery || Object.values(config.decisions ?? {}).some(p => p.criterion === row.id), sourceRefs: [metadata?.issue ?? `https://github.com/${config.repository}/issues/${config.issue}`], ...result, sha: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown', next: result.verdict === 'passed' ? 'No action for this scoped criterion' : row.next };
+      return { id: row.id, meaning: row.meaning, requiredForDelivery: row.requiredForDelivery || Object.values(config.decisions ?? {}).some(p => p.criterion === row.id), sourceRefs: [metadata?.issue ?? `https://github.com/${config.repository}/issues/${config.issue}`], ...result, sha: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown', next: result.verdict === 'passed' ? 'No action for this scoped criterion' : resolved?.recheck ?? row.next };
   });
   const blockers = scopedBlockers(rows);
   if (verifiedCi) {
