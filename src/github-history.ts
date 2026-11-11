@@ -1,0 +1,30 @@
+import type { BodyState } from './github-body.js';
+import { VerbRefusal } from './verb-refusal.js';
+
+/** Remove oldest eligible entries only; live evidence and recovery receipts are roots. */
+export function boundHistory(state: BodyState, requestId = state.requests.at(-1)?.id) {
+  function trim<T>(name: string, entries: T[], limit: number, keep: (entry: T) => boolean) {
+    let excess = entries.length - limit;
+    const retained = entries.filter(entry => {
+      if (excess <= 0 || keep(entry)) return true;
+      excess--;
+      return false;
+    });
+    if (excess > 0) throw new VerbRefusal(`Metadata ${name} limit ${limit}: all remaining entries are pending or referenced`);
+    return retained;
+  }
+  const pendingIds = new Set(state.requests.filter(r => r.publication?.status === 'pending').map(r => r.id));
+  const currentAssignments = new Set(state.decisionAssignments.filter(a => a.active).map(a => a.id));
+  state.decisions = trim('decisions', state.decisions, 30, d => pendingIds.has(d.id) || d.id === requestId
+    || (currentAssignments.has(d.assignmentId) && d.workCycle === state.assignment?.workCycle && d.requirementsHash === state.requirements.hash && d.revokedAt === null));
+  const decisionAssignments = new Set(state.decisions.map(d => d.assignmentId));
+  state.decisionAssignments = trim('decisionAssignments', state.decisionAssignments, 10, a => a.active || decisionAssignments.has(a.id));
+  const receipts = new Set(state.decisions.flatMap(d => [d.id, `comment-${d.id}`]));
+  state.requests = trim('requests', state.requests, 30, r => r.id === requestId || pendingIds.has(r.id) || receipts.has(r.id) || r.id === state.progress?.operationId);
+  const assignments = new Set([state.assignment?.id, state.progress?.assignmentId, state.execution?.assignmentId,
+    ...state.decisionAssignments.map(a => a.id), ...decisionAssignments]);
+  if (state.assignmentHistory) state.assignmentHistory = trim('assignmentHistory', state.assignmentHistory, 30, h => assignments.has(h.assignment.id));
+  if (state.executionHistory) state.executionHistory = trim('executionHistory', state.executionHistory, 30, e => assignments.has(e.assignmentId));
+  const hashes = new Set([state.requirements.hash, state.progress?.requirementsHash, ...state.decisions.map(d => d.requirementsHash)]);
+  state.requirementsHistory = trim('requirementsHistory', state.requirementsHistory, 8, h => hashes.has(h.requirements.hash));
+}

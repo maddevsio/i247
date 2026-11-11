@@ -37,6 +37,16 @@ function unassignedIssue12() {
 beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); });
 
 describe('result → canonical BODY → mandatory pr-check/publication/readback', () => {
+  it('accepts the next result with thirty completed requests and retains the current receipt', () => {
+    const state = f.state();
+    state.requests = Array.from({ length: 30 }, (_, i) => ({ id: `old-${i}`, digest: 'a'.repeat(64), publication: null }));
+    f.setState(state);
+    expect(update(result())).toMatchObject({ status: 'published' });
+    expect(f.state().requests).toHaveLength(30);
+    expect(f.state().requests[0].id).toBe('old-1');
+    expect(f.state().requests.at(-1)?.id).toBe('own-result');
+  });
+
   it('publishes exact scoped worker evidence, returns ready only after current table, and retries without changing cycle/result', () => {
     const input = result();
     expect(update(input)).toMatchObject({ status: 'published', ready: true, changed: true });
