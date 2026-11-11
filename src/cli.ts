@@ -1,3 +1,5 @@
+import { projectBoard } from './board.js';
+import { renderBoard } from './output/board.js';
 import { verbCommands, runVerbCommand } from './verb-cli.js';
 import { renderCapacity, renderCi, renderBriefing, renderHelp, renderVerification, renderUpdate, renderDecision } from './output/cli.js';
 import { ciActionableBrief } from './ci-brief.js';
@@ -65,6 +67,12 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   }
   if (['pr-status', 'pr-status-update', 'task-status', 'pr-check', 'task-deliver'].includes(command)) {
     runGithubCommand(command, values as Record<string, string | undefined>, positionals, write);
+    return;
+  }
+  if (command === 'board') {
+    if (!values.config || !values.project || positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'format'].includes(key))) throw new Error('board requires config and project; no extra arguments');
+    const board = projectBoard(loadConfig(values.config), values.project);
+    output(board, () => renderBoard(board));
     return;
   }
   if (command === 'ci-status') {

@@ -124,5 +124,11 @@
     "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N [CONFIG=path] [FORMAT=json]",
     "description": "Promote an open task when all header dependencies are closed",
     "permission": "github.update"
+  },
+  {
+    "name": "board",
+    "inputs": "PROJECT=id [CONFIG=path] [FORMAT=text|json]",
+    "description": "Read project tasks and next actions in one overview",
+    "permission": null
   }
 ]

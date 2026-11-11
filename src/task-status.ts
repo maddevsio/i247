@@ -70,6 +70,11 @@ export function taskStatus(facts: TaskObservation) {
 export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0], number: number, now = Date.now()) {
   const config = readinessForIssue(input, number);
   const observation = observeTask(config, number);
+  return projectTaskFacts(config, observation, observeDependencies(config.repository, observation.issue.body ?? ''), now);
+}
+
+/** Shared projection for single-task and project-wide observations. */
+export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, observation: TaskObservation, dependencies: ReturnType<typeof observeDependencies>, now: number) {
   const parent = taskStatus(observation);
   const metadata = observation.metadata;
   const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
@@ -82,7 +87,6 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
     reason: 'Canonical result retained; publication failed or uncertain.', next: `${parent.owner} retries the same command/request: ${failed.map(r => r.requestId).join(', ')}`,
     trigger: 'Observe current SHA/cycle/requirements, then retry the existing operation; do not create another verdict' } : parent;
   const execution = metadata?.assignment?.active && metadata.execution?.assignmentId === metadata.assignment.id && metadata.execution.workCycle === metadata.assignment.workCycle ? metadata.execution : null;
-  const dependencies = observeDependencies(config.repository, observation.issue.body ?? '');
   const advisory = evaluateAdvisory({ reference: observation.issue.html_url, assignmentId: metadata?.assignment?.active ? metadata.assignment.id : null, owner: metadata?.assignment?.active ? metadata.assignment.owner : null,
     execution, progressLimitMs: config.progressLimitMs ?? null, dependencies, active: null }, now);
   // Header admission is known independently of runtime resource/capacity advice.

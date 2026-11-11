@@ -1,0 +1,61 @@
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import type { FactoryConfig } from './config.js';
+import { githubPages, pullSchema, readinessForIssue } from './pr-observation.js';
+import { issueSchema, taskFromIssue } from './task-observation.js';
+import { projectTaskFacts } from './task-status.js';
+import { dependencyFacts } from './task-dependencies.js';
+import { observeCi, prStatus } from './pr-status.js';
+
+/** One bounded issue list and PR list; CI is shared for each candidate head. No writes. */
+export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
+  const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
+  if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
+  const settings = project.githubReadiness;
+  const root = `repos/${settings.repository}`;
+  const issues = githubPages(`${root}/issues?state=all`, issueSchema.extend({ pull_request: z.object({}).optional() })).filter(issue => !issue.pull_request);
+  const pulls = githubPages(`${root}/pulls?state=open`, pullSchema.extend({ merged: z.boolean().default(false) }));
+  const states = new Map(issues.map(issue => [issue.number, issue.state]));
+  const ciByHead = new Map<string, ReturnType<typeof observeCi>>();
+  const tasks = issues.filter(issue => issue.state === 'open').sort((a, b) => a.number - b.number).map(issue => {
+    const contract = readinessForIssue(settings, issue.number);
+    const observation = taskFromIssue(issue);
+    const task = projectTaskFacts(contract, observation, dependencyFacts(settings.repository, issue.body ?? '', number => states.get(number) ?? 'unknown'), now);
+    const candidates = pulls.filter(pull => task.progress?.refs.includes(pull.html_url)
+      || new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${settings.repository}/issues/|#)${issue.number}\\b`, 'i').test(pull.body ?? ''));
+    const pull = candidates.length === 1 ? candidates[0] : null;
+    let readiness: ReturnType<typeof prStatus> | null = null;
+    if (pull) {
+      const facts = { pull, checks: [], reviews: [], metadata: task.requirementsCurrent ? observation.metadata : null,
+        issueBodyHash: createHash('sha256').update(issue.body ?? '').digest('hex') };
+      if (!ciByHead.has(pull.head.sha)) ciByHead.set(pull.head.sha, observeCi(contract, facts));
+      readiness = prStatus(contract, facts, ciByHead.get(pull.head.sha));
+    }
+    const marks = Object.fromEntries(contract.outcomes.map(outcome => [outcome.id, readiness?.rows.find(row => row.id === outcome.id)?.verdict ?? 'unknown']));
+    const passed = (source: string) => contract.outcomes.filter(row => row.source === source && row.requiredForDelivery).every(row => marks[row.id] === 'passed');
+    let actor = task.owner;
+    let next = task.execution?.next ?? task.next;
+    let actionable = false;
+    if (!task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied)) {
+      actor = 'coordinator'; next = 'Wait for dependencies; inspect task-status';
+    } else if (candidates.length > 1) {
+      actor = 'coordinator'; next = 'Reconcile multiple candidate PRs';
+    } else if (!task.assignment?.active) {
+      actor = 'coordinator'; next = 'Verify admission and assign implementer'; actionable = task.labels.includes('ready');
+    } else if (!task.requirementsCurrent || task.publication.some(item => item.error !== null)) {
+      next = task.next; actionable = true;
+    } else if (readiness) {
+      actionable = true;
+      if (!passed('result')) next = passed('ci') ? 'Publish task-result (CI green)' : 'Complete candidate and publish task-result after CI';
+      else if (!passed('ci')) { actor = 'implementer'; next = 'Inspect current-head CI'; }
+      else if (!passed('review')) { actor = 'coordinator'; next = 'Obtain independent review'; }
+      else if (!passed('decision')) { actor = 'coordinator'; next = 'Obtain independent acceptance'; }
+      else { actor = 'coordinator'; next = pull!.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver'; }
+    }
+    return { issue: task.issue, title: task.title, labels: task.labels, owner: task.owner, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
+      pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor, action: next }, actionable,
+      dependencies: task.dependencies, readiness, source: task.source };
+  });
+  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks,
+    actionable: tasks.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
+}
