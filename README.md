@@ -1,15 +1,43 @@
-# project-24-7
+# Изделие 247
 
-A CLI for coordinating GitHub work around T3 Code. Issues hold assignments,
-requirements, progress and decisions. T3 runs conversations and schedules.
+**Изделие 247** (*Izdeliye 247*, "Product No. 247") — an agent factory that works 24/7.
+GitHub issues hold requirements, assignments, progress and decisions.
+Commands enforce the work protocol and publish evidence for an exact revision.
+T3 owns conversations, execution and schedules.
 
-Use Node.js 22.13 or newer and authenticated `gh`. Start here:
+Read the [principles](docs/principles.md) and [agent instructions](AGENTS.md).
+
+## Prerequisites and quick start
+
+- Claude Code and Codex CLIs installed and authenticated, with subscriptions
+  that provide the capacity needed for your assigned work.
+- Node.js 22.13 or newer, npm, Git, GNU Make and the `flock` utility.
+- GitHub CLI (`gh`) authenticated with access to the target repositories.
+- T3 Code configured with each target project and the agent profiles it will use.
+- Mandatory CI in every target repository, with an available runner and the
+  configured required checks. This repository's workflow requires a runner
+  labelled `linux` and `fleet-ci`; see [manual CI](docs/manual-ci.md).
+
+From the repository checkout:
 
 ```sh
-make setup
-make briefing ROLE=implementer PROJECT=sample
-make help
+make -s setup
+gh auth status
+make -s briefing ROLE=implementer PROJECT=sample
+make -s help
 ```
+
+The sample config targets this repository. For your own target, copy
+`examples/factory.yaml`, set its project root, GitHub repository, body writer,
+CI workflow/checks and agent profiles, then pass `CONFIG=path/to/config.yaml`
+and its project key as `PROJECT` to each command. Roots resolve relative to
+the config file; see the [two-target example](examples/two-target.yaml).
+
+Open the target repository's GitHub Issues list as the work board:
+[ sample issues ](https://github.com/maddevsio/project-24-7/issues).
+There is no CLI board command. Read an assigned issue with
+`make -s task-status PROJECT=sample ISSUE=140` (replace 140 with your issue).
+Follow the [worker protocol](docs/worker-protocol.md) before starting work.
 
 Make targets install pinned dependencies automatically when `node_modules` is missing
 or older than `package.json` or `package-lock.json`. Installation notices and npm
