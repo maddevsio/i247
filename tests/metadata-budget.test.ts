@@ -31,19 +31,12 @@ function issue154Shape() {
   state.assignmentHistory = Array.from({ length: 5 }, (_, index) => ({ assignment: { ...state.assignment!, id: `past-${index}`, sessionId: `past-worker-${index}`.padEnd(110, 's'), active: false }, binding: null, progress: null, disposition: 'stopped', reason: 'Released owner', reference: state.issue, at: fixtures.bodyTime }));
   state.decisionAssignments = ['reviewer', 'acceptor'].map(role => ({ ...state.assignment!, id: role, owner: role, role, sessionId: role, scope: ['SCOPE'] }));
   state.decisions = Array.from({ length: 4 }, (_, index) => ({ id: `receipt-${index}`, assignmentId: index % 2 ? 'acceptor' : 'reviewer', purpose: index % 2 ? 'acceptance' : 'review', role: index % 2 ? 'acceptor' : 'reviewer', sessionId: index % 2 ? 'acceptor' : 'reviewer', pr: 17, sha: candidateSha, requirementsHash: state.requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [state.issue], reason: 'Independent decision', at: fixtures.bodyTime, revokedAt: null }));
-  state.requests = Array.from({ length: 30 }, (_, index) => ({ id: `receipt-${index}`, digest: 'a'.repeat(64), publication: { pr: 17, sha: index < 4 ? candidateSha : previousSha, workCycle: 1, status: 'published', error: null }, operation: JSON.stringify({ note: '' }), ...(index < 18 ? {} : { command: { verb: 'task-update', issue: 8, pr: 17, head: previousSha, alias: 'implementer-8', role: 'implementer', sessionId: actors.implementer.sessionId, startedAt: fixtures.bodyTime, finishedAt: fixtures.bodyTime, exit: 0, recovery: 'Repeat the original task-update command and the same request' } }) }));
-  let remaining = 71047 - Buffer.byteLength(legacyBody(state, prose));
-  for (let index = 4; index < 18; index++) {
-    const count = Math.floor(remaining / (18 - index));
-    state.requests[index].operation = JSON.stringify({ note: 'x'.repeat(count) });
-    remaining -= count;
-  }
-  f.issues.get(8)!.body = legacyBody(state, prose);
+  state.requests = Array.from({ length: 30 }, (_, index) => ({ id: `receipt-${index}`, digest: 'a'.repeat(64), publication: { pr: 17, sha: index < 4 ? candidateSha : previousSha, workCycle: 1, status: 'published', error: null }, operation: JSON.stringify({ historical: '' }), ...(index < 18 ? {} : { command: { verb: 'task-update', issue: 8, pr: 17, head: previousSha, alias: 'implementer-8', role: 'implementer', sessionId: actors.implementer.sessionId, startedAt: fixtures.bodyTime, finishedAt: fixtures.bodyTime, exit: 0, recovery: 'Repeat the original task-update command and the same request' } }) }));
+  f.issues.get(8)!.body = fixtures.sizedHistoryBody(state.requests.slice(4, 18), () => legacyBody(state, prose), 71047);
   return state;
 }
 
-const checkpoint = () => ({ projectId: 'sample', issue: 8, expectedVersion: f.state().version, requestId: 'next-write', action: 'checkpoint', assignmentId: 'owned-work', workCycle: 1, progress: null,
-  facts: { input: 'Current task', output: 'Result', resources: ['schema'], checkpointDue: null, wait: null, next: 'Validate candidate' } });
+const checkpoint = () => fixtures.checkpointRequest(f.state(), 'next-write');
 
 it('repairs a 71 KB live-shaped issue on its very next write and preserves protected evidence', () => {
   issue154Shape();
