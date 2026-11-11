@@ -19,7 +19,8 @@ conversation's language.
 4. Implement, run `make check-fast` locally (typecheck, lint, Vitest changed tests
    against the merge base with `origin/main`; override with `CHECK_FAST_BASE`), push
    and open a PR to main with `Closes #N`. Full `make check` runs in exact-SHA CI;
-   run it locally only when explicitly needed. The gate requires 100% statements/branches/functions/lines,
+   run it locally when explicitly needed or the exact-SHA run is queued, and report
+   the local result for that SHA. The gate requires 100% statements/branches/functions/lines,
    zero duplicates and zero dead code. No threshold changes or suppressions.
 5. Publish your own scoped result for the current PR head using the linked command
    reference. Publication exit 0 confirms readback, even while delivery is pending.

@@ -9,16 +9,23 @@ export const commandCatalog = z.array(z.strictObject({
   permission: capabilitySchema.nullable(),
 })).min(1).parse(commandMetadata);
 
-export function roleCommands(config: FactoryConfig, role: string) {
+function availableCommands(config: FactoryConfig, role: string) {
   if (!Object.hasOwn(config.roles, role)) throw new Error(`Unknown role: ${role}`);
-  return commandCatalog.filter(command => (!['task-new', 'task-assign', 'task-release', 'deliver'].includes(command.name) || role === config.topology.coordinator) && (command.permission === null || config.roles[role].permissions.includes(command.permission)))
+  return commandCatalog.filter(command => (!['task-new', 'task-assign', 'task-release', 'deliver'].includes(command.name) || role === config.topology.coordinator) && (command.permission === null || config.roles[role].permissions.includes(command.permission)));
+}
+
+/** Briefing advertises read commands and role verbs; compatibility stays callable. */
+export function roleCommands(config: FactoryConfig, role: string) {
+  const advertised = ['briefing', 'task-status', 'pr-status', 'ci-status', 'capacity',
+    'task-new', 'task-assign', 'task-release', 'deliver', 'task-start', 'task-result', 'review'];
+  return availableCommands(config, role).filter(command => advertised.includes(command.name))
     .map(({ name, inputs, description }) => ({ command: `make ${name}`, inputs, description }));
 }
 
 /** Uses the same operation schemas as execution, so help cannot drift into a second protocol. */
 export function commandHelp(config: FactoryConfig, role: string, command: string, project: string, configPath: string) {
   if (!Object.hasOwn(config.projects, project)) throw new Error('Unknown project');
-  if (!roleCommands(config, role).some(entry => entry.command === `make ${command}`)) throw new Error('Command unavailable for configured role');
+  if (!availableCommands(config, role).some(entry => entry.name === command)) throw new Error('Command unavailable for configured role');
   const schema = command === 'task-update' ? githubUpdateInput : command === 'task-decision' ? githubDecisionInput : undefined;
   if (!schema) throw new Error('Input schema help supports task-update and task-decision');
   return { command: `make ${command} ROLE=${role} PROJECT='${project.replaceAll("'", "'\\''")}' CONFIG='${configPath.replaceAll("'", "'\\''")}' SESSION=<actual-T3-thread-id> INPUT=operation.json`, schema: z.toJSONSchema(schema),
