@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
 import { githubFixture } from './github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
@@ -30,14 +30,14 @@ it('records bounded observations and retains fresh guards across publication and
     return { status: 0, stdout: JSON.stringify(value) } as never;
   });
   const measure = (action: () => void) => { fixture.calls.length = 0; requests = []; action(); return fixture.calls.length + requests.length; };
-  expect(measure(() => { const facts = observePr(config, 17); observeCi(config, facts); })).toBe(7);
-  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(true); })).toBe(20);
+  expect(measure(() => { const facts = observePr(config, 17); observeCi(config, facts); })).toBe(8);
+  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(true); })).toBe(23);
   expect(requests.filter(path => path.includes('/jobs?'))).toHaveLength(1);
-  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(false); })).toBe(15);
+  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(false); })).toBe(17);
   expect(requests.filter(path => path.includes('/jobs?'))).toHaveLength(1);
   let pulls = 0;
   fixture.hook((endpoint, patch) => { if (!patch && endpoint.endsWith('/pulls/17') && ++pulls === 2) fixture.pull.body = 'Concurrent edit'; });
-  expect(measure(() => { expect(() => publishReadiness(config, 17)).toThrow('facts changed'); })).toBe(15);
+  expect(measure(() => { expect(() => publishReadiness(config, 17)).toThrow('facts changed'); })).toBe(17);
   expect(fixture.calls.some(call => call.patch)).toBe(false);
   fixture.hook(); fixture.pull.body = 'Human context';
   pulls = 0;
@@ -75,13 +75,18 @@ it('publishes and reads back despite reordered native sets, synthetic merge SHA 
   expect(f.calls.filter(c => c.patch)).toHaveLength(1);
 });
 
-it.each(['head', 'checks', 'reviews', 'issue', 'pull', 'ci', 'merge'] as const)('rejects changed %s with a named fact before writing', field => {
+it.each(['head', 'checks', 'reviews', 'issue', 'pull', 'ci', 'merge', 'base', 'behind'] as const)('rejects changed %s with a named fact before writing', field => {
   const f = ciFixture();
   const config = f.readiness;
   if (field === 'merge') f.pull.merged = true;
   let reads = 0;
   f.hook((endpoint, patch) => {
     if (!patch && endpoint.endsWith('/pulls/17') && ++reads === 2) {
+      if (field === 'base') f.pull.base.sha = previousSha;
+      if (field === 'behind') {
+        const original = vi.mocked(execFileSync).getMockImplementation()!;
+        vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 1 }) : original(...args));
+      }
       if (field === 'head') f.pull.head.sha = previousSha;
       if (field === 'checks') f.checks.push({ ...f.checks[0], id: 2 });
       if (field === 'reviews') f.reviews.push({ id: 3, commit_id: candidateSha, state: 'CHANGES_REQUESTED', user: { login: 'reviewer' }, html_url: 'https://github.com/review/3' });
