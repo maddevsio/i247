@@ -6,6 +6,7 @@ import { loadConfig } from '../src/config-file.js';
 import { runCli } from '../src/cli.js';
 import { observeTask, issueRequirements } from '../src/task-observation.js';
 import { projectTaskStatus, taskStatus, taskStatusMarkdown } from '../src/task-status.js';
+import { taskBrief } from '../src/task-brief.js';
 import { replaceBodyState } from '../src/github-body.js';
 import { canonicalState, canonicalText } from './github-fixture.js';
 
@@ -23,6 +24,7 @@ function comment(id: number, record: Record<string, unknown>, author = 'blitz-13
     body: `<!-- project-24-7:${record.kind}:v1 -->\n\`\`\`json\n${JSON.stringify(record)}\n\`\`\`` };
 }
 const progress = () => ({ ...relation, kind: 'worker-progress', requestId: 'own-progress', revision: 'a'.repeat(40),
+  requirementsHash: requirements.hash,
   reason: 'Waiting for independent reviewer on PR16; task-status candidate under implementation.',
   next: 'github-pilot-worker supplies task-status candidate; supervisor routes reviewer.', trigger: 'Candidate gate and independent review reply',
   evidence: ['https://github.com/maddevsio/project-24-7/pull/16'],
@@ -30,6 +32,7 @@ const progress = () => ({ ...relation, kind: 'worker-progress', requestId: 'own-
     { issue: 12, phase: 'implementing', reason: 'Read-only status under development; lifecycle not delivered.', next: 'Deliver read-only candidate.', trigger: 'Exact candidate gate' }] });
 const settings = () => loadConfig('examples/factory.yaml').projects.sample.githubReadiness!;
 let currentBody: string | null;
+let nativeState: 'open' | 'closed';
 let records: ReturnType<typeof comment>[];
 let childRecords: Map<number, ReturnType<typeof comment>[]>;
 let childBodies: Map<number, string>;
@@ -39,13 +42,97 @@ function install() {
     const number = Number(endpoint.match(/\/issues\/(\d+)/)![1]);
     if (endpoint.includes('/comments')) return JSON.stringify(number === 8 ? records : childRecords.get(number) ?? []);
     return JSON.stringify({ number, title: `Issue ${number}`, body: childBodies.get(number) ?? currentBody, html_url: `https://github.com/maddevsio/project-24-7/issues/${number}`, updated_at: now,
-      state: 'open', labels: [{ name: 'ready' }] });
+      state: nativeState, labels: [{ name: 'ready' }] });
   });
 }
-beforeEach(() => { childRecords = new Map(); childBodies = new Map(); currentBody = body; records = [comment(1, assignment)]; vi.mocked(execFileSync).mockReset(); install(); });
+beforeEach(() => { childRecords = new Map(); childBodies = new Map(); currentBody = body; nativeState = 'open'; records = [comment(1, assignment)]; vi.mocked(execFileSync).mockReset(); install(); });
 const status = () => taskStatus(observeTask(settings(), 8));
 
 describe('bounded actionable GitHub task status', () => {
+  it('does not treat legacy reports as current after reconciliation without a matching hash', () => {
+    const changed = body + 'Changed requirements.\n';
+    const reconciled = { ...relation, kind: 'requirements-reconcile', requestId: 'reconciled', requirements: { algorithm: 'sha256', hash: digest(changed), snapshot: changed } };
+    currentBody = changed;
+    for (const hash of [undefined, requirements.hash, digest(changed)]) {
+      records = [comment(1, assignment), comment(2, { ...progress(), requirementsHash: hash }), comment(3, reconciled)];
+      const projected = projectTaskStatus(settings(), 8);
+      const brief = JSON.parse(taskBrief(projected, { project: 'sample', config: 'examples/factory.yaml' }));
+      if (hash === digest(changed)) {
+        expect(projected.progress?.revision).toBe('a'.repeat(40));
+        expect(brief.reason).toContain('Waiting for independent reviewer');
+      } else {
+        expect(projected.progress).toBeNull();
+        expect(projected.phase).toContain('unknown');
+        expect(brief.revision).toBeNull();
+        expect(brief.reason).toContain('unverified');
+        expect(brief.next).not.toContain('supervisor routes reviewer');
+      }
+    }
+  });
+  it('retains reported facts and retry guidance through a failed publication projection', () => {
+    const state = canonicalState();
+    state.progress = { sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, at: now, reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', evidence: [], slices: [] };
+    state.requests = [{ id: 'result-request', digest: 'b'.repeat(64), publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: 'Publication uncertain' } }];
+    currentBody = replaceBodyState(canonicalText, state);
+    const config = settings(); delete config.pilot;
+    const result = projectTaskStatus(config, 8);
+    const brief = JSON.parse(taskBrief(result, { project: 'sample', config: 'examples/factory.yaml' }));
+    expect(brief.reason).toContain('publication failed or uncertain');
+    expect(brief.next).toContain('result-request');
+    expect(brief.reported).toMatchObject({ reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply' });
+  });
+  it('retains attributed worker facts when requirements have changed', () => {
+    records.push(comment(3, { ...progress(), reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply' }));
+    currentBody = body + 'Changed requirements.\n';
+    const brief = JSON.parse(taskBrief(projectTaskStatus(settings(), 8), { project: 'sample', config: 'examples/factory.yaml' }));
+    expect(brief.reason).toContain('requirements hash');
+    expect(brief.reported).toMatchObject({ reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', requirementsCurrent: false });
+  });
+  it('keeps reconciled old reports stale and unknown provenance unknown through every status override', () => {
+    const state = canonicalState();
+    const oldHash = state.requirements.hash;
+    const newText = canonicalText + 'Changed requirements.\n';
+    state.requirements = { algorithm: 'sha256', hash: digest(newText), snapshot: newText };
+    state.progress = { sha: 'a'.repeat(40), requirementsHash: oldHash, at: now, reason: 'Blocked on dependency', next: 'Ask owner', trigger: 'Owner reply', evidence: [], slices: [] };
+    const config = settings(); delete config.pilot;
+    for (const closed of [false, true]) {
+      nativeState = closed ? 'closed' : 'open';
+      for (const failed of [false, true]) {
+        state.requests = failed ? [{ id: 'failed-result', digest: 'b'.repeat(64), publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: 'Uncertain' } }] : [];
+        currentBody = replaceBodyState(newText, state);
+        const result = projectTaskStatus(config, 8);
+        const brief = JSON.parse(taskBrief(result, { project: 'sample', config: 'examples/factory.yaml' }));
+        expect(brief.reported).toMatchObject({ reason: 'Blocked on dependency', next: 'Ask owner', trigger: 'Owner reply', requirementsHash: oldHash, requirementsCurrent: false });
+        expect(result.progress).toBeNull();
+        if (failed && !closed) expect(brief.next).toContain('failed-result');
+        if (closed) expect(brief.state).toBe('closed');
+      }
+    }
+    delete state.progress.requirementsHash;
+    currentBody = replaceBodyState(newText, state);
+    const unknown = projectTaskStatus(config, 8);
+    expect(unknown.reported).toMatchObject({ requirementsHash: null, requirementsCurrent: null });
+    expect(unknown.progress).toBeNull();
+    state.progress.requirementsHash = state.requirements.hash;
+    nativeState = 'open'; state.requests = [];
+    currentBody = replaceBodyState(newText, state);
+    const fresh = projectTaskStatus(config, 8);
+    expect(fresh.reported).toMatchObject({ requirementsHash: state.requirements.hash, requirementsCurrent: true });
+    expect(fresh.progress?.revision).toBe('a'.repeat(40));
+    state.progress = null;
+    currentBody = replaceBodyState(newText, state);
+    expect(projectTaskStatus(config, 8).reported).toBeNull();
+  });
+  it('preserves a reported blocker through the closed-issue projection and brief', () => {
+    nativeState = 'closed';
+    records.push(comment(3, { ...progress(), reason: 'Blocked: waiting for security review', next: 'Request security review', trigger: 'Security review reply' }));
+    const projected = projectTaskStatus(settings(), 8);
+    const brief = JSON.parse(taskBrief(projected, { project: 'sample', config: 'examples/factory.yaml' }));
+    expect(brief).toMatchObject({ state: 'closed', phase: 'Closed — native GitHub issue' });
+    expect(brief.reason).toContain('Blocked: waiting for security review');
+    expect(brief.next).toContain('Request security review');
+    expect(brief.trigger).toContain('Security review reply');
+  });
   it('accepts the actual shipped issue template as a canonical task description', () => {
     const template = readFileSync('.github/ISSUE_TEMPLATE/production-task.md', 'utf8');
     expect(issueRequirements(template)).toContain('## Acceptance');
