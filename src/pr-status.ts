@@ -1,8 +1,9 @@
+import { configuredDecision, decisionsFor } from './decisions.js';
 import { createHash } from 'node:crypto';
 import { ciActionableBrief } from './ci-brief.js';
 import { ciNext, ciSnapshot } from './ci.js';
 import { managedSection } from './markdown-source.js';
-import { currentResult, currentDecision } from './github-body.js';
+import { currentResult } from './github-body.js';
 import type { ReadinessConfig, PrObservation } from './pr-observation.js';
 import { github, observePr, verifyBodyWriter } from './pr-observation.js';
 
@@ -53,13 +54,16 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   const pending = metadata?.requests.find(r => r.publication?.pr === facts.pull.number && r.publication.sha === facts.pull.head.sha && r.publication.workCycle === metadata?.assignment?.workCycle && r.publication.status === 'pending');
   const rows = config.outcomes.map(row => {
       const native = nativeResult(row.source, config, facts, verifiedCi);
-      const decision = row.source === 'ci' || row.source === 'result' ? null : currentDecision(metadata, row.source === 'review' ? 'review' : 'acceptance', row.id, facts.pull.head.sha,
-        config.decisionRoles?.[row.source === 'review' ? 'review' : 'acceptance']);
+      const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
+      const decision = row.source === 'ci' || row.source === 'result' ? null : configuredDecision(config, metadata, purpose, row.id, facts.pull.head.sha);
+      if (config.decisions && config.decisions[purpose] && !decision && native.verdict !== 'blocked') {
+        native.verdict = 'unknown'; native.status = '❔ unknown — configured independent decisions missing';
+      }
       const outcome = row.source === 'result' ? currentResult(metadata, row.id, facts.pull.head.sha) : null;
       const icons = { passed: '✅ passed', failed: '❌ failed', pending: '⏳ pending', blocked: '⛔ blocked', unknown: '❔ unknown' };
       const result = outcome ? { verdict: outcome.verdict, status: `${icons[outcome.verdict]} — worker result: ${outcome.summary}`, owner: `${metadata!.progress!.role} / ${metadata!.assignment!.owner}`, refs: outcome.evidence } : decision && native.verdict !== 'blocked' ? { verdict: decision.verdict, status: `${decision.verdict === 'passed' ? '✅ passed' : decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked'} — ${decision.reason}`,
         owner: `${decision.role} / ${decision.sessionId}`, refs: [metadata!.issue, ...decision.evidence] } : native;
-      return { id: row.id, meaning: row.meaning, requiredForDelivery: row.requiredForDelivery, sourceRefs: [metadata?.issue ?? `https://github.com/${config.repository}/issues/${config.issue}`], ...result, sha: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown', next: result.verdict === 'passed' ? 'No action for this scoped criterion' : row.next };
+      return { id: row.id, meaning: row.meaning, requiredForDelivery: row.requiredForDelivery || Object.values(config.decisions ?? {}).some(p => p.criterion === row.id), sourceRefs: [metadata?.issue ?? `https://github.com/${config.repository}/issues/${config.issue}`], ...result, sha: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown', next: result.verdict === 'passed' ? 'No action for this scoped criterion' : row.next };
   });
   const blockers = scopedBlockers(rows);
   if (verifiedCi) {
