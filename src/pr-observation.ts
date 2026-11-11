@@ -1,3 +1,4 @@
+import { VerbRefusal } from './verb-refusal.js';
 import { assertBodyBudget, githubBodyByteLimit } from './body-budget.js';
 import { readBodyState, type BodyState } from './github-body.js';
 import { requirementsText } from './markdown-source.js';
@@ -17,7 +18,7 @@ export function readinessForIssue(config: ProjectReadiness, issue: number): Read
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const url = z.url().startsWith('https://github.com/');
-const pullSchema = z.object({ draft: z.boolean(), state: z.enum(['open', 'closed']), merged: z.boolean(), merge_commit_sha: sha.nullable(), number: z.number().int().positive(), body: z.string().nullable(),
+export const pullSchema = z.object({ draft: z.boolean(), state: z.enum(['open', 'closed']), merged: z.boolean(), merge_commit_sha: sha.nullable(), number: z.number().int().positive(), body: z.string().nullable(),
   base: z.object({ sha, ref: z.string().optional() }).optional(), html_url: url, head: z.object({ sha, ref: z.string().optional() }), user: z.object({ login: z.string().min(1) }) });
 const checkSchema = z.object({ id: z.number(), name: z.string(), head_sha: sha,
   status: z.string(), conclusion: z.string().nullable(), html_url: url, app: z.object({ slug: z.string() }) });
@@ -28,8 +29,15 @@ const reviewSchema = z.object({ id: z.number(), commit_id: sha, state: z.string(
 export function github(endpoint: string, body?: { body: string }): unknown {
   const args = ['api', endpoint];
   if (body) { assertBodyBudget(body.body, githubBodyByteLimit); args.push('--method', 'PATCH', '--input', '-'); }
-  return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', timeout: 30000,
-    maxBuffer: 1048576, input: body ? JSON.stringify(body) : undefined, stdio: ['pipe', 'pipe', 'pipe'] }));
+  try {
+    return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', timeout: 30000,
+      maxBuffer: 16 * 1024 * 1024, input: body ? JSON.stringify(body) : undefined, stdio: ['pipe', 'pipe', 'pipe'] }));
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOBUFS') {
+      throw new VerbRefusal('GitHub response exceeds the 16 MiB request limit; observation incomplete. Narrow the query before retrying.', { cause: error });
+    }
+    throw error;
+  }
 }
 
 export function githubPages<T>(endpoint: string, schema: z.ZodType<T>): T[] {

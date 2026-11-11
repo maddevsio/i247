@@ -55,7 +55,8 @@ describe('CLI bootstrap contract', () => {
   it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
     const config = configuration();
     const context = JSON.parse(startupContext(config, 'coordinator', 'sample'));
-    expect(context.queue.command).toBe(`gh issue list --repo ${config.projects.sample.githubReadiness!.repository} --state open --limit 50 --json number,title,labels,url`);
+    expect(context.queue.command).toBe("make board PROJECT='sample' CONFIG='examples/factory.yaml'");
+    expect(context.next).toContain('make board');
     expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
     expect(JSON.parse(startupContext(config, 'implementer', 'sample')).queue).toBeNull();
     delete config.projects.sample.githubReadiness;
