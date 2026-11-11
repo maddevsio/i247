@@ -51,15 +51,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   const metadata = facts.metadata;
   const report = metadata?.assignment?.active && metadata.progress?.sha === facts.pull.head.sha ? metadata.progress : null;
   const pending = metadata?.requests.find(r => r.publication?.pr === facts.pull.number && r.publication.sha === facts.pull.head.sha && r.publication.workCycle === metadata?.assignment?.workCycle && r.publication.status === 'pending' && r.publication.error !== null);
-  return { version: 1, kind: 'pr-readiness', repository: config.repository, pr: facts.pull.number,
-    scope: config.scopeLabel ?? 'Configured PR slice only', bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown',
-    disposition: facts.pull.merged ? `Merged PR scope at ${facts.pull.merge_commit_sha ?? 'unknown merge SHA'}; merge does not grant parent pilot acceptance` : facts.pull.state === 'closed' ? 'Closed without merge' : facts.pull.draft ? 'Draft — slice rework/verification pending' : 'Open — independent slice verification required',
-    owner: metadata?.assignment?.active ? metadata.assignment.owner : 'Unknown — no current canonical owner',
-    wait: report?.reason ?? 'Canonical slice result/decision not established; parent outcomes remain separate.',
-    next: report?.next ?? 'Assigned owner supplies current scoped evidence; coordinator routes remaining independent work.',
-    publication: pending ? `⏳ pending — operation ${pending.id}; retry the same command/request` : 'No pending publication observed',
-    readiness: '❔ unknown — scoped evidence only; parent acceptance is separate',
-    rows: config.outcomes.map(row => {
+  const rows = config.outcomes.map(row => {
       const native = nativeResult(row.source, config, facts, verifiedCi);
       const decision = row.source === 'ci' || row.source === 'result' ? null : currentDecision(metadata, row.source === 'review' ? 'review' : 'acceptance', row.id, facts.pull.head.sha,
         config.decisionRoles?.[row.source === 'review' ? 'review' : 'acceptance']);
@@ -67,12 +59,34 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
       const icons = { passed: '✅ passed', failed: '❌ failed', pending: '⏳ pending', blocked: '⛔ blocked', unknown: '❔ unknown' };
       const result = outcome ? { verdict: outcome.verdict, status: `${icons[outcome.verdict]} — worker result: ${outcome.summary}`, owner: `${metadata!.progress!.role} / ${metadata!.assignment!.owner}`, refs: outcome.evidence } : decision && native.verdict !== 'blocked' ? { verdict: decision.verdict, status: `${decision.verdict === 'passed' ? '✅ passed' : decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked'} — ${decision.reason}`,
         owner: `${decision.role} / ${decision.sessionId}`, refs: [metadata!.issue, ...decision.evidence] } : native;
-      return { id: row.id, meaning: row.meaning, requiredForDelivery: row.requiredForDelivery, sourceRefs: metadata ? [metadata.issue] : config.pilot ? [`https://github.com/${config.repository}/issues/${config.pilot.rootIssue}`] : [], ...result, sha: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown', next: row.next };
-    }) };
+      return { id: row.id, meaning: row.meaning, requiredForDelivery: row.requiredForDelivery, sourceRefs: metadata ? [metadata.issue] : config.pilot ? [`https://github.com/${config.repository}/issues/${config.pilot.rootIssue}`] : [], ...result, sha: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown', next: result.verdict === 'passed' ? 'No action for this scoped criterion' : row.next };
+  });
+  const blockers = scopedBlockers(rows);
+  if (verifiedCi) {
+    const ci = ciNext(verifiedCi, facts.pull.head.ref ?? '', String(facts.pull.number));
+    if (ci.state !== 'verified-green') blockers.unshift({ criterion: `Current-SHA native CI: ${ci.state}`, owner: 'GitHub Actions / authorized CI operator', next: ci.command ?? ci.next });
+  }
+  if (pending) blockers.unshift({ criterion: 'Publication pending', owner: config.bodyWriter, next: `Retry operation ${pending.id} with the same request` });
+  const first = blockers[0];
+  return { version: 1, kind: 'pr-readiness', repository: config.repository, pr: facts.pull.number,
+    scope: config.scopeLabel ?? 'Configured PR slice only', bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown',
+    disposition: facts.pull.merged ? `Merged PR scope at ${facts.pull.merge_commit_sha ?? 'unknown merge SHA'}; merge does not grant parent pilot acceptance` : facts.pull.state === 'closed' ? 'Closed without merge' : facts.pull.draft ? 'Draft — slice rework/verification pending' : 'Open — PR scope',
+    owner: metadata?.assignment?.active ? metadata.assignment.owner : 'Unknown — no current canonical owner',
+    wait: first ? `${first.criterion} — ${first.owner}` : 'No scoped evidence blockers; publication requires verification.',
+    next: first ? first.next : 'Verify publication and obtain any separate product decision before merge.',
+    workerDeclaration: report ? { reason: report.reason, next: report.next } : null,
+    publication: pending ? `⏳ pending — operation ${pending.id}; retry the same command/request` : 'No pending publication observed',
+    readiness: first ? '⏳ incomplete — scoped checks require action; product decision is separate' : '✅ scoped checks complete — product decision and merge permission are separate',
+    rows, blockers };
+}
+
+function scopedBlockers(rows: { id: string; status: string; owner: string; next: string; requiredForDelivery: boolean; verdict: string }[]) {
+  return rows.filter(row => row.requiredForDelivery && row.verdict !== 'passed')
+    .map(row => ({ criterion: `${row.id}: ${row.status}`, owner: row.owner, next: row.next }));
 }
 
 export function readinessMarkdown(status: ReturnType<typeof prStatus>): string {
-  const header = [start, '## Readiness', '', `**${status.disposition}.**`, `**Scope:** ${cell(status.scope)}`, `**Owner:** ${cell(status.owner)}`, `**Wait:** ${cell(status.wait)}`, `**Next:** ${cell(status.next)}`, `**Publication:** ${cell(status.publication)}`, '', `**${status.readiness}.** Candidate: \`${status.head}\`; work cycle: ${status.cycle}.`, '',
+  const header = [start, '## Readiness', '', `**${status.disposition}.**`, `**Scope:** ${cell(status.scope)}`, `**Owner:** ${cell(status.owner)}`, `**Wait:** ${cell(status.wait)}`, `**Next:** ${cell(status.next)}`, `**Publication:** ${cell(status.publication)}`, ...(status.workerDeclaration ? [`**Worker declaration (historical):** ${cell(status.workerDeclaration.reason)}; next: ${cell(status.workerDeclaration.next)}`] : []), '', `**${status.readiness}.** Candidate: \`${status.head}\`; work cycle: ${status.cycle}.`, '',
     '| Criterion | Status | Evidence owner / SHA / cycle / references | Next action |', '| --- | --- | --- | --- |'];
   const rows = status.rows.map(row => `| ${cell(row.id)} — ${cell(row.meaning)}${row.requiredForDelivery ? '' : ' (deferred parent outcome)'} | ${cell(row.status)} | ${cell(row.owner)}; SHA \`${row.sha}\`; cycle ${row.cycle}; ${row.refs.map(ref => `[evidence](${ref})`).join(', ') || `missing; expected source: ${row.sourceRefs.map(ref => `[source](${ref})`).join(', ') || 'unknown'}`} | ${cell(row.next)} |`);
   return [...header, ...rows, end].join('\n');
@@ -146,13 +160,11 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
   const after = observePr(config, number);
   const nativeCi = observeCi(config, after, completedJobs);
   const ci = nativeCi ? ciNext(nativeCi, after.pull.head.ref ?? '', String(number)) : null;
-  if (ci && ci.state !== 'verified-green') blockers.push({ criterion: `Current-SHA native CI: ${ci.state}`,
-    owner: 'GitHub Actions / authorized CI operator', next: ci.command ?? ci.next });
   const current = prStatus(config, after, nativeCi);
   const afterBody = after.pull.body ?? '';
   const finalSection = managedSection(afterBody, start, end);
   const tableCurrent = finalSection !== null && after.pull.head.sha === observed.pull.head.sha && afterBody.slice(finalSection.start, finalSection.end) === readinessMarkdown(current);
-  for (const row of current.rows) if (row.requiredForDelivery && row.verdict !== 'passed') blockers.push({ criterion: `${row.id}: ${row.status}`, owner: row.owner, next: row.next });
+  blockers.push(...current.blockers);
   const criteriaReady = blockers.length === 0 && tableCurrent;
   if (!priorCurrent || publication.changed) blockers.push({ criterion: 'Incoming required table was missing/stale; truthful table now published', owner: config.bodyWriter, next: 'Retry pr-check against the same current candidate' });
   if (!tableCurrent) blockers.push({ criterion: 'Facts changed after publication', owner: config.bodyWriter, next: 'Reconcile once more on the current event' });
