@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { stringify } from 'yaml';
 import { loadConfig } from '../src/config-file.js';
-import { parseConfig } from '../src/config.js';
+import { capabilitySchema, parseConfig } from '../src/config.js';
 import type { FactoryConfig } from '../src/config.js';
 
 function configuration(): FactoryConfig {
@@ -12,6 +12,14 @@ function configuration(): FactoryConfig {
 }
 
 describe('configuration', () => {
+  it('rejects legacy tools configuration and unknown authorization permissions', () => {
+    const config = configuration();
+    const { permissions, ...role } = config.roles.implementer;
+    expect(() => parseConfig({ ...config, roles: { ...config.roles, implementer: { ...role, tools: permissions } } })).toThrow();
+    expect(() => capabilitySchema.parse('imaginary.endpoint')).toThrow();
+    expect(capabilitySchema.parse('github.update')).toBe('github.update');
+  });
+
   it('rejects malformed YAML, unknown fields and empty project roots', () => {
     const directory = mkdtempSync(join(tmpdir(), 'factory-config-'));
     try {
@@ -73,7 +81,7 @@ describe('configuration', () => {
   });
 
   it.each([
-    ['Capabilities', (config: FactoryConfig) => { config.roles.observer.tools.push('capacity.snapshot'); }],
+    ['Permissions', (config: FactoryConfig) => { config.roles.observer.permissions.push('capacity.snapshot'); }],
     ['Observers', (config: FactoryConfig) => { config.topology.observers.push('observer'); }],
   ] as const)('rejects duplicate %s', (message, mutate) => {
     const config = configuration();
@@ -86,7 +94,7 @@ describe('configuration', () => {
     config.roles.dispatcher = config.roles.coordinator;
     delete config.roles.coordinator;
     config.topology.coordinator = 'dispatcher';
-    config.roles.dispatcher.tools.push(capability);
+    config.roles.dispatcher.permissions.push(capability);
     expect(() => parseConfig(config)).toThrow('Coordinator cannot');
   });
 
@@ -104,7 +112,7 @@ describe('configuration', () => {
 
   it.each(['github.update', 'verification.run'] as const)('rejects unsupported observer capability %s', (capability) => {
     const config = configuration();
-    config.roles.observer.tools.push(capability);
+    config.roles.observer.permissions.push(capability);
     expect(() => parseConfig(config)).toThrow('Observer supports capacity only');
   });
 

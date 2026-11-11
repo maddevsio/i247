@@ -8,7 +8,8 @@ T3 owns independent conversations, execution, capacity sources and schedules.
 
 `config.ts` validates trusted project, role, profile, verification and external-source
 configuration. `authorization.ts` checks immutable CLI startup role/session against
-internal permissions. GitHub operations additionally verify exact assignment,
+`roles.<id>.permissions`. Command metadata is declarative JSON validated against
+the same capability schema; all execution and filtering remain in TypeScript. GitHub operations additionally verify exact assignment,
 version, requirements snapshot, candidate and work cycle. Independent decisions
 cannot be supplied by the work author or coordinator. Explicit retries retain
 request identity and pending publication; GitHub is not a transactional database.

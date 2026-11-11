@@ -1,14 +1,17 @@
 import commandMetadata from './commands.json' with { type: 'json' };
 import { z } from 'zod';
-import type { Capability, FactoryConfig } from './config.js';
+import { capabilitySchema, type FactoryConfig } from './config.js';
 import { githubUpdateInput, githubDecisionInput } from './github-update.js';
 
 /** Supported Make commands; permissions are internal filters, never advertised endpoints. */
-export const commandCatalog = commandMetadata as {name: string; inputs: string; description: string; permission: Capability | null}[];
+export const commandCatalog = z.array(z.strictObject({
+  name: z.string().regex(/^[a-z][a-z-]*$/), inputs: z.string().min(1), description: z.string().min(1),
+  permission: capabilitySchema.nullable(),
+})).min(1).parse(commandMetadata);
 
 export function roleCommands(config: FactoryConfig, role: string) {
   if (!Object.hasOwn(config.roles, role)) throw new Error(`Unknown role: ${role}`);
-  return commandCatalog.filter(command => command.permission === null || config.roles[role].tools.includes(command.permission))
+  return commandCatalog.filter(command => command.permission === null || config.roles[role].permissions.includes(command.permission))
     .map(({ name, inputs, description }) => ({ command: `make ${name}`, inputs, description }));
 }
 

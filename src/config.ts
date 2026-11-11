@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { z } from 'zod';
 
-const capabilities = ['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'] as const;
+export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record']);
 const identifier = z.string().regex(/^[a-z][a-z0-9_-]*$/);
 const text = z.string().min(1);
 const dictionary = <T extends z.ZodType>(schema: T) => z.record(identifier, schema);
@@ -57,7 +57,7 @@ const configSchema = z.strictObject({
     .refine(nonempty, 'At least one profile is required'),
   roles: dictionary(z.strictObject({
     profile: identifier,
-    tools: z.array(z.enum(capabilities)).refine(unique, 'Capabilities must be unique'),
+    permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique'),
   })).refine(nonempty, 'At least one role is required'),
   topology: z.strictObject({
     coordinator: identifier,
@@ -65,7 +65,7 @@ const configSchema = z.strictObject({
   }),
 });
 
-export type Capability = typeof capabilities[number];
+export type Capability = z.infer<typeof capabilitySchema>;
 export type FactoryConfig = z.infer<typeof configSchema>;
 
 function reference<T>(items: Record<string, T>, key: string, label: string): T {
@@ -83,12 +83,12 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   }
   for (const role of Object.values(config.roles)) reference(config.profiles, role.profile, 'profile');
   const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role');
-  if (coordinator.tools.some((tool) => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {
+  if (coordinator.permissions.some((tool) => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {
     throw new Error('Coordinator cannot own specialist assignments, read domain context or submit specialist evidence');
   }
   for (const observer of config.topology.observers) {
     const role = reference(config.roles, observer, 'observer role');
-    if (role.tools.some((tool) => !['capacity.snapshot'].includes(tool))) {
+    if (role.permissions.some((tool) => !['capacity.snapshot'].includes(tool))) {
       throw new Error(`Observer supports capacity only: ${observer}`);
     }
   }

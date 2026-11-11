@@ -21,7 +21,7 @@ Bootstrap lists executable role-appropriate Make commands, required inputs,
 context pointers and authority. It reads configuration only; it claims no work.
 `command-help` returns the same JSON input schema used by execution. Get current
 version, assignment/cycle and permitted next action from `task-status`; use the
-actual assigned T3 thread ID as `SESSION`. Internal role permissions are policy,
+actual assigned T3 thread ID as `SESSION`. Configuration `roles.<id>.permissions` holds internal authorization policy,
 not advertised endpoints. Selecting a role is a trusted local operator boundary,
 not OS authentication against unrestricted shell users.
 

@@ -118,28 +118,28 @@ profiles:
 roles:
   coordinator:
     profile: coordinator
-    tools:
+    permissions:
       - github.update
       - capacity.snapshot
   implementer:
     profile: default
-    tools:
+    permissions:
       - github.update
       - verification.run
       - work.submit
   reviewer:
     profile: default
-    tools:
+    permissions:
       - github.decision
       - review.record
   acceptor:
     profile: default
-    tools:
+    permissions:
       - github.decision
       - acceptance.record
   observer:
     profile: default
-    tools:
+    permissions:
       - capacity.snapshot
 topology:
   coordinator: coordinator
