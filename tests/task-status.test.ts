@@ -135,10 +135,18 @@ describe('bounded actionable GitHub task status', () => {
     expect(brief.trigger).toContain('Security review reply');
   });
   it('accepts the actual shipped issue template as a canonical task description', () => {
-    const template = readFileSync('.github/ISSUE_TEMPLATE/production-task.md', 'utf8');
-    expect(issueRequirements(template)).toContain('## Acceptance');
-    const previousTemplate = template.replace('## Outcome and problem', '## Problem and bounded result');
-    expect(issueRequirements(previousTemplate)).toContain('## Acceptance');
+    const template = readFileSync('.github/ISSUE_TEMPLATE/task.md', 'utf8');
+    expect(template.match(/^\| (?:Parent|Depends on|Blocks) \| — \|$/gm)).toEqual([
+      '| Parent | — |', '| Depends on | — |', '| Blocks | — |',
+    ]);
+    expect(template.match(/^## .+$/gm)).toEqual(['## Problem / goal', '## In scope', '## Out of scope', '## Acceptance criteria']);
+    expect(template).toContain('- [ ] **AC-01**');
+    const snapshot = issueRequirements(template);
+    expect(snapshot).toContain('## Acceptance criteria');
+    const state = canonicalState();
+    state.requirements = { algorithm: 'sha256', hash: digest(snapshot), snapshot };
+    expect(issueRequirements(replaceBodyState(template, state))).toBe(snapshot);
+    expect(digest(issueRequirements(replaceBodyState(template, state)))).toBe(state.requirements.hash);
     expect(() => issueRequirements('## Problem and bounded result\n\n## Acceptance\nOnly criteria')).toThrow('outcome requirements');
   });
   it('keeps a managed assignment without a binding unknown and renders an empty decision scope', () => {

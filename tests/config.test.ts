@@ -58,6 +58,19 @@ describe('configuration', () => {
     expect(parseConfig(config).projects.sample.deliveryAuthority).toBeUndefined();
   });
 
+  it('defaults omitted project language to English and validates explicit language tags', () => {
+    const config = configuration();
+    expect(config.projects.sample.language).toBe('en');
+    const project = { ...config.projects.sample, language: undefined };
+    expect(parseConfig({ ...config, projects: { sample: project } }).projects.sample.language).toBe('en');
+    for (const language of ['en', 'ru', 'pt-BR', 'zh-Hant']) {
+      expect(parseConfig({ ...config, projects: { sample: { ...project, language } } }).projects.sample.language).toBe(language);
+    }
+    for (const language of ['', ' ', 'english', 'en_US', 'en-', 'en; echo secret', 'a'.repeat(65), 42, null]) {
+      expect(() => parseConfig({ ...config, projects: { sample: { ...project, language } } })).toThrow();
+    }
+  });
+
   it.each(['projects', 'profiles', 'roles'] as const)('requires a nonempty %s registry', (key) => {
     const config = configuration();
     config[key] = {};
