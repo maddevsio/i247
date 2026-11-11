@@ -1,5 +1,17 @@
 # Meaning-only write commands
 
+The compatibility publishers `pr-status-update`, `pr-check` and `task-deliver`
+also require explicit trusted `ROLE` and `SESSION` (with `github.update` permission).
+Make's default coordinator/operator values do not establish that identity.
+Missing identity refuses before any GitHub observation or write, with exit 2 and
+one stderr diagnostic containing the command to run:
+
+```sh
+make pr-status-update PROJECT=sample ROLE=implementer SESSION=actual-thread-id PR=17 ISSUE=8
+make pr-check PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
+make task-deliver PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
+```
+
 Use the configured project and the actual bound thread as trusted startup
 `ROLE` and `SESSION` on every write. Select a target with `TARGET_ROLE` and
 `TARGET_SESSION`; those arguments never change the caller's identity.
@@ -122,3 +134,7 @@ to the configured repository; missing source or failed reads never imply closure
 
 Header admission reports dependency readiness only. Resource conflicts, ownership and
 runtime capacity remain separate checks before assignment.
+
+After requirements change, the current owner acknowledges them with
+`make task-reconcile PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
+Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.

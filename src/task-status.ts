@@ -1,3 +1,4 @@
+import { storedCommand } from './command-storage.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { evaluateAdvisory } from './advisory.js';
@@ -43,7 +44,7 @@ function executionStatus(facts: TaskObservation) {
     sourceRefs: [facts.issue.html_url, assigned.url, requirementSource.url, ...(binding ? [binding.url] : [])] };
   if (observed !== expected.hash) return { ...common, phase: '⛔ blocked — requirements changed',
     reason: `MAIN requirements hash ${observed} differs from assigned/reconciled ${expected.hash}.`,
-    next: `${assignment.owner} reconciles current MAIN snapshot/hash preserving history before implementation or acceptance.`,
+    next: `${assignment.owner} runs make task-reconcile PROJECT=<project> ROLE=${assignment.role} SESSION=<assigned-thread> ISSUE=${facts.issue.number}`,
     trigger: 'New matching owner/cycle requirements-reconcile record', requirements: 'Changed — reconciliation required' };
   if (reported?.record.kind !== 'worker-progress') return { ...common, phase: '⏳ pending — assigned; execution unverified',
     reason: 'Assignment exists; no current owner/cycle progress record proves execution started.',
@@ -93,7 +94,14 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
     execution, progressLimitMs: config.progressLimitMs ?? null, dependencies, active: null }, now);
   // Header admission is known independently of runtime resource/capacity advice.
   if (dependencies.complete && dependencies.items.every(item => item.satisfied)) advisory.admission = { state: 'yes', reason: 'header_dependencies_closed', references: dependencies.items.map(item => item.reference), next: 'Header dependencies satisfied; verify ownership, resource conflicts and runtime capacity before assignment' };
+
   return { ...screen, ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory,
+    commands: (metadata?.requests ?? []).flatMap(receipt => {
+      const command = receipt.command;
+      if (!command) return [];
+      const who = `${command.alias} ${command.verb} since ${command.startedAt.slice(11, 16)}`;
+      return [{ requestId: receipt.id, ...storedCommand(metadata!, receipt), summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
+    }),
     executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], decisions, publication,
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery })) };
 }
@@ -107,6 +115,7 @@ export function taskStatusMarkdown(status: ReturnType<typeof projectTaskStatus>)
     `**Next:** ${short(status.next)}`, `**Owner:** ${escape(status.owner)}; cycle: ${status.cycle ?? 'unknown'}.`,
     `**Advisory:** ${status.advisory.admission.state} (${status.advisory.admission.reason}); overdue: ${status.advisory.overdue.state} (${status.advisory.overdue.reason}); ${short(status.advisory.admission.next)}`,
     `**Depends:** ${status.dependencies.complete ? status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—' : 'unknown'}`,
+    ...status.commands.map(command => escape(command.summary)),
     `**Wait:** ${short(status.reason)}`, `**Trigger:** ${short(status.trigger)}`,
     ...(status.advisory.wait.detail ? [`**Owner wait:** ${short(status.advisory.wait.detail)}; **Next:** ${short(status.advisory.wait.next)}`] : []),
     `**Decisions:** ${status.decisions.map(d => `${d.scope}/${d.purpose}: ${d.decision ? d.decision.verdict === 'passed' ? `✅ passed${d.carriedFrom ? ` (carried from ${d.carriedFrom.slice(0, 7)})` : ''}` : d.decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked' : '❔ unknown'}`).join('; ') || '❔ unknown'}`,

@@ -3,7 +3,7 @@ import type { ReadinessConfig } from './pr-observation.js';
 import { VerbRefusal } from './verb-refusal.js';
 import type { FactoryConfig } from './config.js';
 import { currentDecision, type BodyState } from './github-body.js';
-type Contract = NonNullable<FactoryConfig['projects'][string]['githubReadiness']>;
+type Contract = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string };
 
 /** Normalize legacy role selectors without changing their configured scope. */
 export function decisionsFor(config: Contract) {
@@ -71,8 +71,8 @@ export function resolvedDecision(config: Contract, state: BodyState | null, purp
     const latest = state.decisions.findLast(d => d.purpose === purpose && d.role === role && d.scope.includes(scope));
     const decision = latest && currentDecision(state, purpose, scope, latest.sha, [role]);
     if (!decision || decision.verdict !== 'passed') return { decision: null, recheck: null };
-    const comparison = decisionCarryover({ approved: decision.sha, head: sha, base });
-    return { decision: comparison.carry ? decision : null, recheck: comparison.recheck ?? null };
+    const comparison = decisionCarryover({ approved: decision.sha, head: sha, base, root: config.root });
+    return { decision: comparison.carry ? decision : null, recheck: comparison.recheck ?? (comparison.reason === 'git evidence unavailable' ? 'Carry-over unavailable: git evidence unavailable' : null) };
   });
   const passed = candidates.filter(c => c.decision);
   const assigned = state.decisionAssignments.filter(a => a.active && a.workCycle === state.assignment?.workCycle && policy.roles.includes(a.role));

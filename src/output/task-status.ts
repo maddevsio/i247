@@ -19,6 +19,7 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus>, context
   }
   const brief = taskBrief(status, context);
   const rendered = text(`#${status.issue} ${status.nativeState} · owner ${status.owner}`, {
+    commands: status.commands.map(command => command.summary),
     summary, depends: status.dependencies.complete ? status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—' : 'unknown', cycle: brief.cycle, version: brief.version, phase: brief.phase, reason: brief.reason,
     wait: brief.wait, trigger: brief.trigger,
     recheck: status.decisions.flatMap(d => d.recheck ? [`${d.purpose}: ${d.recheck}`] : []),

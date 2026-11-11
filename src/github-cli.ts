@@ -1,3 +1,5 @@
+import { authorize } from './authorization.js';
+import { VerbRefusal } from './verb-refusal.js';
 import { taskCandidate } from './task-candidate.js';
 import { renderPublication } from './output/pr-status-update.js';
 import { renderDelivery } from './output/task-deliver.js';
@@ -14,20 +16,26 @@ import { projectTaskStatus } from './task-status.js';
 export function runGithubCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void): void {
   const task = command === 'task-status';
   const gate = command === 'pr-check' || command === 'task-deliver';
+  const publishing = gate || command === 'pr-status-update';
+  if (publishing && (!values.role?.trim() || !values.session?.trim())) {
+    throw new VerbRefusal(`Run make ${command} PROJECT=${values.project || '<project>'} ROLE=<role> SESSION=<thread> PR=${values.pr || '<pr>'} ISSUE=${values.issue || '<issue>'}${gate ? ' SHA=<full-sha>' : ''}`);
+  }
   const selector = task ? values.issue : values.pr;
-  const allowed = ['config', 'project', 'format', 'issue', ...(task ? [] : ['pr']), ...(gate ? ['sha'] : command === 'pr-status-update' ? ['prose-file', 'expected-body-hash'] : [])];
-  if (!values.config || !values.project || !selector || !/^[1-9][0-9]*$/.test(selector) || !Number.isSafeInteger(Number(selector)) || positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key))) throw new Error('GitHub status requires config, project and positive issue/PR number; no database, role, session or extra arguments');
+  const allowed = ['config', 'project', 'format', 'issue', ...(publishing ? ['role', 'session'] : []), ...(task ? [] : ['pr']), ...(gate ? ['sha'] : command === 'pr-status-update' ? ['prose-file', 'expected-body-hash'] : [])];
+  if (!values.config || !values.project || !selector || !/^[1-9][0-9]*$/.test(selector) || !Number.isSafeInteger(Number(selector)) || positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key))) throw new Error('GitHub status requires config, project and positive issue/PR number; no database or extra arguments');
   if (values.issue !== undefined && (!/^[1-9][0-9]*$/.test(values.issue) || !Number.isSafeInteger(Number(values.issue)))) throw new Error('Issue must be a positive safe integer');
   if (!values.issue) throw new Error('GitHub commands require explicit ISSUE=N');
   if ((values['prose-file'] === undefined) !== (values['expected-body-hash'] === undefined)) throw new Error('Prose cleanup requires both prose-file and expected-body-hash');
   if (values['expected-body-hash'] !== undefined && !/^[a-f0-9]{64}$/.test(values['expected-body-hash'])) throw new Error('Expected body hash must be full SHA-256');
   if (command === 'task-deliver' && (!values.sha || !/^[a-f0-9]{40}$/.test(values.sha))) throw new Error('Guarded delivery requires exact full SHA');
   const config = loadConfig(values.config);
+  if (publishing) authorize(config, { role: values.role!, sessionId: values.session! }, 'github.update');
   const project = Object.hasOwn(config.projects, values.project) ? config.projects[values.project] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-  const settings = readinessForIssue(project.githubReadiness, Number(values.issue));
+  const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, Number(values.issue));
   if (task) {
     const status = taskCandidate(settings, projectTaskStatus(settings, Number(selector)));
+    status.next = status.next.replace('PROJECT=<project>', `PROJECT=${values.project}`);
     write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci));
   } else if (gate) {
     const result = prCheck(settings, Number(selector), values.sha);
