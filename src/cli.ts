@@ -1,3 +1,4 @@
+import { verbCommands, runVerbCommand } from './verb-cli.js';
 import { ciActionableBrief } from './ci-brief.js';
 import { ciNext, ciSnapshot } from './ci.js';
 import { parseArgs } from 'node:util';
@@ -14,6 +15,7 @@ import { runGithubCommand } from './github-cli.js';
 /** CLI commands use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void | Promise<void> {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
+    'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
     'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
     sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
@@ -25,6 +27,10 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     return;
   }
   if (command !== 'verify' && [values.task, values.revision, values.check, values.checkout].some(value => value !== undefined)) throw new Error('Verification selectors require verify');
+  if (verbCommands.includes(command)) {
+    runVerbCommand(command, values, positionals, write);
+    return;
+  }
   if (command === 'command-help') {
     if (!values.config || !values.role || !values.project || positionals.length !== 2) throw new Error('command-help requires config, role, project and command');
     const config = loadConfig(values.config);
