@@ -3,7 +3,7 @@ import { validateNotesLength } from './decision-notes.js';
 import { decisionsFor, validateDecisionNotes } from './decisions.js';
 import { readyTask } from './task-dependencies.js';
 import { VerbRefusal } from './verb-refusal.js';
-import { agentAlias } from './agent-alias.js';
+import { agentAlias, assignmentAlias } from './agent-alias.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
@@ -31,7 +31,7 @@ const verbInput = z.discriminatedUnion('command', [
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 /** Meaning-only operations reuse the canonical publishers and their durable retry receipts. */
-export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
+export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, progress?: (message: string) => void) {
   const input = verbInput.parse(raw);
   if (input.command === 'task-cleanup') return cleanupTask(config, actor, input.projectId, input.issue);
   if ('notes' in input) validateNotesLength(input.notes);
@@ -66,6 +66,8 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   }
   const pull = 'pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null;
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
+  if (decision && (!state?.progress || state.progress.sha !== pull!.head.sha || state.progress.requirementsHash !== state.requirements.hash)) throw new VerbRefusal(`no task-result for ${pull!.head.sha}; wait for the implementer`);
+  if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
   // Assignment receipts keep their derived target ID; find retries by the semantic fingerprint.
   const semantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: pull?.head.sha, generation: coordinator ? null : assignment!.id });
   const prefix = `verb-${semantic}-`;
@@ -74,7 +76,8 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   const retained = input.command === 'task-assign' && (!target || target.id !== candidate?.id) ? undefined : input.command === 'task-release' && target ? undefined : candidate;
   const requestId = retained?.id ?? prefix + hash(state?.version ?? 0).slice(0, 12);
   const common = { projectId: input.projectId, issue: input.issue, requestId, expectedVersion: state?.version ?? 0 };
-  const publish = (operation: unknown) => decision ? recordGithubDecision(config, actor, operation) : updateGithubTask(config, actor, operation);
+  const observations = { ci: new Map<string, ReturnType<typeof ciSnapshot>>(), briefs: new Map() };
+  const publish = (operation: unknown) => decision ? recordGithubDecision(config, actor, operation, observations) : updateGithubTask(config, actor, operation, undefined, observations);
   let operation: unknown;
   if (retained) {
     operation = { projectId: input.projectId, issue: input.issue, requestId, action: 'retry' };
@@ -82,7 +85,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
     const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
     if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
     operation = { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,
-      targetOwner: agentAlias(input.targetRole, input.issue, purpose ? state!.assignment!.workCycle : (state?.assignment?.workCycle ?? 0) + 1), targetRole: input.targetRole, targetSession: input.targetSession, targetReference: `t3-thread://${config.t3?.environmentId ? `v2/${encodeURIComponent(config.t3.environmentId)}/` : 'thread/'}${encodeURIComponent(input.targetSession)}`,
+      targetOwner: agentAlias(input.targetRole, input.issue, purpose ? state!.assignment!.workCycle : (state?.assignment?.workCycle ?? 0) + 1, purpose ? state!.decisionAssignments.filter(a => a.role === input.targetRole && a.workCycle === state!.assignment!.workCycle).length + 1 : 1), targetRole: input.targetRole, targetSession: input.targetSession, targetReference: `t3-thread://${config.t3?.environmentId ? `v2/${encodeURIComponent(config.t3.environmentId)}/` : 'thread/'}${encodeURIComponent(input.targetSession)}`,
       scope: settings.outcomes.filter(row => !purpose || (policies[purpose].criterion ? row.id === policies[purpose].criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))).map(row => row.id) };
   } else if (input.command === 'task-release') {
     const matches = [state?.assignment, ...state?.decisionAssignments ?? []].filter(a => a?.active && a.role === input.targetRole);
@@ -94,6 +97,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
         facts: { input: issue.html_url, output: 'Assigned scoped result', resources: [issue.html_url], checkpointDue: null, wait: null, next: 'Implement and publish task-result' } };
     } else if (input.command === 'task-result') {
       const ci = ciSnapshot(config, { project: input.projectId, sha: pull!.head.sha, pr: String(input.pr) });
+      observations.ci.set(pull!.head.sha, ci);
       const evidence = [pull!.html_url, ...(ci.status === 'success' ? [ci.run!.html_url] : [])];
       operation = { ...common, action: 'progress', pr: input.pr, workCycle: assignment!.workCycle, progress: { sha: pull!.head.sha, reason: input.summary,
         next: 'Independent review and acceptance of this candidate', trigger: 'Current candidate decision', evidence, slices: [],
@@ -114,8 +118,9 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
     const linkId = `comment-${requestId}`;
     result = recordGithubDecision(config, actor, latest.requests.some(r => r.id === linkId)
       ? { projectId: input.projectId, issue: input.issue, requestId: linkId, action: 'retry' }
-      : { ...common, expectedVersion: latest.version, requestId: linkId, action: 'link-comment', decisionId: requestId, reference });
+      : { ...common, expectedVersion: latest.version, requestId: linkId, action: 'link-comment', decisionId: requestId, reference }, observations);
   }
-  const alias = input.command === 'task-assign' ? agentAlias(input.targetRole, input.issue, readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)!.assignment!.workCycle) : agentAlias(actor.role, input.issue, state!.assignment!.workCycle);
-  return { command: input.command, requestId, alias, result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : (input.command === 'review' || input.command === 'decide') ? 'Observe candidate readiness and independent acceptance' : 'Read task-status for the current owner and next action' };
+  const assignedState = input.command === 'task-assign' ? readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)! : state!;
+  const alias = input.command === 'task-assign' ? assignmentAlias(input.issue, [assignedState.assignment, ...assignedState.decisionAssignments].find(a => a?.active && a.role === input.targetRole)!) : coordinator ? agentAlias(actor.role, input.issue, state!.assignment!.workCycle) : assignmentAlias(input.issue, assignment!);
+  return { command: input.command, requestId, alias, result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : (input.command === 'review' || input.command === 'decide') ? (result as { next: string }).next : 'Read task-status for the current owner and next action' };
 }
