@@ -115,6 +115,7 @@ it('releases primary and decision ownership and assigns fresh identities without
   run('task-start');
   run('task-release', { targetRole: 'implementer' }, actors.coordinator);
   expect(() => run('task-start')).toThrow('owned');
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('published candidate');
   assign('implementer', actors.implementer.sessionId);
   expect(f.state().assignment?.workCycle).toBe(2);
   expect(f.state().schemaVersion).toBe(1);

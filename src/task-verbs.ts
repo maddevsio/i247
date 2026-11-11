@@ -12,7 +12,7 @@ import { deliverCandidate, publishReviewComment } from './verb-publication.js';
 const text = z.string().trim().min(1).max(4096);
 const positive = z.number().int().positive().safe();
 const base = { projectId: text, issue: positive };
-export const verbInput = z.discriminatedUnion('command', [
+const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('task-assign'), targetRole: text, targetSession: text }),
   z.strictObject({ ...base, command: z.literal('task-release'), targetRole: text }),
   z.strictObject({ ...base, command: z.literal('task-start') }),
@@ -38,8 +38,8 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown) {
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
   const state = readBodyState(issue.body, issue.html_url);
   if (input.command === 'deliver') {
-    if (!state?.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new Error('Delivery requires a published candidate for this issue');
-    return deliverCandidate(settings, input.pr);
+    if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new Error('Delivery requires a published candidate for this issue');
+    return { ...deliverCandidate(settings, input.pr), alias: agentAlias(actor.role, input.issue, state.assignment!.workCycle) };
   }
   const assignment = decision ? state?.decisionAssignments.find(a => a.active && a.role === actor.role && a.sessionId === actor.sessionId) : state?.assignment;
   if (!coordinator && (!assignment?.active || assignment.role !== actor.role || assignment.sessionId !== actor.sessionId)) throw new Error('Current owned assignment required');
