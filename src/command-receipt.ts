@@ -1,3 +1,5 @@
+import { storedCommand } from './command-storage.js';
+import { VerbRefusal } from './verb-refusal.js';
 import { createHash } from 'node:crypto';
 import type { Actor } from './authorization.js';
 import type { BodyState } from './github-body.js';
@@ -15,4 +17,17 @@ export function commandReceipt(actor: Actor, details: { verb: string; issue: num
 export function finishCommand(receipt: Receipt, now: string, exit: number) {
   receipt.command!.finishedAt = now;
   receipt.command!.exit = exit;
+}
+
+/** An unfinished command retains admission across canonical writes and publication confirmation. */
+export function refuseUnfinishedCommand(state: BodyState | null, actor: Actor) {
+  const unfinished = state?.requests.find(r => {
+    if (!r.command || r.command.finishedAt !== null || r.publication?.status === 'superseded') return false;
+    const command = storedCommand(state!, r);
+    return command.role !== actor.role || command.sessionId !== actor.sessionId;
+  });
+  if (unfinished) {
+    const command = unfinished.command!;
+    throw new VerbRefusal(`wait for ${command.alias} ${command.verb} ${unfinished.id} to finish`);
+  }
 }
