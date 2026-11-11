@@ -9,7 +9,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
   const role = config.roles[roleId];
   const project = config.projects[projectId];
   const selector = `PROJECT='${projectId.replaceAll("'", "'\\''")}' CONFIG='${configPath.replaceAll("'", "'\\''")}'`;
-  const selected = (text: string) => text.replace(/make (task-status|command-help|task-update|task-decision|pr-check|task-deliver)\b/g, `make $1 ${selector}`);
+  const selected = (text: string) => text.replace(/make (task-status|command-help|task-update|task-decision|pr-status|pr-check|task-deliver)\b/g, `make $1 ${selector}`);
   const output = JSON.stringify({
     version: 1,
     kind: 'startup-context',

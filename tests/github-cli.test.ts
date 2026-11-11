@@ -53,6 +53,18 @@ it('rejects unknown and mismatched startup projects before GitHub calls', () => 
   expect(f.calls).toEqual([]);
 });
 
+it('uses the selected repository for issue and PR observations with overlapping numbers', () => {
+  f.config.projects.other = structuredClone(f.config.projects.sample);
+  f.config.projects.other.githubReadiness!.repository = 'other/repo';
+  f.config.projects.other.githubReadiness!.ciSource!.repository = 'other/repo';
+  const configPath = join(dir, 'two.yaml'); fs.writeFileSync(configPath, stringify(f.config));
+  const args = ['--config', configPath, '--project', 'sample', '--issue', '8', '--format', 'json'];
+  runCli([...args, 'task-status'], () => {});
+  runCli([...args, '--pr', '17', 'pr-status'], () => {});
+  expect(f.calls.length).toBeGreaterThan(0);
+  expect(f.calls.every(call => call.endpoint.includes('maddevsio/project-24-7'))).toBe(true);
+});
+
 it('prints published-but-blocked result and rejects completion while preserving its canonical record', () => {
   const output: string[] = [];
   const file = request({ projectId: 'sample', issue: 8, expectedVersion: 1, requestId: 'cli-own-result', action: 'progress', pr: 17, workCycle: 1,

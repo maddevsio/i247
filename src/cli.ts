@@ -56,11 +56,12 @@ export function runCli(args: string[], write: (text: string) => void): void {
     if (!values.config || !values.project || values.db !== undefined || positionals.length !== 1) throw new Error('ci-status requires config and project; no database or extra arguments');
     const snapshot = ciSnapshot(loadConfig(values.config), { sha: values.sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project });
     const next = ciNext(snapshot, values.ref ?? '', snapshot.pr);
-    write(`${JSON.stringify({ brief: ciActionableBrief(snapshot, next), ...snapshot, ...(values.ref === undefined ? {} : { next }) }, null, 2)}\n`);
+    write(`${JSON.stringify({ brief: ciActionableBrief(snapshot, next), ...snapshot, next }, null, 2)}\n`);
     return;
   }
   if (command === 'capacity') {
     if (!values.config || !values.role || !values.session || values.db !== undefined || positionals.length !== 1) throw new Error('capacity requires config, role and session; no database or extra arguments');
+    if (values.project !== undefined) throw new Error('capacity is factory-wide and does not accept project');
     const config = loadConfig(values.config);
     authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
     const snapshot = capacitySnapshot(config);
