@@ -81,6 +81,14 @@ Legacy migration for release reads the actual historical owner/binding and never
 impersonates that stopped worker. Native closed issues display as closed; closure
 alone never proves criteria passed or authorizes new ownership.
 
+The same coordinator `release` operation also accepts an active decision assignment
+ID in the current work cycle. It deactivates only that decision assignment,
+preserving the primary assignment, binding, worker result, cycle and recorded
+decisions. Disposition, reason and reference remain in the operation receipt.
+A new decision assignment of the same role/scope may then use a fresh ID. Wrong
+cycle, unknown ID and a second release are rejected; the same request retry is
+idempotent.
+
 ## Advisory task status
 
 `task-status` includes advisory `overdue`, `wait`, `conflicts` and `admission` observations. Each has `state` (`yes`, `no`, or `unknown`), a stable `reason`, source `references` and suggested `next`. `overdue` yes means the checkpoint due time or configured substantive-progress limit has been reached; no means both are known and within their limits. `wait` yes identifies an owner-declared wait in `detail`; no means the recorded checkpoint has no explicit wait. `conflicts` yes names observed matches with `resource`, `owner` and `reference`; no requires a complete active-owner set with known assignment identities and resources and no match. The candidate assignment is excluded by its canonical assignment ID; missing identities remain unknown. `admission` yes means known ownership, satisfied explicit dependencies and no resource conflict; no means a known blocker or conflict. Unknown inputs remain unknown, while a known conflict or blocked dependency remains decisive even with incomplete observations. Admission is advice, not runtime permission or a capacity claim.

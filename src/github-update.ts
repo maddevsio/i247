@@ -233,7 +233,13 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
 export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unknown, clock?: () => Date): unknown {
   return runMutation(config, actor, raw, 'github.update', githubUpdateInput, (input, state, settings, now) => {
     if (input.action === 'release') {
-      if (actor.role !== config.topology.coordinator) throw new Error('Only coordinator may release primary ownership');
+      if (actor.role !== config.topology.coordinator) throw new Error('Only coordinator may release ownership');
+      const decisionAssignment = state.decisionAssignments.find(a => a.id === input.assignmentId);
+      if (decisionAssignment) {
+        if (!decisionAssignment.active || decisionAssignment.workCycle !== input.workCycle || state.assignment?.workCycle !== input.workCycle) throw new Error('Current decision assignment ID/cycle required; no foreign, stale or duplicate release');
+        decisionAssignment.active = false;
+        return;
+      }
       const assignment = state.assignment;
       if (!assignment?.active || assignment.id !== input.assignmentId || assignment.workCycle !== input.workCycle) throw new Error('Current primary assignment ID/cycle required; no foreign, stale or duplicate release');
       state.assignmentHistory ??= [];
