@@ -1,3 +1,4 @@
+import { readinessForIssue } from '../src/pr-observation.js';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { candidateSha as head, previousSha as other } from './fixture.js';
@@ -9,7 +10,7 @@ import { prStatus, readinessMarkdown, replaceReadiness, publishReadiness } from 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
 const prUrl = 'https://github.com/maddevsio/project-24-7/pull/16';
-const sample = () => loadConfig('examples/factory.yaml').projects.sample.githubReadiness!;
+const sample = () => readinessForIssue(loadConfig('examples/factory.yaml').projects.sample.githubReadiness!, 8);
 function pull(body: string | null = 'Human introduction.\n\nClosing notes.\n') {
   return { draft: true, state: 'open', merged: false, merge_commit_sha: null, number: 16, body, html_url: prUrl, head: { sha: head }, user: { login: 'writer' } };
 }
@@ -34,6 +35,7 @@ function install() {
       return '{}';
     }
     if (endpoint.includes('/check-runs')) return JSON.stringify({ total_count: checks.length, check_runs: checks });
+    if (endpoint.includes('/issues/')) return JSON.stringify({ body: null, html_url: 'https://github.com/maddevsio/project-24-7/issues/8' });
     if (endpoint.includes('/reviews')) return JSON.stringify(reviews);
     return JSON.stringify(current);
   });

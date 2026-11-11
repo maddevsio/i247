@@ -44,14 +44,7 @@ function owned(state: BodyState, actor: Actor) {
   if (!state.assignment?.active || state.assignment.role !== actor.role || state.assignment.sessionId !== actor.sessionId) throw new Error('Active GitHub assignment ownership required');
   return state.assignment;
 }
-function parentScope(config: ReadinessConfig, actor: Actor, issue: number): void {
-  if (!config.pilot?.children.includes(issue)) throw new Error('Unassigned issue is outside existing parent scope');
-  const parent = observeTask(config, config.pilot.rootIssue).metadata;
-  if (!parent) throw new Error('Canonical parent BODY required before child reconciliation');
-  owned(parent, actor);
-}
-
-function initialState(config: ReadinessConfig, parent: ReadinessConfig, actor: Actor, issue: number, body: string, url: string, now: string, allowAssign: boolean, allowRelease: boolean): BodyState {
+function initialState(config: ReadinessConfig, actor: Actor, issue: number, body: string, url: string, now: string, allowAssign: boolean, allowRelease: boolean): BodyState {
   const observed = observeTask(config, issue);
   const assignments = observed.records.filter(r => r.record.kind === 'assignment');
   if (assignments.length > 1) throw new Error('Legacy ownership is ambiguous; no migration');
@@ -61,7 +54,7 @@ function initialState(config: ReadinessConfig, parent: ReadinessConfig, actor: A
   const binding = related.findLast(r => r.record.kind === 'binding-receipt');
   if (assignment?.kind === 'assignment') {
     if (assignment.issue !== url || binding?.record.kind !== 'binding-receipt' || (!allowRelease && (assignment.role !== actor.role || binding.record.threadId !== actor.sessionId))) throw new Error('Legacy migration requires the actual existing owner role/session binding');
-  } else if (!allowAssign) parentScope(parent, actor, issue);
+  } else if (!allowAssign) throw new Error('Active GitHub assignment ownership required');
   const old = related.findLast(r => r.record.kind === 'requirements-reconcile') ?? entry;
   const oldRequirements = old?.record.kind === 'requirements-reconcile' || old?.record.kind === 'assignment' ? old.record.requirements : null;
   return { schemaVersion: 1, version: 1, issue: url, updatedAt: now, requirements: requirements(body),
@@ -82,7 +75,7 @@ function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessC
   const start = '<!-- project-24-7:execution:start -->';
   const end = '<!-- project-24-7:execution:end -->';
   const lines = [start, '| Field | Current slice status |', '| --- | --- |',
-    '| Readiness | ❔ unknown — no automatic ready/merge grant; parent pilot is separate |',
+    '| Readiness | ❔ unknown — no automatic ready/merge grant; product acceptance is separate |',
     `| Owner | ${cell(state.assignment?.active ? state.assignment.owner : 'Unassigned')} |`,
     `| Wait | ${cell(currentRequirements ? state.progress?.reason ?? 'Current owner result/decision pending' : 'Requirements changed; explicit reconciliation required')} |`,
     `| Next | ${cell(pending.length ? `Retry the same operation: ${pending.map(r => r.id).join(', ')}` : currentRequirements ? state.progress?.next ?? 'Assigned owner supplies current scoped evidence' : 'Existing owner reconciles current MAIN requirements')} |`,
@@ -129,13 +122,14 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     state = readBodyState(observed.body, observed.html_url)!;
     receipt = state.requests.find(r => r.id === requestId)!;
     if (state.requirements.hash !== requirements(observed.body).hash || state.assignment?.workCycle !== receipt.publication!.workCycle) throw new Error('Publication requirements/cycle changed');
-    if (receipt.publication!.status === 'published' && !published.changed) return { changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: published.ready, complete: published.ready, blockers: published.blockers };
+    if (receipt.publication!.status === 'published' && !published.changed) return { changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: published.ready, complete: published.ready, blockers: published.blockers, next: published.blockers.map(b => b.next).join('; ') || 'Delivery ready' };
     receipt.publication!.status = 'published'; receipt.publication!.error = null;
     state.version++; state.updatedAt = new Date().toISOString();
     writeIssue(endpoint, observed, state, settings);
     const confirmed = prCheck(settings, receipt.publication!.pr, receipt.publication!.sha);
     if (!confirmed.published || confirmed.head !== receipt.publication!.sha) throw new Error('Confirmed candidate changed');
-    return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: false, complete: false, blockers: [...published.blockers, ...confirmed.blockers] };
+    const blockers = confirmed.blockers.filter(b => b.criterion !== 'Incoming required table was missing/stale; truthful table now published');
+    return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: blockers.length === 0, complete: blockers.length === 0, blockers, next: blockers.map(b => b.next).join('; ') || 'Delivery ready' };
   } catch {
     try {
       const latest = issueResponse.parse(github(endpoint));
@@ -220,7 +214,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const now = clock().toISOString();
   if (!current && input.action !== 'reconcile' && input.action !== 'assign' && input.action !== 'release') throw new Error('Reconcile/migrate BODY before ordinary updates');
   if (current && input.action !== 'reconcile' && input.action !== 'assign' && input.action !== 'release' && current.requirements.hash !== requirements(before.body).hash) throw new Error('Current MAIN requirements changed; reconcile first');
-  const state = current ? structuredClone(current) : initialState(settings, project.githubReadiness, actor, input.issue, before.body, before.html_url, now, input.action === 'assign' && actor.role === config.topology.coordinator, input.action === 'release' && actor.role === config.topology.coordinator);
+  const state = current ? structuredClone(current) : initialState(settings, actor, input.issue, before.body, before.html_url, now, input.action === 'assign' && actor.role === config.topology.coordinator, input.action === 'release' && actor.role === config.topology.coordinator);
   operation(state, settings, now);
   if (input.action === 'assign') refreshRequirements(state, before.body);
   state.version = (current?.version ?? 0) + 1; state.updatedAt = now;
@@ -283,7 +277,7 @@ export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unkno
       }
     } else {
       if (actor.role === config.topology.coordinator) throw new Error('Coordinator cannot author specialist progress/reconciliation');
-      if (state.assignment) owned(state, actor); else parentScope(config.projects[input.projectId].githubReadiness!, actor, input.issue);
+      owned(state, actor);
       if (input.action === 'checkpoint' || input.action === 'start') {
         const assignment = owned(state, actor);
         if (assignment.id !== input.assignmentId || assignment.workCycle !== input.workCycle) throw new Error('Current primary assignment ID/cycle required');
