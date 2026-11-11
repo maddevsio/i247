@@ -7,22 +7,26 @@ import type { FactoryConfig } from './config.js';
 
 export type ReadinessConfig = NonNullable<FactoryConfig['projects'][string]['githubReadiness']>;
 /** Explicit configured scope selection, never a routing/model heuristic. */
-export function selectReadiness(config: ReadinessConfig, name?: string): ReadinessConfig {
-  if (name === undefined || name === '') return config;
+export function selectReadiness(config: ReadinessConfig, name?: string, issue?: number): ReadinessConfig {
+  if (name === undefined || name === '') return issue === undefined ? config : readinessForIssue(config, issue);
   if (!config.contracts || !Object.hasOwn(config.contracts, name)) throw new Error('Unknown configured readiness contract');
   const contract = config.contracts[name];
+  if (issue !== undefined && issue !== contract.issue) throw new Error('Issue/contract mismatch');
   return { ...config, outcomes: contract.outcomes, scopeLabel: contract.scopeLabel, pilot: { rootIssue: contract.issue, children: [] } };
 }
 export function readinessForIssue(config: ReadinessConfig, issue: number): ReadinessConfig {
   const matches = Object.entries(config.contracts ?? {}).filter(([, contract]) => contract.issue === issue);
   if (matches.length > 1) throw new Error('Ambiguous configured issue contract');
-  return matches.length ? selectReadiness(config, matches[0][0]) : config;
+  if (matches.length) return selectReadiness(config, matches[0][0]);
+  if (config.pilot?.rootIssue === issue || config.pilot?.children.includes(issue)) return config;
+  if (!config.taskDefaults) throw new Error('Issue has no configured contract or shared taskDefaults');
+  return { ...config, ...config.taskDefaults, pilot: { rootIssue: issue, children: [] } };
 }
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const url = z.url().startsWith('https://github.com/');
 const pullSchema = z.object({ draft: z.boolean(), state: z.enum(['open', 'closed']), merged: z.boolean(), merge_commit_sha: sha.nullable(), number: z.number().int().positive(), body: z.string().nullable(),
-  html_url: url, head: z.object({ sha }), user: z.object({ login: z.string().min(1) }) });
+  html_url: url, head: z.object({ sha, ref: z.string().optional() }), user: z.object({ login: z.string().min(1) }) });
 const checkSchema = z.object({ id: z.number(), name: z.string(), head_sha: sha,
   status: z.string(), conclusion: z.string().nullable(), html_url: url, app: z.object({ slug: z.string() }) });
 const reviewSchema = z.object({ id: z.number(), commit_id: sha, state: z.string(),

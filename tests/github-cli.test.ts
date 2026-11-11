@@ -1,24 +1,25 @@
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { runCli } from '../src/cli.js';
+import { canonicalState, githubFixture, taskUrl } from './github-fixture.js';
 import { observePr } from '../src/pr-observation.js';
-import { prStatus } from '../src/pr-status.js';
-import { githubFixture, taskUrl } from './github-fixture.js';
 import { candidateSha } from './fixture.js';
+import { runCli } from '../src/cli.js';
+import { prStatus } from '../src/pr-status.js';
+import { temporaryDirectory } from './temp-directory.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
 let dir: string;
-beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); dir = fs.mkdtempSync(join(tmpdir(), 'github-cli-')); });
-afterEach(() => { fs.rmSync(dir, { recursive: true }); });
+let removeDirectory: () => void;
+beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); const temp = temporaryDirectory('github-cli-'); dir = temp.path; removeDirectory = temp.remove; });
+afterEach(() => { removeDirectory(); });
 const startup = () => ['--config', 'examples/factory.yaml', '--role', 'implementer', '--session', 'builder'];
 function request(value: unknown) { const path = join(dir, 'request.json'); fs.writeFileSync(path, JSON.stringify(value)); return path; }
 
-it('runs a GitHub-only immutable-role CLI without a database or actor fields in tool input', () => {
+it('runs a GitHub-only immutable-role tool command without a Store or actor fields in tool input', () => {
   const output = vi.fn<(value: string) => void>();
   const file = request({ projectId: 'sample', issue: 8, requestId: 'cli-reconcile', expectedVersion: 1, action: 'reconcile' });
   runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], output);
@@ -29,6 +30,7 @@ it('runs a GitHub-only immutable-role CLI without a database or actor fields in 
     expect(() => runCli([...missing, 'github-call'], output)).toThrow('requires');
   }
   expect(() => runCli([...startup(), '--db', '/forbidden.sqlite', 'github-call'], output)).toThrow('no database');
+  expect(() => runCli([...startup(), '--input-file', file, 'github-call', 'github.update', 'extra'], output)).toThrow('requires tool');
   expect(() => runCli([...startup(), 'github-call'], output)).toThrow('requires tool');
   expect(() => runCli([...startup(), 'github-call', 'github.update'], output)).toThrow('input-file');
   expect(() => runCli([...startup(), '--input-file', file, 'github-call', 'work.submit'], output)).toThrow('unavailable');
@@ -50,7 +52,7 @@ it('prints published-but-blocked result and rejects completion while preserving 
 it('delivers through mandatory current-table gate, with exact candidate and explicit configured scope', () => {
   f.config.projects.sample.githubReadiness!.outcomes[0].source = 'ci';
   const configPath = join(dir, 'factory.yaml'); fs.writeFileSync(configPath, stringify(f.config));
-  const args = ['--config', configPath, '--project', 'sample', '--pr', '17', '--format', 'json'];
+  const args = ['--config', configPath, '--project', 'sample', '--pr', '17', '--issue', '8', '--format', 'json'];
   const output: string[] = [];
   const write = (value: string) => { output.push(value); };
   expect(() => runCli([...args, 'pr-check'], write)).toThrow('Delivery blocked');
@@ -60,11 +62,24 @@ it('delivers through mandatory current-table gate, with exact candidate and expl
   expect(JSON.parse(output.at(-1)!).ready).toBe(true);
   for (const extras of [[], ['--sha', 'bad']]) expect(() => runCli([...args, ...extras, 'task-deliver'], write)).toThrow('exact full SHA');
   expect(() => runCli([...args, '--sha', 'b'.repeat(40), 'task-deliver'], write)).toThrow('Delivery blocked');
-  expect(() => runCli([...args, '--contract', 'ci-cache', 'pr-check'], write)).toThrow('Delivery blocked');
+  expect(() => runCli([...args, '--contract', 'ci-cache', 'pr-check'], write)).toThrow('mismatch');
+});
+
+it('uses issue 12 facts for task status and the explicitly selected PR contract', () => {
+  const state = canonicalState(12); state.assignment!.scope = ['P12-RESULT']; f.setState(state);
+  const output: string[] = [];
+  const write = (value: string) => { output.push(value); };
+  const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--format', 'json'];
+  runCli([...args, '--issue', '12', 'task-status'], write);
+  expect(JSON.parse(output.at(-1)!).decisions.map((item: { scope: string }) => item.scope)).toContain('P12-REVIEW');
+  expect(() => runCli([...args, '--pr', '17', '--sha', candidateSha, '--contract', 'worker-protocol', 'pr-check'], write)).toThrow('Delivery blocked');
+  expect(f.pull.body).toContain('P12-RESULT');
+  expect(f.pull.body).toContain(taskUrl(12));
+  expect(f.pull.body).not.toContain('P8-OUTPUT');
 });
 
 it('supports guarded prose input through the publisher CLI and rejects incomplete/invalid guards', () => {
-  const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--pr', '17', '--format', 'json'];
+  const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--pr', '17', '--issue', '8', '--format', 'json'];
   const write = vi.fn<(value: string) => void>();
   const prose = join(dir, 'prose.md'); fs.writeFileSync(prose, 'Concise owner/stop/next. Evidence: '+taskUrl());
   const hash = prStatus(f.config.projects.sample.githubReadiness!, observePr(f.config.projects.sample.githubReadiness!, 17)).bodyHash;
@@ -73,4 +88,34 @@ it('supports guarded prose input through the publisher CLI and rejects incomplet
   expect(() => runCli([...args, '--prose-file', prose, '--expected-body-hash', 'bad', 'pr-status-update'], write)).toThrow('SHA-256');
   runCli([...args, '--prose-file', prose, '--expected-body-hash', hash, 'pr-status-update'], write);
   expect(JSON.parse(write.mock.calls[0][0]).changed).toBe(true);
+});
+
+it('scopes ordinary PR render, publication and delivery to ISSUE without a new contract or pilot fallback', () => {
+  const issue = { ...f.issues.get(18)!, number: 29, html_url: taskUrl(29), body: '## Outcome and problem\n\nOrdinary task requirements.\n' };
+  f.issues.set(29, issue);
+  const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--pr', '17', '--issue', '29', '--format', 'json'];
+  const output: string[] = [];
+  const write = (text: string) => { output.push(text); };
+  runCli([...args, 'pr-status'], write);
+  const status = JSON.parse(output.pop()!);
+  expect(status.owner).toContain('Unknown');
+  expect(status.rows.map((row: { id: string }) => row.id)).toEqual(['TASK-RESULT', 'TASK-CHECK', 'TASK-REVIEW', 'TASK-ACCEPTANCE']);
+  expect(status.rows[0].verdict).toBe('unknown');
+  expect(f.calls.some(call => call.endpoint.endsWith('/issues/8'))).toBe(false);
+  expect(f.calls.some(call => call.patch)).toBe(false);
+  const human = f.pull.body;
+  runCli([...args, 'pr-status-update'], write);
+  expect(JSON.parse(output.pop()!).changed).toBe(true);
+  expect(f.pull.body.startsWith(human)).toBe(true);
+  expect(f.pull.body).toContain(taskUrl(29));
+  expect(f.pull.body).not.toContain('P8-');
+  runCli([...args, 'pr-status-update'], write);
+  expect(JSON.parse(output.pop()!).changed).toBe(false);
+  for (const command of ['pr-check', 'task-deliver']) {
+    expect(() => runCli([...args, '--sha', candidateSha, command], write)).toThrow('Delivery blocked');
+    expect(JSON.parse(output.pop()!).ready).toBe(false);
+  }
+  expect(() => runCli([...args, '--contract', 'ci-cache', 'pr-status-update'], write)).toThrow('mismatch');
+  expect(() => runCli(args.filter(value => value !== '--issue' && value !== '29').concat('pr-status'), write)).toThrow('explicit ISSUE');
+  for (const value of ['0', '9007199254740992', 'bad']) expect(() => runCli([...args, '--issue', value, 'pr-status'], write)).toThrow('positive safe integer');
 });

@@ -7,6 +7,11 @@ const text = z.string().min(1);
 const dictionary = <T extends z.ZodType>(schema: T) => z.record(identifier, schema);
 const unique = <T>(values: T[]) => new Set(values).size === values.length;
 const nonempty = <T>(values: Record<string, T>) => Object.keys(values).length > 0;
+const ciSource = z.strictObject({
+  repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+  workflow: z.string().regex(/^[A-Za-z0-9_.-]+\.ya?ml$/),
+  requiredJobs: z.array(z.string().trim().min(1)).min(1).refine(unique, 'Required jobs must be unique'),
+});
 
 const outcomeRows = z.array(z.strictObject({
   id: z.string().regex(/^[A-Z][A-Z0-9-]+$/), meaning: z.string().trim().min(1),
@@ -28,6 +33,7 @@ const configSchema = z.strictObject({
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique'),
+      ciSource: ciSource.optional(),
       decisionRoles: z.strictObject({ review: z.array(identifier).min(1), acceptance: z.array(identifier).min(1) }).optional(),
       pilot: z.strictObject({
         rootIssue: z.number().int().positive(),
@@ -35,19 +41,16 @@ const configSchema = z.strictObject({
       }).optional(),
       scopeLabel: text.optional(),
       contracts: dictionary(z.strictObject({ issue: z.number().int().positive(), scopeLabel: text, outcomes: outcomeRows })).optional(),
+      taskDefaults: z.strictObject({ scopeLabel: text, outcomes: outcomeRows }).optional(),
       outcomes: outcomeRows,
-    }).optional(),
+    }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional(),
     deliveryAuthority: z.strictObject({
       kind: z.literal('delegated-product-owner'),
       threadId: z.string().trim().min(1),
       scope: z.string().trim().min(1),
     }).optional(),
   })).refine(nonempty, 'At least one project is required'),
-  ciSource: z.strictObject({
-    repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
-    workflow: z.string().regex(/^[A-Za-z0-9_.-]+\.ya?ml$/),
-    requiredJobs: z.array(z.string().trim().min(1)).min(1).refine(unique, 'Required jobs must be unique'),
-  }).optional(),
+  ciSource: ciSource.optional(),
   capacitySource: z.strictObject({
     command: z.array(z.string().min(1)).min(1).max(32),
     cwd: z.string().trim().min(1),

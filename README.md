@@ -68,3 +68,5 @@ runner and terminal job results. `NAPI_RS_FORCE_WASI=error make check` reproduce
 the supported WASI binding path. Build artifacts are optional outputs, not CLI
 inputs. Historical OpenSpec changes document earlier designs, including the retired
 SQLite/MCP prototype; they are not production instructions or a parallel task source.
+
+Follow [worker completion protocol](docs/worker-protocol.md) for assignment, publication, explicit retries, manual candidate CI and independent decisions.
