@@ -1,3 +1,4 @@
+import { githubCore } from './github-process.js';
 import { validateNotesLength } from './decision-notes.js';
 import { decisionsFor, validateDecisionNotes } from './decisions.js';
 import { readyTask } from './task-dependencies.js';
@@ -79,6 +80,9 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   if (retained) {
     operation = { projectId: input.projectId, issue: input.issue, requestId, action: 'retry' };
   } else if (input.command === 'task-assign') {
+    const core = githubCore();
+    const reserve = config.projects[input.projectId].capacity.github.reserve;
+    if (core && core.remaining < reserve) throw new VerbRefusal(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
     const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
     if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
     operation = { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,

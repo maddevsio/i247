@@ -76,7 +76,9 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>): Snapshot
 
 /** Advisory observations only: no model calls, routing or polling. */
 export async function capacitySnapshot(config: FactoryConfig): Promise<Snapshot> {
-  return { ...await subscriptionCapacity(config), github: githubCore() };
+  const core = githubCore();
+  const reserve = Math.max(...Object.values(config.projects).map(project => project.capacity.github.reserve));
+  return { ...await subscriptionCapacity(config), github: core ? { ...core, reserve, status: core.remaining < reserve ? 'low' as const : 'available' as const } : null };
 }
 
 async function subscriptionCapacity(config: FactoryConfig): Promise<Snapshot> {
