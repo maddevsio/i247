@@ -16,10 +16,11 @@ export function roleCommands(config: FactoryConfig, role: string) {
 }
 
 /** Uses the same operation schemas as execution, so help cannot drift into a second protocol. */
-export function commandHelp(config: FactoryConfig, role: string, command: string) {
+export function commandHelp(config: FactoryConfig, role: string, command: string, project: string, configPath: string) {
+  if (!Object.hasOwn(config.projects, project)) throw new Error('Unknown project');
   if (!roleCommands(config, role).some(entry => entry.command === `make ${command}`)) throw new Error('Command unavailable for configured role');
   const schema = command === 'task-update' ? githubUpdateInput : command === 'task-decision' ? githubDecisionInput : undefined;
   if (!schema) throw new Error('Input schema help supports task-update and task-decision');
-  return { command: `make ${command} ROLE=${role} SESSION=<actual-T3-thread-id> INPUT=operation.json`, schema: z.toJSONSchema(schema),
-    next: 'Read make task-status ISSUE=N FORMAT=json for canonical version, ownership, cycle, criteria and next action. Record start when work begins using start, then use checkpoint for owned input, output, resources, due time, wait/next and changed substantive progress. Use the actual assigned T3 thread as SESSION. Preserve requestId on explicit retry; never guess mechanical identifiers.' };
+  return { command: `make ${command} ROLE=${role} PROJECT='${project.replaceAll("'", "'\\''")}' CONFIG='${configPath.replaceAll("'", "'\\''")}' SESSION=<actual-T3-thread-id> INPUT=operation.json`, schema: z.toJSONSchema(schema),
+    next: `Read make task-status PROJECT='${project.replaceAll("'", "'\\''")}' CONFIG='${configPath.replaceAll("'", "'\\''")}' ISSUE=N FORMAT=json for canonical version, ownership, cycle, criteria and next action. Record start when work begins using start, then use checkpoint for owned input, output, resources, due time, wait/next and changed substantive progress. Use the actual assigned T3 thread as SESSION. Preserve requestId on explicit retry; never guess mechanical identifiers.` };
 }

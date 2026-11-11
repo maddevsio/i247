@@ -213,7 +213,7 @@ describe('direct authenticated CI observation', () => {
     expect(ciSnapshot(config(), { sha: head, pr: '4' })).toMatchObject({ status: 'stale', reason: 'pr_identity_changed' });
     const write = vi.fn();
     reply({ ...pull, state: 'open' }, { total_count: 0, workflow_runs: [] });
-    runCli(['--config', 'examples/factory.yaml', 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
+    runCli(['--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
     const observed = JSON.parse(write.mock.calls[0][0]);
     expect(observed.brief.identity).toBe('PR #4 · aaaaaaa');
     expect(observed.next.command).toContain("--field candidate_pr='4'");
@@ -222,14 +222,25 @@ describe('direct authenticated CI observation', () => {
   it('exposes a DB-free JSON CLI and rejects invalid invocation', () => {
     const write = vi.fn();
     reply(run, { total_count: 1, jobs: [job] });
-    runCli(['--config', 'examples/factory.yaml', 'ci-status', '--sha', head, '--run', '42'], write);
+    runCli(['--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42'], write);
     expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'success' });
     reply({ total_count: 0, workflow_runs: [] });
-    runCli(['--config', 'examples/factory.yaml', 'ci-status', '--sha', head, '--ref', 'feature'], write);
+    runCli(['--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--ref', 'feature'], write);
     expect(JSON.parse(write.mock.calls.at(-1)![0]).next).toMatchObject({ state: 'needs-ci', ref: 'feature', sha: head });
     for (const args of [['ci-status'], ['--config', 'examples/factory.yaml', '--db', 'unused', 'ci-status'],
-      ['--config', 'examples/factory.yaml', 'ci-status', 'extra']]) {
+      ['--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', 'extra']]) {
       expect(() => runCli(args, write)).toThrow('ci-status requires');
     }
+  });
+  it('routes standalone CLI CI through the selected target and rejects missing selection', () => {
+    const write = vi.fn();
+    reply({ total_count: 0, workflow_runs: [] });
+    runCli(['--config', 'examples/two-target.yaml', '--project', 'alpha', 'ci-status', '--sha', head], write);
+    expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ repository: 'example/alpha', workflow: 'alpha.yml', status: 'no-run' });
+    expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain(`repos/example/alpha/actions/workflows/alpha.yml/runs?head_sha=${head}&per_page=100`);
+    vi.mocked(childProcess.spawnSync).mockClear();
+    expect(() => runCli(['--config', 'examples/two-target.yaml', 'ci-status', '--sha', head], write)).toThrow('requires');
+    expect(() => runCli(['--config', 'examples/two-target.yaml', '--project', 'missing', 'ci-status', '--sha', head], write)).toThrow('Unknown project');
+    expect(childProcess.spawnSync).not.toHaveBeenCalled();
   });
 });
