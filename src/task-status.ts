@@ -1,11 +1,12 @@
-import { supersedePublications } from './publication-state.js';
-import { configuredDecision, decisionsFor } from './decisions.js';
-import { observeDependencies } from './task-dependencies.js';
-import { evaluateAdvisory } from './advisory.js';
-import { publicationOwner, pendingPublications } from './github-body.js';
 import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { evaluateAdvisory } from './advisory.js';
+import { resolvedDecision, decisionsFor } from './decisions.js';
+import { publicationOwner, pendingPublications } from './github-body.js';
+import { github, readinessForIssue } from './pr-observation.js';
+import { supersedePublications } from './publication-state.js';
+import { observeDependencies } from './task-dependencies.js';
 import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
-import { readinessForIssue } from './pr-observation.js';
 
 /** Project canonical ownership and worker declarations; never infer acceptance or running from labels. */
 function executionStatus(facts: TaskObservation) {
@@ -75,9 +76,11 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   supersedePublications(config, observation.metadata);
   const parent = taskStatus(observation);
   const metadata = observation.metadata;
+  const publicationPr = metadata?.requests.findLast(r => r.publication)?.publication?.pr;
+  const pull = publicationPr ? z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${publicationPr}`)) : null;
   const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
     const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
-    return { scope: row.id, purpose, decision: configuredDecision(config, parent.requirementsCurrent ? metadata : null, purpose, row.id, metadata?.progress?.sha ?? parent.progress?.revision ?? '') };
+    return { scope: row.id, purpose, ...resolvedDecision(config, parent.requirementsCurrent ? metadata : null, purpose, row.id, pull?.head.sha ?? metadata?.progress?.sha ?? parent.progress?.revision ?? '', pull?.base?.sha) };
   });
   const publication = (metadata?.requests.filter(r => r.publication?.status === 'superseded') ?? []).concat(pendingPublications(metadata)).map(r => ({ requestId: r.id, owner: publicationOwner(metadata!, r.id), ...r.publication }));
   const failed = publication.filter(r => r.status === 'pending');
@@ -90,7 +93,7 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
     execution, progressLimitMs: config.progressLimitMs ?? null, dependencies, active: null }, now);
   // Header admission is known independently of runtime resource/capacity advice.
   if (dependencies.complete && dependencies.items.every(item => item.satisfied)) advisory.admission = { state: 'yes', reason: 'header_dependencies_closed', references: dependencies.items.map(item => item.reference), next: 'Header dependencies satisfied; verify ownership, resource conflicts and runtime capacity before assignment' };
-  return { ...screen, dependencies, execution, advisory,
+  return { ...screen, ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory,
     executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], decisions, publication,
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery })) };
 }
@@ -106,7 +109,8 @@ export function taskStatusMarkdown(status: ReturnType<typeof projectTaskStatus>)
     `**Depends:** ${status.dependencies.complete ? status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—' : 'unknown'}`,
     `**Wait:** ${short(status.reason)}`, `**Trigger:** ${short(status.trigger)}`,
     ...(status.advisory.wait.detail ? [`**Owner wait:** ${short(status.advisory.wait.detail)}; **Next:** ${short(status.advisory.wait.next)}`] : []),
-    `**Decisions:** ${status.decisions.map(d => `${d.scope}/${d.purpose}: ${d.decision ? d.decision.verdict === 'passed' ? '✅ passed' : d.decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked' : '❔ unknown'}`).join('; ') || '❔ unknown'}`,
+    `**Decisions:** ${status.decisions.map(d => `${d.scope}/${d.purpose}: ${d.decision ? d.decision.verdict === 'passed' ? `✅ passed${d.carriedFrom ? ` (carried from ${d.carriedFrom.slice(0, 7)})` : ''}` : d.decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked' : '❔ unknown'}`).join('; ') || '❔ unknown'}`,
+    ...status.decisions.flatMap(d => d.recheck ? [`Re-check ${d.purpose}: ${escape(d.recheck)}`] : []),
     `GitHub source: ${status.sourceTimestamp ?? 'unknown — no canonical progress'}. Owner reports are historical declarations, not current native T3/alarm facts.`, ''];
   lines.push('', `Sources: ${refs.map((ref, i) => `[${i + 1}](${ref})`).join(' ')}`, '',
     '<details><summary>Full details and timestamped historical owner reports</summary>', '',
