@@ -17,6 +17,9 @@ export function boundHistory(state: BodyState, requestId = state.requests.at(-1)
   const currentAssignments = new Set(state.decisionAssignments.filter(a => a.active).map(a => a.id));
   state.decisions = trim('decisions', state.decisions, 30, d => pendingIds.has(d.id) || d.id === requestId
     || (currentAssignments.has(d.assignmentId) && d.workCycle === state.assignment?.workCycle && d.requirementsHash === state.requirements.hash && d.revokedAt === null));
+  for (const decision of state.decisions) {
+    if (decision.evidence.length > 20) throw new VerbRefusal('Metadata decisions.evidence limit 20: all entries are referenced');
+  }
   const decisionAssignments = new Set(state.decisions.map(d => d.assignmentId));
   state.decisionAssignments = trim('decisionAssignments', state.decisionAssignments, 10, a => a.active || decisionAssignments.has(a.id));
   const receipts = new Set(state.decisions.flatMap(d => [d.id, `comment-${d.id}`]));
@@ -24,7 +27,7 @@ export function boundHistory(state: BodyState, requestId = state.requests.at(-1)
   const assignments = new Set([state.assignment?.id, state.progress?.assignmentId, state.execution?.assignmentId,
     ...state.decisionAssignments.map(a => a.id), ...decisionAssignments]);
   if (state.assignmentHistory) state.assignmentHistory = trim('assignmentHistory', state.assignmentHistory, 30, h => assignments.has(h.assignment.id));
-  if (state.executionHistory) state.executionHistory = trim('executionHistory', state.executionHistory, 30, e => assignments.has(e.assignmentId));
+  if (state.executionHistory) state.executionHistory = trim('executionHistory', state.executionHistory, 30, e => e.assignmentId === state.execution?.assignmentId && e.workCycle === state.execution.workCycle);
   const hashes = new Set([state.requirements.hash, state.progress?.requirementsHash, ...state.decisions.map(d => d.requirementsHash)]);
   state.requirementsHistory = trim('requirementsHistory', state.requirementsHistory, 8, h => hashes.has(h.requirements.hash));
 }
