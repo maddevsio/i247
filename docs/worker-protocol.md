@@ -19,7 +19,7 @@ make task-update PROJECT=sample ROLE=implementer SESSION='<bound-session>' INPUT
 make pr-check PROJECT=sample PR=<number> SHA=<full-head-sha> CONTRACT=worker-protocol
 ```
 
-The result command records, publishes and reads back. A missing/stale table blocks completion even when refreshed; retry the same operation with `INPUT` containing `{"projectId":"sample","issue":12,"requestId":"same-request-id","action":"retry"}`. Publication failure retains the result and gives a retry reference. Never create a new request to hide uncertainty. `pr-check` also refreshes and verifies the table; retry it after a stale-table rejection. A published blocked table is not delivery readiness.
+The result command records, publishes and reads back. Successful publication returns exit 0 even while independent review or other delivery criteria remain pending. The response names the next action from the final readback; delivery readiness is separate. If publication fails, retry the same operation with `INPUT` containing `{"projectId":"sample","issue":12,"requestId":"same-request-id","action":"retry"}`. Publication failure retains the result and gives a retry reference. Never create a new request to hide uncertainty. `pr-check` also refreshes and verifies the table; retry it after a stale-table rejection. A published blocked table is not delivery readiness.
 
 Read the returned CI action. Current-SHA green is reused; pending means wait for that run; missing, stale, failed or cancelled means inspect and an authorized worker may explicitly execute the exact suggested command for its assigned candidate. `pr-check` never dispatches or reruns CI. Do not submit duplicate pending runs.
 

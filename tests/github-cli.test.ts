@@ -69,12 +69,15 @@ it('uses the selected repository for issue and PR observations with overlapping 
   expect(f.calls).toEqual([]);
 });
 
-it('prints published-but-blocked result and rejects completion while preserving its canonical record', () => {
+it('returns success with published result and independent review next while preserving its canonical record', () => {
   const output: string[] = [];
   const file = request({ projectId: 'sample', issue: 8, expectedVersion: 1, requestId: 'cli-own-result', action: 'progress', pr: 17, workCycle: 1,
     progress: { sha: candidateSha, reason: 'Own result, independent decisions pending', next: 'Reviewer handoff', trigger: 'Review event', evidence: [taskUrl()], slices: [] } });
-  expect(() => runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], text => output.push(text))).toThrow('delivery remains blocked');
+  runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], text => output.push(text));
   expect(JSON.parse(output[0])).toMatchObject({ status: 'published', ready: false, complete: false });
+  expect(JSON.parse(output[0]).next).toContain('review');
+  expect(JSON.parse(output[0]).blockers).not.toEqual(expect.arrayContaining([expect.objectContaining({ criterion: expect.stringContaining('stale') })]));
+  expect(output[0].trim().split('\n')).toHaveLength(1);
   expect(f.state().progress?.sha).toBe(candidateSha);
 });
 
@@ -147,4 +150,12 @@ it('scopes ordinary PR render, publication and delivery to ISSUE without a new c
   expect(() => runCli([...args, '--contract', 'ci-cache', 'pr-status-update'], write)).toThrow('Unknown option');
   expect(() => runCli(args.filter(value => value !== '--issue' && value !== '29').concat('pr-status'), write)).toThrow('explicit ISSUE');
   for (const value of ['0', '9007199254740992', 'bad']) expect(() => runCli([...args, '--issue', value, 'pr-status'], write)).toThrow('positive safe integer');
+});
+
+it('rejects failed publication with a retry instruction and retains the result', () => {
+  f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('Unavailable'); });
+  const file = request({ projectId: 'sample', issue: 8, expectedVersion: 1, requestId: 'cli-publication-failure', action: 'progress', pr: 17, workCycle: 1,
+    progress: { sha: candidateSha, reason: 'Result', next: 'Review', trigger: 'Reply', evidence: [taskUrl()], slices: [] } });
+  expect(() => runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], vi.fn())).toThrow('Retry the same command with requestId=cli-publication-failure');
+  expect(f.state().progress?.sha).toBe(candidateSha);
 });
