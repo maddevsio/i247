@@ -9,7 +9,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
   const role = config.roles[roleId];
   const project = config.projects[projectId];
   const selector = `PROJECT='${projectId.replaceAll("'", "'\\''")}' CONFIG='${configPath.replaceAll("'", "'\\''")}'`;
-  const selected = (text: string) => text.replace(/make (task-status|command-help|task-update|task-decision|task-start|task-result|review|deliver|pr-status|pr-check|task-deliver)\b/g, `make $1 ${selector}`);
+  const selected = (text: string) => text.replace(/make (task-new|task-status|command-help|task-update|task-decision|task-start|task-result|review|deliver|pr-status|pr-check|task-deliver)\b/g, `make $1 ${selector}`);
   const output = JSON.stringify({
     version: 1,
     kind: 'startup-context',
@@ -17,6 +17,8 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     project: { id: projectId, root: project.root, language: project.language, context: project.context },
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
     taskTemplate: roleId === config.topology.coordinator ? '.github/ISSUE_TEMPLATE/task.md' : null,
+    taskCreation: roleId === config.topology.coordinator && role.permissions.includes('github.update')
+      ? `Create tasks only with make task-new ROLE=${roleId} SESSION=<actual-T3-thread-id> TITLE=<title> INPUT=<sections.md>. Do not create issues manually.` : null,
     profile: { id: role.profile, ...config.profiles[role.profile] },
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
     deliveryAuthority: project.deliveryAuthority ?? { kind: 'user' },
