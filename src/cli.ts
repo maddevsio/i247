@@ -1,5 +1,6 @@
 import { verbCommands, runVerbCommand } from './verb-cli.js';
 import { renderCapacity, renderCi, renderBriefing, renderHelp, renderVerification, renderUpdate, renderDecision } from './output/cli.js';
+import { waitForCi } from './ci-wait.js';
 import { ciActionableBrief } from './ci-brief.js';
 import { ciNext, ciSnapshot } from './ci.js';
 import { parseArgs } from 'node:util';
@@ -21,13 +22,14 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
 
     title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
     'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
-    sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
+    wait: { type: 'boolean' }, sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
     task: { type: 'string' }, revision: { type: 'string' }, check: { type: 'string' }, checkout: { type: 'string' },
   } });
   const [command, name] = positionals;
   if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new Error('Output format must be text or json (brief/markdown alias text)');
   const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
+  if (values.wait && command !== 'ci-status') throw new Error('--wait requires ci-status');
   if (command === 'help') {
     write(['project-24-7 commands', ...commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | build'].join('\n') + '\n');
     return;
@@ -69,10 +71,18 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   }
   if (command === 'ci-status') {
     if (!values.config || !values.project || values.db !== undefined || positionals.length !== 1) throw new Error('ci-status requires config and project; no database or extra arguments');
-    const snapshot = ciSnapshot(loadConfig(values.config), { sha: values.sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project });
-    const next = ciNext(snapshot, values.ref ?? '', snapshot.pr);
-    const result = { brief: ciActionableBrief(snapshot, next), ...snapshot, next };
-    output(result, () => renderCi(result));
+    const config = loadConfig(values.config);
+    const request = { sha: values.sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project };
+    const finish = (snapshot: ReturnType<typeof ciSnapshot>) => {
+      const next = ciNext(snapshot, values.ref ?? '', snapshot.pr);
+      const result = { brief: ciActionableBrief(snapshot, next), ...snapshot, next };
+      output(result, () => renderCi(result));
+    };
+    if (values.wait) return waitForCi(config, request, message => { process.stderr.write(message); }).then(snapshot => {
+      finish(snapshot);
+      if (snapshot.status !== 'success') process.exitCode = 2;
+    });
+    finish(ciSnapshot(config, request));
     return;
   }
   if (command === 'capacity') {

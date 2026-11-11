@@ -50,7 +50,7 @@ MODE ?= head
 PR ?=
 REF ?=
 ci-status:
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" ci-status --sha "$(SHA)" --run "$(RUN)" --mode "$(MODE)" --pr "$(PR)" $(if $(REF),--ref "$(REF)")
+	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" ci-status $(if $(filter 1,$(WAIT)),--wait) --sha "$(SHA)" --run "$(RUN)" --mode "$(MODE)" --pr "$(PR)" $(if $(REF),--ref "$(REF)")
 
 # Named configured Make target only; no caller-supplied command or arguments.
 verify:
