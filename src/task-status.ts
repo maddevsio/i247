@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { evaluateAdvisory } from './advisory.js';
 import { resolvedDecision, decisionsFor } from './decisions.js';
 import { publicationOwner, pendingPublications } from './github-body.js';
-import { github, readinessForIssue } from './pr-observation.js';
+import { github, readinessForIssue, type PrObservation } from './pr-observation.js';
 import { supersedePublications } from './publication-state.js';
 import { observeDependencies } from './task-dependencies.js';
 import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
@@ -74,15 +74,17 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   const config = readinessForIssue(input, number);
   const observation = observeTask(config, number);
   supersedePublications(config, observation.metadata);
-  return projectTaskFacts(config, observation, observeDependencies(config.repository, observation.issue.body ?? ''), now);
+  return projectTaskFacts(config, observation, observeDependencies(config.repository, observation.issue.body ?? ''), now,
+    number => z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${number}`)));
 }
 
 /** Shared projection for single-task and project-wide observations. */
-export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, observation: TaskObservation, dependencies: ReturnType<typeof observeDependencies>, now: number) {
+export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, observation: TaskObservation, dependencies: ReturnType<typeof observeDependencies>, now: number,
+  observePull: (number: number) => Pick<PrObservation['pull'], 'head' | 'base'> | null) {
   const parent = taskStatus(observation);
   const metadata = observation.metadata;
   const publicationPr = metadata?.requests.findLast(r => r.publication)?.publication?.pr;
-  const pull = publicationPr ? z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${publicationPr}`)) : null;
+  const pull = publicationPr ? observePull(publicationPr) : null;
   const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
     const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
     return { scope: row.id, purpose, ...resolvedDecision(config, parent.requirementsCurrent ? metadata : null, purpose, row.id, pull?.head.sha ?? metadata?.progress?.sha ?? parent.progress?.revision ?? '', pull?.base?.sha) };

@@ -21,8 +21,9 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   const tasks = issues.filter(issue => issue.state === 'open').sort((a, b) => a.number - b.number).map(issue => {
     const contract = readinessForIssue(settings, issue.number);
     const observation = taskFromIssue(issue);
-    supersedePublications(contract, observation.metadata, number => pulls.find(pull => pull.number === number) ?? null);
-    const task = projectTaskFacts(contract, observation, dependencyFacts(settings.repository, issue.body ?? '', number => states.get(number) ?? 'unknown'), now);
+    const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
+    supersedePublications(contract, observation.metadata, observePull);
+    const task = projectTaskFacts(contract, observation, dependencyFacts(settings.repository, issue.body ?? '', number => states.get(number) ?? 'unknown'), now, observePull);
     const candidates = pulls.filter(pull => task.progress?.refs.includes(pull.html_url)
       || new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${settings.repository}/issues/|#)${issue.number}\\b`, 'i').test(pull.body ?? ''));
     const pull = candidates.length === 1 ? candidates[0] : null;
