@@ -83,7 +83,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
     wait: first ? `${first.criterion} — ${first.owner}` : 'No scoped evidence blockers; publication requires verification.',
     next: first ? first.next : 'Verify publication and obtain any separate product decision before merge.',
     workerDeclaration: report ? { reason: report.reason, next: report.next } : null,
-    publication: pending ? `⏳ pending — operation ${pending.id}; retry the same command/request` : superseded.length ? `superseded — ${superseded.map(r => r.id).join(', ')}; never retry` : 'No pending publication observed',
+    publication: [...(pending ? [`⏳ pending — operation ${pending.id}; retry the same command/request`] : []), ...(superseded.length ? [`superseded — ${superseded.map(r => r.id).join(', ')}; never retry`] : [])].join('; ') || 'No pending publication observed',
     readiness: first ? '⏳ incomplete — scoped checks require action; product decision is separate' : '✅ scoped checks complete — product decision and merge permission are separate',
     rows, blockers };
 }
