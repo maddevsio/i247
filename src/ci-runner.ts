@@ -1,0 +1,67 @@
+import { appendFileSync, readFileSync, mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { checkBrief, checkMarkdown, parseCheckResult } from './check-result.ts';
+import type { CheckResult } from './check-result.ts';
+import { executeStages, collectMetrics, persistCheck, boundedDiagnostic } from './check-execution.ts';
+import { verifyCandidate } from './ci-identity.ts';
+
+/** Phase adapter keeps cache/install policy in the workflow; all phases share one report. */
+export function runCiPhase(phase: string, env = process.env, script = () => JSON.parse(readFileSync('package.json', 'utf8')).scripts.check as string): boolean {
+  const directory = env.RUNNER_TEMP!;
+  mkdirSync(directory, { recursive: true });
+  const reportPath = join(directory, 'ci-result.json');
+  const base: CheckResult = { version: 1, sha: env.GITHUB_SHA!, run: env.GITHUB_RUN_ID!, attempt: env.GITHUB_RUN_ATTEMPT!,
+    expected_stages: ['identity', 'install', ...gateCommands(script())], ref: env.GITHUB_REF_NAME!, pr: '', stages: [],
+    links: [`https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/attempts/${env.GITHUB_RUN_ATTEMPT}`] };
+  let result = base;
+  if (phase !== 'identity') {
+    try { result = parseCheckResult(JSON.parse(readFileSync(reportPath, 'utf8')), base) ?? base; } catch { /* Early failure: explicit unknowns below. */ }
+  }
+  const persist = (value: CheckResult) => persistCheck(reportPath, value);
+  if (phase === 'identity') {
+    const start = Date.now();
+    let diagnostic: string | null = null;
+    try {
+      const git = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' });
+      verifyCandidate(env, git.stdout.trim());
+      result.pr = env.CANDIDATE_PR ?? '';
+    } catch (error) { diagnostic = boundedDiagnostic(String(error)); }
+    result.stages.push({ name: 'identity', status: diagnostic ? 'failed' : 'passed', diagnostic, duration_ms: Date.now() - start, metrics: {} });
+    persist(result);
+    return diagnostic === null;
+  }
+  if (phase === 'summary') {
+    for (const name of ['identity', 'install', ...gateCommands(script())]) {
+      if (!result.stages.some(stage => stage.name === name)) result.stages.push({ name, status: 'unknown', duration_ms: null, diagnostic: null, metrics: {} });
+    }
+    collectMetrics(result, directory);
+    persist(result);
+    appendFileSync(env.GITHUB_STEP_SUMMARY!, checkMarkdown(checkBrief(result)));
+    return true;
+  }
+  if (phase !== 'install' && phase !== 'gates') throw new Error('Unknown CI phase');
+  if (phase === 'gates') {
+    for (const path of ['coverage/coverage-summary.json', join(directory, 'tests.json'), 'dist/code-quality/duplicates/jscpd-report.json', 'dist/code-quality/deadcode/basta-report.json']) rmSync(path, { force: true });
+  }
+  const commands = phase === 'install' ? [{ name: 'install', command: 'npm', args: ['ci'] }] : gateCommands(script()).map(name => ({
+    name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],
+  }));
+  return executeStages(result, commands, persist, (command, args) => {
+    const observed = spawnSync(command, args, { encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024,
+      env: { ...env, GITHUB_STEP_SUMMARY: '' } });
+    const output = `${observed.stdout ?? ''}${observed.stderr ?? ''}`;
+    process.stdout.write(output);
+    appendFileSync(join(directory, 'check.log'), output);
+    return observed;
+  });
+}
+
+function gateCommands(script: string): string[] {
+  return script.split(' && ').map(command => {
+    if (command === 'npm test') return 'tests';
+    const match = /^npm run ([a-z]+)$/.exec(command);
+    if (!match) throw new Error('Unsupported check command');
+    return match[1];
+  });
+}

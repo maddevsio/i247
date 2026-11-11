@@ -25,8 +25,14 @@
   },
   {
     "name": "ci-status",
-    "inputs": "SHA=full-sha [RUN=id]",
+    "inputs": "SHA=full-sha [PR=N REF=branch RUN=id]",
     "description": "Observe exact-candidate hosted CI",
+    "permission": null
+  },
+  {
+    "name": "ci-check",
+    "inputs": "PHASE=identity|install|gates|summary",
+    "description": "Run hosted CI phase with Actions environment; emit structured check result",
     "permission": null
   },
   {

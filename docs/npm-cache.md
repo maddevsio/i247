@@ -14,7 +14,7 @@ hostile access under the runner account.
 
 | Observed state | Archive decision | Required execution |
 | --- | --- | --- |
-| Matching successful-install hint and content/index directories | Skip cloud restore | Real `npm ci --prefer-offline`, then real `make check` |
+| Matching successful-install hint and content/index directories | Skip cloud restore | Real `npm ci` with prefer-offline, then every required `make check` stage |
 | No hint, changed identity or absent content/index directory | Attempt exact-key cloud restore | Import restored content if hit; install from available content/registry |
 | Matching hint but individual content missing or corrupt | Hint may still skip archive | npm verifies/refetches content or fails visibly |
 | Failed installation | Old hint invalidated; no new hint | Failure propagates; gate and backup do not run |
@@ -75,7 +75,7 @@ evidence must be observed separately before declaring the issue complete.
 
 The Check workflow retains current main's `push` trigger for `main` only and
 manual `workflow_dispatch` with required `expected_sha`. The exact checkout/run/
-requested candidate guard runs before Node setup, cache selection or installation.
+requested candidate guard runs after Node setup and before cache selection or installation.
 Feature pushes and pull requests do not submit jobs. Cache selection cannot
 skip the mandatory locked install or complete WASI quality gate.
 

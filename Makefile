@@ -70,3 +70,9 @@ COMMAND ?=
 .PHONY: command-help
 command-help:
 	@node --import tsx src/main.ts --config "$(CONFIG)" --role "$(ROLE)" --project "$(PROJECT)" command-help "$(COMMAND)"
+
+# Node's dependency-free type stripper works even when npm installation fails.
+PHASE ?= gates
+.PHONY: ci-check
+ci-check:
+	@node --experimental-strip-types src/ci-runner-main.ts "$(PHASE)"

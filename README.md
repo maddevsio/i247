@@ -46,6 +46,12 @@ make ci-status SHA=full-candidate-sha
 make capacity
 ```
 
+CI adds a generated `brief` with exact SHA/run/attempt, failed stage, available
+bounded diagnostic, observed gate metrics and next action. The same structured
+result produces one Actions summary. See the [check-result contract](docs/ci-brief.md).
+The workflow retains mandatory locked installation, marker/lock verification and
+conditional cloud caching; see [cache behavior](docs/npm-cache.md).
+
 Missing checks or observations stay unknown. Read JSON status as the CI result;
 command exit success alone does not prove CI success. Configured contract selectors
 and required checks govern readiness. Root handles current user-approved GitHub
