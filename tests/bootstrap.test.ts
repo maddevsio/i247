@@ -46,10 +46,10 @@ describe('CLI bootstrap contract', () => {
       expect(()=>startupContext(config,role,'sample')).toThrow('Unknown role');
       expect(()=>startupContext(config,'reviewer',role)).toThrow('Unknown project');
     }
-    expect(commandHelp(config,'coordinator','task-update').schema).toHaveProperty('oneOf');
-    expect(commandHelp(config,'reviewer','task-decision').command).toContain('SESSION=<actual-T3-thread-id>');
-    expect(()=>commandHelp(config,'reviewer','task-update')).toThrow('unavailable');
-    expect(()=>commandHelp(config,'reviewer','pr-status')).toThrow('supports');
+    expect(commandHelp(config,'coordinator','task-update','sample','examples/factory.yaml').schema).toHaveProperty('oneOf');
+    expect(commandHelp(config,'reviewer','task-decision','sample','examples/factory.yaml').command).toContain('SESSION=<actual-T3-thread-id>');
+    expect(()=>commandHelp(config,'reviewer','task-update','sample','examples/factory.yaml')).toThrow('unavailable');
+    expect(()=>commandHelp(config,'reviewer','pr-status','sample','examples/factory.yaml')).toThrow('supports');
     config.projects.sample.context.product='я'.repeat(10000);
     expect(()=>startupContext(config,'reviewer','sample')).toThrow('exceeds');
     expect(()=>authorize(config,{role:'constructor',sessionId:'x'},'github.update')).toThrow('Forbidden');
@@ -65,6 +65,12 @@ describe('CLI bootstrap contract', () => {
     const args=['--config','examples/factory.yaml','--role','reviewer','--project','sample'];
     runCli([...args,'context-get'],write);expect(JSON.parse(output.pop()!).role).toBe('reviewer');
     runCli([...args,'command-help','task-decision'],write);expect(JSON.parse(output.pop()!).schema).toBeDefined();
+    expect(()=>runCli(['--config','examples/factory.yaml','--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow('Unknown project');
+    expect(()=>commandHelp(configuration(),'reviewer','task-decision','missing','config.yaml')).toThrow('Unknown project');
+    const handoff=JSON.parse(startupContext(configuration(),'reviewer','sample','alternate config.yaml'));
+    expect(handoff.next).toContain("PROJECT='sample' CONFIG='alternate config.yaml'");
+    expect(handoff.prReadiness.start).toContain("PROJECT='sample' CONFIG='alternate config.yaml'");
+    expect(commandHelp(configuration(),'reviewer','task-decision','sample','alternate config.yaml').command).toContain("PROJECT='sample' CONFIG='alternate config.yaml'");
     for (const flag of ['--config','--role','--project']) {
       const missing=args.slice();missing.splice(missing.indexOf(flag),2);
       expect(()=>runCli([...missing,'context-get'],write)).toThrow('requires');

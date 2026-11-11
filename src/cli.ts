@@ -28,16 +28,22 @@ export function runCli(args: string[], write: (text: string) => void): void {
   if (command !== 'verify' && [values.task, values.revision, values.check, values.checkout].some(value => value !== undefined)) throw new Error('Verification selectors require verify');
   if (command === 'command-help') {
     if (!values.config || !values.role || !values.project || positionals.length !== 2) throw new Error('command-help requires config, role, project and command');
-    write(`${JSON.stringify(commandHelp(loadConfig(values.config), values.role, name!), null, 2)}\n`);
+    const config = loadConfig(values.config);
+    if (!Object.hasOwn(config.projects, values.project)) throw new Error('Unknown project');
+    write(`${JSON.stringify(commandHelp(config, values.role, name!, values.project, values.config), null, 2)}\n`);
     return;
   }
   if (command === 'github-call') {
-    if (!values.config || !values.role || !values.session || values.db !== undefined) throw new Error('GitHub process requires configured immutable startup role/session; no database');
-    const tools = createGithubTools(loadConfig(values.config), { role: values.role, sessionId: values.session });
+    if (!values.config || !values.role || !values.session || !values.project || values.db !== undefined) throw new Error('GitHub process requires configured immutable startup role/session and project; no database');
+    const config = loadConfig(values.config);
+    if (!Object.hasOwn(config.projects, values.project)) throw new Error('Unknown project');
     if (positionals.length !== 2 || !values['input-file']) throw new Error('github-call requires tool and input-file');
     const source = fs.readFileSync(values['input-file'], 'utf8');
     if (Buffer.byteLength(source) > 65536) throw new Error('GitHub tool input exceeds 65536 bytes');
-    const result = callTool(tools, name!, JSON.parse(source));
+    const input: unknown = JSON.parse(source);
+    if (!input || typeof input !== 'object' || !('projectId' in input) || input.projectId !== values.project) throw new Error('Input projectId must match selected project');
+    const tools = createGithubTools(config, { role: values.role, sessionId: values.session });
+    const result = callTool(tools, name!, input);
     write(`${JSON.stringify(result, null, 2)}\n`);
     if (result && typeof result === 'object' && 'ready' in result && result.ready === false) throw new Error('Result recorded/published; delivery remains blocked');
     return;
@@ -47,8 +53,8 @@ export function runCli(args: string[], write: (text: string) => void): void {
     return;
   }
   if (command === 'ci-status') {
-    if (!values.config || values.db !== undefined || positionals.length !== 1) throw new Error('ci-status requires config; no database or extra arguments');
-    const snapshot = ciSnapshot(loadConfig(values.config), { sha: values.sha, run: values.run, mode: values.mode, pr: values.pr });
+    if (!values.config || !values.project || values.db !== undefined || positionals.length !== 1) throw new Error('ci-status requires config and project; no database or extra arguments');
+    const snapshot = ciSnapshot(loadConfig(values.config), { sha: values.sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project });
     const next = ciNext(snapshot, values.ref ?? '', snapshot.pr);
     write(`${JSON.stringify({ brief: ciActionableBrief(snapshot, next), ...snapshot, ...(values.ref === undefined ? {} : { next }) }, null, 2)}\n`);
     return;
@@ -64,7 +70,7 @@ export function runCli(args: string[], write: (text: string) => void): void {
   if (command === 'context-get') {
     if (!values.config || !values.role || !values.project) throw new Error('context-get requires --config PATH --role ROLE --project PROJECT');
     if (positionals.length !== 1 || values.db !== undefined || values.session !== undefined) throw new Error('context-get accepts only --config, --role and --project; task context is optional separate input');
-    write(startupContext(loadConfig(values.config), values.role, values.project));
+    write(startupContext(loadConfig(values.config), values.role, values.project, values.config));
     return;
   }
   if (command === 'verify') {

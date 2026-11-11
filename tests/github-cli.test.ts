@@ -16,7 +16,7 @@ let dir: string;
 let removeDirectory: () => void;
 beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); const temp = temporaryDirectory('github-cli-'); dir = temp.path; removeDirectory = temp.remove; });
 afterEach(() => { removeDirectory(); });
-const startup = () => ['--config', 'examples/factory.yaml', '--role', 'implementer', '--session', 'builder'];
+const startup = () => ['--config', 'examples/factory.yaml', '--role', 'implementer', '--session', 'builder', '--project', 'sample'];
 function request(value: unknown) { const path = join(dir, 'request.json'); fs.writeFileSync(path, JSON.stringify(value)); return path; }
 
 it('runs a GitHub-only immutable-role tool command without a Store or actor fields in tool input', () => {
@@ -25,7 +25,7 @@ it('runs a GitHub-only immutable-role tool command without a Store or actor fiel
   runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ status: 'recorded' });
   expect(fs.readdirSync(dir)).toEqual(['request.json']);
-  for (const flag of ['--config', '--role', '--session']) {
+  for (const flag of ['--config', '--role', '--session', '--project']) {
     const missing = startup(); missing.splice(missing.indexOf(flag), 2);
     expect(() => runCli([...missing, 'github-call'], output)).toThrow('requires');
   }
@@ -38,6 +38,19 @@ it('runs a GitHub-only immutable-role tool command without a Store or actor fiel
   expect(() => runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('65536');
   fs.writeFileSync(file, 'invalid JSON');
   expect(() => runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow();
+});
+
+it('rejects unknown and mismatched startup projects before GitHub calls', () => {
+  const output = vi.fn();
+  const file = request({ projectId: 'other', issue: 8, requestId: 'mismatch', expectedVersion: 1, action: 'reconcile' });
+  expect(() => runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('must match');
+  const unknown = startup(); unknown[unknown.indexOf('--project') + 1] = 'other';
+  expect(() => runCli([...unknown, '--input-file', file, 'github-call', 'github.update'], output)).toThrow('Unknown project');
+  for (const value of [null, {}, 'sample']) {
+    fs.writeFileSync(file, JSON.stringify(value));
+    expect(() => runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('must match');
+  }
+  expect(f.calls).toEqual([]);
 });
 
 it('prints published-but-blocked result and rejects completion while preserving its canonical record', () => {

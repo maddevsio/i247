@@ -13,43 +13,43 @@
   },
   {
     "name": "task-status",
-    "inputs": "ISSUE=N [FORMAT=json|markdown|brief]",
+    "inputs": "PROJECT=id [CONFIG=path] ISSUE=N [FORMAT=json|markdown|brief]",
     "description": "Read current owner and next action; brief is bounded, json has full details",
     "permission": null
   },
   {
     "name": "pr-status",
-    "inputs": "PR=N ISSUE=N [FORMAT=json|markdown]",
+    "inputs": "PROJECT=id [CONFIG=path] PR=N ISSUE=N [FORMAT=json|markdown]",
     "description": "Read current PR readiness",
     "permission": null
   },
   {
     "name": "ci-status",
-    "inputs": "SHA=full-sha [PR=N REF=branch RUN=id]",
+    "inputs": "PROJECT=id [CONFIG=path] SHA=full-sha [PR=N REF=branch RUN=id]",
     "description": "Observe exact-candidate hosted CI",
     "permission": null
   },
   {
     "name": "ci-check",
     "inputs": "PHASE=identity|install|gates|summary",
-    "description": "Run hosted CI phase with Actions environment; emit structured check result",
+    "description": "Run hosted CI phase with Actions environment; emit structured check result (factory-wide)",
     "permission": null
   },
   {
     "name": "pr-check",
-    "inputs": "PR=N ISSUE=N [SHA=full-sha]",
+    "inputs": "PROJECT=id [CONFIG=path] PR=N ISSUE=N [SHA=full-sha]",
     "description": "Check delivery prerequisites",
     "permission": null
   },
   {
     "name": "task-update",
-    "inputs": "ROLE=id SESSION=actual-thread-id INPUT=operation.json",
+    "inputs": "PROJECT=id [CONFIG=path] ROLE=id SESSION=actual-thread-id INPUT=operation.json",
     "description": "Publish authorized assignment, reconciliation, progress or retry",
     "permission": "github.update"
   },
   {
     "name": "task-decision",
-    "inputs": "ROLE=id SESSION=actual-thread-id INPUT=decision.json",
+    "inputs": "PROJECT=id [CONFIG=path] ROLE=id SESSION=actual-thread-id INPUT=decision.json",
     "description": "Publish your assigned independent decision or revoke it",
     "permission": "github.decision"
   },
@@ -62,18 +62,18 @@
   {
     "name": "capacity",
     "inputs": "[CONFIG=path]",
-    "description": "Read advisory capacity; absent observations stay unknown",
+    "description": "Read advisory capacity; absent observations stay unknown (factory-wide)",
     "permission": "capacity.snapshot"
   },
   {
     "name": "pr-status-update",
-    "inputs": "PR=N ISSUE=N",
+    "inputs": "PROJECT=id [CONFIG=path] PR=N ISSUE=N",
     "description": "Publish managed readiness as the configured sole body writer",
     "permission": "github.update"
   },
   {
     "name": "task-deliver",
-    "inputs": "PR=N ISSUE=N SHA=full-sha",
+    "inputs": "PROJECT=id [CONFIG=path] PR=N ISSUE=N SHA=full-sha",
     "description": "Evaluate scoped exact-candidate delivery gate",
     "permission": "github.update"
   }
