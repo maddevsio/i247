@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import * as fs from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { capacitySnapshot } from './capacity.js';
+import { routingProjection } from './routing.js';
 import { authorize } from './authorization.js';
 import { runVerification } from './verification.js';
 import { commandHelp, commandCatalog } from './command-catalog.js';
@@ -56,7 +57,8 @@ export function runCli(args: string[], write: (text: string) => void): void {
     if (!values.config || !values.role || !values.session || values.db !== undefined || positionals.length !== 1) throw new Error('capacity requires config, role and session; no database or extra arguments');
     const config = loadConfig(values.config);
     authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
-    write(`${JSON.stringify(capacitySnapshot(config), null, 2)}\n`);
+    const snapshot = capacitySnapshot(config);
+    write(`${JSON.stringify({ ...snapshot, routing: routingProjection(config, snapshot) }, null, 2)}\n`);
     return;
   }
   if (command === 'context-get') {

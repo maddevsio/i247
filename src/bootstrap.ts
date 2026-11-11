@@ -37,7 +37,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     next: `make task-status ISSUE=<approved-GitHub-task> FORMAT=json; then make command-help COMMAND=<task-update|task-decision> ROLE=${roleId} PROJECT=${projectId} for the executable input schema`,
     prReadiness: project.githubReadiness ? { protocol: 'docs/worker-protocol.md', start: 'make task-status ISSUE=N FORMAT=json', completion: role.permissions.includes('github.decision') ? 'make task-decision ROLE=<role> SESSION=<bound-session> INPUT=<own-decision.json>' : role.permissions.includes('work.submit') ? 'make task-update ROLE=<role> SESSION=<bound-session> INPUT=<own-result.json>' : null, check: 'make pr-check PR=N ISSUE=N SHA=<full-head-sha> CONTRACT=<configured-contract>', delivery: 'make task-deliver PR=N ISSUE=N SHA=<full-head-sha> CONTRACT=<configured-contract>', when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' } : null,
     coordinationPolicy: roleId === config.topology.coordinator ? coordinatorPolicy : null,
-    capacity: { source: config.capacitySource ? 'command' : 'unconnected', quota: 'unknown', command: 'make capacity' },
+    capacity: { source: config.capacitySource ? 'command' : 'unconnected', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows configured role candidates and current advisory observations'  },
   }, null, 2) + '\n';
   if (Buffer.byteLength(output, 'utf8') > 16384) throw new Error('Startup context exceeds 16384 bytes; reduce the configured role/project scope');
   return output;

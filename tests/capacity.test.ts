@@ -143,6 +143,10 @@ describe('advisory command capacity port', () => {
     raw.local_cli[0].quota.pools = [];
     execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
     expect(capacitySnapshot(config).products[0].quota).toMatchObject({ status: 'unavailable', observed_at: null, age_seconds: null, pools: [] });
+    rmSync(config.capacitySource!.cacheFile);
+    raw.local_cli[0].quota.observed_at = '2026-11-10T11:54:59.999Z';
+    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    expect(capacitySnapshot(config).products[0].quota.freshness).toBe('last_known');
   });
 
   it('recomputes cached freshness and refuses foreign, future, corrupt or unwritable caches', () => {
@@ -166,7 +170,7 @@ describe('advisory command capacity port', () => {
 
   it('validates configured argv and relative source paths before command execution', () => {
     const configured = parseConfig({ ...config, capacitySource: { command: ['make', '-s', 'agent-capacity'], cwd: 'fleet', cacheFile: 'cache.json' } }, directory);
-    expect(JSON.parse(startupContext(configured, 'coordinator', 'sample')).capacity).toEqual({ source: 'command', quota: 'unknown', command: 'make capacity' });
+    expect(JSON.parse(startupContext(configured, 'coordinator', 'sample')).capacity).toEqual({ source: 'command', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows configured role candidates and current advisory observations' });
     expect(execute).not.toHaveBeenCalled();
     expect(configured.capacitySource).toMatchObject({ cwd: join(directory, 'fleet'), cacheFile: join(directory, 'cache.json') });
     for (const bad of [{ command: [] }, { cwd: ' ' }, { cacheFile: '' }, { unknown: true }]) {
