@@ -1,3 +1,4 @@
+import { VerbRefusal } from './verb-refusal.js';
 import { decisionNotesSchema } from './decision-notes.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -51,7 +52,7 @@ export function readBodyState(body: string, issue: string): BodyState | null {
   const located = managedSection(body, metadataStart, metadataEnd);
   if (!located) return null;
   const section = located.content;
-  if (Buffer.byteLength(section, 'utf8') > 65536) throw new Error('Production metadata exceeds 65536 bytes');
+  if (Buffer.byteLength(section, 'utf8') > 65536) throw new VerbRefusal('Production metadata exceeds 65536-byte cap');
   const match = /```json\n([\s\S]*?)\n```/.exec(section);
   if (!match) throw new Error('Missing production metadata JSON');
   const state = bodyStateSchema.parse(JSON.parse(match[1]));
@@ -62,7 +63,7 @@ export function readBodyState(body: string, issue: string): BodyState | null {
 export function replaceBodyState(body: string, state: BodyState): string {
   const value = bodyStateSchema.parse(state);
   const section = [metadataStart, '<details><summary>Production metadata v1 (managed)</summary>', '', '```json', JSON.stringify(value, null, 2), '```', '</details>', metadataEnd].join('\n');
-  if (Buffer.byteLength(section, 'utf8') > 65536) throw new Error('Production metadata exceeds 65536 bytes');
+  if (Buffer.byteLength(section, 'utf8') > 65536) throw new VerbRefusal('Production metadata exceeds 65536-byte cap');
   readBodyState(body, state.issue);
   const current = managedSection(body, metadataStart, metadataEnd);
   return current ? body.slice(0, current.start) + section + body.slice(current.end)

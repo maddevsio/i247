@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { canonicalState } from './github-fixture.js';
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,4 +42,21 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
   expect(result.stdout).toBe('');
   expect(result.stderr).toBe('Refused: NOTES limit is 16000 characters; actual length 16001\n');
   directory.remove();
+});
+
+it.each(['read', 'write'])('reports the metadata %s byte cap with exit 2 on one stderr line', async mode => {
+  vi.resetModules();
+  const { readBodyState, replaceBodyState, metadataStart, metadataEnd } = await import('../src/github-body.js');
+  const { runCli } = await import('../src/cli.js');
+  const large = 'x'.repeat(65537);
+  const state = canonicalState();
+  state.requirements = { algorithm: 'sha256', hash: createHash('sha256').update(large).digest('hex'), snapshot: large };
+  vi.mocked(runCli).mockImplementation(() => {
+    if (mode === 'read') readBodyState(`${metadataStart}\n${large}\n${metadataEnd}`, state.issue);
+    else replaceBodyState('', state);
+  });
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  await import('../src/main.js');
+  expect(stderr.mock.calls).toEqual([['Refused: Production metadata exceeds 65536-byte cap\n']]);
+  expect(process.exitCode).toBe(2);
 });

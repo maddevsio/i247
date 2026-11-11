@@ -12,13 +12,15 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
   if (current.head.sha !== sha) throw new Error('Decision candidate changed before comment publication');
   const user = z.object({ login: z.string() }).parse(github('user'));
   const body = `${marker}: ${verdict.toUpperCase()} @ ${sha}\n\n${notes}\n\n<!-- ${requestId} -->`;
-  const schema = z.object({ body: z.string(), user: z.object({ login: z.string() }) });
+  const schema = z.object({ html_url: z.url(), body: z.string(), user: z.object({ login: z.string() }) });
   const endpoint = `${root}/issues/${pr}/comments`;
-  const exists = () => githubPages(endpoint, schema).some(comment => comment.body === body && comment.user.login === user.login);
+  const exists = () => githubPages(endpoint, schema).find(comment => comment.body === body && comment.user.login === user.login);
   if (!exists()) execFileSync('gh', ['api', endpoint, '--method', 'POST', '--input', '-'], {
     encoding: 'utf8', input: JSON.stringify({ body }), timeout: 30000, maxBuffer: 1048576, stdio: ['pipe', 'pipe', 'pipe'],
   });
-  if (!exists()) throw new Error('Decision comment readback failed; retry the same decide or review command');
+  const comment = exists();
+  if (!comment) throw new Error('Decision comment readback failed; retry the same decide or review command');
+  return comment.html_url;
 }
 
 /** Published exact-head readiness precedes merge; retries observe external outcomes first. */

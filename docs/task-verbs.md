@@ -31,7 +31,10 @@ reserved. With `required: all`, every active assigned role must publish a curren
 positive decision before delivery; `any` requires one current positive decision.
 
 Decision NOTES support up to 16000 characters; larger notes are refused with the
-limit and actual length (exit 2), before publication.
+limit and actual length (exit 2), before publication. Full NOTES stay in the PR
+comment; issue metadata stores a summary of at most 500 characters and the comment
+URL as evidence. Retry reuses the comment and its evidence receipt. The 65536-byte
+metadata cap is enforced with an explicit exit-2 refusal before an oversized write.
 
 Product acceptance runs the exact PR head as a user and checks every AC-NN.
 NOTES must contain a nonempty `## Checked` section with commands and observations.

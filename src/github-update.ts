@@ -1,3 +1,4 @@
+import { VerbRefusal } from './verb-refusal.js';
 import { decisionNotesSchema } from './decision-notes.js';
 import { decisionsFor, decisionPermission } from './decisions.js';
 import { createHash } from 'node:crypto';
@@ -30,6 +31,7 @@ export const githubDecisionInput = z.discriminatedUnion('action', [retryInput,
   z.strictObject({ ...base, action: z.literal('record'), assignmentId: text, purpose: z.string().regex(/^[a-z][a-z0-9_-]*$/), pr: z.number().int().positive(),
     sha, workCycle: z.number().int().positive(), scope, verdict: z.enum(['passed', 'failed', 'blocked']), evidence: z.array(z.url()).min(1).max(20), reason: decisionNotesSchema }),
   z.strictObject({ ...base, action: z.literal('revoke'), decisionId: text }),
+  z.strictObject({ ...base, action: z.literal('link-comment'), decisionId: text, reference: z.url() }),
 ]);
 type Update = Exclude<z.infer<typeof githubUpdateInput>, { action: 'retry' }>;
 type Decision = Exclude<z.infer<typeof githubDecisionInput>, { action: 'retry' }>;
@@ -109,6 +111,7 @@ function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, s
 
 /** Only fixed diagnostic facts escape; process messages can contain request bodies or credentials. */
 function publicationError(error: unknown): Error {
+  if (error instanceof VerbRefusal) return error;
   const detail = error instanceof Error ? error.message + ('stderr' in error ? String(error.stderr) : '') : '';
   const http = /\bHTTP[ :]+([45]\d{2})\b/i.exec(detail);
   if (http) return new Error(`GitHub API error (HTTP ${http[1]})`);
@@ -186,11 +189,15 @@ export function recordGithubDecision(config: FactoryConfig, actor: Actor, raw: u
 
 function decisionOperation(config: FactoryConfig, actor: Actor) {
   return (input: Decision, state: BodyState, settings: ReadinessConfig, now: string) => {
-    if (input.action === 'revoke') {
+    if (input.action === 'revoke' || input.action === 'link-comment') {
       const decision = state.decisions.find(d => d.id === input.decisionId);
       if (!decision || decision.role !== actor.role || decision.sessionId !== actor.sessionId) throw new Error('Own decision required for revocation');
       authorize(config, actor, decisionPermission(settings, decision.purpose));
-      decision.revokedAt = now;
+      if (input.action === 'link-comment') {
+        const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${decision.pr}`));
+        if (currentDecision(state, decision.purpose, decision.scope[0], head.head.sha, decisionsFor(settings)[decision.purpose]?.roles.filter(role => role === actor.role))?.id !== decision.id) throw new Error('Current owned decision required for comment evidence');
+        decision.evidence = [...new Set([...decision.evidence, input.reference])];
+      } else decision.revokedAt = now;
       return;
     }
     if (decisionsFor(settings)[input.purpose]?.kind === 'human') throw new Error('Human decisions are reserved');
@@ -219,7 +226,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const previous = current?.requests.find(r => r.id === input.requestId);
   if (previous) {
     if (previous.digest !== hash) throw new Error('Request ID already has a different actor or payload');
-    const tool = input.action === 'record' || input.action === 'revoke' ? 'github.decision' : 'github.update';
+    const tool = ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update';
     const upgrade = previous.operation === undefined;
     if (upgrade) {
       previous.operation = JSON.stringify(input); previous.tool = tool; current!.version++;
@@ -237,12 +244,16 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   state.version = (current?.version ?? 0) + 1; state.updatedAt = now;
   let publication: BodyState['requests'][number]['publication'] = null;
   if (input.action === 'record' || input.action === 'progress') publication = { pr: input.pr, sha: input.action === 'record' ? input.sha : input.progress.sha, workCycle: input.workCycle, status: 'pending', error: null };
+  if (input.action === 'link-comment') {
+    const decision = state.decisions.find(d => d.id === input.decisionId)!;
+    publication = { pr: decision.pr, sha: decision.sha, workCycle: decision.workCycle, status: 'pending', error: null };
+  }
   if (input.action === 'revoke' || input.action === 'rework') {
     const pr = input.action === 'revoke' ? state.decisions.find(d => d.id === input.decisionId)!.pr : input.pr;
     const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
     publication = { pr, sha: head.head.sha, workCycle: state.assignment!.workCycle, status: 'pending', error: null };
   }
-  state.requests.push({ id: input.requestId, digest: hash, publication, operation: JSON.stringify(input), tool: input.action === 'record' || input.action === 'revoke' ? 'github.decision' : 'github.update' });
+  state.requests.push({ id: input.requestId, digest: hash, publication, operation: JSON.stringify(input), tool: ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update' });
   try { writeIssue(endpoint, before, state, settings); } catch (error) {
     const failure = publicationError(error);
     failure.message = `Canonical write failed or uncertain: ${failure.message}; inspect and retry the same requestId=${input.requestId}`;

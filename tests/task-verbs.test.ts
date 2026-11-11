@@ -17,7 +17,7 @@ import { configuration, actors, candidateSha, previousSha } from './fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
-let comments: { body: string; user: { login: string } }[];
+let comments: { html_url: string; body: string; user: { login: string } }[];
 let uncertain = '';
 let readback = true;
 function run(command: string, fields = {}, actor = actors.implementer) {
@@ -50,7 +50,7 @@ beforeEach(() => {
     if (args?.[0] === 'issue') { if (uncertain !== 'closure') f.issues.get(8)!.state = 'closed'; return ''; }
     if (String(args?.[1]).includes('/issues/17/comments')) {
       if (args?.includes('POST')) {
-        comments.push({ body: JSON.parse(String((options as { input: string }).input)).body, user: { login: 'blitz-1306' } });
+        comments.push({ html_url: `https://github.com/maddevsio/project-24-7/pull/17#issuecomment-${comments.length + 1}`, body: JSON.parse(String((options as { input: string }).input)).body, user: { login: 'blitz-1306' } });
         if (uncertain === 'comment') throw new Error('Comment outcome uncertain');
       }
       return JSON.stringify(readback ? comments : []);
@@ -441,15 +441,75 @@ it('requires configured decision criteria even when an outcome was marked option
   expect(status.blockers.some(blocker => blocker.criterion.includes('ACCEPTANCE'))).toBe(true);
 });
 
-it.each(['review', 'decide'])('supports 16000-character %s notes and refuses larger notes before side effects', command => {
+it.each([['review', 'x'], ['decide', 'x'], ['review', '"'], ['decide', '"'], ['review', 'я'], ['decide', 'я']])('supports 16000-character %s notes (%s) and refuses larger notes before side effects', (command, character) => {
   configured(); assign();
-  const notes = 'x'.repeat(16000);
+  const notes = character.repeat(16000);
   const fields = { pr: 17, verdict: 'approve', notes };
   const result = run(command, fields, actors.reviewer);
-  expect(f.state().decisions.at(-1)!.reason).toBe(notes);
+  expect(f.state().decisions.at(-1)!.reason).toBe(notes.slice(0, 500));
+  expect(f.state().decisions.at(-1)!.evidence).toContain(comments.at(-1)!.html_url);
+  expect(comments.at(-1)!.body).toContain(notes);
+  expect(JSON.parse(f.state().requests.find(r => r.id === result.requestId)!.operation!).reason).toHaveLength(500);
+  expect(JSON.stringify(f.state())).not.toContain(notes);
+  expect(Buffer.byteLength(f.issues.get(8)!.body, 'utf8')).toBeLessThan(65536);
   expect(run(command, fields, actors.reviewer).requestId).toBe(result.requestId);
   expect(comments).toHaveLength(1);
   for (const notes of ['x'.repeat(16001), ' '.repeat(16002)]) expect(() => run(command, { ...fields, notes }, actors.reviewer)).toThrow(`NOTES limit is 16000 characters; actual length ${notes.length}`);
   expect(() => run(command, { ...fields, notes: ' \n' }, actors.reviewer)).toThrow('NOTES must contain');
   expect(f.state().decisions).toHaveLength(1);
+});
+
+it('recovers comment evidence publication after a persisted write throws without duplicating full notes', () => {
+  configured(); assign();
+  const notes = '"'.repeat(16000);
+  f.afterWrite(endpoint => {
+    if (endpoint.endsWith('/issues/8') && f.state().requests.some(r => r.id.startsWith('comment-'))) throw new Error('Evidence write uncertain');
+  });
+  expect(() => run('review', { pr: 17, verdict: 'approve', notes }, actors.reviewer)).toThrow('Canonical write failed or uncertain');
+  expect(comments).toHaveLength(1);
+  f.afterWrite();
+  run('review', { pr: 17, verdict: 'approve', notes }, actors.reviewer);
+  expect(comments).toHaveLength(1);
+  expect(f.state().decisions[0].evidence).toEqual([f.pull.html_url, comments[0].html_url]);
+  expect(f.state().requests.every(r => !r.operation!.includes(notes))).toBe(true);
+});
+
+it('refuses metadata overflow before a decision or comment is saved and names the byte cap', () => {
+  configured(); assign();
+  const state = f.state();
+  state.legacy.references = ['https://example.com/' + 'x'.repeat(64000 - Buffer.byteLength(JSON.stringify(state, null, 2), 'utf8'))];
+  f.setState(state);
+  const patches = f.calls.filter(c => c.patch).length;
+  try {
+    run('review', { pr: 17, verdict: 'approve', notes: '"'.repeat(16000) }, actors.reviewer);
+    expect.fail('Metadata overflow must be refused');
+  } catch (error) {
+    expect(error).toBeInstanceOf(VerbRefusal);
+    expect((error as Error).message).toContain('65536-byte cap');
+  }
+  expect(f.calls.filter(c => c.patch)).toHaveLength(patches);
+  expect(f.state().decisions).toHaveLength(0);
+  expect(comments).toHaveLength(0);
+});
+
+it('requires the same actor and a current independent decision before linking comment evidence', () => {
+  configured(); assign(); const result = review();
+  const baseline = f.state();
+  const link = (actor = actors.reviewer) => recordGithubDecision(f.config, actor, { projectId: 'sample', issue: 8, requestId: 'evidence-check', expectedVersion: f.state().version, action: 'link-comment', decisionId: result.requestId, reference: comments[0].html_url });
+  expect(() => link(actors.acceptor)).toThrow('Own decision');
+  const mutations = [
+    (state: typeof baseline) => { state.decisionAssignments = []; },
+    (state: typeof baseline) => { state.decisionAssignments[0].workCycle++; },
+    (state: typeof baseline) => { state.assignment = null; },
+    (state: typeof baseline) => { state.decisions[0].requirementsHash = 'b'.repeat(64); },
+    () => { f.pull.head.sha = previousSha; },
+    (state: typeof baseline) => { state.decisions[0].revokedAt = state.updatedAt; },
+  ];
+  for (const change of mutations) {
+    const state = structuredClone(baseline); f.pull.head.sha = candidateSha; change(state); f.setState(state);
+    expect(() => link()).toThrow('Current owned decision');
+  }
+  f.pull.head.sha = candidateSha; f.setState(baseline);
+  delete f.config.projects.sample.githubReadiness!.decisions!.review;
+  expect(() => link()).toThrow('Current owned decision');
 });
