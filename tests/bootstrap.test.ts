@@ -75,7 +75,8 @@ describe('CLI bootstrap contract', () => {
     expect(coordinator.commands.some((c: {command:string}) => c.command==='make task-decision')).toBe(false);
     expect(coordinator.deliveryAuthority.scope).toContain('GitHub');
     expect(coordinator.coordinationPolicy.events.join(' ')).not.toContain('production.overview');
-    expect(coordinator.profile.model).toBe('gpt-6.1-terra');
+    expect(coordinator.profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
+    expect(JSON.parse(startupContext(config, 'implementer', 'sample')).profile.provider).toBe('codex');
     delete config.projects.sample.deliveryAuthority;
     delete config.projects.sample.githubReadiness;
     expect(JSON.parse(startupContext(config, 'reviewer', 'sample'))).toMatchObject({deliveryAuthority:{kind:'user'},prReadiness:null,coordinationPolicy:null});
@@ -196,7 +197,7 @@ it('renders briefing with large context pointers without inheriting the JSON boo
 it('briefs implementers on fast local feedback and one exact-SHA CI dispatch', () => {
   const context = startupContext(loadConfig('examples/factory.yaml'), 'implementer', 'sample');
   expect(context).toContain('make check-fast');
-  expect(context).toContain('dispatch its suggested command once');
+  expect(context).toContain('dispatch once per ci-status hint');
   expect(context).toContain('Exact-SHA CI must pass make check');
   expect(renderBriefing(context)).toContain('make check-fast');
 });

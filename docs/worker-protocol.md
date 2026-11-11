@@ -31,8 +31,8 @@ conversation's language.
    once. On failure read the `ci-status` brief, fix, run `check-fast` and push.
    Inspect failures before retrying. Status commands do not start CI.
 7. An independent reviewer publishes their own review and current-cycle decision
-   through the linked command reference. Independent acceptance still uses the
-   compatibility decision interface documented there. The author and coordinator
+   through the linked command reference. Independent product acceptance uses `decide` with configured verdicts and
+   guidance; assign acceptors after review passes. The author and coordinator
    cannot supply specialist verdicts.
 8. After independent decisions and CI, the authorized coordinator uses guarded
    delivery from the command reference. Resolve blockers with their owners.

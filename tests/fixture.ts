@@ -17,6 +17,8 @@ export function configuration(): FactoryConfig {
     { id: 'TASK-REVIEW', meaning: 'Independent review', source: 'review', next: 'Independent review required', requiredForDelivery: true },
     { id: 'TASK-ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Acceptor records decision', requiredForDelivery: true },
   ];
+  delete config.projects.sample.githubReadiness!.decisions;
+  config.projects.sample.githubReadiness!.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
   // Unit scenarios opt into controlled sources instead of the machine's live Fleet.
   delete config.capacitySource;
   return config;

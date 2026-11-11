@@ -13,12 +13,45 @@ make review PROJECT=sample ROLE=reviewer SESSION=review-thread ISSUE=8 PR=17 VER
 make deliver PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 PR=17
 ```
 
+After push, read `ci-status` and dispatch its suggested command once if needed,
+then run `make ci-status PROJECT=sample SHA=<full-head-sha> REF=<branch> PR=N WAIT=1`.
+On success publish `task-result` immediately; on failure read the brief, fix and
+repeat the validation chain. WAIT polls read-only for up to 30 minutes, shows
+queued duration on stderr, and prints the normal result (including JSON when
+requested); it exits 0 for success and 2 for failure, cancellation, timeout or
+unavailable/stale evidence. It never dispatches CI.
+
 The harness derives the assignment, version, cycle, PR head SHA and request ID.
 It publishes using the existing BODY protocol and reads back. `task-result`
 records an owner declaration for owned result criteria; CI evidence comes from
 `ci-status` observation and does not grant independent review or acceptance.
-Required acceptance remains independent and uses the compatibility
-`task-decision` interface until an acceptance verb exists.
+Independent decisions use one configured verb:
+
+```sh
+make decide PROJECT=sample ROLE=acceptor SESSION=acceptor-thread ISSUE=8 PR=17 VERDICT=accept NOTES=acceptance.txt
+```
+
+`githubReadiness.decisions.<purpose>` selects roles, criterion, comment marker,
+positive/negative verdict words, `required: all|any`, `kind` and guidance.
+The caller's configured role selects the purpose. `review` remains an alias for
+review roles; old `decisionRoles` configurations still load. `kind: human` is
+reserved. With `required: all`, every active assigned role must publish a current
+positive decision before delivery; `any` requires one current positive decision.
+
+Decision NOTES support up to 16000 characters; larger notes are refused with the
+limit and actual length (exit 2), before publication. Full NOTES stay in the PR
+comment; issue metadata stores a summary of at most 500 characters and the comment
+URL as evidence. Retry reuses the comment and its evidence receipt. The 65536-byte
+metadata cap is enforced with an explicit exit-2 refusal before an oversized write.
+
+Product acceptance runs the exact PR head as a user and checks every AC-NN.
+NOTES must contain a nonempty `## Checked` section with commands and observations.
+`humanHandoff: false` is the default. When true, NOTES also require a nonempty
+`## For a human` section with a URL/command, manual steps and expected result.
+Both sections are preserved in the PR comment. Reject with the failing AC-NN and
+reproduction. Assign acceptors after review passes; deliver after all required
+decisions. The comment starts `<marker>: <VERDICT> @ <full-head-sha>`.
+The compatibility `task-decision` JSON interface remains available.
 
 `review.txt` contains the review findings. The harness records the current-cycle
 independent decision before publishing the PR comment, whose first line is
