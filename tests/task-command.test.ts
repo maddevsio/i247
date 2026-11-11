@@ -28,7 +28,8 @@ it('exposes bounded brief JSON through the public task command and retains full 
   const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8'];
   runCli([...args, '--format', 'brief', 'task-status'], value => output.push(value));
   expect(Buffer.byteLength(output[0], 'utf8')).toBeLessThanOrEqual(6144);
-  expect(JSON.parse(output[0])).toMatchObject({ issue: 8, advisory: { admission: { state: 'unknown' } }, nextCommand: null });
+  expect(JSON.parse(output[0])).toMatchObject({ issue: 8, advisory: { admission: { state: 'unknown' } }, nextCommand: null,
+    fullCommand: "make task-status ISSUE=8 FORMAT=json PROJECT='sample' CONFIG='examples/factory.yaml'" });
   runCli([...args, '--format', 'json', 'task-status'], value => output.push(value));
   expect(JSON.parse(output[1])).toHaveProperty('assignmentHistory');
 });
