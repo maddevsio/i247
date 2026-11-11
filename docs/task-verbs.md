@@ -183,6 +183,9 @@ then verifies absence independently of local branches. It does not use
 skip remote deletion. Already absent, protected or fork branches receive a
 one-line note; an unexpected failure or changed remote head stops delivery.
 
+Coordinator launch settings come from the coordinator briefing’s launch table (JSON: `launch`). Use each role’s configured provider, model, optional effort and options when starting its T3 dialogue, including the coordinator’s own profile. Preserve absent effort and pass options through unchanged; do not invent launch settings. The harness provides guidance and does not launch agents.
+
+The sample configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.
 After requirements change, the current owner acknowledges them with
 `make task-reconcile PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
 Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
