@@ -1,9 +1,11 @@
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../src/cli.js';
-import { requirementsText } from '../src/markdown-source.js';
+import * as markdown from '../src/markdown-source.js';
 import { temporaryDirectory } from './temp-directory.js';
-import { configuration } from './fixture.js';
+import { configuration, actors } from './fixture.js';
+import { githubFixture, bodyTime } from './github-fixture.js';
+import * as mutations from '../src/github-update.js';
 import { execFileSync } from 'node:child_process';
 
 const cleanups: (() => void)[] = [];
@@ -41,7 +43,7 @@ it('renders the exact template, resolves all links once, creates a ready issue a
     const created = JSON.parse(s.output[0]);
     expect(created).toMatchObject({ repository: 'maddevsio/project-24-7', label: 'ready', issue: { number: 90 } });
     expect(created.issue.body).toBe('| Field | Value |\n| --- | --- |\n| Parent | #1 |\n| Depends on | #1, #2 |\n| Blocks | #3 |\n\n' + source);
-    expect(requirementsText(created.issue.body)).toBe(created.issue.body.trim());
+    expect(markdown.requirementsText(created.issue.body)).toBe(created.issue.body.trim());
     expect(s.gh.mock.calls.at(-1)![1]).toEqual(['api', '--method', 'POST', 'repos/maddevsio/project-24-7/issues', '--input', '-']);
 });
 
@@ -70,6 +72,7 @@ it('rejects malformed template and AC codes before any GitHub read or write', ()
       [source.replace(quality, '- [ ] **AC-02** — Tests pass.'), 'Final quality criterion'],
       [source.replace('green', 'passing'), 'green checks'],
       [source.replace('head SHA', 'branch'), 'Final quality criterion'],
+      [source.replace('CI check', 'CI build'), 'Final quality criterion'],
       [source.replace('- [ ] **AC-01** — Validates input.\n' + quality, '```\nfake\n```'), 'unchecked AC-NN'],
       [source.replace('- [ ] **AC-01** — Validates input.', '```\n- [ ] **AC-01** — Fake\n```'), 'expected unchecked **AC-01**'],
       [source + '<!-- hidden -->', 'HTML comments'],
@@ -132,7 +135,7 @@ it('localizes Russian fields and headings, accepts English fallback, and falls b
     expect(body).toContain('| Поле | Значение |\n| --- | --- |\n| Родитель | — |\n| Зависит от | — |\n| Блокирует | — |');
     const sections = ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'];
     for (const heading of sections) expect(body).toContain(`## ${heading}`);
-    expect(requirementsText(body)).toBe(body.trim());
+    expect(markdown.requirementsText(body)).toBe(body.trim());
     writeFileSync(s.input, body.slice(body.indexOf('## ')).replace(quality, '- [ ] **AC-02** — make check и CI check зелёные на head SHA; независимое ревью.'));
     s.run(['--dry-run']);
     expect(JSON.parse(s.output[1]).body).toContain('независимое ревью');
@@ -141,4 +144,25 @@ it('localizes Russian fields and headings, accepts English fallback, and falls b
     writeFileSync(s.input, source);
     s.run(['--dry-run']);
     expect(JSON.parse(s.output[2]).body).toContain('| Field | Value |');
+});
+
+it.each(['en', 'ru'])('assigns a generated %s task through the owning harness and retains requirements on retry', language => {
+  const s = scenario();
+  s.config.projects.sample.language = language;
+  writeFileSync(s.configPath, JSON.stringify(s.config));
+  s.run(['--dry-run']);
+  const body: string = JSON.parse(s.output[0]).body;
+  const fixture = githubFixture();
+  fixture.issues.get(18)!.body = body;
+  const operation = { action: 'assign', projectId: 'sample', issue: 18, expectedVersion: 0, requestId: 'new-task-assignment',
+    targetId: 'new-owner', targetOwner: 'new-worker', targetRole: 'implementer', targetSession: 'new-task-thread',
+    targetReference: 't3-thread://v2/test/new-task-thread', scope: ['SCOPE'] };
+  const clock = () => new Date(bodyTime);
+  expect(mutations.updateGithubTask(fixture.config, actors.coordinator, operation, clock)).toMatchObject({ status: 'recorded' });
+  const before = fixture.state(18).requirements;
+  expect(before.snapshot).toBe(body.trim());
+  expect(fixture.state(18).assignment?.sessionId).toBe('new-task-thread');
+  mutations.updateGithubTask(fixture.config, actors.coordinator, operation, clock);
+  expect(fixture.state(18).requirements).toEqual(before);
+  fixture.ciSpy.mockRestore();
 });

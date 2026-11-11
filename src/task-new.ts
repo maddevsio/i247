@@ -38,7 +38,7 @@ function taskText(source: string, locale: typeof english): string {
     if (!new RegExp(`^- \\[ \\] \\*\\*${expected}\\*\\* — \\S.*$`).test(item.line)) throw new Error(`Acceptance criterion ${index + 1}: expected unchecked **${expected}** with non-empty text; missing, duplicate or unordered AC code`);
   }
   const final = criteria.at(-1)!.line;
-  if (!['make check', 'CI', 'check'].every(term => final.includes(term)) || !/head SHA|SHA (?:головы|вершины|кандидата)/.test(final) || !/independent review|независим[а-яё ]+(?:ревью|провер|обзор)/i.test(final)) throw new Error('Final quality criterion must require make check and CI check green on the head SHA; independent review');
+  if (!final.includes('make check') || !/CI\s+`?check`?/.test(final) || !/head SHA|SHA (?:головы|вершины|кандидата)/.test(final) || !/independent review|независим[а-яё ]+(?:ревью|провер|обзор)/i.test(final)) throw new Error('Final quality criterion must require make check and CI check green on the head SHA; independent review');
   if (!/green|зел[её]н/i.test(final)) throw new Error('Final quality criterion must require green checks');
   let rendered = text;
   for (let index = headings.length - 1; index >= 0; index--) {
