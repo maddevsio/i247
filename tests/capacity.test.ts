@@ -206,13 +206,15 @@ describe('advisory command capacity port', () => {
     writeFileSync(path, stringify(config));
     const output: string[] = [];
     const args = ['--config', path, '--role', 'coordinator', '--session', 'capacity-operator'];
-    await runCli([...args, 'capacity'], value => { output.push(value); });
-    expect(() => runCli([...args, '--project', 'sample', 'capacity'], () => {})).toThrow('factory-wide');
+    await runCli(['--format', 'json', ...args, 'capacity'], value => { output.push(value); });
+    expect(() => runCli(['--format', 'json', ...args, '--project', 'sample', 'capacity'], () => {})).toThrow('factory-wide');
     expect(JSON.parse(output[0])).toMatchObject({ source: 'command', products: [{ product: 'codex' }] });
+    await runCli([...args, 'capacity'], value => output.push(value));
+    expect(output.at(-1)).toContain('capacity available');
     for (const invalid of [[], [...args, '--db', '', 'capacity'], [...args, 'capacity', 'extra']]) {
       expect(() => runCli(invalid.length === 0 ? ['capacity'] : invalid, () => {})).toThrow('capacity requires');
     }
-    expect(() => runCli(['--config', path, '--role', 'implementer', '--session', 'worker', 'capacity'], () => {})).toThrow('Forbidden');
+    expect(() => runCli(['--format', 'json', '--config', path, '--role', 'implementer', '--session', 'worker', 'capacity'], () => {})).toThrow('Forbidden');
   });
 
   it('enforces the real subprocess output limit without returning emitted secrets', async () => {
