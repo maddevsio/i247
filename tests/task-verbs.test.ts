@@ -1,3 +1,4 @@
+import { commandReceipt } from '../src/command-receipt.js';
 import * as githubProcess from '../src/github-process.js';
 import * as ciBrief from '../src/ci-brief.js';
 import { recordGithubDecision } from '../src/github-update.js';
@@ -27,6 +28,7 @@ function run(command: string, fields = {}, actor = actors.implementer) {
 }
 const assign = (role = 'reviewer', session = role) => run('task-assign', { targetRole: role, targetSession: session }, actors.coordinator);
 const review = (verdict = 'approve') => run('review', { pr: 17, verdict, notes: 'Independent evidence' }, actors.reviewer);
+const mergeCalls = () => vi.mocked(execFileSync).mock.calls.filter(c => c[1]?.[0] === 'pr');
 function recoverDelivery(failure: string, reason: string) {
   uncertain = failure;
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow(reason);
@@ -64,6 +66,27 @@ beforeEach(() => {
   });
 });
 
+it.each(['pending', 'published'])('refuses the second writer during the result %s window before any write', status => {
+  assign();
+  let observed = false;
+  f.afterWrite(endpoint => {
+    if (observed || !endpoint.endsWith('/issues/8')) return;
+    const receipt = f.state().requests.find(r => r.command?.verb === 'task-result');
+    if (receipt?.publication?.status !== status || receipt.command!.finishedAt !== null) return;
+    observed = true;
+    const before = f.calls.filter(c => c.patch).length;
+    expect(() => review()).toThrow(new VerbRefusal(`wait for implementer-8 task-result ${receipt.id} to finish`));
+    expect(f.calls.filter(c => c.patch)).toHaveLength(before);
+    expect(comments).toHaveLength(0);
+    expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).commands.find(r => r.requestId === receipt.id)).toMatchObject({ finishedAt: null });
+  });
+  run('task-result', { pr: 17, summary: 'Done' });
+  expect(observed).toBe(true);
+  f.afterWrite();
+  review();
+  expect(comments).toHaveLength(1);
+});
+
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
   f.config.projects.sample.githubReadiness!.taskDefaults = configuration().projects.sample.githubReadiness!.taskDefaults;
   f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes = f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'decision');
@@ -89,7 +112,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   f.issues.get(11)!.labels = [{ name: 'waiting' }];
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true });
-  expect(vi.mocked(execFileSync).mock.calls.filter(c => c[1]?.[0] === 'pr')).toHaveLength(1);
+  expect(mergeCalls()).toHaveLength(1);
 });
 
 it('retains progress across publication failure and resumes the same command after restart', () => {
@@ -643,7 +666,7 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   const recorded = f.state().decisions[0];
   const pending = f.state().requests.find(r => r.id.startsWith('comment-'))!;
   expect(pending.publication!.status).toBe('pending');
-  expect(() => assign('business')).toThrow(pending.id);
+  expect(() => assign('business')).toThrow(`wait for reviewer-8 review ${recorded.id} to finish`);
   if (disposition === 'moved') f.pull.head.sha = previousSha;
   if (disposition === 'closed') f.pull.state = 'closed';
   if (disposition === 'merged') f.pull.merged = true;
@@ -746,4 +769,120 @@ it('enforces only the assigning project reserve and permits equality and unknown
   expect(() => run('task-start')).not.toThrow();
   f.config.projects.sample.capacity.github.reserve = 999;
   expect(() => assign()).not.toThrow();
+});
+
+it.each(['task-ready', 'deliver'])('refuses %s while another actor has an unfinished command', command => {
+  const state = f.state();
+  state.requests.push(commandReceipt(actors.implementer, { verb: 'task-result', issue: 8, pr: 17, head: candidateSha, alias: 'implementer-8', recovery: 'Repeat result' }, {}, state.updatedAt));
+  f.setState(state);
+  expect(() => run(command, command === 'deliver' ? { pr: 17 } : {}, actors.coordinator)).toThrow('wait for implementer-8 task-result');
+  expect(f.calls.some(c => c.patch)).toBe(false);
+});
+
+it('serializes a second writer arriving between canonical preflight and PATCH', () => {
+  run('task-result', { pr: 17, summary: 'Initial result' });
+  const initialResult = f.state().progress;
+  assign();
+  let interleaved = false;
+  let refusal: unknown;
+  f.hook((endpoint, patch) => {
+    if (interleaved || !patch || !endpoint.endsWith('/issues/8')) return;
+    interleaved = true;
+    try { run('task-result', { pr: 17, summary: 'Concurrent result' }); } catch (error) { refusal = error; }
+  });
+  review();
+  expect(interleaved).toBe(true);
+  expect(refusal).toBeInstanceOf(VerbRefusal);
+  expect(f.state().progress).toEqual(initialResult);
+  expect(f.state().requests.some(r => r.command?.verb === 'task-result')).toBe(true);
+});
+
+it('refuses delivery of green reviewed heads behind the current base before any merge or closure', () => {
+  run('task-start');
+  run('task-result', { pr: 17, summary: 'Verified candidate' });
+  assign(); review(); f.pull.draft = false;
+  const original = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 1 }) : original(...args));
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('behind main: Merge origin/main, rerun CI, task-result');
+  expect(f.pull.merged).toBe(false);
+  expect(f.issues.get(8)!.state).toBe('open');
+  expect(vi.mocked(execFileSync).mock.calls.some(c => c[1]?.[0] === 'pr' || c[1]?.[0] === 'issue')).toBe(false);
+  vi.mocked(execFileSync).mockImplementation(original);
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
+});
+
+it('records delivery before deferring a pending dependent and recovers on explicit retry', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
+  f.pull.draft = false;
+  const dependent = canonicalState(11);
+  dependent.requests.push({ id: 'pending-decide', digest: 'a'.repeat(64), publication: { pr: 17, sha: candidateSha, workCycle: 1, status: 'pending', error: null } });
+  f.setState(dependent, header('#8'));
+  f.issues.get(11)!.labels = [{ name: 'waiting' }];
+  const transport = vi.mocked(execFileSync).getMockImplementation()!;
+  dependent.requests[0].publication!.pr = 19;
+  f.setState(dependent, header('#8'));
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => String(args?.[1]).endsWith('/pulls/19')
+    ? JSON.stringify({ head: { sha: candidateSha }, state: 'open', merged: false }) : transport(command, args, options));
+  const result = run('deliver', { pr: 17 }, actors.coordinator);
+  expect(result).toMatchObject({ merged: true, closed: true, promoted: [], deferred: [{ issue: 11, reason: 'pending pending-decide', command: 'make task-ready PROJECT=sample ROLE=coordinator SESSION=director ISSUE=11' }] });
+  expect(result.next).toContain('promotion deferred: #11 (pending pending-decide)');
+  expect(f.state().delivery).toMatchObject({ pr: 17, sha: candidateSha });
+  const version = f.state().version;
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ deferred: [{ issue: 11 }] });
+  expect(f.state().version).toBe(version);
+  dependent.requests[0].publication!.status = 'published';
+  f.setState(dependent, header('#8'));
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ promoted: [11], deferred: [] });
+  expect(mergeCalls()).toHaveLength(1);
+});
+
+it('recovers missing delivery records after merge and uncertain record writes', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
+  f.pull.draft = false; f.pull.merged = true; f.issues.get(8)!.state = 'closed';
+  const status = () => {
+    const output: string[] = [];
+    runCli(['task-status', '--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', '--format', 'json'], value => output.push(value));
+    return JSON.parse(output[0]);
+  };
+  expect(status().phase).toBe('Delivered (record pending)');
+  expect(status().next).toContain('ISSUE=8 PR=17');
+  expect(status().next).toContain('make deliver PROJECT=sample ROLE=coordinator SESSION=<coordinator-thread> ISSUE=8 PR=17');
+  f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/issues/8')) throw new Error('Record outage'); });
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Record outage');
+  f.hook();
+  run('deliver', { pr: 17 }, actors.coordinator);
+  expect(status().phase).toBe('Delivered — merge and closure recorded');
+  expect(mergeCalls()).toHaveLength(0);
+});
+
+it('refuses conflicting delivery record writes and recovers uncertain readback', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
+  f.pull.draft = false;
+  const originalBody = f.issues.get(8)!.body;
+  f.hook(endpoint => {
+    if (endpoint === 'user' && f.pull.merged) f.issues.get(8)!.body += '\nConcurrent edit';
+  });
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Issue changed before delivery record');
+  f.hook();
+  f.issues.get(8)!.body = originalBody;
+  f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.issues.get(8)!.body += '\nReadback changed'; });
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Delivery record readback mismatch');
+  f.afterWrite();
+  f.setState(f.state());
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
+  const state = f.state(); state.delivery!.sha = previousSha; f.setState(state);
+  run('deliver', { pr: 17 }, actors.coordinator);
+  expect(f.state().delivery!.sha).toBe(candidateSha);
+});
+
+it('keeps delivery successful when dependent discovery is unavailable', () => {
+  run('task-result', { pr: 17, summary: 'Discovery outage candidate' });
+  f.pull.draft = false;
+  f.hook(endpoint => { if (endpoint.includes('/issues?')) throw new Error('Discovery unavailable'); });
+  const result = run('deliver', { pr: 17 }, actors.coordinator);
+  expect(f.state().delivery?.sha).toBe(candidateSha);
+  expect(result.next).toContain('dependent promotion discovery deferred: Discovery unavailable');
+  expect(result.next).toContain('make deliver PROJECT=sample ROLE=coordinator SESSION=director ISSUE=8 PR=17');
+  f.hook();
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ discoveryError: null });
 });

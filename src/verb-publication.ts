@@ -1,9 +1,11 @@
+import { readBodyState, replaceBodyState } from './github-body.js';
+import { historyProtection } from './history-protection.js';
 import { retirePublications } from './publication-state.js';
 import { readyDependents } from './task-dependencies.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { githubExec as execFileSync } from './github-process.js';
 import { z } from 'zod';
-import { github, githubPages, type ReadinessConfig } from './pr-observation.js';
+import { github, githubPages, verifyBodyWriter, type ReadinessConfig } from './pr-observation.js';
 import { prCheck } from './pr-status.js';
 
 /** A durable decision receipt precedes this explicitly retryable external publication. */
@@ -43,6 +45,19 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number) {
   const issue = () => z.object({ state: z.string() }).parse(github(`${root}/issues/${settings.issue}`));
   if (issue().state !== 'closed') execFileSync('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   if (issue().state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
-  const promoted = readyDependents(settings);
-  return { promoted, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `Report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
+  const endpoint = `${root}/issues/${settings.issue}`;
+  const beforeBody = z.object({ body: z.string() }).parse(github(endpoint)).body;
+  const state = readBodyState(beforeBody, `https://github.com/${settings.repository}/issues/${settings.issue}`)!;
+  if (state.delivery?.pr !== pr || state.delivery.sha !== after.head.sha) {
+    state.delivery = { pr, sha: after.head.sha, at: new Date().toISOString() };
+    state.version++;
+    state.updatedAt = state.delivery.at;
+    const body = replaceBodyState(beforeBody, state, settings.metadataBudgetBytes, undefined, historyProtection(settings, state));
+    verifyBodyWriter(settings);
+    if (z.object({ body: z.string() }).parse(github(endpoint)).body !== beforeBody) throw new VerbRefusal('Issue changed before delivery record; retry deliver');
+    github(endpoint, { body });
+    if (z.object({ body: z.string() }).parse(github(endpoint)).body !== body) throw new VerbRefusal('Delivery record readback mismatch; retry deliver');
+  }
+  const { promoted, deferred, discoveryError } = readyDependents(settings);
+  return { promoted, deferred, discoveryError, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `Report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }

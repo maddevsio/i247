@@ -1,6 +1,8 @@
+import type { Actor } from './authorization.js';
+import { refuseUnfinishedCommand } from './command-receipt.js';
 import * as bodyBudget from './body-budget.js';
 import * as commandStorage from './command-storage.js';
-import { boundHistory } from './github-history.js';
+import { boundHistory, type HistoryProtection } from './github-history.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { decisionNotesSchema } from './decision-notes.js';
 import { createHash } from 'node:crypto';
@@ -37,6 +39,7 @@ export const bodyStateSchema = z.strictObject({ schemaVersion: z.literal(1), ver
     progress: progressSchema.nullable(), execution: executionSchema.nullable().optional(), disposition: z.enum(['stopped', 'completed']), reason: text, reference, at: z.iso.datetime() })).max(30).optional(),
   binding: z.strictObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(), progress: progressSchema.nullable(),
   execution: executionSchema.nullable().optional(),
+  delivery: z.strictObject({ pr: z.number().int().positive(), sha, at: z.iso.datetime() }).optional(),
   executionHistory: z.array(executionSchema).max(30).optional(),
   decisions: z.array(decisionSchema).max(30), requirementsHistory: z.array(z.object({ requirements: requirementsSchema, reference, at: z.iso.datetime() })).max(8),
   legacy: z.strictObject({ disposition: z.literal('historical-provenance-only'), references: z.array(reference).max(30) }),
@@ -64,10 +67,10 @@ export function readBodyState(body: string, issue: string): BodyState | null {
   return state;
 }
 
-export function replaceBodyState(body: string, state: BodyState, budget = bodyBudget.defaultMetadataBudgetBytes, project?: (body: string) => string): string {
+export function replaceBodyState(body: string, state: BodyState, budget = bodyBudget.defaultMetadataBudgetBytes, project?: (body: string) => string, protection?: HistoryProtection): string {
   readBodyState(body, state.issue);
   commandStorage.compactCommands(state);
-  boundHistory(state);
+  boundHistory(state, undefined, protection?.heads, false, protection?.carried);
   const current = managedSection(body, metadataStart, metadataEnd);
   for (;;) {
     const value = bodyStateSchema.parse(state);
@@ -75,7 +78,12 @@ export function replaceBodyState(body: string, state: BodyState, budget = bodyBu
     const replaced = current ? body.slice(0, current.start) + section + body.slice(current.end) : `${section}\n\n${body}`;
     const result = project ? project(replaced) : replaced;
     if (Buffer.byteLength(result, 'utf8') <= budget && Buffer.byteLength(result, 'utf8') <= bodyBudget.githubBodyByteLimit) return result;
-    if (!boundHistory(state, undefined, undefined, true)) throw new VerbRefusal(`Metadata body cannot fit ${budget}-byte target within 65536-byte cap: remaining entries are current, unfinished or referenced`);
+    if (!boundHistory(state, undefined, protection?.heads, true, protection?.carried)) {
+      const sizes = Object.entries(state).map(([name, field]) => ({ name, bytes: Buffer.byteLength(JSON.stringify(field, null, 2) ?? '', 'utf8') }));
+      sizes.push({ name: 'visibleBody', bytes: Buffer.byteLength(result, 'utf8') - Buffer.byteLength(section, 'utf8') });
+      const largest = sizes.sort((a, b) => b.bytes - a.bytes).slice(0, 3).map(field => `${field.name}=${field.bytes} bytes`).join(', ');
+      throw new VerbRefusal(`Metadata body cannot fit ${budget}-byte target within 65536-byte cap: largest protected fields ${largest}`);
+    }
   }
 }
 
@@ -102,12 +110,14 @@ export function currentResult(state: BodyState | null, scope: string, revision: 
   return result.outcomes?.find(outcome => outcome.id === scope) ?? null;
 }
 
-/** A different durable publication must finish before another writer proceeds. */
-export function refusePendingPublication(state: BodyState | null, requestId?: string) {
-  const pending = state?.requests.find(r => r.publication?.status === 'pending' && r.id !== requestId);
+/** Persisted request order is admission order: only the oldest pending request may retry. */
+export function refusePendingPublication(state: BodyState | null, requestId?: string, actor?: Actor) {
+  const pending = state?.requests.find(r => r.publication?.status === 'pending');
+  if (pending && pending.id === requestId) return;
+  if (actor) refuseUnfinishedCommand(state, actor);
   if (!pending) return;
   const owner = publicationOwner(state!, pending.id);
-  throw new VerbRefusal(`Publication pending: requestId=${pending.id}; owner=${owner.role}/${owner.owner} (${owner.sessionId}) must retry the same command`);
+  throw new VerbRefusal(`Publication pending: requestId=${pending.id}; owner=${owner.role}/${owner.owner} (${owner.sessionId}) must retry the same command; wait for ${pending.id}`);
 }
 
 /** Comment evidence receipts belong to the same specialist as their decision. */

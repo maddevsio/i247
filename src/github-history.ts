@@ -1,8 +1,10 @@
 import type { BodyState } from './github-body.js';
 import { VerbRefusal } from './verb-refusal.js';
 
+export type HistoryProtection = { heads: ReadonlyMap<number, string>; carried: ReadonlySet<string> };
+
 /** Remove oldest eligible entries only; live evidence and recovery receipts are roots. */
-export function boundHistory(state: BodyState, requestId = state.requests.at(-1)?.id, heads: ReadonlyMap<number, string> = new Map(state.decisions.map(d => [d.pr, d.sha])), pruneOne = false) {
+export function boundHistory(state: BodyState, requestId = state.requests.at(-1)?.id, heads: ReadonlyMap<number, string> = new Map(state.decisions.map(d => [d.pr, d.sha])), pruneOne = false, carried: ReadonlySet<string> = new Set()) {
   const eligible: { at: string; remove: () => void }[] = [];
   function trim<T>(name: string, entries: T[], limit: number, keep: (entry: T) => boolean) {
     let excess = entries.length - limit;
@@ -26,9 +28,7 @@ export function boundHistory(state: BodyState, requestId = state.requests.at(-1)
     ...state.requests.filter(r => pendingIds.has(r.id)).flatMap(r => [JSON.stringify(r), r.operation]),
     ...state.requests.flatMap(r => r.command?.assignmentId ? [JSON.stringify(r.command.assignmentId)] : [])];
   const referenced = (value: string) => roots.some(root => root?.includes(JSON.stringify(value)));
-  const currentAssignments = new Set(state.decisionAssignments.filter(a => a.active).map(a => a.id));
-  state.decisions = trim('decisions', state.decisions, 30, d => pendingIds.has(d.id) || d.id === requestId || referenced(d.id) || heads.get(d.pr) === d.sha || d.sha === state.progress?.sha
-    || (currentAssignments.has(d.assignmentId) && d.workCycle === state.assignment?.workCycle && d.requirementsHash === state.requirements.hash && d.revokedAt === null));
+  state.decisions = trim('decisions', state.decisions, 30, d => pendingIds.has(d.id) || d.id === requestId || referenced(d.id) || heads.get(d.pr) === d.sha || carried.has(d.id));
   for (const decision of state.decisions) {
     if (decision.evidence.length > 20) throw new VerbRefusal('Metadata decisions.evidence limit 20: all entries are referenced');
   }
