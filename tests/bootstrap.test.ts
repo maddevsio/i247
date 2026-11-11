@@ -30,14 +30,22 @@ describe('CLI bootstrap contract', () => {
         expect(text).toContain(`language: ${language}`);
         expect(text).toContain(instruction);
         if (role === 'dispatcher') {
+          expect(context.taskCreation).toContain("Create tasks only with make task-new PROJECT='sample' CONFIG='examples/factory.yaml' ROLE=dispatcher");
+          expect(text).toContain('taskCreation: Create tasks only with make task-new');
+          expect(context.commands).toContainEqual(expect.objectContaining({ command: 'make task-new' }));
           expect(context.taskTemplate).toBe('.github/ISSUE_TEMPLATE/task.md');
           expect(text).toContain('taskTemplate: .github/ISSUE_TEMPLATE/task.md');
         } else {
+          expect(context.taskCreation).toBeNull();
+          expect(text).not.toContain('taskCreation:');
+          expect(context.commands).not.toContainEqual(expect.objectContaining({ command: 'make task-new' }));
           expect(context.taskTemplate).toBeNull();
           expect(text).not.toContain('taskTemplate:');
         }
       }
     }
+    config.roles.dispatcher.permissions = [];
+    expect(JSON.parse(startupContext(config, 'dispatcher', 'sample')).taskCreation).toBeNull();
     const defaults = loadConfig('examples/two-target.yaml');
     expect(JSON.parse(startupContext(defaults, 'implementer', 'alpha')).artifactGuidance)
       .toBe('Write issues, PRs, review comments, commits and docs in en.');

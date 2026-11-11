@@ -11,12 +11,15 @@ import { runVerification } from './verification.js';
 import { commandHelp, commandCatalog } from './command-catalog.js';
 import { callTool, createGithubTools } from './tools.js';
 import { startupContext } from './bootstrap.js';
+import { runTaskNew } from './task-new.js';
 import { runGithubCommand } from './github-cli.js';
 
 /** CLI commands use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void | Promise<void> {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
+
+    title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
     'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
     sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
@@ -29,9 +32,13 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     write(['project-24-7 commands', ...commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | build'].join('\n') + '\n');
     return;
   }
+  if (command === 'task-new') {
+    runTaskNew(values, positionals, write);
+    return;
+  }
   if (command !== 'verify' && [values.task, values.revision, values.check, values.checkout].some(value => value !== undefined)) throw new Error('Verification selectors require verify');
   if (verbCommands.includes(command)) {
-    runVerbCommand(command, values, positionals, write);
+    runVerbCommand(command, values as Record<string, string | undefined>, positionals, write);
     return;
   }
   if (command === 'command-help') {
@@ -57,7 +64,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     return;
   }
   if (['pr-status', 'pr-status-update', 'task-status', 'pr-check', 'task-deliver'].includes(command)) {
-    runGithubCommand(command, values, positionals, write);
+    runGithubCommand(command, values as Record<string, string | undefined>, positionals, write);
     return;
   }
   if (command === 'ci-status') {
