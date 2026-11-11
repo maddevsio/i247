@@ -1,7 +1,7 @@
 version: 1
 # Fleet checkout on this machine; change cwd for another installation.
 capacitySource:
-  command: [make, -s, agent-capacity, FORMAT=json]
+  command: [python3, -I, tools/agents/agent_capacity.py, --format, json]
   cwd: /media/blitz/hdd/development/enji-fleet
   cacheFile: ../.state/capacity-cache.json
 projects:

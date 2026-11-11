@@ -1,5 +1,5 @@
 import * as processes from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
@@ -35,7 +35,7 @@ describe('advisory command capacity port', () => {
     execute = vi.spyOn(processes, 'spawnSync').mockReturnValue({ status: 0, stdout: JSON.stringify(external()), stderr: '', pid: 1, output: [], signal: null });
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse(observed));
   });
-  afterEach(() => { vi.restoreAllMocks(); rmSync(directory, { recursive: true, force: true }); });
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); rmSync(directory, { recursive: true, force: true }); });
 
   it('keeps an unconnected source unknown', () => {
     delete config.capacitySource;
@@ -56,20 +56,20 @@ describe('advisory command capacity port', () => {
     expect(execute).toHaveBeenCalledTimes(2);
   });
 
-  it.each(['ETIMEDOUT', 'ENOBUFS', 'ENOENT'])('bounds source failures and backs off repeated %s', (code) => {
+  it.each(['ETIMEDOUT', 'ENOBUFS', 'ENOENT'])('bounds source failures and retries repeated %s', (code) => {
     execute.mockReturnValue({ status: null, stdout: '', stderr: 'PRIVATE_SECRET', error: Object.assign(new Error('PRIVATE_SECRET'), { code }), pid: 1, output: [], signal: null });
     const result = capacitySnapshot(config);
     expect(result.reason).toBe(({ ETIMEDOUT: 'timeout', ENOBUFS: 'output_limit', ENOENT: 'command_failed' })[code]);
     expect(result.status).toBe('unknown');
     expect(JSON.stringify(result)).not.toContain('PRIVATE');
-    expect(capacitySnapshot(config).cached).toBe(true);
-    expect(execute).toHaveBeenCalledOnce();
+    expect(capacitySnapshot(config).cached).toBe(false);
+    expect(execute).toHaveBeenCalledTimes(2);
   });
 
   it('treats unsuccessful or malformed commands as unknown without exposing output', () => {
     execute.mockImplementationOnce(() => { throw new Error('PRIVATE'); });
     expect(capacitySnapshot(config).reason).toBe('command_failed');
-    rmSync(config.capacitySource!.cacheFile);
+    expect(existsSync(config.capacitySource!.cacheFile)).toBe(false);
     const failures = [
       { status: 2, stdout: 'PRIVATE', reason: 'command_failed' },
       { status: 0, stdout: '{PRIVATE', reason: 'malformed' },
@@ -78,9 +78,31 @@ describe('advisory command capacity port', () => {
     ];
     for (const { status, stdout, reason } of failures) {
       execute.mockReturnValue({ status, stdout, stderr: 'PRIVATE', pid: 1, output: [], signal: null });
-      expect(capacitySnapshot(config).reason).toBe(reason);
-      rmSync(config.capacitySource!.cacheFile);
+      const result = capacitySnapshot(config);
+      expect(result.reason).toBe(reason);
+      expect(JSON.stringify(result)).not.toContain('PRIVATE');
+      expect(existsSync(config.capacitySource!.cacheFile)).toBe(false);
     }
+  });
+
+  it('recollects malformed output and ignores previously cached failures', () => {
+    capacitySnapshot(config);
+    const path = config.capacitySource!.cacheFile;
+    const cache = JSON.parse(readFileSync(path, 'utf8'));
+    cache.snapshot.status = 'unknown';
+    cache.snapshot.reason = 'malformed';
+    writeFileSync(path, JSON.stringify(cache));
+    execute.mockReturnValueOnce({ status: 0, stdout: 'make: Entering directory PRIVATE', stderr: '', pid: 1, output: [], signal: null });
+    expect(capacitySnapshot(config)).toMatchObject({ reason: 'malformed', cached: false, detail: 'Capacity source returned invalid JSON' });
+    expect(readFileSync(path, 'utf8')).toBe(JSON.stringify(cache));
+    expect(capacitySnapshot(config)).toMatchObject({ status: 'available', cached: false });
+    expect(execute).toHaveBeenCalledTimes(3);
+    rmSync(path);
+    execute.mockReturnValueOnce({ status: 0, stdout: '{}', stderr: '', pid: 1, output: [], signal: null });
+    expect(capacitySnapshot(config).detail).toBe('Capacity source JSON does not match the expected schema');
+    expect(existsSync(path)).toBe(false);
+    expect(capacitySnapshot(config).status).toBe('available');
+    expect(execute).toHaveBeenCalledTimes(5);
   });
 
   it('keeps stale, future, absent and last-known observations unknown', () => {
@@ -90,11 +112,10 @@ describe('advisory command capacity port', () => {
     execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
     expect(capacitySnapshot(config).products[0].quota).toMatchObject({ status: 'unknown', reason: 'rate_limit_backoff' });
     for (const delta of [301000, -1000]) {
-      rmSync(config.capacitySource!.cacheFile);
+      rmSync(config.capacitySource!.cacheFile, { force: true });
       vi.mocked(Date.now).mockReturnValue(Date.parse(observed) + delta);
       expect(capacitySnapshot(config)).toMatchObject({ status: 'unknown', reason: 'stale', products: [{ quota: { status: 'unknown' } }] });
     }
-    rmSync(config.capacitySource!.cacheFile);
     vi.mocked(Date.now).mockReturnValue(Date.parse(observed));
     raw.local_cli[0].quota.observed_at = null as never;
     raw.local_cli[0].quota.source = 'PRIVATE_SOURCE';
@@ -205,7 +226,9 @@ describe('advisory command capacity port', () => {
     const path = join(directory, 'command.cjs');
     const value = external();
     vi.mocked(Date.now).mockRestore();
-    writeFileSync(path, `const value=${JSON.stringify(value)}; value.generated_at=new Date().toISOString(); value.local_cli[0].quota.observed_at=value.generated_at; process.stdout.write(JSON.stringify(value));`);
+    for (const key of ['MAKEFLAGS', 'MFLAGS', 'MAKELEVEL']) vi.stubEnv(key, 'inherited-make-value');
+    vi.stubEnv('CAPACITY_ENV_TEST', 'preserved');
+    writeFileSync(path, `if (['MAKEFLAGS', 'MFLAGS', 'MAKELEVEL'].some(key => key in process.env) || process.env.CAPACITY_ENV_TEST !== 'preserved') process.exit(2); const value=${JSON.stringify(value)}; value.generated_at=new Date().toISOString(); value.local_cli[0].quota.observed_at=value.generated_at; process.stdout.write(JSON.stringify(value));`);
     config.capacitySource!.command = [process.execPath, path];
     expect(capacitySnapshot(config)).toMatchObject({ source: 'command', status: 'available', freshness: 'fresh' });
   }, 15000);
