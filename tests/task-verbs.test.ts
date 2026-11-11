@@ -735,11 +735,11 @@ it('reconciles changed requirements only for the owner and retains explicit retr
 });
 
 it('enforces only the assigning project reserve and permits equality and unknown', () => {
-  const core = { remaining: 1499, limit: 5000, resets_at: '2026-11-11T14:33:00Z' };
+  const core = { remaining: 999, limit: 5000, resets_at: '2026-11-11T14:33:00Z' };
   vi.mocked(githubProcess.githubCore).mockReturnValue(core);
-  expect(() => assign()).toThrow('GitHub reserve: 1499 left < 1500, resets 14:33');
+  expect(() => assign()).toThrow('GitHub reserve: 999 left < 1000, resets 14:33');
   expect(() => run('task-start')).not.toThrow();
-  f.config.projects.sample.capacity.github.reserve = 1499;
+  f.config.projects.sample.capacity.github.reserve = 999;
   expect(() => assign()).not.toThrow();
 });
 
