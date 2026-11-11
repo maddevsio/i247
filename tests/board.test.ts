@@ -83,7 +83,7 @@ it('preserves unknown sources, dependencies, conflicts, stale evidence and publi
   const board = projectBoard(config, 'sample');
   expect(board.tasks).toHaveLength(6);
   expect(board.tasks[0].next.action).toContain('dependencies'); expect(board.tasks[1].dependencies.items[0].state).toBe('unknown');
-  expect(board.tasks[2].next.action).toContain('multiple'); expect(board.tasks[3].next.action).toContain('reconciles');
+  expect(board.tasks[2].next.action).toContain('multiple'); expect(board.tasks[3].next.action).toContain('task-reconcile');
   expect(board.tasks[4].next.action).toContain('retries'); expect(board.tasks[5].actionable).toBe(true);
 });
 it('routes failed CI, draft delivery and absent owner facts conservatively', () => {
