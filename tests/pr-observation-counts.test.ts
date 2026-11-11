@@ -1,3 +1,4 @@
+import { readinessForIssue } from '../src/pr-observation.js';
 import { spawnSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
 import { githubFixture } from './github-fixture.js';
@@ -10,7 +11,7 @@ afterEach(() => vi.restoreAllMocks());
 
 it('records bounded observations and retains fresh guards across publication and retries', () => {
   const fixture = githubFixture(); fixture.ciSpy.mockRestore();
-  const config = fixture.config.projects.sample.githubReadiness!;
+  const config = readinessForIssue(fixture.config.projects.sample.githubReadiness!, 8);
   config.outcomes[0].source = 'ci';
   config.ciSource = { repository: 'maddevsio/project-24-7', workflow: 'check.yml', requiredJobs: ['check'] };
   const evidence = nativeCiEvidence();

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { canonicalState, githubFixture, taskUrl } from './github-fixture.js';
-import { observePr } from '../src/pr-observation.js';
+import { readinessForIssue, observePr } from '../src/pr-observation.js';
 import { candidateSha } from './fixture.js';
 import { runCli } from '../src/cli.js';
 import { prStatus } from '../src/pr-status.js';
@@ -79,7 +79,7 @@ it('prints published-but-blocked result and rejects completion while preserving 
 });
 
 it('delivers through mandatory current-table gate, with exact candidate and explicit configured scope', () => {
-  f.config.projects.sample.githubReadiness!.outcomes[0].source = 'ci';
+  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes[0].source = 'ci';
   const configPath = join(dir, 'factory.yaml'); fs.writeFileSync(configPath, stringify(f.config));
   const args = ['--config', configPath, '--project', 'sample', '--pr', '17', '--issue', '8', '--format', 'json'];
   const output: string[] = [];
@@ -91,18 +91,18 @@ it('delivers through mandatory current-table gate, with exact candidate and expl
   expect(JSON.parse(output.at(-1)!).ready).toBe(true);
   for (const extras of [[], ['--sha', 'bad']]) expect(() => runCli([...args, ...extras, 'task-deliver'], write)).toThrow('exact full SHA');
   expect(() => runCli([...args, '--sha', 'b'.repeat(40), 'task-deliver'], write)).toThrow('Delivery blocked');
-  expect(() => runCli([...args, '--contract', 'ci-cache', 'pr-check'], write)).toThrow('mismatch');
+  expect(() => runCli([...args, '--contract', 'ci-cache', 'pr-check'], write)).toThrow('Unknown option');
 });
 
 it('uses issue 12 facts for task status and the explicitly selected PR contract', () => {
-  const state = canonicalState(12); state.assignment!.scope = ['P12-RESULT']; f.setState(state);
+  const state = canonicalState(12); state.assignment!.scope = ['TASK-RESULT']; f.setState(state);
   const output: string[] = [];
   const write = (value: string) => { output.push(value); };
   const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--format', 'json'];
   runCli([...args, '--issue', '12', 'task-status'], write);
-  expect(JSON.parse(output.at(-1)!).decisions.map((item: { scope: string }) => item.scope)).toContain('P12-REVIEW');
-  expect(() => runCli([...args, '--pr', '17', '--sha', candidateSha, '--contract', 'worker-protocol', 'pr-check'], write)).toThrow('Delivery blocked');
-  expect(f.pull.body).toContain('P12-RESULT');
+  expect(JSON.parse(output.at(-1)!).decisions.map((item: { scope: string }) => item.scope)).toContain('TASK-REVIEW');
+  expect(() => runCli([...args, '--pr', '17', '--sha', candidateSha, '--issue', '12', 'pr-check'], write)).toThrow('Delivery blocked');
+  expect(f.pull.body).toContain('TASK-RESULT');
   expect(f.pull.body).toContain(taskUrl(12));
   expect(f.pull.body).not.toContain('P8-OUTPUT');
 });
@@ -111,7 +111,7 @@ it('supports guarded prose input through the publisher CLI and rejects incomplet
   const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--pr', '17', '--issue', '8', '--format', 'json'];
   const write = vi.fn<(value: string) => void>();
   const prose = join(dir, 'prose.md'); fs.writeFileSync(prose, 'Concise owner/stop/next. Evidence: '+taskUrl());
-  const hash = prStatus(f.config.projects.sample.githubReadiness!, observePr(f.config.projects.sample.githubReadiness!, 17)).bodyHash;
+  const hash = prStatus(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), observePr(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 17)).bodyHash;
   expect(() => runCli([...args, '--prose-file', prose, 'pr-status-update'], write)).toThrow('both');
   expect(() => runCli([...args, '--expected-body-hash', hash, 'pr-status-update'], write)).toThrow('both');
   expect(() => runCli([...args, '--prose-file', prose, '--expected-body-hash', 'bad', 'pr-status-update'], write)).toThrow('SHA-256');
@@ -144,7 +144,7 @@ it('scopes ordinary PR render, publication and delivery to ISSUE without a new c
     expect(() => runCli([...args, '--sha', candidateSha, command], write)).toThrow('Delivery blocked');
     expect(JSON.parse(output.pop()!).ready).toBe(false);
   }
-  expect(() => runCli([...args, '--contract', 'ci-cache', 'pr-status-update'], write)).toThrow('mismatch');
+  expect(() => runCli([...args, '--contract', 'ci-cache', 'pr-status-update'], write)).toThrow('Unknown option');
   expect(() => runCli(args.filter(value => value !== '--issue' && value !== '29').concat('pr-status'), write)).toThrow('explicit ISSUE');
   for (const value of ['0', '9007199254740992', 'bad']) expect(() => runCli([...args, '--issue', value, 'pr-status'], write)).toThrow('positive safe integer');
 });
