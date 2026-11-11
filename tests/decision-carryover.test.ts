@@ -6,7 +6,7 @@ import { loadConfig } from '../src/config-file.js';
 import { parseConfig } from '../src/config.js';
 const approved = 'a'.repeat(40), head = 'b'.repeat(40), base = 'c'.repeat(40), oldBase = 'd'.repeat(40);
 const candidate = { approved, head, base, root: '/target/notetaker' };
-function boundary(options: { parents?: string; ancestor?: string; mergeBase?: string; after?: string; before?: string; resolution?: string } = {}) {
+function boundary(options: { parents?: string; ancestor?: string; mergeBase?: string; resolution?: string } = {}) {
   return vi.fn((args: string[]): string => {
     if (args.includes('--remerge-diff')) return options.resolution ?? '';
     if (args[0] === 'show') return options.parents ?? `${approved} ${base}`;
@@ -14,11 +14,11 @@ function boundary(options: { parents?: string; ancestor?: string; mergeBase?: st
       if (args[1] === base) return options.ancestor ?? base;
       return options.mergeBase ?? (args[1] === approved ? oldBase : base);
     }
-    return args.at(-2) === oldBase ? options.before ?? 'same patch' : options.after ?? 'same patch';
+    throw new Error('unexpected Git operation');
   });
 }
 describe('decision carry-over', () => {
-  it('carries a proven base merge with equal task patches', () => {
+  it('carries a proven base merge with identical task commits', () => {
     expect(decisionCarryover(candidate, boundary())).toEqual({ carry: true, reason: 'unchanged task patch', from: approved });
   });
   it('keeps current revisions and honors opt-out before comparison', () => {
@@ -33,10 +33,10 @@ describe('decision carry-over', () => {
     expect(decisionCarryover(candidate, boundary({ ancestor: oldBase })).reason).toBe('non-base merge');
     expect(decisionCarryover(candidate, boundary({ mergeBase: 'invalid' })).reason).toBe('invalid merge base');
   });
-  it('provides exact narrow commands for changed and empty patches', () => {
-    for (const options of [{ after: 'different 111' }, { before: '' }]) {
-      expect(decisionCarryover(candidate, boundary(options))).toEqual({ carry: false, reason: 'resolution changed task patch', recheck: `git range-diff ${oldBase}..${approved} ${base}..${head}` });
-    }
+  it('proves task identity without comparing aggregate diffs', () => {
+    const git = boundary();
+    expect(decisionCarryover(candidate, git).carry).toBe(true);
+    expect(git.mock.calls.some(([args]) => args[0] === 'diff')).toBe(false);
   });
   it('rejects edited merges even when their final patch is unchanged', () => {
     expect(decisionCarryover(candidate, boundary({ resolution: 'edited merge' }))).toEqual({ carry: false, reason: 'resolution changed task patch', recheck: `git range-diff ${oldBase}..${approved} ${base}..${head}; git show --remerge-diff ${head}` });

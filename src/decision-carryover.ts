@@ -13,7 +13,8 @@ export function decisionCarryover(candidate: Candidate, git: Git = (args, input)
   if (approved === head) return { carry: true, reason: 'current revision', from: approved };
   if (!candidate.root) return { carry: false, reason: 'git evidence unavailable' };
   try {
-    // First-parent traversal must reach the approved revision through merges only.
+    // Reaching the exact approved commit through merges only preserves every task
+    // commit ID. No aggregate diff is needed: its context can change on the base.
     let cursor = head;
     const resolutions: string[] = [];
     while (cursor !== approved) {
@@ -26,10 +27,7 @@ export function decisionCarryover(candidate: Candidate, git: Git = (args, input)
     const oldBase = git(['merge-base', approved, base]).trim();
     const newBase = git(['merge-base', head, base]).trim();
     if (![oldBase, newBase].every(value => sha.test(value))) return { carry: false, reason: 'invalid merge base' };
-    const patch = (start: string, end: string) => git(['diff', '--binary', '--no-ext-diff', '--no-textconv', '--no-color', '--ignore-submodules=none', start, end]);
-    const before = patch(oldBase, approved);
-    const after = patch(newBase, head);
-    if (before && before === after && resolutions.length === 0) return { carry: true, reason: 'unchanged task patch', from: approved };
+    if (resolutions.length === 0) return { carry: true, reason: 'unchanged task patch', from: approved };
     const rechecks = resolutions.reverse().map(revision => `git show --remerge-diff ${revision}`);
     return { carry: false, reason: 'resolution changed task patch', recheck: [`git range-diff ${oldBase}..${approved} ${newBase}..${head}`, ...rechecks].join('; ') };
   } catch {
