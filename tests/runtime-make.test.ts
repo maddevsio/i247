@@ -10,7 +10,7 @@ it('runs Make directly from source without dist or compiler calls and preserves 
   const root = temp.path;
   const make = (args: string[]) => spawnSync('make', ['--no-print-directory', ...args], { cwd: root, encoding: 'utf8', timeout: 30000 });
   try {
-    for (const file of ['src', 'examples', 'Makefile', 'package.json', 'tsconfig.json']) cpSync(file, join(root, file), { recursive: true });
+    for (const file of ['src', 'examples', 'Makefile', 'package.json', 'package-lock.json', 'tsconfig.json']) cpSync(file, join(root, file), { recursive: true, preserveTimestamps: true });
     const config = configuration();
     config.capacitySource = { command: [process.execPath, '-e', "process.stdout.write('{}')"], cwd: root, cacheFile: join(root, 'capacity-cache') };
     writeFileSync(join(root, 'examples/factory.yaml'), JSON.stringify(config));
