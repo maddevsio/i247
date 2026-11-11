@@ -6,6 +6,8 @@ import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 import { capacityResultSchema, externalCapacitySchema, type CapacitySnapshot } from './capacity-schema.js';
 
+type Snapshot = CapacitySnapshot & { detail?: string };
+
 const cacheSchema = z.object({ key: z.string(), stored_at: z.number(), snapshot: capacityResultSchema });
 const freshMilliseconds = 300000;
 const reuseMilliseconds = 60000;
@@ -43,11 +45,15 @@ function current(snapshot: CapacitySnapshot, now: number): CapacitySnapshot {
   return snapshot;
 }
 
-function collect(source: NonNullable<FactoryConfig['capacitySource']>): CapacitySnapshot {
+function collect(source: NonNullable<FactoryConfig['capacitySource']>): Snapshot {
+  const env = { ...process.env };
+  delete env.MAKEFLAGS;
+  delete env.MFLAGS;
+  delete env.MAKELEVEL;
   let result;
   try {
     result = spawnSync(source.command[0], source.command.slice(1), {
-      cwd: source.cwd, encoding: 'utf8', timeout: 30000, maxBuffer: 65536, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'],
+      env, cwd: source.cwd, encoding: 'utf8', timeout: 30000, maxBuffer: 65536, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch {
     return unknown('command', 'command_failed');
@@ -60,24 +66,26 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>): Capacity
     const input = externalCapacitySchema.parse(JSON.parse(result.stdout));
     const products = input.local_cli.map(entry => ({ ...entry, quota: { ...entry.quota, freshness: entry.quota.freshness ?? null, age_seconds: null } }));
     return current({ source: 'command', status: 'available', reason: null, observed_at: input.generated_at, freshness: 'fresh', cached: false, products }, Date.now());
-  } catch {
-    return unknown('command', 'malformed');
+  } catch (error) {
+    return { ...unknown('command', 'malformed'), detail: error instanceof SyntaxError
+      ? 'Capacity source returned invalid JSON' : 'Capacity source JSON does not match the expected schema' };
   }
 }
 
 /** Advisory command port: no model calls, routing, polling, or provider collector duplication. */
-export function capacitySnapshot(config: FactoryConfig): CapacitySnapshot {
+export function capacitySnapshot(config: FactoryConfig): Snapshot {
   const source = config.capacitySource;
   if (!source) return unknown('unconnected', 'unconnected');
   const key = createHash('sha256').update(JSON.stringify([source.command, source.cwd])).digest('hex');
   const now = Date.now();
   try {
     const cache = cacheSchema.parse(JSON.parse(readFileSync(source.cacheFile, 'utf8')));
-    if (cache.key === key && now >= cache.stored_at && now - cache.stored_at < reuseMilliseconds) {
+    if (cache.snapshot.status === 'available' && cache.key === key && now >= cache.stored_at && now - cache.stored_at < reuseMilliseconds) {
       return current({ ...cache.snapshot, cached: true }, now);
     }
   } catch { /* Missing or invalid local cache is a cache miss, never capacity evidence. */ }
   const snapshot = collect(source);
+  if (snapshot.status !== 'available') return snapshot;
   try {
     mkdirSync(dirname(source.cacheFile), { recursive: true });
     writeFileSync(source.cacheFile, JSON.stringify({ key, stored_at: Date.now(), snapshot }), { mode: 0o600 });
