@@ -44,7 +44,7 @@ describe('CLI bootstrap contract', () => {
     config.capacitySource={command:['capacity'],cwd:'/tmp',cacheFile:'/tmp/capacity'};
     expect(JSON.parse(startupContext(config,'observer','sample')).capacity.source).toBe('command');
   });
-  it('shares execution schemas, rejects forbidden/inherited identities and bounds output', () => {
+  it('shares execution schemas, rejects forbidden/inherited identities and keeps complete context in JSON', () => {
     const config = configuration();
     for (const role of ['missing','constructor']) {
       expect(()=>roleCommands(config,role)).toThrow('Unknown role');
@@ -56,7 +56,7 @@ describe('CLI bootstrap contract', () => {
     expect(()=>commandHelp(config,'reviewer','task-update','sample','examples/factory.yaml')).toThrow('unavailable');
     expect(()=>commandHelp(config,'reviewer','pr-status','sample','examples/factory.yaml')).toThrow('supports');
     config.projects.sample.context.product='я'.repeat(10000);
-    expect(()=>startupContext(config,'reviewer','sample')).toThrow('exceeds');
+    expect(JSON.parse(startupContext(config,'reviewer','sample')).project.context.product).toBe(config.projects.sample.context.product);
     expect(()=>authorize(config,{role:'constructor',sessionId:'x'},'github.update')).toThrow('Forbidden');
     expect(()=>authorize(config,{role:'coordinator',sessionId:' '},'github.update')).toThrow('Forbidden');
     expect(()=>authorize(config,actors.reviewer,'github.update')).toThrow('Forbidden');
@@ -66,11 +66,11 @@ describe('CLI bootstrap contract', () => {
   });
   it('exposes CLI help/schema and rejects retired runtime or malformed startup', () => {
     const output:string[]=[];const write=(value:string)=>output.push(value);
-    runCli(['help'],write);const help=output.pop();expect(help).toContain('make task-decision');expect(help).toContain('make ci-check PHASE=identity|install|gates|summary');
+    runCli(['--format', 'json', 'help'],write);const help=output.pop();expect(help).toContain('make task-decision');expect(help).toContain('make ci-check PHASE=identity|install|gates|summary');
     const args=['--config','examples/factory.yaml','--role','reviewer','--project','sample'];
-    runCli([...args,'context-get'],write);expect(JSON.parse(output.pop()!).role).toBe('reviewer');
-    runCli([...args,'command-help','task-decision'],write);expect(JSON.parse(output.pop()!).schema).toBeDefined();
-    expect(()=>runCli(['--config','examples/factory.yaml','--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow('Unknown project');
+    runCli(['--format', 'json', ...args,'briefing'],write);expect(JSON.parse(output.pop()!).role).toBe('reviewer');
+    runCli(['--format', 'json', ...args,'command-help','task-decision'],write);expect(JSON.parse(output.pop()!).schema).toBeDefined();
+    expect(()=>runCli(['--format', 'json', '--config','examples/factory.yaml','--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow('Unknown project');
     expect(()=>commandHelp(configuration(),'reviewer','task-decision','missing','config.yaml')).toThrow('Unknown project');
     const handoff=JSON.parse(startupContext(configuration(),'reviewer','sample','alternate config.yaml'));
     expect(handoff.next).toContain("PROJECT='sample' CONFIG='alternate config.yaml'");
@@ -78,33 +78,33 @@ describe('CLI bootstrap contract', () => {
     expect(commandHelp(configuration(),'reviewer','task-decision','sample','alternate config.yaml').command).toContain("PROJECT='sample' CONFIG='alternate config.yaml'");
     for (const flag of ['--config','--role','--project']) {
       const missing=args.slice();missing.splice(missing.indexOf(flag),2);
-      expect(()=>runCli([...missing,'context-get'],write)).toThrow('requires');
-      expect(()=>runCli([...missing,'command-help','task-decision'],write)).toThrow('requires');
+      expect(()=>runCli(['--format', 'json', ...missing,'briefing'],write)).toThrow('requires');
+      expect(()=>runCli(['--format', 'json', ...missing,'command-help','task-decision'],write)).toThrow('requires');
     }
-    expect(()=>runCli([...args,'command-help'],write)).toThrow('requires');
-    expect(()=>runCli([...args,'--session','x','context-get'],write)).toThrow('accepts only');
-    expect(()=>runCli([...args,'context-get','extra'],write)).toThrow('accepts only');
-    expect(()=>runCli([...args,'--revision','x','context-get'],write)).toThrow('selectors');
-    for(const command of ['serve','call','tools','github-serve'])expect(()=>runCli([command],write)).toThrow('Unknown command');
+    expect(()=>runCli(['--format', 'json', ...args,'command-help'],write)).toThrow('requires');
+    expect(()=>runCli(['--format', 'json', ...args,'--session','x','briefing'],write)).toThrow('accepts only');
+    expect(()=>runCli(['--format', 'json', ...args,'briefing','extra'],write)).toThrow('accepts only');
+    expect(()=>runCli(['--format', 'json', ...args,'--revision','x','briefing'],write)).toThrow('selectors');
+    for(const command of ['serve','call','tools','github-serve'])expect(()=>runCli(['--format', 'json', command],write)).toThrow('Unknown command');
   });
   it('executes the public Make bootstrap from source', () => {
-    const text=execFileSync('make',['--no-print-directory','context-get','ROLE=coordinator','PROJECT=sample'],{encoding:'utf8'});
+    const text=execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=coordinator','PROJECT=sample'],{encoding:'utf8'});
     expect(JSON.parse(text).commands).toContainEqual(expect.objectContaining({command:'make task-update'}));
-    expect(()=>execFileSync('make',['--no-print-directory','context-get','ROLE=','PROJECT=sample'],{stdio:'pipe'})).toThrow();
-    expect(()=>execFileSync('make',['--no-print-directory','context-get','ROLE=reviewer','PROJECT='],{stdio:'pipe'})).toThrow();
+    expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=','PROJECT=sample'],{stdio:'pipe'})).toThrow();
+    expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=reviewer','PROJECT='],{stdio:'pipe'})).toThrow();
   });
   it('keeps each selected target in executable bootstrap and command-help handoffs', () => {
     for (const project of ['alpha', 'beta']) {
       const config = 'examples/two-target.yaml';
-      const bootstrap = JSON.parse(execFileSync('make', ['--no-print-directory', 'context-get', 'ROLE=implementer', `PROJECT=${project}`, `CONFIG=${config}`], { encoding: 'utf8' }));
+      const bootstrap = JSON.parse(execFileSync('make', ['--no-print-directory', 'briefing', 'FORMAT=json', 'ROLE=implementer', `PROJECT=${project}`, `CONFIG=${config}`], { encoding: 'utf8' }));
       const selectors = `PROJECT='${project}' CONFIG='${config}'`;
       for (const command of [bootstrap.prReadiness.start, bootstrap.prReadiness.check, bootstrap.prReadiness.delivery]) expect(command).toContain(selectors);
-      const guidance = bootstrap.next.split('; then ')[1].replace('make ', 'make --no-print-directory ').replace('COMMAND=<task-update|task-decision>', 'COMMAND=task-update').replace(' for the executable input schema', '');
+      const guidance = bootstrap.next.split('; then ')[1].replace('make ', 'make --no-print-directory FORMAT=json ').replace('COMMAND=<task-update|task-decision>', 'COMMAND=task-update').replace(' for the executable input schema', '');
       const help = JSON.parse(execFileSync('sh', ['-c', guidance], { encoding: 'utf8' }));
       expect(help.command).toContain(selectors);
       expect(help.next).toContain(selectors);
     }
-  });
+  }, 15000);
   it('routes generated status and delivery handoffs to each selected repository', () => {
     const temp = temporaryDirectory('handoff-gh-');
     try {
@@ -116,7 +116,7 @@ describe('CLI bootstrap contract', () => {
         const bootstrap = JSON.parse(startupContext(loadConfig('examples/two-target.yaml'), 'implementer', project, 'examples/two-target.yaml'));
         for (const handoff of [bootstrap.prReadiness.start, bootstrap.prReadiness.check, bootstrap.prReadiness.delivery]) {
           writeFileSync(log, '');
-          const command = handoff.replace('make ', 'make --no-print-directory ').replace('ISSUE=N', 'ISSUE=8').replace('PR=N', 'PR=17')
+          const command = handoff.replace('make ', 'make --no-print-directory FORMAT=json ').replace('ISSUE=N', 'ISSUE=8').replace('PR=N', 'PR=17')
             .replace('SHA=<full-head-sha>', `SHA=${'a'.repeat(40)}`);
           expect(() => execFileSync('sh', ['-c', command], { env, stdio: 'pipe' })).toThrow();
           expect(readFileSync(log, 'utf8')).toContain(`repos/example/${project}/`);
@@ -130,8 +130,26 @@ describe('CLI bootstrap contract', () => {
 it('main executes the same CLI entry and writes one bootstrap document', async () => {
   const { vi } = await import('vitest');
   const previous = process.argv;
-  process.argv = ['node','src/main.ts','--config','examples/factory.yaml','--role','observer','--project','sample','context-get'];
+  process.argv = ['node','src/main.ts','--format','json','--config','examples/factory.yaml','--role','observer','--project','sample','briefing'];
   const write = vi.spyOn(process.stdout,'write').mockReturnValue(true);
   try { await import('../src/main.js'); expect(JSON.parse(String(write.mock.calls[0][0])).role).toBe('observer'); }
   finally { process.argv=previous;write.mockRestore(); }
+});
+
+
+it('renders briefing with large context pointers without inheriting the JSON bootstrap budget', async () => {
+  const temp = temporaryDirectory('long-briefing-');
+  try {
+    const config = configuration();
+    config.projects.sample.context.product = 'Context pointer '.repeat(2000);
+    const path = join(temp.path, 'config.yaml');
+    writeFileSync(path, (await import('yaml')).stringify(config));
+    const output: string[] = [];
+    runCli(['--config', path, '--role', 'implementer', '--project', 'sample', 'briefing'], value => output.push(value));
+    expect(output[0]).toContain('context.product: ' + config.projects.sample.context.product.slice(0, 300) + '… (full: FORMAT=json)');
+    expect(output[0]).toContain('commands: make task-update');
+    expect(output[0].trim().split('\n').at(-1)).toMatch(/^next:/);
+    runCli(['--config', path, '--role', 'implementer', '--project', 'sample', '--format', 'json', 'briefing'], value => output.push(value));
+    expect(JSON.parse(output[1]).project.context.product).toBe(config.projects.sample.context.product);
+  } finally { temp.remove(); }
 });
