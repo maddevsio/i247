@@ -552,8 +552,10 @@ it('refuses acceptance until earlier review is published and passed for the same
   expect(() => decide()).toThrow('Earlier decision review');
   review();
   f.pull.head.sha = previousSha;
+  run('task-result', { pr: 17, summary: 'New head verified' });
   expect(() => decide()).toThrow('Earlier decision review');
   f.pull.head.sha = candidateSha;
+  run('task-result', { pr: 17, summary: 'Original head restored' });
   expect(decide().result).toMatchObject({ status: 'published' });
 });
 

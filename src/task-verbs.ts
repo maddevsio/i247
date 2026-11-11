@@ -64,7 +64,6 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   }
   const pull = 'pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null;
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
-  if (decision && (!state?.progress || state.progress.sha !== pull!.head.sha || state.progress.requirementsHash !== state.requirements.hash)) throw new VerbRefusal(`no task-result for ${pull!.head.sha}; wait for the implementer`);
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
   // Assignment receipts keep their derived target ID; find retries by the semantic fingerprint.
   if (pull) {
@@ -77,6 +76,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
       }
     }
   }
+  if (decision && (!state?.progress || state.progress.sha !== pull!.head.sha || state.progress.requirementsHash !== state.requirements.hash)) throw new VerbRefusal(`no task-result for ${pull!.head.sha}; wait for the implementer`);
   const semantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: pull?.head.sha, generation: coordinator ? null : assignment!.id });
   const prefix = `verb-${semantic}-`;
   const candidate = state?.requests.findLast(r => r.id.startsWith(prefix));
