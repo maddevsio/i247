@@ -68,6 +68,7 @@ it('aggregates the complete workflow with one read per collection and unique CI 
   expect(board.tasks.map(t => t.next.action)).toEqual(['Verify admission and assign implementer', 'Implement candidate', 'Publish task-result (CI green)',
     'Obtain independent review', 'Obtain independent acceptance', 'Run guarded deliver', 'Wait for dependencies; inspect task-status', 'Verify admission and assign implementer']);
   expect(board.tasks[6].dependencies.items[0].satisfied).toBe(false);
+  expect(board.tasks[5].readiness?.blockers).toContainEqual(expect.objectContaining({ criterion: 'Base ancestry unknown' }));
   expect(calls).toHaveLength(2);
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(1);
   const text = renderBoard(board);

@@ -29,7 +29,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
     const pull = candidates.length === 1 ? candidates[0] : null;
     let readiness: ReturnType<typeof prStatus> | null = null;
     if (pull) {
-      const facts = { pull, checks: [], reviews: [], metadata: task.requirementsCurrent ? observation.metadata : null,
+      const facts = { pull, behind: null, checks: [], reviews: [], metadata: task.requirementsCurrent ? observation.metadata : null,
         issueBodyHash: createHash('sha256').update(issue.body ?? '').digest('hex') };
       if (!ciByHead.has(pull.head.sha)) ciByHead.set(pull.head.sha, observeCi(contract, facts));
       readiness = prStatus(contract, facts, ciByHead.get(pull.head.sha));

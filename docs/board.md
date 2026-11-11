@@ -21,3 +21,7 @@ not fetched per issue; inspect `task-status` before assigning a legacy task.
 Missing dependency facts, result declarations and decisions stay unknown.
 
 The command does not publish, write project state, dispatch CI or schedule work.
+
+Base ancestry remains unknown in the board snapshot. Inspect `pr-status` for a
+selected candidate before delivery; guarded delivery observes current ancestry.
+The board does not add a comparison request for each open PR.
