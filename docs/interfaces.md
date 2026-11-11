@@ -98,8 +98,12 @@ make task-edit PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
 Unlike creation input, editing input includes the full header table (columns and
 three rows in the project's language), followed by the same four validated sections.
 Reference validation and section rendering are shared with `task-new`.
-The command preserves the metadata and execution sections byte-for-byte, including
-assignment, cycle, results and decisions. Their requirements snapshot stays unchanged,
+The command preserves existing receipt values, assignments, cycle, results and
+decisions, and retains the execution section bytes. It adds a command receipt
+before editing requirements and records its end and exit 0 after edit readback.
+An uncertain write leaves the saved receipt available for explicit retry with
+the original input; retries retain its start time. The receipt includes the
+original shell-quoted recovery command. The requirements snapshot stays unchanged,
 so `task-status` reports previous-requirements evidence until supported reconciliation.
 
 Dry run prints the resulting body without writing. Remove `DRY_RUN` to edit;

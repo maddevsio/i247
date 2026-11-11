@@ -3,13 +3,14 @@ import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
 import { english, translations, taskText, references, renderTaskTemplate } from './task-template.js';
 import { managedSection } from './markdown-source.js';
-import { metadataStart, metadataEnd, readBodyState, refusePendingPublication } from './github-body.js';
+import { commandReceipt, finishCommand } from './command-receipt.js';
+import { metadataStart, metadataEnd, readBodyState, refusePendingPublication, replaceBodyState } from './github-body.js';
 import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js';
 import { readFileSync } from 'node:fs';
 import { VerbRefusal } from './verb-refusal.js';
 import { retiredPublicationBody, supersedePublications } from './publication-state.js';
 
-/** Replace requirements only; retain all managed bytes and leave old evidence bound to its old hash. */
+/** Replace requirements with a durable command start; leave old evidence bound to its old hash. */
 export function runTaskEdit(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {
   try {
     const allowed = ['config', 'project', 'role', 'session', 'issue', 'input-file', 'dry-run', 'format'];
@@ -50,12 +51,35 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
         return section ? [section] : [];
       }).sort((a, b) => a.start - b.start);
     if (sections.length === 2 && sections[0].end > sections[1].start) throw new Error('Overlapping managed sections');
-    const body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
+    let body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
     if (!values['dry-run']) {
       verifyBodyWriter(settings);
       if (schema.parse(github(endpoint)).body !== original.body) throw new Error('Issue changed before edit; read again before retry');
+      const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
+      const recovery = 'make -s task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file'].map(key => `${key === 'input-file' ? 'INPUT' : key.toUpperCase()}=${quote(values[key]!)}`).join(' ');
+      const proposed = commandReceipt(actor, { verb: 'task-edit', issue: number, pr: null, head: null, alias: actor.role, recovery }, { requirements }, new Date().toISOString());
+      const receipt = state.requests.find(entry => entry.id === proposed.id) ?? proposed;
+      if (receipt === proposed) {
+        state.requests.push(receipt);
+        state.version++;
+        state.updatedAt = receipt.command!.startedAt;
+        const started = replaceBodyState(source, state);
+        github(endpoint, { body: started });
+        if (schema.parse(github(endpoint)).body !== started) throw new Error('Task edit start readback mismatch; inspect before retry');
+      }
+      const latest = schema.parse(github(endpoint));
+      if (latest.body !== replaceBodyState(source, state)) throw new Error('Issue changed before edit completion; inspect before retry');
+      body = replaceBodyState(body, state);
       github(endpoint, { body });
       if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit readback mismatch; inspect before retry');
+      if (receipt.command!.finishedAt === null) {
+        finishCommand(receipt, new Date().toISOString(), 0);
+        state.version++;
+        state.updatedAt = receipt.command!.finishedAt!;
+        body = replaceBodyState(body, state);
+        github(endpoint, { body });
+        if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit completion readback mismatch; inspect before retry');
+      }
     }
     write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}`);
   } catch (error) {

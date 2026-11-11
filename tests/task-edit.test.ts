@@ -33,19 +33,21 @@ function editing() {
   return { f, path, input, output, args, run };
 }
 
-it('preserves exact metadata and execution bytes, including assignment/cycle/result/decisions across repeat edits and status reads', () => {
+it('preserves existing receipts and evidence while recording task-edit across repeat edits and status reads', () => {
   const s = editing();
   const state = canonicalState();
   state.requests.push(commandReceipt({ role: 'coordinator', sessionId: 'creation-thread' }, { verb: 'task-new', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Inspect the original creation request' }, { title: 'Task' }, state.updatedAt));
   state.progress = { sha: 'a'.repeat(40), reason: 'Previous result', next: 'Review', trigger: 'Ready', evidence: [], slices: [], at: state.updatedAt };
   state.decisions = [{ id: 'review', pr: 17, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer', sessionId: 'independent', sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [state.issue], reason: 'Old approval', at: state.updatedAt, revokedAt: null }];
   s.f.issues.get(8)!.body = replaceBodyState(s.f.issues.get(8)!.body, state);
-  const before = s.f.issues.get(8)!.body;
   s.run(['--format', 'json']);
   const body = JSON.parse(s.output[0]).body;
-  const section = managedSection(before, metadataStart, metadataEnd)!;
-  expect(body).toBe(`${execution}\n\n${before.slice(section.start, section.end)}\n\n${template}`);
-  expect(readBodyState(body, state.issue)).toEqual(state);
+  const completed = readBodyState(body, state.issue)!;
+  const edit = completed.requests.at(-1)!;
+  expect(edit.command).toMatchObject({ verb: 'task-edit', issue: 8, role: 'coordinator', sessionId: 'root', exit: 0, finishedAt: expect.any(String) });
+  expect(edit.command!.recovery).toContain(`INPUT='${s.input}'`);
+  expect(body).toBe(`${execution}\n\n${body.slice(managedSection(body, metadataStart, metadataEnd)!.start, managedSection(body, metadataStart, metadataEnd)!.end)}\n\n${template}`);
+  expect({ ...completed, version: state.version, updatedAt: state.updatedAt, requests: completed.requests.slice(0, -1) }).toEqual(state);
   expect(projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8)).toMatchObject({ requirementsCurrent: false });
   s.run();
   expect(s.f.issues.get(8)!.body).toBe(body);
@@ -108,7 +110,7 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   expect(() => s.run()).toThrow('changed before edit');
   s.f.hook();
   s.f.afterWrite(() => { s.f.issues.get(8)!.body += '\nExternal change'; });
-  expect(() => s.run()).toThrow('readback mismatch');
+  expect(() => s.run()).toThrow('start readback mismatch');
   expect(s.f.calls.filter(call => call.patch)).toHaveLength(1);
   s.f.config.projects.sample.githubReadiness!.bodyWriter = 'another-writer';
   writeFileSync(s.path, JSON.stringify(s.f.config));
@@ -139,8 +141,59 @@ it.each(['head', 'closed'])('persists retirement across an edit and later %s res
   s.run();
   const retired = s.f.state();
   expect(retired.requests[0].publication!.status).toBe('superseded');
-  expect(retired.version).toBe(state.version + 1);
+  expect(retired.version).toBe(state.version + 2);
   s.f.pull.head.sha = 'a'.repeat(40); s.f.pull.state = 'open';
   s.run();
   expect(s.f.state().requests[0].publication!.status).toBe('superseded');
+});
+
+it('persists the start before requirement edits and resumes the same receipt after interruption', () => {
+  const s = editing();
+  let starts = 0;
+  s.f.hook((endpoint, patch) => {
+    if (!patch || !endpoint.endsWith('/issues/8')) return;
+    starts++;
+    if (starts === 2) {
+      const receipt = s.f.state().requests.at(-1)!.command!;
+      expect(receipt).toMatchObject({ verb: 'task-edit', finishedAt: null, exit: null });
+      expect(s.f.issues.get(8)!.body).not.toContain('New requirements.');
+      throw new Error('Edit transport interrupted');
+    }
+  });
+  expect(() => s.run()).toThrow('Edit transport interrupted');
+  const started = s.f.state().requests.at(-1)!;
+  s.f.hook();
+  s.run();
+  const completed = s.f.state().requests.at(-1)!;
+  expect(completed.id).toBe(started.id);
+  expect(completed.command!.startedAt).toBe(started.command!.startedAt);
+  expect(completed.command).toMatchObject({ exit: 0, finishedAt: expect.any(String) });
+  expect(s.f.state().requests).toHaveLength(1);
+});
+
+it.each([2, 3])('keeps uncertain edit/completion readback recoverable at write %s', failAt => {
+  const s = editing();
+  let writes = 0;
+  s.f.afterWrite(() => {
+    if (++writes === failAt) s.f.issues.get(8)!.body += '\nConcurrent update';
+  });
+  expect(() => s.run()).toThrow(failAt === 2 ? 'Task edit readback mismatch' : 'completion readback mismatch');
+  expect(writes).toBe(failAt);
+  s.f.afterWrite();
+  s.run();
+  expect(s.f.state().requests).toHaveLength(1);
+  expect(s.f.state().requests[0].command!.exit).toBe(0);
+});
+
+it('refuses a concurrent metadata change after persisting command start', () => {
+  const s = editing();
+  let reads = 0;
+  s.f.hook((endpoint, patch) => {
+    if (endpoint.endsWith('/issues/8') && !patch && ++reads === 4) {
+      const state = s.f.state();
+      state.version++;
+      s.f.setState(state);
+    }
+  });
+  expect(() => s.run()).toThrow('changed before edit completion');
 });
