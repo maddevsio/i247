@@ -13,7 +13,7 @@ export function boundHistory(state: BodyState, requestId = state.requests.at(-1)
     if (excess > 0) throw new VerbRefusal(`Metadata ${name} limit ${limit}: all remaining entries are pending or referenced`);
     return retained;
   }
-  const pendingIds = new Set(state.requests.filter(r => r.publication?.status === 'pending' || (r as { command?: { finishedAt: string | null } }).command?.finishedAt === null).map(r => r.id));
+  const pendingIds = new Set(state.requests.filter(r => r.publication?.status === 'pending' || r.command?.finishedAt === null).map(r => r.id));
   const histories = new Set(['requests', 'decisions', 'decisionAssignments', 'assignmentHistory', 'executionHistory', 'requirementsHistory']);
   // New live-state fields automatically become reference roots, including in-flight receipts.
   const roots = [JSON.stringify(Object.fromEntries(Object.entries(state).filter(([key]) => !histories.has(key)))),

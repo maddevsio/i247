@@ -1,3 +1,4 @@
+import { commandReceipt, finishCommand } from '../src/command-receipt.js';
 import { describe, expect, it } from 'vitest';
 import { boundHistory } from '../src/github-history.js';
 import { currentDecision, replaceBodyState, readBodyState, type BodyState } from '../src/github-body.js';
@@ -43,8 +44,10 @@ describe('bounded metadata history', () => {
 
   it('keeps #154 unfinished command receipts and their references at the 30-to-31 boundary', () => {
     const state = canonicalState();
-    const command = { ...request('in-flight'), command: { finishedAt: null, recovery: 'referenced', startedAt: bodyTime } };
-    const finished = { ...request('completed-command'), command: { finishedAt: bodyTime } };
+    const command = commandReceipt({ role: 'implementer', sessionId: 'worker' }, { verb: 'task-result', issue: 8, pr: 17, head: candidateSha, alias: 'implementer-8', recovery: 'referenced' }, { result: 'original' }, bodyTime);
+    const finished = structuredClone(command);
+    finished.id = 'completed-command';
+    finishCommand(finished, bodyTime, 0);
     state.requests = [command, request('referenced'), finished, ...Array.from({ length: 28 }, (_, i) => request(`r-${i}`))];
     boundHistory(state);
     expect(state.requests).toHaveLength(30);

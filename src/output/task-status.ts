@@ -20,6 +20,7 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus>, context
     status.trigger = 'Owner publishes task-result for this assignment/cycle';
   }
   const rendered = text(`#${status.issue} ${status.nativeState} · owner ${status.owner}`, {
+    commands: status.commands.map(command => command.summary),
     summary, depends: status.dependencies.complete ? status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—' : 'unknown', cycle: status.cycle, version: status.bodyVersion, phase: status.phase, reason: status.reason,
     wait: status.execution?.wait, trigger: status.trigger,
     recheck: status.decisions.flatMap(d => d.recheck ? [`${d.purpose}: ${d.recheck}`] : []),
