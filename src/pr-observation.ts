@@ -19,7 +19,7 @@ export function readinessForIssue(config: ProjectReadiness, issue: number): Read
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const url = z.url().startsWith('https://github.com/');
 export const pullSchema = z.object({ draft: z.boolean(), state: z.enum(['open', 'closed']), merged: z.boolean(), merge_commit_sha: sha.nullable(), number: z.number().int().positive(), body: z.string().nullable(),
-  base: z.object({ sha }).optional(), html_url: url, head: z.object({ sha, ref: z.string().optional() }), user: z.object({ login: z.string().min(1) }) });
+  base: z.object({ sha, ref: z.string().optional() }).optional(), html_url: url, head: z.object({ sha, ref: z.string().optional() }), user: z.object({ login: z.string().min(1) }) });
 const checkSchema = z.object({ id: z.number(), name: z.string(), head_sha: sha,
   status: z.string(), conclusion: z.string().nullable(), html_url: url, app: z.object({ slug: z.string() }) });
 const reviewSchema = z.object({ id: z.number(), commit_id: sha, state: z.string(),
@@ -50,6 +50,11 @@ export function githubPages<T>(endpoint: string, schema: z.ZodType<T>): T[] {
   throw new Error('GitHub observation exceeds 1000 records; unknown, no publication');
 }
 
+/** Compare against the live PR base; absent ancestry evidence stays unknown. */
+export function baseBehind(config: Pick<ReadinessConfig, 'repository'>, pull: { head: { sha: string }; base?: { sha: string } }) {
+  return pull.base ? z.object({ behind_by: z.number().int().nonnegative() }).parse(github(`repos/${config.repository}/compare/${pull.base.sha}...${pull.head.sha}`)).behind_by : null;
+}
+
 /** Observe native facts afresh. A missing check/review never becomes success. */
 export function observePr(config: ReadinessConfig, number: number) {
   const base = `repos/${config.repository}`;
@@ -64,7 +69,7 @@ export function observePr(config: ReadinessConfig, number: number) {
   const body = issue.body ?? '';
   let metadata: BodyState | null = readBodyState(body, issue.html_url);
   if (metadata && createHash('sha256').update(requirementsText(body)).digest('hex') !== metadata.requirements.hash) metadata = null;
-  return { pull, checks: checks.check_runs.sort((a, b) => a.id - b.id), reviews: reviews.sort((a, b) => a.id - b.id),
+  return { pull, behind: baseBehind(config, pull), checks: checks.check_runs.sort((a, b) => a.id - b.id), reviews: reviews.sort((a, b) => a.id - b.id),
     issueBodyHash: createHash('sha256').update(body).digest('hex'), metadata };
 }
 
