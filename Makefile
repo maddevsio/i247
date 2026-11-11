@@ -75,3 +75,14 @@ PHASE ?= gates
 .PHONY: ci-check
 ci-check:
 	@node --experimental-strip-types src/ci-runner-main.ts "$(PHASE)"
+
+TITLE ?=
+PARENT ?=
+DEPENDS ?=
+BLOCKS ?=
+DRY_RUN ?=
+task_new_quote = '$(subst ','"'"',$(1))'
+.PHONY: task-new
+task-new:
+	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n $(call task_new_quote,$(ROLE)) && test -n $(call task_new_quote,$(SESSION)) || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@node --import tsx src/main.ts --config $(call task_new_quote,$(CONFIG)) --project $(call task_new_quote,$(PROJECT)) --role $(call task_new_quote,$(ROLE)) --session $(call task_new_quote,$(SESSION)) task-new --title $(call task_new_quote,$(TITLE)) --input-file $(call task_new_quote,$(INPUT)) $(if $(PARENT),--parent $(call task_new_quote,$(PARENT))) $(if $(DEPENDS),--depends $(call task_new_quote,$(DEPENDS))) $(if $(BLOCKS),--blocks $(call task_new_quote,$(BLOCKS))) $(if $(DRY_RUN),--dry-run)

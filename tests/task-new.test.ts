@@ -1,0 +1,144 @@
+import { writeFileSync } from 'node:fs';
+import { afterEach, expect, it, vi } from 'vitest';
+import { runCli } from '../src/cli.js';
+import { requirementsText } from '../src/markdown-source.js';
+import { temporaryDirectory } from './temp-directory.js';
+import { configuration } from './fixture.js';
+import { execFileSync } from 'node:child_process';
+
+const cleanups: (() => void)[] = [];
+afterEach(() => { for (const cleanup of cleanups.splice(0)) cleanup(); });
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+
+const quality = '- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.';
+const source = `## Problem / goal\n\nCreate bounded tasks.\n\n## In scope\n\n- Validation.\n\n## Out of scope\n\n- Migration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — Validates input.\n${quality}\n`;
+
+function scenario() {
+  const temp = temporaryDirectory('task-new-');
+  cleanups.push(() => temp.remove());
+  const input = `${temp.path}/task.md`;
+  const configPath = `${temp.path}/config.json`;
+  const config = configuration();
+  writeFileSync(configPath, JSON.stringify(config));
+  writeFileSync(input, source);
+  const output: string[] = [];
+  const args = ['--config', configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--input-file', input, 'task-new'];
+  const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
+  const gh = vi.mocked(execFileSync);
+  gh.mockReset();
+  gh.mockImplementation((_cmd, args, options) => {
+    if (args!.includes('POST')) return JSON.stringify({ number: 90, body: JSON.parse(String((options as { input: string }).input)).body });
+    const number = Number(String(args![1]).split('/').at(-1));
+    return JSON.stringify({ number, state: 'closed' });
+  });
+  return { input, configPath, config, output, args, run, gh };
+}
+
+it('renders the exact template, resolves all links once, creates a ready issue and emits JSON', () => {
+  const s = scenario();
+    s.run(['--parent', '#1', '--depends', '#1,#2', '--blocks', '#3']);
+    expect(s.gh).toHaveBeenCalledTimes(4);
+    const created = JSON.parse(s.output[0]);
+    expect(created).toMatchObject({ repository: 'maddevsio/project-24-7', label: 'ready', issue: { number: 90 } });
+    expect(created.issue.body).toBe('| Field | Value |\n| --- | --- |\n| Parent | #1 |\n| Depends on | #1, #2 |\n| Blocks | #3 |\n\n' + source);
+    expect(requirementsText(created.issue.body)).toBe(created.issue.body.trim());
+    expect(s.gh.mock.calls.at(-1)![1]).toEqual(['api', '--method', 'POST', 'repos/maddevsio/project-24-7/issues', '--input', '-']);
+});
+
+it('dry run never writes; dependencies alone determine waiting, no dependencies means ready', () => {
+  const s = scenario();
+    s.gh.mockReturnValue(JSON.stringify({ number: 2, state: 'open' }));
+    s.run(['--dry-run', '--depends', '#2']);
+    expect(JSON.parse(s.output[0])).toMatchObject({ dryRun: true, labels: ['waiting'], language: 'en' });
+    s.run(['--dry-run', '--blocks', '#2']);
+    expect(JSON.parse(s.output[1]).labels).toEqual(['ready']);
+    s.run(['--dry-run']);
+    expect(JSON.parse(s.output[2]).body).toContain('| Parent | — |\n| Depends on | — |\n| Blocks | — |');
+    expect(s.gh).toHaveBeenCalledTimes(2);
+    expect(s.gh.mock.calls.every(call => !call[1]!.includes('POST'))).toBe(true);
+});
+
+it('rejects malformed template and AC codes before any GitHub read or write', () => {
+  const s = scenario();
+    const invalid: [string, string][] = [
+      [source.replace('## In scope', '## Wrong'), 'Expected section 2'],
+      [source.replace('- Validation.', ''), 'Empty section: In scope'],
+      [source + '\n## Extra\ntext', 'exactly four'],
+      ['Preamble\n' + source, 'no header or preamble'],
+      [source.replace('**AC-02**', '**AC-01**'), 'expected unchecked **AC-02**'],
+      [source.replace('**AC-01**', 'AC-01'), 'expected unchecked **AC-01**'],
+      [source.replace(quality, '- [ ] **AC-02** — Tests pass.'), 'Final quality criterion'],
+      [source.replace('green', 'passing'), 'green checks'],
+      [source.replace('head SHA', 'branch'), 'Final quality criterion'],
+      [source.replace('- [ ] **AC-01** — Validates input.\n' + quality, '```\nfake\n```'), 'unchecked AC-NN'],
+      [source.replace('- [ ] **AC-01** — Validates input.', '```\n- [ ] **AC-01** — Fake\n```'), 'expected unchecked **AC-01**'],
+      [source + '<!-- hidden -->', 'HTML comments'],
+      ['x'.repeat(60001), '60000 bytes'],
+      [source.replace('- [ ] **AC-01** — Validates input.\n' + quality, ''), 'Empty section'],
+    ];
+    for (const [text, error] of invalid) {
+      writeFileSync(s.input, text);
+      expect(() => s.run()).toThrow(error);
+    }
+    expect(s.gh).not.toHaveBeenCalled();
+});
+
+it('rejects bad selectors, identity, project, title and references before writes', () => {
+  const s = scenario();
+    for (const option of ['config', 'project', 'role', 'session', 'title', 'input-file']) {
+      expect(() => s.run([], s.args.filter((_, index) => index !== s.args.indexOf(`--${option}`) && index !== s.args.indexOf(`--${option}`) + 1))).toThrow('requires');
+    }
+    const change = (flag: string, value: string) => s.args.map((arg, index) => index === s.args.indexOf(flag) + 1 ? value : arg);
+    for (const [args, error] of [
+      [change('--role', 'observer'), 'Forbidden'], [change('--role', 'implementer'), 'coordinator'],
+      [change('--project', 'unknown'), 'repository'], [change('--title', '   '), 'Title'],
+      [change('--title', 'x'.repeat(257)), 'Title'], [change('--title', 'a\nb'), 'Title'],
+    ] as [string[], string][]) expect(() => s.run([], args)).toThrow(error);
+    for (const extra of [['extra'], ['--db', 'state']]) expect(() => s.run(extra)).toThrow('requires');
+    for (const [flag, value] of [['parent', '#1,#2'], ['depends', '#1,#1'], ['blocks', '1'], ['depends', '#9007199254740992']]) expect(() => s.run([`--${flag}`, value])).toThrow(/references|parents/);
+    delete s.config.projects.sample.githubReadiness;
+    writeFileSync(s.configPath, JSON.stringify(s.config));
+    expect(() => s.run()).toThrow('repository');
+    expect(s.gh).not.toHaveBeenCalled();
+});
+
+it('fails closed for unknown dependencies, PRs, invalid states and uncertain creation without retries', () => {
+  const s = scenario();
+    for (const response of ['not json', JSON.stringify({ number: 99, state: 'closed' }), JSON.stringify({ number: 1, state: 'closed', pull_request: {} }), JSON.stringify({ number: 1, state: 'unknown' })]) {
+      s.gh.mockReturnValue(response);
+      expect(() => s.run(['--depends', '#1'])).toThrow(/resolve|Invalid issue/);
+    }
+    s.gh.mockImplementation(() => { throw new Error('network failure'); });
+    expect(() => s.run(['--depends', '#1'])).toThrow('Cannot resolve issue #1');
+    s.gh.mockClear();
+    expect(() => s.run()).toThrow('network failure');
+    expect(s.gh).toHaveBeenCalledTimes(1);
+    expect(s.output).toEqual([]);
+});
+
+it('normalizes CRLF and leaves fenced examples outside structural validation', () => {
+  const s = scenario();
+    writeFileSync(s.input, source.replace('- Validation.', '```\n## Example\n```\n- Validation.').replaceAll('\n', '\r\n'));
+    s.run(['--dry-run']);
+    expect(JSON.parse(s.output[0]).body).not.toContain('\r');
+});
+
+it('localizes Russian fields and headings, accepts English fallback, and falls back for unknown locales', () => {
+  const s = scenario();
+    s.config.projects.sample.language = 'ru';
+    writeFileSync(s.configPath, JSON.stringify(s.config));
+    s.run(['--dry-run']);
+    const body: string = JSON.parse(s.output[0]).body;
+    expect(body).toContain('| Поле | Значение |\n| --- | --- |\n| Родитель | — |\n| Зависит от | — |\n| Блокирует | — |');
+    const sections = ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'];
+    for (const heading of sections) expect(body).toContain(`## ${heading}`);
+    expect(requirementsText(body)).toBe(body.trim());
+    writeFileSync(s.input, body.slice(body.indexOf('## ')).replace(quality, '- [ ] **AC-02** — make check и CI check зелёные на head SHA; независимое ревью.'));
+    s.run(['--dry-run']);
+    expect(JSON.parse(s.output[1]).body).toContain('независимое ревью');
+    s.config.projects.sample.language = 'fr';
+    writeFileSync(s.configPath, JSON.stringify(s.config));
+    writeFileSync(s.input, source);
+    s.run(['--dry-run']);
+    expect(JSON.parse(s.output[2]).body).toContain('| Field | Value |');
+});
