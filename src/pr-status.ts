@@ -47,6 +47,8 @@ function nativeResult(source: string, config: ReadinessConfig, facts: PrObservat
   return { verdict: 'unknown' as const, status: '❔ unknown — independent decision required', owner: 'Assigned evidence owner', refs: [] as string[] };
 }
 
+export type PublicationObservations = { ci: Map<string, ReturnType<typeof ciSnapshot>>; briefs: Map<string, ReturnType<typeof ciActionableBrief>> };
+
 /** Stable configured outcomes remain present; native facts do not imply overall acceptance. */
 export function prStatus(config: ReadinessConfig, facts: PrObservation, verifiedCi?: ReturnType<typeof ciSnapshot> | null) {
   const metadata = facts.metadata;
@@ -105,16 +107,19 @@ export function replaceReadiness(body: string, section: string): string {
   return body.slice(0, body.indexOf(start)) + section + body.slice(body.indexOf(end) + end.length);
 }
 
-export function observeCi(config: ReadinessConfig, facts: PrObservation, completedJobs?: Parameters<typeof ciSnapshot>[2]) {
-  return config.outcomes.some(row => row.source === 'ci')
-    ? ciSnapshot({ ciSource: config.ciSource }, { sha: facts.pull.head.sha }, completedJobs) : null;
+export function observeCi(config: ReadinessConfig, facts: PrObservation, completedJobs?: Parameters<typeof ciSnapshot>[2], observations?: PublicationObservations) {
+  if (!config.outcomes.some(row => row.source === 'ci')) return null;
+  const sha = facts.pull.head.sha;
+  const snapshot = observations?.ci.get(sha) ?? ciSnapshot({ ciSource: config.ciSource }, { sha }, completedJobs);
+  observations?.ci.set(sha, snapshot);
+  return snapshot;
 }
 
 /** Compare publication facts, excluding transport timestamps and runner telemetry. */
 function publicationFacts(facts: PrObservation, ci?: ReturnType<typeof ciSnapshot> | null) {
   const { head, merge_commit_sha, ...pull } = facts.pull;
   return { head, ...pull, merge_commit_sha: facts.pull.merged ? merge_commit_sha : null,
-    issue: { hash: facts.issueBodyHash, metadata: facts.metadata }, checks: facts.checks, reviews: facts.reviews,
+    'issue metadata version': facts.metadata?.version, issue: { hash: facts.issueBodyHash, metadata: facts.metadata }, checks: facts.checks, reviews: facts.reviews,
     ci: ci ? { status: ci.status, reason: ci.reason, candidate: ci.candidate_sha, tested: ci.tested_sha,
       run: ci.run ? { id: ci.run.id, attempt: ci.run.run_attempt, sha: ci.run.head_sha, status: ci.run.status,
         conclusion: ci.run.conclusion, url: ci.run.html_url } : null,
@@ -131,11 +136,11 @@ export function publishReadiness(config: ReadinessConfig, number: number, expect
   return publishWithJobs(config, number, new Map(), expectedHead, prose);
 }
 
-function publishWithJobs(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }) {
+function publishWithJobs(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, observations?: PublicationObservations) {
   verifyBodyWriter(config);
   const first = observePr(config, number);
   if (expectedHead !== undefined && first.pull.head.sha !== expectedHead) throw new Error('Publication candidate SHA is stale');
-  const firstCi = observeCi(config, first, completedJobs);
+  const firstCi = observeCi(config, first, completedJobs, observations);
   const section = readinessMarkdown(prStatus(config, first, firstCi));
   const current = first.pull.body ?? '';
   let body: string;
@@ -151,7 +156,7 @@ function publishWithJobs(config: ReadinessConfig, number: number, completedJobs:
     body = desired;
   } else body = replaceReadiness(current, section);
   const second = observePr(config, number);
-  const secondCi = observeCi(config, second, completedJobs);
+  const secondCi = observeCi(config, second, completedJobs, observations);
   const changed = changedFacts(publicationFacts(first, firstCi), publicationFacts(second, secondCi));
   if (changed.length) throw new Error(`PR facts changed before publication: ${changed.join(', ')}; reconcile and explicitly retry`);
   if (body === current) return { changed: false, url: first.pull.html_url, head: first.pull.head.sha };
@@ -162,7 +167,7 @@ function publishWithJobs(config: ReadinessConfig, number: number, completedJobs:
 }
 
 /** Reconcile and publish first; delivery remains blocked if the incoming table was missing/stale. */
-export function prCheck(config: ReadinessConfig, number: number, expectedHead?: string) {
+export function prCheck(config: ReadinessConfig, number: number, expectedHead?: string, observations?: PublicationObservations) {
   const completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]> = new Map();
   const observed = observePr(config, number);
   const blockers: { criterion: string; owner: string; next: string }[] = [];
@@ -173,12 +178,12 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
   try { section = managedSection(beforeBody, start, end); }
   catch { return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
     blockers: [{ criterion: 'Malformed managed table', owner: config.bodyWriter, next: 'Use guarded prose cleanup with the current body hash, then retry pr-check' }] }; }
-  const initialCi = observeCi(config, observed, completedJobs);
+  const initialCi = observeCi(config, observed, completedJobs, observations);
   const initial = prStatus(config, observed, initialCi);
   const priorCurrent = section !== null && beforeBody.slice(section.start, section.end) === readinessMarkdown(initial);
-  const publication = publishWithJobs(config, number, completedJobs, observed.pull.head.sha);
+  const publication = publishWithJobs(config, number, completedJobs, observed.pull.head.sha, undefined, observations);
   const after = observePr(config, number);
-  const nativeCi = observeCi(config, after, completedJobs);
+  const nativeCi = observeCi(config, after, completedJobs, observations);
   const ci = nativeCi ? ciNext(nativeCi, after.pull.head.ref ?? '', String(number)) : null;
   const current = prStatus(config, after, nativeCi);
   const afterBody = after.pull.body ?? '';
@@ -188,5 +193,7 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
   const criteriaReady = blockers.length === 0 && tableCurrent;
   if (!priorCurrent || publication.changed) blockers.push({ criterion: 'Incoming required table was missing/stale; truthful table now published', owner: config.bodyWriter, next: 'Retry pr-check against the same current candidate' });
   if (!tableCurrent) blockers.push({ criterion: 'Facts changed after publication', owner: config.bodyWriter, next: 'Reconcile once more on the current event' });
-  return { ciBrief: nativeCi ? ciActionableBrief(nativeCi, ci!) : null, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady, published: tableCurrent, changed: publication.changed, head: current.head, nativeCi, ci, blockers };
+  const ciBrief = nativeCi ? observations?.briefs.get(current.head) ?? ciActionableBrief(nativeCi, ci!) : null;
+  if (ciBrief) observations?.briefs.set(current.head, ciBrief);
+  return { ciBrief, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady, published: tableCurrent, changed: publication.changed, head: current.head, nativeCi, ci, blockers };
 }

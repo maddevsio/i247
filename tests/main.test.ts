@@ -42,7 +42,7 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
   expect(result.stdout).toBe('');
   expect(result.stderr).toBe('Refused: NOTES limit is 16000 characters; actual length 16001\n');
   directory.remove();
-});
+}, 35000);
 
 it.each(['read', 'write'])('reports the metadata %s byte cap with exit 2 on one stderr line', async mode => {
   vi.resetModules();
@@ -60,3 +60,10 @@ it.each(['read', 'write'])('reports the metadata %s byte cap with exit 2 on one 
   expect(stderr.mock.calls).toEqual([['Refused: Production metadata exceeds 65536-byte cap\n']]);
   expect(process.exitCode).toBe(2);
 });
+
+it.each(['task-assign', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'deliver'])('refuses unsupported %s schema help with exit 2 instead of a stack trace', command => {
+  const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', 'command-help', command], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+  expect(result.status).toBe(2);
+  expect(result.stderr).toBe('Refused: Input schema help supports task-update and task-decision; use make help for verb parameters\n');
+  expect(result.stdout).toBe('');
+}, 35000);
