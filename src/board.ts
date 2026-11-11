@@ -32,7 +32,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
       readiness = prStatus(contract, facts, ciByHead.get(pull.head.sha));
     }
     const marks = Object.fromEntries(contract.outcomes.map(outcome => [outcome.id, readiness?.rows.find(row => row.id === outcome.id)?.verdict ?? 'unknown']));
-    const passed = (source: string) => contract.outcomes.filter(row => row.source === source && row.requiredForDelivery).every(row => marks[row.id] === 'passed');
+    const passed = (source: string) => contract.outcomes.filter(row => row.source === source && readiness!.rows.find(mark => mark.id === row.id)!.requiredForDelivery).every(row => marks[row.id] === 'passed');
     let actor = task.owner;
     let next = task.execution?.next ?? task.next;
     let actionable = false;

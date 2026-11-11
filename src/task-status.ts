@@ -1,6 +1,7 @@
+import { configuredDecision, decisionsFor } from './decisions.js';
 import { observeDependencies } from './task-dependencies.js';
 import { evaluateAdvisory } from './advisory.js';
-import { currentDecision, pendingPublications } from './github-body.js';
+import { pendingPublications } from './github-body.js';
 import { createHash } from 'node:crypto';
 import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
 import { readinessForIssue } from './pr-observation.js';
@@ -78,8 +79,8 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
   const parent = taskStatus(observation);
   const metadata = observation.metadata;
   const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
-    const purpose = row.source === 'review' ? 'review' as const : 'acceptance' as const;
-    return { scope: row.id, purpose, decision: currentDecision(parent.requirementsCurrent ? metadata : null, purpose, row.id, metadata?.progress?.sha ?? parent.progress?.revision ?? '', config.decisionRoles?.[purpose]) };
+    const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
+    return { scope: row.id, purpose, decision: configuredDecision(config, parent.requirementsCurrent ? metadata : null, purpose, row.id, metadata?.progress?.sha ?? parent.progress?.revision ?? '') };
   });
   const publication = pendingPublications(metadata).map(r => ({ requestId: r.id, ...r.publication }));
   const failed = publication.filter(r => r.error !== null);

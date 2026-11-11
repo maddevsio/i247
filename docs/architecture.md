@@ -10,6 +10,9 @@ its dry run performs no GitHub writes.
 `cli.ts` dispatches commands; Make runs TypeScript through pinned tsx.
 `command-catalog.ts` supplies help and role bootstrap. `config.ts` validates
 projects, roles and profiles; `authorization.ts` checks trusted startup identity.
+`decisions.ts` normalizes configured purposes and legacy role selectors, validates
+product evidence and aggregates assigned decisions for delivery. `decide` selects
+the purpose from trusted caller role; `review` is its review-purpose alias.
 `command-help` uses the same Zod schemas as execution.
 
 `github-body.ts` defines managed data. `github-update.ts` guards writes and
