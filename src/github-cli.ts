@@ -25,7 +25,7 @@ export function runGithubCommand(command: string, values: Record<string, string 
   const config = loadConfig(values.config);
   const project = Object.hasOwn(config.projects, values.project) ? config.projects[values.project] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-  const settings = readinessForIssue(project.githubReadiness, Number(values.issue));
+  const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, Number(values.issue));
   if (task) {
     const status = projectTaskStatus(settings, Number(selector));
     const candidate = status.candidate ?? status.progress?.revision;

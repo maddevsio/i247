@@ -25,7 +25,7 @@ function beginBaseMerge(file: string, content: string) {
   git(['checkout', 'main']);
   const base = commit('base.txt', 'base update\n');
   git(['checkout', 'task']); git(['merge', '--no-commit', '--no-ff', 'main']);
-  return { approved, base };
+  return { approved, base, root: directory.path };
 }
 it('proves an actual clean base merge with byte-identical task patch', () => {
   const candidate = beginBaseMerge('task.txt', 'approved task\n');
@@ -53,7 +53,7 @@ it('names every earlier non-clean merge when the last base merge is clean', () =
   git(['checkout', 'main']); const base = commit('third.txt', 'third base\n');
   git(['checkout', 'task']); git(['merge', '--no-ff', 'main', '-m', 'clean final merge']);
   const head = revision();
-  const result = decisionCarryover({ approved, head, base }, git);
+  const result = decisionCarryover({ approved, head, base, root: '/target/notetaker' }, git);
   expect(result.carry).toBe(false);
   expect(result.recheck).toContain(`git show --remerge-diff ${first}; git show --remerge-diff ${second}`);
   expect(result.recheck).not.toContain(`git show --remerge-diff ${head}`);

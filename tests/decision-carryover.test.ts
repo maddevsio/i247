@@ -5,7 +5,7 @@ import { decisionCarryover } from '../src/decision-carryover.js';
 import { loadConfig } from '../src/config-file.js';
 import { parseConfig } from '../src/config.js';
 const approved = 'a'.repeat(40), head = 'b'.repeat(40), base = 'c'.repeat(40), oldBase = 'd'.repeat(40);
-const candidate = { approved, head, base };
+const candidate = { approved, head, base, root: '/target/notetaker' };
 function boundary(options: { parents?: string; ancestor?: string; mergeBase?: string; after?: string; before?: string; resolution?: string } = {}) {
   return vi.fn((args: string[]): string => {
     if (args.includes('--remerge-diff')) return options.resolution ?? '';
@@ -46,9 +46,10 @@ describe('decision carry-over', () => {
     expect(decisionCarryover(candidate).reason).toBe('git evidence unavailable');
     vi.mocked(execFileSync).mockReturnValue('single-parent');
     expect(decisionCarryover(candidate).reason).toBe('task commits changed');
-    expect(execFileSync).toHaveBeenCalledWith('git', ['show', '-s', '--format=%P', head], { encoding: 'utf8', input: undefined, timeout: 30000 });
+    expect(execFileSync).toHaveBeenCalledWith('git', ['show', '-s', '--format=%P', head], { cwd: '/target/notetaker', encoding: 'utf8', input: undefined, timeout: 30000, stdio: ['pipe', 'pipe', 'pipe'] });
   });
   it('fails closed when Git fails', () => {
+    expect(decisionCarryover({ ...candidate, root: undefined }).reason).toBe('git evidence unavailable');
     expect(decisionCarryover(candidate, () => { throw new Error('missing object'); })).toEqual({ carry: false, reason: 'git evidence unavailable' });
   });
 });
