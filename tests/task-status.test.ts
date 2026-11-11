@@ -24,6 +24,7 @@ function comment(id: number, record: Record<string, unknown>, author = 'blitz-13
     body: `<!-- project-24-7:${record.kind}:v1 -->\n\`\`\`json\n${JSON.stringify(record)}\n\`\`\`` };
 }
 const progress = () => ({ ...relation, kind: 'worker-progress', requestId: 'own-progress', revision: 'a'.repeat(40),
+  requirementsHash: requirements.hash,
   reason: 'Waiting for independent reviewer on PR16; task-status candidate under implementation.',
   next: 'github-pilot-worker supplies task-status candidate; supervisor routes reviewer.', trigger: 'Candidate gate and independent review reply',
   evidence: ['https://github.com/maddevsio/project-24-7/pull/16'],
@@ -50,7 +51,7 @@ const status = () => taskStatus(observeTask(settings(), 8));
 describe('bounded actionable GitHub task status', () => {
   it('retains reported facts and retry guidance through a failed publication projection', () => {
     const state = canonicalState();
-    state.progress = { sha: 'a'.repeat(40), at: now, reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', evidence: [], slices: [] };
+    state.progress = { sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, at: now, reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', evidence: [], slices: [] };
     state.requests = [{ id: 'result-request', digest: 'b'.repeat(64), publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: 'Publication uncertain' } }];
     currentBody = replaceBodyState(canonicalText, state);
     const config = settings(); delete config.pilot;
@@ -66,6 +67,41 @@ describe('bounded actionable GitHub task status', () => {
     const brief = JSON.parse(taskBrief(projectTaskStatus(settings(), 8), { project: 'sample', config: 'examples/factory.yaml' }));
     expect(brief.reason).toContain('requirements hash');
     expect(brief.reported).toMatchObject({ reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', requirementsCurrent: false });
+  });
+  it('keeps reconciled old reports stale and unknown provenance unknown through every status override', () => {
+    const state = canonicalState();
+    const oldHash = state.requirements.hash;
+    const newText = canonicalText + 'Changed requirements.\n';
+    state.requirements = { algorithm: 'sha256', hash: digest(newText), snapshot: newText };
+    state.progress = { sha: 'a'.repeat(40), requirementsHash: oldHash, at: now, reason: 'Blocked on dependency', next: 'Ask owner', trigger: 'Owner reply', evidence: [], slices: [] };
+    const config = settings(); delete config.pilot;
+    for (const closed of [false, true]) {
+      nativeState = closed ? 'closed' : 'open';
+      for (const failed of [false, true]) {
+        state.requests = failed ? [{ id: 'failed-result', digest: 'b'.repeat(64), publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: 'Uncertain' } }] : [];
+        currentBody = replaceBodyState(newText, state);
+        const result = projectTaskStatus(config, 8);
+        const brief = JSON.parse(taskBrief(result, { project: 'sample', config: 'examples/factory.yaml' }));
+        expect(brief.reported).toMatchObject({ reason: 'Blocked on dependency', next: 'Ask owner', trigger: 'Owner reply', requirementsHash: oldHash, requirementsCurrent: false });
+        expect(result.progress).toBeNull();
+        if (failed && !closed) expect(brief.next).toContain('failed-result');
+        if (closed) expect(brief.state).toBe('closed');
+      }
+    }
+    delete state.progress.requirementsHash;
+    currentBody = replaceBodyState(newText, state);
+    const unknown = projectTaskStatus(config, 8);
+    expect(unknown.reported).toMatchObject({ requirementsHash: null, requirementsCurrent: null });
+    expect(unknown.progress).toBeNull();
+    state.progress.requirementsHash = state.requirements.hash;
+    nativeState = 'open'; state.requests = [];
+    currentBody = replaceBodyState(newText, state);
+    const fresh = projectTaskStatus(config, 8);
+    expect(fresh.reported).toMatchObject({ requirementsHash: state.requirements.hash, requirementsCurrent: true });
+    expect(fresh.progress?.revision).toBe('a'.repeat(40));
+    state.progress = null;
+    currentBody = replaceBodyState(newText, state);
+    expect(projectTaskStatus(config, 8).reported).toBeNull();
   });
   it('preserves a reported blocker through the closed-issue projection and brief', () => {
     nativeState = 'closed';
