@@ -1,3 +1,4 @@
+import { prepareQueueMerge } from './queue-merge.js';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
@@ -65,19 +66,29 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
   for (const item of candidates.slice(0, limit)) {
     const contract = readinessForIssue(settings, item.issue);
     try {
-      const facts = observePr(contract, item.pr);
+      let facts = observePr(contract, item.pr);
       const status = prStatus(contract, facts);
       if (!facts.pull.merged && (facts.pull.state !== 'open' || facts.pull.draft)) throw new VerbRefusal(`${status.owner}: reconcile closed or draft PR #${item.pr}`);
-      const blocked = status.rows.filter(row => row.requiredForDelivery && row.verdict !== 'passed' && !contract.outcomes.some(outcome => outcome.id === row.id && outcome.source === 'ci'));
+      const requireEvidence = () => {
+      const current = prStatus(contract, facts);
+      const blocked = current.rows.filter(row => row.requiredForDelivery && row.verdict !== 'passed' && !contract.outcomes.some(outcome => outcome.id === row.id && outcome.source === 'ci'));
       if (blocked.length) throw new VerbRefusal(blocked.map(row => {
         const owners = facts.metadata?.decisionAssignments.filter(assignment => assignment.active && assignment.scope.includes(row.id)) ?? [];
         return owners.length ? owners.map(owner => `${owner.owner}: re-check ${facts.pull.head.sha}; make decide PROJECT=${projectId} ROLE=${owner.role} SESSION=${owner.sessionId} ISSUE=${item.issue} PR=${item.pr} VERDICT=${Object.values(decisionsFor(contract)).find(policy => policy.roles.includes(owner.role))!.verdicts.positive} NOTES=decision.txt; ${row.next}`).join('; ') : `${row.owner}: ${row.id}: ${row.next}`;
       }).join('; '));
+      };
+      requireEvidence();
       if (!facts.pull.merged) {
         const repository = z.object({ default_branch: z.string().min(1) }).parse(github(root));
         const base = z.object({ commit: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`${root}/branches/${encodeURIComponent(repository.default_branch)}`));
         const comparison = z.object({ behind_by: z.number().int().nonnegative() }).parse(github(`${root}/compare/${base.commit.sha}...${facts.pull.head.sha}`));
-        if (comparison.behind_by) throw new VerbRefusal(`${status.owner}: merge ${repository.default_branch} into PR #${item.pr}, run exact-head CI and re-check carry-over; factory clean-merge integration pending`);
+        if (comparison.behind_by) {
+          if (!facts.pull.head.ref) throw new VerbRefusal(`${status.owner}: PR branch unknown; reconcile before merge preparation`);
+          prepareQueueMerge({ root: project.root, repository: settings.repository, pr: item.pr, head: facts.pull.head.sha,
+            base: base.commit.sha, ref: facts.pull.head.ref, owner: status.owner }, project.deliveryQueue);
+          facts = observePr(contract, item.pr);
+          requireEvidence();
+        }
       }
       const ci = ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha, pr: String(item.pr) });
       if (ci.status !== 'success') {

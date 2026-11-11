@@ -1,0 +1,56 @@
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { z } from 'zod';
+import type { FactoryConfig } from './config.js';
+import { github } from './pr-observation.js';
+import { VerbRefusal } from './verb-refusal.js';
+
+type Settings = FactoryConfig['projects'][string]['deliveryQueue'];
+type Candidate = { root: string; repository: string; pr: number; head: string; base: string; ref: string; owner: string };
+const sha = z.string().regex(/^[a-f0-9]{40}$/);
+
+/** Prepare objects without a checkout, durably retain the candidate before its leased push. */
+export function prepareQueueMerge(candidate: Candidate, settings: Settings) {
+  const { root, repository, pr, head, base, ref, owner } = candidate;
+  sha.parse(head); sha.parse(base);
+  const git = (args: string[], input?: string) => execFileSync('git', args, { cwd: root, encoding: 'utf8', input,
+    timeout: settings.gitTimeoutMs, env: { ...process.env, GIT_AUTHOR_NAME: settings.commitAuthorName, GIT_AUTHOR_EMAIL: settings.commitAuthorEmail,
+      GIT_COMMITTER_NAME: settings.commitAuthorName, GIT_COMMITTER_EMAIL: settings.commitAuthorEmail }, stdio: ['pipe', 'pipe', 'pipe'] });
+  git(['check-ref-format', '--branch', ref]);
+  const observe = () => z.object({ number: z.literal(pr), state: z.literal('open'), draft: z.literal(false), merged: z.literal(false),
+    head: z.object({ sha, ref: z.literal(ref), repo: z.object({ full_name: z.literal(repository) }) }) }).parse(github(`repos/${repository}/pulls/${pr}`)).head.sha;
+  const live = observe();
+  const binding = { version: 1 as const, repository, pr, head, base, ref };
+  const directory = resolve(root, settings.stateDirectory);
+  const path = join(directory, createHash('sha256').update(JSON.stringify(binding)).digest('hex') + '.json');
+  const schema = z.strictObject({ version: z.literal(1), repository: z.literal(repository), pr: z.literal(pr), head: z.literal(head), base: z.literal(base), ref: z.literal(ref), merge: sha });
+  const load = () => schema.parse(JSON.parse(readFileSync(path, 'utf8')));
+  git(['fetch', '--no-tags', '--no-write-fetch-head', `https://github.com/${repository}.git`, live, base]);
+  if (!existsSync(path)) {
+    if (live !== head) throw new VerbRefusal(`${owner}: PR head changed before merge preparation; rerun deliver-queue against the current candidate`);
+    let tree: string;
+    try { tree = sha.parse(git(['merge-tree', '--write-tree', '--no-messages', head, base]).trim()); }
+    catch (error) {
+      if ((error as { status?: number }).status === 1) throw new VerbRefusal(`${owner}: merge conflict; git fetch origin; git switch ${ref}; git merge ${base}; resolve and publish task-result before retrying deliver-queue`);
+      throw error;
+    }
+    const merge = sha.parse(git(['commit-tree', tree, '-p', head, '-p', base], `Factory clean base merge for PR #${pr}\n`).trim());
+    mkdirSync(directory, { recursive: true });
+    const temporary = mkdtempSync(join(directory, 'prepare-'));
+    try {
+      const staged = join(temporary, 'plan.json');
+      writeFileSync(staged, JSON.stringify({ ...binding, merge }), { mode: 0o600, flush: true });
+      try { linkSync(staged, path); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
+    } finally { rmSync(temporary, { recursive: true, force: true }); }
+  }
+  const plan = load();
+  if (live !== head && live !== plan.merge) throw new VerbRefusal(`${owner}: PR head changed; inspect the retained merge plan and rerun deliver-queue`);
+  if (git(['show', '-s', '--format=%P', plan.merge]).trim() !== `${head} ${base}`
+    || git(['show', '--remerge-diff', '--format=', '--no-ext-diff', '--no-textconv', '--no-color', '--ignore-submodules=none', plan.merge]) !== '') throw new VerbRefusal(`${owner}: retained merge is not a proven clean base merge; inspect ${path}`);
+  if (live !== plan.merge) git(['push', `--force-with-lease=refs/heads/${ref}:${head}`, `https://github.com/${repository}.git`, `${plan.merge}:refs/heads/${ref}`]);
+  if (observe() !== plan.merge) throw new VerbRefusal(`${owner}: merge push readback uncertain; rerun deliver-queue to observe before retrying`);
+  return plan.merge;
+}
