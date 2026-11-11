@@ -1,3 +1,5 @@
+import { historyProtection } from './history-protection.js';
+import { withIssueWriter } from './issue-writer.js';
 import { english, translations, taskText, references, renderTaskTemplate } from './task-template.js';
 import { z } from 'zod';
 import { loadConfig } from './config-file.js';
@@ -25,6 +27,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
     if (!project?.githubReadiness) throw new Error('Project has no configured GitHub repository');
     const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, number);
+    return withIssueWriter(settings.repository, number, () => {
     const locale = translations[project.language] ?? english;
     const input = readFileSync(String(values['input-file']), 'utf8').replaceAll('\r\n', '\n').trim();
     const lines = input.split('\n');
@@ -43,7 +46,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const original = schema.parse(github(endpoint));
     const state = bodyMetadata.readBodyState(original.body, original.html_url);
     supersedePublications(settings, state);
-    bodyMetadata.refusePendingPublication(state);
+    bodyMetadata.refusePendingPublication(state, undefined, actor);
     if (!state) throw new Error('task-edit requires existing managed metadata; no migration');
     const source = original.body;
     const sections = [[bodyMetadata.metadataStart, bodyMetadata.metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
@@ -56,6 +59,7 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     if (!values['dry-run']) {
       verifyBodyWriter(settings);
       if (schema.parse(github(endpoint)).body !== original.body) throw new Error('Issue changed before edit; read again before retry');
+      const protection = historyProtection(settings, state);
       const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
       const recovery = 'make -s task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file'].map(key => `${key === 'input-file' ? 'INPUT' : key.toUpperCase()}=${quote(values[key]!)}`).join(' ');
       const now = new Date().toISOString();
@@ -72,28 +76,29 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
         state.updatedAt = receipt.command!.startedAt;
       }
       // Budget the requested requirements and receipt before persisting any start.
-      body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes);
+      body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
       if (receipt === proposed) {
-        const started = bodyMetadata.replaceBodyState(source, state, settings.metadataBudgetBytes);
+        const started = bodyMetadata.replaceBodyState(source, state, settings.metadataBudgetBytes, undefined, protection);
         github(endpoint, { body: started });
         if (schema.parse(github(endpoint)).body !== started) throw new Error('Task edit start readback mismatch; inspect before retry');
       }
       const latest = schema.parse(github(endpoint));
-      if (latest.body !== bodyMetadata.replaceBodyState(source, state, settings.metadataBudgetBytes)) throw new Error('Issue changed before edit completion; inspect before retry');
-      body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes);
+      if (latest.body !== bodyMetadata.replaceBodyState(source, state, settings.metadataBudgetBytes, undefined, protection)) throw new Error('Issue changed before edit completion; inspect before retry');
+      body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
       github(endpoint, { body });
       if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit readback mismatch; inspect before retry');
       if (receipt.command!.finishedAt === null) {
         commandLifecycle.finishCommand(receipt, new Date().toISOString(), 0);
         state.version++;
         state.updatedAt = receipt.command!.finishedAt!;
-        body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes);
+        body = bodyMetadata.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
         github(endpoint, { body });
         if (schema.parse(github(endpoint)).body !== body) throw new Error('Task edit completion readback mismatch; inspect before retry');
       }
     }
     const next = `Owner must run make task-reconcile PROJECT=${values.project} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${number}`;
     write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);
+    });
   } catch (error) {
     if (error instanceof VerbRefusal) throw error;
     throw new VerbRefusal(String(error));

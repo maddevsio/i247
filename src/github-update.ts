@@ -1,3 +1,6 @@
+import { historyProtection } from './history-protection.js';
+import type { HistoryProtection } from './github-history.js';
+import { withIssueWriter } from './issue-writer.js';
 import { boundHistory } from './github-history.js';
 import { earlierDecisionScopes, requireEarlierDecisions, decisionsFor, decisionPermission } from './decisions.js';
 import { supersedePublications } from './publication-state.js';
@@ -78,7 +81,7 @@ function initialState(config: ReadinessConfig, actor: Actor, issue: number, body
 const issueResponse = z.object({ number: z.number(), body: z.string(), html_url: z.url() });
 type IssueResponse = z.infer<typeof issueResponse>;
 
-function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessConfig): string {
+function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessConfig, protection: HistoryProtection): string {
   return replaceBodyState(before.body, state, settings.metadataBudgetBytes, body => {
   const cell = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
   const pending = pendingPublications(state);
@@ -103,21 +106,22 @@ function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessC
   lines.push(end);
   const section = managedSection(body, start, end);
   return section ? body.slice(0, section.start) + lines.join('\n') + body.slice(section.end) : lines.join('\n') + '\n\n' + body;
-  });
+  }, protection);
 }
 
 function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig) {
   supersedePublications(settings, state);
-  const heads = state.decisions.length > 30 ? new Map([...new Set(state.decisions.map(d => d.pr))].map(pr =>
-    [pr, z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`)).head.sha])) : undefined;
-  boundHistory(state, undefined, heads);
-  const body = issueBody(before, bodyStateSchema.parse(state), settings);
+  const protection = historyProtection(settings, state);
+  boundHistory(state, undefined, protection.heads, false, protection.carried);
+  const body = issueBody(before, bodyStateSchema.parse(state), settings, protection);
+  return withIssueWriter(settings.repository, settings.issue, () => {
   const preflight = issueResponse.parse(github(endpoint));
   if (JSON.stringify(preflight) !== JSON.stringify(before)) throw new Error(`Issue changed before write: ${readBodyState(preflight.body, preflight.html_url)?.version !== readBodyState(before.body, before.html_url)?.version ? 'issue metadata version' : 'issue body'}; reconcile and explicitly retry`);
   github(endpoint, { body });
   const readback = issueResponse.parse(github(endpoint));
   if (readback.body !== body) throw new Error('BODY readback mismatch; outcome uncertain, inspect before explicit retry');
   return readback;
+  });
 }
 
 /** Only fixed diagnostic facts escape; process messages can contain request bodies or credentials. */
@@ -189,13 +193,13 @@ function finishMutation(settings: ReadinessConfig, endpoint: string, requestId: 
 }
 
 /** The verb completes its receipt only after all of its publications have returned. */
-export function finishGithubCommand(settings: ReadinessConfig, requestId: string) {
+export function finishGithubCommand(settings: ReadinessConfig, requestId: string, exit = 0) {
   const endpoint = `repos/${settings.repository}/issues/${settings.issue}`;
   const before = issueResponse.parse(github(endpoint));
   const state = readBodyState(before.body, before.html_url)!;
   const receipt = state.requests.find(entry => entry.id === requestId)!;
   if (!receipt.command || receipt.command.finishedAt !== null) return state.version;
-  finishCommand(receipt, new Date().toISOString(), 0);
+  finishCommand(receipt, new Date().toISOString(), exit);
   state.version++;
   state.updatedAt = receipt.command.finishedAt!;
   writeIssue(endpoint, before, state, settings);
@@ -272,7 +276,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   if (before.number !== input.issue) throw new Error('GitHub returned another issue');
   const current = readBodyState(before.body, before.html_url);
   supersedePublications(settings, current);
-  refusePendingPublication(current, input.requestId);
+  refusePendingPublication(current, input.requestId, actor);
   const hash = digest({ actor, input });
   const previous = current?.requests.find(r => r.id === input.requestId);
   if (previous) {
