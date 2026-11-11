@@ -46,13 +46,19 @@ Keep one writer per conflicting checkout, file set and PR body. Do not restart
 stopped workers. Use the actual assigned T3 thread ID as `SESSION`; role selection
 is a trusted local operator boundary, not authentication against shell users.
 
-`make capacity` uses `capacitySource` in `examples/factory.yaml`, connected to Fleet on this machine.
-To connect elsewhere, set its `cwd` to your Fleet checkout; `command` is `[python3, -I, tools/agents/agent_capacity.py, --format, json]`.
-`cacheFile` holds sanitized observations in ignored `.state/`; paths are relative to the config file.
-Read `products[].quota` for quotas and `observed_at`/`freshness` for age; `cached: true` means reuse within 60 seconds.
-Only successful snapshots are cached. Malformed output includes a short JSON/schema diagnostic without source contents.
-Source commands receive the environment without `MAKEFLAGS`, `MFLAGS` and `MAKELEVEL`.
-Without `capacitySource`, capacity is `unknown`; failed sources also remain `unknown`, never inferred availability.
+`make capacity` collects subscription quotas in TypeScript by default, without Fleet or Python.
+Codex uses the local `codex app-server` account/rate-limit read endpoints; Claude uses
+read-only OAuth usage with credentials from `$CLAUDE_CONFIG_DIR/.credentials.json`
+or `~/.claude/.credentials.json`. Tokens are never refreshed, logged or cached.
+Read `products[].quota` for windows, Codex credit flags and `observed_at`/`freshness`.
+OpenCode and Kimi remain explicitly unknown until their collectors are ported.
+Built-in observations are live and uncached; failures stay unknown with a closed reason.
+
+Optional `capacitySource: { command: [program, arg], cwd: /path, cacheFile: ../.state/capacity.json }`
+selects an external JSON source. Paths are relative to the config file. Only successful
+external snapshots are cached for 60 seconds; malformed output includes a fixed
+JSON/schema diagnostic without source contents. External commands receive the environment
+without `MAKEFLAGS`, `MFLAGS` and `MAKELEVEL`. See [capacity](docs/capacity.md).
 
 Roles may optionally declare an ordered `candidates` list. Each entry specifies
 `profile`, `provider` and `model`; provider and model must exactly match that
