@@ -11,9 +11,9 @@ export async function waitForCi(
   let snapshot = options.initial ?? ciSnapshot(config, request);
   let selected = { ...request };
   for (;;) {
-    if (snapshot.status !== 'pending' && snapshot.status !== 'no-run') return snapshot;
     const remaining = deadline - Date.now();
     if (remaining <= 0) return { ...snapshot, status: 'unavailable' as const, reason: 'wait_timeout' };
+    if (snapshot.status !== 'pending' && snapshot.status !== 'no-run') return snapshot;
     if (snapshot.run) {
       selected = { ...selected, run: String(snapshot.run.id) };
       if (snapshot.run.status === 'queued') {
@@ -22,6 +22,7 @@ export async function waitForCi(
       }
     }
     await new Promise(resolve => setTimeout(resolve, Math.min(interval, remaining)));
+    if (Date.now() >= deadline) continue;
     interval = options.intervalMs ?? Math.min(interval * 2, 60000);
     snapshot = ciSnapshot(config, selected);
   }
