@@ -24,7 +24,7 @@ export function runGithubCommand(command: string, values: Record<string, string 
   const settings = selectReadiness(project.githubReadiness, values.contract, values.issue === undefined ? undefined : Number(values.issue));
   if (task) {
     const status = projectTaskStatus(settings, Number(selector));
-    write(values.format === 'brief' ? taskBrief(status) : `${values.format === 'markdown' ? taskStatusMarkdown(status) : JSON.stringify(status, null, 2)}\n`);
+    write(values.format === 'brief' ? taskBrief(status, { project: values.project, config: values.config }) : `${values.format === 'markdown' ? taskStatusMarkdown(status) : JSON.stringify(status, null, 2)}\n`);
   } else if (gate) {
     const result = prCheck(settings, Number(selector), values.sha);
     write(`${JSON.stringify(result, null, 2)}\n`);

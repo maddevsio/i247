@@ -3,7 +3,8 @@ import type { projectTaskStatus } from './task-status.js';
 type Status = Pick<ReturnType<typeof projectTaskStatus>, 'issue' | 'bodyVersion' | 'cycle' | 'nativeState' | 'phase' | 'owner' | 'reason' | 'next' | 'trigger' | 'url' | 'sourceRefs' | 'execution' | 'progress' | 'decisions' | 'advisory'>;
 
 /** Produce a bounded current-facts view; fail closed rather than discard blockers or verdicts. */
-export function taskBrief(status: Status): string {
+export function taskBrief(status: Status, context: { project: string; config: string }): string {
+  const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   const execution = status.execution;
   const progress = execution?.progress ?? null;
   const characters = progress === null ? [] : Array.from(progress);
@@ -29,7 +30,7 @@ export function taskBrief(status: Status): string {
     decisions: status.decisions.map(item => ({ scope: item.scope, purpose: item.purpose, verdict: item.decision?.verdict ?? 'unknown',
       reason: item.decision?.reason ?? null, evidence: item.decision?.evidence ?? [] })),
     links: [...new Set([status.url, ...status.sourceRefs, ...(status.progress?.refs ?? [])])],
-    fullCommand: `make task-status ISSUE=${status.issue} FORMAT=json`,
+    fullCommand: `make task-status ISSUE=${status.issue} FORMAT=json PROJECT=${quote(context.project)} CONFIG=${quote(context.config)}`,
   };
   const output = `${JSON.stringify(brief)}\n`;
   if (Buffer.byteLength(output, 'utf8') > 6 * 1024) {
