@@ -155,3 +155,9 @@ it('rejects dangling, duplicate and non-decision configured criteria', () => {
   settings.decisions!.acceptance.criterion = 'TASK-REVIEW';
   expect(() => parseConfig(config)).toThrow('Decision criteria must be unique');
 });
+
+it('requires configured decision outcomes before execution', () => {
+  const config = configuration();
+  delete config.projects.sample.githubReadiness!.taskDefaults;
+  expect(() => parseConfig(config)).toThrow('Decision criterion');
+});
