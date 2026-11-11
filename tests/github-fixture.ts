@@ -24,7 +24,7 @@ export function githubFixture() {
   issues.set(8, issue(8, replaceBodyState(canonicalText, canonicalState())));
   for (const number of [11, 12, 13, 14, 15, 18]) issues.set(number, issue(number, canonicalText));
   const pull = { number: 17, body: 'Human context before readiness.\n', html_url: 'https://github.com/maddevsio/project-24-7/pull/17',
-    draft: true, state: 'open', merged: false, merge_commit_sha: null as string | null, head: { sha: candidateSha }, user: { login: 'author' } };
+    base: { sha: candidateSha }, draft: true, state: 'open', merged: false, merge_commit_sha: null as string | null, head: { sha: candidateSha }, user: { login: 'author' } };
   const checks = [{ id: 1, name: 'check', head_sha: candidateSha, status: 'completed', conclusion: 'success', html_url: 'https://github.com/maddevsio/project-24-7/actions/runs/1', app: { slug: 'github-actions' } }];
   const ciSpy = vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => {
     const evidence = nativeCiEvidence();
@@ -41,6 +41,7 @@ export function githubFixture() {
     if (_command === 'flock') return '';
     const endpoint = args![1]; const patch = args!.includes('PATCH');
     calls.push({ endpoint, patch }); hook?.(endpoint, patch);
+    if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
     if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });
     if (endpoint.includes('/issues?')) return JSON.stringify([...issues.values()].filter(issue => issue.state === 'open' && issue.labels.some(label => label.name === 'waiting')));
     if (endpoint.includes('/check-runs')) return JSON.stringify({ total_count: checks.length, check_runs: checks });

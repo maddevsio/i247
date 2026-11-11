@@ -114,7 +114,10 @@ independent assignments use the current primary cycle.
 `--match-head-commit`, verifies the merged head, then closes and reads back the
 issue. Missing criteria, independent decisions or configured CI block delivery.
 On an uncertain merge or closure, repeat `deliver`; it observes the external
-state before attempting another side effect. It never bypasses GitHub guards.
+state before attempting another side effect. An open PR behind its live base is refused even with green head CI and decisions.
+The implementer must merge the base, rerun CI and publish task-result; status
+prioritizes this action. Missing base ancestry stays unknown and blocks delivery.
+It never bypasses GitHub guards.
 
 Successful verbs exit zero with one `next:` line. Pass `FORMAT=json` for their
 structured result. Expected role, ownership, argument and delivery refusals print one stderr line and
