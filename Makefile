@@ -1,26 +1,21 @@
-.PHONY: help setup build typecheck lint test duplicates deadcode specs check demo context-get capacity ci-status verify
+.PHONY: help setup build typecheck lint test duplicates deadcode check context-get capacity ci-status verify
 
 CONFIG ?= examples/factory.yaml
-DB ?= .state/factory.sqlite
 ROLE ?= coordinator
 SESSION ?= operator
 PROJECT ?=
 
 help:
-	@printf '%s\n' 'project-24-7 commands' '  make setup       Install pinned dependencies' '  make check       Required complete quality gate' '  make test        Tests and 100% coverage gate' '  make duplicates  Zero JSCPD findings' '  make deadcode    Zero dead-code findings' '  make verify TASK=id REVISION=sha CHECK=quality CHECKOUT=path ROLE=id SESSION=id  Run configured verification' '  make specs       Validate OpenSpec requirements' '  make build       Compile runtime' '  make demo        Run lifecycle demonstration' '  CONFIG=path DB=path ROLE=id SESSION=id configure runtime commands'
-	@printf '%s\n' '  make context-get ROLE=id PROJECT=id [CONFIG=path]  Read-only specialist bootstrap' '  make capacity [CONFIG=path]  Advisory command-backed capacity snapshot' '  make ci-check PHASE=identity|install|gates|summary  Structured hosted check' '  make ci-status SHA=full-sha [RUN=id]  Direct GitHub CI snapshot (MODE=head or pr-merge PR=id RUN=id)' '  make pr-status PR=N ISSUE=N FORMAT=markdown|json  Read-only PR readiness' '  make pr-status-update PR=N ISSUE=N  Explicit managed-section publisher' '  make task-status ISSUE=N FORMAT=markdown|json  Read-only actionable GitHub task status' '  Worker completion: docs/worker-protocol.md (assignment, INPUT, retry, CI, decisions, delivery)' '  make task-update ROLE=id SESSION=id INPUT=file; make task-decision ROLE=id SESSION=id INPUT=file' '  make pr-check PR=N ISSUE=N [SHA=full-sha]; make task-deliver PR=N ISSUE=N SHA=full-sha'
+	@node --import tsx src/main.ts help
 
 setup:
 	npm ci
 
-build typecheck lint test duplicates deadcode specs:
+build typecheck lint test duplicates deadcode:
 	npm run $@
 
 check:
 	npm run check
-
-demo:
-	@node --import tsx src/main.ts --config "$(CONFIG)" demo
 
 context-get:
 	@test "$(origin ROLE)" != file && test -n "$(ROLE)" || { echo 'context-get requires explicit ROLE=id' >&2; exit 1; }
@@ -41,7 +36,8 @@ ci-status:
 
 # Named configured Make target only; no caller-supplied command or arguments.
 verify:
-	@node --import tsx src/main.ts --config "$(CONFIG)" --db "$(DB)" --role "$(ROLE)" --session "$(SESSION)" --task "$(TASK)" --revision "$(REVISION)" --check "$(CHECK)" --checkout "$(CHECKOUT)" verify
+	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n "$(ROLE)" && test -n "$(SESSION)" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@node --import tsx src/main.ts --config "$(CONFIG)" --role "$(ROLE)" --session "$(SESSION)" --project "$(PROJECT)" --revision "$(REVISION)" --check "$(CHECK)" --checkout "$(CHECKOUT)" verify
 
 FORMAT ?= markdown
 
@@ -69,6 +65,11 @@ EXPECT_BODY_HASH ?=
 pr-check task-deliver:
 	@test -n "$(PR)" || { echo 'requires PR=number' >&2; exit 1; }
 	@node --import tsx src/main.ts --config "$(CONFIG)" --project "$(if $(PROJECT),$(PROJECT),sample)" --pr "$(PR)" $(if $(ISSUE),--issue "$(ISSUE)") --format json $(if $(CONTRACT),--contract "$(CONTRACT)") $(if $(SHA),--sha "$(SHA)") $@
+
+COMMAND ?=
+.PHONY: command-help
+command-help:
+	@node --import tsx src/main.ts --config "$(CONFIG)" --role "$(ROLE)" --project "$(PROJECT)" command-help "$(COMMAND)"
 
 # Node's dependency-free type stripper works even when npm installation fails.
 PHASE ?= gates

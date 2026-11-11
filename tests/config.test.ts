@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { stringify } from 'yaml';
 import { loadConfig } from '../src/config-file.js';
-import { parseConfig } from '../src/config.js';
+import { capabilitySchema, parseConfig } from '../src/config.js';
 import type { FactoryConfig } from '../src/config.js';
 
 function configuration(): FactoryConfig {
@@ -12,12 +12,12 @@ function configuration(): FactoryConfig {
 }
 
 describe('configuration', () => {
-  it('loads the documented topology and supports a terminal initial stage', () => {
+  it('rejects legacy tools configuration and unknown authorization permissions', () => {
     const config = configuration();
-    expect(config.topology.observers).toEqual(['observer']);
-    config.processes.feature.initial = 'done';
-    config.processes.feature.stages = { done: { role: null, transitions: {} } };
-    expect(parseConfig(config).processes.feature.initial).toBe('done');
+    const { permissions, ...role } = config.roles.implementer;
+    expect(() => parseConfig({ ...config, roles: { ...config.roles, implementer: { ...role, tools: permissions } } })).toThrow();
+    expect(() => capabilitySchema.parse('imaginary.endpoint')).toThrow();
+    expect(capabilitySchema.parse('github.update')).toBe('github.update');
   });
 
   it('rejects malformed YAML, unknown fields and empty project roots', () => {
@@ -58,7 +58,7 @@ describe('configuration', () => {
     expect(parseConfig(config).projects.sample.deliveryAuthority).toBeUndefined();
   });
 
-  it.each(['projects', 'profiles', 'roles', 'processes'] as const)('requires a nonempty %s registry', (key) => {
+  it.each(['projects', 'profiles', 'roles'] as const)('requires a nonempty %s registry', (key) => {
     const config = configuration();
     config[key] = {};
     expect(() => parseConfig(config)).toThrow('At least one');
@@ -68,9 +68,6 @@ describe('configuration', () => {
     ['profile', (config: FactoryConfig) => { config.roles.implementer.profile = 'absent'; }],
     ['coordinator role', (config: FactoryConfig) => { config.topology.coordinator = 'absent'; }],
     ['observer role', (config: FactoryConfig) => { config.topology.observers = ['absent']; }],
-    ['initial stage', (config: FactoryConfig) => { config.processes.feature.initial = 'absent'; }],
-    ['stage role', (config: FactoryConfig) => { config.processes.feature.stages.implementation.role = 'absent'; }],
-    ['transition stage', (config: FactoryConfig) => { config.processes.feature.stages.implementation.transitions.submit.to = 'absent'; }],
   ] as const)('rejects a dangling %s reference', (label, mutate) => {
     const config = configuration();
     mutate(config);
@@ -84,8 +81,7 @@ describe('configuration', () => {
   });
 
   it.each([
-    ['Capabilities', (config: FactoryConfig) => { config.roles.observer.tools.push('production.overview'); }],
-    ['Evidence requirements', (config: FactoryConfig) => { config.processes.feature.stages.review.transitions.approve.requires.push('review'); }],
+    ['Permissions', (config: FactoryConfig) => { config.roles.observer.permissions.push('capacity.snapshot'); }],
     ['Observers', (config: FactoryConfig) => { config.topology.observers.push('observer'); }],
   ] as const)('rejects duplicate %s', (message, mutate) => {
     const config = configuration();
@@ -93,12 +89,12 @@ describe('configuration', () => {
     expect(() => parseConfig(config)).toThrow(message);
   });
 
-  it.each(['assignment.claim', 'context.get', 'work.submit', 'check.record', 'check.run', 'review.record', 'acceptance.record'] as const)('rejects specialist capability %s for a renamed coordinator', (capability) => {
+  it.each(['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'] as const)('rejects specialist capability %s for a renamed coordinator', (capability) => {
     const config = configuration();
     config.roles.dispatcher = config.roles.coordinator;
     delete config.roles.coordinator;
     config.topology.coordinator = 'dispatcher';
-    config.roles.dispatcher.tools.push(capability);
+    config.roles.dispatcher.permissions.push(capability);
     expect(() => parseConfig(config)).toThrow('Coordinator cannot');
   });
 
@@ -114,29 +110,10 @@ describe('configuration', () => {
     expect(() => parseConfig(config)).toThrow();
   });
 
-  it.each(['task.create', 'context.get'] as const)('rejects unsupported observer capability %s', (capability) => {
+  it.each(['github.update', 'verification.run'] as const)('rejects unsupported observer capability %s', (capability) => {
     const config = configuration();
-    config.roles.observer.tools.push(capability);
-    expect(() => parseConfig(config)).toThrow('Observer supports overview and capacity only');
+    config.roles.observer.permissions.push(capability);
+    expect(() => parseConfig(config)).toThrow('Observer supports capacity only');
   });
 
-  it.each([
-    ['Terminal stage has transitions', (config: FactoryConfig) => {
-      config.processes.feature.stages.done.transitions = { restart: { to: 'implementation', requires: [] } };
-    }],
-    ['Active stage has no transitions', (config: FactoryConfig) => {
-      config.processes.feature.stages.implementation.transitions = {};
-    }],
-    ['Unreachable stage', (config: FactoryConfig) => {
-      config.processes.feature.stages.orphan = { role: null, transitions: {} };
-    }],
-    ['Stage cannot reach completion', (config: FactoryConfig) => {
-      config.processes.feature.stages.acceptance.transitions.finish.to = 'implementation';
-      delete config.processes.feature.stages.done;
-    }],
-  ] as const)('rejects invalid process graph: %s', (message, mutate) => {
-    const config = configuration();
-    mutate(config);
-    expect(() => parseConfig(config)).toThrow(message);
-  });
 });

@@ -1,4 +1,4 @@
-import { currentDecision } from './github-body.js';
+import { currentDecision, pendingPublications } from './github-body.js';
 import { createHash } from 'node:crypto';
 import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
 import type { ReadinessConfig } from './pr-observation.js';
@@ -72,12 +72,13 @@ export function projectTaskStatus(config: ReadinessConfig, number: number) {
     const purpose = row.source === 'review' ? 'review' as const : 'acceptance' as const;
     return { scope: row.id, purpose, decision: currentDecision(parent.requirementsCurrent ? metadata : null, purpose, row.id, parent.progress?.revision ?? '', config.decisionRoles?.[purpose]) };
   });
-  const publication = metadata?.requests.filter(r => r.publication?.status === 'pending').map(r => ({ requestId: r.id, ...r.publication })) ?? [];
+  const publication = pendingPublications(metadata).map(r => ({ requestId: r.id, ...r.publication }));
   const failed = publication.filter(r => r.error !== null);
   const screen = parent.nativeState !== 'closed' && parent.requirementsCurrent && failed.length ? { ...parent, phase: '⏳ pending — result recorded; publication incomplete',
     reason: 'Canonical result retained; publication failed or uncertain.', next: `${parent.owner} retries the same command/request: ${failed.map(r => r.requestId).join(', ')}`,
     trigger: 'Observe current SHA/cycle/requirements, then retry the existing operation; do not create another verdict' } : parent;
-  return { ...screen, bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], children, decisions, publication };
+  return { ...screen, bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], children, decisions, publication,
+    criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery })) };
 }
 
 /** Compact view; the full source-rich projection stays in JSON and collapsed details. */

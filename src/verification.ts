@@ -1,7 +1,20 @@
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
-import type { Factory } from './domain/engine.js';
-import type { Actor, VerificationResult } from './domain/types.js';
+import type { FactoryConfig } from './config.js';
+import { authorize, type Actor } from './authorization.js';
+
+interface VerificationResult {
+  passed: boolean;
+  command: string[];
+  checkout: string;
+  before: string | null;
+  after: string | null;
+  exitCode: number | null;
+  signal: string | null;
+  error: string | null;
+  stdout: string;
+  stderr: string;
+}
 
 function git(root: string, args: string[]): string {
   const result = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', timeout: 10000, maxBuffer: 65536 });
@@ -10,9 +23,13 @@ function git(root: string, args: string[]): string {
 }
 
 /** Only a trusted project's named Make target runs; caller arguments never become shell code. */
-export function runVerification(factory: Pick<Factory, 'beginVerification' | 'finishVerification'>, actor: Actor,
-  input: { taskId: string; revision: string; check: string; checkout: string }) {
-  const { attempt, root, check } = factory.beginVerification(actor, input);
+export function runVerification(config: FactoryConfig, actor: Actor,
+  input: { projectId: string; revision: string; check: string; checkout: string }): VerificationResult {
+  authorize(config, actor, 'verification.run');
+  const project = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId] : undefined;
+  const check = project?.verification?.[input.check];
+  if (!check || !/^[a-f0-9]{40}$/.test(input.revision)) throw new Error('Verification requires configured project/check and exact full revision');
+  const root = project!.root;
   const result: VerificationResult = { passed: false, command: ['make', '--no-print-directory', check.target],
     checkout: root, before: null, after: null, exitCode: null, signal: null, error: null, stdout: '', stderr: '' };
   try {
@@ -42,5 +59,5 @@ export function runVerification(factory: Pick<Factory, 'beginVerification' | 'fi
   } catch (error) {
     result.error = String(error).slice(0, 1024);
   }
-  return factory.finishVerification(actor, attempt.id, result);
+  return result;
 }

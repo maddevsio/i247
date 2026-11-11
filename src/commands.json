@@ -1,0 +1,80 @@
+[
+  {
+    "name": "context-get",
+    "inputs": "ROLE=id PROJECT=id [CONFIG=path]",
+    "description": "Read role bootstrap",
+    "permission": null
+  },
+  {
+    "name": "command-help",
+    "inputs": "COMMAND=task-update|task-decision ROLE=id PROJECT=id",
+    "description": "Read executable input schema",
+    "permission": null
+  },
+  {
+    "name": "task-status",
+    "inputs": "ISSUE=N [FORMAT=json|markdown]",
+    "description": "Read current owner, version, requirements and next action",
+    "permission": null
+  },
+  {
+    "name": "pr-status",
+    "inputs": "PR=N ISSUE=N [FORMAT=json|markdown]",
+    "description": "Read current PR readiness",
+    "permission": null
+  },
+  {
+    "name": "ci-status",
+    "inputs": "SHA=full-sha [PR=N REF=branch RUN=id]",
+    "description": "Observe exact-candidate hosted CI",
+    "permission": null
+  },
+  {
+    "name": "ci-check",
+    "inputs": "PHASE=identity|install|gates|summary",
+    "description": "Run hosted CI phase with Actions environment; emit structured check result",
+    "permission": null
+  },
+  {
+    "name": "pr-check",
+    "inputs": "PR=N ISSUE=N [SHA=full-sha]",
+    "description": "Check delivery prerequisites",
+    "permission": null
+  },
+  {
+    "name": "task-update",
+    "inputs": "ROLE=id SESSION=actual-thread-id INPUT=operation.json",
+    "description": "Publish authorized assignment, reconciliation, progress or retry",
+    "permission": "github.update"
+  },
+  {
+    "name": "task-decision",
+    "inputs": "ROLE=id SESSION=actual-thread-id INPUT=decision.json",
+    "description": "Publish your assigned independent decision or revoke it",
+    "permission": "github.decision"
+  },
+  {
+    "name": "verify",
+    "inputs": "ROLE=id SESSION=actual-thread-id PROJECT=id REVISION=full-sha CHECK=quality CHECKOUT=path",
+    "description": "Run configured verification on exact clean checkout; retain result as evidence",
+    "permission": "verification.run"
+  },
+  {
+    "name": "capacity",
+    "inputs": "[CONFIG=path]",
+    "description": "Read advisory capacity; absent observations stay unknown",
+    "permission": "capacity.snapshot"
+  },
+  {
+    "name": "pr-status-update",
+    "inputs": "PR=N ISSUE=N",
+    "description": "Publish managed readiness as the configured sole body writer",
+    "permission": "github.update"
+  },
+  {
+    "name": "task-deliver",
+    "inputs": "PR=N ISSUE=N SHA=full-sha",
+    "description": "Evaluate scoped exact-candidate delivery gate",
+    "permission": "github.update"
+  }
+]

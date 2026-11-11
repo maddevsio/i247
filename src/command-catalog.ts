@@ -1,0 +1,25 @@
+import commandMetadata from './commands.json' with { type: 'json' };
+import { z } from 'zod';
+import { capabilitySchema, type FactoryConfig } from './config.js';
+import { githubUpdateInput, githubDecisionInput } from './github-update.js';
+
+/** Supported Make commands; permissions are internal filters, never advertised endpoints. */
+export const commandCatalog = z.array(z.strictObject({
+  name: z.string().regex(/^[a-z][a-z-]*$/), inputs: z.string().min(1), description: z.string().min(1),
+  permission: capabilitySchema.nullable(),
+})).min(1).parse(commandMetadata);
+
+export function roleCommands(config: FactoryConfig, role: string) {
+  if (!Object.hasOwn(config.roles, role)) throw new Error(`Unknown role: ${role}`);
+  return commandCatalog.filter(command => command.permission === null || config.roles[role].permissions.includes(command.permission))
+    .map(({ name, inputs, description }) => ({ command: `make ${name}`, inputs, description }));
+}
+
+/** Uses the same operation schemas as execution, so help cannot drift into a second protocol. */
+export function commandHelp(config: FactoryConfig, role: string, command: string) {
+  if (!roleCommands(config, role).some(entry => entry.command === `make ${command}`)) throw new Error('Command unavailable for configured role');
+  const schema = command === 'task-update' ? githubUpdateInput : command === 'task-decision' ? githubDecisionInput : undefined;
+  if (!schema) throw new Error('Input schema help supports task-update and task-decision');
+  return { command: `make ${command} ROLE=${role} SESSION=<actual-T3-thread-id> INPUT=operation.json`, schema: z.toJSONSchema(schema),
+    next: 'Read make task-status ISSUE=N FORMAT=json for canonical version, ownership, cycle, criteria and next action. Use the actual assigned T3 thread as SESSION. Preserve requestId on explicit retry; never guess mechanical identifiers.' };
+}
