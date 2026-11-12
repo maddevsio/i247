@@ -27,6 +27,7 @@ const configSchema = z.strictObject({
   t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/) }).optional(),
   projects: dictionary(z.strictObject({
     root: text,
+    findingClasses: z.array(identifier).min(1).refine(unique, 'Finding classes must be unique').default(['race', 'stall', 'status-lie', 'contract', 'env', 'process', 'safety']),
     operatingRules: z.array(z.strictObject({
       id: identifier, text: z.string().trim().min(1).max(300),
       appliesTo: z.array(identifier).min(1).refine(unique, 'Rule roles must be unique'),

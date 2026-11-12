@@ -154,3 +154,13 @@ for explicit retry. Decision verbs complete after their comment and evidence
 publications return. Receipts report persisted command observations; they do
 not establish the state of a T3 thread. Assignment guards, stale detection and
 delivery identity propagation are tracked separately in #161.
+
+## Factory findings
+
+`finding` records process defects using the dedicated finding template and a
+project's `findingClasses` allowlist. It matches open `finding` issues by exact
+title and class; otherwise it creates a new issue. See the
+[finding command and publication recovery rules](task-verbs.md).
+`task-new FOUND_IN='#N'` adds a `Found in` reference; `task-edit` accepts and retains
+that optional row after `Blocks`. Finding references do not change dependency
+readiness.
