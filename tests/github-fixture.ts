@@ -66,6 +66,7 @@ export function githubFixture() {
         return JSON.stringify(entries);
       }
       const entry = issues.get(number)!;
+      if (args!.includes('PUT') && endpoint.endsWith('/labels')) entry.labels = JSON.parse(String((options as { input: string }).input)).labels.map((name: string) => ({ name }));
       if (args!.includes('POST') && endpoint.endsWith('/labels')) entry.labels.push({ name: 'ready' });
       if (args!.includes('DELETE') && endpoint.endsWith('/labels/waiting')) entry.labels = entry.labels.filter(label => label.name !== 'waiting');
       if (patch) { const payload = JSON.parse(String((options as { input: string }).input)); entry.body = payload.body; if (payload.labels) entry.labels = payload.labels.map((name: string) => ({ name })); afterWrite?.(endpoint); }

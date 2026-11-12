@@ -60,6 +60,7 @@ const configSchema = z.strictObject({
       metadataBudgetBytes: z.number().int().positive().max(maximumMetadataBudgetBytes).optional(),
       progressLimitMs: z.number().int().positive().optional(),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/),
+      issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: text, color: z.string().regex(/^[a-fA-F0-9]{6}$/) }) }).optional(),
       stateLabels: z.record(z.enum(['in-progress', 'in-review', 'changes-requested', 'in-acceptance', 'ready-to-deliver', 'needs-update']),
         z.strictObject({ name: text, color: z.string().regex(/^[a-fA-F0-9]{6}$/) })).refine(labels => unique(Object.values(labels).map(label => label.name)), 'State label names must be unique').optional(),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique'),

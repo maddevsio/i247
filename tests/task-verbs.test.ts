@@ -103,6 +103,7 @@ it.each(['pending', 'published'])('refuses the second writer during the result %
 });
 
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
+  f.config.projects.sample.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'in-progress', color: 'ededed' } };
   f.config.projects.sample.githubReadiness!.taskDefaults = configuration().projects.sample.githubReadiness!.taskDefaults;
   f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes = f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'decision');
   expect(f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.map(row => row.source)).toEqual(['result', 'ci', 'review']);
@@ -127,6 +128,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   f.issues.get(11)!.body = '| Depends on | #8 |';
   f.issues.get(11)!.labels = [{ name: 'waiting' }];
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
+  expect(f.issues.get(8)!.labels).toEqual([{ name: 'ready' }]);
   expect(branchExists).toBe(false);
   expect(vi.mocked(child.execFileSync).mock.calls.find(c => c[1]?.[0] === 'pr')![1]).not.toContain('--delete-branch');
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true });
