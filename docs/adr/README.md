@@ -19,3 +19,4 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0014 — No sequencing rules in coordinator instructions — roles, t3
 - 0015 — Change requirements only through task-edit — roles, github
 - 0016 — Explain what tools and agents each write — cli, roles
+- 0017 — The factory complements T3 Code — t3, roles, configuration
