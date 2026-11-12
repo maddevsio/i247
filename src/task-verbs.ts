@@ -83,7 +83,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
     if (!policy || (input.command === 'review' && purpose !== 'review')) throw new VerbRefusal('Decision recorded no current-cycle review criterion or configured purpose for this role');
     validateDecisionNotes(policy, input.verdict, input.notes);
   }
-  if (['task-start', 'task-result', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor, checkout);
+  if (['task-start', 'task-result', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor, checkout, candidateFacts?.pull.head.sha);
   const pull = candidateFacts?.pull ?? ('pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null);
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
