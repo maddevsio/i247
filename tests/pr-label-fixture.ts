@@ -2,7 +2,7 @@ import { loadConfig } from '../src/config-file.js';
 import { readinessForIssue } from '../src/pr-observation.js';
 
 export function labelSettings() {
-  return readinessForIssue(loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname).projects.sample.githubReadiness!, 8);
+  return readinessForIssue(loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname).projects.i247.githubReadiness!, 8);
 }
 
 export function bulkLabels(count: number) {

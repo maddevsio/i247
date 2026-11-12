@@ -20,7 +20,7 @@ export function canonicalState(number = 8): BodyState {
 export function githubFixture() {
   vi.spyOn(checkout, 'bindTaskCheckout').mockImplementation(() => {});
   const config = configuration();
-  config.projects.sample.githubReadiness!.taskDefaults!.outcomes = [{ id: 'SCOPE', meaning: 'Bounded proof', source: 'result', next: 'Owner supplies proof', requiredForDelivery: true }];
+  config.projects.example.githubReadiness!.taskDefaults!.outcomes = [{ id: 'SCOPE', meaning: 'Bounded proof', source: 'result', next: 'Owner supplies proof', requiredForDelivery: true }];
   const issues = new Map<number, { number: number; body: string; html_url: string; title: string; updated_at: string; state: string; labels: { name: string }[] }>();
   const issue = (number: number, body: string) => ({ number, body, html_url: taskUrl(number), title: `Task ${number}`, updated_at: bodyTime, state: 'open', labels: [{ name: 'ready' }] });
   issues.set(8, issue(8, replaceBodyState(canonicalText, canonicalState())));
@@ -63,7 +63,7 @@ export function sizedHistoryBody(requests: BodyState['requests'], render: () => 
 }
 
 export function checkpointRequest(state: BodyState, requestId: string) {
-  return { projectId: 'sample', issue: Number(state.issue.split('/').at(-1)), expectedVersion: state.version, requestId, action: 'checkpoint', assignmentId: state.assignment!.id, workCycle: state.assignment!.workCycle, progress: null,
+  return { projectId: 'example', issue: Number(state.issue.split('/').at(-1)), expectedVersion: state.version, requestId, action: 'checkpoint', assignmentId: state.assignment!.id, workCycle: state.assignment!.workCycle, progress: null,
     facts: { input: 'Current requirements', output: 'Candidate', resources: ['schema'], checkpointDue: null, wait: null, next: 'Review' } };
 }
 

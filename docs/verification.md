@@ -1,6 +1,6 @@
 # Configured verification
 
-Run `make verify ROLE=implementer SESSION=<actual-thread-id> PROJECT=sample
+Run `make verify ROLE=implementer SESSION=<actual-thread-id> PROJECT=example
 REVISION=<full-sha> CHECK=quality CHECKOUT=<expected-root>` with optional CONFIG.
 The role must hold the internal verification permission; startup identity never
 comes from operation payload fields. The named check resolves through trusted

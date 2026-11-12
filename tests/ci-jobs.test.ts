@@ -2,7 +2,9 @@ import { job, observe, reply, run } from './ci-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { ciNext } from '../src/ci.js';
 import { runCli } from '../src/cli.js';
-import { candidateSha as head } from './fixture.js';
+import { scopedConfigFile, candidateSha as head } from './fixture.js';
+
+const fixtureFile = scopedConfigFile();
 
 
 it.each(['queued', 'in_progress', 'waiting'])('keeps required %s jobs pending', status => {
@@ -31,12 +33,12 @@ it('keeps cancelled, failing, skipped and malformed completion distinct from suc
 it('reports native run and job timeouts using existing failure and exact-run retry guidance', () => {
 for (const result of [observe({ conclusion: 'timed_out' }, [{ ...job, conclusion: 'timed_out' }]), observe({}, [{ ...job, conclusion: 'timed_out' }])]) {
   expect(result).toMatchObject({ status: 'failure', reason: 'timed_out' });
-  expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `make ci-dispatch PROJECT='sample' PR='4' SHA='${head}' REF='feature'` });
+  expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `make ci-dispatch PROJECT='example' PR='4' SHA='${head}' REF='feature'` });
 }
 const write = vi.fn();
 for (const format of ['json', 'text']) {
   reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [{ ...job, conclusion: 'timed_out' }] });
-  runCli(['--format', format, '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42', '--pr', '4', '--ref', 'feature'], write);
+  runCli(['--format', format, '--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', head, '--run', '42', '--pr', '4', '--ref', 'feature'], write);
   expect(write.mock.calls.at(-1)![0]).toContain('timed_out');
   expect(write.mock.calls.at(-1)![0]).toContain('make ci-dispatch');
 }

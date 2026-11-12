@@ -22,7 +22,7 @@ let directory: ReturnType<typeof temporaryDirectory>;
 let main: string, own: string, common: string;
 let trees: { path: string; branch?: string; sha: string }[];
 let refs: string, dirty: string, remote: string, failure: string, unique: string;
-const run = (actor = actors.implementer) => runTaskVerb(f.config, actor, { command: 'task-cleanup', projectId: 'sample', issue: 8 });
+const run = (actor = actors.implementer) => runTaskVerb(f.config, actor, { command: 'task-cleanup', projectId: 'example', issue: 8 });
 const bind = (actor = actors.implementer, issue = 8, assignmentId = 'owned-work') => checkout.bindTaskCheckout('maddevsio/project-24-7', issue, assignmentId, actor);
 const file = () => path.join(common, 'factory-checkouts', fs.readdirSync(path.join(common, 'factory-checkouts'))[0]);
 function changeRecord(value: Record<string, unknown>) {
@@ -61,7 +61,7 @@ afterEach(() => { vi.restoreAllMocks(); directory.remove(); });
 it('binds ownership durably, deletes only delivered work and supports CLI JSON and completed retries', () => {
   bind();
   const write = vi.fn();
-  const args = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', 'task-cleanup'];
+  const args = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'example', '--issue', '8', 'task-cleanup'];
   runCli([...args, '--format', 'json'], write);
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
   expect(trees).toHaveLength(1); expect(refs).toBe('');
@@ -77,7 +77,7 @@ it('refuses open issues, unmerged PRs, absent publication and foreign canonical 
   expect(() => run({ role: 'constructor', sessionId: 'unknown' })).toThrow('Forbidden');
   f.issues.get(8)!.body = 'Legacy'; expect(() => run()).toThrow('own task');
   expect(() => runTaskVerb(f.config, actors.implementer, { command: 'task-cleanup', projectId: 'missing', issue: 8 })).toThrow('BODY contract');
-  delete f.config.projects.sample.githubReadiness; expect(() => run()).toThrow('BODY contract');
+  delete f.config.projects.example.githubReadiness; expect(() => run()).toThrow('BODY contract');
   expect(removedCalls()).toHaveLength(0);
 });
 it.each(['reviewer', 'acceptor'])('cleans only the separately bound %s checkout', role => {
@@ -164,7 +164,7 @@ it('reports the remaining branch deletion as JSON after a restarted partial clea
   failure = 'branch'; expect(() => run()).toThrow('uncertain'); failure = '';
   vi.mocked(process.cwd).mockReturnValue(main);
   const output = vi.fn();
-  runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', '--format', 'json', 'task-cleanup'], output);
+  runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'example', '--issue', '8', '--format', 'json', 'task-cleanup'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ command: 'task-cleanup', removed: ['feature/task'] });
 });
 
@@ -185,7 +185,7 @@ it('binds an explicit linked checkout from main and preserves binding refusals',
   expect(() => explicit(main)).toThrow('linked worktree');
   expect(() => explicit(directory.path)).toThrow('linked worktree');
   f.issues.get(8)!.state = 'open';
-  const start = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', '--checkout', own, 'task-start'];
+  const start = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'example', '--issue', '8', '--checkout', own, 'task-start'];
   runCli(start, () => {});
   f.issues.get(8)!.state = 'closed';
   expect(JSON.parse(fs.readFileSync(file(), 'utf8'))).toMatchObject({ path: own, branch: 'refs/heads/feature/task', plan: null });
@@ -193,7 +193,7 @@ it('binds an explicit linked checkout from main and preserves binding refusals',
   expect(() => explicit(own, 99)).toThrow('another task/session');
   expect(() => run()).toThrow('does not match');
   const output = vi.fn();
-  runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', '--checkout', own, '--format', 'json', 'task-cleanup'], output);
+  runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'example', '--issue', '8', '--checkout', own, '--format', 'json', 'task-cleanup'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
 });
 
@@ -227,18 +227,18 @@ it.each(['reviewer', 'acceptor'])('binds detached %s checkouts only at the decis
 
 it.each(['task-start', 'task-result'])('keeps detached checkouts forbidden for %s', command => {
   fs.rmSync(file()); delete trees[1].branch; f.issues.get(8)!.state = 'open';
-  expect(() => runTaskVerb(f.config, actors.implementer, { command, projectId: 'sample', issue: 8, ...(command === 'task-result' ? { pr: 17, summary: 'Done' } : {}) })).toThrow('linked worktree');
+  expect(() => runTaskVerb(f.config, actors.implementer, { command, projectId: 'example', issue: 8, ...(command === 'task-result' ? { pr: 17, summary: 'Done' } : {}) })).toThrow('linked worktree');
   expect(fs.readdirSync(path.join(common, 'factory-checkouts'))).toEqual([]);
 });
 
 it.each(['review', 'decide'])('publishes %s from a detached linked checkout at the observed PR head', command => {
   const actor = command === 'review' ? actors.reviewer : actors.acceptor;
   f.issues.get(8)!.state = 'open'; f.pull.merged = false;
-  runTaskVerb(f.config, actors.implementer, { command: 'task-result', projectId: 'sample', issue: 8, pr: 17, summary: 'Candidate ready' });
+  runTaskVerb(f.config, actors.implementer, { command: 'task-result', projectId: 'example', issue: 8, pr: 17, summary: 'Candidate ready' });
   fs.rmSync(file()); delete trees[1].branch;
-  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'DECISION', meaning: 'Independent decision', source: command === 'review' ? 'review' : 'decision', next: 'Decide', requiredForDelivery: false });
+  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'DECISION', meaning: 'Independent decision', source: command === 'review' ? 'review' : 'decision', next: 'Decide', requiredForDelivery: false });
   assignDecision(actor, ['DECISION'], 'decision-work');
-  const publish = () => runTaskVerb(f.config, actor, { command, projectId: 'sample', issue: 8, pr: 17, verdict: command === 'review' ? 'approve' : 'accept', notes: '## Checked\nExact candidate inspected' });
+  const publish = () => runTaskVerb(f.config, actor, { command, projectId: 'example', issue: 8, pr: 17, verdict: command === 'review' ? 'approve' : 'accept', notes: '## Checked\nExact candidate inspected' });
   trees[1].sha = 'b'.repeat(40); expect(publish).toThrow('linked worktree'); trees[1].sha = candidateSha;
   publish();
   expect(f.state().decisions).toEqual(expect.arrayContaining([expect.objectContaining({ sha: candidateSha })]));

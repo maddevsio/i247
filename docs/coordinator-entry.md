@@ -1,7 +1,7 @@
 # Coordinator entry
 
-Run `make briefing ROLE=coordinator PROJECT=sample`; keep PROJECT/CONFIG consistent.
-Read the configured intake, then `make task-status PROJECT=sample ISSUE=N FORMAT=json`.
+For this repository's default configuration, run `make briefing ROLE=coordinator PROJECT=i247`; keep PROJECT/CONFIG consistent.
+Read the configured intake, then `make task-status PROJECT=i247 ISSUE=N FORMAT=json`.
 Create tasks only through `make task-new`; see [creation inputs](interfaces.md#creating-tasks).
 Reconcile intake, owners and merged/closed PRs; specialists implement, analyse, review and accept.
 Assign bounded work with inputs, outputs, resources, owner, checkpoint and next trigger.
@@ -16,7 +16,7 @@ Persist fact links, T3 owners and alarm ID/state. Merge only authorized exact-SH
 with independent decisions and green gates;
 verify merge and close only completed issue scope. Root owns product/scope decisions.
 
-On start and after compaction, run `make -s handover PROJECT=sample
+On start and after compaction, run `make -s handover PROJECT=i247
 ROLE=coordinator SESSION=<actual-thread-id>` followed by `briefing`. The inventory
 reads open GitHub tasks, ownership bindings, publications and next actions.
 Private agent memory is not a source of factory rules. Record material facts as

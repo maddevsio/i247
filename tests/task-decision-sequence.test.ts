@@ -11,10 +11,10 @@ import { temporaryDirectory } from './temp-directory.js';
 
 
 it('preserves exact-SHA CI readiness when the observed PR has no branch name', () => {
-  verbState.f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Native candidate CI', source: 'ci', next: 'Observe configured checks', requiredForDelivery: true });
+  verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Native candidate CI', source: 'ci', next: 'Observe configured checks', requiredForDelivery: true });
   run('task-result', { pr: 17, summary: 'Verified candidate' });
   Reflect.deleteProperty(verbState.f.pull.head, 'ref');
-  const settings = readinessForIssue(verbState.f.config.projects.sample.githubReadiness!, 8);
+  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
   expect(prCheck(settings, 17).ci).toMatchObject({ state: 'verified-green', sha: data.candidateSha, ref: '', ref_url: null, command: null });
 });
 
@@ -54,7 +54,7 @@ it.each(['clean', 'resolution', 'unavailable', 'missing base', 'disabled'])('gat
     return base;
   });
   run('task-result', { pr: 17, summary: 'Merged candidate verified' });
-  const status = prStatus(readinessForIssue({ ...settings, root: verbState.f.config.projects.sample.root }, 8), observePr(readinessForIssue(settings, 8), 17));
+  const status = prStatus(readinessForIssue({ ...settings, root: verbState.f.config.projects.example.root }, 8), observePr(readinessForIssue(settings, 8), 17));
   expect(status.rows.find(row => row.id === 'REVIEW')!.verdict).toBe(mode === 'clean' ? 'passed' : 'unknown');
   if (mode === 'clean') {
     expect(assign('acceptor').alias).toBe('acceptor-8');
@@ -95,7 +95,7 @@ it.each(['review', 'decide', 'task-result'])('keeps a failed %s invocation bound
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(notes, 'Reviewed original head');
   fs.writeFileSync(config, JSON.stringify(verbState.f.config));
-  const argv = ['--config', config, '--project', 'sample', '--role', command === 'task-result' ? 'implementer' : 'reviewer',
+  const argv = ['--config', config, '--project', 'example', '--role', command === 'task-result' ? 'implementer' : 'reviewer',
     '--session', command === 'task-result' ? data.actors.implementer.sessionId : data.actors.reviewer.sessionId,
     '--issue', '8', '--pr', '17', '--format', 'json',
     ...(command === 'task-result' ? ['--summary', 'Verified original head'] : ['--verdict', 'approve', '--notes', notes]), command];
