@@ -76,6 +76,8 @@ projects:
             source: decision
             next: Assigned acceptor records own scoped decision
     context:
+      entry: README.md
+      directory: docs
       product: README.md
       architecture: docs/architecture.md
 profiles:

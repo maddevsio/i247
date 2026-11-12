@@ -3,6 +3,8 @@ projects:
   alpha:
     root: ../targets/alpha
     context:
+      entry: README.md
+      directory: docs
       product: README.md
       architecture: docs/architecture.md
     verification: &a2
@@ -41,6 +43,8 @@ projects:
   beta:
     root: ../targets/beta
     context:
+      entry: README.md
+      directory: docs
       product: README.md
       architecture: docs/architecture.md
     verification: *a2
