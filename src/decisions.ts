@@ -46,7 +46,7 @@ export function decisionPermission(config: Contract, purpose: string) {
   return config.decisions ? 'github.decision' : purpose === 'acceptance' ? 'acceptance.record' : 'review.record';
 }
 
-/** Later purposes use the same exact-head prerequisites for assignment and recording. */
+/** Later purposes use the same prerequisites for assignment and recording. */
 export function earlierDecisionScopes(config: ReadinessConfig, purpose: string) {
   const policies = Object.entries(decisionsFor(config));
   return policies.slice(0, policies.findIndex(([name]) => name === purpose)).flatMap(([name, policy]) => {
@@ -55,9 +55,9 @@ export function earlierDecisionScopes(config: ReadinessConfig, purpose: string) 
   });
 }
 
-export function requireEarlierDecisions(config: ReadinessConfig, state: BodyState, purpose: string, sha: string) {
+export function requireEarlierDecisions(config: ReadinessConfig, state: BodyState, purpose: string, sha: string, base?: string) {
   for (const earlier of earlierDecisionScopes(config, purpose)) {
-    if (configuredDecision(config, state, earlier.purpose, earlier.scope, sha)?.verdict !== 'passed') throw new VerbRefusal(`Earlier decision ${earlier.purpose} must be published and passed for ${sha}`);
+    if (resolvedDecision(config, state, earlier.purpose, earlier.scope, sha, base).decision?.verdict !== 'passed') throw new VerbRefusal(`Earlier decision ${earlier.purpose} must be published and passed for ${sha}`);
   }
 }
 

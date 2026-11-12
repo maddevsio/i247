@@ -9,7 +9,7 @@ await withGithubCommand(async () => {
   } catch (error) {
     const refusal = error instanceof ZodError ? new VerbRefusal(error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ')) : error;
     if (!(refusal instanceof VerbRefusal)) throw error;
-    process.stderr.write(`${refusal instanceof GithubRateLimit || refusal instanceof GithubReserve ? "" : "Refused: "}${refusal.message.replace(/[\r\n]+/g, ' ')}\n`);
+    process.stderr.write(`${refusal instanceof GithubRateLimit || refusal instanceof GithubReserve || refusal.message.startsWith('GitHub unavailable (') ? "" : "Refused: "}${refusal.message.replace(/[\r\n]+/g, ' ')}\n`);
     process.exitCode = 2;
   }
 });

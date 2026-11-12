@@ -6,15 +6,16 @@ import { VerbRefusal } from './verb-refusal.js';
 import { githubExec as execFileSync } from './github-process.js';
 import { z } from 'zod';
 import { github, githubPages, verifyBodyWriter, type ReadinessConfig } from './pr-observation.js';
+import type { PublicationObservations } from './pr-status.js';
 import { confirmPrCheck, prCheck } from './pr-status.js';
 
 /** A durable decision receipt precedes this explicitly retryable external publication. */
-export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker = 'Review') {
-  retirePublications(settings, settings.issue);
+export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker = 'Review', observations?: PublicationObservations) {
+  if (!observations?.candidate) retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
   const current = z.object({ head: z.object({ sha: z.string() }) }).parse(github(`${root}/pulls/${pr}`));
   if (current.head.sha !== sha) throw new Error('Decision candidate changed before comment publication');
-  const user = z.object({ login: z.string() }).parse(github('user'));
+  const user = observations?.writerVerified ? { login: settings.bodyWriter } : z.object({ login: z.string() }).parse(github('user'));
   const body = `${marker}: ${verdict.toUpperCase()} @ ${sha}\n\n${notes}\n\n<!-- ${requestId} -->`;
   const schema = z.object({ html_url: z.url(), body: z.string(), user: z.object({ login: z.string() }) });
   const endpoint = `${root}/issues/${pr}/comments`;
