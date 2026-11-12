@@ -11,6 +11,6 @@ export function renderPr(status: ReturnType<typeof prStatus>, metadata: BodyStat
   return text(`PR #${status.pr} ${status.readiness.replace('⏳', '❔')}`, {
     summary: summary, cycle: status.cycle, owner: status.owner, disposition: status.disposition,
     criteria: status.rows.filter(r => r.verdict !== 'passed').map(r => ({ [r.id]: r.status, owner: r.owner, next: r.next })),
-    publication: status.publication,
-  }, status.next);
+    publication: status.publication, stateLabel: status.stateLabel,
+  }, status.stateLabel?.drift ? status.stateLabel.fix : status.next);
 }

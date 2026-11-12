@@ -1,3 +1,4 @@
+import { writePrStateLabel } from './pr-state-label.js';
 import { deleteDeliveredBranch } from './delivery-branch.js';
 import { readBodyState, replaceBodyState } from './github-body.js';
 import { historyProtection } from './history-protection.js';
@@ -38,6 +39,7 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
   let checked = prCheck(settings, pr, before.head.sha, observations);
   if (checked.criteriaReady && checked.published && checked.changed) checked = confirmPrCheck(settings, pr, checked);
+  writePrStateLabel(settings, pr, checked.stateLabel);
   if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
   if (!before.merged) {
     githubProcess.githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', before.head.sha], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
