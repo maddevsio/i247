@@ -7,6 +7,7 @@ import { startupContext } from '../src/bootstrap.js';
 import { parseConfig } from '../src/config.js';
 import { loadConfig } from '../src/config-file.js';
 import { runCli } from '../src/cli.js';
+import { renderHelp } from '../src/output/command-help.js';
 import { commandHelp, roleCommands } from '../src/command-catalog.js';
 import { authorize } from '../src/authorization.js';
 import { createGithubTools, callTool } from '../src/tools.js';
@@ -272,6 +273,38 @@ it('keeps coordinator guidance available when the project has no GitHub contract
     runCli(['briefing', '--config', path, '--project', 'sample', '--role', 'coordinator', '--format', 'json'], value => output.push(value));
     expect(JSON.parse(output[0]).board).toBeUndefined();
   } finally { temp.remove(); }
+});
+
+
+it('explains command-owned headers and body-only NOTES in decision briefing and help', () => {
+  const config = configuration();
+  const instructions = [
+    'The command writes the header <marker>: <VERDICT> @ <sha> and the request marker.',
+    'Write only the body in NOTES: findings / Checked / For a human, as required; do not repeat the header or request marker.',
+  ];
+  for (const role of ['reviewer', 'acceptor']) {
+    const source = startupContext(config, role, 'sample');
+    for (const output of [source, renderBriefing(source)]) {
+      for (const instruction of instructions) expect(output).toContain(instruction);
+    }
+    for (const command of role === 'reviewer' ? ['review', 'decide'] : ['decide']) {
+      const help = commandHelp(config, role, command, 'sample', 'examples/factory.yaml');
+      expect(help.command).toContain(`make ${command} PROJECT=id ROLE=id SESSION=actual-thread-id`);
+      expect(help.command).toContain('NOTES=path');
+      for (const format of ['text', 'json']) {
+        const output: string[] = [];
+        runCli(['--config', 'examples/factory.yaml', '--project', 'sample', '--role', role, '--format', format, 'command-help', command], value => output.push(value));
+        for (const instruction of instructions) {
+          expect(output.join('')).toContain(instruction);
+          expect(renderHelp(help)).toContain(instruction);
+        }
+      }
+    }
+  }
+  for (const command of ['review', 'decide']) {
+    expect(() => commandHelp(config, 'implementer', command, 'sample', 'examples/factory.yaml')).toThrow('Command unavailable');
+  }
+  expect(JSON.parse(startupContext(config, 'implementer', 'sample')).decisionGuidance).toBeNull();
 });
 
 it('directs every specialist to download and inspect task-status attachments immediately', () => {

@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { capabilitySchema, type FactoryConfig } from './config.js';
 import { githubUpdateInput, githubDecisionInput } from './github-update.js';
 
+export const decisionNotesGuidance = 'The command writes the header <marker>: <VERDICT> @ <sha> and the request marker. Write only the body in NOTES: findings / Checked / For a human, as required; do not repeat the header or request marker.';
+
 /** Supported Make commands; permissions are internal filters, never advertised endpoints. */
 export const commandCatalog = z.array(z.strictObject({
   name: z.string().regex(/^[a-z][a-z-]*$/), inputs: z.string().min(1), description: z.string().min(1),
@@ -26,6 +28,11 @@ export function roleCommands(config: FactoryConfig, role: string) {
 /** Uses the same operation schemas as execution, so help cannot drift into a second protocol. */
 export function commandHelp(config: FactoryConfig, role: string, command: string, project: string, configPath: string) {
   if (!Object.hasOwn(config.projects, project)) throw new Error('Unknown project');
+  if (command === 'review' || command === 'decide') {
+    const entry = availableCommands(config, role).find(entry => entry.name === command);
+    if (!entry) throw new VerbRefusal('Command unavailable for configured role');
+    return { command: `make ${command} ${entry.inputs}`, schema: null, next: decisionNotesGuidance };
+  }
   const schema = command === 'task-update' ? githubUpdateInput : command === 'task-decision' ? githubDecisionInput : undefined;
   if (!schema) throw new VerbRefusal('Input schema help supports task-update and task-decision; use make help for verb parameters');
   if (!availableCommands(config, role).some(entry => entry.name === command)) throw new Error('Command unavailable for configured role');
