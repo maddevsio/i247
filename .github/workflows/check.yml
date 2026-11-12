@@ -160,3 +160,22 @@ jobs:
             dist/npm-cache-scenarios.json
           if-no-files-found: ignore
           retention-days: 7
+  macos-smoke:
+    runs-on: ${{ fromJSON(vars.CI_MACOS_RUNS_ON || '["macos-latest"]') }}
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 5
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        timeout-minutes: 5
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        timeout-minutes: 5
+        run: make setup
+      - name: Smoke source entry point
+        timeout-minutes: 5
+        run: make -s briefing ROLE=implementer PROJECT=sample
