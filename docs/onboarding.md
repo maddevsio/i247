@@ -110,6 +110,8 @@ projects:
     language: en         # Issues, PRs, commits and docs use this language.
     priorities: [high, medium, low] # Ordered; first is task-new's default.
     context:
+      entry: README.md
+      directory: docs
       product: docs/product.md
       architecture: docs/architecture.md
     verification:
@@ -175,6 +177,11 @@ make -s briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=imple
 make -s briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=reviewer
 make -s briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=acceptor
 ```
+
+Context may set `entry` (read first), `directory` (further context on demand),
+both, or neither, alongside named documents. Paths must exist relative to the
+project root; entry and named documents are files, directory is a directory.
+Briefing lists entry, directory, then named documents without inlining contents.
 
 Check the printed root, language, context and route. Briefing validates config;
 it does not prove credentials, workflow availability, capacity or ownership.

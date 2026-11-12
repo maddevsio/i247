@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from './temp-directory.js';
 import { loadConfig } from '../src/config-file.js';
@@ -52,4 +52,19 @@ export function fixtureConfigFile() {
   const path = join(directory.path, 'config.json');
   writeFileSync(path, JSON.stringify(configuration()));
   return { path, remove: directory.remove };
+}
+
+/** Materialize the multi-target example with isolated context documents. */
+export function twoTargetConfigFile() {
+  const temp = temporaryDirectory('example-targets-');
+  const path = join(temp.path, 'examples', 'two-target.yaml');
+  mkdirSync(join(temp.path, 'examples'));
+  writeFileSync(path, readFileSync('examples/two-target.yaml'));
+  for (const target of ['alpha', 'beta']) {
+    const root = join(temp.path, 'targets', target);
+    mkdirSync(join(root, 'docs'), { recursive: true });
+    writeFileSync(join(root, 'README.md'), 'Entry');
+    writeFileSync(join(root, 'docs/architecture.md'), 'Architecture');
+  }
+  return { path, remove: temp.remove };
 }

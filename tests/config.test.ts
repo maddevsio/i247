@@ -42,6 +42,7 @@ describe('configuration', () => {
     const config = configuration();
     expect(config.projects.sample.root).toBe(process.cwd());
     config.projects.sample.root = 'target';
+    config.projects.sample.context = {};
     expect(parseConfig(config, '/tmp/factory').projects.sample.root).toBe('/tmp/factory/target');
   });
 

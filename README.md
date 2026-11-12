@@ -84,7 +84,23 @@ repository, copy it and set the project root, repository, body writer, CI workfl
 roles and profiles. Roots are relative to the config file. Pass `CONFIG=path`
 and the same `PROJECT` to each project command. The
 [two-target example](examples/two-target.yaml) shows separate projects.
+Both examples use `claude` / `claude-opus-5-5` for the coordinator profile.
+The sample root role shares that profile.
 Bootstrap lists the role's commands and context; it does not claim an assignment.
+
+Project `context` accepts optional reserved keys and named documents:
+
+```yaml
+context:
+  entry: README.md
+  directory: docs
+  architecture: docs/architecture.md
+```
+
+Set either reserved key, both, or neither. Paths resolve relative to the project
+root and must exist; `entry` and named documents must be files, `directory` must
+be a directory. Briefing lists the entry to read first, the directory for further
+context on demand, then named documents; it does not inline file contents.
 
 Commands print compact text by default; use `FORMAT=json` for complete machine-readable facts.
 `FORMAT=brief` and `FORMAT=markdown` are text aliases. `briefing` replaces the former bootstrap command.
