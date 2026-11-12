@@ -172,9 +172,9 @@
   {
     "verb": "task-result",
     "scenario": "single candidate happy path; no stale retirement or label drift",
-    "REST": 30,
+    "REST": 32,
     "GraphQL": 0,
-    "coreCost": 30,
+    "coreCost": 32,
     "graphqlCost": 0,
     "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
     "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
@@ -182,9 +182,9 @@
   {
     "verb": "review",
     "scenario": "single candidate happy path; no stale retirement or label drift",
-    "REST": 35,
+    "REST": 37,
     "GraphQL": 0,
-    "coreCost": 35,
+    "coreCost": 37,
     "graphqlCost": 0,
     "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
     "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
@@ -192,9 +192,9 @@
   {
     "verb": "decide",
     "scenario": "single candidate happy path; no stale retirement or label drift",
-    "REST": 35,
+    "REST": 37,
     "GraphQL": 0,
-    "coreCost": 35,
+    "coreCost": 37,
     "graphqlCost": 0,
     "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
     "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
@@ -211,10 +211,10 @@
   },
   {
     "verb": "deliver",
-    "scenario": "31 legacy calls plus #277 refresh; merge/close use opaque CLI GraphQL, point cost unknown",
-    "REST": 29,
+    "scenario": "36 legacy calls plus #277 refresh; live default-tip checks included; merge/close use opaque CLI GraphQL, point cost unknown",
+    "REST": 34,
     "GraphQL": "3..4",
-    "coreCost": 29,
+    "coreCost": 34,
     "graphqlCost": null,
     "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
     "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
