@@ -8,7 +8,7 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0003 — Native GitHub task metadata — github, configuration
 - 0004 — Owned GraphQL queries and deprecation safety — github
 - 0005 — Structure limits without suppressions — structure, verification
-- 0006 — factory247 CLI with repository Make targets — cli
+- 0006 — i247 CLI with repository Make targets — cli
 - 0007 — Flags and JSON input with text and JSON output — cli
 - 0008 — One CI dispatch path — ci
 - 0009 — Refresh other PR labels after delivery — github, ci
