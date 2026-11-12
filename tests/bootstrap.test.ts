@@ -261,3 +261,12 @@ it('keeps coordinator guidance available when the project has no GitHub contract
     expect(JSON.parse(output[0]).board).toBeUndefined();
   } finally { temp.remove(); }
 });
+
+it('directs every specialist to download and inspect task-status attachments immediately', () => {
+  const config = configuration();
+  for (const role of ['implementer', 'reviewer', 'acceptor']) {
+    const source = startupContext(config, role, 'sample');
+    expect(source).toContain('ATTACHMENTS=<your-worktree>/.state/attachments');
+    expect(renderBriefing(source)).toContain('look at the images');
+  }
+});

@@ -72,12 +72,12 @@ export function taskStatus(facts: TaskObservation) {
 }
 
 /** Observe one issue with shared task criteria and canonical ownership. */
-export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0], number: number, now = Date.now()) {
+export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0], number: number, now = Date.now(), attachments = false) {
   const config = readinessForIssue(input, number);
-  const observation = observeTask(config, number);
+  const observation = observeTask(config, number, attachments);
   supersedePublications(config, observation.metadata, undefined, observation.issue.body ?? '');
-  return projectTaskFacts(config, observation, observeDependencies(config.repository, observation.issue.body ?? ''), now,
-    number => z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${number}`)));
+  return { ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, observeDependencies(config.repository, observation.issue.body ?? ''), now,
+    number => z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${number}`))) };
 }
 
 /** Shared projection for single-task and project-wide observations. */

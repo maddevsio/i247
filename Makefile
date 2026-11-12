@@ -62,10 +62,11 @@ pr-status pr-status-update:
 	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --project "$$PROJECT" --pr "$$PR" $(if $(ISSUE),--issue "$$ISSUE") $(if $(filter pr-status-update,$@),$(if $(filter-out file,$(make_role_origin)),--role "$$ROLE") $(if $(filter-out file,$(make_session_origin)),--session "$$SESSION")) $(if $(PROSE_FILE),--prose-file "$$PROSE_FILE" --expected-body-hash "$$EXPECT_BODY_HASH") $@
 
 ISSUE ?=
+ATTACHMENTS ?=
 .PHONY: task-status
 task-status:
 	@test -n "$$ISSUE" || { echo 'requires ISSUE=number' >&2; exit 1; }
-	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --project "$$PROJECT" --issue "$$ISSUE" task-status
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --project "$$PROJECT" --issue "$$ISSUE" $(if $(ATTACHMENTS),--attachments "$$ATTACHMENTS") task-status
 
 INPUT ?=
 .PHONY: task-update task-decision
@@ -136,7 +137,7 @@ deliver-queue:
 	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" $(if $(MAX),--max "$$MAX") --format "$$FORMAT" deliver-queue
 
 # Preserve literal caller data, including Make dollar syntax, before export.
-make_inputs := CONFIG ROLE SESSION PROJECT FORMAT SHA RUN MODE PR REF WAIT REVISION CHECK CHECKOUT ISSUE INPUT PROSE_FILE EXPECT_BODY_HASH COMMAND PHASE TARGET_ROLE TARGET_SESSION SUMMARY VERDICT NOTES TITLE ROW STATUS PROBLEM CLASS FIXED_BY FOUND_IN STATE PRIORITY PARENT DEPENDS BLOCKS DRY_RUN HARNESS_RUNTIME MAX
+make_inputs := ATTACHMENTS CONFIG ROLE SESSION PROJECT FORMAT SHA RUN MODE PR REF WAIT REVISION CHECK CHECKOUT ISSUE INPUT PROSE_FILE EXPECT_BODY_HASH COMMAND PHASE TARGET_ROLE TARGET_SESSION SUMMARY VERDICT NOTES TITLE ROW STATUS PROBLEM CLASS FIXED_BY FOUND_IN STATE PRIORITY PARENT DEPENDS BLOCKS DRY_RUN HARNESS_RUNTIME MAX
 make_role_origin := $(origin ROLE)
 make_session_origin := $(origin SESSION)
 $(foreach name,$(make_inputs),$(if $(filter file default undefined,$(origin $(name))),,$(eval override $(name) := $$(value $(name)))))
