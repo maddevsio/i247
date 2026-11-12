@@ -9,6 +9,9 @@ Read the [principles](docs/principles.md) and [agent instructions](AGENTS.md).
 
 ## Prerequisites and quick start
 
+Onboarding another repository? Follow [from project X to a running factory](docs/onboarding.md)
+for repository setup, configuration, runtime installation and coordinator launch.
+
 - Claude Code and Codex CLIs installed and authenticated, with subscriptions
   that provide the capacity needed for your assigned work.
 - Node.js 22.13 or newer, npm, Git 2.36 or newer, GNU Make 4.0 or newer
