@@ -2,7 +2,7 @@
 
 Optional `projects.<id>.capacity.throttle` restricts admission automatically.
 No setting preserves existing behavior and does not add capacity collection.
-The sample config explicitly opts this repository in; its values are policy
+The factory config explicitly opts this repository in; its values are policy
 choices, not defaults. The [design and stop addendum](https://github.com/maddevsio/project-24-7/issues/301#issuecomment-6836686517)
 describe the agreed scope. This slice implements `narrow` and `stop`;
 `critical-only` and `pause-new` remain future strategies and are rejected in config.
@@ -28,7 +28,8 @@ Configure any number of descending levels for each provider window and the
 independent GitHub `core`/`graphql` buckets. Rule IDs and window durations must
 be unique within their buckets. Enter strictly below `belowPercent`, clear at
 or above `recoverPercent`; recovery must exceed entry. Matching anonymous pools
-use the least remaining percentage. Missing, partial, expired and stale data
+use the least remaining percentage. A known low window still restricts admission
+when a sibling pool has expired. Missing, partial, expired and stale data
 remain unknown. Existing restrictions persist through unavailable observations
 until fresh recovery or their known reset; an unknown reset stays unknown.
 Automatic transitions occur on ordinary commands; there is no scheduler or timer.

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as files from 'node:fs';
 import * as runtime from '../src/throttle-runtime.js';
-import { throttleBoard } from '../src/throttle-board.js';
-import { renderBoard } from '../src/output/board.js';
-import { renderCapacity } from '../src/output/capacity.js';
+import * as boardProjection from '../src/throttle-board.js';
+import * as boardOutput from '../src/output/board.js';
+import * as capacityOutput from '../src/output/capacity.js';
 import { configuration } from './fixture.js';
 import { throttleNow, throttleScenario, throttlePolicy, throttleReset, throttleSnapshot } from './throttle-fixture.js';
 
@@ -51,17 +51,17 @@ it('projects identical text and JSON state in board and capacity, including visi
   scenario.collect.mockResolvedValue(snapshot);
   const board = { version: 1, kind: 'board', project: 'example', repository: 'owner/repo', tasks: [], findings: [], actionable: [] };
   delete config.projects.example.capacity.throttle;
-  expect(throttleBoard(config, 'example', board)).toBe(board);
+  expect(boardProjection.throttleBoard(config, 'example', board)).toBe(board);
   expect(await runtime.throttleCapacity(config, 'example')).toBe(snapshot);
   config.projects.example.capacity.throttle = throttlePolicy();
   config.projects.example.capacity.throttle.providers.codex!.spendCredits = true;
   config.projects.other = { ...config.projects.example, capacity: { github: { reserve: 1500 } } };
   expect(await runtime.throttleCapacity(config, 'other')).toBe(snapshot);
   await runtime.withThrottle(config, undefined, async () => {
-    const projected = throttleBoard(config, 'example', board);
+    const projected = boardProjection.throttleBoard(config, 'example', board);
     const result = await runtime.throttleCapacity(config, 'example');
-    expect(renderBoard(projected)).toContain('visibility-only: codex/300');
-    expect(renderCapacity(result)).toContain('visibility-only: codex/300');
+    expect(boardOutput.renderBoard(projected)).toContain('visibility-only: codex/300');
+    expect(capacityOutput.renderCapacity(result)).toContain('visibility-only: codex/300');
     expect(result.throttling!.example).toEqual('throttling' in projected ? projected.throttling : null);
     expect((await runtime.throttleCapacity(config)).throttling).toEqual(result.throttling);
   });
