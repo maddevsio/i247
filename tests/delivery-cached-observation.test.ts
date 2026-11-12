@@ -1,11 +1,10 @@
-import { assign, data, review, run, verbState } from './task-verb-fixture.js';
+import { data, prepareDeliveryCandidate, verbState } from './task-verb-fixture.js';
 import { expect, it } from 'vitest';
 import { observePr, readinessForIssue } from '../src/pr-observation.js';
 import { runTaskVerb } from '../src/task-verbs.js';
 
 it('retains durable retirement before delivery when the caller supplies candidate observations', () => {
-  run('task-result', { pr: 17, summary: 'Done' }); assign(); review();
-  verbState.f.pull.draft = false;
+  prepareDeliveryCandidate();
   const settings = readinessForIssue(verbState.f.config.projects.sample.githubReadiness!, 8);
   const candidate = observePr(settings, 17);
   const result = runTaskVerb(verbState.f.config, data.actors.coordinator,

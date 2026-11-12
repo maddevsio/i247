@@ -1,11 +1,10 @@
-import { assign, data, review, run, verbState } from './task-verb-fixture.js';
+import { data, prepareDeliveryCandidate, run } from './task-verb-fixture.js';
 import * as child from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import { expect, it, vi } from 'vitest';
 
 it('profiles delivery phases at the controlled gh process boundary', () => {
-  run('task-result', { pr: 17, summary: 'Done' }); assign(); review();
-  verbState.f.pull.draft = false;
+  prepareDeliveryCandidate();
   const start = vi.mocked(child.execFileSync).mock.calls.length;
   vi.spyOn(performance, 'now').mockImplementation(() => (vi.mocked(child.execFileSync).mock.calls.length - start) * 1000);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);

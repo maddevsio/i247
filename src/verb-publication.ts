@@ -1,4 +1,4 @@
-import { commandPhase } from './command-progress.js';
+import * as progress from './command-progress.js';
 import { refreshOtherPrStateLabels } from './pr-base-labels.js';
 import { syncIssueStateLabel, writePrStateLabel } from './pr-state-label.js';
 import { deleteDeliveredBranch } from './delivery-branch.js';
@@ -36,26 +36,26 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
 export function deliverCandidate(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
   const root = `repos/${settings.repository}`;
   const before = prepareDelivery(settings, pr, observations);
-  commandPhase('merge');
+  progress.commandPhase('merge');
   if (!before.merged) {
     githubProcess.githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', before.head.sha], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   }
   const after = observeDeliveryPull(settings, pr);
   if (!after.merged || after.head.sha !== before.head.sha) throw new Error('Merge readback failed or candidate changed; inspect and retry deliver');
-  commandPhase('branch-cleanup');
+  progress.commandPhase('branch-cleanup');
   const branchCleanup = deleteDeliveredBranch(settings.repository, after.head);
-  commandPhase('issue-close');
+  progress.commandPhase('issue-close');
   const issue = () => z.object({ state: z.string(), body: z.string() }).parse(github(`${root}/issues/${settings.issue}`));
   if (issue().state !== 'closed') githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   const closed = issue();
   if (closed.state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
-  commandPhase('issue-label');
+  progress.commandPhase('issue-label');
   syncIssueStateLabel(settings);
-  commandPhase('delivery-record');
+  progress.commandPhase('delivery-record');
   recordDelivery(settings, pr, after.head.sha, root, closed.body);
-  commandPhase('base-labels');
+  progress.commandPhase('base-labels');
   refreshOtherPrStateLabels(settings, pr, after.base.ref);
-  commandPhase('dependents');
+  progress.commandPhase('dependents');
   const { promoted, deferred, discoveryError } = readyDependents(settings);
   return { promoted, deferred, discoveryError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }
@@ -80,7 +80,7 @@ function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
 }
 
 function prepareDelivery(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
-  commandPhase('readiness');
+  progress.commandPhase('readiness');
   if (observations?.candidate) retirePublications(settings, settings.issue);
   const before = observeDeliveryPull(settings, pr);
   if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
