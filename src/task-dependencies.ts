@@ -48,7 +48,7 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   const issue = observe();
   if (issue.labels.some(l => l.name === 'backlog')) throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
   const metadata = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${number}`);
-  supersedePublications(settings, metadata);
+  supersedePublications(settings, metadata, undefined, issue.body ?? '');
   refusePendingPublication(metadata);
   if (issue.state !== 'open') throw new VerbRefusal('Only open tasks may become ready');
   const dependencies = observeDependencies(settings.repository, issue.body ?? '');

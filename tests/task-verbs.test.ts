@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { issueRequirements } from '../src/task-observation.js';
 import { bindTaskCheckout } from '../src/task-checkout.js';
 import { literalText } from './literal-text.js';
 import { afterAll } from 'vitest';
@@ -760,6 +762,36 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   expect(() => review()).toThrow('Publication superseded');
 });
 
+it.each(['review', 'decide'])('retires a stale pending %s after a historical requirements edit and unblocks reconciliation', command => {
+  const settings = configured(); assign();
+  const retry = () => run(command, { pr: 17, verdict: 'approve', notes: 'Independent evidence' }, actors.reviewer);
+  f.afterWrite(endpoint => {
+    if (endpoint.endsWith('/issues/8') && f.state().requests.some(r => r.id.startsWith('comment-'))) throw new Error('Evidence write uncertain');
+  });
+  expect(retry).toThrow(VerbRefusal);
+  f.afterWrite();
+  const recorded = f.state().decisions[0];
+  const pending = f.state().requests.filter(r => r.publication?.status === 'pending').map(r => r.id);
+  expect(pending.length).toBeGreaterThan(0);
+  // Current task-edit still refuses the in-flight writer. The historical #182 edit
+  // is reproduced at the controlled GitHub body boundary, without bypassing admission.
+  const directory = temporaryDirectory('stale-review-edit-');
+  const config = path.join(directory.path, 'config.json');
+  fs.writeFileSync(config, JSON.stringify(f.config));
+  const edit = () => runCli(['task-edit', '--config', config, '--project', 'sample', '--role', 'coordinator', '--session', 'director', '--issue', '8', '--state', 'auto'], () => {});
+  expect(edit).toThrow(/wait for|Publication pending/);
+  directory.remove();
+  f.issues.get(8)!.body += '\nRequirements narrowed by the historical task-edit.\n';
+  expect(retry).toThrow(/Publication superseded;.*make task-reconcile/);
+  expect(f.state().requests.filter(r => pending.includes(r.id)).every(r => r.publication?.status === 'superseded')).toBe(true);
+  const contract = readinessForIssue(settings, 8);
+  expect(prStatus(contract, observePr(contract, 17)).rows.find(r => r.id === 'REVIEW')!.verdict).not.toBe('passed');
+  expect(run('task-reconcile')).toMatchObject({ result: { status: 'recorded' } });
+  expect(projectTaskStatus(settings, 8).requirementsCurrent).toBe(true);
+  expect(f.state().decisions[0]).toEqual(recorded);
+  expect(retry).toThrow(VerbRefusal);
+});
+
 it.each(['task-ready', 'deliver', 'pr-status-update'])('persists retirement before %s side effects so restored heads cannot resurrect receipts', command => {
   configured();
   const state = f.state();
@@ -908,6 +940,8 @@ it('records delivery before deferring a pending dependent and recovers on explic
   run('task-result', { pr: 17, summary: 'Done' });
   f.pull.draft = false;
   const dependent = canonicalState(11);
+  dependent.requirements.snapshot = issueRequirements(header('#8'));
+  dependent.requirements.hash = createHash('sha256').update(dependent.requirements.snapshot).digest('hex');
   dependent.requests.push({ id: 'pending-decide', digest: 'a'.repeat(64), publication: { pr: 17, sha: candidateSha, workCycle: 1, status: 'pending', error: null } });
   f.setState(dependent, header('#8'));
   f.issues.get(11)!.labels = [{ name: 'waiting' }];

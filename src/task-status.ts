@@ -75,7 +75,7 @@ export function taskStatus(facts: TaskObservation) {
 export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0], number: number, now = Date.now()) {
   const config = readinessForIssue(input, number);
   const observation = observeTask(config, number);
-  supersedePublications(config, observation.metadata);
+  supersedePublications(config, observation.metadata, undefined, observation.issue.body ?? '');
   return projectTaskFacts(config, observation, observeDependencies(config.repository, observation.issue.body ?? ''), now,
     number => z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${number}`)));
 }
