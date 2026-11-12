@@ -17,7 +17,7 @@ beforeEach(() => {
   f = githubFixture(); changed = false;
   const settings = f.config.projects.sample.githubReadiness!;
   settings.taskDefaults!.outcomes.push({ id: 'REVIEW', meaning: 'Review', source: 'review', requiredForDelivery: true, next: 'Review' }, { id: 'ACCEPTANCE', meaning: 'Accept', source: 'decision', requiredForDelivery: true, next: 'Accept' }, { id: 'CI', meaning: 'CI', source: 'ci', requiredForDelivery: true, next: 'CI' });
-  Object.assign(f.pull, { base: { sha: base }, draft: false });
+  Object.assign(f.pull, { base: { sha: base, ref: 'main' }, draft: false });
   const state = f.state();
   for (const [purpose, role, scope] of [['review', 'reviewer', 'REVIEW'], ['acceptance', 'acceptor', 'ACCEPTANCE']]) {
     state.decisionAssignments.push({ ...state.assignment!, id: role, role, sessionId: role, scope: [scope] });

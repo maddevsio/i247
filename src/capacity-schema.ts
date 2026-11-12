@@ -30,6 +30,7 @@ export const externalCapacitySchema = z.object({
 });
 
 export const capacityResultSchema = z.object({
+  githubGraphql: z.object({ remaining: z.number(), limit: z.number(), resets_at: timestamp }).nullable().optional(),
   github: z.object({ reserve: z.number().optional(), status: z.enum(['low', 'available']).optional(), remaining: z.number(), limit: z.number(), resets_at: timestamp }).nullable().optional(),
   source: z.enum(['builtin', 'command']),
   status: z.enum(['available', 'unknown']),

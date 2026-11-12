@@ -128,7 +128,7 @@ Keep one writer per conflicting checkout, file set and PR body. Do not restart
 stopped workers. Use the actual assigned T3 thread ID as `SESSION`; role selection
 is a trusted local operator boundary, not authentication against shell users.
 
-`make capacity` also shows GitHub core remaining/limit and its UTC reset time,
+`make capacity` also shows GitHub REST core and independent GraphQL remaining/limit and their UTC reset times,
 using the quota-free `gh api rate_limit` endpoint. Failed observations stay unknown.
 GitHub rate-limit refusals exit 2 with one sanitized stderr line; retry the same
 command after the reset. Core quota observations use the same gh credentials for

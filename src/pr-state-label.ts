@@ -17,21 +17,25 @@ export function prStateLabel(config: ReadinessConfig, facts: PrObservation, rows
   let state: keyof typeof config.stateLabels = 'in-progress';
   if (!facts.pull.draft) {
     if (decisions.some(row => row.verdict === 'failed' || row.verdict === 'blocked')) state = 'changes-requested';
+    else if (integration?.next.startsWith('merge origin/')) state = 'needs-update';
     else if (passed(sources('result'))) {
-      if (passed(decisions) && integration?.next.startsWith('merge origin/')) state = 'needs-update';
-      else if (passed(sources('ci'))) {
+      if (passed(sources('ci'))) {
         state = !passed(sources('review')) ? 'in-review' : !passed(sources('decision')) ? 'in-acceptance'
-          : passed(rows.filter(row => row.requiredForDelivery)) && !integration ? 'ready-to-deliver' : 'in-progress';
+          : passed(rows.filter(row => row.requiredForDelivery)) && !integration && facts.behind !== null ? 'ready-to-deliver' : 'in-progress';
       }
     }
   }
-  const desired = config.stateLabels[state];
-  const managed = new Set(Object.values(config.stateLabels).map(label => label.name));
-  const observed = facts.pull.labels.map(label => label.name);
+  return desiredPrStateLabel(config, facts.pull.number, facts.pull.labels, state);
+}
+
+function desiredPrStateLabel(config: ReadinessConfig, pr: number, labels: { name: string }[], state: keyof NonNullable<ReadinessConfig['stateLabels']>) {
+  const desired = config.stateLabels![state];
+  const managed = new Set(Object.values(config.stateLabels!).map(label => label.name));
+  const observed = labels.map(label => label.name);
   const current = observed.filter(name => managed.has(name));
   return { state, ...desired, current, drift: current.length !== 1 || current[0] !== desired.name,
     labels: [...observed.filter(name => !managed.has(name)), desired.name],
-    fix: `make pr-status-update PROJECT=<project> ROLE=<body-writer-role> SESSION=<bound-session> PR=${facts.pull.number} ISSUE=${config.issue}` };
+    fix: `make pr-status-update PROJECT=<project> ROLE=<body-writer-role> SESSION=<bound-session> PR=${pr} ISSUE=${config.issue}` };
 }
 
 /** One label write using already observed labels; first-use creation has no existence read. */

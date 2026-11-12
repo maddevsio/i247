@@ -1,3 +1,4 @@
+import { refreshOtherPrStateLabels } from './pr-base-labels.js';
 import { syncIssueStateLabel, writePrStateLabel } from './pr-state-label.js';
 import { deleteDeliveredBranch } from './delivery-branch.js';
 import { readBodyState, replaceBodyState } from './github-body.js';
@@ -34,7 +35,7 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
 export function deliverCandidate(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
   retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
-  const observe = () => z.object({ number: z.literal(pr), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`${root}/pulls/${pr}`));
+  const observe = () => z.object({ number: z.literal(pr), base: z.object({ ref: z.string() }), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`${root}/pulls/${pr}`));
   const before = observe();
   if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
   let checked = prCheck(settings, pr, before.head.sha, observations);
@@ -64,6 +65,7 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
     github(endpoint, { body });
     if (z.object({ body: z.string() }).parse(github(endpoint)).body !== body) throw new VerbRefusal('Delivery record readback mismatch; retry deliver');
   }
+  refreshOtherPrStateLabels(settings, pr, after.base.ref);
   const { promoted, deferred, discoveryError } = readyDependents(settings);
   return { promoted, deferred, discoveryError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }
