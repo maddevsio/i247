@@ -27,6 +27,7 @@ const configSchema = z.strictObject({
   t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/) }).optional(),
   projects: dictionary(z.strictObject({
     root: text,
+    findingClasses: z.array(identifier).min(1).refine(unique, 'Finding classes must be unique').default(['race', 'stall', 'status-lie', 'contract', 'env', 'process', 'safety']),
     operatingRules: z.array(z.strictObject({
       id: identifier, text: z.string().trim().min(1).max(300),
       appliesTo: z.array(identifier).min(1).refine(unique, 'Rule roles must be unique'),
@@ -54,6 +55,8 @@ const configSchema = z.strictObject({
       metadataBudgetBytes: z.number().int().positive().max(maximumMetadataBudgetBytes).optional(),
       progressLimitMs: z.number().int().positive().optional(),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/),
+      stateLabels: z.record(z.enum(['in-progress', 'in-review', 'changes-requested', 'in-acceptance', 'ready-to-deliver', 'needs-update']),
+        z.strictObject({ name: text, color: z.string().regex(/^[a-fA-F0-9]{6}$/) })).refine(labels => unique(Object.values(labels).map(label => label.name)), 'State label names must be unique').optional(),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique'),
       ciSource: ciSource.optional(),
       decisionRoles: z.strictObject({ review: z.array(identifier).min(1), acceptance: z.array(identifier).min(1) }).optional(),

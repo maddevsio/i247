@@ -24,6 +24,7 @@ export function configuration(): FactoryConfig {
   delete config.projects.sample.githubReadiness!.decisions;
   config.projects.sample.githubReadiness!.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
   // Unit scenarios opt into controlled sources instead of the machine's live Fleet.
+  delete config.projects.sample.githubReadiness!.stateLabels;
   delete config.capacitySource;
   delete config.projects.sample.operatingRules;
   return config;

@@ -161,7 +161,19 @@ make task-cleanup PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE
 
 The owner's `task-start` or `task-result` records an ownership-bound checkout;
 independent decision roles record theirs through `decide` or `review`. Run these
-from the assigned linked worktree. The binding includes repository, issue,
+from the assigned linked worktree, or pass `CHECKOUT=<absolute-worker-worktree>`
+when invoking trusted code from the verified runtime or clean main checkout.
+`task-start`, `task-result`, `review`, `decide` and `task-cleanup` accept the same
+`CHECKOUT=path` selector as `verify`, defaulting to the current directory.
+The selected path is checked against Git’s linked worktree list and must have its
+own branch; selecting a path never changes assignment ownership. For example:
+
+```sh
+make -s -C <verified-runtime>/current CONFIG=/absolute/factory.yaml task-start PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=8 CHECKOUT=/absolute/worker-worktree
+make -s -C <clean-main-checkout> CONFIG=/absolute/factory.yaml decide PROJECT=sample ROLE=acceptor SESSION=actual-thread-id ISSUE=8 PR=17 VERDICT=accept NOTES=/absolute/acceptance.txt CHECKOUT=/absolute/worker-worktree
+```
+
+The main checkout must have clean tracked files and HEAD equal to origin/main. The binding includes repository, issue,
 assignment, trusted role/session, worktree path, directory identity and branch. Another checkout or
 assignment cannot replace it. Legacy tasks without a binding require manual
 reconciliation; cleanup never infers ownership from cwd alone.
@@ -180,7 +192,8 @@ the surviving main checkout (use an accessible CONFIG path). The persisted plan
 selects the original checkout and branch; retries refuse reused paths, changed
 branches or a different delivered candidate. Completed retries print
 `nothing to remove`, exit zero. `FORMAT=json` lists what this attempt removed.
-The command removes its current directory, so run it last from the worktree.
+The command removes the selected worktree, so run it last. After a partial
+removal, omit CHECKOUT (or select the surviving main checkout) when retrying.
 Git operations are not transactional and may complete before an error is seen;
 readback and the saved plan reconcile these outcomes without guessing ownership.
 
@@ -273,3 +286,41 @@ Durable intent and observed readback support recovery without promising exactly-
 external execution. Keep one writer per conflicting resource as required by the
 worker protocol. `FORMAT=json` retains the same per-item outcomes and summary; queued
 CI progress goes to stderr.
+
+Root and the configured coordinator can record factory defects:
+
+```sh
+make -s finding PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
+  CLASS=race TITLE='Concurrent publication' INPUT=finding.md FIXED_BY='#123'
+```
+
+Input contains the four nonempty sections from
+[the finding template](../.github/ISSUE_TEMPLATE/finding.md): Evidence, Impact,
+Immediate correction, Permanent fix. `findingClasses` in the project config
+validates classes before GitHub writes; defaults are race, stall, status-lie,
+contract, env, process and safety. The verb matches findings of the same title and class across open and closed
+issues. A title without a class prefix is stored as Finding [class]: title.
+
+Without ROW, the command adds a problem row; PROBLEM defaults to TITLE. With
+ROW=N it appends an occurrence and evidence to that row and reopens it in fixing.
+With ROW=N STATUS=fixing|verifying|closed it advances exactly one lifecycle step.
+Every operation requires INPUT with the same four evidence sections. Cells escape
+pipes and line breaks so evidence cannot create extra table rows. Existing rows
+and surrounding evidence remain intact. FIXED_BY supplies fix references.
+
+Setting verifying is the root assertion that the fix is in every runtime and the
+triggering path has run live; INPUT must document that evidence. The timestamp is
+retained in the row. Closing requires a full 24 hours since that assertion and the
+last occurrence. A verifying row can be attested again with STATUS=verifying, including legacy
+rows without a verification timestamp; this starts a fresh quiet day. The class issue stays open while any row is not
+closed, closes when the final row closes, and reopens on recurrence. Historical
+manual row evidence remains unchanged.
+
+Updates persist body and issue state together, check the original body before
+writing, and verify readback. They never post occurrence comments or automatically
+retry uncertain writes. Inspect GitHub before explicitly retrying after a failure.
+
+`make -s task-new ... FOUND_IN='#142'` adds a validated Found in header row.
+Board lists open findings with their problem rows and counts. A closing suggestion
+requires every row to be closed and a quiet day; closed fix tasks alone do not
+establish runtime verification. No live findings are modified by tests.

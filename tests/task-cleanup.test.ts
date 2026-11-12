@@ -193,3 +193,22 @@ it('refuses a recreated path even with the same branch and SHA, and missing work
   fs.rmSync(own, { recursive: true }); vi.mocked(process.cwd).mockReturnValue(main);
   expect(() => run()).toThrow('directory was replaced');
 });
+
+it('binds an explicit linked checkout from main and preserves binding refusals', () => {
+  fs.rmSync(file());
+  vi.mocked(process.cwd).mockReturnValue(main);
+  const explicit = (selected: string, issue = 8) => checkout.bindTaskCheckout('maddevsio/project-24-7', issue, 'owned-work', actors.implementer, selected);
+  expect(() => explicit(main)).toThrow('linked worktree');
+  expect(() => explicit(directory.path)).toThrow('linked worktree');
+  f.issues.get(8)!.state = 'open';
+  const start = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', '--checkout', own, 'task-start'];
+  runCli(start, () => {});
+  f.issues.get(8)!.state = 'closed';
+  expect(JSON.parse(fs.readFileSync(file(), 'utf8'))).toMatchObject({ path: own, branch: 'refs/heads/feature/task', plan: null });
+  explicit(own);
+  expect(() => explicit(own, 99)).toThrow('another task/session');
+  expect(() => run()).toThrow('does not match');
+  const output = vi.fn();
+  runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', '--checkout', own, '--format', 'json', 'task-cleanup'], output);
+  expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
+});
