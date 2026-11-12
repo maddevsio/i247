@@ -1,9 +1,4 @@
 {
-  "src/advisory.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/board.ts": {
     "complexity": {
       "count": 1
