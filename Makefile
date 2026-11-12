@@ -38,7 +38,7 @@ briefing:
 	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --role "$$ROLE" --project "$$PROJECT" briefing
 
 capacity:
-	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --role "$$ROLE" --session "$$SESSION" capacity
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --role "$$ROLE" --session "$$SESSION" $(if $(PROJECT),--project "$$PROJECT") capacity
 
 # Explicit candidate identity; optional run and PR merge-ref verification.
 SHA ?=

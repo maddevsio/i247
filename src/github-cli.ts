@@ -34,7 +34,7 @@ export function runGithubCommand(command: string, values: Record<string, string 
   if (publishing) authorize(config, { role: values.role!, sessionId: values.session! }, 'github.update');
   const project = Object.hasOwn(config.projects, values.project) ? config.projects[values.project] : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub readiness contract');
-  const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, Number(values.issue));
+  const settings = readinessForIssue({ ...project.githubReadiness, root: project.root, policy: project.policy }, Number(values.issue));
   if (publishing) admitPublicationWriter(settings, { role: values.role!, sessionId: values.session! });
   if (task) {
     const status = taskCandidate(settings, projectTaskStatus(settings, Number(selector)));
