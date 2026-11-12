@@ -32,11 +32,6 @@
       "count": 1
     }
   },
-  "src/verb-publication.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "tests/github-fixture.ts": {
     "complexity": {
       "count": 1
