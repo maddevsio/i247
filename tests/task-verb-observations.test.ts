@@ -1,4 +1,6 @@
 import { assign, configured, data, mergeCalls, review, run, verbState } from './task-verb-fixture.js';
+import budgets from '../src/github-inventory.json' with { type: 'json' };
+import * as graphql from '../src/github-graphql.js';
 import { bulkLabels, labelSettings } from './pr-label-fixture.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -11,6 +13,7 @@ import * as ownerVerbRefusal from '../src/verb-refusal.js';
 
 
 it.each([0, 1, 3])('bounds GitHub transport calls for result, review, decide and delivery (%s other PRs)', count => {
+  vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
   verbState.f.ciSpy.mockRestore();
   verbState.f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
   const evidence = data.nativeCiEvidence();
@@ -55,7 +58,7 @@ it.each([0, 1, 3])('bounds GitHub transport calls for result, review, decide and
   const refreshCalls = observeLabelRefresh(count);
   const delivered = measure(() => run('deliver', { pr: 17 }, data.actors.coordinator));
   expect(refreshCalls).toHaveLength(count ? 2 : 1);
-  expect({ result, reviewed, decided, delivered }).toEqual({ result: 30, reviewed: 35, decided: 35, delivered: 31 + (count ? 2 : 1) });
+  expect({ result, reviewed, decided, delivered }).toEqual({ result: budgets.find(row => row.verb === 'task-result')!.REST, reviewed: budgets.find(row => row.verb === 'review')!.REST, decided: budgets.find(row => row.verb === 'decide')!.REST, delivered: budgets.find(row => row.verb === 'deliver')!.REST! + 2 + (count ? 2 : 1) });
   expect(writerChecks.slice(1, 3)).toEqual([1, 1]);
 });
 

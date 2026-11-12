@@ -203,3 +203,19 @@ commands default to `~/.local/share/project-24-7/runtime`; override
 `HARNESS_RUNTIME` for another location. Invoke live commands with
 `make -s -C <runtime>/current CONFIG=/absolute/factory.yaml ...`.
 See [runtime updates](docs/harness-runtime.md).
+
+`make github-inventory` lists the reviewed per-verb request budgets by REST and
+GraphQL transport (`FORMAT=json` for fixture data). Variable work remains marked
+variable: pagination, retries and CI attempt verification are not free. Commands
+print REST/GraphQL request counts and observed GraphQL primary points; `+unknown`
+means a charged request did not return a usable cost. GraphQL admission uses
+`projects.<project>.capacity.github.graphqlReserve` (default 1500), independently
+of the existing core reserve. Configured priority reserve authority applies to
+both buckets. `capacity` reports each bucket's reserve and low/available status.
+
+The board bulk reader uses the shared GraphQL client, small nested connections,
+complete-page guards and an explicit query cost/node calculation. CI identifies
+workflow/head/event/run attempt through GraphQL. Since CheckRun has no attempt
+field, candidate jobs retain a REST attempt-membership check; that fallback adds
+one request per inspected run, rather than rediscovering CI for unrelated PRs.
+The board preserves unknown facts and refuses incomplete GraphQL collections.

@@ -20,8 +20,8 @@ it('includes live GitHub core quota alongside external observations without cach
   vi.mocked(githubProcess.githubCore).mockReturnValue({ remaining: 123, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
   expect((await capacity.capacitySnapshot(config)).github).toEqual({ remaining: 123, limit: 5000, resets_at: '2026-11-10T14:33:00Z', reserve: 1000, status: 'low' });
   vi.mocked(graphql.githubGraphqlQuota).mockReturnValue({ remaining: 4321, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
-  expect((await capacity.capacitySnapshot(config)).githubGraphql).toEqual({ remaining: 4321, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
-  config.projects.other = { ...config.projects.sample, capacity: { github: { reserve: 2000 } } };
+  expect((await capacity.capacitySnapshot(config)).githubGraphql).toEqual({ remaining: 4321, limit: 5000, resets_at: '2026-11-10T14:33:00Z', reserve: 1500, status: 'available' });
+  config.projects.other = { ...config.projects.sample, capacity: { github: { reserve: 2000, graphqlReserve: 1500 } } };
   expect((await capacity.capacitySnapshot(config)).github).toMatchObject({ reserve: 2000, status: 'low' });
   config.projects.other.capacity.github.reserve = 0;
   config.projects.sample.capacity.github.reserve = 123;

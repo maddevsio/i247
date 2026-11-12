@@ -33,7 +33,7 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'sample', '--role', 'reviewer', '--session', 'test', '--issue', '8', '--pr', '17', '--verdict', 'approve', '--notes', notes, command], { cwd: process.cwd(), env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expect(result.status).toBe(2);
   expect(result.stdout).toBe('');
-  expect(result.stderr).toBe('refused: NOTES limit is 16000 characters; actual length 16001\ngithub calls: 0 (writes 0)\n');
+  expect(result.stderr).toBe('refused: NOTES limit is 16000 characters; actual length 16001\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
   directory.remove();
 }, 35000);
 
@@ -41,7 +41,7 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
 it.each(['task-assign', 'task-start', 'task-result', 'task-release', 'task-ready', 'deliver'])('refuses unsupported %s schema help with exit 2 instead of a stack trace', command => {
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', 'command-help', command], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expect(result.status).toBe(2);
-  expect(result.stderr).toBe('refused: Input schema help supports task-update and task-decision; use make help for verb parameters\ngithub calls: 0 (writes 0)\n');
+  expect(result.stderr).toBe('refused: Input schema help supports task-update and task-decision; use make help for verb parameters\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
   expect(result.stdout).toBe('');
 }, 35000);
 
@@ -89,11 +89,11 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   const refused = spawnSync(process.execPath, args, options);
   expect(refused.status).toBe(2);
   expect(refused.stdout).toBe('');
-  expect(refused.stderr).toBe(`GitHub rate limit: 0 left, resets 14:33\ngithub calls: 3 (writes 0)\n`);
+  expect(refused.stderr).toBe(`GitHub rate limit: 0 left, resets 14:33\ngithub calls: 3 (writes 0) · REST 3 · GraphQL 0 · graphql points: 0\n`);
   writeFileSync(mode, 'success');
   const retry = spawnSync(process.execPath, args, options);
   expect(retry.status).toBe(0);
-  expect(retry.stderr).toMatch(/^github calls: \d+ \(writes \d+\)\n$/);
+  expect(retry.stderr).toMatch(/^github calls: \d+ \(writes \d+\) · REST \d+ · GraphQL \d+ · graphql points: \d+(?:\+unknown)?\n$/);
   directory.remove();
 
 }, 35000);
@@ -110,7 +110,7 @@ function expectSingleRefusal(result: ReturnType<typeof spawnSync>) {
   expect(result.status).toBe(2);
   expect(result.stdout).toBe('');
   expect(String(result.stderr).trim().split('\n')).toHaveLength(2);
-  expect(result.stderr).toContain('github calls: 0 (writes 0)\n');
+  expect(result.stderr).toContain('github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
 }
 
 
@@ -153,7 +153,7 @@ it.each(['json', 'config'])('refuses invalid %s input with complete selectors th
     const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', ...args], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
     expectSingleRefusal(result);
     expect(result.stderr).toBe(failure === 'json'
-      ? `refused: Invalid JSON input in ${input}; correct the file to contain valid JSON\ngithub calls: 0 (writes 0)\n`
-      : `refused: Config file not found: ${missing}; set CONFIG to an existing configuration file\ngithub calls: 0 (writes 0)\n`);
+      ? `refused: Invalid JSON input in ${input}; correct the file to contain valid JSON\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n`
+      : `refused: Config file not found: ${missing}; set CONFIG to an existing configuration file\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n`);
   } finally { directory.remove(); }
 }, 35000);

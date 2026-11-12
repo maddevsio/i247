@@ -29,7 +29,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
   vi.spyOn(fs, 'realpathSync').mockReturnValue(source);
   vi.spyOn(fs, 'readFileSync').mockImplementation(() => JSON.stringify({ sha: saved }));
   const spawn = vi.mocked(processes.spawnSync).mockImplementation((_cmd, args) => {
-    if (_cmd === 'gh') return repositoryResult ?? { status: 0, stdout: JSON.stringify({ defaultBranchRef: { name: defaultBranch } }) } as ReturnType<typeof processes.spawnSync>;
+    if (_cmd === 'gh') return repositoryResult ?? { status: 0, stdout: JSON.stringify({ default_branch: defaultBranch }) } as ReturnType<typeof processes.spawnSync>;
     const command = (args as string[]).join(' ');
     const stdout = command === 'rev-parse HEAD' ? 'a' : command.startsWith('status') ? dirty : command.startsWith('symbolic-ref') ? branch : command === `rev-parse origin/${defaultBranch}` ? remote : common;
     return { status: 0, stdout } as ReturnType<typeof processes.spawnSync>;

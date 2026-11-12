@@ -19,23 +19,12 @@ it('supports text and JSON CLI, rejects extra selectors and unavailable projects
 });
 
 
-it('reads a paginated issue response larger than 1 MiB through the bounded process transport', () => {
-  const page = JSON.stringify(Array.from({ length: 100 }, (_, i) => ownerBoardFixture.issue(i + 1, null, ownerBoardFixture.body + 'x'.repeat(12000), 'closed')));
-  expect(Buffer.byteLength(page)).toBeGreaterThan(1024 * 1024);
-  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
-    expect(command).toBe('gh');
-    const endpoint = args![1]; ownerBoardFixture.boardState.calls.push(endpoint);
-    const response = endpoint.includes('/pulls?') ? '[]' : endpoint.endsWith('page=1') ? page : JSON.stringify([ownerBoardFixture.issue(101, null, ownerBoardFixture.header('#1'))]);
-    const limit = (options as { maxBuffer: number }).maxBuffer;
-    expect(limit).toBe(16 * 1024 * 1024);
-    if (Buffer.byteLength(response) > limit) throw Object.assign(new Error('spawnSync gh ENOBUFS'), { code: 'ENOBUFS' });
-    return response;
-  });
+it('reads a complete 100-issue response larger than 1 MiB through the bounded GraphQL transport', () => {
+  ownerBoardFixture.boardState.issues = Array.from({ length: 100 }, (_, i) => ownerBoardFixture.issue(i + 1, null, ownerBoardFixture.body + 'x'.repeat(12000)));
   const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
-  expect(board.tasks.map(task => task.issue)).toEqual([101]);
-  expect(board.tasks[0].dependencies.items[0].satisfied).toBe(true);
-  expect(ownerBoardFixture.boardState.calls).toHaveLength(3);
-  expect(ownerBoardFixture.boardState.calls.slice(0, 2)).toEqual([1, 2].map(page => `repos/maddevsio/project-24-7/issues?state=all&per_page=100&page=${page}`));
+  expect(board.tasks).toHaveLength(100);
+  expect(ownerBoardFixture.boardState.calls).toEqual(['graphql']);
+  expect(execFileSync).toHaveBeenCalledWith('gh', expect.arrayContaining(['graphql']), expect.objectContaining({ maxBuffer: 16 * 1024 * 1024 }));
 });
 
 it('refuses an oversized response clearly and preserves unrelated process failures', () => {
@@ -64,5 +53,5 @@ it('projects superseded receipts from the PR list without extra reads or retryin
   const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
   expect(board.tasks[0].next.action).toBe('Publish task-result (CI green)');
   expect(board.tasks[0].readiness?.publication).toBe('superseded — old-head; never retry');
-  expect(ownerBoardFixture.boardState.calls).toHaveLength(2 + ownerBoardFixture.boardState.pulls.length);
+  expect(ownerBoardFixture.boardState.calls).toHaveLength(2);
 });

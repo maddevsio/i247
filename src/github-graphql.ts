@@ -1,3 +1,6 @@
+import { VerbRefusal } from './verb-refusal.js';
+import { prepareGraphqlQuery } from './github-query-budget.js';
+import { recordGraphqlCost } from './github-accounting.js';
 import { githubExec, githubQuota, GithubRateLimit } from './github-process.js';
 
 let mutationAfter = 0;
@@ -19,23 +22,39 @@ function limited(details: string): never {
  * Uncertain mutations are never replayed automatically, including secondary limits. */
 export function githubGraphqlRequest(query: string, variables: Record<string, string>) {
   const mutation = /^\s*mutation\b/.test(query);
+  query = prepareGraphqlQuery(query, mutation);
   const delay = Math.max(retryAfter, mutation ? mutationAfter : 0) - Date.now();
   if (delay > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
   if (mutation) mutationAfter = Date.now() + 1000;
-  let raw: string;
-  try {
-    raw = githubExec('gh', ['api', 'graphql', '--include', '--method', 'POST', '--input', '-'], {
-      encoding: 'utf8', input: JSON.stringify({ query, variables }), timeout: 30000, maxBuffer: 16 * 1024 * 1024,
-    });
-  } catch (error) {
-    const failure = error as { stdout?: string; stderr?: string };
-    const details = `${failure.stdout ?? ''}\n${failure.stderr ?? ''}`;
-    if (/rate.?limit|secondary|retry-after:/i.test(details)) limited(details);
-    throw error;
-  }
-  const response = JSON.parse(raw.replace(/^HTTP[\s\S]*?\r?\n\r?\n/, ''));
+  const raw = executeGraphql(query, variables);
+  const response = decodeGraphql(raw);
+  recordGraphqlCost(response.data?.rateLimit?.cost);
   if (response.errors?.some((error: { type?: string; message?: string }) => error.type === 'RATE_LIMITED' || /secondary rate limit/i.test(error.message ?? ''))) limited(raw);
   if (response.errors?.length) throw new Error('GitHub GraphQL request failed; retry the same command');
   backoff = 60000;
   return response.data;
+}
+
+function executeGraphql(query: string, variables: Record<string, string>) {
+  try {
+    return githubExec('gh', ['api', 'graphql', '--include', '--method', 'POST', '--input', '-'], {
+      encoding: 'utf8', input: JSON.stringify({ query, variables }), timeout: 30000, maxBuffer: 16 * 1024 * 1024,
+    });
+  } catch (error) {
+    recordGraphqlCost(undefined);
+    const failure = error as { stdout?: string; stderr?: string; code?: string };
+    const details = `${failure.stdout ?? ''}\n${failure.stderr ?? ''}`;
+    if (/rate.?limit|secondary|retry-after:/i.test(details)) limited(details);
+    if (failure.code === 'ENOBUFS') throw new VerbRefusal('GitHub response exceeds the 16 MiB request limit; observation incomplete');
+    if (/timeout|timed out|HTTP 50[234]/i.test(details + String(error))) throw new VerbRefusal('GitHub unavailable (network timeout); retry the same command');
+    throw error;
+  }
+}
+
+function decodeGraphql(raw: string) {
+  try { return JSON.parse(raw.replace(/^HTTP[\s\S]*?\r?\n\r?\n/, '')); }
+  catch {
+    recordGraphqlCost(undefined);
+    throw new VerbRefusal('GitHub GraphQL response invalid; charged cost unknown');
+  }
 }

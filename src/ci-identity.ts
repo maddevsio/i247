@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { githubNativeSpawn as spawnSync } from './github-native.ts';
+import { countGithubCall } from './github-accounting.ts';
 
 export function candidateTitle(sha: string, ref: string, pr = '') {
   if (!/^[a-f0-9]{40}$/.test(sha) || !ref || /[\r\n]/.test(ref) || pr !== '' && !/^[1-9][0-9]*$/.test(pr)) throw new Error('Invalid candidate title identity');
@@ -7,6 +8,7 @@ export function candidateTitle(sha: string, ref: string, pr = '') {
 
 /** Validate generated dispatch identity against checkout and GitHub, before installation. */
 export function verifyCandidate(env: NodeJS.ProcessEnv, gitSha: string, readPr = (repository: string, pr: string) => {
+  countGithubCall('gh', ['api', `repos/${repository}/pulls/${pr}`]);
   const response = spawnSync('gh', ['api', '--hostname', 'github.com', `repos/${repository}/pulls/${pr}`], { encoding: 'utf8', timeout: 30000, maxBuffer: 1048576 });
   if (response.status !== 0 || response.error) throw new Error('PR identity observation unavailable');
   return JSON.parse(response.stdout);

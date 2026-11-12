@@ -21,6 +21,7 @@
     "adr": "node --import tsx src/adr-check-main.ts"
   },
   "dependencies": {
+    "graphql": "16.13.1",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },

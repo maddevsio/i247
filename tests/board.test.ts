@@ -18,7 +18,7 @@ it('aggregates the complete workflow with one read per collection and unique CI 
     'Obtain independent review', 'Obtain independent acceptance', 'Run guarded deliver', 'Wait for dependencies; inspect task-status', 'Verify admission and assign implementer']);
   expect(board.tasks[6].dependencies.items[0].satisfied).toBe(false);
   expect(board.tasks[5].readiness?.blockers).toContainEqual(expect.objectContaining({ criterion: 'Base ancestry unknown' }));
-  expect(ownerBoardFixture.boardState.calls).toHaveLength(2 + ownerBoardFixture.boardState.pulls.length);
+  expect(ownerBoardFixture.boardState.calls).toHaveLength(2);
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(1);
   const text = ownerOutputBoard.renderBoard(board);
   expect(text).toContain('(started)'); expect(text).toContain('PR#103@aaaaaaaa');
@@ -80,4 +80,15 @@ it('routes an otherwise complete conflicting candidate to its implementer before
   expect(board.tasks[0].next).toEqual({ actor: 'implementer-1',
     action: '⚠ conflicts with main: merge origin/main and resolve conflicts; rerun CI, task-result' });
   expect(board.tasks[0].actionable).toBe(true);
+});
+it('keeps unlinked null PR bodies and novel integration states conservative without CI fanout', () => {
+  ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, ownerBoardFixture.owned(1, 1))];
+  ownerBoardFixture.boardState.pulls = [{ ...ownerBoardFixture.pull(1), mergeable_state: 'new_state' }, { ...ownerBoardFixture.pull(2), body: null }];
+  let board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
+  expect(board.tasks[0].readiness?.wait).toContain('mergeability unknown');
+  ownerBoardFixture.boardState.config.projects.sample.githubReadiness!.taskDefaults!.outcomes = ownerBoardFixture.boardState.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'ci');
+  vi.mocked(ci.ciSnapshot).mockClear();
+  board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
+  expect(board.tasks[0].pr?.number).toBe(101);
+  expect(ci.ciSnapshot).not.toHaveBeenCalled();
 });

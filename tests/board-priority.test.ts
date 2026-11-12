@@ -24,7 +24,7 @@ it('renders live-format findings separately and requires every row to be closed'
   expect(ownerOutputBoard.renderBoard(board)).toContain('Findings:\n#142 Finding [race]: Race | race | occurrences: 1 | fixes: #1 | suggest closing');
   expect(ownerOutputBoard.renderBoard(board)).toContain('fixes: —');
   expect(board.findings[1].rows[0].state).toBe('verifying');
-  expect(ownerBoardFixture.boardState.calls).toHaveLength(2 + ownerBoardFixture.boardState.pulls.length);
+  expect(ownerBoardFixture.boardState.calls).toHaveLength(1);
 });
 
 
@@ -38,7 +38,7 @@ it('shares the bounded detail observation when two task reports reference one PR
   ownerBoardFixture.boardState.pulls = [shared];
   const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
   expect(board.tasks.map(task => task.pr?.number)).toEqual([101, 101]);
-  expect(ownerBoardFixture.boardState.calls).toHaveLength(3);
+  expect(ownerBoardFixture.boardState.calls).toHaveLength(2);
 });
 
 

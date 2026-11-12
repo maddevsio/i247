@@ -1,0 +1,362 @@
+[
+  {
+    "verb": "briefing",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "command-help",
+    "scenario": "local command",
+    "REST": 0,
+    "GraphQL": 0,
+    "coreCost": 0,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-status",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "pr-status",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "ci-status",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "ci-dispatch",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "ci-check",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "pr-check",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-update",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-decision",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "verify",
+    "scenario": "local command",
+    "REST": 0,
+    "GraphQL": 0,
+    "coreCost": 0,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "capacity",
+    "scenario": "two conservative core observations and one GraphQL quota observation; quota-free REST",
+    "REST": 3,
+    "GraphQL": 0,
+    "coreCost": 0,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "pr-status-update",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-deliver",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-assign",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-reconcile",
+    "scenario": "single candidate happy path; no stale retirement or label drift",
+    "REST": 10,
+    "GraphQL": 0,
+    "coreCost": 10,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-start",
+    "scenario": "single candidate happy path; no stale retirement or label drift",
+    "REST": 9,
+    "GraphQL": 0,
+    "coreCost": 9,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-result",
+    "scenario": "single candidate happy path; no stale retirement or label drift",
+    "REST": 30,
+    "GraphQL": 0,
+    "coreCost": 30,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "review",
+    "scenario": "single candidate happy path; no stale retirement or label drift",
+    "REST": 35,
+    "GraphQL": 0,
+    "coreCost": 35,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "decide",
+    "scenario": "single candidate happy path; no stale retirement or label drift",
+    "REST": 35,
+    "GraphQL": 0,
+    "coreCost": 35,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-release",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "deliver",
+    "scenario": "31 legacy calls plus #277 refresh; merge/close use opaque CLI GraphQL, point cost unknown",
+    "REST": 29,
+    "GraphQL": "3..4",
+    "coreCost": 29,
+    "graphqlCost": null,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-new",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-ready",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-cleanup",
+    "scenario": "single candidate happy path; no stale retirement or label drift",
+    "REST": 2,
+    "GraphQL": 0,
+    "coreCost": 2,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "task-edit",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "handover",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "deliver-queue",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "board",
+    "scenario": "100 open items; candidate attempt jobs add REST reads",
+    "REST": 0,
+    "GraphQL": 2,
+    "coreCost": 0,
+    "graphqlCost": 15,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "finding",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "github-call",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "help",
+    "scenario": "local command",
+    "REST": 0,
+    "GraphQL": 0,
+    "coreCost": 0,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "github-inventory",
+    "scenario": "local command",
+    "REST": 0,
+    "GraphQL": 0,
+    "coreCost": 0,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "setup",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "harness-install",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  },
+  {
+    "verb": "harness-update",
+    "scenario": "data-dependent; see operation fixtures",
+    "REST": null,
+    "GraphQL": 0,
+    "coreCost": null,
+    "graphqlCost": 0,
+    "secondaryCost": "REST reads 1 / writes 5; GraphQL reads 1 / mutations 5",
+    "bounds": "pagination, retries and lifecycle-dependent calls counted separately"
+  }
+]
