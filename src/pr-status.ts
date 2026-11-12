@@ -1,3 +1,4 @@
+import { prIntegration } from './pr-integration.js';
 import { prStateLabel, writePrStateLabel } from './pr-state-label.js';
 import { withIssueWriter } from './issue-writer.js';
 import type { Actor } from './authorization.js';
@@ -90,11 +91,13 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
     if (ci.state !== 'verified-green') blockers.unshift({ criterion: `Current-SHA native CI: ${ci.state}`, owner: 'GitHub Actions / authorized CI operator', next: ci.command ?? ci.next });
   }
   if (pending) blockers.unshift({ criterion: 'Publication pending', owner: config.bodyWriter, next: `Retry operation ${pending.id} with the same request` });
-  if (!facts.pull.merged && facts.pull.state === 'open' && facts.behind !== 0) {
+  const integration = prIntegration(facts.pull, facts.behind, metadata?.assignment?.owner);
+  if (!facts.pull.merged && facts.pull.state === 'open' && facts.behind === null && !integration) {
     const base = facts.pull.base?.ref ?? 'main';
-    blockers.unshift({ criterion: facts.behind === null ? 'Base ancestry unknown' : `behind ${base}`, owner: 'Implementer',
+    blockers.unshift({ criterion: 'Base ancestry unknown', owner: 'Implementer',
       next: `Merge origin/${base}, rerun CI, task-result` });
   }
+  if (!facts.pull.merged && facts.pull.state === 'open' && integration) blockers.unshift(integration);
   const first = blockers[0];
   return { version: 1, kind: 'pr-readiness', repository: config.repository, pr: facts.pull.number,
     scope: config.scopeLabel, bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown',

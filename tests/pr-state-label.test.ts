@@ -34,7 +34,12 @@ it('maps resolved current-head outcomes to one state, preserving unrelated label
   }
   facts.behind = 0; facts.pull.mergeable = false;
   expect(label().state).toBe('needs-update');
+  facts.pull.mergeable = null;
+  expect(label().state).toBe('in-progress');
   facts.pull.mergeable = true;
+  facts.pull.mergeable_state = 'behind';
+  expect(label().state).toBe('needs-update');
+  facts.pull.mergeable_state = 'clean';
   rows[3].verdict = 'unknown'; expect(label().state).toBe('in-acceptance');
   rows[2].verdict = 'unknown'; expect(label().state).toBe('in-review');
   rows[1].verdict = 'pending'; expect(label().state).toBe('in-progress');
