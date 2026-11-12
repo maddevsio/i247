@@ -28,6 +28,10 @@ const file = () => path.join(common, 'factory-checkouts', fs.readdirSync(path.jo
 function changeRecord(value: Record<string, unknown>) {
   fs.writeFileSync(file(), JSON.stringify({ ...JSON.parse(fs.readFileSync(file(), 'utf8')), ...value }));
 }
+function assignDecision(actor: typeof actors.reviewer, scope = ['SCOPE'], id = 'owned-work') {
+  const state = f.state();
+  state.decisionAssignments.push({ ...state.assignment!, ...actor, scope, id }); f.setState(state);
+}
 function enterOther(branch: string) {
   const other = path.join(directory.path, 'other'); fs.mkdirSync(other);
   trees.push({ path: other, branch, sha: candidateSha });
@@ -98,7 +102,7 @@ it('refuses open issues, unmerged PRs, absent publication and foreign canonical 
 });
 it.each(['reviewer', 'acceptor'])('cleans only the separately bound %s checkout', role => {
   const actor = { role, sessionId: role };
-  const state = f.state(); state.decisionAssignments.push({ ...state.assignment!, role, sessionId: role }); f.setState(state);
+  assignDecision(actor);
   expect(() => run(actor)).toThrow('No owned checkout binding');
   expect(() => bind(actor)).toThrow('another task/session');
   fs.rmSync(file()); bind(actor); expect(run(actor)).toMatchObject({ removed: [own, 'feature/task'] });
@@ -211,4 +215,54 @@ it('binds an explicit linked checkout from main and preserves binding refusals',
   const output = vi.fn();
   runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--issue', '8', '--checkout', own, '--format', 'json', 'task-cleanup'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
+});
+
+
+it.each(['reviewer', 'acceptor'])('binds detached %s checkouts only at the decision head and removes no branch', role => {
+  const actor = { role, sessionId: role };
+  assignDecision(actor);
+  fs.rmSync(file()); delete trees[1].branch;
+  const decideBind = (selected = own, issue = 8) => checkout.bindTaskCheckout('maddevsio/project-24-7', issue, 'owned-work', actor, selected, candidateSha);
+  expect(() => decideBind(main)).toThrow('linked worktree');
+  trees[1].sha = 'b'.repeat(40); expect(() => decideBind()).toThrow('linked worktree'); trees[1].sha = candidateSha;
+  decideBind(); decideBind();
+  expect(JSON.parse(fs.readFileSync(file(), 'utf8'))).toMatchObject({ branch: null, plan: null });
+  expect(() => decideBind(own, 99)).toThrow('another task/session');
+  // Separate detached paths at the same SHA do not reserve a shared branch.
+  const ownedFile = file();
+  enterOther('refs/heads/other'); delete trees[2].branch;
+  checkout.bindTaskCheckout('maddevsio/project-24-7', 99, 'other-work', actor, undefined, candidateSha);
+  const otherFile = fs.readdirSync(path.dirname(ownedFile)).map(name => path.join(path.dirname(ownedFile), name)).find(name => name !== ownedFile)!;
+  fs.rmSync(otherFile);
+  vi.mocked(process.cwd).mockReturnValue(own);
+  dirty = '?? untracked'; expect(() => run(actor)).toThrow('dirty'); dirty = '';
+  trees[1].branch = 'refs/heads/new'; expect(() => run(actor)).toThrow('changed'); delete trees[1].branch;
+  failure = 'after-remove'; expect(() => run(actor)).toThrow('uncertain'); failure = '';
+  vi.mocked(process.cwd).mockReturnValue(main);
+  expect(run(actor)).toMatchObject({ removed: [] });
+  expect(run(actor)).toMatchObject({ removed: [] });
+  expect(refs).toBe(candidateSha);
+  expect(removedCalls().some(c => c[1]!.includes('-D'))).toBe(false);
+});
+
+it.each(['task-start', 'task-result'])('keeps detached checkouts forbidden for %s', command => {
+  fs.rmSync(file()); delete trees[1].branch; f.issues.get(8)!.state = 'open';
+  expect(() => runTaskVerb(f.config, actors.implementer, { command, projectId: 'sample', issue: 8, ...(command === 'task-result' ? { pr: 17, summary: 'Done' } : {}) })).toThrow('linked worktree');
+  expect(fs.readdirSync(path.join(common, 'factory-checkouts'))).toEqual([]);
+});
+
+it.each(['review', 'decide'])('publishes %s from a detached linked checkout at the observed PR head', command => {
+  const actor = command === 'review' ? actors.reviewer : actors.acceptor;
+  f.issues.get(8)!.state = 'open'; f.pull.merged = false;
+  runTaskVerb(f.config, actors.implementer, { command: 'task-result', projectId: 'sample', issue: 8, pr: 17, summary: 'Candidate ready' });
+  fs.rmSync(file()); delete trees[1].branch;
+  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'DECISION', meaning: 'Independent decision', source: command === 'review' ? 'review' : 'decision', next: 'Decide', requiredForDelivery: false });
+  assignDecision(actor, ['DECISION'], 'decision-work');
+  const publish = () => runTaskVerb(f.config, actor, { command, projectId: 'sample', issue: 8, pr: 17, verdict: command === 'review' ? 'approve' : 'accept', notes: '## Checked\nExact candidate inspected' });
+  trees[1].sha = 'b'.repeat(40); expect(publish).toThrow('linked worktree'); trees[1].sha = candidateSha;
+  publish();
+  expect(f.state().decisions).toEqual(expect.arrayContaining([expect.objectContaining({ sha: candidateSha })]));
+  expect(f.state().requests.some(r => r.publication?.status === 'published')).toBe(true);
+  expect(f.comments.get(17)).toEqual(expect.arrayContaining([expect.objectContaining({ body: expect.stringContaining('@ ' + candidateSha) })]));
+  expect(JSON.parse(fs.readFileSync(file(), 'utf8'))).toMatchObject({ branch: null, path: own });
 });

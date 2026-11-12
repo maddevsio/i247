@@ -159,7 +159,7 @@ it('retains an optional Found in row when editing requirements', () => {
 it('refuses edits during another publication before any write and names its owner', () => {
   const s = editing();
   const state = taskFixtures.pendingPublicationState('pending-result');
-  s.f.setState(state);
+  s.f.setState(state, taskFixtures.canonicalText);
   const before = s.f.issues.get(8)!.body;
   expect(() => s.run(['--format', 'json'])).toThrow(/pending-result.*implementer/);
   expect(s.f.issues.get(8)!.body).toBe(before);

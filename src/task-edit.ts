@@ -38,7 +38,7 @@ export const runTaskEdit: template.TaskCommand = (values, positionals, write) =>
     const locale = template.translations[project.language] ?? template.english;
     const input = (values['input-file'] ? fs.readFileSync(String(values['input-file']), 'utf8') : issueRequirements(original.body)).replaceAll('\r\n', '\n').trim();
     let state = bodyState.readBodyState(original.body, original.html_url);
-    supersedePublications(settings, state);
+    supersedePublications(settings, state, undefined, original.body);
     bodyState.refusePendingPublication(state, undefined, actor);
     if (!state && values['input-file']) throw new VerbRefusal('task-edit requires existing managed metadata; no migration');
     const source = original.body;

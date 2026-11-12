@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { issueRequirements } from './task-observation.js';
 import { historyProtection, type HistorySettings } from './history-protection.js';
 import { withIssueWriter } from './issue-writer.js';
 import type { Actor } from './authorization.js';
@@ -16,18 +18,25 @@ const issueBodySchema = z.object({ body: z.string().nullable() });
 export function admitPublicationWriter(settings: ReadinessConfig, actor: Actor) {
   const issue = issueBodySchema.parse(github(`repos/${settings.repository}/issues/${settings.issue}`));
   const state = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${settings.issue}`);
-  supersedePublications(settings, state);
+  supersedePublications(settings, state, undefined, issue.body ?? '');
   refuseUnfinishedCommand(state, actor);
 }
 
-/** Supersession is observed from native PR facts; saved decisions retain their original SHA. */
+/** Retire stale candidates through one path; saved decisions retain their original evidence. */
 export function supersedePublications(settings: Pick<ReadinessConfig, 'repository'>, state: BodyState | null,
   observePull = (number: number): PublicationPull | null => z.object({ head: z.object({ sha: z.string() }), state: z.string(), merged: z.boolean() }).parse(github(`repos/${settings.repository}/pulls/${number}`)),
+  body?: string,
 ) {
+  if (!state) return;
+  const requirementsHash = body === undefined ? state.requirements.hash : createHash('sha256').update(issueRequirements(body)).digest('hex');
   const pulls = new Map<number, PublicationPull>();
-  for (const receipt of state?.requests ?? []) {
+  for (const receipt of state.requests) {
     const publication = receipt.publication;
     if (!publication || publication.status === 'superseded' || (publication.status !== 'pending' && receipt.command?.finishedAt !== null)) continue;
+    if (state.requirements.hash !== requirementsHash || state.assignment?.workCycle !== publication.workCycle) {
+      publication.status = 'superseded';
+      continue;
+    }
     let pull = pulls.get(publication.pr);
     if (!pull) {
       const observed = observePull(publication.pr);
@@ -43,7 +52,7 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
 export function retiredPublicationBody(settings: HistorySettings, body: string, url: string) {
   const state = readBodyState(body, url);
   const original = JSON.stringify(state);
-  supersedePublications(settings, state);
+  supersedePublications(settings, state, undefined, body);
   if (!state) { assertBodyBudget(body, settings.metadataBudgetBytes); return body; }
   const protection = historyProtection(settings, state);
   const prepared = replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
