@@ -46,11 +46,6 @@
       "count": 1
     }
   },
-  "src/check-result.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/ci-brief.ts": {
     "complexity": {
       "count": 1
