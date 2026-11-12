@@ -24,6 +24,13 @@ projects:
     githubReadiness:
       repository: maddevsio/project-24-7
       bodyWriter: blitz-1306
+      stateLabels:
+        in-progress: { name: 'state:in-progress', color: 'ededed' }
+        in-review: { name: 'state:in-review', color: 'fbca04' }
+        changes-requested: { name: 'state:changes-requested', color: 'd73a4a' }
+        in-acceptance: { name: 'state:in-acceptance', color: '1d76db' }
+        ready-to-deliver: { name: 'state:ready-to-deliver', color: '0e8a16' }
+        needs-update: { name: 'state:needs-update', color: 'd93f0b' }
       requiredChecks:
         - check
       ciSource:
