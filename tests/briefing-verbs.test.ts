@@ -24,8 +24,13 @@ it('advertises read commands and only permitted role verbs in both briefing form
       else expect(output).toContain('Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.');
     }
     if (context.decisionGuidance) expect(renderBriefing(source)).toContain('16000 characters');
-    expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual(names.map(name => `make ${name}`));
+    expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual([...names, ...(role === 'coordinator' ? ['board'] : [])].map(name => `make ${name}`));
     for (const output of [source, renderBriefing(source)]) {
+      if (role === 'coordinator') expect(output).toContain('message every agent of the task: delivered — run task-cleanup and finish');
+      else if (role !== 'observer') {
+        expect(output).toContain('After the task is delivered: make task-cleanup');
+        expect(output).toContain(`ROLE=${role} SESSION=<actual-T3-thread-id> ISSUE=N`);
+      } else expect(context.cleanup).toBeNull();
       for (const legacy of ['task-update', 'task-decision', 'command-help', 'pr-check', 'pr-status-update', 'task-deliver', 'ci-check', 'verify']) {
         expect(output).not.toMatch(new RegExp(`make ${legacy}\\b`));
       }

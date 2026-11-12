@@ -164,6 +164,17 @@ it('requires configured decision outcomes before execution', () => {
   expect(() => parseConfig(config)).toThrow('Decision criterion');
 });
 
+it('validates profile launch settings without defaulting effort or filtering options', () => {
+  const config = configuration();
+  const profile = { provider: 'codex', model: 'model' };
+  const withProfile = (value: unknown) => ({ ...config, profiles: { ...config.profiles, default: value } });
+  expect(parseConfig(withProfile(profile)).profiles.default).toEqual(profile);
+  const settings = { ...profile, effort: 'xhigh', options: { nested: { enabled: true }, count: 2 } };
+  expect(parseConfig(withProfile(settings)).profiles.default).toEqual(settings);
+  for (const invalid of [{ ...profile, effort: '' }, { ...profile, effort: 2 }, { ...profile, options: [] }, { ...profile, extra: true }]) {
+    expect(() => parseConfig(withProfile(invalid))).toThrow();
+  }
+});
 
 it('validates the metadata body target and retains an explicit project override', () => {
   const config = configuration();
@@ -183,4 +194,5 @@ it('defaults and validates the per-project GitHub reserve', () => {
   }
   config.projects.sample.capacity.github.reserve = 0;
   expect(parseConfig(config).projects.sample.capacity.github.reserve).toBe(0);
+
 });

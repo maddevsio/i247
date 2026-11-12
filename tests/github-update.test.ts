@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGithubTools, callTool } from '../src/tools.js';
 import { updateGithubTask, recordGithubDecision } from '../src/github-update.js';
-import { prStatus, prCheck, readinessMarkdown, publishReadiness } from '../src/pr-status.js';
+import { confirmPrCheck, prStatus, prCheck, readinessMarkdown, publishReadiness } from '../src/pr-status.js';
 import { observePr, readinessForIssue } from '../src/pr-observation.js';
 import { projectTaskStatus, taskStatusMarkdown } from '../src/task-status.js';
 import { replaceBodyState, metadataStart, metadataEnd } from '../src/github-body.js';
@@ -175,7 +175,9 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     update(input);
     const state = f.state(); state.requests.at(-1)!.publication!.status = 'pending'; f.setState(state);
     f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.checks[0].conclusion = 'failure'; });
-    expect(update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: true, ready: false });
+    expect(update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: true, ready: true });
+    f.afterWrite();
+    expect(prCheck(settings(), 17).ready).toBe(false);
     expect(f.pull.body).toContain('❌ failed');
   });
 
@@ -437,7 +439,9 @@ describe('mandatory current table delivery gate and explicit prose guard', () =>
     f.pull.body = f.pull.body.replace('native CI', 'outdated CI');
     expect(prCheck(settings(), 17).ready).toBe(false);
     const writes = f.calls.filter(c => c.patch).length;
-    expect(prCheck(settings(), 17, previousSha)).toMatchObject({ ready: false, published: false });
+    const stale = prCheck(settings(), 17, previousSha);
+    expect(stale).toMatchObject({ ready: false, published: false });
+    expect(confirmPrCheck(settings(), 17, stale)).toBe(stale);
     expect(f.calls.filter(c => c.patch)).toHaveLength(writes);
     f.pull.body = '<!-- project-24-7:readiness:start -->';
     expect(prCheck(settings(), 17)).toMatchObject({ ready: false, published: false });
@@ -446,30 +450,15 @@ describe('mandatory current table delivery gate and explicit prose guard', () =>
   it('distinguishes successfully published blockers from readiness and observes later native facts', () => {
     expect(prCheck(settings(), 17)).toMatchObject({ ready: false, criteriaReady: false, published: true });
     settings().outcomes[0].source = 'ci';
-    let reads = 0;
-    f.hook((endpoint, patch) => { if (endpoint.endsWith('/pulls/17') && !patch && ++reads === 5) f.checks[0].status = 'in_progress'; });
+    f.checks[0].status = 'in_progress';
     const changed = prCheck(settings(), 17);
     expect(changed.ready).toBe(false);
-    expect(changed.blockers.some(b => b.criterion.includes('Facts changed'))).toBe(true);
-    f.hook(); f.checks[0].status = 'completed';
+    expect(changed.blockers.some(b => b.criterion.includes('SCOPE'))).toBe(true);
+    f.checks[0].status = 'completed';
     prCheck(settings(), 17);
     expect(prCheck(settings(), 17).ready).toBe(true);
-    reads = 0;
-    f.hook((endpoint, patch) => { if (endpoint.endsWith('/pulls/17') && !patch && ++reads === 4) f.pull.body = 'Human removed table'; });
-    expect(prCheck(settings(), 17).ready).toBe(false);
-  });
-
-  it('rejects a table refreshed after the initial observation even when the replacement is current', () => {
-    settings().outcomes[0].source = 'ci';
-    prCheck(settings(), 17);
-    let reads = 0;
-    f.hook((endpoint, patch) => {
-      if (endpoint.endsWith('/pulls/17') && !patch && ++reads === 2) f.pull.body = f.pull.body.replace('native CI', 'stale CI');
-    });
-    const refreshed = prCheck(settings(), 17);
-    expect(refreshed).toMatchObject({ ready: false, published: true, changed: true });
-    expect(refreshed.blockers.some(b => b.criterion.includes('missing/stale'))).toBe(true);
-    f.hook();
+    f.pull.body = 'Human removed table';
+    expect(prCheck(settings(), 17)).toMatchObject({ ready: false, published: true, changed: true });
     expect(prCheck(settings(), 17)).toMatchObject({ ready: true, changed: false });
   });
 
@@ -588,9 +577,9 @@ it('retires moved-head results and preserves pending recovery for cycle or requi
       if (endpoint.endsWith('/pulls/17')) { targetWritten = true; sourceReads = 0; }
     });
     f.hook((endpoint, patch) => {
-      if (patch || !endpoint.endsWith('/issues/8') || done) return;
-      const initial = mode.startsWith('initial') && sourceWrites === 1 && ++sourceReads === 2;
-      const late = mode.startsWith('late') && targetWritten && ++sourceReads === 3;
+      if (patch || done) return;
+      const initial = mode.startsWith('initial') && sourceWrites === 1 && !targetWritten && endpoint.endsWith('/pulls/17');
+      const late = mode.startsWith('late') && targetWritten && endpoint.endsWith('/issues/8') && ++sourceReads === 1;
       if (!initial && !late) return;
       done = true;
       if (mode.endsWith('requirements')) f.issues.get(8)!.body += '\nChanged after record.\n';

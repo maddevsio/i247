@@ -1,4 +1,5 @@
-import { writeFileSync } from 'node:fs';
+import { literalText } from './literal-text.js';
+import * as files from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../src/cli.js';
 import * as markdown from '../src/markdown-source.js';
@@ -24,8 +25,8 @@ function scenario() {
   const input = `${temp.path}/task.md`;
   const configPath = `${temp.path}/config.json`;
   const config = configuration();
-  writeFileSync(configPath, JSON.stringify(config));
-  writeFileSync(input, source);
+  files.writeFileSync(configPath, JSON.stringify(config));
+  files.writeFileSync(input, source);
   const output: string[] = [];
   const args = ['--config', configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--format', 'json', '--input-file', input, 'task-new'];
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
@@ -33,6 +34,7 @@ function scenario() {
   gh.mockReset();
   let savedBody = '';
   gh.mockImplementation((_cmd, args, options) => {
+    if (args!.includes('--slurp')) return '[[]]';
     if (args!.includes('PATCH')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return '{}'; }
     if (String(args![1]).endsWith('/issues/90')) return JSON.stringify({ body: savedBody });
     if (args!.includes('POST')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: savedBody }); }
@@ -45,7 +47,7 @@ function scenario() {
 it('renders the exact template, resolves all links once, creates a ready issue and emits JSON', () => {
   const s = scenario();
     s.run(['--parent', '#1', '--depends', '#1,#2', '--blocks', '#3']);
-    expect(s.gh).toHaveBeenCalledTimes(7);
+    expect(s.gh).toHaveBeenCalledTimes(8);
     const created = JSON.parse(s.output[0]);
     expect(created).toMatchObject({ repository: 'maddevsio/project-24-7', label: 'ready', issue: { number: 90 } });
     expect(markdown.requirementsText(created.issue.body)).toBe(('| Field | Value |\n| --- | --- |\n| Parent | #1 |\n| Depends on | #1, #2 |\n| Blocks | #3 |\n\n' + source).trim());
@@ -89,7 +91,7 @@ it('rejects malformed template and AC codes before any GitHub read or write', ()
       [source.replace('- [ ] **AC-01** — Validates input.\n' + quality, ''), 'Empty section'],
     ];
     for (const [text, error] of invalid) {
-      writeFileSync(s.input, text);
+      files.writeFileSync(s.input, text);
       expect(() => s.run()).toThrow(error);
     }
     expect(s.gh).not.toHaveBeenCalled();
@@ -109,7 +111,7 @@ it('rejects bad selectors, identity, project, title and references before writes
     for (const extra of [['extra'], ['--db', 'state']]) expect(() => s.run(extra)).toThrow('requires');
     for (const [flag, value] of [['parent', '#1,#2'], ['depends', '#1,#1'], ['blocks', '1'], ['depends', '#9007199254740992']]) expect(() => s.run([`--${flag}`, value])).toThrow(/references|parents/);
     delete s.config.projects.sample.githubReadiness;
-    writeFileSync(s.configPath, JSON.stringify(s.config));
+    files.writeFileSync(s.configPath, JSON.stringify(s.config));
     expect(() => s.run()).toThrow('repository');
     expect(s.gh).not.toHaveBeenCalled();
 });
@@ -130,7 +132,7 @@ it('fails closed for unknown dependencies, PRs, invalid states and uncertain cre
 
 it('normalizes CRLF and leaves fenced examples outside structural validation', () => {
   const s = scenario();
-    writeFileSync(s.input, source.replace('- Validation.', '```\n## Example\n```\n- Validation.').replaceAll('\n', '\r\n'));
+    files.writeFileSync(s.input, source.replace('- Validation.', '```\n## Example\n```\n- Validation.').replaceAll('\n', '\r\n'));
     s.run(['--dry-run']);
     expect(JSON.parse(s.output[0]).body).not.toContain('\r');
 });
@@ -138,19 +140,19 @@ it('normalizes CRLF and leaves fenced examples outside structural validation', (
 it('localizes Russian fields and headings, accepts English fallback, and falls back for unknown locales', () => {
   const s = scenario();
     s.config.projects.sample.language = 'ru';
-    writeFileSync(s.configPath, JSON.stringify(s.config));
+    files.writeFileSync(s.configPath, JSON.stringify(s.config));
     s.run(['--dry-run']);
     const body: string = JSON.parse(s.output[0]).body;
     expect(body).toContain('| Поле | Значение |\n| --- | --- |\n| Родитель | — |\n| Зависит от | — |\n| Блокирует | — |');
     const sections = ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'];
     for (const heading of sections) expect(body).toContain(`## ${heading}`);
     expect(markdown.requirementsText(body)).toBe(body.trim());
-    writeFileSync(s.input, body.slice(body.indexOf('## ')).replace(quality, '- [ ] **AC-02** — make check и CI check зелёные на head SHA; независимое ревью.'));
+    files.writeFileSync(s.input, body.slice(body.indexOf('## ')).replace(quality, '- [ ] **AC-02** — make check и CI check зелёные на head SHA; независимое ревью.'));
     s.run(['--dry-run']);
     expect(JSON.parse(s.output[1]).body).toContain('независимое ревью');
     s.config.projects.sample.language = 'fr';
-    writeFileSync(s.configPath, JSON.stringify(s.config));
-    writeFileSync(s.input, source);
+    files.writeFileSync(s.configPath, JSON.stringify(s.config));
+    files.writeFileSync(s.input, source);
     s.run(['--dry-run']);
     expect(JSON.parse(s.output[2]).body).toContain('| Field | Value |');
 });
@@ -158,7 +160,7 @@ it('localizes Russian fields and headings, accepts English fallback, and falls b
 it.each(['en', 'ru'])('assigns a generated %s task through the owning harness and retains requirements on retry', language => {
   const s = scenario();
   s.config.projects.sample.language = language;
-  writeFileSync(s.configPath, JSON.stringify(s.config));
+  files.writeFileSync(s.configPath, JSON.stringify(s.config));
   s.run(['--dry-run']);
   const body: string = JSON.parse(s.output[0]).body;
   const fixture = githubFixture();
@@ -189,17 +191,131 @@ it('defaults to compact text for creation and includes the complete body in dry-
   expect(s.output[1]).toContain('labels: ready');
 });
 
+it('creates backlog regardless of dependency readiness and rejects state outside the enumeration before reads', () => {
+  const s = scenario();
+  for (const value of ['', 'ready', 'true']) expect(() => s.run(['--state', value])).toThrow('STATE must be auto or backlog');
+  expect(s.gh).not.toHaveBeenCalled();
+  s.run(['--state', 'backlog']);
+  expect(JSON.parse(s.output[0]).label).toBe('backlog');
+  s.gh.mockReturnValue(JSON.stringify({ number: 2, state: 'open' }));
+  s.run(['--dry-run', '--depends', '#2', '--state', 'backlog']);
+  expect(JSON.parse(s.output[1]).labels).toEqual(['backlog']);
+  s.run(['--dry-run', '--state', 'auto']);
+  expect(JSON.parse(s.output[2]).labels).toEqual(['ready']);
+});
+
+it('publishes literal title and body text from the environment and input file', () => {
+  const s = scenario();
+  const title = literalText.replaceAll('\n', ' ');
+  vi.stubEnv('TITLE', title);
+  try {
+    files.writeFileSync(s.input, source.replace('Create bounded tasks.', literalText));
+    const at = s.args.indexOf('--title');
+    s.run(['--make-env'], s.args.filter((_, i) => i !== at && i !== at + 1));
+    const created = s.gh.mock.calls.find(([, args]) => args!.includes('POST'))!;
+    const payload = JSON.parse(String((created[2] as { input: string }).input));
+    expect(payload.title).toBe(title);
+    expect(payload.body).toContain(literalText);
+  } finally { vi.unstubAllEnvs(); }
+});
+
 it('retains the unfinished creation receipt on completion failure and never repeats POST', () => {
   const s = scenario();
-  s.gh.mockImplementationOnce((_cmd, _args, options) => JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: JSON.parse(String((options as { input: string }).input)).body }))
+  s.gh.mockReturnValueOnce('[[]]').mockImplementationOnce((_cmd, _args, options) => JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: JSON.parse(String((options as { input: string }).input)).body }))
     .mockImplementationOnce(() => { throw new Error('uncertain completion'); });
   expect(() => s.run()).toThrow('uncertain completion');
   expect(s.gh.mock.calls.filter(call => call[1]!.includes('POST'))).toHaveLength(1);
-  const initial = JSON.parse(String((s.gh.mock.calls[0][2] as { input: string }).input)).body;
+  const initial = JSON.parse(String((s.gh.mock.calls[1][2] as { input: string }).input)).body;
   expect(readBodyState(initial, 'https://github.com/maddevsio/project-24-7/issues/90')!.requests[0].command!.finishedAt).toBeNull();
-  const create = () => s.gh.mockImplementationOnce((_cmd, _args, options) => JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: JSON.parse(String((options as { input: string }).input)).body }));
+  const create = () => s.gh.mockReturnValueOnce('[[]]').mockImplementationOnce((_cmd, _args, options) => JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: JSON.parse(String((options as { input: string }).input)).body }));
   create().mockReturnValueOnce(JSON.stringify({ body: 'changed' }));
   expect(() => s.run()).toThrow('changed before receipt completion');
   create().mockImplementationOnce(() => JSON.stringify({ body: JSON.parse(String((s.gh.mock.calls.at(-2)![2] as { input: string }).input)).body })).mockReturnValueOnce('{}').mockReturnValueOnce(JSON.stringify({ body: 'changed' }));
   expect(() => s.run()).toThrow('receipt readback mismatch');
+});
+
+it('accepts the rendered optional header and refuses mismatches before GitHub access', () => {
+  const s = scenario();
+  s.run(['--dry-run']);
+  const body = JSON.parse(s.output[0]).body;
+  files.writeFileSync(s.input, body);
+  s.run(['--dry-run']);
+  expect(JSON.parse(s.output[1]).body).toBe(body);
+  files.writeFileSync(s.input, body.replace('| Parent | — |', '| Parent | #1 |'));
+  expect(() => s.run(['--dry-run'])).toThrow('must match');
+  expect(s.gh).not.toHaveBeenCalled();
+});
+
+it.each([false, true])('edits a task-new creation before its first assignment with header=%s', header => {
+  const s = scenario();
+  s.run();
+  const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
+  const created = JSON.parse(String((patch[2] as { input: string }).input)).body;
+  const fixture = githubFixture();
+  fixture.issues.get(8)!.body = created.replaceAll('/issues/90', '/issues/8');
+  files.writeFileSync(s.configPath, JSON.stringify(fixture.config));
+  files.writeFileSync(s.input, header ? markdown.requirementsText(created) : source);
+  const output: string[] = [];
+  runCli(['task-edit', '--config', s.configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--issue', '8', '--input-file', s.input, '--format', 'json'], text => output.push(text));
+  expect(fixture.state().assignment).toBeNull();
+  expect(fixture.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', exit: 0 });
+  expect(markdown.requirementsText(JSON.parse(output[0]).body)).toBe(markdown.requirementsText(created));
+  fixture.ciSpy.mockRestore();
+});
+
+it('refuses malformed YAML configuration and missing section headings', () => {
+  const s = scenario();
+  files.writeFileSync(s.input, '');
+  expect(() => s.run()).toThrow('found end of input');
+  files.writeFileSync(s.configPath, 'projects: [');
+  expect(() => s.run()).toThrow('Invalid config:');
+  files.writeFileSync(s.configPath, '{}');
+  expect(() => s.run()).toThrow();
+  expect(s.gh).not.toHaveBeenCalled();
+});
+
+it('recovers an issue created before an uncertain POST response by the existing digest', () => {
+  const s = scenario();
+  const transport = s.gh.getMockImplementation()!;
+  let created: { number: number; html_url: string; title: string; body: string } | undefined;
+  s.gh.mockImplementation((cmd, args, options) => {
+    if (args!.includes('--slurp')) return JSON.stringify([[{ title: 'Other', body: '' }, { title: 'New task', body: '', html_url: 'https://github.com/maddevsio/project-24-7/issues/91' }, ...(created ? [created] : [])]]);
+    const result = transport(cmd, args, options);
+    if (args!.includes('POST')) {
+      created = { ...JSON.parse(String(result)), title: 'New task' };
+      throw new Error('POST response lost');
+    }
+    return result;
+  });
+  expect(() => s.run()).toThrow('POST response lost');
+  const digest = readBodyState(created!.body, created!.html_url)!.requests[0].digest;
+  s.run();
+  expect(s.gh.mock.calls.filter(call => call[1]!.includes('POST'))).toHaveLength(1);
+  const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
+  const finished = readBodyState(JSON.parse(String((patch[2] as { input: string }).input)).body, created!.html_url)!;
+  expect(finished.issue).toBe(created!.html_url);
+  expect(finished.requests[0]).toMatchObject({ digest, command: { issue: 90, exit: 0, finishedAt: expect.any(String) } });
+  expect(JSON.parse(s.output[0]).issue.number).toBe(90);
+});
+
+it('returns the same issue when completion PATCH persisted but its response was lost', () => {
+  const s = scenario();
+  const transport = s.gh.getMockImplementation()!;
+  let created: Record<string, unknown> | undefined;
+  s.gh.mockImplementation((cmd, args, options) => {
+    if (args!.includes('--slurp')) return JSON.stringify([created ? [created] : []]);
+    const result = transport(cmd, args, options);
+    if (args!.includes('POST')) created = { ...JSON.parse(String(result)), title: 'New task' };
+    if (args!.includes('PATCH')) {
+      created!.body = JSON.parse(String((options as { input: string }).input)).body;
+      throw new Error('Completion response lost');
+    }
+    return result;
+  });
+  expect(() => s.run()).toThrow('Completion response lost');
+  expect(readBodyState(String(created!.body), String(created!.html_url))!.requests[0].command).toMatchObject({ issue: 90, finishedAt: expect.any(String), exit: 0 });
+  s.run();
+  expect(JSON.parse(s.output[0]).issue.number).toBe(90);
+  expect(s.gh.mock.calls.filter(call => call[1]!.includes('POST'))).toHaveLength(1);
+  expect(s.gh.mock.calls.filter(call => call[1]!.includes('PATCH'))).toHaveLength(1);
 });

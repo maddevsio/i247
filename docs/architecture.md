@@ -10,6 +10,10 @@ its dry run performs no GitHub writes.
 `cli.ts` dispatches commands; Make runs TypeScript through pinned tsx.
 `command-catalog.ts` supplies help and role bootstrap. `config.ts` validates
 projects, roles and profiles; `authorization.ts` checks trusted startup identity.
+`delivery-branch.ts` deletes and verifies remote PR heads through the GitHub API;
+`task-cleanup.ts` removes only the caller's bound linked worktree and branch
+after verified delivery. `task-checkout.ts` persists owner-bound checkouts and
+retryable removal plans in the git common directory before cleanup side effects.
 `decisions.ts` normalizes configured purposes and legacy role selectors, validates
 product evidence and aggregates assigned decisions for delivery. `decide` selects
 the purpose from trusted caller role; `review` is its review-purpose alias.
@@ -35,5 +39,11 @@ restart, ownership and invalid transitions. See [quality rules](../AGENTS.md).
 `deliver-queue.ts` selects published approved issues by configured priority labels
 and approval age, then re-observes each candidate before guarded delivery. It reports
 per-item blockers and retry input without replacing specialist evidence. Current-base
-exact-head green candidates use the canonical delivery publisher; automated clean base
-merges and CI recovery remain a separate integration slice.
+exact-head green candidates use the canonical delivery publisher. `queue-merge.ts`
+prepares clean two-parent Git objects, retains an immutable bound plan before its
+exact-lease push, and observes the remote head on retry. It never changes a checkout.
+The queue re-observes readiness after preparation. `queue-ci.ts` retains one dispatch
+intent before an external CI request, observes uncertain execution without repeating
+it, and uses the shared CI waiter with configured queue limits and a pinned run.
+Its current-head observation is passed through canonical readiness publication and
+delivery so the same operation does not rediscover CI for every publication check.

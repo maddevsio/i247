@@ -1,26 +1,28 @@
 import { writePrStateLabel } from './pr-state-label.js';
+import { deleteDeliveredBranch } from './delivery-branch.js';
 import { readBodyState, replaceBodyState } from './github-body.js';
 import { historyProtection } from './history-protection.js';
 import { retirePublications } from './publication-state.js';
 import { readyDependents } from './task-dependencies.js';
 import { VerbRefusal } from './verb-refusal.js';
-import { githubExec as execFileSync } from './github-process.js';
+import * as githubProcess from './github-process.js';
 import { z } from 'zod';
 import { github, githubPages, verifyBodyWriter, type ReadinessConfig } from './pr-observation.js';
-import { prCheck } from './pr-status.js';
+import type { PublicationObservations } from './pr-status.js';
+import { confirmPrCheck, prCheck } from './pr-status.js';
 
 /** A durable decision receipt precedes this explicitly retryable external publication. */
-export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker = 'Review') {
-  retirePublications(settings, settings.issue);
+export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker = 'Review', observations?: PublicationObservations) {
+  if (!observations?.candidate) retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
   const current = z.object({ head: z.object({ sha: z.string() }) }).parse(github(`${root}/pulls/${pr}`));
   if (current.head.sha !== sha) throw new Error('Decision candidate changed before comment publication');
-  const user = z.object({ login: z.string() }).parse(github('user'));
+  const user = observations?.writerVerified ? { login: settings.bodyWriter } : z.object({ login: z.string() }).parse(github('user'));
   const body = `${marker}: ${verdict.toUpperCase()} @ ${sha}\n\n${notes}\n\n<!-- ${requestId} -->`;
   const schema = z.object({ html_url: z.url(), body: z.string(), user: z.object({ login: z.string() }) });
   const endpoint = `${root}/issues/${pr}/comments`;
   const exists = () => githubPages(endpoint, schema).find(comment => comment.body === body && comment.user.login === user.login);
-  if (!exists()) execFileSync('gh', ['api', endpoint, '--method', 'POST', '--input', '-'], {
+  if (!exists()) githubProcess.githubExec('gh', ['api', endpoint, '--method', 'POST', '--input', '-'], {
     encoding: 'utf8', input: JSON.stringify({ body }), timeout: 30000, maxBuffer: 1048576, stdio: ['pipe', 'pipe', 'pipe'],
   });
   const comment = exists();
@@ -29,23 +31,24 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
 }
 
 /** Published exact-head readiness precedes merge; retries observe external outcomes first. */
-export function deliverCandidate(settings: ReadinessConfig, pr: number) {
+export function deliverCandidate(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
   retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
-  const observe = () => z.object({ number: z.literal(pr), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`${root}/pulls/${pr}`));
+  const observe = () => z.object({ number: z.literal(pr), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`${root}/pulls/${pr}`));
   const before = observe();
   if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
-  let checked = prCheck(settings, pr, before.head.sha);
-  if (checked.criteriaReady && checked.published && checked.changed) checked = prCheck(settings, pr, before.head.sha);
+  let checked = prCheck(settings, pr, before.head.sha, observations);
+  if (checked.criteriaReady && checked.published && checked.changed) checked = confirmPrCheck(settings, pr, checked);
   writePrStateLabel(settings, pr, checked.stateLabel);
   if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
   if (!before.merged) {
-    execFileSync('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', before.head.sha], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
+    githubProcess.githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', before.head.sha], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   }
   const after = observe();
   if (!after.merged || after.head.sha !== before.head.sha) throw new Error('Merge readback failed or candidate changed; inspect and retry deliver');
+  const branchCleanup = deleteDeliveredBranch(settings.repository, after.head);
   const issue = () => z.object({ state: z.string() }).parse(github(`${root}/issues/${settings.issue}`));
-  if (issue().state !== 'closed') execFileSync('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
+  if (issue().state !== 'closed') githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   if (issue().state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
   const endpoint = `${root}/issues/${settings.issue}`;
   const beforeBody = z.object({ body: z.string() }).parse(github(endpoint)).body;
@@ -61,5 +64,5 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number) {
     if (z.object({ body: z.string() }).parse(github(endpoint)).body !== body) throw new VerbRefusal('Delivery record readback mismatch; retry deliver');
   }
   const { promoted, deferred, discoveryError } = readyDependents(settings);
-  return { promoted, deferred, discoveryError, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `Report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
+  return { promoted, deferred, discoveryError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }

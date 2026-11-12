@@ -17,7 +17,7 @@ const recordSchema = z.discriminatedUnion('kind', [
 ]);
 const commentSchema = z.object({ id: z.number(), body: z.string(), html_url: reference,
   created_at: z.iso.datetime(), user: z.object({ login: z.string() }) });
-const issueSchema = z.object({ number: z.number().int().positive(), title: z.string(), body: z.string().nullable(),
+export const issueSchema = z.object({ number: z.number().int().positive(), title: z.string(), body: z.string().nullable(),
   html_url: reference, updated_at: z.iso.datetime(), state: z.enum(['open', 'closed']), labels: z.array(z.object({ name: z.string() })) });
 
 export { requirementsText as issueRequirements };
@@ -39,6 +39,13 @@ function bodyRecords(state: BodyState): SourceRecord[] {
     revision: state.progress.sha, requirementsHash: state.progress.requirementsHash, reason: state.progress.reason, next: state.progress.next, trigger: state.progress.trigger,
     evidence: state.progress.evidence, slices: state.progress.slices }, url: state.issue, timestamp: state.progress.at, id: 3 });
   return records;
+}
+
+/** Project list observations without fetching legacy comment history. */
+export function taskFromIssue(issue: z.infer<typeof issueSchema>) {
+  const metadata = readBodyState(issue.body ?? '', issue.html_url);
+  if (metadata) return { issue, records: bodyRecords(metadata), metadata, source: 'managed-body' as const };
+  return { issue, records: [], metadata: null, source: 'legacy-comments-read-only' as const };
 }
 
 /** Read bounded, authored source records. Generated headers/labels are never assignment evidence. */

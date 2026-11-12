@@ -1,3 +1,5 @@
+import { queueCi } from './queue-ci.js';
+import { prepareQueueMerge } from './queue-merge.js';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
@@ -62,29 +64,46 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
     candidates.push({ issue: issue.number, pr, at, priority: ranks.length ? Math.min(...ranks) : priorities.length });
   }
   candidates.sort((a, b) => a.priority - b.priority || a.at.localeCompare(b.at) || a.issue - b.issue);
+  return (async () => {
   for (const item of candidates.slice(0, limit)) {
     const contract = readinessForIssue(settings, item.issue);
     try {
-      const facts = observePr(contract, item.pr);
+      let facts = observePr(contract, item.pr);
       const status = prStatus(contract, facts);
       if (!facts.pull.merged && (facts.pull.state !== 'open' || facts.pull.draft)) throw new VerbRefusal(`${status.owner}: reconcile closed or draft PR #${item.pr}`);
-      const blocked = status.rows.filter(row => row.requiredForDelivery && row.verdict !== 'passed' && !contract.outcomes.some(outcome => outcome.id === row.id && outcome.source === 'ci'));
+      const requireEvidence = () => {
+      const current = prStatus(contract, facts);
+      const blocked = current.rows.filter(row => row.requiredForDelivery && row.verdict !== 'passed' && !contract.outcomes.some(outcome => outcome.id === row.id && outcome.source === 'ci'));
       if (blocked.length) throw new VerbRefusal(blocked.map(row => {
         const owners = facts.metadata?.decisionAssignments.filter(assignment => assignment.active && assignment.scope.includes(row.id)) ?? [];
         return owners.length ? owners.map(owner => `${owner.owner}: re-check ${facts.pull.head.sha}; make decide PROJECT=${projectId} ROLE=${owner.role} SESSION=${owner.sessionId} ISSUE=${item.issue} PR=${item.pr} VERDICT=${Object.values(decisionsFor(contract)).find(policy => policy.roles.includes(owner.role))!.verdicts.positive} NOTES=decision.txt; ${row.next}`).join('; ') : `${row.owner}: ${row.id}: ${row.next}`;
       }).join('; '));
+      };
+      requireEvidence();
       if (!facts.pull.merged) {
         const repository = z.object({ default_branch: z.string().min(1) }).parse(github(root));
         const base = z.object({ commit: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`${root}/branches/${encodeURIComponent(repository.default_branch)}`));
         const comparison = z.object({ behind_by: z.number().int().nonnegative() }).parse(github(`${root}/compare/${base.commit.sha}...${facts.pull.head.sha}`));
-        if (comparison.behind_by) throw new VerbRefusal(`${status.owner}: merge ${repository.default_branch} into PR #${item.pr}, run exact-head CI and re-check carry-over; factory clean-merge integration pending`);
+        if (comparison.behind_by) {
+          if (!facts.pull.head.ref) throw new VerbRefusal(`${status.owner}: PR branch unknown; reconcile before merge preparation`);
+          try {
+            prepareQueueMerge({ root: project.root, repository: settings.repository, pr: item.pr, head: facts.pull.head.sha,
+              base: base.commit.sha, ref: facts.pull.head.ref, owner: status.owner }, project.deliveryQueue);
+          } catch (error) {
+            if (error instanceof VerbRefusal) throw error;
+            throw new VerbRefusal(`${status.owner}: merge preparation or push rejected or uncertain for PR #${item.pr}; make -s task-status PROJECT=${projectId} ISSUE=${item.issue}; reconcile the live head and retained plan before retrying deliver-queue`);
+          }
+          facts = observePr(contract, item.pr);
+          requireEvidence();
+        }
       }
-      const ci = ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha, pr: String(item.pr) });
+      const ci = facts.pull.merged ? ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha, pr: String(item.pr) })
+        : await queueCi(config, projectId, item.pr, facts.pull.head.sha, facts.pull.head.ref ?? '');
       if (ci.status !== 'success') {
         const next = ciNext(ci, facts.pull.head.ref ?? '', String(item.pr));
-        throw new VerbRefusal(next.command ?? next.next);
+        throw new VerbRefusal(`${status.owner}: ${next.command ?? next.next}; make -s ci-status PROJECT=${projectId} SHA=${facts.pull.head.sha} PR=${item.pr} REF=${facts.pull.head.ref ?? ""} WAIT=1`);
       }
-      runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr });
+      runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr }, undefined, { ci: new Map([[facts.pull.head.sha, ci]]), briefs: new Map() });
       entries.push({ issue: item.issue, pr: item.pr, status: 'delivered', next: `Verified merge and issue closure at ${facts.pull.head.sha}` });
     } catch (error) {
       if (error instanceof GithubRateLimit) throw error;
@@ -93,9 +112,10 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
   }
   return { kind: 'deliver-queue', project: projectId, entries, delivered: entries.filter(entry => entry.status === 'delivered').length,
     skipped: entries.filter(entry => entry.status === 'skipped').length, remaining: Math.max(0, candidates.length - limit) };
+  })();
 }
 
-export function renderDeliveryQueue(result: ReturnType<typeof deliverQueue>) {
+export function renderDeliveryQueue(result: Awaited<ReturnType<typeof deliverQueue>>) {
   return [...result.entries.map(entry => `#${entry.issue} PR ${entry.pr ?? 'unknown'} ${entry.status}: ${entry.next.replace(/[\r\n]+/g, ' ')}`),
     `deliver-queue: delivered ${result.delivered}; skipped ${result.skipped}; remaining ${result.remaining}`, ''].join('\n');
 }

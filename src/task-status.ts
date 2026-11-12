@@ -1,10 +1,11 @@
-import { storedCommand } from './command-storage.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { admissionRefusal } from './task-state.js';
+import * as commandStorage from './command-storage.js';
 import { evaluateAdvisory } from './advisory.js';
 import { resolvedDecision, decisionsFor } from './decisions.js';
 import { publicationOwner, pendingPublications } from './github-body.js';
-import { github, readinessForIssue } from './pr-observation.js';
+import { github, readinessForIssue, type PrObservation } from './pr-observation.js';
 import { supersedePublications } from './publication-state.js';
 import { observeDependencies } from './task-dependencies.js';
 import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
@@ -75,10 +76,17 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   const config = readinessForIssue(input, number);
   const observation = observeTask(config, number);
   supersedePublications(config, observation.metadata);
+  return projectTaskFacts(config, observation, observeDependencies(config.repository, observation.issue.body ?? ''), now,
+    number => z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${number}`)));
+}
+
+/** Shared projection for single-task and project-wide observations. */
+export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, observation: TaskObservation, dependencies: ReturnType<typeof observeDependencies>, now: number,
+  observePull: (number: number) => Pick<PrObservation['pull'], 'head' | 'base'> | null) {
   const parent = taskStatus(observation);
   const metadata = observation.metadata;
   const publicationPr = metadata?.requests.findLast(r => r.publication)?.publication?.pr;
-  const pull = publicationPr ? z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${publicationPr}`)) : null;
+  const pull = publicationPr ? observePull(publicationPr) : null;
   const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
     const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
     return { scope: row.id, purpose, ...resolvedDecision(config, parent.requirementsCurrent ? metadata : null, purpose, row.id, pull?.head.sha ?? metadata?.progress?.sha ?? parent.progress?.revision ?? '', pull?.base?.sha) };
@@ -89,18 +97,19 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
     reason: 'Canonical result retained; publication failed or uncertain.', next: `${failed[0].owner.owner} may retry now: ${failed[0].requestId}; retry the same command`,
     trigger: 'Observe current SHA/cycle/requirements, then retry the existing operation; do not create another verdict' } : parent;
   const execution = metadata?.assignment?.active && metadata.execution?.assignmentId === metadata.assignment.id && metadata.execution.workCycle === metadata.assignment.workCycle ? metadata.execution : null;
-  const dependencies = observeDependencies(config.repository, observation.issue.body ?? '');
   const advisory = evaluateAdvisory({ reference: observation.issue.html_url, assignmentId: metadata?.assignment?.active ? metadata.assignment.id : null, owner: metadata?.assignment?.active ? metadata.assignment.owner : null,
     execution, progressLimitMs: config.progressLimitMs ?? null, dependencies, active: null }, now);
   // Header admission is known independently of runtime resource/capacity advice.
   if (dependencies.complete && dependencies.items.every(item => item.satisfied)) advisory.admission = { state: 'yes', reason: 'header_dependencies_closed', references: dependencies.items.map(item => item.reference), next: 'Header dependencies satisfied; verify ownership, resource conflicts and runtime capacity before assignment' };
+  const refusal = admissionRefusal(parent.labels);
+  if (refusal) advisory.admission = { state: 'no', reason: 'state_label_blocks_assignment', references: [observation.issue.html_url], next: refusal };
 
   return { ...screen, ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory,
     commands: (metadata?.requests ?? []).flatMap(receipt => {
       const command = receipt.command;
       if (!command) return [];
       const who = `${command.alias} ${command.verb} since ${command.startedAt.slice(11, 16)}`;
-      return [{ requestId: receipt.id, ...storedCommand(metadata!, receipt), summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
+      return [{ requestId: receipt.id, ...commandStorage.storedCommand(metadata!, receipt), summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
     }),
     delivery: metadata?.delivery, executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], decisions, publication,
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery })) };

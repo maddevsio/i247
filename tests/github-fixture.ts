@@ -1,3 +1,4 @@
+import * as checkout from '../src/task-checkout.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { vi } from 'vitest';
@@ -17,6 +18,7 @@ export function canonicalState(number = 8): BodyState {
 }
 
 export function githubFixture() {
+  vi.spyOn(checkout, 'bindTaskCheckout').mockImplementation(() => {});
   const config = configuration();
   config.projects.sample.githubReadiness!.taskDefaults!.outcomes = [{ id: 'SCOPE', meaning: 'Bounded proof', source: 'result', next: 'Owner supplies proof', requiredForDelivery: true }];
   const issues = new Map<number, { number: number; body: string; html_url: string; title: string; updated_at: string; state: string; labels: { name: string }[] }>();
@@ -24,7 +26,7 @@ export function githubFixture() {
   issues.set(8, issue(8, replaceBodyState(canonicalText, canonicalState())));
   for (const number of [11, 12, 13, 14, 15, 18]) issues.set(number, issue(number, canonicalText));
   const pull = { labels: [] as { name: string }[], number: 17, body: 'Human context before readiness.\n', html_url: 'https://github.com/maddevsio/project-24-7/pull/17',
-    base: { sha: candidateSha }, draft: true, state: 'open', merged: false, merge_commit_sha: null as string | null, head: { sha: candidateSha }, user: { login: 'author' } };
+    base: { sha: candidateSha }, draft: true, state: 'open', merged: false, merge_commit_sha: null as string | null, head: { sha: candidateSha, ref: 'feature/task', repo: { full_name: 'maddevsio/project-24-7' } }, user: { login: 'author' } };
   const checks = [{ id: 1, name: 'check', head_sha: candidateSha, status: 'completed', conclusion: 'success', html_url: 'https://github.com/maddevsio/project-24-7/actions/runs/1', app: { slug: 'github-actions' } }];
   const ciSpy = vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => {
     const evidence = nativeCiEvidence();
@@ -41,6 +43,7 @@ export function githubFixture() {
     if (_command === 'flock') return '';
     const endpoint = args![1]; const patch = args!.includes('PATCH');
     calls.push({ endpoint, patch }); hook?.(endpoint, patch);
+    if (endpoint.includes('/branches/')) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
     if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
     if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });
     if (endpoint.includes('/issues?')) return JSON.stringify([...issues.values()].filter(issue => issue.state === 'open' && issue.labels.some(label => label.name === 'waiting')));
@@ -65,7 +68,7 @@ export function githubFixture() {
       const entry = issues.get(number)!;
       if (args!.includes('POST') && endpoint.endsWith('/labels')) entry.labels.push({ name: 'ready' });
       if (args!.includes('DELETE') && endpoint.endsWith('/labels/waiting')) entry.labels = entry.labels.filter(label => label.name !== 'waiting');
-      if (patch) { entry.body = JSON.parse(String((options as { input: string }).input)).body; afterWrite?.(endpoint); }
+      if (patch) { const payload = JSON.parse(String((options as { input: string }).input)); entry.body = payload.body; if (payload.labels) entry.labels = payload.labels.map((name: string) => ({ name })); afterWrite?.(endpoint); }
       return JSON.stringify(entry);
     }
     if (patch) { pull.body = JSON.parse(String((options as { input: string }).input)).body; afterWrite?.(endpoint); }
