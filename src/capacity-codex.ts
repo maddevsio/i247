@@ -1,3 +1,4 @@
+import { defaultPolicy } from './policy.js';
 import { quotaHistory } from './capacity-history.js';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -86,7 +87,7 @@ function codexLimits(): Promise<{ identity: string; limits?: unknown; failure?: 
   });
 }
 
-export async function collectCodex(): Promise<ProductQuota> {
+export async function collectCodex(historyMs = defaultPolicy.capacityHistoryMs): Promise<ProductQuota> {
   try {
     const reading = await codexLimits();
     const quota = await quotaHistory('codex', reading.identity, async () => {
@@ -102,7 +103,7 @@ export async function collectCodex(): Promise<ProductQuota> {
       }));
       if (!pools.some(pool => pool.windows.length > 0)) throw new QuotaFailure('schema_mismatch');
       return observedQuota('codex.app_server.account_rate_limits_read', pools, limits.ordinaryUsageAllowed ?? null);
-    });
+    }, historyMs);
     return { product: 'codex', quota };
   } catch (error) {
     return { product: 'codex', quota: failedQuota(quotaReason(error)) };

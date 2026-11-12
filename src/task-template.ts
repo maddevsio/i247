@@ -1,3 +1,4 @@
+import { defaultPolicy } from './policy.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { githubExec as execFileSync, rethrowGithubRateLimit } from './github-process.js';
 import { markdownLines } from './markdown-source.js';
@@ -38,8 +39,8 @@ export function taskInput(source: string, locale: typeof english, links?: number
   return { text: lines.join('\n'), links: header ?? links };
 }
 
-export function taskText(source: string, locale: typeof english): string {
-  if (Buffer.byteLength(source) > 60000 || source.includes('<!--')) throw new VerbRefusal('Task input exceeds 60000 bytes or contains HTML comments');
+export function taskText(source: string, locale: typeof english, limit = defaultPolicy.taskInputBytes): string {
+  if (Buffer.byteLength(source) > limit || source.includes('<!--')) throw new VerbRefusal(`Task input exceeds ${limit} bytes or contains HTML comments`);
   const text = source.replaceAll('\r\n', '\n').trim();
   const lines = markdownLines(text);
   const headings = lines.filter(item => !item.code && /^## /.test(item.line));

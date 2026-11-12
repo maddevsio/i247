@@ -28,8 +28,8 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   const links = [references(values.parent as string | undefined, 'Parent'), references(values.depends as string | undefined, 'Depends on'), references(values.blocks as string | undefined, 'Blocks')];
   const { text } = taskInput(readFileSync(String(values['input-file']), 'utf8'), locale, links);
   const repository = project.githubReadiness.repository;
-  const { body, ready } = renderTaskTemplate(repository, locale, taskText(text, locale), links);
-  const label = requestedState === 'backlog' ? 'backlog' : ready ? 'ready' : 'waiting';
+  const { body, ready } = renderTaskTemplate(repository, locale, taskText(text, locale, project.policy.taskInputBytes), links);
+  const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
   const payload = { title, body, labels: [label] };
   if (values['dry-run']) {
     const preview = { dryRun: true, repository, language: project.language, ...payload };

@@ -11,8 +11,6 @@ import { capacityResultSchema, externalCapacitySchema, type CapacitySnapshot } f
 type Snapshot = CapacitySnapshot & { detail?: string };
 
 const cacheSchema = z.object({ key: z.string(), stored_at: z.number(), snapshot: capacityResultSchema });
-const freshMilliseconds = 300000;
-const reuseMilliseconds = 60000;
 
 function unknown(source: CapacitySnapshot['source'], reason: CapacitySnapshot['reason']): CapacitySnapshot {
   return { source, status: 'unknown', reason, observed_at: null, freshness: 'unknown', cached: false, products: [] };
@@ -22,7 +20,7 @@ function age(observed: string | null, now: number): number | null {
   return observed === null ? null : now - Date.parse(observed);
 }
 
-function current(snapshot: CapacitySnapshot, now: number): CapacitySnapshot {
+function current(snapshot: CapacitySnapshot, now: number, freshMilliseconds: number): CapacitySnapshot {
   const snapshotAge = age(snapshot.observed_at, now);
   if (snapshotAge !== null && (snapshotAge < 0 || snapshotAge > freshMilliseconds)) {
     snapshot.status = 'unknown'; snapshot.reason = 'stale'; snapshot.freshness = 'stale';
@@ -47,7 +45,7 @@ function current(snapshot: CapacitySnapshot, now: number): CapacitySnapshot {
   return snapshot;
 }
 
-function collect(source: NonNullable<FactoryConfig['capacitySource']>): Snapshot {
+function collect(source: NonNullable<FactoryConfig['capacitySource']>, freshMilliseconds: number): Snapshot {
   const env = { ...process.env };
   delete env.MAKEFLAGS;
   delete env.MFLAGS;
@@ -67,7 +65,7 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>): Snapshot
   try {
     const input = externalCapacitySchema.parse(JSON.parse(result.stdout));
     const products = input.local_cli.map(entry => ({ ...entry, quota: { ...entry.quota, freshness: entry.quota.freshness ?? null, age_seconds: null } }));
-    return current({ source: 'command', status: 'available', reason: null, observed_at: input.generated_at, freshness: 'fresh', cached: false, products }, Date.now());
+    return current({ source: 'command', status: 'available', reason: null, observed_at: input.generated_at, freshness: 'fresh', cached: false, products }, Date.now(), freshMilliseconds);
   } catch (error) {
     return { ...unknown('command', 'malformed'), detail: error instanceof SyntaxError
       ? 'Capacity source returned invalid JSON' : 'Capacity source JSON does not match the expected schema' };
@@ -83,16 +81,16 @@ export async function capacitySnapshot(config: FactoryConfig): Promise<Snapshot>
 
 async function subscriptionCapacity(config: FactoryConfig): Promise<Snapshot> {
   const source = config.capacitySource;
-  if (!source) return builtinCapacity();
+  if (!source) return builtinCapacity(config.policy.capacityHistoryMs);
   const key = createHash('sha256').update(JSON.stringify([source.command, source.cwd])).digest('hex');
   const now = Date.now();
   try {
     const cache = cacheSchema.parse(JSON.parse(readFileSync(source.cacheFile, 'utf8')));
-    if (cache.snapshot.status === 'available' && cache.key === key && now >= cache.stored_at && now - cache.stored_at < reuseMilliseconds) {
-      return current({ ...cache.snapshot, cached: true }, now);
+    if (cache.snapshot.status === 'available' && cache.key === key && now >= cache.stored_at && now - cache.stored_at < config.policy.capacityReuseMs) {
+      return current({ ...cache.snapshot, cached: true }, now, config.policy.capacityFreshMs);
     }
   } catch { /* Missing or invalid local cache is a cache miss, never capacity evidence. */ }
-  const snapshot = collect(source);
+  const snapshot = collect(source, config.policy.capacityFreshMs);
   if (snapshot.status !== 'available') return snapshot;
   try {
     mkdirSync(dirname(source.cacheFile), { recursive: true });
