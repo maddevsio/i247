@@ -1,4 +1,4 @@
-import { writePrStateLabel } from './pr-state-label.js';
+import { syncIssueStateLabel, writePrStateLabel } from './pr-state-label.js';
 import { deleteDeliveredBranch } from './delivery-branch.js';
 import { readBodyState, replaceBodyState } from './github-body.js';
 import { historyProtection } from './history-protection.js';
@@ -50,6 +50,7 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   const issue = () => z.object({ state: z.string() }).parse(github(`${root}/issues/${settings.issue}`));
   if (issue().state !== 'closed') githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   if (issue().state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
+  syncIssueStateLabel(settings);
   const endpoint = `${root}/issues/${settings.issue}`;
   const beforeBody = z.object({ body: z.string() }).parse(github(endpoint)).body;
   const state = readBodyState(beforeBody, `https://github.com/${settings.repository}/issues/${settings.issue}`)!;
