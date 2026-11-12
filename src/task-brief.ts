@@ -23,9 +23,7 @@ export function taskBrief(status: Status, context: { project: string; config: st
     nextCommand: null,
     advisory: status.advisory,
     progress,
-    startedAt: execution?.startedAt ?? null,
-    progressedAt: execution?.progressedAt ?? null,
-    checkpointDue: execution?.checkpointDue ?? null,
+    ...executionTiming(execution),
     revision: status.progress?.revision ?? null,
     decisions: status.decisions.map(item => ({ scope: item.scope, purpose: item.purpose, verdict: item.decision?.verdict ?? 'unknown',
       reason: item.decision?.reason ?? null, evidence: item.decision?.evidence ?? [] })),
@@ -33,4 +31,12 @@ export function taskBrief(status: Status, context: { project: string; config: st
     fullCommand: `make task-status ISSUE=${status.issue} FORMAT=json PROJECT=${quote(context.project)} CONFIG=${quote(context.config)}`,
   };
   return brief;
+}
+
+function executionTiming(execution: Status['execution']) {
+  return {
+    startedAt: execution?.startedAt ?? null,
+    progressedAt: execution?.progressedAt ?? null,
+    checkpointDue: execution?.checkpointDue ?? null,
+  };
 }

@@ -43,11 +43,6 @@
       "count": 1
     }
   },
-  "src/task-brief.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/task-cleanup.ts": {
     "complexity": {
       "count": 1
