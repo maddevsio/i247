@@ -112,7 +112,7 @@ DRY_RUN ?=
 .PHONY: task-new
 task-new:
 	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-new --state "$$STATE" --format "$$FORMAT" --make-env --input-file "$$INPUT" $(if $(PARENT),--parent "$$PARENT") $(if $(DEPENDS),--depends "$$DEPENDS") $(if $(BLOCKS),--blocks "$$BLOCKS") $(if $(DRY_RUN),--dry-run)
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-new --state "$$STATE" --format "$$FORMAT" --make-env --input-file "$$INPUT" $(if $(PARENT),--parent "$$PARENT") $(if $(DEPENDS),--depends "$$DEPENDS") $(if $(BLOCKS),--blocks "$$BLOCKS") $(if $(FOUND_IN),--found-in "$$FOUND_IN") $(if $(DRY_RUN),--dry-run)
 
 .PHONY: board
 board:
@@ -139,12 +139,12 @@ deliver-queue:
 	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" $(if $(MAX),--max "$$MAX") --format "$$FORMAT" deliver-queue
 
 # Preserve literal caller data, including Make dollar syntax, before export.
-make_inputs := CONFIG ROLE SESSION PROJECT FORMAT SHA RUN MODE PR REF WAIT REVISION CHECK CHECKOUT ISSUE INPUT PROSE_FILE EXPECT_BODY_HASH COMMAND PHASE TARGET_ROLE TARGET_SESSION SUMMARY VERDICT NOTES TITLE STATE PARENT DEPENDS BLOCKS DRY_RUN CHECK_FAST_BASE HARNESS_RUNTIME MAX
+make_inputs := CONFIG ROLE SESSION PROJECT FORMAT SHA RUN MODE PR REF WAIT REVISION CHECK CHECKOUT ISSUE INPUT PROSE_FILE EXPECT_BODY_HASH COMMAND PHASE TARGET_ROLE TARGET_SESSION SUMMARY VERDICT NOTES TITLE CLASS FIXED_BY FOUND_IN STATE PARENT DEPENDS BLOCKS DRY_RUN CHECK_FAST_BASE HARNESS_RUNTIME MAX
 make_role_origin := $(origin ROLE)
 make_session_origin := $(origin SESSION)
 $(foreach name,$(make_inputs),$(if $(filter file default undefined,$(origin $(name))),,$(eval override $(name) := $$(value $(name)))))
 # Keep defaults out of unrelated build/test processes and their nested Make calls.
-make_factory_targets := briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver task-new task-edit handover deliver-queue board
+make_factory_targets := briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver task-new task-edit handover deliver-queue board finding
 $(foreach name,$(filter-out HARNESS_RUNTIME,$(make_inputs)),$(eval $(make_factory_targets): export $(name) := $$(value $(name))))
 harness-install harness-update harness-rollback: export HARNESS_RUNTIME := $(HARNESS_RUNTIME)
 
@@ -155,5 +155,5 @@ $(foreach name,CONFIG REF,$(eval harness-install harness-update harness-rollback
 
 .PHONY: finding
 finding:
-	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config $(call task_new_quote,$(CONFIG)) --project $(call task_new_quote,$(PROJECT)) --role $(call task_new_quote,$(ROLE)) --session $(call task_new_quote,$(SESSION)) finding --format $(call task_new_quote,$(FORMAT)) --class $(call task_new_quote,$(CLASS)) --title $(call task_new_quote,$(TITLE)) --input-file $(call task_new_quote,$(INPUT)) $(if $(FIXED_BY),--fixed-by $(call task_new_quote,$(FIXED_BY)))
+	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" finding --format "$$FORMAT" --class "$$CLASS" --title "$$TITLE" --input-file "$$INPUT" $(if $(FIXED_BY),--fixed-by "$$FIXED_BY")

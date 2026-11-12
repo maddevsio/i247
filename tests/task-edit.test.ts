@@ -149,7 +149,9 @@ it('stops on transport failure, concurrent modification, failed readback and wro
 
 it('retains an optional Found in row when editing requirements', () => {
   const s = editing();
-  writeFileSync(s.input, template.replace('| Blocks | — |', '| Blocks | — |\n| Found in | #11 |'));
+  const withFinding = (body: string) => body.replace('| Blocks | — |', '| Blocks | — |\n| Found in | #11 |');
+  s.f.issues.get(8)!.body = withFinding(s.f.issues.get(8)!.body);
+  files.writeFileSync(s.input, withFinding(template));
   s.run(['--dry-run']);
   expect(s.output[0]).toContain('| Found in | #11 |');
 });
