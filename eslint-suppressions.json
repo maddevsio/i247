@@ -1,15 +1,4 @@
 {
-  "src/deliver-queue.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-depth": {
-      "count": 3
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/finding-rows.ts": {
     "complexity": {
       "count": 1
@@ -73,14 +62,6 @@
   },
   "src/verb-publication.ts": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "tests/deliver-queue.test.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
       "count": 1
     }
   },
