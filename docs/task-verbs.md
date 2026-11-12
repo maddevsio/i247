@@ -103,7 +103,7 @@ not an exactly-once execution guarantee.
 
 `task-assign` prints the thread title to use: `<role>-<issue>`, with `-c<cycle>`
 for cycles after the first. Title T3 threads with this harness-derived alias.
-It is stable across reruns. Optional top-level config `t3.environmentId` supplies
+It is stable across reruns. Set `delegate_task` `clientRequestId` to that exact assignment alias and reuse it unchanged on a launch retry. Optional top-level config `t3.environmentId` supplies
 the environment for T3 links. With it set, task-status text adds a `thread:`
 link. Other text identity fields show aliases; JSON retains the original thread identity.
 
@@ -208,7 +208,7 @@ then verifies absence independently of local branches. It does not use
 skip remote deletion. Already absent, protected or fork branches receive a
 one-line note; an unexpected failure or changed remote head stops delivery.
 
-Coordinator launch settings come from the coordinator briefing’s launch table (JSON: `launch`). Use each role’s configured provider, model, optional effort and options when starting its T3 dialogue, including the coordinator’s own profile. Preserve absent effort and pass options through unchanged; do not invent launch settings. The harness provides guidance and does not launch agents.
+Coordinator launch settings come from the coordinator briefing’s launch table (JSON: `launch`). Use each role’s configured provider, model, effort and optional options when starting its T3 dialogue, including the coordinator’s own profile. Every profile must declare a nonempty effort; pass it and options through unchanged; do not invent launch settings. The harness provides guidance and does not launch agents.
 
 The factory configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.
 After requirements change, the current owner acknowledges them with
@@ -228,6 +228,8 @@ Only the configured `root` role with `github.update` permission may leave backlo
 ```sh
 make task-edit PROJECT=example ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto
 ```
+
+Malformed external issues without managed metadata require `INPUT=<full-template.md>` containing the complete template header and all four sections. The edit creates unassigned metadata and preserves unrelated labels; subsequent retries reuse its command receipt.
 
 For state-only edits omit INPUT to keep the existing requirements. Requirements
 edits still use INPUT. A coordinator editing backlog must pass STATE=backlog.
