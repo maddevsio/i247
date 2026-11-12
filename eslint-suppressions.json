@@ -33,11 +33,6 @@
       "count": 1
     }
   },
-  "src/publication-state.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/queue-merge.ts": {
     "complexity": {
       "count": 1
