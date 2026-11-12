@@ -1,9 +1,4 @@
 {
-  "src/markdown-source.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/task-cleanup.ts": {
     "complexity": {
       "count": 1
