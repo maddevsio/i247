@@ -54,7 +54,7 @@ export const runTaskEdit: template.TaskCommand = (values, positionals, write) =>
     const { body: requirements, ready } = template.renderTaskTemplate(settings.repository, locale, template.taskText(text, locale), existing.links);
     const label = requestedState === 'backlog' ? 'backlog' : ready ? 'ready' : 'waiting';
     if (original.labels.some(l => l.name === 'backlog') && requestedState === 'auto' && actor.role !== 'root') throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
-    const labels = [...original.labels.map(l => l.name).filter(name => !['ready', 'waiting', 'backlog'].includes(name) && (priority === undefined || !name.startsWith('priority:'))), label, ...(priority === undefined ? [] : [`priority:${priority}`])];
+    const labels = [...original.labels.map(l => l.name).filter(name => !['ready', 'waiting', 'backlog'].includes(name) && (priority === undefined || !name.toLowerCase().startsWith('priority:'))), label, ...(priority === undefined ? [] : [`priority:${priority}`])];
     let body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
     if (!values['dry-run']) {
       verifyBodyWriter(settings);
@@ -68,7 +68,8 @@ export const runTaskEdit: template.TaskCommand = (values, positionals, write) =>
       const semantic = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }) }, now);
       const proposed = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), state: requestedState, version: state.version }, now);
       proposed.operation = JSON.stringify({ edit: semantic.digest, ...(requestedState === 'backlog' ? { state: requestedState } : {}) });
-      const unchanged = requirementsText(source) === requirements.trim() && JSON.stringify(original.labels.map(l => l.name).sort()) === JSON.stringify([...labels].sort());
+      const normalizedLabels = (names: string[]) => JSON.stringify(names.map(name => name.toLowerCase()).sort());
+      const unchanged = requirementsText(source) === requirements.trim() && normalizedLabels(original.labels.map(l => l.name)) === normalizedLabels(labels);
       const receipt = state.requests.findLast(entry => (entry.operation === proposed.operation || (entry.id === semantic.id && requestedState === 'auto'))
         && (entry.command!.finishedAt === null || unchanged)) ?? proposed;
       if (receipt === proposed) {
@@ -88,7 +89,7 @@ export const runTaskEdit: template.TaskCommand = (values, positionals, write) =>
       body = bodyState.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
       github(endpoint, { body, labels });
       const after = schema.parse(github(endpoint));
-      if (after.body !== body || JSON.stringify(after.labels.map(l => l.name).sort()) !== JSON.stringify([...labels].sort())) throw new VerbRefusal('Task edit readback mismatch; inspect before retry');
+      if (after.body !== body || normalizedLabels(after.labels.map(l => l.name)) !== normalizedLabels(labels)) throw new VerbRefusal('Task edit readback mismatch; inspect before retry');
       if (receipt.command!.finishedAt === null) {
         commandLifecycle.finishCommand(receipt, new Date().toISOString(), 0);
         state.version++;

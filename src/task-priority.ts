@@ -9,5 +9,6 @@ export function requestedPriority(priorities: string[], value: string | boolean 
 
 /** Resolve legacy labels in config order; missing or unknown labels remain unprioritized. */
 export function taskPriority(priorities: string[], labels: string[]): string {
-  return priorities.find(name => labels.includes(`priority:${name}`)) ?? 'unprioritized';
+  const normalized = labels.map(label => label.toLowerCase());
+  return priorities.find(name => normalized.includes(`priority:${name}`)) ?? 'unprioritized';
 }

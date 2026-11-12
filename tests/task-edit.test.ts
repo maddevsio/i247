@@ -409,7 +409,7 @@ it('preserves unexpected failures rather than relabeling them as input refusals'
 it('replaces every priority label, retains unrelated labels and recovers a priority-only retry', () => {
   const s = editing();
   const task = s.f.issues.get(8)!;
-  task.labels = [{ name: 'ready' }, { name: 'priority:low' }, { name: 'priority:legacy' }, { name: 'custom' }];
+  task.labels = [{ name: 'ready' }, { name: 'Priority:Low' }, { name: 'PRIORITY:legacy' }, { name: 'priority:HIGH' }, { name: 'custom' }];
   const args = s.args.filter((_, i) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(i));
   const before = task.body;
   expect(() => s.run(['--priority', 'urgent'], args)).toThrow('PRIORITY must be');
@@ -425,6 +425,19 @@ it('replaces every priority label, retains unrelated labels and recovers a prior
   s.run(['--priority', 'medium'], args);
   expect(s.f.state().requests).toHaveLength(count);
   s.run(['--priority', 'low'], args);
-  expect(task.labels.map(label => label.name)).toContain('priority:low');
-  expect(task.labels.map(label => label.name)).not.toContain('priority:medium');
+  expect(task.labels).toEqual([{ name: 'custom' }, { name: 'ready' }, { name: 'priority:low' }]);
+});
+
+it('accepts GitHub label capitalization on readback and reuses the completed edit receipt', () => {
+  const s = editing();
+  const task = s.f.issues.get(8)!;
+  s.f.afterWrite(() => {
+    task.labels = task.labels.map(label => label.name === 'priority:medium' ? { name: 'Priority:MeDiUm' } : label);
+  });
+  s.run(['--priority', 'medium']);
+  expect(task.labels.map(label => label.name)).toEqual(['ready', 'Priority:MeDiUm']);
+  const requests = s.f.state().requests.length;
+  s.run(['--priority', 'medium']);
+  expect(s.f.state().requests).toHaveLength(requests);
+  expect(task.labels.map(label => label.name)).toEqual(['ready', 'Priority:MeDiUm']);
 });

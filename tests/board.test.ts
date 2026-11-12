@@ -201,7 +201,7 @@ it('renders live-format findings separately and requires every row to be closed'
 it('orders ready tasks by configured priority, dependency readiness and age in board and coordinator briefing', () => {
   const labeled = (number: number, labels: string[], text = body) => ({ ...issue(number, null, text), labels: labels.map(name => ({ name })) });
   issues = [labeled(1, ['ready']), labeled(2, ['ready', 'priority:low']), labeled(3, ['ready', 'priority:high'], dependencyHeader('#99')),
-    labeled(4, ['ready', 'priority:high']), labeled(5, ['ready', 'priority:high']), labeled(6, ['ready', 'priority:alien']), labeled(7, ['backlog', 'priority:high'])];
+    labeled(4, ['ready', 'Priority:High']), labeled(5, ['ready', 'PRIORITY:HIGH']), labeled(6, ['ready', 'priority:alien']), labeled(7, ['backlog', 'priority:high'])];
   const board = projectBoard(config, 'sample');
   expect(board.tasks.map(task => task.issue)).toEqual([4, 5, 3, 2, 1, 6, 7]);
   expect(board.tasks.map(task => task.priority)).toEqual(['high', 'high', 'high', 'low', 'unprioritized', 'unprioritized', 'high']);
