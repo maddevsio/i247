@@ -1,14 +1,17 @@
 import { availableParallelism } from 'node:os';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import configure from '../vitest.config.js';
 
 vi.mock('node:os', () => ({ availableParallelism: vi.fn() }));
+beforeEach(() => {
+  vi.stubEnv('CI', '');
+  vi.stubEnv('VITEST_MAX_WORKERS', '');
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+});
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 it('caps local workers at a quarter of available CPUs with a minimum of one and prints the choice', () => {
-  vi.stubEnv('CI', '');
-  vi.stubEnv('VITEST_MAX_WORKERS', '');
-  const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+  const output = vi.mocked(console.log);
   for (const [cpus, expected] of [[1, 1], [3, 1], [15, 3], [16, 4]]) {
     vi.mocked(availableParallelism).mockReturnValue(cpus);
     expect(configure({ command: 'serve', mode: 'test' }).test?.maxWorkers).toBe(expected);
@@ -17,7 +20,7 @@ it('caps local workers at a quarter of available CPUs with a minimum of one and 
 });
 
 it('preserves CI worker selection and lets an explicit override win locally and in CI', () => {
-  const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+  const output = vi.mocked(console.log);
   vi.stubEnv('CI', 'true');
   vi.stubEnv('VITEST_MAX_WORKERS', undefined);
   expect(configure({ command: 'serve', mode: 'test' }).test?.maxWorkers).toBeUndefined();
