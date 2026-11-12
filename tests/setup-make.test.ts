@@ -9,12 +9,17 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
   try {
     copyFileSync('Makefile', join(temp.path, 'Makefile'));
     mkdirSync(join(temp.path, 'scripts'));
-    copyFileSync('scripts/install-dependencies.sh', join(temp.path, 'scripts/install-dependencies.sh'));
+    for (const script of ['install-dependencies', 'check-prerequisites']) {
+      copyFileSync(`scripts/${script}.sh`, join(temp.path, `scripts/${script}.sh`));
+    }
     for (const file of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, file), '{}');
     const bin = join(temp.path, 'bin');
     mkdirSync(bin);
     writeFileSync(join(bin, 'npm'), '#!/bin/sh\necho "$*" >> installs\necho npm-output\nif [ "$INSTALL_FAIL" = 1 ]; then exit 1; fi\nmkdir -p node_modules\n', { mode: 0o755 });
-    writeFileSync(join(bin, 'node'), '#!/bin/sh\necho harness-output\n', { mode: 0o755 });
+    writeFileSync(join(bin, 'node'), '#!/bin/sh\nif [ "$1" = --version ]; then echo v22.13.0; else echo harness-output; fi\n', { mode: 0o755 });
+    for (const [tool, banner] of [['git', 'git version 2.36.0'], ['gh', 'gh version 2.45.0']]) {
+      writeFileSync(join(bin, tool!), `#!/bin/sh\necho '${banner}'\n`, { mode: 0o755 });
+    }
     const run = (args: string[], fail = false) => spawnSync('make', ['-s', '--no-print-directory', ...args], {
       cwd: temp.path, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, INSTALL_FAIL: fail ? '1' : '0' },
     });
@@ -41,6 +46,11 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     expect(existsSync(marker)).toBe(false);
     expect(run(args).status).toBe(0);
     expect(run(['setup']).stderr).toBe('npm-output\n');
+    expect(readFileSync(join(temp.path, 'installs'), 'utf8')).toBe('ci\n'.repeat(6));
+    writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho gh version 2.44.0\n', { mode: 0o755 });
+    const unsupported = run(['setup']);
+    expect(unsupported.status).toBe(2);
+    expect(unsupported.stderr).toContain('gh: found 2.44.0; required >= 2.45.0');
     expect(readFileSync(join(temp.path, 'installs'), 'utf8')).toBe('ci\n'.repeat(6));
     rmSync(join(temp.path, 'node_modules'), { recursive: true });
     expect(run(['ci-check', 'PHASE=identity']).stderr).toBe('');

@@ -9,6 +9,7 @@ help:
 	@node --import tsx src/main.ts help
 
 setup:
+	@sh scripts/check-prerequisites.sh
 	@sh scripts/install-dependencies.sh setup
 
 # npm writes this marker only after installing the locked dependency tree.
