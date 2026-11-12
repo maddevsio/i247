@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
-import { findingHeader, findingText, renderFindingHeader } from '../src/finding-template.js';
+import * as findingTemplate from '../src/finding-template.js';
 import { configuration } from './fixture.js';
 import { execFileSync } from 'node:child_process';
 import { runCli } from '../src/cli.js';
@@ -22,7 +22,7 @@ function scenario() {
   const output: string[] = [];
   const gh = vi.mocked(execFileSync);
   gh.mockReset();
-  let body = renderFindingHeader('race', '2026-11-11', 4, '+', '#1') + '\n' + source + '\n';
+  let body = findingTemplate.renderFindingHeader('race', '2026-11-11', 4, '+', '#1') + '\n' + source + '\n';
   let exists = false;
   const issue = () => ({ number: 142, title: 'Race', body, updated_at: '2026-11-11T00:00:00Z', html_url: 'https://github.com/maddevsio/project-24-7/issues/142' });
   gh.mockImplementation((_cmd, argv, options) => {
@@ -71,10 +71,10 @@ it('refuses invalid class, identity, selectors, references and input before any 
   expect(s.gh.mock.calls).toEqual([]);
 });
 it('validates structural finding input and headers including legacy lower bounds', () => {
-  expect(findingText(source.replaceAll('\n', '\r\n'))).toBe(source);
-  expect(findingText(source.replace('A race.', '```\n## Example\n```\nA race.'))).toContain('Example');
-  for (const text of ['x'.repeat(60001), source + '<!-- x -->', source.replace('A race.', ''), 'preamble\n' + source, source.replace('## Impact', '## Wrong'), source + '\n## Extra\nx']) expect(() => findingText(text)).toThrow('four nonempty');
-  for (const body of ['bad', renderFindingHeader('race', '2026-11-11', Number.MAX_SAFE_INTEGER, '', '—')]) expect(() => findingHeader(body)).toThrow('header');
+  expect(findingTemplate.findingText(source.replaceAll('\n', '\r\n'))).toBe(source);
+  expect(findingTemplate.findingText(source.replace('A race.', '```\n## Example\n```\nA race.'))).toContain('Example');
+  for (const text of ['x'.repeat(60001), source + '<!-- x -->', source.replace('A race.', ''), 'preamble\n' + source, source.replace('## Impact', '## Wrong'), source + '\n## Extra\nx']) expect(() => findingTemplate.findingText(text)).toThrow('four nonempty');
+  for (const body of ['bad', findingTemplate.renderFindingHeader('race', '2026-11-11', Number.MAX_SAFE_INTEGER, '', '—')]) expect(() => findingTemplate.findingHeader(body)).toThrow('header');
 });
 it('refuses ambiguous matches, writer mismatch, concurrent changes and uncertain writes without automatic retries', () => {
   const s = scenario(); s.setExists();
