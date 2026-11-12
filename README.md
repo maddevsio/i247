@@ -95,6 +95,12 @@ root and must exist; `entry` and named documents must be files, `directory` must
 be a directory. Briefing lists the entry to read first, the directory for further
 context on demand, then named documents; it does not inline file contents.
 
+Projects may set `supervisor: { threadId: <T3-thread-id> }` to name the supervisor
+role channel for coordinator blocking questions. Coordinator briefing reports an
+unconfigured channel explicitly; delivery authority remains configured separately.
+A cancelled or denied tool call is not an owner STOP instruction: retry once,
+then ask the supervisor through that channel. Explicit owner pause/stop still applies.
+
 Commands print compact text by default; use `FORMAT=json` for complete machine-readable facts.
 `FORMAT=brief` and `FORMAT=markdown` are text aliases. `briefing` replaces the former bootstrap command.
 
