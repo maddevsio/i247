@@ -54,11 +54,6 @@
       "count": 1
     }
   },
-  "src/github-process.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/github-update.ts": {
     "complexity": {
       "count": 6
