@@ -37,9 +37,9 @@
   },
   {
     "name": "pr-check",
-    "inputs": "PROJECT=id [CONFIG=path] PR=N ISSUE=N [SHA=full-sha]",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id [CONFIG=path] PR=N ISSUE=N [SHA=full-sha]",
     "description": "Check delivery prerequisites",
-    "permission": null
+    "permission": "github.update"
   },
   {
     "name": "task-update",
@@ -67,13 +67,13 @@
   },
   {
     "name": "pr-status-update",
-    "inputs": "PROJECT=id [CONFIG=path] PR=N ISSUE=N",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id [CONFIG=path] PR=N ISSUE=N",
     "description": "Publish managed readiness as the configured sole body writer",
     "permission": "github.update"
   },
   {
     "name": "task-deliver",
-    "inputs": "PROJECT=id [CONFIG=path] PR=N ISSUE=N SHA=full-sha",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id [CONFIG=path] PR=N ISSUE=N SHA=full-sha",
     "description": "Evaluate scoped exact-candidate delivery gate",
     "permission": "github.update"
   },
@@ -81,6 +81,12 @@
     "name": "task-assign",
     "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N TARGET_ROLE=id TARGET_SESSION=thread [FORMAT=json]",
     "description": "Assign current issue work or independent decision",
+    "permission": "github.update"
+  },
+  {
+    "name": "task-reconcile",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N [FORMAT=json]",
+    "description": "Acknowledge changed requirements as the current owner",
     "permission": "github.update"
   },
   {
@@ -136,6 +142,24 @@
     "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N INPUT=file.md [DRY_RUN=1 FORMAT=text|json]",
     "description": "Replace task requirements while preserving managed metadata",
     "permission": "github.update"
+  },
+  {
+    "name": "handover",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=thread",
+    "description": "Rebuild coordinator inventory and operating rules from recorded facts",
+    "permission": null
+  },
+  {
+    "name": "deliver-queue",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=thread [MAX=n]",
+    "description": "Prepare clean base merges and deliver approved candidates in priority order; report blocked items",
+    "permission": "github.update"
+  },
+  {
+    "name": "board",
+    "inputs": "PROJECT=id [CONFIG=path] [FORMAT=text|json]",
+    "description": "Read project tasks and next actions in one overview",
+    "permission": null
   },
   {
     "name": "finding",

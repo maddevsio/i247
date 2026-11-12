@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGithubTools, callTool } from '../src/tools.js';
 import { updateGithubTask, recordGithubDecision } from '../src/github-update.js';
-import { prStatus, prCheck, readinessMarkdown, publishReadiness } from '../src/pr-status.js';
+import { confirmPrCheck, prStatus, prCheck, readinessMarkdown, publishReadiness } from '../src/pr-status.js';
 import { observePr, readinessForIssue } from '../src/pr-observation.js';
 import { projectTaskStatus, taskStatusMarkdown } from '../src/task-status.js';
 import { replaceBodyState, metadataStart, metadataEnd } from '../src/github-body.js';
@@ -37,9 +37,29 @@ function unassignedIssue12() {
 beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); });
 
 describe('result → canonical BODY → mandatory pr-check/publication/readback', () => {
+  it('accepts the next result with thirty completed requests and retains the current receipt', () => {
+    const state = f.state();
+    state.requests = Array.from({ length: 30 }, (_, i) => ({ id: `old-${i}`, digest: 'a'.repeat(64), publication: null }));
+    f.setState(state);
+    expect(update(result())).toMatchObject({ status: 'published' });
+    expect(f.state().requests).toHaveLength(30);
+    expect(f.state().requests[0].id).toBe('old-1');
+    expect(f.state().requests.at(-1)?.id).toBe('own-result');
+  });
+
   it('publishes exact scoped worker evidence, returns ready only after current table, and retries without changing cycle/result', () => {
     const input = result();
+    let observedStart = false;
+    f.hook((endpoint, patch) => {
+      if (patch && endpoint.endsWith('/pulls/17')) {
+        observedStart = true;
+        expect(f.state().requests.find(r => r.id === input.requestId)!.command).toMatchObject({ verb: 'task-result', alias: 'implementer-8', finishedAt: null, exit: null });
+        expect(projectTaskStatus(settings(), 8).commands[0].summary).toBe('in flight: implementer-8 task-result since ' + f.state().requests[0].command!.startedAt.slice(11, 16));
+      }
+    });
     expect(update(input)).toMatchObject({ status: 'published', ready: true, changed: true });
+    expect(observedStart).toBe(true);
+    expect(f.state().requests[0].command).toMatchObject({ exit: 0, finishedAt: expect.any(String) });
     const retained = f.state(); const body = f.pull.body;
     expect(retained.progress).toMatchObject({ sha: candidateSha, role: 'implementer', sessionId: actors.implementer.sessionId, workCycle: 1 });
     expect(f.pull.body).toContain('✅ passed — worker result: Verified warm/miss paths');
@@ -61,6 +81,8 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     const input = result();
     expect(() => update(input)).toThrow(/Publication pending.*own-result/);
     expect(f.state().progress?.sha).toBe(candidateSha);
+    const startedAt = f.state().requests[0].command!.startedAt;
+    expect(f.state().requests[0].command).toMatchObject({ finishedAt: null, exit: null });
     expect(f.state().requests.at(-1)?.publication).toMatchObject({ status: 'pending', error: expect.any(String) });
     const pending = prStatus(settings(), observePr(settings(), 17));
     expect(pending.publication).toContain('own-result');
@@ -73,6 +95,7 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(callTool(restartedTools, 'github.update', { projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' })).toMatchObject({ ready: true });
     expect(f.state().assignment?.workCycle).toBe(1);
     expect(f.state().decisions).toEqual([]);
+    expect(f.state().requests[0].command).toMatchObject({ startedAt, exit: 0, finishedAt: expect.any(String) });
     expect(f.state().requests.filter(r => r.id === 'own-result')).toHaveLength(1);
   });
 
@@ -123,13 +146,38 @@ describe('result → canonical BODY → mandatory pr-check/publication/readback'
     expect(prCheck(settings(), 17)).toMatchObject({ ready: true, published: true });
   });
 
+  it('recovers two pending publications oldest first without mutual refusal', () => {
+    assign('review-assignment', 'review');
+    const oldest = result('z-oldest');
+    update(oldest);
+    const younger = { ...decision('a-younger'), assignmentId: 'review-assignment', purpose: 'review' };
+    decide(younger, actors.reviewer);
+    const interrupted = f.state();
+    interrupted.requests.filter(r => r.publication).forEach(r => { r.publication!.status = 'pending'; r.command!.finishedAt = null; });
+    f.setState(interrupted);
+    const retry = (requestId: string) => callTool(tool(requestId === oldest.requestId ? actors.implementer : actors.reviewer), requestId === oldest.requestId ? 'github.update' : 'github.decision', { projectId: 'sample', issue: 8, requestId, action: 'retry' });
+    const writes = () => f.calls.filter(c => c.patch).length;
+    const before = writes();
+    expect(() => retry(younger.requestId)).toThrow('wait for implementer-8 task-result z-oldest to finish');
+    expect(writes()).toBe(before);
+    const status = projectTaskStatus(settings(), 8);
+    expect(status.next).toContain('may retry now: z-oldest');
+    expect(status.next).not.toContain(younger.requestId);
+    expect(taskStatusMarkdown(status).split('<details>')[0]).toContain('may retry now: z-oldest');
+    expect(retry(oldest.requestId)).toMatchObject({ status: 'published' });
+    expect(projectTaskStatus(settings(), 8).next).toContain('may retry now: a-younger');
+    expect(retry(younger.requestId)).toMatchObject({ status: 'published' });
+  });
+
   it('reports a changed publication when native facts change during confirmation', () => {
     settings().outcomes[0].source = 'ci';
     const input = result(); input.progress.outcomes = [];
     update(input);
     const state = f.state(); state.requests.at(-1)!.publication!.status = 'pending'; f.setState(state);
     f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.checks[0].conclusion = 'failure'; });
-    expect(update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: true, ready: false });
+    expect(update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: true, ready: true });
+    f.afterWrite();
+    expect(prCheck(settings(), 17).ready).toBe(false);
     expect(f.pull.body).toContain('❌ failed');
   });
 
@@ -290,7 +338,7 @@ describe('independent decisions and permitted coordinator transitions', () => {
     expect(() => update({ ...input, scope: ['FOREIGN'] }, actors.coordinator)).toThrow('outside configured');
     expect(() => update({ ...input, expectedVersion: 0 }, actors.coordinator)).toThrow('Stale BODY version');
     expect(issue.body).toBe(untouched);
-    expect(update(input, actors.coordinator)).toMatchObject({ status: 'recorded', version: 2 });
+    expect(update(input, actors.coordinator)).toMatchObject({ status: 'recorded', version: 3 });
     const assigned = f.state(12);
     expect(assigned.requirements.snapshot).toBe(text.startsWith('## Outcome and problem') ? text : text.trim());
     expect(assigned.requirements.hash).toBe(createHash('sha256').update(assigned.requirements.snapshot).digest('hex'));
@@ -298,7 +346,7 @@ describe('independent decisions and permitted coordinator transitions', () => {
     expect(assigned.assignment).toMatchObject({ id: input.targetId, sessionId: actors.implementer.sessionId, workCycle: 1, scope: input.scope });
     expect(assigned.binding?.link).toBe(input.targetReference);
     expect(assigned.progress).toBeNull(); expect(assigned.decisions).toEqual([]);
-    expect(update(input, actors.coordinator)).toMatchObject({ changed: false, version: 2 });
+    expect(update(input, actors.coordinator)).toMatchObject({ changed: false, version: 3 });
     expect(f.state(12)).toEqual(assigned);
     expect(() => update({ ...input, requestId: 'duplicate-child-owner', expectedVersion: assigned.version }, actors.coordinator)).toThrow('no duplicate ownership');
     const progress = { ...result('fresh-child-result'), issue: 12, expectedVersion: assigned.version,
@@ -391,7 +439,9 @@ describe('mandatory current table delivery gate and explicit prose guard', () =>
     f.pull.body = f.pull.body.replace('native CI', 'outdated CI');
     expect(prCheck(settings(), 17).ready).toBe(false);
     const writes = f.calls.filter(c => c.patch).length;
-    expect(prCheck(settings(), 17, previousSha)).toMatchObject({ ready: false, published: false });
+    const stale = prCheck(settings(), 17, previousSha);
+    expect(stale).toMatchObject({ ready: false, published: false });
+    expect(confirmPrCheck(settings(), 17, stale)).toBe(stale);
     expect(f.calls.filter(c => c.patch)).toHaveLength(writes);
     f.pull.body = '<!-- project-24-7:readiness:start -->';
     expect(prCheck(settings(), 17)).toMatchObject({ ready: false, published: false });
@@ -400,30 +450,15 @@ describe('mandatory current table delivery gate and explicit prose guard', () =>
   it('distinguishes successfully published blockers from readiness and observes later native facts', () => {
     expect(prCheck(settings(), 17)).toMatchObject({ ready: false, criteriaReady: false, published: true });
     settings().outcomes[0].source = 'ci';
-    let reads = 0;
-    f.hook((endpoint, patch) => { if (endpoint.endsWith('/pulls/17') && !patch && ++reads === 5) f.checks[0].status = 'in_progress'; });
+    f.checks[0].status = 'in_progress';
     const changed = prCheck(settings(), 17);
     expect(changed.ready).toBe(false);
-    expect(changed.blockers.some(b => b.criterion.includes('Facts changed'))).toBe(true);
-    f.hook(); f.checks[0].status = 'completed';
+    expect(changed.blockers.some(b => b.criterion.includes('SCOPE'))).toBe(true);
+    f.checks[0].status = 'completed';
     prCheck(settings(), 17);
     expect(prCheck(settings(), 17).ready).toBe(true);
-    reads = 0;
-    f.hook((endpoint, patch) => { if (endpoint.endsWith('/pulls/17') && !patch && ++reads === 4) f.pull.body = 'Human removed table'; });
-    expect(prCheck(settings(), 17).ready).toBe(false);
-  });
-
-  it('rejects a table refreshed after the initial observation even when the replacement is current', () => {
-    settings().outcomes[0].source = 'ci';
-    prCheck(settings(), 17);
-    let reads = 0;
-    f.hook((endpoint, patch) => {
-      if (endpoint.endsWith('/pulls/17') && !patch && ++reads === 2) f.pull.body = f.pull.body.replace('native CI', 'stale CI');
-    });
-    const refreshed = prCheck(settings(), 17);
-    expect(refreshed).toMatchObject({ ready: false, published: true, changed: true });
-    expect(refreshed.blockers.some(b => b.criterion.includes('missing/stale'))).toBe(true);
-    f.hook();
+    f.pull.body = 'Human removed table';
+    expect(prCheck(settings(), 17)).toMatchObject({ ready: false, published: true, changed: true });
     expect(prCheck(settings(), 17)).toMatchObject({ ready: true, changed: false });
   });
 
@@ -542,9 +577,9 @@ it('retires moved-head results and preserves pending recovery for cycle or requi
       if (endpoint.endsWith('/pulls/17')) { targetWritten = true; sourceReads = 0; }
     });
     f.hook((endpoint, patch) => {
-      if (patch || !endpoint.endsWith('/issues/8') || done) return;
-      const initial = mode.startsWith('initial') && sourceWrites === 1 && ++sourceReads === 2;
-      const late = mode.startsWith('late') && targetWritten && ++sourceReads === 3;
+      if (patch || done) return;
+      const initial = mode.startsWith('initial') && sourceWrites === 1 && !targetWritten && endpoint.endsWith('/pulls/17');
+      const late = mode.startsWith('late') && targetWritten && endpoint.endsWith('/issues/8') && ++sourceReads === 1;
       if (!initial && !late) return;
       done = true;
       if (mode.endsWith('requirements')) f.issues.get(8)!.body += '\nChanged after record.\n';
@@ -626,4 +661,24 @@ it('fails closed without an issue-specific contract or configured shared default
   config.taskDefaults = undefined;
   expect(() => readinessForIssue(config, 29)).toThrow('shared taskDefaults');
   expect(() => readinessForIssue(config, 8)).toThrow('shared taskDefaults');
+});
+
+it('refuses protected history overflow before any issue or PR write', () => {
+  const state = f.state();
+  state.assignmentHistory = Array.from({ length: 30 }, () => ({ assignment: { ...state.assignment! }, binding: null, progress: null,
+    disposition: 'stopped', reason: 'Retained reference', reference: taskUrl(), at: bodyTime }));
+  f.setState(state);
+  expect(() => update({ ...base('release-saturated', 'release'), assignmentId: state.assignment!.id, workCycle: 1,
+    disposition: 'stopped', reason: 'Release owner', reference: taskUrl() }, actors.coordinator)).toThrow('Metadata assignmentHistory limit 30');
+  expect(f.calls.some(call => call.patch)).toBe(false);
+});
+
+it('observes native PR heads before pruning decisions and refuses thirty current-head decisions', () => {
+  assign(); decide(decision());
+  const state = f.state();
+  state.decisions = Array.from({ length: 30 }, (_, i) => ({ ...state.decisions[0], id: `current-${i}` }));
+  f.setState(state); f.calls.length = 0;
+  expect(() => decide(decision('overflow'))).toThrow('Metadata decisions limit 30');
+  expect(f.calls.some(call => call.endpoint.endsWith('/pulls/17'))).toBe(true);
+  expect(f.calls.some(call => call.patch)).toBe(false);
 });

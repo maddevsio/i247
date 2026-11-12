@@ -1,0 +1,67 @@
+# Verified harness runtime
+
+Development checkouts are never live runtimes. Each explicit `harness-install`
+or `harness-update REF=origin/main` resolves a commit, clones it into a unique
+release directory, installs its locked dependencies and runs read-only smoke
+commands before atomically renaming the `current` symlink. Releases have their
+own node_modules. No update runs automatically on merge.
+
+Configure smoke targets in the factory YAML passed as CONFIG:
+
+```yaml
+harnessSmoke:
+  - project: sample
+    config: factory.yaml
+    issue: 133
+    pr: 120
+```
+
+Each config path is relative to the containing YAML. Use explicit existing issue
+and PR numbers for each project being served. Missing fields or a missing
+manifest refuse the update with exit 2; supply all four fields before retrying.
+The candidate must understand the selected configuration schema. Smoke reads the
+candidate's own command catalog and runs briefing, task-status, pr-status,
+capacity and board. A revision without board prints `board: not provided by this
+revision`; other missing commands fail closed. No board implementation is added
+by the installer. External capacitySource commands are refused because they can
+write outside the smoke boundary.
+
+Smoke HOME, provider directories, XDG cache/config/state and temporary paths are
+inside the release's .smoke directory. GitHub uses the existing GH_CONFIG_DIR
+(or ~/.config/gh) for authenticated reads. Provider credentials are deliberately
+not copied; unavailable quota remains unknown. Smoke never publishes issue or
+PR bodies or changes assignments. No real runtime installation is needed for
+development tests: filesystem tests use temporary directories and mock only the
+process boundary.
+
+Updates run the same JSON smoke commands in current and candidate releases, pairing
+reads by command and selector to minimize changes in live GitHub facts between reads.
+Before activation, task decisions (scope and purpose), PR outcome verdicts (criterion
+ID, including result and CI), and task/PR owners are compared. A passed fact becoming
+non-passed or disappearing, or a known owner changing or disappearing, refuses the
+update with a single line naming the project, issue and field. Unknown-to-known facts
+and wording changes are allowed. Invalid comparison JSON fails closed. First install
+has no baseline and retains command-success smoke behavior. Both releases use the
+candidate's isolated smoke environment; the current release is never modified.
+
+A failed clone, dependency install or smoke removes the candidate and leaves
+current unchanged. `make -s harness-rollback HARNESS_RUNTIME=/path` restores the
+previous release without reinstalling or rerunning commands. Keep release
+folders while referenced by current or previous. Updates serialize using an
+exclusive .update-lock directory. After a crash, inspect current, previous and
+the incomplete release before manually removing a stale lock and retrying.
+There is no automatic retry or promise of exactly-once external execution.
+
+Activation persists an activation.json journal before switching current. Once
+current switches, the release is committed: a later reporting or filesystem
+failure never deletes it. Retry the same command after fixing the reported
+failure; startup completes the previous-pointer update from the journal before
+starting another operation. A failure before current switches preserves both
+existing pointers. Cleanup only removes candidates referenced by neither pointer.
+
+Smoke selectors follow each CLI contract: briefing receives config/project/role;
+task-status receives config/project/issue; pr-status receives config/project/pr/issue;
+capacity receives config/role and a dedicated runtime-smoke session, with no
+project selector. The capacity identity is advisory startup context and cannot
+claim an issue assignment. These arguments are exercised through the real CLI
+parser in tests; only provider and GitHub process boundaries are controlled.

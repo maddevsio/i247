@@ -8,7 +8,9 @@ import { capabilitySchema, parseConfig } from '../src/config.js';
 import type { FactoryConfig } from '../src/config.js';
 
 function configuration(): FactoryConfig {
-  return loadConfig('examples/factory.yaml');
+  const config = loadConfig('examples/factory.yaml');
+  delete config.projects.sample.operatingRules;
+  return config;
 }
 
 describe('configuration', () => {
@@ -160,4 +162,37 @@ it('requires configured decision outcomes before execution', () => {
   const config = configuration();
   delete config.projects.sample.githubReadiness!.taskDefaults;
   expect(() => parseConfig(config)).toThrow('Decision criterion');
+});
+
+it('validates profile launch settings without defaulting effort or filtering options', () => {
+  const config = configuration();
+  const profile = { provider: 'codex', model: 'model' };
+  const withProfile = (value: unknown) => ({ ...config, profiles: { ...config.profiles, default: value } });
+  expect(parseConfig(withProfile(profile)).profiles.default).toEqual(profile);
+  const settings = { ...profile, effort: 'xhigh', options: { nested: { enabled: true }, count: 2 } };
+  expect(parseConfig(withProfile(settings)).profiles.default).toEqual(settings);
+  for (const invalid of [{ ...profile, effort: '' }, { ...profile, effort: 2 }, { ...profile, options: [] }, { ...profile, extra: true }]) {
+    expect(() => parseConfig(withProfile(invalid))).toThrow();
+  }
+});
+
+it('validates the metadata body target and retains an explicit project override', () => {
+  const config = configuration();
+  config.projects.sample.githubReadiness!.metadataBudgetBytes = 40000;
+  expect(parseConfig(config).projects.sample.githubReadiness!.metadataBudgetBytes).toBe(40000);
+  for (const metadataBudgetBytes of [0, -1, 61441, 65536, 1.5, '60000']) {
+    expect(() => parseConfig({ ...config, projects: { ...config.projects, sample: { ...config.projects.sample, githubReadiness: { ...config.projects.sample.githubReadiness, metadataBudgetBytes } } } })).toThrow();
+  }
+});
+
+it('defaults and validates the per-project GitHub reserve', () => {
+  const config = configuration();
+  expect(config.projects.sample.capacity.github.reserve).toBe(1000);
+  expect(parseConfig({ ...config, projects: { sample: { ...config.projects.sample, capacity: undefined } } }).projects.sample.capacity.github.reserve).toBe(1500);
+  for (const reserve of [-1, 0.5, '1500']) {
+    expect(() => parseConfig({ ...config, projects: { sample: { ...config.projects.sample, capacity: { github: { reserve } } } } })).toThrow();
+  }
+  config.projects.sample.capacity.github.reserve = 0;
+  expect(parseConfig(config).projects.sample.capacity.github.reserve).toBe(0);
+
 });

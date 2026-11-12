@@ -1,0 +1,75 @@
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import * as files from 'node:fs';
+import * as paths from 'node:path';
+import { afterEach, expect, it, vi } from 'vitest';
+import { stringify } from 'yaml';
+import * as runtimeInstaller from '../src/harness-runtime.js';
+import { runCli } from '../src/cli.js';
+import * as catalog from '../src/command-catalog.js';
+import { configuration } from './fixture.js';
+import { temporaryDirectory } from './temp-directory.js';
+
+vi.mock('node:child_process', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:child_process')>();
+  return { ...actual, execFileSync: vi.fn(), spawn: vi.fn(), spawnSync: vi.fn() };
+});
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+
+it('passes generated smoke argv through the owning CLI parser and real capacity decisions', async () => {
+  const temp = temporaryDirectory('smoke-contract-');
+  const pending: Promise<void>[] = [];
+  const visited: string[] = [];
+  const boundary = new Error('controlled GitHub read boundary');
+  vi.mocked(execFileSync).mockImplementation(() => { throw boundary; });
+  vi.mocked(spawn).mockImplementation(() => { throw new Error('controlled provider unavailable'); });
+  vi.mocked(spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof spawnSync>);
+  for (const key of ['HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME']) vi.stubEnv(key, temp.path);
+  try {
+    const config = configuration();
+    const path = paths.join(temp.path, 'config.yaml');
+    config.harnessSmoke = [{ project: 'sample', config: 'config.yaml', issue: 8, pr: 17 }];
+    files.writeFileSync(path, stringify(config));
+    const output = vi.fn();
+    runtimeInstaller.updateRuntime('harness-install', paths.join(temp.path, 'runtime'), path, 'HEAD', (command, args) => {
+      if (args[0] === 'rev-parse') return 'a'.repeat(40);
+      if (args[0] === 'clone') {
+        const source = paths.join(args.at(-1)!, 'src');
+        files.mkdirSync(source);
+        files.writeFileSync(paths.join(source, 'commands.json'), JSON.stringify(catalog.commandCatalog));
+      }
+      if (command === 'node') {
+        const argv = args.slice(3);
+        const name = argv.at(-1)!;
+        visited.push(name);
+        if (name === 'task-status' || name === 'pr-status' || name === 'board') {
+          // Only the external GitHub process fails: selector parsing and config loading are real.
+          expect(() => runCli(argv, output)).toThrow(boundary);
+          expect(execFileSync).toHaveBeenCalledWith('gh', expect.any(Array), expect.any(Object));
+        } else pending.push(Promise.resolve(runCli(argv, output)));
+      }
+      return '';
+    }, output);
+    await Promise.all(pending);
+    expect(visited).toEqual(['briefing', 'task-status', 'pr-status', 'capacity', 'board']);
+    expect(output).toHaveBeenCalledWith(expect.stringContaining('capacity'));
+    expect(execFileSync).toHaveBeenCalledTimes(3);
+  } finally { temp.remove(); }
+});
+
+it('runs the real Make/runtime entry in a temporary root and refuses an absent manifest before installation', async () => {
+  const actual = await vi.importActual<typeof import('node:child_process')>('node:child_process');
+  const temp = temporaryDirectory('runtime-wiring-');
+  try {
+    files.copyFileSync('Makefile', paths.join(temp.path, 'Makefile'));
+    for (const name of ['src', 'node_modules', 'scripts']) files.symlinkSync(paths.resolve(name), paths.join(temp.path, name));
+    const config = paths.join(temp.path, 'config.yaml');
+    files.writeFileSync(config, stringify(configuration()));
+    const runtime = paths.join(temp.path, 'runtime');
+    const result = actual.spawnSync('make', ['-s', 'harness-install', 'PROJECT=sample', `CONFIG=${config}`, `HARNESS_RUNTIME=${runtime}`, 'REF=HEAD'], {
+      cwd: temp.path, encoding: 'utf8', env: { ...process.env, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '' },
+    });
+    expect(result).toMatchObject({ status: 2, stdout: '' });
+    expect(result.stderr).toContain('Configure harnessSmoke entries with project, config, issue and pr');
+    expect(files.existsSync(paths.join(runtime, 'current'))).toBe(false);
+  } finally { temp.remove(); }
+});

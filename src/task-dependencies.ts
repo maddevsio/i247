@@ -27,10 +27,15 @@ export function parseDependencies(body: string): number[] | null {
 
 /** Missing/malformed source remains unknown; transport failures never imply closure. */
 export function observeDependencies(repository: string, body: string) {
+  return dependencyFacts(repository, body, number => z.object({ number: z.literal(number), state: z.enum(['open', 'closed']) }).parse(github(`repos/${repository}/issues/${number}`)).state);
+}
+
+/** Shared dependency projection; an absent list entry stays unknown. */
+export function dependencyFacts(repository: string, body: string, state: (number: number) => 'open' | 'closed' | 'unknown') {
   const numbers = parseDependencies(body);
   return { complete: numbers !== null, items: (numbers ?? []).map(number => {
-    const issue = z.object({ number: z.literal(number), state: z.enum(['open', 'closed']) }).parse(github(`repos/${repository}/issues/${number}`));
-    return { number, state: issue.state, reference: `https://github.com/${repository}/issues/${number}`, satisfied: issue.state === 'closed' };
+    const value = state(number);
+    return { number, state: value, reference: `https://github.com/${repository}/issues/${number}`, satisfied: value === 'closed' };
   }) };
 }
 
@@ -60,10 +65,26 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   return { issue: number, dependencies, changed: retired || !labels.includes('ready') || labels.includes('waiting') };
 }
 
+const promotionError = (error: unknown) => error instanceof Error ? error.message : String(error);
+
 /** Recompute only waiting open dependents of the verified closed issue. */
 export function readyDependents(settings: ReadinessConfig) {
-  const issues = githubPages(`repos/${settings.repository}/issues?state=open&labels=waiting`, issueSchema);
-  return issues.filter(issue => issue.state === 'open' && issue.labels.some(label => label.name === 'waiting') && parseDependencies(issue.body ?? '')?.includes(settings.issue))
-    .filter(issue => observeDependencies(settings.repository, issue.body!).items.every(item => item.satisfied))
-    .map(issue => readyTask(settings, issue.number).issue);
+  let issues: z.infer<typeof issueSchema>[];
+  try {
+    issues = githubPages(`repos/${settings.repository}/issues?state=open&labels=waiting`, issueSchema);
+  } catch (error) {
+    return { promoted: [], deferred: [], discoveryError: promotionError(error) };
+  }
+  const promoted: number[] = [];
+  const deferred: { issue: number; reason: string }[] = [];
+  for (const issue of issues.filter(issue => issue.state === 'open' && issue.labels.some(label => label.name === 'waiting') && parseDependencies(issue.body ?? '')?.includes(settings.issue))) {
+    try {
+      if (observeDependencies(settings.repository, issue.body!).items.every(item => item.satisfied)) promoted.push(readyTask(settings, issue.number).issue);
+    } catch (error) {
+      const reason = promotionError(error);
+      const pending = /^Publication pending: requestId=([^;]+)/.exec(reason);
+      deferred.push({ issue: issue.number, reason: pending ? `pending ${pending[1]}` : reason });
+    }
+  }
+  return { promoted, deferred, discoveryError: null };
 }

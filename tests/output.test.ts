@@ -1,3 +1,7 @@
+import { afterAll } from 'vitest';
+import { fixtureConfigFile } from './fixture.js';
+const fixtureFile = fixtureConfigFile();
+afterAll(fixtureFile.remove);
 import { expect, it, vi, beforeEach } from 'vitest';
 import * as rendering from '../src/output/text.js';
 import * as capacityOutput from '../src/output/capacity.js';
@@ -142,7 +146,7 @@ it('keeps identity aliases stable across briefing, Make defaults and verb text a
   for (const field of ['language: en', 'artifacts: Write issues', 'taskTemplate: .github/ISSUE_TEMPLATE/task.md', 'thread_titles:', 'make task-assign', 'taskCreation: Create tasks only with make task-new', 'make task-new', 'validation.local: make check-fast', 'validation.ci:', 'validation.failure:']) expect(briefing).toContain(field);
   expect(context.commands.map((c: {command:string}) => c.command)).toEqual(expect.arrayContaining(['make task-assign', 'make task-release', 'make deliver']));
   const outputs: string[] = [];
-  const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-start'];
+  const args = ['--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-start'];
   for (const format of ['text', 'brief', 'markdown']) await cli.runCli([...args, '--format', format], value => outputs.push(value));
   expect(new Set(outputs).size).toBe(1);
   expect(outputs[0]).not.toContain('builder');
@@ -196,6 +200,8 @@ it('shows every quota window on one provider line with concise duration, reset a
   expect(capacityOutput.renderCapacity(snapshot)).toContain('\ncodex unknown\n');
   snapshot.github = { remaining: 123, limit: 5000, resets_at: '2026-11-11T14:33:00Z' };
   expect(capacityOutput.renderCapacity(snapshot)).toContain('github 123/5000 left · resets 14:33 UTC');
+  snapshot.github = { ...snapshot.github!, reserve: 2000, status: 'low' };
+  expect(capacityOutput.renderCapacity(snapshot)).toContain('UTC · low · reserve 2000');
   snapshot.github = null;
   snapshot.products = [];
   snapshot.reason = 'malformed'; snapshot.detail = 'Invalid schema';
@@ -222,7 +228,7 @@ it('keeps verdict distinctions and configured criterion labels without claiming 
   expect(known).toContain('advisory: wait: no (no_explicit_wait)');
   status.progress = { revision: 'a'.repeat(40), timestamp: '2026-11-11T00:00:00Z', refs: [] };
   status.decisions = [{ scope: 'CUSTOM', purpose: 'review', decision: { reason: 'Needs changes', verdict: 'failed' } as NonNullable<typeof status.decisions[number]['decision']> }];
-  expect(renderTask(status, { project: 'sample', config: 'config' })).toContain('summary: result ❔ reported aaaaaaa · CI ❔ unobserved · review ❌');
+  expect(renderTask(status, { project: 'sample', config: 'config' })).toContain('summary: result ❔ reported aaaaaaa (exact-head CI required) · CI ❔ unobserved · review ❌');
   expect(renderTask(status, { project: 'sample', config: 'config' })).toContain('decisions: CUSTOM Needs changes');
   const pr = prStatus(config, observer.observePr(config, 17));
   const row = pr.rows[0];

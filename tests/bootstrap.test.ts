@@ -24,6 +24,8 @@ describe('CLI bootstrap contract', () => {
         const source = startupContext(config, role, 'sample');
         const context = JSON.parse(source);
         const instruction = `Write issues, PRs, review comments, commits and docs in ${language}.`;
+        expect(context.runtime).toContain('/current');
+        expect(context.runtime).toContain('make -s -C');
         expect(context.project.language).toBe(language);
         expect(context.artifactGuidance).toBe(instruction);
         const text = renderBriefing(source);
@@ -53,7 +55,8 @@ describe('CLI bootstrap contract', () => {
   it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
     const config = configuration();
     const context = JSON.parse(startupContext(config, 'coordinator', 'sample'));
-    expect(context.queue.command).toBe(`gh issue list --repo ${config.projects.sample.githubReadiness!.repository} --state open --limit 50 --json number,title,labels,url`);
+    expect(context.queue.command).toBe("make board PROJECT='sample' CONFIG='examples/factory.yaml'");
+    expect(context.next).toContain('make board');
     expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
     expect(JSON.parse(startupContext(config, 'implementer', 'sample')).queue).toBeNull();
     delete config.projects.sample.githubReadiness;
@@ -200,4 +203,37 @@ it('briefs implementers on fast local feedback and one exact-SHA CI dispatch', (
   expect(context).toContain('dispatch once per ci-status hint');
   expect(context).toContain('Exact-SHA CI must pass make check');
   expect(renderBriefing(context)).toContain('make check-fast');
+});
+
+it('shows every configured launch profile only to the coordinator in text and JSON', () => {
+  const config = loadConfig('examples/factory.yaml');
+  const source = startupContext(config, 'coordinator', 'sample');
+  const launch = JSON.parse(source).launch;
+  const rendered = renderBriefing(source);
+  expect(launch).toHaveLength(Object.keys(config.roles).length);
+  expect(launch).toContainEqual({ role: 'coordinator', profile: 'coordinator', provider: 'claude', model: 'claude-opus-5-5', effort: 'medium' });
+  for (const [role, profile, effort] of [
+    ['implementer', 'default', 'high'],
+    ['reviewer', 'decision', 'medium'],
+    ['acceptor', 'decision', 'medium'],
+    ['observer', 'default', 'high'],
+  ]) {
+    expect(launch).toContainEqual({ role, profile, provider: 'codex', model: 'gpt-6.1-sol', effort });
+    expect(rendered).toContain(`launch: role: ${role} · profile: ${profile} · provider: codex · model: gpt-6.1-sol · effort: ${effort}`);
+  }
+  expect(JSON.parse(startupContext(config, 'implementer', 'sample')).launch).toBeNull();
+});
+
+it('preserves literal Make commands in nested profile and launch options', () => {
+  const config = configuration();
+  const options = { prompt: 'make review', nested: { args: ['make task-status', 'make decide'] } };
+  for (const profile of Object.values(config.profiles)) profile.options = options;
+  for (const role of ['coordinator', 'implementer']) {
+    const context = JSON.parse(startupContext(config, role, 'sample'));
+    expect(context.profile.options).toEqual(options);
+    if (role === 'coordinator') {
+      for (const launch of context.launch) expect(launch.options).toEqual(options);
+    }
+    expect(context.next).toContain("PROJECT='sample'");
+  }
 });

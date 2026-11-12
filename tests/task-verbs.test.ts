@@ -1,3 +1,10 @@
+import { literalText } from './literal-text.js';
+import { afterAll } from 'vitest';
+import { fixtureConfigFile } from './fixture.js';
+const fixtureFile = fixtureConfigFile();
+afterAll(fixtureFile.remove);
+import { commandReceipt } from '../src/command-receipt.js';
+import * as githubProcess from '../src/github-process.js';
 import * as ciBrief from '../src/ci-brief.js';
 import { recordGithubDecision } from '../src/github-update.js';
 import { dependencyHeader as header } from './dependency-fixture.js';
@@ -10,13 +17,13 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { runCli } from '../src/cli.js';
 import { temporaryDirectory } from './temp-directory.js';
-import { execFileSync } from 'node:child_process';
+import * as child from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { runTaskVerb } from '../src/task-verbs.js';
 import { githubFixture, canonicalState } from './github-fixture.js';
 import { configuration, actors, candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
 
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
 let comments: { html_url: string; body: string; user: { login: string } }[];
 let uncertain = '';
@@ -26,6 +33,7 @@ function run(command: string, fields = {}, actor = actors.implementer) {
 }
 const assign = (role = 'reviewer', session = role) => run('task-assign', { targetRole: role, targetSession: session }, actors.coordinator);
 const review = (verdict = 'approve') => run('review', { pr: 17, verdict, notes: 'Independent evidence' }, actors.reviewer);
+const mergeCalls = () => vi.mocked(child.execFileSync).mock.calls.filter(c => c[1]?.[0] === 'pr');
 function recoverDelivery(failure: string, reason: string) {
   uncertain = failure;
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow(reason);
@@ -33,15 +41,16 @@ function recoverDelivery(failure: string, reason: string) {
   return run('deliver', { pr: 17 }, actors.coordinator);
 }
 beforeEach(() => {
-  vi.mocked(execFileSync).mockReset();
+  vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
+  vi.mocked(child.execFileSync).mockReset();
   f = githubFixture();
   f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
     { id: 'REVIEW', meaning: 'Independent review', source: 'review', next: 'Review candidate', requiredForDelivery: false },
     { id: 'ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Accept candidate', requiredForDelivery: false },
   );
   comments = []; uncertain = ''; readback = true;
-  const transport = vi.mocked(execFileSync).getMockImplementation()!;
-  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (args?.[0] === 'pr') {
       f.pull.merged = uncertain !== 'unmerged';
       if (uncertain === 'changed') f.pull.head.sha = previousSha;
@@ -51,6 +60,8 @@ beforeEach(() => {
     if (args?.[0] === 'issue') { if (uncertain !== 'closure') f.issues.get(8)!.state = 'closed'; return ''; }
     if (String(args?.[1]).includes('/issues/17/comments')) {
       if (args?.includes('POST')) {
+        const inFlight = f.state().requests.findLast(receipt => receipt.command?.verb === 'review' || receipt.command?.verb === 'decide');
+        if (inFlight) expect(inFlight.command).toMatchObject({ finishedAt: null, exit: null });
         comments.push({ html_url: `https://github.com/maddevsio/project-24-7/pull/17#issuecomment-${comments.length + 1}`, body: JSON.parse(String((options as { input: string }).input)).body, user: { login: 'blitz-1306' } });
         if (uncertain === 'comment') throw new Error('Comment outcome uncertain');
       }
@@ -58,6 +69,27 @@ beforeEach(() => {
     }
     return transport(command, args, options);
   });
+});
+
+it.each(['pending', 'published'])('refuses the second writer during the result %s window before any write', status => {
+  assign();
+  let observed = false;
+  f.afterWrite(endpoint => {
+    if (observed || !endpoint.endsWith('/issues/8')) return;
+    const receipt = f.state().requests.find(r => r.command?.verb === 'task-result');
+    if (receipt?.publication?.status !== status || receipt.command!.finishedAt !== null) return;
+    observed = true;
+    const before = f.calls.filter(c => c.patch).length;
+    expect(() => review()).toThrow(`wait for implementer-8 task-result ${receipt.id} to finish since`);
+    expect(f.calls.filter(c => c.patch)).toHaveLength(before);
+    expect(comments).toHaveLength(0);
+    expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).commands.find(r => r.requestId === receipt.id)).toMatchObject({ finishedAt: null });
+  });
+  run('task-result', { pr: 17, summary: 'Done' });
+  expect(observed).toBe(true);
+  f.afterWrite();
+  review();
+  expect(comments).toHaveLength(1);
 });
 
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
@@ -85,7 +117,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   f.issues.get(11)!.labels = [{ name: 'waiting' }];
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true });
-  expect(vi.mocked(execFileSync).mock.calls.filter(c => c[1]?.[0] === 'pr')).toHaveLength(1);
+  expect(mergeCalls()).toHaveLength(1);
 });
 
 it('retains progress across publication failure and resumes the same command after restart', () => {
@@ -102,9 +134,12 @@ it('recovers an uncertain comment POST by reading back and writes CHANGES canoni
   run('task-result', { pr: 17, summary: 'Done' });
   assign(); uncertain = 'comment';
   expect(() => review('changes')).toThrow('uncertain');
+  const started = f.state().requests.findLast(r => r.command?.verb === 'review')!;
+  expect(started.command).toMatchObject({ finishedAt: null, exit: null });
   expect(f.state().decisions).toHaveLength(1);
   uncertain = '';
   review('changes');
+  expect(f.state().requests.find(r => r.id === started.id)!.command).toMatchObject({ startedAt: started.command!.startedAt, finishedAt: expect.any(String), exit: 0 });
   expect(comments).toHaveLength(1);
   expect(comments[0].body).toContain(`Review: CHANGES @ ${candidateSha}`);
   expect(f.state().decisions[0].verdict).toBe('failed');
@@ -190,7 +225,7 @@ it('derives stable aliases, advances aliases with the cycle and derives configur
   expect(() => assign('unknown-role')).toThrow('no duplicate ownership');
 });
 
-const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8'];
+const args = ['--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8'];
 
 it('dispatches meaning-only CLI verbs with one next line and machine JSON', () => {
   const output: string[] = [];
@@ -267,7 +302,7 @@ it('enforces coordinator identity and exposes task-ready CLI JSON and text', () 
   expect(runTaskVerb(configuration(), actors.coordinator, input)).toMatchObject({ command: 'task-ready', result: { issue: 8 } });
   for (const format of ['json', 'text']) {
     const write = vi.fn();
-    runCli(['task-ready', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
+    runCli(['task-ready', '--config', fixtureFile.path, '--project', 'sample', '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
     expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"changed":false' : 'Ready: #8');
   }
 });
@@ -509,7 +544,7 @@ it('refuses metadata overflow before a decision or comment is saved and names th
   configured(); assign();
   const state = f.state();
   state.legacy.references = ['https://example.com/' + 'x'.repeat(64000 - Buffer.byteLength(JSON.stringify(state, null, 2), 'utf8'))];
-  f.setState(state);
+  f.issues.get(8)!.body = f.issues.get(8)!.body.replace(/```json\n[\s\S]*?\n```/, () => '```json\n' + JSON.stringify(state, null, 2) + '\n```');
   const patches = f.calls.filter(c => c.patch).length;
   try {
     run('review', { pr: 17, verdict: 'approve', notes: '"'.repeat(16000) }, actors.reviewer);
@@ -559,6 +594,39 @@ it('refuses assignment and acceptance until earlier review is published and pass
   run('task-result', { pr: 17, summary: 'Original head restored' });
   expect(assign('acceptor').alias).toBe('acceptor-8');
   expect(decide().result).toMatchObject({ status: 'published' });
+});
+
+it.each(['clean', 'resolution', 'unavailable', 'missing base', 'disabled'])('gates later decisions on proven review carry-over after a base merge: %s', mode => {
+  const settings = configured();
+  assign(); review(); assign('acceptor');
+  const reviewId = f.state().decisions[0].id;
+  const base = 'c'.repeat(40);
+  f.pull.head.sha = previousSha;
+  f.pull.base.sha = base;
+  if (mode === 'missing base') Reflect.deleteProperty(f.pull, 'base');
+  if (mode === 'disabled') settings.decisions!.review.carryOverOnBaseMerge = false;
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (command !== 'git') return transport(command, args, options);
+    if (mode === 'unavailable') throw new Error('Missing Git objects');
+    if (args!.includes('--remerge-diff')) return mode === 'resolution' ? 'resolution diff' : '';
+    if (args![0] === 'show') return `${candidateSha} ${base}`;
+    return base;
+  });
+  run('task-result', { pr: 17, summary: 'Merged candidate verified' });
+  const status = prStatus(readinessForIssue({ ...settings, root: f.config.projects.sample.root }, 8), observePr(readinessForIssue(settings, 8), 17));
+  expect(status.rows.find(row => row.id === 'REVIEW')!.verdict).toBe(mode === 'clean' ? 'passed' : 'unknown');
+  if (mode === 'clean') {
+    expect(assign('acceptor').alias).toBe('acceptor-8');
+    expect(decide().result).toMatchObject({ status: 'published' });
+    expect(f.state().decisions.at(-1)).toMatchObject({ purpose: 'acceptance', sha: previousSha });
+  } else {
+    expect(() => assign('acceptor')).toThrow('Earlier decision review');
+    expect(() => decide()).toThrow('Earlier decision review');
+  }
+  expect(f.state().decisions.filter(decision => decision.purpose === 'review')).toEqual([
+    expect.objectContaining({ id: reviewId, sha: candidateSha }),
+  ]);
 });
 
 it('refuses other writers during a pending result and permits the owning command retry', () => {
@@ -636,7 +704,7 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   const recorded = f.state().decisions[0];
   const pending = f.state().requests.find(r => r.id.startsWith('comment-'))!;
   expect(pending.publication!.status).toBe('pending');
-  expect(() => assign('business')).toThrow(pending.id);
+  expect(() => assign('business')).toThrow(`wait for reviewer-8 review ${recorded.id} to finish`);
   if (disposition === 'moved') f.pull.head.sha = previousSha;
   if (disposition === 'closed') f.pull.state = 'closed';
   if (disposition === 'merged') f.pull.merged = true;
@@ -718,4 +786,270 @@ it('requires all assigned reviewers when configured before assigning the next pu
   expect(() => assign('acceptor')).toThrow('Earlier decision review');
   run('decide', { pr: 17, verdict: 'approve', notes: 'Independent second review' }, { role: 'second', sessionId: 'second' });
   expect(assign('acceptor').alias).toBe('acceptor-8');
+});
+
+it('reconciles changed requirements only for the owner and retains explicit retry receipts', () => {
+  expect(() => run('task-reconcile')).toThrow('not changed');
+  f.issues.get(8)!.body += '\nNew requirement.\n';
+  expect(() => run('task-reconcile', {}, { ...actors.implementer, sessionId: 'foreign' })).toThrow('owned');
+  expect(f.calls.filter(call => call.patch)).toHaveLength(0);
+  const result = run('task-reconcile');
+  expect(run('task-reconcile').requestId).toBe(result.requestId);
+  expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).requirementsCurrent).toBe(true);
+  f.issues.get(8)!.body += '\nAnother requirement.\n';
+  expect(run('task-reconcile').requestId).not.toBe(result.requestId);
+});
+
+it('enforces only the assigning project reserve and permits equality and unknown', () => {
+  const core = { remaining: 999, limit: 5000, resets_at: '2026-11-11T14:33:00Z' };
+  vi.mocked(githubProcess.githubCore).mockReturnValue(core);
+  expect(() => assign()).toThrow('GitHub reserve: 999 left < 1000, resets 14:33');
+  expect(() => run('task-start')).not.toThrow();
+  f.config.projects.sample.capacity.github.reserve = 999;
+  expect(() => assign()).not.toThrow();
+});
+
+it('publishes literal environment summaries and file notes through the owning CLI', () => {
+  const temp = temporaryDirectory('literal-verbs-');
+  try {
+    const config = path.join(temp.path, 'config.json');
+    const notes = path.join(temp.path, 'notes.md');
+    fs.writeFileSync(config, JSON.stringify(f.config));
+    const checked = `## Checked\n${literalText}`;
+    fs.writeFileSync(notes, checked);
+    const argv = ['--config', config, '--project', 'sample', '--issue', '8', '--pr', '17'];
+    vi.stubEnv('SUMMARY', literalText);
+    runCli([...argv, '--role', 'implementer', '--session', actors.implementer.sessionId, '--make-env', 'task-result'], () => {});
+    expect(f.state().progress!.reason).toBe(literalText);
+    assign();
+    runCli([...argv, '--role', 'reviewer', '--session', actors.reviewer.sessionId, '--verdict', 'approve', '--notes', notes, 'review'], () => {});
+    expect(comments.at(-1)!.body).toContain(checked);
+    assign('acceptor', actors.acceptor.sessionId);
+    runCli([...argv, '--role', 'acceptor', '--session', actors.acceptor.sessionId, '--verdict', 'accept', '--notes', notes, 'decide'], () => {});
+    expect(comments.at(-1)!.body).toContain(checked);
+  } finally { vi.unstubAllEnvs(); temp.remove(); }
+});
+
+it.each(['task-ready', 'deliver'])('refuses %s while another actor has an unfinished command', command => {
+  const state = f.state();
+  state.requests.push(commandReceipt(actors.implementer, { verb: 'task-result', issue: 8, pr: 17, head: candidateSha, alias: 'implementer-8', recovery: 'Repeat result' }, {}, state.updatedAt));
+  f.setState(state);
+  expect(() => run(command, command === 'deliver' ? { pr: 17 } : {}, actors.coordinator)).toThrow('wait for implementer-8 task-result');
+  expect(f.calls.some(c => c.patch)).toBe(false);
+});
+
+it('serializes a second writer arriving between canonical preflight and PATCH', () => {
+  run('task-result', { pr: 17, summary: 'Initial result' });
+  const initialResult = f.state().progress;
+  assign();
+  let interleaved = false;
+  let refusal: unknown;
+  f.hook((endpoint, patch) => {
+    if (interleaved || !patch || !endpoint.endsWith('/issues/8')) return;
+    interleaved = true;
+    try { run('task-result', { pr: 17, summary: 'Concurrent result' }); } catch (error) { refusal = error; }
+  });
+  review();
+  expect(interleaved).toBe(true);
+  expect(refusal).toBeInstanceOf(VerbRefusal);
+  expect(f.state().progress).toEqual(initialResult);
+  expect(f.state().requests.some(r => r.command?.verb === 'task-result')).toBe(true);
+});
+
+it('refuses delivery of green reviewed heads behind the current base before any merge or closure', () => {
+  run('task-start');
+  run('task-result', { pr: 17, summary: 'Verified candidate' });
+  assign(); review(); f.pull.draft = false;
+  const original = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 1 }) : original(...args));
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('behind main: Merge origin/main, rerun CI, task-result');
+  expect(f.pull.merged).toBe(false);
+  expect(f.issues.get(8)!.state).toBe('open');
+  expect(vi.mocked(child.execFileSync).mock.calls.some(c => c[1]?.[0] === 'pr' || c[1]?.[0] === 'issue')).toBe(false);
+  vi.mocked(child.execFileSync).mockImplementation(original);
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
+});
+
+it('records delivery before deferring a pending dependent and recovers on explicit retry', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
+  f.pull.draft = false;
+  const dependent = canonicalState(11);
+  dependent.requests.push({ id: 'pending-decide', digest: 'a'.repeat(64), publication: { pr: 17, sha: candidateSha, workCycle: 1, status: 'pending', error: null } });
+  f.setState(dependent, header('#8'));
+  f.issues.get(11)!.labels = [{ name: 'waiting' }];
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  dependent.requests[0].publication!.pr = 19;
+  f.setState(dependent, header('#8'));
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => String(args?.[1]).endsWith('/pulls/19')
+    ? JSON.stringify({ head: { sha: candidateSha }, state: 'open', merged: false }) : transport(command, args, options));
+  const result = run('deliver', { pr: 17 }, actors.coordinator);
+  expect(result).toMatchObject({ merged: true, closed: true, promoted: [], deferred: [{ issue: 11, reason: 'pending pending-decide', command: 'make task-ready PROJECT=sample ROLE=coordinator SESSION=director ISSUE=11' }] });
+  expect(result.next).toContain('promotion deferred: #11 (pending pending-decide)');
+  expect(f.state().delivery).toMatchObject({ pr: 17, sha: candidateSha });
+  const version = f.state().version;
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ deferred: [{ issue: 11 }] });
+  expect(f.state().version).toBe(version);
+  dependent.requests[0].publication!.status = 'published';
+  f.setState(dependent, header('#8'));
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ promoted: [11], deferred: [] });
+  expect(mergeCalls()).toHaveLength(1);
+});
+
+it('recovers missing delivery records after merge and uncertain record writes', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
+  f.pull.draft = false; f.pull.merged = true; f.issues.get(8)!.state = 'closed';
+  const status = () => {
+    const output: string[] = [];
+    runCli(['task-status', '--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', '--format', 'json'], value => output.push(value));
+    return JSON.parse(output[0]);
+  };
+  expect(status().phase).toBe('Delivered (record pending)');
+  expect(status().next).toContain('ISSUE=8 PR=17');
+  expect(status().next).toContain('make deliver PROJECT=sample ROLE=coordinator SESSION=<coordinator-thread> ISSUE=8 PR=17');
+  f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/issues/8')) throw new Error('Record outage'); });
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Record outage');
+  f.hook();
+  run('deliver', { pr: 17 }, actors.coordinator);
+  expect(status().phase).toBe('Delivered — merge and closure recorded');
+  expect(mergeCalls()).toHaveLength(0);
+});
+
+it('refuses conflicting delivery record writes and recovers uncertain readback', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
+  f.pull.draft = false;
+  const originalBody = f.issues.get(8)!.body;
+  f.hook(endpoint => {
+    if (endpoint === 'user' && f.pull.merged) f.issues.get(8)!.body += '\nConcurrent edit';
+  });
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Issue changed before delivery record');
+  f.hook();
+  f.issues.get(8)!.body = originalBody;
+  f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.issues.get(8)!.body += '\nReadback changed'; });
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Delivery record readback mismatch');
+  f.afterWrite();
+  f.setState(f.state());
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
+  const state = f.state(); state.delivery!.sha = previousSha; state.delivery!.futureField = { retained: true }; f.setState(state);
+  run('deliver', { pr: 17 }, actors.coordinator);
+  expect(f.state().delivery).toMatchObject({ sha: candidateSha, futureField: { retained: true } });
+});
+
+it('keeps delivery successful when dependent discovery is unavailable', () => {
+  run('task-result', { pr: 17, summary: 'Discovery outage candidate' });
+  f.pull.draft = false;
+  f.hook(endpoint => { if (endpoint.includes('/issues?')) throw new Error('Discovery unavailable'); });
+  const result = run('deliver', { pr: 17 }, actors.coordinator);
+  expect(f.state().delivery?.sha).toBe(candidateSha);
+  expect(result.next).toContain('dependent promotion discovery deferred: Discovery unavailable');
+  expect(result.next).toContain('make deliver PROJECT=sample ROLE=coordinator SESSION=director ISSUE=8 PR=17');
+  f.hook();
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ discoveryError: null });
+});
+
+it('bounds GitHub transport calls for result, review, decide and delivery', () => {
+  f.ciSpy.mockRestore();
+  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
+  const evidence = nativeCiEvidence();
+  vi.mocked(child.spawnSync).mockReset().mockImplementation((_command, args) => {
+    const endpoint = String(args!.at(-1));
+    const payload = endpoint.endsWith('/pulls/17') ? f.pull : endpoint.includes('/workflows/') ? { total_count: 1, workflow_runs: [evidence.run] }
+      : endpoint.includes('/jobs?') ? { total_count: 1, jobs: evidence.jobs } : evidence.run;
+    return { status: 0, stdout: JSON.stringify(payload) } as ReturnType<typeof child.spawnSync>;
+  });
+  const writerChecks: number[] = [];
+  const measure = (action: () => unknown) => {
+    const before = vi.mocked(child.execFileSync).mock.calls.length;
+    const spawned = vi.mocked(child.spawnSync).mock.calls.length;
+    let line = '';
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(value => { line += String(value); return true; });
+    githubProcess.withGithubCommand(() => { action(); });
+    stderr.mockRestore();
+    const calls = vi.mocked(child.execFileSync).mock.calls.slice(before).filter(call => call[0] === 'gh');
+    writerChecks.push(calls.filter(call => call[1]?.[1] === 'user').length);
+    for (const [index, call] of calls.entries()) {
+      if (!call[1]?.includes('PATCH') && !call[1]?.includes('POST')) continue;
+      const next = calls[index + 1];
+      expect(next[1]?.[0]).toBe('api');
+      expect(next[1]?.[1]).toMatch(new RegExp('^' + call[1][1]));
+      expect(next[1]).not.toContain('PATCH');
+      expect(next[1]).not.toContain('POST');
+    }
+    expect(f.state().requests.every(receipt => receipt.command?.finishedAt && receipt.command.exit === 0)).toBe(true);
+    const total = calls.length + vi.mocked(child.spawnSync).mock.calls.length - spawned;
+    expect(line).toContain(`github calls: ${total}`);
+    return total;
+  };
+  const result = measure(() => run('task-result', { pr: 17, summary: 'Done' }));
+  assign();
+  const reviewed = measure(() => review());
+  assign('acceptor');
+  const decided = measure(() => run('decide', { pr: 17, verdict: 'accept', notes: '## Checked\nAll criteria verified' }, actors.acceptor));
+  f.pull.draft = false;
+  const delivered = measure(() => run('deliver', { pr: 17 }, actors.coordinator));
+  expect({ result, reviewed, decided, delivered }).toEqual({ result: 30, reviewed: 35, decided: 35, delivered: 32 });
+  expect(writerChecks.slice(1, 3)).toEqual([1, 1]);
+});
+
+it('reads back a standalone decision comment without a command observation', () => {
+  publishReviewComment(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 17, candidateSha, 'approve', 'Independent evidence', 'standalone');
+  expect(comments).toHaveLength(1);
+});
+
+it('retires receipts for another PR while reusing the current candidate observation', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
+  assign();
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  const otherPull = { ...f.pull, number: 18 };
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (!String(args?.[1]).endsWith('/pulls/18')) return transport(command, args, options);
+    if (args?.includes('PATCH')) otherPull.body = JSON.parse(String((options as { input: string }).input)).body;
+    return JSON.stringify(otherPull);
+  });
+  const seed = () => {
+    const state = f.state();
+    state.requests.push({ id: 'other-pr-' + state.requests.length, digest: 'a'.repeat(64), publication: { pr: 18, sha: previousSha, workCycle: 1, status: 'pending', error: null } });
+    f.setState(state);
+  };
+  seed();
+  review();
+  expect(f.state().requests.find(r => r.id.startsWith('other-pr-'))!.publication!.status).toBe('superseded');
+  seed();
+  const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  const state = f.state();
+  recordGithubDecision(f.config, actors.reviewer, { projectId: 'sample', issue: 8, requestId: 'other-decision', expectedVersion: state.version,
+    action: 'record', assignmentId: state.decisionAssignments[0].id, purpose: 'review', pr: 18, sha: candidateSha, workCycle: 1, scope: state.decisionAssignments[0].scope,
+    verdict: 'passed', evidence: [f.pull.html_url], reason: 'Independent other candidate' },
+  { ci: new Map(), briefs: new Map(), candidate: observePr(settings, 17) });
+  expect(f.state().requests.filter(r => r.id.startsWith('other-pr-')).every(r => r.publication!.status === 'superseded')).toBe(true);
+});
+
+it('finishes a persisted decision start with exit 2 when publication refuses', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
+  assign();
+  let refused = false;
+  f.afterWrite(endpoint => {
+    if (!refused && endpoint.endsWith('/issues/8') && f.state().requests.some(r => r.command?.verb === 'review')) {
+      refused = true;
+      throw new VerbRefusal('Body budget refused');
+    }
+  });
+  expect(() => review()).toThrow('Body budget refused');
+  const receipt = f.state().requests.findLast(r => r.command?.verb === 'review')!;
+  expect(receipt.command).toMatchObject({ finishedAt: expect.any(String), exit: 2 });
+});
+
+it('refuses assignment during another actor command, shows stale recovery and permits finished history', () => {
+  const state = f.state();
+  const receipt = commandReceipt(actors.implementer, { verb: 'task-start', issue: 8, pr: null, head: null, alias: 'implementer-8', recovery: 'Repeat original task-start' }, {}, new Date(Date.now() - 31 * 60 * 1000).toISOString());
+  state.requests.push(receipt); f.setState(state);
+  expect(() => assign()).toThrow('stale: Repeat original task-start');
+  receipt.command!.finishedAt = new Date().toISOString(); receipt.command!.exit = 0; f.setState(state);
+  expect(assign().alias).toBe('reviewer-8');
+});
+
+it('preserves a refusal before the first receipt without manufacturing completion metadata', () => {
+  f.issues.get(8)!.body = '## New task\n';
+  f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 1;
+  expect(() => assign('implementer', 'new-owner')).toThrow(VerbRefusal);
+  expect(f.issues.get(8)!.body).toBe('## New task\n');
 });

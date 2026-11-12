@@ -1,5 +1,5 @@
 import { VerbRefusal } from './verb-refusal.js';
-import { issueWriter } from './issue-writer.js';
+import { issueWriter } from './finding-authority.js';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { githubExec } from './github-process.js';

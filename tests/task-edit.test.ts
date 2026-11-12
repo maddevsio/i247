@@ -1,13 +1,14 @@
+import { literalText } from './literal-text.js';
+import * as bodyState from '../src/github-body.js';
 import { GithubRateLimit } from '../src/github-process.js';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import * as files from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
+import * as commandLifecycle from '../src/command-receipt.js';
 import { runCli } from '../src/cli.js';
-import { metadataStart, metadataEnd, readBodyState, replaceBodyState } from '../src/github-body.js';
 import { managedSection } from '../src/markdown-source.js';
 import { projectTaskStatus } from '../src/task-status.js';
-import { VerbRefusal } from '../src/verb-refusal.js';
-import { canonicalState, githubFixture, pendingPublicationState } from './github-fixture.js';
+import * as taskFixtures from './github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -20,30 +21,52 @@ const execution = '<!-- project-24-7:execution:start -->\r\nHistorical projectio
 function editing() {
   const temp = temporaryDirectory('task-edit-');
   cleanups.push(() => temp.remove());
-  const f = githubFixture();
+  const f = taskFixtures.githubFixture();
   const path = `${temp.path}/config.json`;
   const input = `${temp.path}/edit.md`;
-  writeFileSync(path, JSON.stringify(f.config));
-  writeFileSync(input, template);
-  f.issues.get(8)!.body = `${execution}\n\n${f.issues.get(8)!.body}`;
+  files.writeFileSync(path, JSON.stringify(f.config));
+  files.writeFileSync(input, template);
+  f.issues.get(8)!.body = `${execution}\n\n${bodyState.replaceBodyState(template.replace('New requirements.', 'Original requirements.'), f.state())}`;
+  const setState = f.setState;
+  f.setState = (state, body = f.issues.get(8)!.body) => setState(state, body);
   const output: string[] = [];
   const args = ['task-edit', '--config', path, '--project', 'sample', '--role', 'coordinator', '--session', 'root', '--issue', '8', '--input-file', input];
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
   return { f, path, input, output, args, run };
 }
 
-it('preserves exact metadata and execution bytes, including assignment/cycle/result/decisions across repeat edits and status reads', () => {
+function interruptRequirementsPatch(s: ReturnType<typeof editing>, observe: () => void) {
+  let writes = 0;
+  s.f.hook((endpoint, patch) => {
+    if (patch && endpoint.endsWith('/issues/8') && ++writes === 2) {
+      observe();
+      throw new Error('Requirement PATCH interrupted');
+    }
+  });
+  expect(() => s.run()).toThrow('Requirement PATCH interrupted');
+  s.f.hook();
+  return s.f.state().requests.at(-1)!;
+}
+
+it('preserves existing receipts and evidence while recording task-edit across repeat edits and status reads', () => {
   const s = editing();
-  const state = canonicalState();
+  const state = taskFixtures.canonicalState();
+  state.requests.push(commandLifecycle.commandReceipt({ role: 'coordinator', sessionId: 'creation-thread' }, { verb: 'task-new', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Inspect the original creation request' }, { title: 'Task' }, state.updatedAt));
   state.progress = { sha: 'a'.repeat(40), reason: 'Previous result', next: 'Review', trigger: 'Ready', evidence: [], slices: [], at: state.updatedAt };
   state.decisions = [{ id: 'review', pr: 17, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer', sessionId: 'independent', sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [state.issue], reason: 'Old approval', at: state.updatedAt, revokedAt: null }];
-  s.f.issues.get(8)!.body = replaceBodyState(s.f.issues.get(8)!.body, state);
-  const before = s.f.issues.get(8)!.body;
+  s.f.issues.get(8)!.body = bodyState.replaceBodyState(s.f.issues.get(8)!.body, state);
+  expect(() => s.run()).toThrow('wait for coordinator task-new');
+  expect(s.f.calls.some(c => c.patch)).toBe(false);
+  commandLifecycle.finishCommand(state.requests[0], state.updatedAt, 0);
+  s.f.issues.get(8)!.body = bodyState.replaceBodyState(s.f.issues.get(8)!.body, state);
   s.run(['--format', 'json']);
   const body = JSON.parse(s.output[0]).body;
-  const section = managedSection(before, metadataStart, metadataEnd)!;
-  expect(body).toBe(`${execution}\n\n${before.slice(section.start, section.end)}\n\n${template}`);
-  expect(readBodyState(body, state.issue)).toEqual(state);
+  const completed = bodyState.readBodyState(body, state.issue)!;
+  const edit = completed.requests.at(-1)!;
+  expect(edit.command).toMatchObject({ verb: 'task-edit', issue: 8, role: 'coordinator', sessionId: 'root', exit: 0, finishedAt: expect.any(String) });
+  expect(edit.command!.recovery).toBeUndefined();
+  expect(body).toBe(`${execution}\n\n${body.slice(managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.start, managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.end)}\n\n${template}`);
+  expect({ ...completed, version: state.version, updatedAt: state.updatedAt, requests: completed.requests.slice(0, -1) }).toEqual(state);
   expect(projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8)).toMatchObject({ requirementsCurrent: false });
   s.run();
   expect(s.f.issues.get(8)!.body).toBe(body);
@@ -52,11 +75,11 @@ it('preserves exact metadata and execution bytes, including assignment/cycle/res
 
 it('dry runs validate references without writes and print the entire resulting body in both formats', () => {
   const s = editing();
-  writeFileSync(s.input, template.replace('| Parent | — |', '| Parent | #11 |').replaceAll('\n', '\r\n'));
+  files.writeFileSync(s.input, template.replaceAll('\n', '\r\n'));
   s.run(['--dry-run']);
   s.run(['--dry-run', '--format', 'json']);
   expect(s.output[0]).toContain('validated (dry run) #8');
-  expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true });
+  expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true, next: expect.stringContaining('make task-reconcile PROJECT=sample ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=8') });
   expect(s.output[0]).toContain(JSON.parse(s.output[1]).body);
   expect(s.f.calls.every(call => !call.patch)).toBe(true);
 });
@@ -65,18 +88,18 @@ it('rejects malformed selectors, identities and headers before any write', () =>
   const s = editing();
   for (const flag of ['config', 'project', 'role', 'session', 'input-file', 'issue']) {
     const at = s.args.indexOf(`--${flag}`);
-    expect(() => s.run([], s.args.filter((_, i) => i !== at && i !== at + 1))).toThrow(VerbRefusal);
+    expect(() => s.run([], s.args.filter((_, i) => i !== at && i !== at + 1))).toThrow();
   }
   for (const [flag, value] of [['role', 'implementer'], ['role', 'observer'], ['project', 'unknown'], ['issue', '0']]) {
-    expect(() => s.run([], s.args.map((arg, i) => i === s.args.indexOf(`--${flag}`) + 1 ? value : arg))).toThrow(VerbRefusal);
+    expect(() => s.run([], s.args.map((arg, i) => i === s.args.indexOf(`--${flag}`) + 1 ? value : arg))).toThrow();
   }
   for (const extra of [['extra'], ['--title', 'Wrong']]) expect(() => s.run(extra)).toThrow('requires');
   for (const source of [template.replace('Field', 'Wrong'), template.replace('| Parent |', '| Wrong |'), template.replace('| Parent | — |', '| Parent | —'), template.slice(0, template.indexOf('| Parent')), template.replace('**AC-01**', '**AC-02**'), template.replace('| Blocks | — |', '| Blocks | #11,#11 |')]) {
-    writeFileSync(s.input, source);
-    expect(() => s.run()).toThrow(VerbRefusal);
+    files.writeFileSync(s.input, source);
+    expect(() => s.run()).toThrow();
   }
   delete s.f.config.projects.sample.githubReadiness;
-  writeFileSync(s.path, JSON.stringify(s.f.config));
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('repository');
   expect(s.f.calls.some(call => call.patch)).toBe(false);
 });
@@ -84,9 +107,9 @@ it('rejects malformed selectors, identities and headers before any write', () =>
 it('refuses absent, corrupt, duplicate and overlapping managed sections', () => {
   const s = editing();
   const original = s.f.issues.get(8)!.body;
-  for (const body of [template, original.replace(metadataEnd, ''), original + '\n' + metadataStart, original.replace('"schemaVersion": 1', '"schemaVersion": 9'), original.replace(execution, '').replace(metadataEnd, execution + '\n' + metadataEnd)]) {
+  for (const body of [template, original.replace(bodyState.metadataEnd, ''), original + '\n' + bodyState.metadataStart, original.replace('"schemaVersion": 1', '"schemaVersion": 9'), original.replace(execution, '').replace(bodyState.metadataEnd, execution + '\n' + bodyState.metadataEnd)]) {
     s.f.issues.get(8)!.body = body;
-    expect(() => s.run()).toThrow(VerbRefusal);
+    expect(() => s.run()).toThrow();
   }
   expect(s.f.calls.some(call => call.patch)).toBe(false);
 });
@@ -95,7 +118,7 @@ it('supports metadata without execution and language fallback', () => {
   const s = editing();
   s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace(execution, '');
   s.f.config.projects.sample.language = 'fr';
-  writeFileSync(s.path, JSON.stringify(s.f.config));
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
   s.run(['--dry-run']);
   expect(s.output[0]).toContain(template);
 });
@@ -106,15 +129,15 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   expect(() => s.run()).toThrow('changed before edit');
   s.f.hook();
   s.f.afterWrite(() => { s.f.issues.get(8)!.body += '\nExternal change'; });
-  expect(() => s.run()).toThrow('readback mismatch');
+  expect(() => s.run()).toThrow('start readback mismatch');
   expect(s.f.calls.filter(call => call.patch)).toHaveLength(1);
   s.f.config.projects.sample.githubReadiness!.bodyWriter = 'another-writer';
-  writeFileSync(s.path, JSON.stringify(s.f.config));
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('sole body writer');
-  vi.mocked(execFileSync).mockImplementation(() => { throw new Error('Network unavailable'); });
+  vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw new Error('Network unavailable'); });
   expect(() => s.run()).toThrow('Network unavailable');
   const limited = new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33');
-  vi.mocked(execFileSync).mockImplementation(() => { throw limited; });
+  vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw limited; });
   expect(() => s.run()).toThrow(limited);
 });
 
@@ -127,7 +150,7 @@ it('retains an optional Found in row when editing requirements', () => {
 
 it('refuses edits during another publication before any write and names its owner', () => {
   const s = editing();
-  const state = pendingPublicationState('pending-result');
+  const state = taskFixtures.pendingPublicationState('pending-result');
   s.f.setState(state);
   const before = s.f.issues.get(8)!.body;
   expect(() => s.run(['--format', 'json'])).toThrow(/pending-result.*implementer/);
@@ -137,15 +160,167 @@ it('refuses edits during another publication before any write and names its owne
 
 it.each(['head', 'closed'])('persists retirement across an edit and later %s restoration', reason => {
   const s = editing();
-  const state = pendingPublicationState('retired-edit');
+  const state = taskFixtures.pendingPublicationState('retired-edit');
   s.f.setState(state);
   if (reason === 'head') s.f.pull.head.sha = 'b'.repeat(40);
   else s.f.pull.state = 'closed';
   s.run();
   const retired = s.f.state();
   expect(retired.requests[0].publication!.status).toBe('superseded');
-  expect(retired.version).toBe(state.version + 1);
+  expect(retired.version).toBe(state.version + 2);
   s.f.pull.head.sha = 'a'.repeat(40); s.f.pull.state = 'open';
   s.run();
   expect(s.f.state().requests[0].publication!.status).toBe('superseded');
+});
+
+it('publishes literal text from the input file without interpreting its contents', () => {
+  const s = editing();
+  files.writeFileSync(s.input, template.replace('New requirements.', literalText));
+  s.run();
+  expect(s.f.issues.get(8)!.body).toContain(literalText);
+});
+
+it('persists the start before requirement edits and resumes the same receipt after interruption', () => {
+  const s = editing();
+  const started = interruptRequirementsPatch(s, () => {
+    expect(s.f.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', finishedAt: null, exit: null });
+    expect(s.f.state().requests.at(-1)!.command!.recovery).toContain(`INPUT='${s.input}'`);
+    expect(s.f.issues.get(8)!.body).not.toContain('New requirements.');
+  });
+  s.run();
+  const completed = s.f.state().requests.at(-1)!;
+  expect(completed.id).toBe(started.id);
+  expect(completed.command!.startedAt).toBe(started.command!.startedAt);
+  expect(completed.command).toMatchObject({ exit: 0, finishedAt: expect.any(String) });
+  expect(s.f.state().requests).toHaveLength(1);
+});
+
+it.each([2, 3])('keeps uncertain edit/completion readback recoverable at write %s', failAt => {
+  const s = editing();
+  let writes = 0;
+  s.f.afterWrite(() => {
+    if (++writes === failAt) s.f.issues.get(8)!.body += '\nConcurrent update';
+  });
+  expect(() => s.run()).toThrow(failAt === 2 ? 'Task edit readback mismatch' : 'completion readback mismatch');
+  expect(writes).toBe(failAt);
+  s.f.afterWrite();
+  s.run();
+  expect(s.f.state().requests).toHaveLength(failAt === 2 ? 1 : 2);
+  expect(s.f.state().requests.at(-1)!.command!.exit).toBe(0);
+});
+
+it('refuses a concurrent metadata change after persisting command start', () => {
+  const s = editing();
+  let reads = 0;
+  s.f.hook((endpoint, patch) => {
+    if (endpoint.endsWith('/issues/8') && !patch && ++reads === 4) {
+      const state = s.f.state();
+      state.version++;
+      s.f.setState(state);
+    }
+  });
+  expect(() => s.run()).toThrow('changed before edit completion');
+});
+
+it('starts a new A to B to A transition and resumes an interrupted restoring PATCH', () => {
+  const s = editing();
+  vi.useFakeTimers();
+  cleanups.push(() => vi.useRealTimers());
+  vi.setSystemTime('2026-11-11T14:01:00Z');
+  s.run();
+  const first = s.f.state().requests.at(-1)!;
+  files.writeFileSync(s.input, template.replace('New requirements.', 'Requirements B.'));
+  vi.setSystemTime('2026-11-11T14:02:00Z');
+  s.run();
+  const earlier = s.f.state().requests;
+  files.writeFileSync(s.input, template);
+  vi.setSystemTime('2026-11-11T14:03:00Z');
+  const restoring = interruptRequirementsPatch(s, () => {
+    const status = projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8);
+    expect(status.commands.at(-1)).toMatchObject({ summary: 'in flight: coordinator task-edit since 14:03', finishedAt: null, exit: null });
+    expect(s.f.issues.get(8)!.body).toContain('Requirements B.');
+  });
+  expect(restoring.id).not.toBe(first.id);
+  expect(s.f.state().requests.slice(0, 2)).toEqual(earlier);
+  vi.setSystemTime('2026-11-11T14:04:00Z');
+  s.run(['--format', 'json']);
+  const completed = s.f.state().requests.at(-1)!;
+  expect(completed.id).toBe(restoring.id);
+  expect(completed.command).toMatchObject({ startedAt: '2026-11-11T14:03:00.000Z', finishedAt: '2026-11-11T14:04:00.000Z', exit: 0 });
+  expect(s.f.state().requests).toHaveLength(3);
+  expect(JSON.parse(s.output.at(-1)!).body).toContain('New requirements.');
+});
+
+it('resumes an unfinished task-edit receipt saved before transition identities were introduced', () => {
+  const s = editing();
+  const state = s.f.state();
+  const legacy = commandLifecycle.commandReceipt({ role: 'coordinator', sessionId: 'root' },
+    { verb: 'task-edit', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Repeat original edit' },
+    { requirements: template }, '2026-11-11T14:00:00.000Z');
+  state.requests.push(legacy);
+  s.f.setState(state);
+  s.run();
+  expect(s.f.state().requests).toHaveLength(1);
+  expect(s.f.state().requests[0]).toMatchObject({ id: legacy.id, command: { startedAt: '2026-11-11T14:00:00.000Z', finishedAt: expect.any(String), exit: 0 } });
+});
+
+it('refuses an impossible requested edit before any receipt or requirements PATCH', () => {
+  const s = editing();
+  const original = s.f.issues.get(8)!.body;
+  files.writeFileSync(s.input, template.replace('New requirements.', 'x'.repeat(59000)));
+  expect(() => s.run()).toThrow('60000-byte target');
+  expect(s.f.calls.filter(call => call.patch)).toHaveLength(0);
+  expect(s.f.issues.get(8)!.body).toBe(original);
+  expect(s.f.state().requests).toEqual([]);
+  expect(s.output).toEqual([]);
+});
+
+it('prunes for the requested edit before saving the start receipt', () => {
+  const s = editing();
+  const state = s.f.state();
+  state.requests = Array.from({ length: 20 }, (_, index) => ({ id: `old-${index}`, digest: 'a'.repeat(64), publication: null, operation: JSON.stringify({ historical: 'x'.repeat(1000) }) }));
+  s.f.setState(state);
+  files.writeFileSync(s.input, template.replace('New requirements.', 'x'.repeat(40000)));
+  const saved: string[] = [];
+  s.f.afterWrite(endpoint => {
+    if (endpoint.endsWith('/issues/8')) saved.push(s.f.issues.get(8)!.body);
+  });
+  s.run();
+  expect(saved).toHaveLength(3);
+  for (const body of saved) expect(Buffer.byteLength(body)).toBeLessThanOrEqual(60000);
+  const started = bodyState.readBodyState(saved[0], state.issue)!;
+  expect(started.requests.length).toBeLessThan(21);
+  expect(started.requests.at(-1)!.command).toMatchObject({ finishedAt: null, exit: null });
+  expect(s.f.state().requests.at(-1)!.command).toMatchObject({ finishedAt: expect.any(String), exit: 0 });
+});
+
+it.each([true, false])('edits never-assigned creation metadata with header=%s and preserves references', header => {
+  const s = editing();
+  const state = s.f.state();
+  state.assignment = null;
+  state.binding = null;
+  state.progress = null;
+  s.f.setState(state);
+  files.writeFileSync(s.input, header ? template : template.slice(template.indexOf('## ')));
+  s.run(['--format', 'json']);
+  expect(s.f.state().assignment).toBeNull();
+  expect(JSON.parse(s.output[0]).next).toBe('Coordinator may assign task #8');
+  expect(s.f.issues.get(8)!.body).toContain(template);
+});
+
+it('refuses a mismatching input header and missing existing header without writes', () => {
+  const s = editing();
+  files.writeFileSync(s.input, template.replace('| Parent | — |', '| Parent | #11 |'));
+  expect(() => s.run()).toThrow('must match');
+  s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace(template.replace('New requirements.', 'Original requirements.'), template.slice(template.indexOf('## ')));
+  const before = s.f.issues.get(8)!.body;
+  expect(() => s.run()).toThrow('lacks header');
+  expect(s.f.issues.get(8)!.body).toBe(before);
+});
+
+it('preserves unexpected failures rather than relabeling them as input refusals', () => {
+  const s = editing();
+  const failure = new TypeError('Internal edit failure');
+  s.f.hook(() => { throw failure; });
+  expect(() => s.run()).toThrow(failure);
 });

@@ -1,3 +1,5 @@
+import { VerbRefusal } from './verb-refusal.js';
+import { assertBodyBudget, githubBodyByteLimit } from './body-budget.js';
 import { readBodyState, type BodyState } from './github-body.js';
 import { requirementsText } from './markdown-source.js';
 import { createHash } from 'node:crypto';
@@ -5,7 +7,7 @@ import { githubExec as execFileSync } from './github-process.js';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 
-type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']>;
+type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string };
 export type ReadinessConfig = ProjectReadiness & NonNullable<ProjectReadiness['taskDefaults']> & { issue: number };
 
 /** Every issue uses the same configured task criteria. */
@@ -16,8 +18,8 @@ export function readinessForIssue(config: ProjectReadiness, issue: number): Read
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const url = z.url().startsWith('https://github.com/');
-const pullSchema = z.object({ draft: z.boolean(), state: z.enum(['open', 'closed']), merged: z.boolean(), merge_commit_sha: sha.nullable(), number: z.number().int().positive(), body: z.string().nullable(),
-  html_url: url, head: z.object({ sha, ref: z.string().optional() }), user: z.object({ login: z.string().min(1) }) });
+export const pullSchema = z.object({ draft: z.boolean(), state: z.enum(['open', 'closed']), merged: z.boolean(), merge_commit_sha: sha.nullable(), number: z.number().int().positive(), body: z.string().nullable(),
+  base: z.object({ sha, ref: z.string().optional() }).optional(), html_url: url, head: z.object({ sha, ref: z.string().optional() }), user: z.object({ login: z.string().min(1) }) });
 const checkSchema = z.object({ id: z.number(), name: z.string(), head_sha: sha,
   status: z.string(), conclusion: z.string().nullable(), html_url: url, app: z.object({ slug: z.string() }) });
 const reviewSchema = z.object({ id: z.number(), commit_id: sha, state: z.string(),
@@ -26,9 +28,16 @@ const reviewSchema = z.object({ id: z.number(), commit_id: sha, state: z.string(
 /** Bounded GitHub transport. No shell interpolation, local production store or cached success. */
 export function github(endpoint: string, body?: { body: string }): unknown {
   const args = ['api', endpoint];
-  if (body) args.push('--method', 'PATCH', '--input', '-');
-  return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', timeout: 30000,
-    maxBuffer: 1048576, input: body ? JSON.stringify(body) : undefined, stdio: ['pipe', 'pipe', 'pipe'] }));
+  if (body) { assertBodyBudget(body.body, githubBodyByteLimit); args.push('--method', 'PATCH', '--input', '-'); }
+  try {
+    return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', timeout: 30000,
+      maxBuffer: 16 * 1024 * 1024, input: body ? JSON.stringify(body) : undefined, stdio: ['pipe', 'pipe', 'pipe'] }));
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOBUFS') {
+      throw new VerbRefusal('GitHub response exceeds the 16 MiB request limit; observation incomplete. Narrow the query before retrying.', { cause: error });
+    }
+    throw error;
+  }
 }
 
 export function githubPages<T>(endpoint: string, schema: z.ZodType<T>): T[] {
@@ -41,21 +50,32 @@ export function githubPages<T>(endpoint: string, schema: z.ZodType<T>): T[] {
   throw new Error('GitHub observation exceeds 1000 records; unknown, no publication');
 }
 
-/** Observe native facts afresh. A missing check/review never becomes success. */
-export function observePr(config: ReadinessConfig, number: number) {
-  const base = `repos/${config.repository}`;
-  const pull = pullSchema.parse(github(`${base}/pulls/${number}`));
+/** Compare against the live PR base; absent ancestry evidence stays unknown. */
+export function baseBehind(config: Pick<ReadinessConfig, 'repository'>, pull: { head: { sha: string }; base?: { sha: string } }) {
+  return pull.base ? z.object({ behind_by: z.number().int().nonnegative() }).parse(github(`repos/${config.repository}/compare/${pull.base.sha}...${pull.head.sha}`)).behind_by : null;
+}
+
+/** Read the PR for publication and its exact body readback. */
+export function observePull(config: Pick<ReadinessConfig, 'repository'>, number: number) {
+  const pull = pullSchema.parse(github(`repos/${config.repository}/pulls/${number}`));
   if (pull.number !== number) throw new Error('GitHub returned a different PR');
+  return pull;
+}
+
+/** Observe native facts afresh. A missing check/review never becomes success. */
+export function observePr(config: ReadinessConfig, number: number, observedIssue?: { body: string; html_url: string }) {
+  const base = `repos/${config.repository}`;
+  const pull = observePull(config, number);
   // Check runs endpoint wraps each page; request a bounded page and reject truncation.
   const checks = z.object({ total_count: z.number().int().nonnegative(), check_runs: z.array(checkSchema) })
     .parse(github(`${base}/commits/${pull.head.sha}/check-runs?per_page=100&filter=latest`));
   if (checks.total_count !== checks.check_runs.length) throw new Error('Incomplete CI observation; unknown, no publication');
   const reviews = githubPages(`${base}/pulls/${number}/reviews`, reviewSchema);
-  const issue = z.object({ body: z.string().nullable(), html_url: url }).parse(github(`${base}/issues/${config.issue}`));
+  const issue = observedIssue ?? z.object({ body: z.string().nullable(), html_url: url }).parse(github(`${base}/issues/${config.issue}`));
   const body = issue.body ?? '';
   let metadata: BodyState | null = readBodyState(body, issue.html_url);
   if (metadata && createHash('sha256').update(requirementsText(body)).digest('hex') !== metadata.requirements.hash) metadata = null;
-  return { pull, checks: checks.check_runs.sort((a, b) => a.id - b.id), reviews: reviews.sort((a, b) => a.id - b.id),
+  return { pull, behind: baseBehind(config, pull), checks: checks.check_runs.sort((a, b) => a.id - b.id), reviews: reviews.sort((a, b) => a.id - b.id),
     issueBodyHash: createHash('sha256').update(body).digest('hex'), metadata };
 }
 

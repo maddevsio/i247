@@ -1,3 +1,7 @@
+import { afterAll } from 'vitest';
+import { fixtureConfigFile } from './fixture.js';
+const fixtureFile = fixtureConfigFile();
+afterAll(fixtureFile.remove);
 import { readinessForIssue } from '../src/pr-observation.js';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
@@ -12,7 +16,7 @@ vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 const prUrl = 'https://github.com/maddevsio/project-24-7/pull/16';
 const sample = () => readinessForIssue(configuration().projects.sample.githubReadiness!, 8);
 function pull(body: string | null = 'Human introduction.\n\nClosing notes.\n') {
-  return { draft: true, state: 'open', merged: false, merge_commit_sha: null, number: 16, body, html_url: prUrl, head: { sha: head }, user: { login: 'writer' } };
+  return { base: { sha: other, ref: 'main' }, draft: true, state: 'open', merged: false, merge_commit_sha: null, number: 16, body, html_url: prUrl, head: { sha: head }, user: { login: 'writer' } };
 }
 function check(id = 1, name = 'check', status = 'completed', conclusion: string | null = 'success', revision = head) {
   return { id, name, app: { slug: 'github-actions' }, head_sha: revision, status, conclusion, html_url: `${prUrl}/checks?check_run_id=${id}` };
@@ -27,6 +31,7 @@ let writes: string[];
 function install() {
   vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
     const endpoint = args![1];
+    if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
     if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });
     if (args!.includes('PATCH')) {
       const body = JSON.parse(String((options as { input: string }).input)).body;
@@ -125,11 +130,11 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     const implementation = vi.mocked(execFileSync).getMockImplementation()!;
     let pulls = 0;
     vi.mocked(execFileSync).mockImplementation((...args) => {
-      if (args[1]![1].endsWith('/pulls/16') && ++pulls === 2) current.body = 'Concurrent human edit';
+      if (args[1]![1].endsWith('/pulls/16') && !args[1]!.includes('PATCH') && ++pulls === 2) current.body = 'Concurrent human edit';
       return implementation(...args);
     });
-    expect(() => publishReadiness(sample(), 16)).toThrow('facts changed');
-    expect(writes).toHaveLength(0);
+    expect(() => publishReadiness(sample(), 16)).toThrow('Publication readback mismatch');
+    expect(writes).toHaveLength(1);
   });
 
   it('does not silently retry uncertain writes or readback mismatch', () => {
@@ -149,7 +154,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     });
     expect(() => publishReadiness(sample(), 16)).toThrow('readback mismatch');
     expect(writes).toHaveLength(2);
-    vi.mocked(execFileSync).mockImplementation(() => { throw new Error('API unavailable; explicitly retry after reconciliation'); });
+    vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw new Error('API unavailable; explicitly retry after reconciliation'); });
     expect(() => publishReadiness(sample(), 16)).toThrow('API unavailable');
     expect(writes).toHaveLength(2);
   });
@@ -171,7 +176,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
   });
 
   it('delivers CLI markdown/json read-only and explicit publication while rejecting all unsafe selectors', () => {
-    const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--pr', '16', '--issue', '8', '--format', 'markdown'];
+    const args = ['--config', fixtureFile.path, '--project', 'sample', '--pr', '16', '--issue', '8', '--format', 'markdown'];
     const output: string[] = [];
     const write = (text: string) => { output.push(text); };
     runCli([...args, 'pr-status'], write);
@@ -179,7 +184,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     const jsonArgs = args.map(v => v === 'markdown' ? 'json' : v);
     runCli([...jsonArgs, 'pr-status'], write);
     expect(JSON.parse(output.pop()!).head).toBe(head);
-    runCli([...jsonArgs, 'pr-status-update'], write);
+    runCli([...jsonArgs, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
     expect(JSON.parse(output.pop()!).changed).toBe(true);
     for (const flag of ['--config', '--project', '--pr']) {
       const broken = args.slice(); broken.splice(broken.indexOf(flag), 2);
@@ -197,4 +202,16 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     expect(() => runCli([...args, '--project', 'constructor', 'pr-status'], write)).toThrow('no configured');
     expect(output).toEqual([]);
   });
+});
+
+it('prioritizes behind-base instructions and keeps absent ancestry unknown', () => {
+  const original = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]![1]).includes('/compare/') ? JSON.stringify({ behind_by: 2 }) : original(...args));
+  expect(status()).toMatchObject({ wait: 'behind main — Implementer', next: 'Merge origin/main, rerun CI, task-result' });
+  current.base.ref = 'release';
+  expect(status().next).toBe('Merge origin/release, rerun CI, task-result');
+  delete (current as { base?: unknown }).base;
+  expect(status().wait).toContain('Base ancestry unknown');
+  current.state = 'closed';
+  expect(status().wait).not.toContain('Base ancestry unknown');
 });

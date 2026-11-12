@@ -1,5 +1,17 @@
 # Meaning-only write commands
 
+The compatibility publishers `pr-status-update`, `pr-check` and `task-deliver`
+also require explicit trusted `ROLE` and `SESSION` (with `github.update` permission).
+Make's default coordinator/operator values do not establish that identity.
+Missing identity refuses before any GitHub observation or write, with exit 2 and
+one stderr diagnostic containing the command to run:
+
+```sh
+make pr-status-update PROJECT=sample ROLE=implementer SESSION=actual-thread-id PR=17 ISSUE=8
+make pr-check PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
+make task-deliver PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
+```
+
 Use the configured project and the actual bound thread as trusted startup
 `ROLE` and `SESSION` on every write. Select a target with `TARGET_ROLE` and
 `TARGET_SESSION`; those arguments never change the caller's identity.
@@ -12,6 +24,12 @@ make task-assign PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSU
 make review PROJECT=sample ROLE=reviewer SESSION=review-thread ISSUE=8 PR=17 VERDICT=approve NOTES=review.txt
 make deliver PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 PR=17
 ```
+
+`task-status` and `handover` share a result/CI/decision summary and derive the next
+action from the live candidate: merge its current base when behind, obtain
+exact-head CI, record missing required decision purposes, then guarded delivery.
+Historical worker instructions remain in JSON as `reported`; they do not override
+current evidence. A ready phase does not bypass the delivery gate.
 
 After push, read `ci-status` and dispatch its suggested command once if needed,
 then run `make ci-status PROJECT=sample SHA=<full-head-sha> REF=<branch> PR=N WAIT=1`.
@@ -66,7 +84,14 @@ If publication fails, repeat the same command with the same notes and arguments.
 It recovers the saved receipt and observes an existing matching comment before
 posting again. A pending publication is superseded when its PR head changes or the PR closes or merges. Superseded receipts remain visible in task and PR status, retain their decisions for the original SHA, do not block writers, and cannot be retried. Every successful metadata or body publisher persists observed retirement before its external side effects, including task-edit, task-ready and deliver. Restoring a prior head or reopening a PR cannot revive a retired request.
 
-While a publication is pending, other requests on that issue are refused; the named owner must retry the original command. Review, decision and result retries retain the original candidate SHA. If the head changed, re-check the new head and provide a new scoped report instead of replaying the original evidence. Later configured decision purposes require earlier purposes to have published passing decisions for the same head.
+A write waits for another actor whose command receipt has started but not finished, including the interval after canonical persistence and before confirmed publication. The refusal names the actor alias, verb and request. Superseded publications do not retain admission. Pending publications retry in persisted request order: only the oldest may retry now, as named by task-status. Younger requests wait for it to finish. While a publication is pending, new requests on that issue are refused; the named owner must retry the original command. Review, decision and result retries retain the original candidate SHA. If the head changed, re-check the new head and provide a new scoped report instead of replaying the original evidence. Later configured decision purposes require earlier purposes to have published passing decisions for the same head.
+
+Repeating an unfinished `task-new` recovers the open issue with the same title
+and existing command digest before creating another issue. A matching finished
+receipt returns the existing issue without another creation write. Unfinished commands
+older than the 30-minute CI wait deadline retain admission and show their original
+recovery instructions as stale. A verb refusal after a persisted start finishes
+its command receipt with exit 2.
 
 GitHub writes are not transactional; this is explicit recovery,
 not an exactly-once execution guarantee.
@@ -96,7 +121,10 @@ independent assignments use the current primary cycle.
 `--match-head-commit`, verifies the merged head, then closes and reads back the
 issue. Missing criteria, independent decisions or configured CI block delivery.
 On an uncertain merge or closure, repeat `deliver`; it observes the external
-state before attempting another side effect. It never bypasses GitHub guards.
+state before attempting another side effect. An open PR behind its live base is refused even with green head CI and decisions.
+The implementer must merge the base, rerun CI and publish task-result; status
+prioritizes this action. Missing base ancestry stays unknown and blocks delivery.
+It never bypasses GitHub guards.
 
 Successful verbs exit zero with one `next:` line. Pass `FORMAT=json` for their
 structured result. Expected role, ownership, argument and delivery refusals print one stderr line and
@@ -110,12 +138,73 @@ dependencies. When all dependencies are closed, it adds `ready` before removing
 `waiting`, verifies the labels, and supports explicit retries after uncertain
 writes. Other labels are preserved; repeating a completed transition is a no-op.
 `deliver` performs the same recomputation for open `waiting` dependents after
-verified merge and issue closure, and lists the promoted issue numbers.
+verified merge and issue closure, and lists the promoted issue numbers. Delivery is
+recorded before promotion. A blocked promotion is reported as `promotion deferred`
+with the dependent issue, reason and exact `task-ready` retry command; it does not
+fail delivery. Retry that command after the blocker clears. Failed dependent
+discovery also defers promotion and supplies a delivery retry command. Repeating `deliver`
+observes the merge and closure, completes a missing delivery record and retries
+waiting dependents without merging again. Closed merged tasks without that record
+show `Delivered (record pending)` and the delivery retry command; supply the actual
+coordinator thread as `SESSION`.
 `task-status` includes dependency states in text and JSON. Dependencies are local
 to the configured repository; missing source or failed reads never imply closure.
 
 Header admission reports dependency readiness only. Resource conflicts, ownership and
 runtime capacity remain separate checks before assignment.
+
+Coordinator launch settings come from the coordinator briefing’s launch table (JSON: `launch`). Use each role’s configured provider, model, optional effort and options when starting its T3 dialogue, including the coordinator’s own profile. Preserve absent effort and pass options through unchanged; do not invent launch settings. The harness provides guidance and does not launch agents.
+
+The sample configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.
+After requirements change, the current owner acknowledges them with
+`make task-reconcile PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
+Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
+
+Canonical BODY persistence and compatibility publication hold a nonblocking kernel
+lock per repository and issue, shared across checkouts through the account cache.
+The lock covers final observation, admission, PATCH and readback. A competing
+local process is refused before writing and must explicitly retry its original
+command. Process exit releases the kernel lock; no timeout or stale lock removal
+is used. This serializes cooperating writers on one host. Writers on different
+hosts or external GitHub clients still require operational single-writer routing;
+GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
+
+`make deliver-queue PROJECT=id ROLE=coordinator SESSION=actual-thread-id [MAX=n]`
+processes published approved candidates in `projects.<id>.deliveryQueue.priorityLabels`
+order (default: `priority:urgent`, `priority:high`, `priority:medium`, `priority:low`).
+Unlabelled tasks follow labelled tasks; ties use oldest completed approval and then
+issue number. `MAX` limits candidate attempts, including skipped candidates; pending
+publications are always reported separately with their owner and exact retry input.
+The command prints one line per item and a summary; `FORMAT=json` exposes the same facts.
+
+The queue prepares behind-base candidates with Git object commands, without changing
+the working tree or index. It fetches the observed head and default-branch revision,
+uses `merge-tree` and `commit-tree` for a clean two-parent factory commit, and refuses
+conflicts with the assigned owner and manual merge commands. Immutable plan files
+bind the repository, PR, branch, original head, base and prepared commit.
+Recovery discovers plans by stable repository, PR, branch and original-head identity,
+including older files named with the base. Advancing main does not discard a saved
+base or candidate. Push rejection names the assigned owner, PR
+and exact task-status command; every retry observes the live head before any push. A complete
+plan is published atomically before an exact `--force-with-lease` push. Reruns reuse
+that commit and observe a completed push before repeating an external operation.
+Changed PR heads, forks, drafts, invalid plans and nonempty remerge diffs fail closed.
+The default branch is observed anew for each item, since every delivery can advance it.
+
+`projects.<id>.deliveryQueue` also configures `stateDirectory` (default
+`.state/delivery-queue`, relative to project root), `gitTimeoutMs` (30000),
+`commitAuthorName` (`Project 24-7 factory`) and `commitAuthorEmail`
+(`factory@project-24-7.invalid`). Keep the state directory across restarts and do not
+commit its files. Git credentials and the working tree stay outside the plans.
+
+After preparation the queue re-observes the live head and existing scoped readiness.
+Missing carry-over reports the same specialists and their re-check commands. Missing
+CI reports the exact merged-head dispatch or wait guidance. CI automation, bounded
+wait configuration and dispatch recovery remain in #197; this slice does not dispatch
+CI. Existing current-base green candidates still use guarded delivery. Durable plans
+and observed readback support explicit retries; they do not promise exactly-once
+external execution. Keep one writer per conflicting resource as required by the
+worker protocol.
 
 Root and the configured coordinator can record factory defects:
 

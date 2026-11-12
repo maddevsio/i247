@@ -15,3 +15,16 @@ Keep unknown capacity unknown. Record an owner, dependency and trigger for each 
 Persist fact links, T3 owners and alarm ID/state. Merge only authorized exact-SHA candidates
 with independent decisions and green gates;
 verify merge and close only completed issue scope. Root owns product/scope decisions.
+
+On start and after compaction, run `make -s handover PROJECT=sample
+ROLE=coordinator SESSION=<actual-thread-id>` followed by `briefing`. The inventory
+reads open GitHub tasks, ownership bindings, publications and next actions.
+Private agent memory is not a source of factory rules. Record material facts as
+supported decisions or comments; there is no off-record handover section.
+
+Project `operatingRules` contain unique `id`, `text` (1–300 characters),
+`appliesTo` (configured roles), `until` (`#N`, `owner/repo#N`, or null) and
+`source`. Briefing filters rules by caller role. Handover shows coordinator rules.
+Closed expiry issues mark rules expired with “remove from config” guidance;
+unavailable observations remain unknown and visible. Remove expired entries
+through reviewed config changes. Cross-repository expiry uses the named repository.

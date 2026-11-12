@@ -1,13 +1,28 @@
-import { authorize } from './authorization.js';
-import { loadConfig } from './config-file.js';
+import { createHash } from 'node:crypto';
+import { closeSync, mkdirSync, openSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { VerbRefusal } from './verb-refusal.js';
 
-/** Bind issue creation to trusted startup identity and the selected repository. */
-export function issueWriter(values: Record<string, string | boolean | undefined>, allowRoot: boolean) {
-  const config = loadConfig(String(values.config));
-  const role = String(values.role);
-  authorize(config, { role, sessionId: String(values.session) }, 'github.update');
-  if (role !== config.topology.coordinator && !(allowRoot && role === 'root')) throw new Error('Only the configured coordinator or permitted root may publish this issue');
-  const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
-  if (!project?.githubReadiness) throw new Error('Project has no configured GitHub repository');
-  return { project, readiness: project.githubReadiness };
+const held = new Set<string>();
+
+/** Cooperating writers on one host share a kernel lock across checkouts and processes. */
+export function withIssueWriter<T>(repository: string, issue: number, operation: () => T): T {
+  const key = createHash('sha256').update(`${repository.toLowerCase()}/${issue}`).digest('hex');
+  if (held.has(key)) throw new VerbRefusal(`Writer busy for ${repository}#${issue}; retry the same command`);
+  const directory = join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'project-24-7', 'writers');
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const fd = openSync(join(directory, key), 'a', 0o600);
+  try {
+    try {
+      // The child inherits this open file description; the parent retains its lock until close.
+      execFileSync('flock', ['--exclusive', '--nonblock', '--conflict-exit-code', '2', '3'], { stdio: ['ignore', 'pipe', 'pipe', fd] });
+    } catch (error) {
+      if ((error as { status?: number }).status === 2) throw new VerbRefusal(`Writer busy for ${repository}#${issue}; retry the same command`);
+      throw new VerbRefusal('Writer lock unavailable; install flock and retry the same command');
+    }
+    held.add(key);
+    try { return operation(); } finally { held.delete(key); }
+  } finally { closeSync(fd); }
 }

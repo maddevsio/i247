@@ -1,3 +1,5 @@
+import { VerbRefusal } from './verb-refusal.js';
+import { maximumMetadataBudgetBytes } from './body-budget.js';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 
@@ -21,19 +23,35 @@ const outcomeRows = z.array(z.strictObject({
 
 const configSchema = z.strictObject({
   version: z.literal(1),
+  harnessSmoke: z.array(z.strictObject({ project: identifier, config: text, issue: z.number().int().positive(), pr: z.number().int().positive() })).min(1).optional(),
   t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/) }).optional(),
   projects: dictionary(z.strictObject({
     root: text,
     findingClasses: z.array(identifier).min(1).refine(unique, 'Finding classes must be unique').default(['race', 'stall', 'status-lie', 'contract', 'env', 'process', 'safety']),
+    operatingRules: z.array(z.strictObject({
+      id: identifier, text: z.string().trim().min(1).max(300),
+      appliesTo: z.array(identifier).min(1).refine(unique, 'Rule roles must be unique'),
+      until: z.string().regex(/^(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#[1-9][0-9]*$/).nullable(),
+      source: z.string().trim().min(1),
+    })).refine(rows => unique(rows.map(row => row.id)), 'Rule IDs must be unique').optional(),
     language: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).max(64).default('en'),
     context: dictionary(text),
     verification: dictionary(z.strictObject({
       target: identifier,
       timeoutMs: z.number().int().min(1).max(1200000),
     })).optional(),
+    capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500) }).prefault({}) }).prefault({}),
+    deliveryQueue: z.strictObject({
+      priorityLabels: z.array(text).refine(unique, 'Priority labels must be unique').default(['priority:urgent', 'priority:high', 'priority:medium', 'priority:low']),
+      stateDirectory: text.default('.state/delivery-queue'), gitTimeoutMs: z.number().int().positive().default(30000),
+      commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory'),
+      commitAuthorEmail: z.email().default('factory@project-24-7.invalid'),
+    }).prefault({}),
     t3ProjectId: text.optional(),
     githubReadiness: z.strictObject({
+      testFixture: z.boolean().default(false),
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+      metadataBudgetBytes: z.number().int().positive().max(maximumMetadataBudgetBytes).optional(),
       progressLimitMs: z.number().int().positive().optional(),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique'),
@@ -41,6 +59,7 @@ const configSchema = z.strictObject({
       decisionRoles: z.strictObject({ review: z.array(identifier).min(1), acceptance: z.array(identifier).min(1) }).optional(),
       decisions: dictionary(z.strictObject({
         roles: z.array(identifier).min(1).refine(unique, 'Decision roles must be unique'),
+        carryOverOnBaseMerge: z.boolean().default(true).optional(),
         criterion: z.string().regex(/^[A-Z][A-Z0-9-]+$/),
         marker: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/).default('Review'),
         verdicts: z.strictObject({ positive: identifier, negative: identifier }).refine(v => v.positive !== v.negative, 'Decision verdicts must differ').default({ positive: 'approve', negative: 'changes' }),
@@ -60,7 +79,7 @@ const configSchema = z.strictObject({
     cwd: z.string().trim().min(1),
     cacheFile: z.string().trim().min(1),
   }).optional(),
-  profiles: dictionary(z.strictObject({ provider: text, model: text }))
+  profiles: dictionary(z.strictObject({ provider: text, model: text, effort: text.optional(), options: z.record(z.string(), z.unknown()).optional() }))
     .refine(nonempty, 'At least one profile is required'),
   roles: dictionary(z.strictObject({
     profile: identifier,
@@ -77,7 +96,7 @@ export type Capability = z.infer<typeof capabilitySchema>;
 export type FactoryConfig = z.infer<typeof configSchema>;
 
 function reference<T>(items: Record<string, T>, key: string, label: string): T {
-  if (!Object.hasOwn(items, key)) throw new Error(`Unknown ${label}: ${key}`);
+  if (!Object.hasOwn(items, key)) throw new VerbRefusal(`Unknown ${label}: ${key}`);
   return items[key];
 }
 
@@ -85,11 +104,12 @@ function reference<T>(items: Record<string, T>, key: string, label: string): T {
 export function parseConfig(input: unknown, baseDirectory = process.cwd()): FactoryConfig {
   const config = configSchema.parse(input);
   for (const project of Object.values(config.projects)) {
+    for (const rule of project.operatingRules ?? []) for (const role of rule.appliesTo) reference(config.roles, role, 'operating rule role');
     project.root = resolve(baseDirectory, project.root);
     const criteria = Object.values(project.githubReadiness?.decisions ?? {}).map(policy => policy.criterion);
-    if (!unique(criteria)) throw new Error('Decision criteria must be unique');
+    if (!unique(criteria)) throw new VerbRefusal('Decision criteria must be unique');
     for (const criterion of criteria) {
-      if (!project.githubReadiness!.taskDefaults?.outcomes.some(row => row.id === criterion && ['review', 'decision'].includes(row.source))) throw new Error('Decision criterion must name a configured review or decision outcome');
+      if (!project.githubReadiness!.taskDefaults?.outcomes.some(row => row.id === criterion && ['review', 'decision'].includes(row.source))) throw new VerbRefusal('Decision criterion must name a configured review or decision outcome');
     }
   }
   if (config.capacitySource) {
@@ -100,17 +120,17 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
     reference(config.profiles, role.profile, 'profile');
     for (const candidate of role.candidates ?? []) {
       const profile = reference(config.profiles, candidate.profile, 'candidate profile');
-      if (profile.provider !== candidate.provider || profile.model !== candidate.model) throw new Error('Candidate selectors must match configured profile');
+      if (profile.provider !== candidate.provider || profile.model !== candidate.model) throw new VerbRefusal('Candidate selectors must match configured profile');
     }
   }
   const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role');
   if (coordinator.permissions.some((tool) => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {
-    throw new Error('Coordinator cannot own specialist assignments, read domain context or submit specialist evidence');
+    throw new VerbRefusal('Coordinator cannot own specialist assignments, read domain context or submit specialist evidence');
   }
   for (const observer of config.topology.observers) {
     const role = reference(config.roles, observer, 'observer role');
     if (role.permissions.some((tool) => !['capacity.snapshot'].includes(tool))) {
-      throw new Error(`Observer supports capacity only: ${observer}`);
+      throw new VerbRefusal(`Observer supports capacity only: ${observer}`);
     }
   }
   return config;

@@ -35,7 +35,8 @@ the config file; see the [two-target example](examples/two-target.yaml).
 
 Open the target repository's GitHub Issues list as the work board:
 [ sample issues ](https://github.com/maddevsio/project-24-7/issues).
-There is no CLI board command. Read an assigned issue with
+`make -s board PROJECT=sample` provides the read-only CLI overview; use
+`FORMAT=json` for full facts. Read an assigned issue with
 `make -s task-status PROJECT=sample ISSUE=140` (replace 140 with your issue).
 Follow the [worker protocol](docs/worker-protocol.md) before starting work.
 
@@ -73,8 +74,8 @@ Main commands (replace example IDs with your assigned issue, PR and full SHA):
 | `make decide PROJECT=sample ROLE=acceptor SESSION=thread ISSUE=65 PR=123 VERDICT=accept NOTES=notes.md` | Publish the role’s configured independent decision |
 | `make pr-status PROJECT=sample PR=123 ISSUE=65` | Read PR readiness |
 | `make ci-status PROJECT=sample SHA=full-sha PR=123 REF=feature-branch` | Observe candidate CI and suggested action |
-| `make pr-check PROJECT=sample PR=123 ISSUE=65 SHA=full-sha` | Check delivery prerequisites |
-| `make task-deliver PROJECT=sample PR=123 ISSUE=65 SHA=full-sha` | Evaluate the delivery gate |
+| `make pr-check PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=123 ISSUE=65 SHA=full-sha` | Check delivery prerequisites |
+| `make task-deliver PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=123 ISSUE=65 SHA=full-sha` | Evaluate the delivery gate |
 | `make check` | Run all quality gates |
 
 For example, after bootstrap, read issue 65 and its assignment with
@@ -94,7 +95,10 @@ is a trusted local operator boundary, not authentication against shell users.
 `make capacity` also shows GitHub core remaining/limit and its UTC reset time,
 using the quota-free `gh api rate_limit` endpoint. Failed observations stay unknown.
 GitHub rate-limit refusals exit 2 with one sanitized stderr line; retry the same
-command after the reset.
+command after the reset. Core quota observations use the same gh credentials for
+capacity and assignment; differing reset windows use the smaller remaining count.
+Transient GitHub reads retry at most three times with bounded backoff, then refuse
+with a sanitized diagnostic. Writes still require explicit same-command retry.
 
 `make capacity` collects subscription quotas in TypeScript by default, without Fleet or Python.
 Codex uses the local `codex app-server` account/rate-limit read endpoints; Claude uses
@@ -140,7 +144,20 @@ Every finished change must pass `make check`: typecheck, lint, tests with
 zero dead-code findings, and build. Do not weaken thresholds or add suppressions.
 GitHub Actions must pass `check` for the exact candidate SHA.
 
+Local Vitest runs, including `make check` and `make check-fast`, default to one
+quarter of the available CPUs, rounded down with a minimum of one worker. Set
+`VITEST_MAX_WORKERS` to override this cap; runs print the selected value in one
+line. CI retains its own worker selection.
+
 See [architecture](docs/architecture.md), [CLI details](docs/interfaces.md),
 [coordinator entry](docs/coordinator-entry.md), [verification](docs/verification.md),
 [manual CI](docs/manual-ci.md), [CI results](docs/ci-brief.md) and
 [npm cache](docs/npm-cache.md).
+
+Live coordinators must use a verified runtime, never a development checkout.
+Run `make -s harness-install CONFIG=/absolute/factory.yaml REF=origin/main` once;
+subsequent explicit updates use `harness-update` with the same arguments. These
+commands default to `~/.local/share/project-24-7/runtime`; override
+`HARNESS_RUNTIME` for another location. Invoke live commands with
+`make -s -C <runtime>/current CONFIG=/absolute/factory.yaml ...`.
+See [runtime updates](docs/harness-runtime.md).

@@ -3,6 +3,15 @@ projects:
   sample:
     root: ..
     language: en
+    capacity:
+      github:
+        reserve: 1000
+    operatingRules:
+      - id: head-contains-main
+        text: "Before deliver the PR head must contain origin/main; otherwise merge main, CI, task-result, then narrow re-check."
+        appliesTo: [coordinator]
+        until: "#125"
+        source: "root 2026-11-11"
     deliveryAuthority:
       kind: delegated-product-owner
       threadId: d69972c8-156d-496e-a796-b03d90d7ad44
@@ -66,9 +75,15 @@ profiles:
   coordinator:
     provider: claude
     model: claude-opus-5-5
+    effort: medium
   default:
     provider: codex
-    model: configured-in-t3
+    model: gpt-6.1-sol
+    effort: high
+  decision:
+    provider: codex
+    model: gpt-6.1-sol
+    effort: medium
 roles:
   coordinator:
     profile: coordinator
@@ -82,12 +97,12 @@ roles:
       - verification.run
       - work.submit
   reviewer:
-    profile: default
+    profile: decision
     permissions:
       - github.decision
       - review.record
   acceptor:
-    profile: default
+    profile: decision
     permissions:
       - github.decision
       - acceptance.record

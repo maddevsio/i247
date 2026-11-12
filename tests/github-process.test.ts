@@ -46,3 +46,51 @@ it('preserves rate-limit identity across domain recovery boundaries', () => {
   expect(() => rethrowGithubRateLimit(error)).toThrow(error);
   expect(rethrowGithubRateLimit(new Error('ordinary failure'))).toBeUndefined();
 });
+
+it('counts all GitHub boundaries, reuses only the viewer and resets on the next command', async () => {
+  const { withGithubCommand } = await import('../src/github-process.js');
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  vi.mocked(child.execFileSync).mockReturnValue('{}');
+  vi.mocked(child.spawnSync).mockReturnValue({ status: 0 } as ReturnType<typeof child.spawnSync>);
+  withGithubCommand(() => {
+    githubExec('gh', ['api', 'user'], options);
+    githubExec('gh', ['api', 'user'], options);
+    githubExec('git', ['status'], options);
+    githubExec('gh', ['api', 'repos/test', '--method', 'GET'], options);
+    githubExec('gh', ['api', 'repos/test', '--method', 'PATCH'], options);
+    githubSpawn('gh', ['pr', 'merge'], options);
+    githubSpawn('gh', ['issue', 'close'], options);
+    githubSpawn('gh', ['run', 'download'], options);
+    githubCore();
+  });
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 8 (writes 3)\n');
+  await withGithubCommand(async () => { await Promise.resolve(); githubExec('gh', ['api', 'user'], options); });
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 1 (writes 0)\n');
+  expect(() => withGithubCommand(() => { throw new Error('refused'); })).toThrow('refused');
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 0 (writes 0)\n');
+  await expect(withGithubCommand(() => Promise.reject(new Error('async refusal')))).rejects.toThrow('async refusal');
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 0 (writes 0)\n');
+});
+
+it.each(['503', '500', '502', '504', 'timeout'])('retries transient read %s three times with bounded backoff', code => {
+  const wait = vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');
+  const failure = Object.assign(new Error('private'), { stderr: code === 'timeout' ? 'TLS handshake timeout\nprivate' : `HTTP ${code}\nprivate` });
+  vi.mocked(child.execFileSync).mockImplementationOnce(() => { throw failure; }).mockImplementationOnce(() => { throw failure; }).mockReturnValueOnce('ok');
+  expect(githubExec('gh', ['api', '--method', 'GET', 'repos/test'], options)).toBe('ok');
+  expect(wait.mock.calls.map(call => call[3])).toEqual([100, 200]);
+  vi.mocked(child.execFileSync).mockImplementation(() => { throw failure; });
+  expect(() => githubExec('gh', ['api', 'repos/test'], options)).toThrow(`GitHub unavailable (${code === 'timeout' ? 'network timeout' : `HTTP ${code}`}); retry the same command`);
+  expect(() => githubExec('gh', ['api', '--method', 'POST', 'repos/test'], options)).toThrow(failure);
+  expect(() => githubExec('git', ['status'], options)).toThrow(failure);
+  wait.mockRestore();
+});
+
+it.each([
+  [886, 1, 4095, 2, 886], [4095, 2, 886, 1, 886], [10, 1, 11, 1, 11], [10, 1, null, 1, null],
+])('compares core observations %j at %j and %j at %j to select %j', (first, reset, second, nextReset, expected) => {
+  const observation = (remaining: number | null, window: number) => ({ status: remaining === null ? 1 : 0, stdout: JSON.stringify({ resources: { core: { remaining, reset: window, limit: 5000 } } }) }) as ReturnType<typeof child.spawnSync>;
+  vi.mocked(child.spawnSync).mockReturnValueOnce(observation(first, reset!)).mockReturnValueOnce(observation(second, nextReset!));
+  const result = githubCore();
+  if (expected === null) expect(result).toBeNull();
+  else expect(result?.remaining).toBe(expected);
+});
