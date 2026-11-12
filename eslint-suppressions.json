@@ -1,12 +1,4 @@
 {
-  "src/bootstrap.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/deliver-queue.ts": {
     "complexity": {
       "count": 2
@@ -96,14 +88,6 @@
   },
   "src/verb-publication.ts": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "tests/bootstrap.test.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },
