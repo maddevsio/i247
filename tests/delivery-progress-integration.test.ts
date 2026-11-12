@@ -1,11 +1,13 @@
 import { args, assign, data, review, run, verbState } from './task-verb-fixture.js';
 import { expect, it, vi } from 'vitest';
+import * as configFile from '../src/config-file.js';
 import { runCli } from '../src/cli.js';
 
 it('keeps delivery JSON on stdout and streams phase timings to stderr before completion', () => {
   run('task-result', { pr: 17, summary: 'Done' });
   assign(); review();
   verbState.f.pull.draft = false;
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(verbState.f.config);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const command = [...args];
   command[5] = data.actors.coordinator.role;

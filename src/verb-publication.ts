@@ -35,7 +35,7 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
 /** Published exact-head readiness precedes merge; retries observe external outcomes first. */
 export function deliverCandidate(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
   commandPhase('readiness');
-  retirePublications(settings, settings.issue);
+  if (observations?.candidate) retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
   const observe = () => z.object({ number: z.literal(pr), base: z.object({ ref: z.string() }), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`${root}/pulls/${pr}`));
   const before = observe();
@@ -53,13 +53,14 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   commandPhase('branch-cleanup');
   const branchCleanup = deleteDeliveredBranch(settings.repository, after.head);
   commandPhase('issue-close');
-  const issue = () => z.object({ state: z.string() }).parse(github(`${root}/issues/${settings.issue}`));
+  const issue = () => z.object({ state: z.string(), body: z.string() }).parse(github(`${root}/issues/${settings.issue}`));
   if (issue().state !== 'closed') githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
-  if (issue().state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
+  const closed = issue();
+  if (closed.state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
   commandPhase('issue-label');
   syncIssueStateLabel(settings);
   commandPhase('delivery-record');
-  recordDelivery(settings, pr, after.head.sha, root);
+  recordDelivery(settings, pr, after.head.sha, root, closed.body);
   commandPhase('base-labels');
   refreshOtherPrStateLabels(settings, pr, after.base.ref);
   commandPhase('dependents');
@@ -67,9 +68,8 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   return { promoted, deferred, discoveryError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }
 
-function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, root: string) {
+function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, root: string, beforeBody: string) {
   const endpoint = `${root}/issues/${settings.issue}`;
-  const beforeBody = z.object({ body: z.string() }).parse(github(endpoint)).body;
   const state = readBodyState(beforeBody, `https://github.com/${settings.repository}/issues/${settings.issue}`)!;
   if (state.delivery?.pr !== pr || state.delivery.sha !== sha) {
     state.delivery = { ...state.delivery, pr, sha: sha, at: new Date().toISOString() };
