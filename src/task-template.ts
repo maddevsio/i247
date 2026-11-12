@@ -47,12 +47,7 @@ export function taskText(source: string, locale: typeof english, limit = default
   const lines = markdownLines(text);
   const headings = lines.filter(item => !item.code && /^## /.test(item.line));
   const sections = locale.sections;
-  for (const [index, section] of sections.entries()) {
-    if (![section, english.sections[index]].some(name => headings[index]?.line === `## ${name}`)) throw new VerbRefusal(`Expected section ${index + 1}: ## ${section}; found ${headings[index]?.line ?? "end of input"}; expected order: ${sections.join(", ")}`);
-    const end = headings[index + 1]?.offset ?? text.length;
-    if (!text.slice(headings[index].offset + headings[index].line.length, end).trim()) throw new VerbRefusal(`Empty section: ${section}`);
-  }
-  if (headings.length !== sections.length || headings[0].offset !== 0) throw new VerbRefusal(`Task must contain exactly four sections and no header or preamble; found ${headings[4]?.line ?? 'preamble'}; expected order: ${sections.join(', ')}; remove the extra heading or preamble`);
+  requireTaskSections(text, headings, sections);
   const criteria = lines.filter(item => !item.code && item.offset > headings[3].offset && item.line.trim());
   if (criteria.length === 0) throw new VerbRefusal('Acceptance criteria must contain unchecked AC-NN checklist items');
   for (const [index, item] of criteria.entries()) {
@@ -60,8 +55,7 @@ export function taskText(source: string, locale: typeof english, limit = default
     if (!new RegExp(`^- \\[ \\] \\*\\*${expected}\\*\\* — \\S.*$`).test(item.line)) throw new VerbRefusal(`Acceptance criterion ${index + 1}: expected unchecked **${expected}** with non-empty text; missing, duplicate or unordered AC code`);
   }
   const final = criteria.at(-1)!.line;
-  if (!final.includes('make check') || !/CI\s+`?check`?/.test(final) || !/head SHA|SHA (?:головы|вершины|кандидата)/.test(final) || !/independent review|независим[а-яё ]+(?:ревью|провер|обзор)/i.test(final)) throw new VerbRefusal('Final quality criterion must require make check and CI check green on the head SHA; independent review');
-  if (!/green|зел[её]н/i.test(final)) throw new VerbRefusal('Final quality criterion must require green checks');
+  requireQualityCriterion(final);
   let rendered = text;
   for (let index = headings.length - 1; index >= 0; index--) {
     rendered = rendered.slice(0, headings[index].offset) + `## ${sections[index]}` + rendered.slice(headings[index].offset + headings[index].line.length);
@@ -83,4 +77,18 @@ export function renderTaskTemplate(repository: string, locale: typeof english, t
   const rows = names.map((name, index) => `| ${name} | ${links[index].map(number => `#${number}`).join(', ') || '—'} |`);
   const body = [`| ${locale.columns.join(' | ')} |`, '| --- | --- |', ...rows, '', text, ''].join('\n');
   return { body, ready };
+}
+
+function requireTaskSections(text: string, headings: ReturnType<typeof markdownLines>, sections: string[]) {
+  for (const [index, section] of sections.entries()) {
+    if (![section, english.sections[index]].some(name => headings[index]?.line === `## ${name}`)) throw new VerbRefusal(`Expected section ${index + 1}: ## ${section}; found ${headings[index]?.line ?? "end of input"}; expected order: ${sections.join(", ")}`);
+    const end = headings[index + 1]?.offset ?? text.length;
+    if (!text.slice(headings[index].offset + headings[index].line.length, end).trim()) throw new VerbRefusal(`Empty section: ${section}`);
+  }
+  if (headings.length !== sections.length || headings[0].offset !== 0) throw new VerbRefusal(`Task must contain exactly four sections and no header or preamble; found ${headings[4]?.line ?? 'preamble'}; expected order: ${sections.join(', ')}; remove the extra heading or preamble`);
+}
+
+function requireQualityCriterion(final: string) {
+  if (!final.includes('make check') || !/CI\s+`?check`?/.test(final) || !/head SHA|SHA (?:головы|вершины|кандидата)/.test(final) || !/independent review|независим[а-яё ]+(?:ревью|провер|обзор)/i.test(final)) throw new VerbRefusal('Final quality criterion must require make check and CI check green on the head SHA; independent review');
+  if (!/green|зел[её]н/i.test(final)) throw new VerbRefusal('Final quality criterion must require green checks');
 }

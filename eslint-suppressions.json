@@ -22,11 +22,6 @@
       "count": 2
     }
   },
-  "src/task-template.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "tests/task-edit.test.ts": {
     "max-lines": {
       "count": 1
