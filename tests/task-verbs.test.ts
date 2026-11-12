@@ -80,7 +80,7 @@ it.each(['pending', 'published'])('refuses the second writer during the result %
     if (receipt?.publication?.status !== status || receipt.command!.finishedAt !== null) return;
     observed = true;
     const before = f.calls.filter(c => c.patch).length;
-    expect(() => review()).toThrow(new VerbRefusal(`wait for implementer-8 task-result ${receipt.id} to finish`));
+    expect(() => review()).toThrow(`wait for implementer-8 task-result ${receipt.id} to finish since`);
     expect(f.calls.filter(c => c.patch)).toHaveLength(before);
     expect(comments).toHaveLength(0);
     expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).commands.find(r => r.requestId === receipt.id)).toMatchObject({ finishedAt: null });
@@ -988,4 +988,35 @@ it('retires receipts for another PR while reusing the current candidate observat
     verdict: 'passed', evidence: [f.pull.html_url], reason: 'Independent other candidate' },
   { ci: new Map(), briefs: new Map(), candidate: observePr(settings, 17) });
   expect(f.state().requests.filter(r => r.id.startsWith('other-pr-')).every(r => r.publication!.status === 'superseded')).toBe(true);
+});
+
+it('finishes a persisted decision start with exit 2 when publication refuses', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
+  assign();
+  let refused = false;
+  f.afterWrite(endpoint => {
+    if (!refused && endpoint.endsWith('/issues/8') && f.state().requests.some(r => r.command?.verb === 'review')) {
+      refused = true;
+      throw new VerbRefusal('Body budget refused');
+    }
+  });
+  expect(() => review()).toThrow('Body budget refused');
+  const receipt = f.state().requests.findLast(r => r.command?.verb === 'review')!;
+  expect(receipt.command).toMatchObject({ finishedAt: expect.any(String), exit: 2 });
+});
+
+it('refuses assignment during another actor command, shows stale recovery and permits finished history', () => {
+  const state = f.state();
+  const receipt = commandReceipt(actors.implementer, { verb: 'task-start', issue: 8, pr: null, head: null, alias: 'implementer-8', recovery: 'Repeat original task-start' }, {}, new Date(Date.now() - 31 * 60 * 1000).toISOString());
+  state.requests.push(receipt); f.setState(state);
+  expect(() => assign()).toThrow('stale: Repeat original task-start');
+  receipt.command!.finishedAt = new Date().toISOString(); receipt.command!.exit = 0; f.setState(state);
+  expect(assign().alias).toBe('reviewer-8');
+});
+
+it('preserves a refusal before the first receipt without manufacturing completion metadata', () => {
+  f.issues.get(8)!.body = '## New task\n';
+  f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 1;
+  expect(() => assign('implementer', 'new-owner')).toThrow(VerbRefusal);
+  expect(f.issues.get(8)!.body).toBe('## New task\n');
 });
