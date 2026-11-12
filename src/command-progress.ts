@@ -4,9 +4,11 @@ import { performance } from 'node:perf_hooks';
 type Count = number | null;
 export type DeliveryCounters = { calls: Count; writes: Count; points: Count };
 type Phase = { name: string; started: number; counters: DeliveryCounters };
+type Wait = { what: string; owner?: string; ageMs?: number };
+type Waiting = Wait & { started: number; timer: ReturnType<typeof setInterval> };
 type Reporter = {
   command: string; clock: () => number; counters: () => DeliveryCounters; write: (line: string) => void;
-  started: number; initial: DeliveryCounters; phase?: Phase;
+  started: number; initial: DeliveryCounters; phase?: Phase; waiting?: Waiting;
 };
 const reporters = new AsyncLocalStorage<Reporter>();
 const unknown = (): DeliveryCounters => ({ calls: null, writes: null, points: null });
@@ -20,8 +22,10 @@ function totals(before: DeliveryCounters, after: DeliveryCounters) {
 }
 
 function endPhase(reporter: Reporter, failed: boolean) {
+  stopWaiting(reporter);
   const phase = reporter.phase;
   if (!phase) return;
+  delete reporter.phase;
   reporter.write(`${reporter.command}: ${phase.name} ${((reporter.clock() - phase.started) / 1000).toFixed(1)}s${failed ? ' failed' : ''}; ${totals(phase.counters, reporter.counters())}\n`);
 }
 
@@ -34,21 +38,69 @@ export function commandPhase(name: string) {
   reporter.write(`${reporter.command}: ${name} started\n`);
 }
 
-/** Synchronous delivery phases retain a summary even when a guard or side effect fails. */
+/** Explicit completion permits work between phases without attributing it to the prior phase. */
+export function commandPhaseEnd() {
+  const reporter = reporters.getStore();
+  if (reporter) endPhase(reporter, false);
+}
+
+function stopWaiting(reporter: Reporter) {
+  if (!reporter.waiting) return;
+  clearInterval(reporter.waiting.timer);
+  delete reporter.waiting;
+}
+
+function heartbeat(reporter: Reporter) {
+  const wait = reporter.waiting;
+  if (!wait) return;
+  const elapsed = reporter.clock() - wait.started;
+  const owner = wait.owner === undefined ? '' : `; owner ${wait.owner}`;
+  const age = wait.ageMs === undefined ? '' : `; age ${((wait.ageMs + elapsed) / 1000).toFixed(1)}s`;
+  reporter.write(`${reporter.command}: waiting on ${wait.what}${owner}${age}; waited ${(elapsed / 1000).toFixed(1)}s\n`);
+}
+
+/** For synchronous polling boundaries; async waits also emit automatically every ten seconds. */
+export function commandHeartbeat() {
+  const reporter = reporters.getStore();
+  if (reporter) heartbeat(reporter);
+}
+
+/** Callers supply public wait metadata, never credentials or raw subprocess errors. */
+export function commandWaiting(wait: Wait | null) {
+  const reporter = reporters.getStore();
+  if (!reporter) return;
+  stopWaiting(reporter);
+  if (!wait) return;
+  const timer = setInterval(() => { heartbeat(reporter); }, 10000);
+  timer.unref();
+  reporter.waiting = { ...wait, started: reporter.clock(), timer };
+  heartbeat(reporter);
+}
+
+function finish(reporter: Reporter, failed: boolean) {
+  endPhase(reporter, failed);
+  reporter.write(`${reporter.command}: total ${((reporter.clock() - reporter.started) / 1000).toFixed(1)}s${failed ? ' failed' : ''}; ${totals(reporter.initial, reporter.counters())}\n`);
+}
+
+/** A command retains its reporter through asynchronous waits and always releases heartbeat timers. */
 export function withPhaseProgress<T>(command: string, action: () => T, options: Partial<Pick<Reporter, 'clock' | 'counters' | 'write'>> = {}): T {
   const clock = options.clock ?? (() => performance.now());
   const counters = options.counters ?? unknown;
   const reporter: Reporter = { command, clock, counters, write: options.write ?? (line => { process.stderr.write(line); }), started: clock(), initial: counters() };
   return reporters.run(reporter, () => {
     let failed = true;
+    let asynchronous = false;
     try {
       commandPhase('observe');
       const result = action();
+      if (result instanceof Promise) {
+        asynchronous = true;
+        return result.then(value => { finish(reporter, false); return value; }, error => { finish(reporter, true); throw error; }) as T;
+      }
       failed = false;
       return result;
     } finally {
-      endPhase(reporter, failed);
-      reporter.write(`${reporter.command}: total ${((clock() - reporter.started) / 1000).toFixed(1)}s${failed ? ' failed' : ''}; ${totals(reporter.initial, counters())}\n`);
+      if (!asynchronous) finish(reporter, failed);
     }
   });
 }

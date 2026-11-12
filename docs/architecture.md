@@ -55,3 +55,17 @@ intent before an external CI request, observes uncertain execution without repea
 it, and uses the shared CI waiter with configured queue limits and a pinned run.
 Its current-head observation is passed through canonical readiness publication and
 delivery so the same operation does not rediscover CI for every publication check.
+
+`command-progress.ts` provides invocation-scoped progress on stderr without
+changing command results. `withPhaseProgress(command, action, options)` accepts
+synchronous or async actions and injectable monotonic clock, counters and sink.
+`commandPhase(name)` starts a phase and closes its predecessor;
+`commandPhaseEnd()` closes explicitly. `commandWaiting({ what, owner?, ageMs? })`
+prints public wait metadata immediately and every ten seconds; pass `null` to
+resume. Phase completion, command completion and failure cancel its timer.
+`commandHeartbeat()` supports polling code whose synchronous waits prevent Node
+timers from firing; a timer cannot interrupt a blocking subprocess. Ages use the
+caller's initial age plus the injected clock's elapsed time. Each invocation and
+nested command keeps its own phases and waits. Callers must supply public
+identifiers rather than credentials or raw subprocess errors. Delivery is the
+current integration; further verb integration belongs to #304.
