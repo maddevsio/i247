@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from './temp-directory.js';
 import { loadConfig } from '../src/config-file.js';
@@ -14,6 +14,7 @@ export const actors = {
 
 export function configuration(): FactoryConfig {
   const config = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname);
+  config.projects.sample.priorities = ['high', 'medium', 'low'];
   config.projects.sample.githubReadiness!.testFixture = true;
   config.projects.sample.githubReadiness!.taskDefaults!.outcomes = [
     { id: 'TASK-RESULT', meaning: 'Assigned worker result', source: 'result', next: 'Owner records evidence', requiredForDelivery: true },
@@ -25,6 +26,7 @@ export function configuration(): FactoryConfig {
   config.projects.sample.githubReadiness!.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
   // Unit scenarios opt into controlled sources instead of the machine's live Fleet.
   delete config.projects.sample.githubReadiness!.stateLabels;
+  delete config.projects.sample.githubReadiness!.issueStateLabels;
   delete config.capacitySource;
   delete config.projects.sample.operatingRules;
   return config;
@@ -38,7 +40,7 @@ export const previousSha = 'b'.repeat(40);
 export function nativeCiEvidence() {
   const at = '2026-11-10T18:59:36Z';
   return { source: 'github-actions/gh-api', observed_at: at, repository: 'maddevsio/project-24-7', workflow: 'check.yml', required_jobs: ['check'],
-    candidate_sha: candidateSha, identity: 'head' as const, pr: '', requested_run: '', tested_sha: candidateSha,
+    project: 'sample', candidate_sha: candidateSha, identity: 'head' as const, pr: '', requested_run: '', tested_sha: candidateSha,
     run: { id: 42, head_sha: candidateSha, head_branch: 'feature', path: '.github/workflows/check.yml', event: 'push', run_attempt: 1,
       status: 'completed', conclusion: 'success', created_at: at, updated_at: at, html_url: 'https://github.com/run/42' },
     jobs: [{ id: 100, run_id: 42, run_attempt: 1, head_sha: candidateSha, name: 'check', status: 'completed', conclusion: 'success',
@@ -52,4 +54,19 @@ export function fixtureConfigFile() {
   const path = join(directory.path, 'config.json');
   writeFileSync(path, JSON.stringify(configuration()));
   return { path, remove: directory.remove };
+}
+
+/** Materialize the multi-target example with isolated context documents. */
+export function twoTargetConfigFile() {
+  const temp = temporaryDirectory('example-targets-');
+  const path = join(temp.path, 'examples', 'two-target.yaml');
+  mkdirSync(join(temp.path, 'examples'));
+  writeFileSync(path, readFileSync('examples/two-target.yaml'));
+  for (const target of ['alpha', 'beta']) {
+    const root = join(temp.path, 'targets', target);
+    mkdirSync(join(root, 'docs'), { recursive: true });
+    writeFileSync(join(root, 'README.md'), 'Entry');
+    writeFileSync(join(root, 'docs/architecture.md'), 'Architecture');
+  }
+  return { path, remove: temp.remove };
 }

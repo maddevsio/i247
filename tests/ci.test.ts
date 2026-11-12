@@ -1,11 +1,14 @@
 import * as childProcess from 'node:child_process';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { ciNext, ciSnapshot } from '../src/ci.js';
-import { configuration as config, candidateSha as head, previousSha as merge, nativeCiEvidence } from './fixture.js';
+import { configuration as config, candidateSha as head, previousSha as merge, nativeCiEvidence, twoTargetConfigFile } from './fixture.js';
 import { parseConfig } from '../src/config.js';
 import { runCli } from '../src/cli.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
+const targets = twoTargetConfigFile();
+afterAll(() => targets.remove());
+
 const { run, jobs: [job] } = nativeCiEvidence();
 function reply(...values: unknown[]) {
   for (const value of values) vi.mocked(childProcess.spawnSync).mockReturnValueOnce({ status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof childProcess.spawnSync>);
@@ -22,6 +25,7 @@ describe('direct authenticated CI observation', () => {
     settings.projects.other = structuredClone(settings.projects.sample);
     settings.projects.other.githubReadiness!.repository = 'other/repo';
     settings.projects.other.githubReadiness!.ciSource = { repository: 'other/repo', workflow: 'other.yml', requiredJobs: ['other-check'] };
+    settings.projects.other.githubReadiness!.requiredChecks = ['other-check'];
     reply({ ...run, path: '.github/workflows/other.yml' }, { total_count: 1, jobs: [{ ...job, name: 'other-check' }] });
     expect(ciSnapshot(settings, { sha: head, run: '42', project: 'other' })).toMatchObject({ status: 'success', repository: 'other/repo', workflow: 'other.yml', required_jobs: ['other-check'] });
     expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain('repos/other/repo/actions/runs/42');
@@ -69,10 +73,11 @@ describe('direct authenticated CI observation', () => {
     expect(ciSnapshot(config(), { project: 'sample', sha: head })).toMatchObject({ status: 'no-run', run: null });
     expect(observe({}, [])).toMatchObject({ status: 'unavailable', reason: 'missing_required_jobs' });
     expect(observe({}, [{ ...job, name: 'other' }]).status).toBe('unavailable');
+    expect(observe({ status: 'queued', conclusion: null }, []).status).toBe('pending');
   });
 
-  it.each(['queued', 'in_progress', 'waiting'])('keeps %s runs pending', status => {
-    expect(observe({ status, conclusion: null }).status).toBe('pending');
+  it.each(['queued', 'in_progress', 'waiting'])('keeps required %s jobs pending', status => {
+    expect(observe({ status, conclusion: null }, [{ ...job, status, conclusion: null }]).status).toBe('pending');
   });
 
   it('waits for job terminal state including post-actions', () => {
@@ -80,14 +85,14 @@ describe('direct authenticated CI observation', () => {
   });
 
   it('keeps cancelled, failing, skipped and malformed completion distinct from success', () => {
-    expect(observe({ conclusion: 'cancelled' }).status).toBe('cancelled');
+    expect(observe({ conclusion: 'cancelled' }).status).toBe('success');
     expect(observe({}, [{ ...job, conclusion: 'cancelled' }]).status).toBe('cancelled');
-    expect(observe({ conclusion: 'failure' }).status).toBe('failure');
+    expect(observe({ conclusion: 'failure' }).status).toBe('success');
     for (const conclusion of ['failure', 'skipped', 'neutral', null]) {
       expect(observe({}, [{ ...job, conclusion }]).status).toBe('failure');
     }
     expect(observe({}, [{ ...job, completed_at: null }]).status).toBe('failure');
-    expect(observe({}, [job, { ...job, id: 101, name: 'extra', conclusion: 'failure' }]).status).toBe('failure');
+    expect(observe({}, [job, { ...job, id: 101, name: 'extra', conclusion: 'failure' }]).status).toBe('success');
   });
 
   it('rejects wrong run, workflow, SHA, attempt and truncated job lists', () => {
@@ -181,22 +186,22 @@ describe('direct authenticated CI observation', () => {
     reply({ total_count: 1, workflow_runs: [run] }, run, { total_count: 0, jobs: [] });
     expect(ciSnapshot(config(), { project: 'sample', sha: head }).reason).toBe('missing_required_jobs');
     const pending = { ...run, id: 44, status: 'in_progress', conclusion: null };
-    reply({ total_count: 2, workflow_runs: [pending, run] }, run, { total_count: 0, jobs: [] }, pending, { total_count: 0, jobs: [] });
+    reply({ total_count: 2, workflow_runs: [pending, run] }, run, { total_count: 0, jobs: [] }, pending, { total_count: 1, jobs: [{ ...job, run_id: 44, status: 'in_progress' }] });
     const result = ciSnapshot(config(), { project: 'sample', sha: head });
     expect(ciNext(result, 'feature')).toMatchObject({ state: 'wait', command: null, run: pending.html_url });
   });
 
   it('suggests explicit exact-ref/SHA commands without executing them and distinguishes cancellation from source failure', () => {
     for (const conclusion of ['failure', 'cancelled']) {
-      const result = observe({ conclusion });
-      expect(ciNext(result, 'feature')).toMatchObject({ state: 'manual-retry', command: "gh run rerun 42 --repo 'maddevsio/project-24-7'", inspect: expect.stringContaining('--log-failed') });
+      const result = observe({ conclusion }, [{ ...job, conclusion }]);
+      expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `make ci-dispatch PROJECT='sample' PR='4' SHA='${head}' REF='feature'`, inspect: expect.stringContaining('--log-failed') });
     }
     reply({ total_count: 0, workflow_runs: [] });
     const missing = ciSnapshot(config(), { project: 'sample', sha: head });
-    const suggestion = ciNext(missing, "feat/a'$(id)");
+    const suggestion = ciNext(missing, "feat/a'$(id)", '4');
     expect(suggestion).toMatchObject({ state: 'needs-ci', sha: head, ref: "feat/a'$(id)", inspect: null });
-    expect(suggestion.command).toContain(`--field expected_sha='${head}' --field candidate_short_sha='aaaaaaa'`);
-    expect(suggestion.command).toContain("--field candidate_pr=''");
+    expect(suggestion.command).toContain(`make ci-dispatch PROJECT='sample' PR='4' SHA='${head}'`);
+    expect(suggestion.command).toContain("REF='feat/a'\\''$(id)'");
     expect(suggestion.ref_url).toContain('feat%2Fa');
     expect(ciNext(missing, '')).toMatchObject({ state: 'unavailable', command: null, ref_url: null });
     reply({ ...run, head_sha: merge });
@@ -216,7 +221,7 @@ describe('direct authenticated CI observation', () => {
     runCli(['--format', 'json', '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
     const observed = JSON.parse(write.mock.calls[0][0]);
     expect(observed.brief.identity).toBe('PR #4 · aaaaaaa');
-    expect(observed.next.command).toContain("--field candidate_pr='4'");
+    expect(observed.next.command).toContain("PR='4'");
   });
 
   it('exposes a DB-free JSON CLI and rejects invalid invocation', () => {
@@ -235,12 +240,12 @@ describe('direct authenticated CI observation', () => {
   it('routes standalone CLI CI through the selected target and rejects missing selection', () => {
     const write = vi.fn();
     reply({ total_count: 0, workflow_runs: [] });
-    runCli(['--format', 'json', '--config', 'examples/two-target.yaml', '--project', 'alpha', 'ci-status', '--sha', head], write);
+    runCli(['--format', 'json', '--config', targets.path, '--project', 'alpha', 'ci-status', '--sha', head], write);
     expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ repository: 'example/alpha', workflow: 'alpha.yml', status: 'no-run' });
     expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain(`repos/example/alpha/actions/workflows/alpha.yml/runs?head_sha=${head}&per_page=100`);
     vi.mocked(childProcess.spawnSync).mockClear();
-    expect(() => runCli(['--format', 'json', '--config', 'examples/two-target.yaml', 'ci-status', '--sha', head], write)).toThrow('requires');
-    expect(() => runCli(['--format', 'json', '--config', 'examples/two-target.yaml', '--project', 'missing', 'ci-status', '--sha', head], write)).toThrow('Unknown project');
+    expect(() => runCli(['--format', 'json', '--config', targets.path, 'ci-status', '--sha', head], write)).toThrow('requires');
+    expect(() => runCli(['--format', 'json', '--config', targets.path, '--project', 'missing', 'ci-status', '--sha', head], write)).toThrow('Unknown project');
     expect(childProcess.spawnSync).not.toHaveBeenCalled();
   });
   it('isolates identical PR and SHA observations across both configured targets', () => {
@@ -248,10 +253,10 @@ describe('direct authenticated CI observation', () => {
     for (const project of ['alpha', 'beta']) {
       vi.mocked(childProcess.spawnSync).mockClear();
       reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { total_count: 0, workflow_runs: [] });
-      runCli(['--format', 'json', '--config', 'examples/two-target.yaml', '--project', project, 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
+      runCli(['--format', 'json', '--config', targets.path, '--project', project, 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
       const observed = JSON.parse(write.mock.calls.at(-1)![0]);
       expect(observed).toMatchObject({ repository: `example/${project}`, workflow: `${project}.yml`, candidate_sha: head, pr: '4', status: 'no-run' });
-      expect(observed.next.command).toContain(`--repo 'example/${project}'`);
+      expect(observed.next.command).toContain(`PROJECT='${project}'`);
       expect(vi.mocked(childProcess.spawnSync).mock.calls.every(call => call[1]?.some(value => value.includes(`repos/example/${project}/`)))).toBe(true);
     }
   });
@@ -259,15 +264,45 @@ describe('direct authenticated CI observation', () => {
 
 
 it('reports native run and job timeouts using existing failure and exact-run retry guidance', () => {
-  for (const result of [observe({ conclusion: 'timed_out' }), observe({}, [{ ...job, conclusion: 'timed_out' }])]) {
+  for (const result of [observe({ conclusion: 'timed_out' }, [{ ...job, conclusion: 'timed_out' }]), observe({}, [{ ...job, conclusion: 'timed_out' }])]) {
     expect(result).toMatchObject({ status: 'failure', reason: 'timed_out' });
-    expect(ciNext(result, 'feature')).toMatchObject({ state: 'manual-retry', command: "gh run rerun 42 --repo 'maddevsio/project-24-7'" });
+    expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `make ci-dispatch PROJECT='sample' PR='4' SHA='${head}' REF='feature'` });
   }
   const write = vi.fn();
   for (const format of ['json', 'text']) {
-    reply({ ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [job] });
-    runCli(['--format', format, '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42'], write);
+    reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [{ ...job, conclusion: 'timed_out' }] });
+    runCli(['--format', format, '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42', '--pr', '4', '--ref', 'feature'], write);
     expect(write.mock.calls.at(-1)![0]).toContain('timed_out');
-    expect(write.mock.calls.at(-1)![0]).toContain('gh run rerun 42');
+    expect(write.mock.calls.at(-1)![0]).toContain('make ci-dispatch');
   }
+});
+
+it.each(['skipped', 'cancelled', 'failure', 'timed_out', null])('reports required-check green through JSON CLI despite optional %s and whole-run state', conclusion => {
+  const optional = { ...job, id: 101, name: 'macos-smoke', conclusion,
+    status: conclusion === null ? 'queued' : 'completed', completed_at: null };
+  const write = vi.fn();
+  reply({ ...run, status: conclusion === null ? 'in_progress' : 'completed', conclusion }, { total_count: 2, jobs: [job, optional] });
+  runCli(['--format', 'json', '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42'], write);
+  expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'success', required_jobs: ['check'], jobs: [job, optional],
+    next: { state: 'verified-green', command: null } });
+});
+
+it('uses requiredChecks over legacy job names and discovers green in cancelled runs', () => {
+  const settings = config();
+  settings.projects.sample.githubReadiness!.ciSource!.requiredJobs = ['macos-smoke'];
+  const cancelled = { ...run, conclusion: 'cancelled' };
+  reply({ total_count: 1, workflow_runs: [cancelled] }, cancelled, { total_count: 1, jobs: [job] });
+  expect(ciSnapshot(settings, { project: 'sample', sha: head })).toMatchObject({ status: 'success', required_jobs: ['check'] });
+});
+
+it.each([
+  { conclusion: 'success', status: 'success', id: 42 },
+  { conclusion: 'cancelled', status: 'failure', id: 44 },
+])('discovers older required $conclusion after a newer failure', ({ conclusion, status, id }) => {
+  const newer = { ...run, id: 44, conclusion: 'failure' };
+  const older = { ...run, conclusion: 'cancelled' };
+  reply({ total_count: 2, workflow_runs: [newer, older] }, newer,
+    { total_count: 1, jobs: [{ ...job, run_id: 44, conclusion: 'failure' }] }, older,
+    { total_count: 1, jobs: [{ ...job, conclusion }] });
+  expect(ciSnapshot(config(), { project: 'sample', sha: head })).toMatchObject({ status, run: { id } });
 });

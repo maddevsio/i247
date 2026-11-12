@@ -2,6 +2,7 @@ import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { maximumMetadataBudgetBytes } from './body-budget.js';
 import { resolve } from 'node:path';
+import { statSync } from 'node:fs';
 import { z } from 'zod';
 
 export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record']);
@@ -31,7 +32,11 @@ const configSchema = z.strictObject({
     root: text,
     policy: policySchema.partial().prefault({}),
 
-    priorities: z.array(identifier).min(1).refine(unique, 'Priorities must be unique').default(['high', 'medium', 'low']),
+    priorities: z.array(z.union([identifier, z.strictObject({ name: identifier, rank: z.number().finite().optional(),
+      blocksOtherDeliveries: z.boolean().optional(), ciPrecedence: z.boolean().optional(), useCapacityReserve: z.boolean().optional(),
+    })])).min(1).refine(values => unique(values.map(value => typeof value === 'string' ? value : value.name)), 'Priorities must be unique')
+      .default([{ name: 'critical', rank: 100, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true },
+        { name: 'high', rank: 80 }, { name: 'medium', rank: 50 }, { name: 'low', rank: 20 }]),
     findingClasses: z.array(identifier).min(1).refine(unique, 'Finding classes must be unique').default(['race', 'stall', 'status-lie', 'contract', 'env', 'process', 'safety']),
     operatingRules: z.array(z.strictObject({
       id: identifier, text: z.string().trim().min(1).max(300),
@@ -60,6 +65,7 @@ const configSchema = z.strictObject({
       metadataBudgetBytes: z.number().int().positive().max(maximumMetadataBudgetBytes).optional(),
       progressLimitMs: z.number().int().positive().optional(),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/),
+      issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: text, color: z.string().regex(/^[a-fA-F0-9]{6}$/) }) }).optional(),
       stateLabels: z.record(z.enum(['in-progress', 'in-review', 'changes-requested', 'in-acceptance', 'ready-to-deliver', 'needs-update']),
         z.strictObject({ name: text, color: z.string().regex(/^[a-fA-F0-9]{6}$/) })).refine(labels => unique(Object.values(labels).map(label => label.name)), 'State label names must be unique').optional(),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique'),
@@ -114,6 +120,15 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   for (const project of Object.values(config.projects)) {
     for (const rule of project.operatingRules ?? []) for (const role of rule.appliesTo) reference(config.roles, role, 'operating rule role');
     project.root = resolve(baseDirectory, project.root);
+    for (const [name, path] of Object.entries(project.context)) {
+      let info;
+      try { info = statSync(resolve(project.root, path), { throwIfNoEntry: false }); }
+      catch { info = undefined; }
+      const kind = name === 'directory' ? 'directory' : 'file';
+      if (!info || !(kind === 'directory' ? info.isDirectory() : info.isFile())) {
+        throw new VerbRefusal(`Invalid context.${name}: expected existing ${kind} at ${JSON.stringify(resolve(project.root, path))}`);
+      }
+    }
     const criteria = Object.values(project.githubReadiness?.decisions ?? {}).map(policy => policy.criterion);
     if (!unique(criteria)) throw new VerbRefusal('Decision criteria must be unique');
     for (const criterion of criteria) {

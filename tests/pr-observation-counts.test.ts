@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { githubFixture } from './github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
 import { observePr, readinessForIssue } from '../src/pr-observation.js';
-import { observeCi, publishReadiness, prCheck } from '../src/pr-status.js';
+import { confirmPrCheck, observeCi, publishReadiness, prCheck } from '../src/pr-status.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 afterEach(() => vi.restoreAllMocks());
@@ -120,4 +120,42 @@ it('only job order changes: repeated publication should be read-only', () => {
   const result = prCheck(config, 17);
   expect(result).toMatchObject({ ready: true, changed: false, published: true, blockers: [] });
   expect(f.calls.filter(call => call.patch)).toHaveLength(1);
+});
+
+// Both publishers must tolerate GitHub integration/label updates after their PATCH.
+it.each(['publication', 'confirmation'] as const)('confirms %s despite volatile PR readback changes', stage => {
+  const f = ciFixture();
+  const checked = prCheck(f.readiness, 17);
+  const metadata = f.state();
+  metadata.assignment!.owner = 'New owner';
+  f.pull.body = stage === 'publication' ? 'Updated prose' : f.pull.body;
+  f.afterWrite(endpoint => {
+    if (endpoint.endsWith('/pulls/17')) Object.assign(f.pull, {
+      mergeable: null, mergeable_state: 'unknown', labels: [{ name: 'external-label' }],
+    });
+  });
+  const publish = () => stage === 'publication' ? publishReadiness(f.readiness, 17) : confirmPrCheck(f.readiness, 17, checked, metadata);
+  expect(publish()).toMatchObject({ changed: true, head: candidateSha });
+  expect(f.pull).toMatchObject({ mergeable: null, mergeable_state: 'unknown', labels: [{ name: 'external-label' }] });
+});
+
+it.each(['head', 'ref', 'base', 'state', 'draft', 'merged', 'merge', 'body'] as const)('rejects changed %s in confirmation readback', field => {
+  const f = ciFixture();
+  if (field === 'merge') f.pull.merged = true;
+  const checked = prCheck(f.readiness, 17);
+  const metadata = f.state();
+  metadata.assignment!.owner = 'New owner';
+  f.afterWrite(endpoint => {
+    if (!endpoint.endsWith('/pulls/17')) return;
+    if (field === 'head') f.pull.head.sha = previousSha;
+    if (field === 'ref') f.pull.head.ref = 'another-branch';
+    if (field === 'base') f.pull.base.sha = previousSha;
+    if (field === 'state') f.pull.state = 'closed';
+    if (field === 'draft') f.pull.draft = false;
+    if (field === 'merged') f.pull.merged = true;
+    if (field === 'merge') f.pull.merge_commit_sha = previousSha;
+    if (field === 'body') f.pull.body = 'Concurrent edit';
+  });
+  expect(() => confirmPrCheck(f.readiness, 17, checked, metadata)).toThrow('Confirmed candidate changed');
+  expect(f.calls.filter(c => c.patch)).toHaveLength(2);
 });

@@ -1,4 +1,7 @@
 import { prIntegration } from './pr-integration.js';
+import { z } from 'zod';
+import { readBodyState } from './github-body.js';
+import { github } from './pr-observation.js';
 import { githubExec } from './github-process.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
 
@@ -32,7 +35,7 @@ export function prStateLabel(config: ReadinessConfig, facts: PrObservation, rows
 }
 
 /** One label write using already observed labels; first-use creation has no existence read. */
-export function writePrStateLabel(config: ReadinessConfig, pr: number, label: ReturnType<typeof prStateLabel>) {
+export function writePrStateLabel(config: ReadinessConfig, pr: number, label: Pick<NonNullable<ReturnType<typeof prStateLabel>>, 'drift' | 'name' | 'color' | 'labels'> | undefined) {
   if (!label?.drift) return;
   const send = (endpoint: string, method: string, payload: unknown) => githubExec('gh', ['api', endpoint, '--method', method, '--input', '-'], {
     encoding: 'utf8', input: JSON.stringify(payload), timeout: 30000, maxBuffer: 1048576,
@@ -43,5 +46,23 @@ export function writePrStateLabel(config: ReadinessConfig, pr: number, label: Re
     if (!/Validation Failed/.test(String((error as { stderr?: unknown }).stderr))) throw error;
     send(`repos/${config.repository}/labels`, 'POST', { name: label.name, color: label.color });
     write();
+  }
+}
+
+/** Canonical ownership is persisted first; retries repair labels and verify readback. */
+export function syncIssueStateLabel(settings: ReadinessConfig) {
+  const label = settings.issueStateLabels?.['in-progress'];
+  if (!label) return;
+  const endpoint = `repos/${settings.repository}/issues/${settings.issue}`;
+  const schema = z.object({ body: z.string(), state: z.string(), labels: z.array(z.object({ name: z.string() })) });
+  const issue = schema.parse(github(endpoint));
+  const active = issue.state === 'open' && readBodyState(issue.body, `https://github.com/${settings.repository}/issues/${settings.issue}`)?.assignment?.active === true;
+  const names = issue.labels.map(item => item.name);
+  const labels = names.filter(name => name !== label.name);
+  if (active) labels.push(label.name);
+  const drift = names.includes(label.name) !== active;
+  writePrStateLabel(settings, settings.issue, { ...label, labels, drift });
+  if (drift && schema.parse(github(endpoint)).labels.some(item => item.name === label.name) !== active) {
+    throw new Error('Issue state label readback mismatch; retry the same command');
   }
 }

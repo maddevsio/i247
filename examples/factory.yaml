@@ -2,6 +2,11 @@ version: 1
 projects:
   sample:
     root: ..
+    priorities:
+      - { name: critical, rank: 100, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true }
+      - { name: high, rank: 80 }
+      - { name: medium, rank: 50 }
+      - { name: low, rank: 20 }
     language: en
     capacity:
       github:
@@ -24,6 +29,8 @@ projects:
     githubReadiness:
       repository: maddevsio/project-24-7
       bodyWriter: blitz-1306
+      issueStateLabels:
+        in-progress: { name: 'in-progress', color: 'ededed' }
       stateLabels:
         in-progress: { name: 'state:in-progress', color: 'ededed' }
         in-review: { name: 'state:in-review', color: 'fbca04' }
@@ -76,6 +83,8 @@ projects:
             source: decision
             next: Assigned acceptor records own scoped decision
     context:
+      entry: README.md
+      directory: docs
       product: README.md
       architecture: docs/architecture.md
 profiles:
