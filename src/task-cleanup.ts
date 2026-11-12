@@ -32,15 +32,15 @@ export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: stri
   if (record.plan?.done) return nothing();
   if (record.plan && (record.plan.pr !== pr || record.plan.head !== pull.head.sha)) throw new VerbRefusal('Delivered candidate differs from cleanup plan');
   const target = list.find(w => w.path === record.path);
-  if (list.some(w => w.path !== record.path && w.branch === record.branch)) throw new VerbRefusal('Branch is in use by another worktree');
+  if (record.branch && list.some(w => w.path !== record.path && w.branch === record.branch)) throw new VerbRefusal('Branch is in use by another worktree');
   if (!target && (!record.plan || existsSync(record.path))) throw new VerbRefusal('Bound worktree missing without a resumable removal');
   if (target) {
     try { if (context.fingerprint(target.path) !== record.token) throw new Error('reused path'); }
     catch { throw new VerbRefusal('Bound worktree directory was replaced or is unavailable; cleanup refused'); }
   }
-  const refs = () => git('for-each-ref', '--format=%(objectname)', record.branch);
+  const refs = () => record.branch ? git('for-each-ref', '--format=%(objectname)', record.branch) : '';
   const sha = record.plan?.sha ?? target!.sha;
-  if ((target && (target.branch !== record.branch || target.sha !== sha)) || (refs() && refs() !== sha)) throw new VerbRefusal('Bound worktree or branch changed; cleanup refused');
+  if ((target && ((target.branch ?? null) !== record.branch || target.sha !== sha)) || (refs() && refs() !== sha)) throw new VerbRefusal('Bound worktree or branch changed; cleanup refused');
   if (target && git('-C', target.path, 'status', '--porcelain', '--untracked-files=all')) throw new VerbRefusal('Worktree dirty; cleanup refused');
   try {
     if (git('rev-list', '--count', `${pull.head.sha}..${sha}`) !== '0') throw new Error('unique commits');
@@ -51,13 +51,13 @@ export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: stri
   }
   const removed: string[] = [];
   if (target) { git('-C', main, 'worktree', 'remove', '--', target.path); removed.push(target.path); }
-  if (context.trees().some(w => w.path === record.path || w.branch === record.branch)) throw new VerbRefusal('Worktree removal readback failed; retry cleanup');
+  if (context.trees().some(w => w.path === record.path || (record.branch && w.branch === record.branch))) throw new VerbRefusal('Worktree removal readback failed; retry cleanup');
   const remaining = refs();
   if (remaining) {
     if (remaining !== sha) throw new VerbRefusal('Local branch changed after removal; cleanup refused');
-    git('-C', main, 'branch', '-D', '--', record.branch.slice(11));
+    git('-C', main, 'branch', '-D', '--', record.branch!.slice(11));
     if (refs()) throw new Error('Branch deletion readback failed; retry task-cleanup');
-    removed.push(record.branch.slice(11));
+    removed.push(record.branch!.slice(11));
   }
   record.plan.done = true;
   context.save(record);

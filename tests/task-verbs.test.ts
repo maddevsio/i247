@@ -108,7 +108,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   const assignment = assign('implementer', actors.implementer.sessionId);
   expect(assign('implementer', actors.implementer.sessionId).requestId).toBe(assignment.requestId);
   run('task-start'); run('task-start');
-  expect(bindTaskCheckout).toHaveBeenCalledWith('maddevsio/project-24-7', 8, f.state().assignment!.id, actors.implementer, undefined);
+  expect(bindTaskCheckout).toHaveBeenCalledWith('maddevsio/project-24-7', 8, f.state().assignment!.id, actors.implementer, undefined, undefined);
   const result = run('task-result', { pr: 17, summary: 'Verified implementation' });
   expect(f.state().progress?.evidence).toContain('https://github.com/run/42');
   f.checks[0].conclusion = 'failure';
@@ -241,7 +241,7 @@ const args = ['--config', fixtureFile.path, '--project', 'sample', '--role', 'im
 it('dispatches meaning-only CLI verbs with one next line and machine JSON', () => {
   const output: string[] = [];
   runCli([...args, '--checkout', '/worker/worktree', 'task-start'], value => output.push(value));
-  expect(bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/project-24-7', 8, f.state().assignment!.id, actors.implementer, '/worker/worktree');
+  expect(bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/project-24-7', 8, f.state().assignment!.id, actors.implementer, '/worker/worktree', undefined);
   expect(output[0]).toMatch(/^next: [^\n]+\n$/);
   runCli([...args, '--format', 'json', 'task-start'], value => output.push(value));
   expect(JSON.parse(output[1])).toMatchObject({ command: 'task-start', requestId: expect.stringContaining('verb-') });
@@ -269,7 +269,7 @@ it('reads notes and maps meaning arguments, rejecting malformed selectors and ex
   const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = 'reviewer';
   expect(() => runCli([...reviewer, '--pr', '17', '--verdict', 'approve', '--notes', notes, 'review'], () => {})).toThrow('owned');
   runCli([...args, '--checkout', '/worker/result', '--pr', '17', '--summary', 'Result', 'task-result'], value => expect(value).toMatch(/^next:/));
-  expect(bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/project-24-7', 8, f.state().assignment!.id, actors.implementer, '/worker/result');
+  expect(bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/project-24-7', 8, f.state().assignment!.id, actors.implementer, '/worker/result', undefined);
   for (const extra of [[], ['--db', 'forbidden'], ['--summary', 'irrelevant']]) {
     const selected = extra.length ? args : args.slice(0, -2);
     expect(() => runCli([...selected, ...extra, 'task-start'], () => {})).toThrow('Verb requires');
@@ -856,11 +856,11 @@ it('publishes literal environment summaries and file notes through the owning CL
     assign();
     runCli([...argv, '--role', 'reviewer', '--session', actors.reviewer.sessionId, '--verdict', 'approve', '--notes', notes, 'review'], () => {});
     expect(comments.at(-1)!.body).toContain(checked);
-    expect(vi.mocked(bindTaskCheckout).mock.lastCall?.at(-1)).toBe('/worker/selected');
+    expect(vi.mocked(bindTaskCheckout).mock.lastCall?.slice(-2)).toEqual(['/worker/selected', candidateSha]);
     assign('acceptor', actors.acceptor.sessionId);
     runCli([...argv, '--role', 'acceptor', '--session', actors.acceptor.sessionId, '--verdict', 'accept', '--notes', notes, 'decide'], () => {});
     expect(comments.at(-1)!.body).toContain(checked);
-    expect(vi.mocked(bindTaskCheckout).mock.lastCall?.at(-1)).toBe('/worker/selected');
+    expect(vi.mocked(bindTaskCheckout).mock.lastCall?.slice(-2)).toEqual(['/worker/selected', candidateSha]);
   } finally { vi.unstubAllEnvs(); temp.remove(); }
 });
 
