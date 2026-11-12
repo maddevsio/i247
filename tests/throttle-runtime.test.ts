@@ -12,33 +12,33 @@ beforeEach(() => { scenario = throttleScenario(); });
 afterEach(() => { scenario.close(); });
 
 function expectMode(config: ReturnType<typeof configuration>, mode: string) {
-  return runtime.withThrottle(config, 'sample', () => { expect(runtime.currentThrottle(config, 'sample')?.mode).toBe(mode); });
+  return runtime.withThrottle(config, 'example', () => { expect(runtime.currentThrottle(config, 'example')?.mode).toBe(mode); });
 }
 
 it('keeps unconfigured synchronous callers unchanged and refuses unprepared configured gates', () => {
   const config = configuration();
   const collect = scenario.collect;
-  expect(runtime.withThrottle(config, 'sample', () => 42)).toBe(42);
-  expect(runtime.currentThrottle(config, 'sample')).toBeUndefined();
-  expect(runtime.throttleQueueLimit(config, 'sample', 9)).toBe(9);
+  expect(runtime.withThrottle(config, 'example', () => 42)).toBe(42);
+  expect(runtime.currentThrottle(config, 'example')).toBeUndefined();
+  expect(runtime.throttleQueueLimit(config, 'example', 9)).toBe(9);
   expect(collect).not.toHaveBeenCalled();
-  config.projects.sample.capacity.throttle = throttlePolicy();
-  expect(() => runtime.requireThrottle(config, 'sample')).toThrow('observation required');
+  config.projects.example.capacity.throttle = throttlePolicy();
+  expect(() => runtime.requireThrottle(config, 'example')).toThrow('observation required');
 });
 
 it('shares one observed snapshot, persists hysteresis, and automatically lifts at reset inside a command', async () => {
   const config = scenario.config;
   const collect = scenario.collect.mockResolvedValue(throttleSnapshot(4));
-  await runtime.withThrottle(config, 'sample', async () => {
-    expect(() => runtime.requireThrottle(config, 'sample')).toThrow('stop');
-    expect((await runtime.throttleCapacity(config, 'sample')).throttling).toMatchObject({ sample: { mode: 'stop' } });
+  await runtime.withThrottle(config, 'example', async () => {
+    expect(() => runtime.requireThrottle(config, 'example')).toThrow('stop');
+    expect((await runtime.throttleCapacity(config, 'example')).throttling).toMatchObject({ example: { mode: 'stop' } });
     expect(collect).toHaveBeenCalledOnce();
     vi.mocked(Date.now).mockReturnValue(Date.parse(throttleReset));
-    expect(runtime.requireThrottle(config, 'sample')).toMatchObject({ mode: 'normal' });
+    expect(runtime.requireThrottle(config, 'example')).toMatchObject({ mode: 'normal' });
   });
   vi.mocked(Date.now).mockReturnValue(throttleNow);
   collect.mockResolvedValue(throttleSnapshot(19));
-  await runtime.withThrottle(config, 'sample', () => { expect(runtime.throttleQueueLimit(config, 'sample', 9)).toBe(1); });
+  await runtime.withThrottle(config, 'example', () => { expect(runtime.throttleQueueLimit(config, 'example', 9)).toBe(1); });
   collect.mockResolvedValue(throttleSnapshot(24));
   await expectMode(config, 'narrow');
   collect.mockResolvedValue(throttleSnapshot(25));
@@ -49,24 +49,24 @@ it('projects identical text and JSON state in board and capacity, including visi
   const config = scenario.config;
   const snapshot = throttleSnapshot(4);
   scenario.collect.mockResolvedValue(snapshot);
-  const board = { version: 1, kind: 'board', project: 'sample', repository: 'owner/repo', tasks: [], findings: [], actionable: [] };
-  delete config.projects.sample.capacity.throttle;
-  expect(throttleBoard(config, 'sample', board)).toBe(board);
-  expect(await runtime.throttleCapacity(config, 'sample')).toBe(snapshot);
-  config.projects.sample.capacity.throttle = throttlePolicy();
-  config.projects.sample.capacity.throttle.providers.codex!.spendCredits = true;
-  config.projects.other = { ...config.projects.sample, capacity: { github: { reserve: 1500 } } };
+  const board = { version: 1, kind: 'board', project: 'example', repository: 'owner/repo', tasks: [], findings: [], actionable: [] };
+  delete config.projects.example.capacity.throttle;
+  expect(throttleBoard(config, 'example', board)).toBe(board);
+  expect(await runtime.throttleCapacity(config, 'example')).toBe(snapshot);
+  config.projects.example.capacity.throttle = throttlePolicy();
+  config.projects.example.capacity.throttle.providers.codex!.spendCredits = true;
+  config.projects.other = { ...config.projects.example, capacity: { github: { reserve: 1500 } } };
   expect(await runtime.throttleCapacity(config, 'other')).toBe(snapshot);
   await runtime.withThrottle(config, undefined, async () => {
-    const projected = throttleBoard(config, 'sample', board);
-    const result = await runtime.throttleCapacity(config, 'sample');
+    const projected = throttleBoard(config, 'example', board);
+    const result = await runtime.throttleCapacity(config, 'example');
     expect(renderBoard(projected)).toContain('visibility-only: codex/300');
     expect(renderCapacity(result)).toContain('visibility-only: codex/300');
-    expect(result.throttling!.sample).toEqual('throttling' in projected ? projected.throttling : null);
+    expect(result.throttling!.example).toEqual('throttling' in projected ? projected.throttling : null);
     expect((await runtime.throttleCapacity(config)).throttling).toEqual(result.throttling);
   });
-  delete config.projects.sample.githubReadiness;
-  await runtime.withThrottle(config, 'sample', () => { expect(runtime.requireThrottle(config, 'sample')?.mode).toBe('normal'); });
+  delete config.projects.example.githubReadiness;
+  await runtime.withThrottle(config, 'example', () => { expect(runtime.requireThrottle(config, 'example')?.mode).toBe('normal'); });
 });
 
 it('fences confirmed credential switches without clearing a restriction when identity history is unavailable', async () => {

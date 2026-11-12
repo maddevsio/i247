@@ -1,3 +1,4 @@
+import { afterAll } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from './temp-directory.js';
@@ -14,22 +15,23 @@ export const actors = {
 
 export function configuration(): FactoryConfig {
   const config = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname);
-  config.projects.sample.priorities = ['high', 'medium', 'low'];
-  config.projects.sample.githubReadiness!.testFixture = true;
-  config.projects.sample.githubReadiness!.taskDefaults!.outcomes = [
+  config.projects = { example: config.projects.i247 ?? config.projects.example };
+  config.projects.example.priorities = ['high', 'medium', 'low'];
+  config.projects.example.githubReadiness!.testFixture = true;
+  config.projects.example.githubReadiness!.taskDefaults!.outcomes = [
     { id: 'TASK-RESULT', meaning: 'Assigned worker result', source: 'result', next: 'Owner records evidence', requiredForDelivery: true },
     { id: 'TASK-CHECK', meaning: 'Exact candidate CI', source: 'ci', next: 'Observe checks', requiredForDelivery: true },
     { id: 'TASK-REVIEW', meaning: 'Independent review', source: 'review', next: 'Independent review required', requiredForDelivery: true },
     { id: 'TASK-ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Acceptor records decision', requiredForDelivery: true },
   ];
-  delete config.projects.sample.githubReadiness!.decisions;
-  config.projects.sample.githubReadiness!.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
+  delete config.projects.example.githubReadiness!.decisions;
+  config.projects.example.githubReadiness!.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
   // Unit scenarios opt into controlled sources instead of the machine's live Fleet.
-  delete config.projects.sample.githubReadiness!.stateLabels;
-  delete config.projects.sample.githubReadiness!.issueStateLabels;
+  delete config.projects.example.githubReadiness!.stateLabels;
+  delete config.projects.example.githubReadiness!.issueStateLabels;
   delete config.capacitySource;
-  delete config.projects.sample.operatingRules;
-  delete config.projects.sample.capacity.throttle;
+  delete config.projects.example.operatingRules;
+  delete config.projects.example.capacity.throttle;
   return config;
 }
 
@@ -41,7 +43,7 @@ export const previousSha = 'b'.repeat(40);
 export function nativeCiEvidence() {
   const at = '2026-11-10T18:59:36Z';
   return { source: 'github-actions/gh-api', observed_at: at, repository: 'maddevsio/project-24-7', workflow: 'check.yml', required_jobs: ['check'],
-    project: 'sample', candidate_sha: candidateSha, identity: 'head' as const, pr: '', requested_run: '', tested_sha: candidateSha,
+    project: 'example', candidate_sha: candidateSha, identity: 'head' as const, pr: '', requested_run: '', tested_sha: candidateSha,
     run: { id: 42, head_sha: candidateSha, head_branch: 'feature', path: '.github/workflows/check.yml', event: 'push', run_attempt: 1,
       status: 'completed', conclusion: 'success', created_at: at, updated_at: at, html_url: 'https://github.com/run/42' },
     jobs: [{ id: 100, run_id: 42, run_attempt: 1, head_sha: candidateSha, name: 'check', status: 'completed', conclusion: 'success',
@@ -70,4 +72,12 @@ export function twoTargetConfigFile() {
     writeFileSync(join(root, 'docs/architecture.md'), 'Architecture');
   }
   return { path, remove: temp.remove };
+}
+
+
+/** Own a neutral CLI config for the lifetime of the calling test file. */
+export function scopedConfigFile() {
+  const file = fixtureConfigFile();
+  afterAll(file.remove);
+  return file;
 }

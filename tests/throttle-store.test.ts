@@ -13,14 +13,14 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 it('shares atomic private state across commands, retains hysteresis, and fences config/source changes', () => {
   const reasons = evaluateThrottle([throttleBucket(4)], [], throttleNow).reasons;
   let statePath = '';
-  withThrottleStore('sample/repo', path => {
+  withThrottleStore('example/repo', path => {
     statePath = path;
     expect(readThrottleState(path, 'config-1')).toEqual([]);
     saveThrottleState(path, 'config-1', reasons);
     expect(fs.statSync(path).mode & 0o777).toBe(0o600);
-    expect(() => withThrottleStore('sample/repo', () => undefined)).toThrow('busy');
+    expect(() => withThrottleStore('example/repo', () => undefined)).toThrow('busy');
   });
-  withThrottleStore('sample/repo', path => {
+  withThrottleStore('example/repo', path => {
     expect(path).toBe(statePath);
     expect(readThrottleState(path, 'config-1')).toEqual(reasons);
     expect(readThrottleState(path, 'config-2')).toEqual([]);
@@ -56,9 +56,9 @@ it('uses the private home cache when the override is absent or relative and rele
   const mkdir = vi.spyOn(fs, 'mkdirSync').mockReturnValue(undefined);
   const release = vi.fn();
   vi.spyOn(lock, 'acquireLock').mockReturnValue(release);
-  expect(() => withThrottleStore('sample', () => { throw new Error('operation'); })).toThrow('operation');
+  expect(() => withThrottleStore('example', () => { throw new Error('operation'); })).toThrow('operation');
   expect(mkdir).toHaveBeenCalledWith(expect.stringContaining('/.cache/project-24-7/throttling'), expect.anything());
   expect(release).toHaveBeenCalledOnce();
   vi.stubEnv('XDG_CACHE_HOME', '');
-  withThrottleStore('sample', () => undefined);
+  withThrottleStore('example', () => undefined);
 });

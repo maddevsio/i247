@@ -14,9 +14,9 @@ it('shows configured artifact language to every role in JSON and text, and route
   delete config.roles.coordinator;
   config.topology.coordinator = 'dispatcher';
   for (const language of ['en', 'ru']) {
-    config.projects.sample.language = language;
+    config.projects.example.language = language;
     for (const role of Object.keys(config.roles)) {
-      const source = startupContext(config, role, 'sample');
+      const source = startupContext(config, role, 'example');
       const context = JSON.parse(source);
       const instruction = `Write issues, PRs, review comments, commits and docs in ${language}.`;
       expect(context.runtime).toContain('/current');
@@ -27,7 +27,7 @@ it('shows configured artifact language to every role in JSON and text, and route
       expect(text).toContain(`language: ${language}`);
       expect(text).toContain(instruction);
       if (role === 'dispatcher') {
-        expect(context.taskCreation).toContain("Create tasks only with make task-new PROJECT='sample' CONFIG='examples/factory.yaml' ROLE=dispatcher");
+        expect(context.taskCreation).toContain("Create tasks only with make task-new PROJECT='example' CONFIG='examples/factory.yaml' ROLE=dispatcher");
         expect(text).toContain('taskCreation: Create tasks only with make task-new');
         expect(context.taskCreation).toContain('PRIORITY=<configured-name>');
         expect(context.commands).toContainEqual(expect.objectContaining({ command: 'make task-new' }));
@@ -43,7 +43,7 @@ it('shows configured artifact language to every role in JSON and text, and route
     }
   }
   config.roles.dispatcher.permissions = [];
-  expect(JSON.parse(startupContext(config, 'dispatcher', 'sample')).taskCreation).toBeNull();
+  expect(JSON.parse(startupContext(config, 'dispatcher', 'example')).taskCreation).toBeNull();
   const defaults = loadConfig(targetExample);
   const coordinatorSource = startupContext(defaults, 'coordinator', 'alpha');
   expect(JSON.parse(coordinatorSource).profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
@@ -54,19 +54,19 @@ it('shows configured artifact language to every role in JSON and text, and route
 
 it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
   const config = configuration();
-  const context = JSON.parse(startupContext(config, 'coordinator', 'sample'));
-  expect(context.queue.command).toBe("make board PROJECT='sample' CONFIG='examples/factory.yaml'");
+  const context = JSON.parse(startupContext(config, 'coordinator', 'example'));
+  expect(context.queue.command).toBe("make board PROJECT='example' CONFIG='examples/factory.yaml'");
   expect(context.next).toContain('make board');
   expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
-  expect(JSON.parse(startupContext(config, 'implementer', 'sample')).queue).toBeNull();
-  delete config.projects.sample.githubReadiness;
-  expect(JSON.parse(startupContext(config, 'coordinator', 'sample')).queue).toBeNull();
+  expect(JSON.parse(startupContext(config, 'implementer', 'example')).queue).toBeNull();
+  delete config.projects.example.githubReadiness;
+  expect(JSON.parse(startupContext(config, 'coordinator', 'example')).queue).toBeNull();
 });
 
 it('publishes supported role commands and scoped authority without ghost endpoints', () => {
   const config = configuration();
   for (const role of Object.keys(config.roles)) {
-    const context = JSON.parse(startupContext(config, role, 'sample'));
+    const context = JSON.parse(startupContext(config, role, 'example'));
     expect(JSON.stringify(context)).not.toContain('CONTRACT');
     expect(context.commands).toEqual(roleCommands(config, role));
     expect(context).not.toHaveProperty('tools');
@@ -74,33 +74,33 @@ it('publishes supported role commands and scoped authority without ghost endpoin
     expect(context.project.root).toBe(process.cwd());
     expect(context.next).toContain('task-status');
   }
-  const coordinator = JSON.parse(startupContext(config, 'coordinator', 'sample'));
+  const coordinator = JSON.parse(startupContext(config, 'coordinator', 'example'));
   expect(coordinator.commands.some((c: {command:string}) => c.command==='make task-update')).toBe(false);
   expect(coordinator.commands.some((c: {command:string}) => c.command==='make task-decision')).toBe(false);
   expect(coordinator.deliveryAuthority.scope).toContain('GitHub');
   expect(coordinator.coordinationPolicy.events.join(' ')).not.toContain('production.overview');
   expect(coordinator.profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
-  expect(JSON.parse(startupContext(config, 'implementer', 'sample')).profile.provider).toBe('codex');
-  delete config.projects.sample.deliveryAuthority;
-  delete config.projects.sample.githubReadiness;
-  expect(JSON.parse(startupContext(config, 'reviewer', 'sample'))).toMatchObject({deliveryAuthority:{kind:'user'},prReadiness:null,coordinationPolicy:null});
+  expect(JSON.parse(startupContext(config, 'implementer', 'example')).profile.provider).toBe('codex');
+  delete config.projects.example.deliveryAuthority;
+  delete config.projects.example.githubReadiness;
+  expect(JSON.parse(startupContext(config, 'reviewer', 'example'))).toMatchObject({deliveryAuthority:{kind:'user'},prReadiness:null,coordinationPolicy:null});
   config.capacitySource={command:['capacity'],cwd:'/tmp',cacheFile:'/tmp/capacity'};
-  expect(JSON.parse(startupContext(config,'observer','sample')).capacity.source).toBe('command');
+  expect(JSON.parse(startupContext(config,'observer','example')).capacity.source).toBe('command');
 });
 
 it('shares execution schemas, rejects forbidden/inherited identities and keeps complete context in JSON', () => {
   const config = configuration();
   for (const role of ['missing','constructor']) {
     expect(()=>roleCommands(config,role)).toThrow('Unknown role');
-    expect(()=>startupContext(config,role,'sample')).toThrow('Unknown role');
+    expect(()=>startupContext(config,role,'example')).toThrow('Unknown role');
     expect(()=>startupContext(config,'reviewer',role)).toThrow('Unknown project');
   }
-  expect(commandHelp(config,'coordinator','task-update','sample','examples/factory.yaml').schema).toHaveProperty('oneOf');
-  expect(commandHelp(config,'reviewer','task-decision','sample','examples/factory.yaml').command).toContain('SESSION=<actual-T3-thread-id>');
-  expect(()=>commandHelp(config,'reviewer','task-update','sample','examples/factory.yaml')).toThrow('unavailable');
-  expect(()=>commandHelp(config,'reviewer','pr-status','sample','examples/factory.yaml')).toThrow('supports');
-  config.projects.sample.context.product='я'.repeat(10000);
-  expect(JSON.parse(startupContext(config,'reviewer','sample')).project.context.product).toBe(config.projects.sample.context.product);
+  expect(commandHelp(config,'coordinator','task-update','example','examples/factory.yaml').schema).toHaveProperty('oneOf');
+  expect(commandHelp(config,'reviewer','task-decision','example','examples/factory.yaml').command).toContain('SESSION=<actual-T3-thread-id>');
+  expect(()=>commandHelp(config,'reviewer','task-update','example','examples/factory.yaml')).toThrow('unavailable');
+  expect(()=>commandHelp(config,'reviewer','pr-status','example','examples/factory.yaml')).toThrow('supports');
+  config.projects.example.context.product='я'.repeat(10000);
+  expect(JSON.parse(startupContext(config,'reviewer','example')).project.context.product).toBe(config.projects.example.context.product);
   expect(()=>authorize(config,{role:'constructor',sessionId:'x'},'github.update')).toThrow('Forbidden');
   expect(()=>authorize(config,{role:'coordinator',sessionId:' '},'github.update')).toThrow('Forbidden');
   expect(()=>authorize(config,actors.reviewer,'github.update')).toThrow('Forbidden');
@@ -109,10 +109,10 @@ it('shares execution schemas, rejects forbidden/inherited identities and keeps c
   expect(()=>callTool(createGithubTools(config,actors.reviewer),'github.update',{})).toThrow('unavailable');
 });
 
-it('briefs sample and notetaker implementers on one project-neutral local and exact-SHA CI check', () => {
+it('briefs example and notetaker implementers on one project-neutral local and exact-SHA CI check', () => {
   const config = configuration();
-  config.projects.notetaker = { ...config.projects.sample, root: '/projects/notetaker' };
-  for (const project of ['sample', 'notetaker']) {
+  config.projects.notetaker = { ...config.projects.example, root: '/projects/notetaker' };
+  for (const project of ['example', 'notetaker']) {
     const source = startupContext(config, 'implementer', project);
     const context = JSON.parse(source);
     expect(context.validation.local).toBe('Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.');
@@ -129,7 +129,7 @@ it('briefs sample and notetaker implementers on one project-neutral local and ex
 
 it('shows every configured launch profile only to the coordinator in text and JSON', () => {
   const config = configuration();
-  const source = startupContext(config, 'coordinator', 'sample');
+  const source = startupContext(config, 'coordinator', 'example');
   const launch = JSON.parse(source).launch;
   const rendered = renderBriefing(source);
   expect(launch).toHaveLength(Object.keys(config.roles).length);
@@ -143,7 +143,7 @@ it('shows every configured launch profile only to the coordinator in text and JS
     expect(launch).toContainEqual({ role, profile, provider: 'codex', model: 'gpt-6.1-sol', effort });
     expect(rendered).toContain(`launch: role: ${role} · profile: ${profile} · provider: codex · model: gpt-6.1-sol · effort: ${effort}`);
   }
-  expect(JSON.parse(startupContext(config, 'implementer', 'sample')).launch).toBeNull();
+  expect(JSON.parse(startupContext(config, 'implementer', 'example')).launch).toBeNull();
 });
 
 it('preserves literal Make commands in nested profile and launch options', () => {
@@ -151,11 +151,11 @@ it('preserves literal Make commands in nested profile and launch options', () =>
   const options = { prompt: 'make review', nested: { args: ['make task-status', 'make decide'] } };
   for (const profile of Object.values(config.profiles)) profile.options = options;
   for (const role of ['coordinator', 'implementer']) {
-    const context = JSON.parse(startupContext(config, role, 'sample'));
+    const context = JSON.parse(startupContext(config, role, 'example'));
     expect(context.profile.options).toEqual(options);
     if (role === 'coordinator') {
       for (const launch of context.launch) expect(launch.options).toEqual(options);
     }
-    expect(context.next).toContain("PROJECT='sample'");
+    expect(context.next).toContain("PROJECT='example'");
   }
 });

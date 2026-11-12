@@ -67,7 +67,7 @@ it.each([false, true])('retains earlier approvals after a new task-result and re
   } else {
     const next = result.entries[0].next;
     for (const [role, verdict] of [['reviewer', 'approve'], ['acceptor', 'accept']]) {
-      expect(next).toContain(`${role}: re-check ${head}; make decide PROJECT=sample ROLE=${role} SESSION=${role} ISSUE=1 PR=1 VERDICT=${verdict} NOTES=decision.txt`);
+      expect(next).toContain(`${role}: re-check ${head}; make decide PROJECT=example ROLE=${role} SESSION=${role} ISSUE=1 PR=1 VERDICT=${verdict} NOTES=decision.txt`);
     }
     expect(result).toMatchObject({ skipped: 1, delivered: 1 });
     expect(queueState.merged).toEqual([2]);

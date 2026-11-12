@@ -21,41 +21,41 @@ beforeEach(() => {
 afterEach(() => { scenario.close(); });
 
 it('reserves the narrow CI lane across restarts and keeps uncertain dispatches occupied', async () => {
-  await withThrottle(config, 'sample', () => { admitThrottleCi(config, 'sample', 17, candidateSha, initial); });
-  await withThrottle(config, 'sample', () => {
-    admitThrottleCi(config, 'sample', 17, candidateSha, initial);
-    expect(() => admitThrottleCi(config, 'sample', 18, 'b'.repeat(40), initial)).toThrow('outcome uncertain');
+  await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 17, candidateSha, initial); });
+  await withThrottle(config, 'example', () => {
+    admitThrottleCi(config, 'example', 17, candidateSha, initial);
+    expect(() => admitThrottleCi(config, 'example', 18, 'b'.repeat(40), initial)).toThrow('outcome uncertain');
   });
   vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
-  await withThrottle(config, 'sample', () => { admitThrottleCi(config, 'sample', 18, 'b'.repeat(40), initial); });
+  await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 18, 'b'.repeat(40), initial); });
 });
 
 it('retains a retry reservation until a different terminal run is observed', async () => {
   initial = { ...nativeCiEvidence(), status: 'failure' };
-  await withThrottle(config, 'sample', () => { admitThrottleCi(config, 'sample', 17, candidateSha, initial); });
+  await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 17, candidateSha, initial); });
   vi.mocked(ci.ciSnapshot).mockReturnValue(initial);
-  await withThrottle(config, 'sample', () => {
-    expect(() => admitThrottleCi(config, 'sample', 18, 'b'.repeat(40), initial)).toThrow('uncertain');
+  await withThrottle(config, 'example', () => {
+    expect(() => admitThrottleCi(config, 'example', 18, 'b'.repeat(40), initial)).toThrow('uncertain');
   });
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), run: { ...nativeCiEvidence().run, id: 43 } });
-  await withThrottle(config, 'sample', () => { admitThrottleCi(config, 'sample', 18, 'b'.repeat(40), initial); });
+  await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 18, 'b'.repeat(40), initial); });
 });
 
 it('refuses active or incomplete CI occupancy and never creates a new reservation from it', async () => {
   vi.mocked(observation.github).mockReturnValue({ total_count: 1, workflow_runs: [{ id: 42, head_sha: candidateSha, status: 'queued' }] });
-  await withThrottle(config, 'sample', () => { expect(() => admitThrottleCi(config, 'sample', 17, candidateSha, initial)).toThrow('lane occupied'); });
+  await withThrottle(config, 'example', () => { expect(() => admitThrottleCi(config, 'example', 17, candidateSha, initial)).toThrow('lane occupied'); });
   vi.mocked(observation.github).mockReturnValue({ total_count: 2, workflow_runs: [] });
-  await withThrottle(config, 'sample', () => { expect(() => admitThrottleCi(config, 'sample', 17, candidateSha, initial)).toThrow('incomplete'); });
+  await withThrottle(config, 'example', () => { expect(() => admitThrottleCi(config, 'example', 17, candidateSha, initial)).toThrow('incomplete'); });
 });
 
 it('the shared dispatcher refuses stop before workflow dispatch; spendCredits leaves the policy gate open', async () => {
   const execute = vi.spyOn(processOwner, 'githubExec');
   scenario.collect.mockResolvedValue(throttleSnapshot(4));
-  await withThrottle(config, 'sample', () => { expect(() => dispatchCi(config, 'sample', 17, candidateSha, 'feature', initial)).toThrow('stop'); });
+  await withThrottle(config, 'example', () => { expect(() => dispatchCi(config, 'example', 17, candidateSha, 'feature', initial)).toThrow('stop'); });
   expect(execute).not.toHaveBeenCalled();
-  config.projects.sample.capacity.throttle!.providers.codex!.spendCredits = true;
-  await withThrottle(config, 'sample', () => { admitThrottleCi(config, 'sample', 17, candidateSha, initial); });
+  config.projects.example.capacity.throttle!.providers.codex!.spendCredits = true;
+  await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 17, candidateSha, initial); });
   expect(observation.github).not.toHaveBeenCalled();
-  delete config.projects.sample.capacity.throttle;
-  admitThrottleCi(config, 'sample', 17, candidateSha, initial);
+  delete config.projects.example.capacity.throttle;
+  admitThrottleCi(config, 'example', 17, candidateSha, initial);
 });

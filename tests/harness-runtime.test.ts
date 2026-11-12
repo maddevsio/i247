@@ -55,9 +55,9 @@ function runtimeScenario(actualFs: typeof fs) {
 
   const config = join(temp.path, 'config.yaml');
 
-  const source = `version: 1\nprojects:\n  sample:\n    root: .\n    context: {}\nprofiles:\n  default: {provider: claude, model: claude-opus-5-5}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {coordinator: coordinator, observers: []}\n`;
+  const source = `version: 1\nprojects:\n  example:\n    root: .\n    context: {}\nprofiles:\n  default: {provider: claude, model: claude-opus-5-5}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {coordinator: coordinator, observers: []}\n`;
 
-  const manifest = '\nharnessSmoke:\n  - {project: sample, config: config.yaml, issue: 133, pr: 1}\n';
+  const manifest = '\nharnessSmoke:\n  - {project: example, config: config.yaml, issue: 133, pr: 1}\n';
 
   const log = vi.fn();
 
@@ -129,7 +129,7 @@ function checkRuntimeRegressions(context: RuntimeScenario, first: string) {
     { ...passed, owner: 'another implementer' },
   ]) {
     scenarioState.candidate = changed;
-    expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow(/Smoke regression: sample issue #133 (task-status|pr-status)\./);
+    expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow(/Smoke regression: example issue #133 (task-status|pr-status)\./);
     expect(runtimePointer(root, 'current')).toBe(first);
     expect(existsSync(join(root, 'previous'))).toBe(false);
     expect(actualFs.readdirSync(root)).toEqual(['current', first.split('/').at(-1)]);
@@ -207,7 +207,7 @@ function checkRuntimeConfiguration(context: RuntimeScenario) {
 
   expect(() => updateRuntime('harness-update', root, config, 'HEAD', invalidSha, log)).toThrow('full commit SHA');
 
-  writeFileSync(config, source + manifest.replace('project: sample', 'project: absent'));
+  writeFileSync(config, source + manifest.replace('project: example', 'project: absent'));
 
   expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow('configured project');
 

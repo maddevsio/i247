@@ -19,7 +19,7 @@ export function reply(...values: unknown[]) {
 
 export function observe(runChanges = {}, jobs: unknown[] = [job], count = jobs.length) {
   reply({ ...run, ...runChanges }, { total_count: count, jobs });
-  return ciSnapshot(config(), { project: 'sample', sha: head, run: '42' });
+  return ciSnapshot(config(), { project: 'example', sha: head, run: '42' });
 }
 
 afterEach(() => vi.resetAllMocks());

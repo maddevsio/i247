@@ -9,21 +9,21 @@ it('rejects malformed/truncated native responses and bounds review pagination', 
   vi.mocked(execFileSync).mockReturnValue('not JSON');
   expect(() => ownerPrObservation.github('user')).toThrow();
   vi.mocked(execFileSync).mockReturnValue('{}');
-  expect(() => ownerPrObservation.observePr(ownerPrStatusFixture.sample(), 16)).toThrow();
+  expect(() => ownerPrObservation.observePr(ownerPrStatusFixture.example(), 16)).toThrow();
   ownerPrStatusFixture.install(); ownerPrStatusFixture.prState.current.number = 99;
-  expect(() => ownerPrObservation.observePr(ownerPrStatusFixture.sample(), 16)).toThrow('different PR');
+  expect(() => ownerPrObservation.observePr(ownerPrStatusFixture.example(), 16)).toThrow('different PR');
   ownerPrStatusFixture.prState.current = ownerPrStatusFixture.pull();
   const implementation = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((...args) => args[1]![1].includes('/check-runs') ? JSON.stringify({ total_count: 101, check_runs: ownerPrStatusFixture.prState.checks }) : implementation(...args));
-  expect(() => ownerPrObservation.observePr(ownerPrStatusFixture.sample(), 16)).toThrow('Incomplete CI');
+  expect(() => ownerPrObservation.observePr(ownerPrStatusFixture.example(), 16)).toThrow('Incomplete CI');
   ownerPrStatusFixture.install(); ownerPrStatusFixture.prState.reviews = Array.from({ length: 100 }, (_, i) => ownerPrStatusFixture.review(i, 'COMMENTED'));
-  expect(() => ownerPrObservation.observePr(ownerPrStatusFixture.sample(), 16)).toThrow('exceeds 1000 records');
+  expect(() => ownerPrObservation.observePr(ownerPrStatusFixture.example(), 16)).toThrow('exceeds 1000 records');
   expect(vi.mocked(execFileSync).mock.calls.at(-1)![1]![1]).toContain('page=10');
 });
 
 
 it('delivers CLI markdown/json read-only and explicit publication while rejecting all unsafe selectors', () => {
-  const args = ['--config', ownerPrStatusFixture.fixtureFile.path, '--project', 'sample', '--pr', '16', '--issue', '8', '--format', 'markdown'];
+  const args = ['--config', ownerPrStatusFixture.fixtureFile.path, '--project', 'example', '--pr', '16', '--issue', '8', '--format', 'markdown'];
   const output: string[] = [];
   const write = (text: string) => { output.push(text); };
   ownerCli.runCli([...args, 'pr-status'], write);

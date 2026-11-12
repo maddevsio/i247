@@ -30,7 +30,7 @@ export function throttleScenario(remaining = 9) {
   const sandbox = temporaryDirectory('throttle-scenario-');
   vi.stubEnv('XDG_CACHE_HOME', sandbox.path);
   vi.spyOn(Date, 'now').mockReturnValue(throttleNow);
-  const config = configuration(); config.projects.sample.capacity.throttle = throttlePolicy();
+  const config = configuration(); config.projects.example.capacity.throttle = throttlePolicy();
   const collect = vi.spyOn(capacity, 'capacitySnapshot').mockResolvedValue(throttleSnapshot(remaining));
   return { config, collect, directory: sandbox.path, close: () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); sandbox.remove(); } };
 }
