@@ -166,7 +166,7 @@ when invoking trusted code from the verified runtime or clean main checkout.
 `task-start`, `task-result`, `review`, `decide` and `task-cleanup` accept the same
 `CHECKOUT=path` selector as `verify`, defaulting to the current directory.
 The selected path is checked against Git’s linked worktree list and must have its
-own branch; selecting a path never changes assignment ownership. For example:
+own branch; `review` and `decide` also allow a detached linked worktree at the exact PR head being decided, whose cleanup removes only the worktree; selecting a path never changes assignment ownership. For example:
 
 ```sh
 make -s -C <verified-runtime>/current CONFIG=/absolute/factory.yaml task-start PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=8 CHECKOUT=/absolute/worker-worktree

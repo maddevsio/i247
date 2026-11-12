@@ -1,3 +1,4 @@
+import { runTaskNew } from '../src/task-new.js';
 import { literalText } from './literal-text.js';
 import * as files from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -29,7 +30,9 @@ function scenario() {
   files.writeFileSync(input, source);
   const output: string[] = [];
   const args = ['--config', configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--format', 'json', '--input-file', input, 'task-new'];
+  const textArgs = args.map(arg => arg === 'json' ? 'text' : arg);
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
+  const own = (extra: Record<string, string | boolean> = {}) => runTaskNew({ config: configPath, project: 'sample', role: 'coordinator', session: 'actual-thread', title: 'New task', format: 'json', 'input-file': input, ...extra }, ['task-new'], text => output.push(text));
   const gh = vi.mocked(execFileSync);
   gh.mockReset();
   let savedBody = '';
@@ -41,33 +44,35 @@ function scenario() {
     const number = Number(String(args![1]).split('/').at(-1));
     return JSON.stringify({ number, state: 'closed' });
   });
-  return { input, configPath, config, output, args, run, gh };
+  return { input, configPath, config, output, args, textArgs, run, own, gh };
 }
 
 it('renders the exact template, resolves all links once, creates a ready issue and emits JSON', () => {
   const s = scenario();
-    s.run(['--parent', '#1', '--depends', '#1,#2', '--blocks', '#3']);
+    s.own({ parent: '#1', depends: '#1,#2', blocks: '#3' });
     expect(s.gh).toHaveBeenCalledTimes(8);
     expect(s.gh).toHaveBeenCalledWith('gh', ['api', '--paginate', '--jq', '.[]', 'repos/maddevsio/project-24-7/issues?state=open&per_page=100'], expect.objectContaining({ encoding: 'utf8' }));
     const created = JSON.parse(s.output[0]);
-    expect(created).toMatchObject({ repository: 'maddevsio/project-24-7', label: 'ready', issue: { number: 90 } });
-    expect(markdown.requirementsText(created.issue.body)).toBe(('| Field | Value |\n| --- | --- |\n| Parent | #1 |\n| Depends on | #1, #2 |\n| Blocks | #3 |\n\n' + source).trim());
-    const started = readBodyState(created.issue.body, created.issue.html_url)!;
+    expect(created).toEqual({ issue: 90, url: 'https://github.com/maddevsio/project-24-7/issues/90', label: 'ready', repository: 'maddevsio/project-24-7', next: 'Read task-status for the created issue before assigning work.' });
+    const post = s.gh.mock.calls.find(call => call[1]!.includes('POST'))!;
+    const body = JSON.parse(String((post[2] as { input: string }).input)).body;
+    expect(markdown.requirementsText(body)).toBe(('| Field | Value |\n| --- | --- |\n| Parent | #1 |\n| Depends on | #1, #2 |\n| Blocks | #3 |\n\n' + source).trim());
+    const started = readBodyState(body, created.url)!;
     expect(started.requests[0].command).toMatchObject({ verb: 'task-new', issue: 0, sessionId: 'actual-thread', startedAt: new Date(bodyTime).toISOString(), finishedAt: null, exit: null });
     const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
-    const completed = readBodyState(JSON.parse(String((patch[2] as { input: string }).input)).body, created.issue.html_url)!;
+    const completed = readBodyState(JSON.parse(String((patch[2] as { input: string }).input)).body, created.url)!;
     expect(completed.requests[0].command).toMatchObject({ issue: 90, exit: 0, finishedAt: new Date(bodyTime).toISOString() });
 });
 
 it('dry run never writes; dependencies alone determine waiting, no dependencies means ready', () => {
   const s = scenario();
     s.gh.mockReturnValue(JSON.stringify({ number: 2, state: 'open' }));
-    s.run(['--dry-run', '--depends', '#2']);
-    expect(JSON.parse(s.output[0])).toMatchObject({ dryRun: true, labels: ['waiting'], language: 'en' });
-    s.run(['--dry-run', '--blocks', '#2']);
-    expect(JSON.parse(s.output[1]).labels).toEqual(['ready']);
-    s.run(['--dry-run']);
-    expect(JSON.parse(s.output[2]).body).toContain('| Parent | — |\n| Depends on | — |\n| Blocks | — |');
+    s.own({ 'dry-run': true, depends: '#2' });
+    expect(JSON.parse(s.output[0])).toEqual({ dryRun: true, label: 'waiting', repository: 'maddevsio/project-24-7', next: 'Inspect the body below; run without DRY_RUN=1 to create the issue.' });
+    s.own({ 'dry-run': true, blocks: '#2' });
+    expect(JSON.parse(s.output[1]).label).toBe('ready');
+    s.own({ 'dry-run': true });
+    expect(JSON.parse(s.output[2])).toEqual({ dryRun: true, label: 'ready', repository: 'maddevsio/project-24-7', next: 'Inspect the body below; run without DRY_RUN=1 to create the issue.' });
     expect(s.gh).toHaveBeenCalledTimes(2);
     expect(s.gh.mock.calls.every(call => !call[1]!.includes('POST'))).toBe(true);
 });
@@ -134,36 +139,36 @@ it('fails closed for unknown dependencies, PRs, invalid states and uncertain cre
 it('normalizes CRLF and leaves fenced examples outside structural validation', () => {
   const s = scenario();
     files.writeFileSync(s.input, source.replace('- Validation.', '```\n## Example\n```\n- Validation.').replaceAll('\n', '\r\n'));
-    s.run(['--dry-run']);
-    expect(JSON.parse(s.output[0]).body).not.toContain('\r');
+    s.run(['--dry-run'], s.textArgs);
+    expect(s.output[0].split('\n\n').slice(1).join('\n\n')).not.toContain('\r');
 });
 
 it('localizes Russian fields and headings, accepts English fallback, and falls back for unknown locales', () => {
   const s = scenario();
     s.config.projects.sample.language = 'ru';
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
-    s.run(['--dry-run']);
-    const body: string = JSON.parse(s.output[0]).body;
+    s.run(['--dry-run'], s.textArgs);
+    const body: string = s.output[0].split('\n\n').slice(1).join('\n\n');
     expect(body).toContain('| Поле | Значение |\n| --- | --- |\n| Родитель | — |\n| Зависит от | — |\n| Блокирует | — |');
     const sections = ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'];
     for (const heading of sections) expect(body).toContain(`## ${heading}`);
     expect(markdown.requirementsText(body)).toBe(body.trim());
     files.writeFileSync(s.input, body.slice(body.indexOf('## ')).replace(quality, '- [ ] **AC-02** — make check и CI check зелёные на head SHA; независимое ревью.'));
-    s.run(['--dry-run']);
-    expect(JSON.parse(s.output[1]).body).toContain('независимое ревью');
+    s.run(['--dry-run'], s.textArgs);
+    expect(s.output[1].split('\n\n').slice(1).join('\n\n')).toContain('независимое ревью');
     s.config.projects.sample.language = 'fr';
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     files.writeFileSync(s.input, source);
-    s.run(['--dry-run']);
-    expect(JSON.parse(s.output[2]).body).toContain('| Field | Value |');
+    s.run(['--dry-run'], s.textArgs);
+    expect(s.output[2].split('\n\n').slice(1).join('\n\n')).toContain('| Field | Value |');
 });
 
 it.each(['en', 'ru'])('assigns a generated %s task through the owning harness and retains requirements on retry', language => {
   const s = scenario();
   s.config.projects.sample.language = language;
   files.writeFileSync(s.configPath, JSON.stringify(s.config));
-  s.run(['--dry-run']);
-  const body: string = JSON.parse(s.output[0]).body;
+  s.run(['--dry-run'], s.textArgs);
+  const body: string = s.output[0].split('\n\n').slice(1).join('\n\n');
   const fixture = githubFixture();
   fixture.issues.get(18)!.body = body;
   const operation = { action: 'assign', projectId: 'sample', issue: 18, expectedVersion: 0, requestId: 'new-task-assignment',
@@ -200,9 +205,9 @@ it('creates backlog regardless of dependency readiness and rejects state outside
   expect(JSON.parse(s.output[0]).label).toBe('backlog');
   s.gh.mockReturnValue(JSON.stringify({ number: 2, state: 'open' }));
   s.run(['--dry-run', '--depends', '#2', '--state', 'backlog']);
-  expect(JSON.parse(s.output[1]).labels).toEqual(['backlog']);
+  expect(JSON.parse(s.output[1]).label).toBe('backlog');
   s.run(['--dry-run', '--state', 'auto']);
-  expect(JSON.parse(s.output[2]).labels).toEqual(['ready']);
+  expect(JSON.parse(s.output[2]).label).toBe('ready');
 });
 
 it('publishes literal title and body text from the environment and input file', () => {
@@ -239,7 +244,7 @@ it('ignores blank lines and refuses malformed JSON lines before creation', () =>
   const s = scenario();
   s.gh.mockReturnValueOnce('\n  \n');
   s.run();
-  expect(JSON.parse(s.output[0]).issue.number).toBe(90);
+  expect(JSON.parse(s.output[0]).issue).toBe(90);
   s.gh.mockClear();
   s.gh.mockReturnValueOnce(JSON.stringify({ title: 'Other', body: '' }) + '\nnot json\n');
   expect(() => s.run()).toThrow(SyntaxError);
@@ -248,11 +253,11 @@ it('ignores blank lines and refuses malformed JSON lines before creation', () =>
 
 it('accepts the rendered optional header and refuses mismatches before GitHub access', () => {
   const s = scenario();
-  s.run(['--dry-run']);
-  const body = JSON.parse(s.output[0]).body;
+  s.run(['--dry-run'], s.textArgs);
+  const body = s.output[0].split('\n\n').slice(1).join('\n\n');
   files.writeFileSync(s.input, body);
-  s.run(['--dry-run']);
-  expect(JSON.parse(s.output[1]).body).toBe(body);
+  s.run(['--dry-run'], s.textArgs);
+  expect(s.output[1].split('\n\n').slice(1).join('\n\n')).toBe(body);
   files.writeFileSync(s.input, body.replace('| Parent | — |', '| Parent | #1 |'));
   expect(() => s.run(['--dry-run'])).toThrow('must match');
   expect(s.gh).not.toHaveBeenCalled();
@@ -307,7 +312,7 @@ it('recovers an issue created before an uncertain POST response by the existing 
   const finished = readBodyState(JSON.parse(String((patch[2] as { input: string }).input)).body, created!.html_url)!;
   expect(finished.issue).toBe(created!.html_url);
   expect(finished.requests[0]).toMatchObject({ digest, command: { issue: 90, exit: 0, finishedAt: expect.any(String) } });
-  expect(JSON.parse(s.output[0]).issue.number).toBe(90);
+  expect(JSON.parse(s.output[0]).issue).toBe(90);
 });
 
 it('returns the same issue when completion PATCH persisted but its response was lost', () => {
@@ -327,16 +332,16 @@ it('returns the same issue when completion PATCH persisted but its response was 
   expect(() => s.run()).toThrow('Completion response lost');
   expect(readBodyState(String(created!.body), String(created!.html_url))!.requests[0].command).toMatchObject({ issue: 90, finishedAt: expect.any(String), exit: 0 });
   s.run();
-  expect(JSON.parse(s.output[0]).issue.number).toBe(90);
+  expect(JSON.parse(s.output[0]).issue).toBe(90);
   expect(s.gh.mock.calls.filter(call => call[1]!.includes('POST'))).toHaveLength(1);
   expect(s.gh.mock.calls.filter(call => call[1]!.includes('PATCH'))).toHaveLength(1);
 });
 
 it('adds a validated Found in reference without changing dependency readiness', () => {
   const s = scenario();
-  s.run(['--found-in', '#2', '--dry-run']);
-  expect(JSON.parse(s.output[0]).body).toContain('| Found in | #2 |');
-  expect(JSON.parse(s.output[0]).labels).toEqual(['ready']);
+  s.run(['--found-in', '#2', '--dry-run'], s.textArgs);
+  expect(s.output[0]).toContain('| Found in | #2 |');
+  expect(s.output[0]).toContain('labels: ready');
   expect(s.gh).toHaveBeenCalledTimes(1);
   expect(() => s.run(['--found-in', '#1,#2'])).toThrow('one finding');
 });
