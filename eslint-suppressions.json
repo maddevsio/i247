@@ -1,12 +1,4 @@
 {
-  "src/board.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/bootstrap.ts": {
     "complexity": {
       "count": 1
@@ -185,11 +177,6 @@
   },
   "src/verification.ts": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "tests/board.test.ts": {
-    "max-lines": {
       "count": 1
     }
   },
