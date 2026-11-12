@@ -1,3 +1,4 @@
+import { prIntegration } from './pr-integration.js';
 import { githubExec } from './github-process.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
 
@@ -8,15 +9,16 @@ export function prStateLabel(config: ReadinessConfig, facts: PrObservation, rows
   if (!config.stateLabels) return undefined;
   const sources = (source: string) => rows.filter(row => config.outcomes.some(outcome => outcome.id === row.id && outcome.source === source));
   const passed = (items: Row[]) => items.every(row => row.verdict === 'passed');
+  const integration = prIntegration(facts.pull, facts.behind);
   const decisions = [...sources('review'), ...sources('decision')];
   let state: keyof typeof config.stateLabels = 'in-progress';
   if (!facts.pull.draft) {
     if (decisions.some(row => row.verdict === 'failed' || row.verdict === 'blocked')) state = 'changes-requested';
     else if (passed(sources('result'))) {
-      if (passed(decisions) && (facts.behind !== null && facts.behind > 0 || facts.pull.mergeable === false)) state = 'needs-update';
+      if (passed(decisions) && integration?.next.startsWith('merge origin/')) state = 'needs-update';
       else if (passed(sources('ci'))) {
         state = !passed(sources('review')) ? 'in-review' : !passed(sources('decision')) ? 'in-acceptance'
-          : passed(rows.filter(row => row.requiredForDelivery)) ? 'ready-to-deliver' : 'in-progress';
+          : passed(rows.filter(row => row.requiredForDelivery)) && !integration ? 'ready-to-deliver' : 'in-progress';
       }
     }
   }
