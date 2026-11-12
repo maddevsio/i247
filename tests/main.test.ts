@@ -85,7 +85,7 @@ it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 o
   expect(process.exitCode).toBe(2);
 });
 
-it.each(['task-assign', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'deliver'])('refuses unsupported %s schema help with exit 2 instead of a stack trace', command => {
+it.each(['task-assign', 'task-start', 'task-result', 'task-release', 'task-ready', 'deliver'])('refuses unsupported %s schema help with exit 2 instead of a stack trace', command => {
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', 'command-help', command], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expect(result.status).toBe(2);
   expect(result.stderr).toBe('refused: Input schema help supports task-update and task-decision; use make help for verb parameters\ngithub calls: 0 (writes 0)\n');

@@ -1,3 +1,4 @@
+import recorded from './fixtures/attachments-full.json' with { type: 'json' };
 import { commandReceipt } from '../src/command-receipt.js';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -16,7 +17,7 @@ let f: ReturnType<typeof githubFixture>;
 let dir: string;
 let removeDirectory: () => void;
 beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); const temp = temporaryDirectory('github-cli-'); dir = temp.path; removeDirectory = temp.remove; fs.writeFileSync(join(dir, 'config.yaml'), stringify(fixture.configuration())); });
-afterEach(() => { removeDirectory(); });
+afterEach(() => { removeDirectory(); vi.unstubAllGlobals(); });
 const startup = () => ['--config', join(dir, 'config.yaml'), '--role', 'implementer', '--session', 'builder', '--project', 'sample'];
 function request(value: unknown) { const path = join(dir, 'request.json'); fs.writeFileSync(path, JSON.stringify(value)); return path; }
 
@@ -233,4 +234,30 @@ it('preserves unexpected failures inside the JSON parser', () => {
   try {
     expect(() => runCli([...startup(), '--input-file', input, 'github-call', 'github.update'], vi.fn())).toThrow(failure);
   } finally { mocked.mockRestore(); }
+});
+
+it('integrates count, full+json reads, immediate downloads and JSON without signed URLs into task-status', async () => {
+
+    Object.assign(f.issues.get(8)!, { body_html: '<img src="https://example.com/body.png">', user: { login: 'body-author' }, created_at: '2026-11-12T00:00:00Z' });
+    f.comments.set(8, [{ ...recorded.comments[0], body: '', html_url: 'https://github.com/example/repo/issues/8#issuecomment-1' }]);
+    const config = join(dir, 'config.yaml'); fs.writeFileSync(config, stringify(f.config));
+    const args = ['--config', config, '--project', 'sample', '--issue', '8', 'task-status'];
+    const output = vi.fn();
+    runCli(args, output);
+    expect(output.mock.calls[0][0]).toContain('attachments: 2');
+    expect(vi.mocked(execFileSync).mock.calls.filter(call => String(call[1]?.[1]).includes('/issues/8')).every(call => call[1]?.includes('Accept: application/vnd.github.full+json'))).toBe(true);
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response('PNG', { headers: { 'content-type': 'image/png' } })));
+    await runCli([...args, '--attachments', join(dir, 'images'), '--format', 'json'], output);
+    const result = JSON.parse(output.mock.calls[1][0]);
+    expect(result.attachments.count).toBe(2);
+    expect(result.attachments.files).toHaveLength(2);
+    expect(output.mock.calls[1][0]).not.toContain('jwt=');
+    await runCli([...args, '--attachments', join(dir, 'images')], output);
+    expect(output.mock.calls[2][0]).toContain('comment 6828290802');
+    expect(f.calls.some(call => call.patch)).toBe(false);
+    Object.assign(f.issues.get(8)!, { body_html: null }); f.comments.clear();
+    runCli(args, output);
+    expect(output.mock.calls[3][0]).toContain('attachments: 0');
+    runCli([...args, '--format', 'json'], output);
+    expect(JSON.parse(output.mock.calls[4][0]).attachments).toEqual({ count: 0, files: [] });
 });

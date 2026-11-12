@@ -36,7 +36,7 @@ it('repeated missing-current-CI checks publish guidance but never submit duplica
     const result = observe();
     expect(result).toMatchObject({ ready: false, ci: { state: 'needs-ci', sha: candidateSha, ref: 'feature' } });
     expect(f.pull.body).toContain('Current-SHA native CI: needs-ci');
-    expect(result.ci?.command).toContain(`--ref 'feature' --field expected_sha='${candidateSha}'`);
+    expect(result.ci?.command).toContain(`SHA='${candidateSha}' REF='feature'`);
   }
   onlyCiReads();
 });
@@ -62,7 +62,7 @@ it('waits for the existing current pending run and suggests explicit retries onl
   for (const conclusion of ['failure', 'cancelled']) {
     wire.run.conclusion = conclusion;
     wire.jobs[0].conclusion = conclusion;
-    expect(observe()).toMatchObject({ ready: false, ci: { state: 'manual-retry', command: expect.stringContaining('gh run rerun 42'), inspect: expect.stringContaining('--log-failed') } });
+    expect(observe()).toMatchObject({ ready: false, ci: { state: 'manual-retry', command: expect.stringContaining('make ci-dispatch'), inspect: expect.stringContaining('--log-failed') } });
   }
   onlyCiReads();
 });

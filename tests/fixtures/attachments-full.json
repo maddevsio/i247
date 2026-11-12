@@ -1,0 +1,21 @@
+{
+  "issue": {
+    "number": 263,
+    "id": 6353173819,
+    "body_html": "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://private-user-images.githubusercontent.com/fixture.png?jwt=REDACTED\"><img width=\"1187\" height=\"194\" alt=\"image\" src=\"https://private-user-images.githubusercontent.com/fixture.png?jwt=REDACTED\" style=\"max-width: 100%; height: auto; max-height: 194px;; aspect-ratio: 1187 / 194; background-color: var(--bgColor-muted); border-radius: 6px\" class=\"js-gh-image-fallback\"></a>\n<p dir=\"auto\">Root probe: the owner attaches any screenshot in a comment; root checks whether agents can download it with the factory token. Will be closed.</p>",
+    "user": {
+      "login": "blitz-1306"
+    },
+    "created_at": "2026-11-12T15:31:27Z"
+  },
+  "comments": [
+    {
+      "id": 6828290802,
+      "body_html": "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://private-user-images.githubusercontent.com/fixture.png?jwt=REDACTED\"><img width=\"1187\" height=\"194\" alt=\"image\" src=\"https://private-user-images.githubusercontent.com/fixture.png?jwt=REDACTED\" style=\"max-width: 100%; height: auto; max-height: 194px;; aspect-ratio: 1187 / 194; background-color: var(--bgColor-muted); border-radius: 6px\" class=\"js-gh-image-fallback\"></a>",
+      "user": {
+        "login": "blitz-1306"
+      },
+      "created_at": "2026-11-12T15:44:50Z"
+    }
+  ]
+}

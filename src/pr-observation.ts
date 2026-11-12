@@ -28,8 +28,9 @@ const reviewSchema = z.object({ id: z.number(), commit_id: sha, state: z.string(
   user: z.object({ login: z.string() }), html_url: url });
 
 /** Bounded GitHub transport. No shell interpolation, local production store or cached success. */
-export function github(endpoint: string, body?: { body: string; labels?: string[] }): unknown {
+export function github(endpoint: string, body?: { body: string; labels?: string[] }, full = false): unknown {
   const args = ['api', endpoint];
+  if (full) args.push('-H', 'Accept: application/vnd.github.full+json');
   if (body) { assertBodyBudget(body.body, githubBodyByteLimit); args.push('--method', 'PATCH', '--input', '-'); }
   try {
     return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', timeout: 30000,
@@ -42,10 +43,10 @@ export function github(endpoint: string, body?: { body: string; labels?: string[
   }
 }
 
-export function githubPages<T>(endpoint: string, schema: z.ZodType<T>): T[] {
+export function githubPages<T>(endpoint: string, schema: z.ZodType<T>, full = false): T[] {
   const result: T[] = [];
   for (let page = 1; page <= 10; page++) {
-    const entries = z.array(schema).parse(github(`${endpoint}${endpoint.includes('?') ? '&' : '?'}per_page=100&page=${page}`));
+    const entries = z.array(schema).parse(github(`${endpoint}${endpoint.includes('?') ? '&' : '?'}per_page=100&page=${page}`, undefined, full));
     result.push(...entries);
     if (entries.length < 100) return result;
   }

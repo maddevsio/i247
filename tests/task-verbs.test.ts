@@ -103,6 +103,7 @@ it.each(['pending', 'published'])('refuses the second writer during the result %
 });
 
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
+  f.config.projects.sample.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'in-progress', color: 'ededed' } };
   f.config.projects.sample.githubReadiness!.taskDefaults = configuration().projects.sample.githubReadiness!.taskDefaults;
   f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes = f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'decision');
   expect(f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.map(row => row.source)).toEqual(['result', 'ci', 'review']);
@@ -127,6 +128,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   f.issues.get(11)!.body = '| Depends on | #8 |';
   f.issues.get(11)!.labels = [{ name: 'waiting' }];
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
+  expect(f.issues.get(8)!.labels).toEqual([{ name: 'ready' }]);
   expect(branchExists).toBe(false);
   expect(vi.mocked(child.execFileSync).mock.calls.find(c => c[1]?.[0] === 'pr')![1]).not.toContain('--delete-branch');
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true });
@@ -1150,4 +1152,29 @@ it('names conflicts explicitly when refusing delivery before merge or closure', 
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('⚠ conflicts with main');
   expect(f.pull.merged).toBe(false);
   expect(f.issues.get(8)!.state).toBe('open');
+});
+
+it('refuses ordinary delivery while multiple blocking tasks are open and admits peers and reserve use', () => {
+  f.config.projects.sample.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true, useCapacityReserve: true }, 'high'];
+  for (const number of [11, 12]) f.issues.get(number)!.labels = [{ name: 'priority:critical' }];
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => String(args?.[1]).includes('/issues?state=open') && !String(args?.[1]).includes('labels=')
+    ? JSON.stringify([...f.issues.values()].filter(issue => issue.state === 'open')) : transport(command, args, options));
+  run('task-result', { pr: 17, summary: 'Done' }); f.pull.draft = false;
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Delivery blocked by priority: #11, #12');
+  expect(mergeCalls()).toHaveLength(0);
+  f.issues.get(11)!.state = 'closed';
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Delivery blocked by priority: #12');
+  f.issues.get(12)!.labels = [{ name: 'priority:high' }];
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true });
+});
+
+it('allows two blocking peers to deliver independently and spend the reserve', () => {
+  f.config.projects.sample.priorities = [{ name: 'critical', blocksOtherDeliveries: true, useCapacityReserve: true }];
+  f.issues.get(8)!.labels.push({ name: 'priority:critical' });
+  f.issues.get(11)!.labels.push({ name: 'priority:critical' });
+  vi.mocked(githubProcess.githubCore).mockReturnValue({ remaining: 1, limit: 5000, resets_at: '2026-11-12T14:33:00Z' });
+  expect(() => assign()).not.toThrow();
+  run('task-result', { pr: 17, summary: 'Critical done' }); f.pull.draft = false;
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true });
 });

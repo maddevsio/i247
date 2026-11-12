@@ -80,11 +80,11 @@ it('keeps product briefing within ten lines and makes human handoff explicit onl
   const brief = () => renderBriefing(startupContext(config, 'acceptor', 'sample'));
   expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
   expect(brief()).toContain('every AC-NN');
-  expect(brief()).not.toContain('For a human');
+  expect(brief()).not.toContain('NOTES must contain ## For a human');
   expect(brief()).toContain('make decide');
   expect(brief()).not.toContain('make review');
   policy.humanHandoff = true;
-  expect(brief()).toContain('For a human');
+  expect(brief()).toContain('NOTES must contain ## For a human');
   expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
   expect(renderBriefing(startupContext(config, 'coordinator', 'sample'))).toContain('Assign acceptors after review passed');
 });

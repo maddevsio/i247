@@ -32,7 +32,11 @@ const configSchema = z.strictObject({
     root: text,
     policy: policySchema.partial().prefault({}),
 
-    priorities: z.array(identifier).min(1).refine(unique, 'Priorities must be unique').default(['high', 'medium', 'low']),
+    priorities: z.array(z.union([identifier, z.strictObject({ name: identifier, rank: z.number().finite().optional(),
+      blocksOtherDeliveries: z.boolean().optional(), ciPrecedence: z.boolean().optional(), useCapacityReserve: z.boolean().optional(),
+    })])).min(1).refine(values => unique(values.map(value => typeof value === 'string' ? value : value.name)), 'Priorities must be unique')
+      .default([{ name: 'critical', rank: 100, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true },
+        { name: 'high', rank: 80 }, { name: 'medium', rank: 50 }, { name: 'low', rank: 20 }]),
     findingClasses: z.array(identifier).min(1).refine(unique, 'Finding classes must be unique').default(['race', 'stall', 'status-lie', 'contract', 'env', 'process', 'safety']),
     operatingRules: z.array(z.strictObject({
       id: identifier, text: z.string().trim().min(1).max(300),
@@ -61,6 +65,7 @@ const configSchema = z.strictObject({
       metadataBudgetBytes: z.number().int().positive().max(maximumMetadataBudgetBytes).optional(),
       progressLimitMs: z.number().int().positive().optional(),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/),
+      issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: text, color: z.string().regex(/^[a-fA-F0-9]{6}$/) }) }).optional(),
       stateLabels: z.record(z.enum(['in-progress', 'in-review', 'changes-requested', 'in-acceptance', 'ready-to-deliver', 'needs-update']),
         z.strictObject({ name: text, color: z.string().regex(/^[a-fA-F0-9]{6}$/) })).refine(labels => unique(Object.values(labels).map(label => label.name)), 'State label names must be unique').optional(),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique'),
