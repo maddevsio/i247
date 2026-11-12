@@ -68,11 +68,13 @@ NOTES must contain a nonempty `## Checked` section with commands and observation
 `## For a human` section with a URL/command, manual steps and expected result.
 Both sections are preserved in the PR comment. Reject with the failing AC-NN and
 reproduction. Assignment of a later configured purpose refuses until earlier required decisions are published and positive for the live PR head, including assignment retries. Assign acceptors after review passes; deliver after all required
-decisions. The comment starts `<marker>: <VERDICT> @ <full-head-sha>`.
+decisions. The command writes the header `<marker>: <VERDICT> @ <sha>` (with the
+full head SHA) and the request marker. Write only the body in NOTES: findings /
+`Checked` / `For a human`, as required; do not repeat the header or request marker.
 The compatibility `task-decision` JSON interface remains available.
 
 `review.txt` contains the review findings. The harness records the current-cycle
-independent decision before publishing the PR comment, whose first line is
+independent decision before publishing the PR comment. The command supplies the first line,
 `Review: APPROVE @ <full-head-sha>` or `Review: CHANGES @ <full-head-sha>`.
 Decision assignment scopes come from configured outcomes: `review` sources for
 reviewers and `decision` sources for acceptance, independently of the primary scope.
