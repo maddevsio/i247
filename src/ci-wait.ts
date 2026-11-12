@@ -1,13 +1,15 @@
+import { defaultPolicy, type Policy } from './policy.js';
 import { ciSnapshot } from './ci.js';
 
 /** Read-only bounded polling; no dispatches or retries of external writes. */
 export async function waitForCi(
-  config: Parameters<typeof ciSnapshot>[0], request: Parameters<typeof ciSnapshot>[1],
+  config: Parameters<typeof ciSnapshot>[0] & { policy?: Policy }, request: Parameters<typeof ciSnapshot>[1],
   progress: (message: string) => void,
   options: { initial?: ReturnType<typeof ciSnapshot>; intervalMs?: number; timeoutMs?: number } = {},
 ) {
-  const deadline = Date.now() + (options.timeoutMs ?? 30 * 60 * 1000);
-  let interval = options.intervalMs ?? 15000;
+  const policy = request.project === undefined ? config.policy ?? defaultPolicy : config.projects![request.project].policy;
+  const deadline = Date.now() + (options.timeoutMs ?? policy.ciWaitTimeoutMs);
+  let interval = options.intervalMs ?? policy.ciWaitInitialMs;
   let snapshot = options.initial ?? ciSnapshot(config, request);
   let selected = { ...request };
   for (;;) {
@@ -23,7 +25,7 @@ export async function waitForCi(
     }
     await new Promise(resolve => setTimeout(resolve, Math.min(interval, remaining)));
     if (Date.now() >= deadline) continue;
-    interval = options.intervalMs ?? Math.min(interval * 2, 60000);
+    interval = options.intervalMs ?? Math.min(interval * 2, policy.ciWaitMaxMs);
     snapshot = ciSnapshot(config, selected);
   }
 }

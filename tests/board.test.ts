@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -6,7 +7,7 @@ import * as ci from '../src/ci.js';
 import { runCli } from '../src/cli.js';
 import { replaceBodyState, type BodyState } from '../src/github-body.js';
 import { renderBoard } from '../src/output/board.js';
-import { configuration, candidateSha, nativeCiEvidence } from './fixture.js';
+import { configuration, fixtureConfigFile, candidateSha, nativeCiEvidence } from './fixture.js';
 import { canonicalState, bodyTime, taskUrl } from './github-fixture.js';
 import { dependencyHeader } from './dependency-fixture.js';
 
@@ -243,4 +244,26 @@ it('orders ready tasks by configured priority, dependency readiness and age in b
     if (format === 'json') expect(JSON.parse(output[0]).board.tasks.map((task: { issue: number }) => task.issue)).toEqual([4, 5, 3, 2, 1, 6, 7]);
     else expect(output[0]).toContain(renderBoard(board));
   }
+});
+
+
+it.each([['available', 'available'], ['Ready', 'Ready'], ['Ready', 'ready']])('orders board and coordinator briefing by priority for configured %s and native %s labels', (configured, native) => {
+  config.projects.sample.policy.taskReadyLabel = configured;
+  issues = [1, 2].map(number => ({ ...issue(number), labels: [{ name: native }, { name: `priority:${number === 1 ? 'low' : 'high'}` }] }));
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks.map(task => task.issue)).toEqual([2, 1]);
+  expect(board.actionable.map(task => task.issue)).toEqual([2, 1]);
+  const file = fixtureConfigFile();
+  try {
+    writeFileSync(file.path, JSON.stringify(config));
+    for (const format of ['json', 'text']) {
+      const output: string[] = [];
+      runCli(['briefing', '--config', file.path, '--project', 'sample', '--role', 'coordinator', '--format', format], value => output.push(value));
+      if (format === 'json') {
+        const briefing = JSON.parse(output[0]);
+        expect(briefing.board.tasks.map((task: { issue: number }) => task.issue)).toEqual([2, 1]);
+        expect(briefing.board.actionable.map((task: { issue: number }) => task.issue)).toEqual([2, 1]);
+      } else expect(output[0]).toContain(renderBoard(board));
+    }
+  } finally { file.remove(); }
 });

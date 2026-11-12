@@ -38,7 +38,7 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('deliver-queue requires project GitHub readiness');
   const limit = max === undefined ? Infinity : positive.parse(max);
-  const settings = { ...project.githubReadiness, root: project.root };
+  const settings = { ...project.githubReadiness, root: project.root, policy: project.policy };
   const root = `repos/${settings.repository}`;
   const issues = githubPages(`${root}/issues?state=open`, issueSchema);
   const entries: Entry[] = [];

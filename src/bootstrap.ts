@@ -1,7 +1,7 @@
+import { defaultPolicy } from './policy.js';
 import { resolve } from 'node:path';
 import { operatingRules } from './operating-rules.js';
 import { runtimeRoot } from './harness-runtime.js';
-import { decisionNotesLimit } from './decision-notes.js';
 import { decisionsFor } from './decisions.js';
 import type { FactoryConfig } from './config.js';
 import { roleCommands } from './command-catalog.js';
@@ -20,6 +20,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
   const output = JSON.stringify({
     version: 1,
     kind: 'startup-context',
+    policy: Object.fromEntries(Object.entries(project.policy).filter(([key, value]) => value !== defaultPolicy[key as keyof typeof defaultPolicy])),
     operatingRules: operatingRules(project, roleId),
     role: roleId,
     project: { id: projectId, root: project.root, language: project.language, context: project.context },
@@ -32,7 +33,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
     taskTemplate: roleId === config.topology.coordinator ? '.github/ISSUE_TEMPLATE/task.md' : null,
     taskCreation: roleId === config.topology.coordinator && role.permissions.includes('github.update')
-      ? `Create tasks only with make task-new ROLE=${roleId} SESSION=<actual-T3-thread-id> TITLE=<title> INPUT=<sections.md>. Do not create issues manually.` : null,
+      ? `Create tasks only with make task-new ROLE=${roleId} SESSION=<actual-T3-thread-id> TITLE=<title> INPUT=<sections.md> PRIORITY=<configured-name>. Do not create issues manually.` : null,
     admission: 'Implementer assignment requires ready and forbids backlog or waiting. Only root may leave backlog with task-edit STATE=auto; coordinator uses task-ready after dependencies close.',
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
     deliveryAuthority: project.deliveryAuthority ?? { kind: 'user' },
@@ -53,8 +54,8 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
       'Product acceptance: run the product from the exact PR head as a user through CLI, API or UI; do not review code.',
       'Walk every AC-NN. NOTES must contain ## Checked: commands run and observed results per AC-NN.',
       ...(decision.humanHandoff ? ['NOTES must contain ## For a human: URL or command, manual steps and expected result.'] : []),
-      `Reject with ${decision.verdicts.negative}, naming the failing AC-NN and reproduction; otherwise use ${decision.verdicts.positive}. NOTES limit: ${decisionNotesLimit} characters.`,
-    ] : [`Review the exact PR head independently; record findings and revision-bound evidence in NOTES (limit: ${decisionNotesLimit} characters).`] : null,
+      `Reject with ${decision.verdicts.negative}, naming the failing AC-NN and reproduction; otherwise use ${decision.verdicts.positive}. NOTES limit: ${project.policy.decisionNotesCharacters} characters.`,
+    ] : [`Review the exact PR head independently; record findings and revision-bound evidence in NOTES (limit: ${project.policy.decisionNotesCharacters} characters).`] : null,
     decisionSequence: roleId === config.topology.coordinator ? 'Assign only when task-status shows no pending publication. Assign acceptors after review passed; deliver after all required configured decisions.' : null,
     threadTitles: 'Title assigned T3 threads with the task-assign alias: <role>-<issue>, with -c<cycle> after the first cycle and -<ordinal> for replacements within a cycle. Never invent the alias.',
     commands: roleCommands(config, roleId).filter(c => !decision || c.command !== 'make review' || decision.guidance === 'code-review'),

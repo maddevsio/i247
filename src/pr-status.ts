@@ -93,9 +93,8 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   if (pending) blockers.unshift({ criterion: 'Publication pending', owner: config.bodyWriter, next: `Retry operation ${pending.id} with the same request` });
   const integration = prIntegration(facts.pull, facts.behind, metadata?.assignment?.owner);
   if (!facts.pull.merged && facts.pull.state === 'open' && facts.behind === null && !integration) {
-    const base = facts.pull.base?.ref ?? 'main';
     blockers.unshift({ criterion: 'Base ancestry unknown', owner: 'Implementer',
-      next: `Merge origin/${base}, rerun CI, task-result` });
+      next: 'Merge the PR base branch, rerun CI, task-result' });
   }
   if (!facts.pull.merged && facts.pull.state === 'open' && integration) blockers.unshift(integration);
   const first = blockers[0];

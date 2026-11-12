@@ -1,3 +1,4 @@
+import { defaultPolicy } from './policy.js';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -84,13 +85,13 @@ function kimiIdentity(): { token: string; source: 'kimi.code_usages' | 'kimi.cod
   return { token: token.data, source, identity: source + '\0' + token.data };
 }
 
-export async function collectKimi(): Promise<ProductQuota> {
+export async function collectKimi(historyMs = defaultPolicy.capacityHistoryMs): Promise<ProductQuota> {
   try {
     const { token, source, identity } = kimiIdentity();
     const quota = await quotaHistory('kimi', identity, async () => {
       const windows = kimiWindows(await usageIO.readQuotaUsage('kimi', token));
       return observedQuota(source, [{ windows }], null);
-    }, () => kimiIdentity().identity);
+    }, () => kimiIdentity().identity, historyMs);
     return { product: 'kimi', quota };
   } catch (error) {
     return { product: 'kimi', quota: failedQuota(quotaReason(error)) };
