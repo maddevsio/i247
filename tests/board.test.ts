@@ -84,11 +84,11 @@ it('routes an otherwise complete conflicting candidate to its implementer before
 it('keeps unlinked null PR bodies and novel integration states conservative without CI fanout', () => {
   ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, ownerBoardFixture.owned(1, 1))];
   ownerBoardFixture.boardState.pulls = [{ ...ownerBoardFixture.pull(1), mergeable_state: 'new_state' }, { ...ownerBoardFixture.pull(2), body: null }];
-  let board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'i247');
+  let board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
   expect(board.tasks[0].readiness?.wait).toContain('mergeability unknown');
-  ownerBoardFixture.boardState.config.projects.i247.githubReadiness!.taskDefaults!.outcomes = ownerBoardFixture.boardState.config.projects.i247.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'ci');
+  ownerBoardFixture.boardState.config.projects.example.githubReadiness!.taskDefaults!.outcomes = ownerBoardFixture.boardState.config.projects.example.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'ci');
   vi.mocked(ci.ciSnapshot).mockClear();
-  board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'i247');
+  board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
   expect(board.tasks[0].pr?.number).toBe(101);
   expect(ci.ciSnapshot).not.toHaveBeenCalled();
 });

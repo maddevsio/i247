@@ -6,7 +6,7 @@ import { completePage } from './board-graphql-fixture.js';
 
 vi.mock('../src/ci-api.js', () => ({ ciApi: vi.fn() }));
 function scenario() {
-  const settings = configuration().projects.i247.githubReadiness!;
+  const settings = configuration().projects.example.githubReadiness!;
   const native = nativeCiEvidence();
   const run = native.run!;
   const suite = { app: { slug: 'github-actions' }, status: run.status.toUpperCase(), conclusion: run.conclusion!.toUpperCase(), createdAt: run.created_at, updatedAt: run.updated_at,
