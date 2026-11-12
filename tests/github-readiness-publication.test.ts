@@ -6,7 +6,7 @@ import { confirmPrCheck, prCheck, prStatus, publishReadiness, readinessMarkdown 
 import * as ownerTaskStatus from '../src/task-status.js';
 
 it('publishes the issue 12 result and independent review from its own configured facts', () => {
-  ownerGithubUpdateFixture.updateState.f.config.projects.sample.githubReadiness!.taskDefaults = ownerGithubUpdateFixture.configuration().projects.sample.githubReadiness!.taskDefaults;
+  ownerGithubUpdateFixture.updateState.f.config.projects.example.githubReadiness!.taskDefaults = ownerGithubUpdateFixture.configuration().projects.example.githubReadiness!.taskDefaults;
   const state = ownerGithubUpdateFixture.canonicalState(12);
   state.assignment!.scope = ['TASK-RESULT'];
   ownerGithubUpdateFixture.updateState.f.setState(state);
@@ -18,10 +18,10 @@ it('publishes the issue 12 result and independent review from its own configured
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).not.toContain('P8-OUTPUT');
   expect(ownerGithubUpdateFixture.updateState.f.state().progress).toBeNull();
   expect(ownerGithubUpdateFixture.updateState.f.state(12).progress?.sha).toBe(ownerGithubUpdateFixture.candidateSha);
-  expect(ownerGithubUpdateFixture.update({ projectId: 'sample', issue: 12, requestId: input.requestId, action: 'retry' }).status).toBe('published');
-  const assigned = { projectId: 'sample', issue: 12, expectedVersion: ownerGithubUpdateFixture.updateState.f.state(12).version, requestId: 'issue12-review-assignment', action: 'assign-decision', purpose: 'review', targetId: 'review-12', targetOwner: 'reviewer', targetRole: 'reviewer', targetSession: ownerGithubUpdateFixture.actors.reviewer.sessionId, targetReference: 't3-thread://v2/environment/independent', scope: ['TASK-REVIEW'] };
+  expect(ownerGithubUpdateFixture.update({ projectId: 'example', issue: 12, requestId: input.requestId, action: 'retry' }).status).toBe('published');
+  const assigned = { projectId: 'example', issue: 12, expectedVersion: ownerGithubUpdateFixture.updateState.f.state(12).version, requestId: 'issue12-review-assignment', action: 'assign-decision', purpose: 'review', targetId: 'review-12', targetOwner: 'reviewer', targetRole: 'reviewer', targetSession: ownerGithubUpdateFixture.actors.reviewer.sessionId, targetReference: 't3-thread://v2/environment/independent', scope: ['TASK-REVIEW'] };
   ownerGithubUpdateFixture.update(assigned, ownerGithubUpdateFixture.actors.coordinator);
-  const review = { projectId: 'sample', issue: 12, expectedVersion: ownerGithubUpdateFixture.updateState.f.state(12).version, requestId: 'issue12-review', action: 'record', assignmentId: 'review-12', purpose: 'review', pr: 17, sha: ownerGithubUpdateFixture.candidateSha, workCycle: 1, scope: ['TASK-REVIEW'], verdict: 'passed', evidence: [ownerGithubUpdateFixture.taskUrl(12)], reason: 'Independent review' };
+  const review = { projectId: 'example', issue: 12, expectedVersion: ownerGithubUpdateFixture.updateState.f.state(12).version, requestId: 'issue12-review', action: 'record', assignmentId: 'review-12', purpose: 'review', pr: 17, sha: ownerGithubUpdateFixture.candidateSha, workCycle: 1, scope: ['TASK-REVIEW'], verdict: 'passed', evidence: [ownerGithubUpdateFixture.taskUrl(12)], reason: 'Independent review' };
   expect(() => ownerGithubUpdateFixture.decide(review, ownerGithubUpdateFixture.actors.implementer)).toThrow();
   expect(ownerGithubUpdateFixture.decide(review, ownerGithubUpdateFixture.actors.reviewer)).toMatchObject({ ready: false });
   expect(ownerGithubUpdateFixture.updateState.f.state(12).decisions).toHaveLength(1);

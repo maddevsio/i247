@@ -103,7 +103,7 @@ it.each([false, true])('edits a task-new creation before its first assignment wi
   files.writeFileSync(s.configPath, JSON.stringify(fixture.config));
   files.writeFileSync(s.input, header ? markdown.requirementsText(created) : source);
   const output: string[] = [];
-  runCli(['task-edit', '--config', s.configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--issue', '8', '--input-file', s.input, '--format', 'json'], text => output.push(text));
+  runCli(['task-edit', '--config', s.configPath, '--project', 'example', '--role', 'coordinator', '--session', 'actual-thread', '--issue', '8', '--input-file', s.input, '--format', 'json'], text => output.push(text));
   expect(fixture.state().assignment).toBeNull();
   expect(fixture.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', exit: 0 });
   expect(markdown.requirementsText(JSON.parse(output[0]).body)).toBe(markdown.requirementsText(created));

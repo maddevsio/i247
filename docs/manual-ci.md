@@ -3,8 +3,10 @@
 Feature pushes and PRs do not start CI. Main pushes do; candidates use
 `workflow_dispatch` after local `make check`; CI runs the same `make check` on the exact SHA.
 
+For this repository's default configuration:
+
 ```sh
-make ci-status PROJECT=sample SHA=<full-head-sha> PR=<number> REF=<feature-branch>
+make ci-status PROJECT=i247 SHA=<full-head-sha> PR=<number> REF=<feature-branch>
 ```
 
 Read the returned `next` action:

@@ -10,7 +10,7 @@ it('records own scoped decision, shares it with task/PR views, revokes without d
   ownerGithubUpdateFixture.assign();
   expect(() => ownerGithubUpdateFixture.assign('accept-assignment', 'acceptance', 'duplicate-assignment')).toThrow('already assigned');
   expect(ownerGithubUpdateFixture.decide(ownerGithubUpdateFixture.decision())).toMatchObject({ ready: true });
-  expect(ownerGithubUpdateFixture.decide({ projectId: 'sample', issue: 8, requestId: 'decision', action: 'retry' })).toMatchObject({ changed: false });
+  expect(ownerGithubUpdateFixture.decide({ projectId: 'example', issue: 8, requestId: 'decision', action: 'retry' })).toMatchObject({ changed: false });
   const status = ownerPrStatus.prStatus(ownerGithubUpdateFixture.settings(), ownerPrObservation.observePr(ownerGithubUpdateFixture.settings(), 17));
   expect(status.rows[0]).toMatchObject({ verdict: 'passed', owner: expect.stringContaining('acceptor') });
   const state = ownerGithubUpdateFixture.updateState.f.state(); state.progress = { sha: ownerGithubUpdateFixture.candidateSha, reason: 'Worker handoff', next: 'Observe', trigger: 'Event', evidence: [], slices: [], at: ownerGithubUpdateFixture.bodyTime }; ownerGithubUpdateFixture.updateState.f.setState(state);

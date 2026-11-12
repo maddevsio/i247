@@ -6,7 +6,7 @@ import * as configApi from '../src/config.js';
 
 it('validates configured argv and relative source paths before command execution', () => {
   const configured = configApi.parseConfig({ ...config, capacitySource: { command: ['make', '-s', 'agent-capacity'], cwd: 'fleet', cacheFile: 'cache.json' } }, directory);
-  expect(JSON.parse(bootstrapApi.startupContext(configured, 'coordinator', 'sample')).capacity).toEqual({ source: 'command', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows current advisory provider observations' });
+  expect(JSON.parse(bootstrapApi.startupContext(configured, 'coordinator', 'example')).capacity).toEqual({ source: 'command', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows current advisory provider observations' });
   expect(execute).not.toHaveBeenCalled();
   expect(configured.capacitySource).toMatchObject({ cwd: join(directory, 'fleet'), cacheFile: join(directory, 'cache.json') });
   for (const bad of [{ command: [] }, { cwd: ' ' }, { cacheFile: '' }, { unknown: true }]) {

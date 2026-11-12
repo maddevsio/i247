@@ -11,8 +11,8 @@ it('uses the builtin collector when no external source is configured', async () 
   const builtin = vi.spyOn(await import('../src/capacity-native.js'), 'builtinCapacity').mockResolvedValue({ ...snapshot, products: [] });
   expect(await capacity.capacitySnapshot(config)).toEqual({ ...snapshot, github: null, githubGraphql: null });
   expect(builtin).toHaveBeenLastCalledWith(3600000);
-  config.projects.sample.policy.capacityHistoryMs = 7;
-  await capacity.capacitySnapshot(config, 'sample');
+  config.projects.example.policy.capacityHistoryMs = 7;
+  await capacity.capacitySnapshot(config, 'example');
   expect(builtin).toHaveBeenLastCalledWith(7);
 });
 
@@ -21,10 +21,10 @@ it('includes live GitHub core quota alongside external observations without cach
   expect((await capacity.capacitySnapshot(config)).github).toEqual({ remaining: 123, limit: 5000, resets_at: '2026-11-10T14:33:00Z', reserve: 1000, status: 'low' });
   vi.mocked(graphql.githubGraphqlQuota).mockReturnValue({ remaining: 4321, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
   expect((await capacity.capacitySnapshot(config)).githubGraphql).toEqual({ remaining: 4321, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
-  config.projects.other = { ...config.projects.sample, capacity: { github: { reserve: 2000 } } };
+  config.projects.other = { ...config.projects.example, capacity: { github: { reserve: 2000 } } };
   expect((await capacity.capacitySnapshot(config)).github).toMatchObject({ reserve: 2000, status: 'low' });
   config.projects.other.capacity.github.reserve = 0;
-  config.projects.sample.capacity.github.reserve = 123;
+  config.projects.example.capacity.github.reserve = 123;
   expect((await capacity.capacitySnapshot(config)).github).toMatchObject({ reserve: 123, status: 'available' });
   vi.mocked(githubProcess.githubCore).mockReturnValue(null);
   expect(await capacity.capacitySnapshot(config)).toMatchObject({ cached: true, github: null });
@@ -37,9 +37,9 @@ it('applies factory and selected project reuse/freshness timings and rejects unk
   await capacity.capacitySnapshot(config);
   vi.mocked(Date.now).mockReturnValue(Date.parse(observed) + 10);
   expect((await capacity.capacitySnapshot(config)).cached).toBe(false);
-  config.projects.sample.policy.capacityReuseMs = 50;
-  config.projects.sample.policy.capacityFreshMs = 5;
-  expect(await capacity.capacitySnapshot(config, 'sample')).toMatchObject({ cached: true, status: 'unknown', reason: 'stale' });
+  config.projects.example.policy.capacityReuseMs = 50;
+  config.projects.example.policy.capacityFreshMs = 5;
+  expect(await capacity.capacitySnapshot(config, 'example')).toMatchObject({ cached: true, status: 'unknown', reason: 'stale' });
   expect(await capacity.capacitySnapshot(config)).toMatchObject({ cached: true, status: 'available' });
   await expect(capacity.capacitySnapshot(config, 'missing')).rejects.toThrow('Unknown project');
 });

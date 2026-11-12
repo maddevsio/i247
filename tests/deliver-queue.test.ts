@@ -9,7 +9,7 @@ import { canonicalText } from './github-fixture.js';
 
 
 it('delivers by priority and approval age with conflicting labels unprioritized; reruns are empty', async () => {
-  queueState.config.projects.sample.priorities = ['urgent', 'high', 'medium', 'low'];
+  queueState.config.projects.example.priorities = ['urgent', 'high', 'medium', 'low'];
   add(1, [], '2026-11-01T00:00:00Z'); add(2, ['priority:high']); add(3, ['unrelated', 'priority:urgent', 'priority:low']); add(4, [], '2026-11-01T00:00:00Z');
   const result = await run();
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(4);
@@ -20,7 +20,7 @@ it('delivers by priority and approval age with conflicting labels unprioritized;
 });
 
 it('bounds candidate attempts and reads configured priority names', async () => {
-  queueState.config.projects.sample.priorities = ['first'];
+  queueState.config.projects.example.priorities = ['first'];
   add(1); add(2, ['priority:first']);
   expect(await run(1)).toMatchObject({ delivered: 1, remaining: 1 }); expect(queueState.merged).toEqual([2]);
   expect((await run()).delivered).toBe(1);
@@ -31,8 +31,8 @@ it('reports pending publications with exact owner retry JSON and continues', asy
   edit(1, state => { state.requests[0].publication!.status = 'pending'; });
   edit(2, state => { state.requests[1].publication!.status = 'pending'; state.requests[1].tool = 'github.decision'; });
   expect(await run()).toMatchObject({ delivered: 1, entries: [
-    { next: expect.stringContaining('task-update PROJECT=sample ROLE=implementer SESSION=builder') },
-    { next: expect.stringMatching(/task-decision PROJECT=sample ROLE=reviewer SESSION=reviewer.*"requestId":"reviewer","action":"retry"/) },
+    { next: expect.stringContaining('task-update PROJECT=example ROLE=implementer SESSION=builder') },
+    { next: expect.stringMatching(/task-decision PROJECT=example ROLE=reviewer SESSION=reviewer.*"requestId":"reviewer","action":"retry"/) },
     { status: 'delivered' },
   ] });
 });
@@ -48,21 +48,21 @@ it('ignores unmanaged, inactive, unapproved and resultless issues and PR list en
 });
 
 it('requires configured decision purposes rather than selecting unreviewed scopes', async () => {
-  add(1); queueState.config.projects.sample.githubReadiness!.taskDefaults!.outcomes = queueState.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source === 'result');
+  add(1); queueState.config.projects.example.githubReadiness!.taskDefaults!.outcomes = queueState.config.projects.example.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source === 'result');
   expect((await run()).entries).toEqual([]);
 });
 
 it('enforces trusted coordinator identity, project contract and positive bounds', async () => {
-  expect(() => deliverQueue(queueState.config, 'sample', actors.implementer)).toThrow('coordinator');
+  expect(() => deliverQueue(queueState.config, 'example', actors.implementer)).toThrow('coordinator');
   expect(() => deliverQueue(queueState.config, 'missing', actors.coordinator)).toThrow('readiness');
   expect(() => run(0)).toThrow();
-  delete queueState.config.projects.sample.githubReadiness;
+  delete queueState.config.projects.example.githubReadiness;
   expect(() => run()).toThrow('readiness');
 });
 
 
 it('uses numeric rank before approval age, blocks ordinary delivery and lifts the gate after peers close', async () => {
-  queueState.config.projects.sample.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', rank: 90 }, { name: 'high', rank: 80 }];
+  queueState.config.projects.example.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', rank: 90 }, { name: 'high', rank: 80 }];
   add(1, ['priority:high']); add(2, ['priority:critical']); add(3, ['priority:critical']); add(4, ['priority:custom']);
   expect((await run()).delivered).toBe(4);
   expect(queueState.merged).toEqual([2, 3, 4, 1]);
@@ -70,7 +70,7 @@ it('uses numeric rank before approval age, blocks ordinary delivery and lifts th
 
 
 it('reports a live blocking issue before merge preparation or CI', async () => {
-  queueState.config.projects.sample.priorities = [{ name: 'critical', blocksOtherDeliveries: true }, 'high'];
+  queueState.config.projects.example.priorities = [{ name: 'critical', blocksOtherDeliveries: true }, 'high'];
   add(1, ['priority:high']); add(2, ['priority:critical']); edit(2, state => { state.progress = null; });
   const result = await run();
   expect(result.entries).toContainEqual(expect.objectContaining({ issue: 1, status: 'skipped', next: 'Delivery blocked by priority: #2' }));
@@ -78,7 +78,7 @@ it('reports a live blocking issue before merge preparation or CI', async () => {
   const loader = vi.spyOn(configFile, 'loadConfig').mockReturnValue(queueState.config);
   const output: string[] = [];
   try {
-    await runCli(['deliver-queue', '--config', 'fixture.yaml', '--project', 'sample', '--role', 'coordinator', '--session', 'bound', '--format', 'json'], text => output.push(text));
+    await runCli(['deliver-queue', '--config', 'fixture.yaml', '--project', 'example', '--role', 'coordinator', '--session', 'bound', '--format', 'json'], text => output.push(text));
     expect(process.exitCode).toBe(2);
     expect(JSON.parse(output[0]).entries[0].next).toBe('Delivery blocked by priority: #2');
   } finally { process.exitCode = 0; loader.mockRestore(); }
