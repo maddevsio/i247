@@ -8,20 +8,20 @@ import { configuration } from './fixture.js';
 
 it('resolves defaults, factory policy and partial project overrides without cross-project leakage', () => {
   const config = configuration();
-  const { policy: omitted, ...project } = config.projects.sample;
+  const { policy: omitted, ...project } = config.projects.example;
   expect(omitted).toEqual(defaultPolicy);
   const parsed = parseConfig({ ...config, policy: { ciWaitInitialMs: 7, decisionNotesCharacters: 18000 }, projects: {
-    sample: { ...project, priorities: ['urgent', 'routine'], policy: { ciWaitMaxMs: 17 } }, other: project,
+    example: { ...project, priorities: ['urgent', 'routine'], policy: { ciWaitMaxMs: 17 } }, other: project,
   } });
   expect(parsed.policy).toEqual({ ...defaultPolicy, ciWaitInitialMs: 7, decisionNotesCharacters: 18000 });
-  expect(parsed.projects.sample.priorities).toEqual(['urgent', 'routine']);
-  expect(parsed.projects.sample.policy).toEqual({ ...parsed.policy, ciWaitMaxMs: 17 });
+  expect(parsed.projects.example.priorities).toEqual(['urgent', 'routine']);
+  expect(parsed.projects.example.policy).toEqual({ ...parsed.policy, ciWaitMaxMs: 17 });
   expect(parsed.projects.other.policy).toEqual(parsed.policy);
-  const source = startupContext(parsed, 'implementer', 'sample');
+  const source = startupContext(parsed, 'implementer', 'example');
   expect(JSON.parse(source).policy).toEqual({ ciWaitInitialMs: 7, ciWaitMaxMs: 17, decisionNotesCharacters: 18000 });
   expect(renderBriefing(source)).toContain('policy.ciWaitMaxMs: 17');
-  expect(renderBriefing(startupContext(parsed, 'reviewer', 'sample'))).toContain('policy.decisionNotesCharacters: 18000');
-  expect(JSON.parse(startupContext(configuration(), 'implementer', 'sample')).policy).toEqual({});
+  expect(renderBriefing(startupContext(parsed, 'reviewer', 'example'))).toContain('policy.decisionNotesCharacters: 18000');
+  expect(JSON.parse(startupContext(configuration(), 'implementer', 'example')).policy).toEqual({});
 });
 
 it('rejects unknown keys, invalid values and conflicting resolved policies at both levels', () => {
@@ -30,7 +30,7 @@ it('rejects unknown keys, invalid values and conflicting resolved policies at bo
     { capacityHistoryMs: Number.MAX_SAFE_INTEGER + 1 }, { taskReadyLabel: ' ' }, { taskWaitingLabel: 'x'.repeat(51) },
     { ciWaitInitialMs: 60001 }, { taskReadyLabel: 'waiting' }]) {
     expect(() => parseConfig({ ...config, policy })).toThrow();
-    expect(() => parseConfig({ ...config, projects: { sample: { ...config.projects.sample, policy } } })).toThrow();
+    expect(() => parseConfig({ ...config, projects: { example: { ...config.projects.example, policy } } })).toThrow();
   }
 });
 
@@ -44,11 +44,11 @@ it('bounds raw NOTES by the selected character policy before trimming', () => {
 
 it('rejects case-only label collisions in factory policy and across project inheritance', () => {
   const config = configuration();
-  const { policy: inherited, ...project } = config.projects.sample;
+  const { policy: inherited, ...project } = config.projects.example;
   expect(inherited.taskReadyLabel).toBe('ready');
   for (const [first, second] of [['taskReadyLabel', 'taskWaitingLabel'], ['taskReadyLabel', 'taskBacklogLabel'], ['taskWaitingLabel', 'taskBacklogLabel']]) {
     const policy = { [first]: 'Ready', [second]: 'ready' };
     expect(() => parseConfig({ ...config, policy })).toThrow('Task labels must differ');
-    expect(() => parseConfig({ ...config, policy: { [first]: 'Ready' }, projects: { sample: { ...project, policy: { [second]: 'ready' } } } })).toThrow('Task labels must differ');
+    expect(() => parseConfig({ ...config, policy: { [first]: 'Ready' }, projects: { example: { ...project, policy: { [second]: 'ready' } } } })).toThrow('Task labels must differ');
   }
 });

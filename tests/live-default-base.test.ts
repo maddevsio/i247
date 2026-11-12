@@ -7,7 +7,7 @@ import { deliverCandidate } from '../src/verb-publication.js';
 
 it('uses the live default tip for status, check and delivery despite an unchanged PR snapshot', () => {
   deliveryCandidate();
-  const settings = readinessForIssue(verbState.f.config.projects.sample.githubReadiness!, 8);
+  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
   const cached = observePr(settings, 17);
   const staleBase = verbState.f.pull.base.sha;
   const tip = 'e'.repeat(40);
@@ -39,7 +39,7 @@ it('uses the live default tip for status, check and delivery despite an unchange
 
 it('refuses delivery when the live branch cannot be observed', () => {
   deliveryCandidate();
-  const settings = readinessForIssue(verbState.f.config.projects.sample.githubReadiness!, 8);
+  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
   verbState.f.hook(endpoint => {
     if (endpoint.endsWith('/branches/main')) throw new Error('Live branch unavailable');
   });

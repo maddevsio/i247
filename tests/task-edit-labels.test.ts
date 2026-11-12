@@ -76,10 +76,10 @@ it('preserves unexpected failures rather than relabeling them as input refusals'
 
 it('uses project labels and input limits while editing existing tasks', () => {
   const s = editing();
-  const policy = s.f.config.projects.sample.policy;
+  const policy = s.f.config.projects.example.policy;
   Object.assign(policy, { taskReadyLabel: 'available', taskWaitingLabel: 'dependent', taskBacklogLabel: 'later' });
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
-  s.f.config.projects.sample.priorities = ['urgent'];
+  s.f.config.projects.example.priorities = ['urgent'];
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   s.run(['--dry-run', '--priority', 'urgent', '--format', 'json']);
   expect(JSON.parse(s.output.at(-1)!).labels).toEqual(['ready', 'available', 'priority:urgent']);
@@ -91,7 +91,7 @@ it('uses project labels and input limits while editing existing tasks', () => {
 
 it('accepts canonical label casing on edit readback and reuses a completed case-only retry', () => {
   const s = editing();
-  s.f.config.projects.sample.policy.taskReadyLabel = 'Ready';
+  s.f.config.projects.example.policy.taskReadyLabel = 'Ready';
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   s.f.afterWrite(() => { for (const label of s.f.issues.get(8)!.labels) label.name = label.name.toLowerCase(); });
   s.run();

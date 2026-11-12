@@ -23,10 +23,10 @@ export function scenario() {
   files.writeFileSync(configPath, JSON.stringify(config));
   files.writeFileSync(input, source);
   const output: string[] = [];
-  const args = ['--config', configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--priority', 'high', '--format', 'json', '--input-file', input, 'task-new'];
+  const args = ['--config', configPath, '--project', 'example', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--priority', 'high', '--format', 'json', '--input-file', input, 'task-new'];
   const textArgs = args.map(arg => arg === 'json' ? 'text' : arg);
   const run = (extra: string[] = [], base = args) => cli.runCli([...base, ...extra], text => output.push(text));
-  const own = (extra: Record<string, string | boolean | undefined> = {}) => creation.runTaskNew({ config: configPath, project: 'sample', role: 'coordinator', session: 'actual-thread', title: 'New task', priority: 'high', format: 'json', 'input-file': input, ...extra }, ['task-new'], text => output.push(text));
+  const own = (extra: Record<string, string | boolean | undefined> = {}) => creation.runTaskNew({ config: configPath, project: 'example', role: 'coordinator', session: 'actual-thread', title: 'New task', priority: 'high', format: 'json', 'input-file': input, ...extra }, ['task-new'], text => output.push(text));
   const gh = vi.mocked(execFileSync);
   gh.mockReset();
   let savedBody = '';

@@ -1,6 +1,6 @@
 version: 1
 projects:
-  sample:
+  i247:
     root: ..
     priorities:
       - { name: critical, rank: 100, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true }

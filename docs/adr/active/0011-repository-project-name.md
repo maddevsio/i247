@@ -17,7 +17,7 @@ superseded_by: null
 
 ## Decision
 
-- Repository id — rename this repository's sample id to project-24-7.
+- Repository id — rename this repository's old project id to i247 (owner update 2026-11-13; #210). The repository slug is unchanged here.
 - Generic examples — use neutral placeholders.
 - PROJECT — keep required.
 

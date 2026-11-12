@@ -15,7 +15,7 @@ afterAll(fixtureFile.remove);
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 
 export function run(command: string, fields = {}, actor = actors.implementer) {
-  return runTaskVerb(verbState.f.config, actor, { command, projectId: 'sample', issue: 8, ...fields });
+  return runTaskVerb(verbState.f.config, actor, { command, projectId: 'example', issue: 8, ...fields });
 }
 
 export const assign = (role = 'reviewer', session = role) => run('task-assign', { targetRole: role, targetSession: session }, actors.coordinator);
@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
   vi.mocked(child.execFileSync).mockReset();
   verbState.f = githubFixture();
-  verbState.f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
+  verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push(
     { id: 'REVIEW', meaning: 'Independent review', source: 'review', next: 'Review candidate', requiredForDelivery: false },
     { id: 'ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Accept candidate', requiredForDelivery: false },
   );
@@ -61,10 +61,10 @@ beforeEach(() => {
   });
 });
 
-export const args = ['--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8'];
+export const args = ['--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', '--session', 'builder', '--issue', '8'];
 
 export function configured(withResult = true) {
-  const settings = verbState.f.config.projects.sample.githubReadiness!;
+  const settings = verbState.f.config.projects.example.githubReadiness!;
   settings.decisions = {
     review: { roles: ['reviewer'], criterion: 'REVIEW', marker: 'Inspection', verdicts: { positive: 'approve', negative: 'changes' }, required: 'all', kind: 'agent', guidance: 'code-review', humanHandoff: false },
     acceptance: { roles: ['acceptor', 'business'], criterion: 'ACCEPTANCE', marker: 'Product', verdicts: { positive: 'accept', negative: 'reject' }, required: 'all', kind: 'agent', guidance: 'product', humanHandoff: false },

@@ -11,7 +11,7 @@ it('provides a concise authorized CLI command with JSON only and no database', a
   const output: string[] = [];
   const args = ['--config', path, '--role', 'coordinator', '--session', 'capacity-operator'];
   await cli.runCli(['--format', 'json', ...args, 'capacity'], value => { output.push(value); });
-  await cli.runCli(['--format', 'json', ...args, '--project', 'sample', 'capacity'], value => output.push(value));
+  await cli.runCli(['--format', 'json', ...args, '--project', 'example', 'capacity'], value => output.push(value));
   expect(JSON.parse(output[1])).toMatchObject({ source: 'command', cached: true });
   expect(JSON.parse(output[0])).toMatchObject({ source: 'command', products: [{ product: 'codex' }] });
   await cli.runCli([...args, 'capacity'], value => output.push(value));

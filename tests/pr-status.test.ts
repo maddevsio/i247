@@ -5,7 +5,7 @@ import * as ownerPrStatus from '../src/pr-status.js';
 
 it('keeps all configured outcomes, unknown cycle/decisions, exact head and self-explanatory native statuses', () => {
   const result = ownerPrStatusFixture.status();
-  expect(result.rows.map(r => r.id)).toEqual(ownerPrStatusFixture.sample().outcomes.map(r => r.id));
+  expect(result.rows.map(r => r.id)).toEqual(ownerPrStatusFixture.example().outcomes.map(r => r.id));
   expect(result).toMatchObject({ head: ownerPrStatusFixture.candidateSha, cycle: 'unknown', readiness: expect.stringContaining('incomplete') });
   expect(result.rows[1]).toMatchObject({ status: '✅ passed — native CI at this SHA', sha: ownerPrStatusFixture.candidateSha });
   expect(result.rows[2].status).toContain('independent review missing');
@@ -15,7 +15,7 @@ it('keeps all configured outcomes, unknown cycle/decisions, exact head and self-
   expect(markdown).toContain('❔ unknown — independent decision required');
   expect(markdown).not.toMatch(/legend|<details|Статусы/i);
   expect(ownerPrStatusFixture.prState.writes).toEqual([]);
-  const hostile = ownerPrStatusFixture.sample();
+  const hostile = ownerPrStatusFixture.example();
   hostile.outcomes[0].meaning = '<script>|x\ny&z';
   expect(ownerPrStatus.readinessMarkdown(ownerPrStatusFixture.status(hostile))).toContain('&lt;script&gt;&#124;x y&amp;z');
 });
@@ -37,7 +37,7 @@ it('fails closed on missing, foreign-SHA, running, failed or cancelled CI, selec
   }
   ownerPrStatusFixture.prState.checks = [{ ...ownerPrStatusFixture.check(), app: { slug: 'untrusted-provider' } }];
   expect(ownerPrStatusFixture.status().rows[1].status).toContain('unknown');
-  const configured = ownerPrStatusFixture.sample(); configured.requiredChecks.push('security');
+  const configured = ownerPrStatusFixture.example(); configured.requiredChecks.push('security');
   expect(ownerPrStatusFixture.status(configured).rows[1].status).toContain('unknown');
 });
 
@@ -49,9 +49,9 @@ it('ignores author, foreign revision and comments, respects latest independent r
   expect(ownerPrStatusFixture.status().rows[2]).toMatchObject({ status: '⛔ blocked — reviewer requests changes', owner: 'reviewer' });
   ownerPrStatusFixture.prState.reviews.push(ownerPrStatusFixture.review(6, 'APPROVED'), ownerPrStatusFixture.review(5, 'CHANGES_REQUESTED'));
   expect(ownerPrStatusFixture.status().rows[2].status).toContain('cycle freshness unverified');
-  const unordered = ownerPrObservation.observePr(ownerPrStatusFixture.sample(), 16);
+  const unordered = ownerPrObservation.observePr(ownerPrStatusFixture.example(), 16);
   unordered.reviews.reverse();
-  expect(ownerPrStatus.prStatus(ownerPrStatusFixture.sample(), unordered).rows[2].status).toContain('pending');
+  expect(ownerPrStatus.prStatus(ownerPrStatusFixture.example(), unordered).rows[2].status).toContain('pending');
   ownerPrStatusFixture.prState.reviews.push(ownerPrStatusFixture.review(7, 'DISMISSED'));
   expect(ownerPrStatusFixture.status().rows[2].status).toContain('pending');
 });

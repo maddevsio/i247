@@ -25,7 +25,7 @@ it('reconciles changed requirements only for the owner and retains explicit retr
   expect(verbState.f.calls.filter(call => call.patch)).toHaveLength(0);
   const result = run('task-reconcile');
   expect(run('task-reconcile').requestId).toBe(result.requestId);
-  expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.projects.sample.githubReadiness!, 8).requirementsCurrent).toBe(true);
+  expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.projects.example.githubReadiness!, 8).requirementsCurrent).toBe(true);
   verbState.f.issues.get(8)!.body += '\nAnother requirement.\n';
   expect(run('task-reconcile').requestId).not.toBe(result.requestId);
 });
@@ -37,7 +37,7 @@ it('enforces only the assigning project reserve and permits equality and unknown
   vi.mocked(githubProcess.githubCore).mockReturnValue(core);
   expect(() => assign()).toThrow('GitHub reserve: 999 left < 1000, resets 14:33');
   expect(() => run('task-start')).not.toThrow();
-  verbState.f.config.projects.sample.capacity.github.reserve = 999;
+  verbState.f.config.projects.example.capacity.github.reserve = 999;
   expect(() => assign()).not.toThrow();
 });
 
@@ -47,7 +47,7 @@ it('blocks primary assignment before writes for backlog, waiting and missing rea
   for (const labels of [['backlog', 'ready'], ['waiting', 'ready'], []]) {
     verbState.f.issues.get(8)!.labels = labels.map(name => ({ name }));
     expect(() => assign('implementer', 'new-worker')).toThrow(/backlog|waiting|ready label required/);
-    expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.projects.sample.githubReadiness!, 8).advisory.admission).toMatchObject({ state: 'no', next: expect.stringMatching(/root|coordinator/) });
+    expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.projects.example.githubReadiness!, 8).advisory.admission).toMatchObject({ state: 'no', next: expect.stringMatching(/root|coordinator/) });
   }
   expect(verbState.f.calls.some(c => c.patch)).toBe(false);
   verbState.f.issues.get(8)!.labels = [{ name: 'backlog' }];

@@ -13,20 +13,20 @@ it('renders briefing with large context pointers without inheriting the JSON boo
   const temp = temporaryDirectory('long-briefing-');
   try {
     const config = configuration();
-    config.projects.sample.root = temp.path;
+    config.projects.example.root = temp.path;
     const segment = 'context-pointer'.repeat(8);
-    config.projects.sample.context = { product: Array(4).fill(segment).join('/') + '/entry.md' };
+    config.projects.example.context = { product: Array(4).fill(segment).join('/') + '/entry.md' };
     mkdirSync(join(temp.path, Array(4).fill(segment).join('/')), { recursive: true });
-    writeFileSync(join(temp.path, config.projects.sample.context.product), 'Context');
+    writeFileSync(join(temp.path, config.projects.example.context.product), 'Context');
     const path = join(temp.path, 'config.yaml');
     writeFileSync(path, (await import('yaml')).stringify(config));
     const output: string[] = [];
-    runCli(['--config', path, '--role', 'implementer', '--project', 'sample', 'briefing'], value => output.push(value));
-    expect(output[0]).toContain('context.product: ' + config.projects.sample.context.product.slice(0, 300) + '… (full: FORMAT=json)');
+    runCli(['--config', path, '--role', 'implementer', '--project', 'example', 'briefing'], value => output.push(value));
+    expect(output[0]).toContain('context.product: ' + config.projects.example.context.product.slice(0, 300) + '… (full: FORMAT=json)');
     expect(output[0]).toContain('commands: make task-result');
     expect(output[0].trim().split('\n').at(-1)).toMatch(/^next:/);
-    runCli(['--config', path, '--role', 'implementer', '--project', 'sample', '--format', 'json', 'briefing'], value => output.push(value));
-    expect(JSON.parse(output[1]).project.context.product).toBe(config.projects.sample.context.product);
+    runCli(['--config', path, '--role', 'implementer', '--project', 'example', '--format', 'json', 'briefing'], value => output.push(value));
+    expect(JSON.parse(output[1]).project.context.product).toBe(config.projects.example.context.product);
   } finally { temp.remove(); }
 });
 
@@ -34,11 +34,11 @@ it('keeps coordinator guidance available when the project has no GitHub contract
   const temp = temporaryDirectory('offline-briefing-');
   try {
     const config = configuration();
-    delete config.projects.sample.githubReadiness;
+    delete config.projects.example.githubReadiness;
     const path = join(temp.path, 'config.json');
     writeFileSync(path, JSON.stringify(config));
     const output: string[] = [];
-    runCli(['briefing', '--config', path, '--project', 'sample', '--role', 'coordinator', '--format', 'json'], value => output.push(value));
+    runCli(['briefing', '--config', path, '--project', 'example', '--role', 'coordinator', '--format', 'json'], value => output.push(value));
     expect(JSON.parse(output[0]).board).toBeUndefined();
   } finally { temp.remove(); }
 });
@@ -49,17 +49,17 @@ it('validates optional reserved context paths and briefs entry, directory, then 
     mkdirSync(join(temp.path, 'docs'));
     writeFileSync(join(temp.path, 'docs/start.md'), 'Contents are not inlined');
     const config = configuration();
-    config.projects.sample.root = '.';
+    config.projects.example.root = '.';
     const combinations: Record<string, string>[] = [
       {}, { entry: 'docs/start.md' }, { directory: 'docs' },
       { product: 'docs/start.md' },
       { product: 'docs/start.md', directory: 'docs', entry: 'docs/start.md' },
     ];
     for (const context of combinations) {
-      config.projects.sample.context = context;
+      config.projects.example.context = context;
       const parsed = configOwner.parseConfig(config, temp.path);
-      expect(parsed.projects.sample.root).toBe(temp.path);
-      const source = startupContext(parsed, 'implementer', 'sample');
+      expect(parsed.projects.example.root).toBe(temp.path);
+      const source = startupContext(parsed, 'implementer', 'example');
       const expected = ['entry', 'directory', 'product'].filter(key => key in context);
       expect(Object.keys(JSON.parse(source).project.context)).toEqual(expected);
       const text = briefingOutput.renderBriefing(source);
@@ -73,14 +73,14 @@ it('validates optional reserved context paths and briefs entry, directory, then 
       ['entry', 'docs', 'file'], ['directory', 'docs/start.md', 'directory'], ['product', 'docs', 'file'],
       ['entry', 'missing\nfile', 'file'], ['entry', 'x'.repeat(300), 'file'],
     ]) {
-      config.projects.sample.context = { [key]: path };
+      config.projects.example.context = { [key]: path };
       expect(() => configOwner.parseConfig(config, temp.path)).toThrow(`Invalid context.${key}: expected existing ${kind}`);
     }
-    config.projects.sample.root = temp.path;
+    config.projects.example.root = temp.path;
     const path = join(temp.path, 'config.json');
     writeFileSync(path, JSON.stringify(config));
     try {
-      execFileSync('node', ['--import', 'tsx', 'src/main.ts', '--config', path, '--project', 'sample', '--role', 'implementer', 'briefing'], { stdio: 'pipe' });
+      execFileSync('node', ['--import', 'tsx', 'src/main.ts', '--config', path, '--project', 'example', '--role', 'implementer', 'briefing'], { stdio: 'pipe' });
       throw new Error('Expected refusal');
     } catch (error) {
       const failure = error as { status: number; stderr: Buffer; stdout: Buffer };

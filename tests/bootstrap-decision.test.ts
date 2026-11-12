@@ -4,7 +4,9 @@ import { runCli } from '../src/cli.js';
 import { commandHelp } from '../src/command-catalog.js';
 import * as briefingOutput from '../src/output/briefing.js';
 import { renderHelp } from '../src/output/command-help.js';
-import { configuration } from './fixture.js';
+import { scopedConfigFile, configuration } from './fixture.js';
+
+const fixtureFile = scopedConfigFile();
 
 it('explains command-owned headers and body-only NOTES in decision briefing and help', () => {
   const config = configuration();
@@ -13,17 +15,17 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
     'Write only the body in NOTES: findings / Checked / For a human, as required; do not repeat the header or request marker.',
   ];
   for (const role of ['reviewer', 'acceptor']) {
-    const source = bootstrapOwner.startupContext(config, role, 'sample');
+    const source = bootstrapOwner.startupContext(config, role, 'example');
     for (const output of [source, briefingOutput.renderBriefing(source)]) {
       for (const instruction of instructions) expect(output).toContain(instruction);
     }
     for (const command of role === 'reviewer' ? ['review', 'decide'] : ['decide']) {
-      const help = commandHelp(config, role, command, 'sample', 'examples/factory.yaml');
+      const help = commandHelp(config, role, command, 'example', 'examples/factory.yaml');
       expect(help.command).toContain(`make ${command} PROJECT=id ROLE=id SESSION=actual-thread-id`);
       expect(help.command).toContain('NOTES=path');
       for (const format of ['text', 'json']) {
         const output: string[] = [];
-        runCli(['--config', 'examples/factory.yaml', '--project', 'sample', '--role', role, '--format', format, 'command-help', command], value => output.push(value));
+        runCli(['--config', fixtureFile.path, '--project', 'example', '--role', role, '--format', format, 'command-help', command], value => output.push(value));
         for (const instruction of instructions) {
           expect(output.join('')).toContain(instruction);
           expect(renderHelp(help)).toContain(instruction);
@@ -32,15 +34,15 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
     }
   }
   for (const command of ['review', 'decide']) {
-    expect(() => commandHelp(config, 'implementer', command, 'sample', 'examples/factory.yaml')).toThrow('Command unavailable');
+    expect(() => commandHelp(config, 'implementer', command, 'example', 'examples/factory.yaml')).toThrow('Command unavailable');
   }
-  expect(JSON.parse(bootstrapOwner.startupContext(config, 'implementer', 'sample')).decisionGuidance).toBeNull();
+  expect(JSON.parse(bootstrapOwner.startupContext(config, 'implementer', 'example')).decisionGuidance).toBeNull();
 });
 
 it('directs every specialist to download and inspect task-status attachments immediately', () => {
   const config = configuration();
   for (const role of ['implementer', 'reviewer', 'acceptor']) {
-    const source = bootstrapOwner.startupContext(config, role, 'sample');
+    const source = bootstrapOwner.startupContext(config, role, 'example');
     expect(source).toContain('ATTACHMENTS=<your-worktree>/.state/attachments');
     expect(briefingOutput.renderBriefing(source)).toContain('look at the images');
   }
@@ -50,12 +52,12 @@ it('briefs implementers and code reviewers on the enforced structure limits', ()
   const config = configuration();
   const guidance = 'Structure limits: complexity 15; function 60 lines; depth 4; module 300 lines (blank lines and comments excluded). Extract a module rather than grow a function.';
   for (const role of ['implementer', 'reviewer']) {
-    const source = bootstrapOwner.startupContext(config, role, 'sample');
+    const source = bootstrapOwner.startupContext(config, role, 'example');
     expect(source).toContain(guidance);
     const rendered = briefingOutput.renderBriefing(source);
     expect(rendered.split('\n').filter(line => line.includes(guidance))).toHaveLength(1);
   }
-  const product = briefingOutput.renderBriefing(bootstrapOwner.startupContext(config, 'acceptor', 'sample'));
+  const product = briefingOutput.renderBriefing(bootstrapOwner.startupContext(config, 'acceptor', 'example'));
   expect(product).not.toContain(guidance);
   expect(product.trim().split('\n').length).toBeLessThanOrEqual(10);
 });
