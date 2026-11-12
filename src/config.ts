@@ -2,6 +2,7 @@ import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { maximumMetadataBudgetBytes } from './body-budget.js';
 import { resolve } from 'node:path';
+import { statSync } from 'node:fs';
 import { z } from 'zod';
 
 export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record']);
@@ -115,6 +116,15 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   for (const project of Object.values(config.projects)) {
     for (const rule of project.operatingRules ?? []) for (const role of rule.appliesTo) reference(config.roles, role, 'operating rule role');
     project.root = resolve(baseDirectory, project.root);
+    for (const [name, path] of Object.entries(project.context)) {
+      let info;
+      try { info = statSync(resolve(project.root, path), { throwIfNoEntry: false }); }
+      catch { info = undefined; }
+      const kind = name === 'directory' ? 'directory' : 'file';
+      if (!info || !(kind === 'directory' ? info.isDirectory() : info.isFile())) {
+        throw new VerbRefusal(`Invalid context.${name}: expected existing ${kind} at ${JSON.stringify(resolve(project.root, path))}`);
+      }
+    }
     const criteria = Object.values(project.githubReadiness?.decisions ?? {}).map(policy => policy.criterion);
     if (!unique(criteria)) throw new VerbRefusal('Decision criteria must be unique');
     for (const criterion of criteria) {

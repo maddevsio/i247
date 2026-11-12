@@ -212,7 +212,9 @@ Non-owners and unchanged requirements are refused; raw task-update reconcile rem
 
 Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
 `ready` before any write. Decision assignments retain their existing rules.
-`task-new` and `task-edit` accept `STATE=auto|backlog` (default `auto`, an
+`task-new` requires explicit `PRIORITY=<configured-name>` unless `STATE=backlog`;
+backlog without priority gets no priority label. `STATE=ready` is a creation alias
+for `auto`. Both `task-new` and `task-edit` accept `STATE=auto|backlog` (default `auto`, an
 enumeration, not a flag). Auto computes ready/waiting from dependencies; backlog
 sets only backlog. Edits preserve unrelated labels and set exactly one state label.
 Backlog is never promoted by `task-ready` or delivery of a dependency.
@@ -225,12 +227,13 @@ make task-edit PROJECT=sample ROLE=root SESSION=actual-thread-id ISSUE=N STATE=a
 For state-only edits omit INPUT to keep the existing requirements. Requirements
 edits still use INPUT. A coordinator editing backlog must pass STATE=backlog.
 
-Canonical BODY persistence and compatibility publication hold a nonblocking kernel
+Canonical BODY persistence and compatibility publication hold a nonblocking Node directory
 lock per repository and issue, shared across checkouts through the account cache.
 The lock covers final observation, admission, PATCH and readback. A competing
 local process is refused before writing and must explicitly retry its original
-command. Process exit releases the kernel lock; no timeout or stale lock removal
-is used. This serializes cooperating writers on one host. Writers on different
+command. The holder records its PID and process start time. A dead holder is recovered
+on retry; a live holder is never expired. This serializes cooperating writers on
+one host. Writers on different
 hosts or external GitHub clients still require operational single-writer routing;
 GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
 
