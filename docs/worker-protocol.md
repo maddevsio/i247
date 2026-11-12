@@ -52,12 +52,9 @@ carry decisions. When a merge has a nonempty remerge diff, status provides the e
 `git range-diff` and `git show --remerge-diff` commands naming every non-clean merge for a narrow independent
 re-check. Pending or superseded publications never become published decisions.
 
-Harness implementation branches must test write operations against fixture repositories
-with `githubReadiness.testFixture: true` (default false). This is trusted configuration
-for an isolated test target, never a live repository. Never run branch code against
-live issues, even to publish its own progress or result. Use the verified runtime
-command shown by briefing; the primary main checkout is also permitted only when
-its tracked files are clean and its HEAD equals origin/main.
+Follow the [verified live-runtime decision](adr/active/0021-verified-live-runtime.md)
+for fixture isolation and trusted live publication. Use the verified runtime
+command shown by briefing or the permitted clean primary checkout.
 Pass `CHECKOUT=/absolute/worker-worktree` to checkout-bound verbs when running
 trusted code with `make -C <runtime-or-clean-main>`; see the command reference.
 Reads remain available from development checkouts. Runtime activation records

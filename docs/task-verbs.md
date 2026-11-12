@@ -101,8 +101,8 @@ older than the 30-minute CI wait deadline retain admission and show their origin
 recovery instructions as stale. A verb refusal after a persisted start finishes
 its command receipt with exit 2.
 
-GitHub writes are not transactional; this is explicit recovery,
-not an exactly-once execution guarantee.
+See the [owned-evidence decision](adr/active/0020-owned-exact-revision-evidence.md)
+for the publication and explicit-recovery boundary.
 
 `task-assign` prints the thread title to use: `<role>-<issue>`, with `-c<cycle>`
 for cycles after the first. Title T3 threads with this harness-derived alias.
@@ -293,10 +293,9 @@ delivery publishers without repeated CI discovery in the same operation. Readine
 publication records carried decisions with their original SHA and evidence owners.
 Reruns observe existing merge and closure results before repeating delivery effects.
 
-Durable intent and observed readback support recovery without promising exactly-once
-external execution. Keep one writer per conflicting resource as required by the
-worker protocol. `FORMAT=json` retains the same per-item outcomes and summary; queued
-CI progress goes to stderr.
+`FORMAT=json` retains the same per-item outcomes and summary; queued CI progress
+goes to stderr. Follow the [owned-evidence decision](adr/active/0020-owned-exact-revision-evidence.md)
+for resource ownership and explicit recovery.
 
 Supervisor and the configured coordinator can record factory defects:
 
