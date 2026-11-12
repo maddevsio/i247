@@ -155,7 +155,7 @@ Every finished change must pass `make check`: typecheck, lint, tests with
 zero dead-code findings, and build. Do not weaken thresholds or add suppressions.
 GitHub Actions must pass `check` for the exact candidate SHA.
 
-Local Vitest runs, including `make check` and `make check-fast`, default to one
+Local Vitest runs, including `make check`, default to one
 quarter of the available CPUs, rounded down with a minimum of one worker. Set
 `VITEST_MAX_WORKERS` to override this cap; runs print the selected value in one
 line. CI retains its own worker selection.

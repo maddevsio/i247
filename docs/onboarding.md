@@ -165,7 +165,10 @@ make -s briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=accep
 
 Check the printed root, language, context and route. Briefing validates config;
 it does not prove credentials, workflow availability, capacity or ownership.
-TODO(#207): reconcile validation wording with the merged briefing text.
+Use `make check` as the single verification command: run it locally in the
+project root before pushing; CI runs the same command on the exact SHA. Report
+the local result for that SHA. On CI failure, inspect the brief, fix the problem,
+run `make check` and push.
 The two decision criteria must name matching task outcomes; keep reviewer and
 acceptor independent from the author and coordinator. Store approved operating
 instructions in `operatingRules`, with source and expiry, rather than private chat
