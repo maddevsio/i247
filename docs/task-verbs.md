@@ -161,7 +161,19 @@ make task-cleanup PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE
 
 The owner's `task-start` or `task-result` records an ownership-bound checkout;
 independent decision roles record theirs through `decide` or `review`. Run these
-from the assigned linked worktree. The binding includes repository, issue,
+from the assigned linked worktree, or pass `CHECKOUT=<absolute-worker-worktree>`
+when invoking trusted code from the verified runtime or clean main checkout.
+`task-start`, `task-result`, `review`, `decide` and `task-cleanup` accept the same
+`CHECKOUT=path` selector as `verify`, defaulting to the current directory.
+The selected path is checked against Git’s linked worktree list and must have its
+own branch; selecting a path never changes assignment ownership. For example:
+
+```sh
+make -s -C <verified-runtime>/current CONFIG=/absolute/factory.yaml task-start PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=8 CHECKOUT=/absolute/worker-worktree
+make -s -C <clean-main-checkout> CONFIG=/absolute/factory.yaml decide PROJECT=sample ROLE=acceptor SESSION=actual-thread-id ISSUE=8 PR=17 VERDICT=accept NOTES=/absolute/acceptance.txt CHECKOUT=/absolute/worker-worktree
+```
+
+The main checkout must have clean tracked files and HEAD equal to origin/main. The binding includes repository, issue,
 assignment, trusted role/session, worktree path, directory identity and branch. Another checkout or
 assignment cannot replace it. Legacy tasks without a binding require manual
 reconciliation; cleanup never infers ownership from cwd alone.
@@ -180,7 +192,8 @@ the surviving main checkout (use an accessible CONFIG path). The persisted plan
 selects the original checkout and branch; retries refuse reused paths, changed
 branches or a different delivered candidate. Completed retries print
 `nothing to remove`, exit zero. `FORMAT=json` lists what this attempt removed.
-The command removes its current directory, so run it last from the worktree.
+The command removes the selected worktree, so run it last. After a partial
+removal, omit CHECKOUT (or select the surviving main checkout) when retrying.
 Git operations are not transactional and may complete before an error is seen;
 readback and the saved plan reconcile these outcomes without guessing ownership.
 

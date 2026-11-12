@@ -1,4 +1,5 @@
 import { runFinding } from './finding.js';
+import { checkoutCommands } from './task-checkout.js';
 import * as makeInput from './make-input.js';
 import { projectBoard } from './board.js';
 import { requireReleasedWriter } from './writer-release.js';
@@ -66,7 +67,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     runTaskNew(values, positionals, write);
     return;
   }
-  if (command !== 'verify' && [values.task, values.revision, values.check, values.checkout].some(value => value !== undefined)) throw new VerbRefusal('Verification selectors require verify');
+  if (command !== 'verify' && [values.task, values.revision, values.check, ...(checkoutCommands.includes(command) ? [] : [values.checkout])].some(value => value !== undefined)) throw new VerbRefusal('Verification selectors require verify');
   if (verbCommands.includes(command)) {
     runVerbCommand(command, values as Record<string, string | undefined>, positionals, write);
     return;

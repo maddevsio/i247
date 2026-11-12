@@ -91,25 +91,25 @@
   },
   {
     "name": "task-start",
-    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N [FORMAT=json]",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N [FORMAT=json] [CHECKOUT=path]",
     "description": "Start your current assignment",
     "permission": "work.submit"
   },
   {
     "name": "task-result",
-    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N PR=N SUMMARY=text [FORMAT=json]",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N PR=N SUMMARY=text [FORMAT=json] [CHECKOUT=path]",
     "description": "Publish your result for the current PR head",
     "permission": "work.submit"
   },
   {
     "name": "review",
-    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N PR=N VERDICT=approve|changes NOTES=path [FORMAT=json]",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N PR=N VERDICT=approve|changes NOTES=path [FORMAT=json] [CHECKOUT=path]",
     "description": "Publish canonical review comment and current-cycle decision",
     "permission": "review.record"
   },
   {
     "name": "decide",
-    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N PR=N VERDICT=configured-verdict NOTES=path [FORMAT=json]",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N PR=N VERDICT=configured-verdict NOTES=path [FORMAT=json] [CHECKOUT=path]",
     "description": "Record the configured independent decision",
     "permission": "github.decision"
   },
@@ -139,7 +139,7 @@
   },
   {
     "name": "task-cleanup",
-    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N [FORMAT=json]",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N [FORMAT=json] [CHECKOUT=path]",
     "description": "Remove your own worktree and branch after verified delivery",
     "permission": null
   },

@@ -101,7 +101,7 @@ NOTES ?=
 .PHONY: task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver
 task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver:
 	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config "$$CONFIG" --role "$$ROLE" --session "$$SESSION" --project "$$PROJECT" --issue "$$ISSUE" --format "$$FORMAT" $(if $(filter task-assign task-release,$@),--target-role "$$TARGET_ROLE") $(if $(filter task-assign,$@),--target-session "$$TARGET_SESSION") $(if $(filter task-result review decide deliver,$@),--pr "$$PR") $(if $(filter task-result,$@),--make-env) $(if $(filter review decide,$@),--verdict "$$VERDICT" --notes "$$NOTES") $@
+	@node --import tsx src/main.ts --config "$$CONFIG" --role "$$ROLE" --session "$$SESSION" --project "$$PROJECT" --issue "$$ISSUE" --format "$$FORMAT" $(if $(filter task-assign task-release,$@),--target-role "$$TARGET_ROLE") $(if $(filter task-assign,$@),--target-session "$$TARGET_SESSION") $(if $(filter task-result review decide deliver,$@),--pr "$$PR") $(if $(and $(filter task-start task-result review decide task-cleanup,$@),$(CHECKOUT)),--checkout "$$CHECKOUT") $(if $(filter task-result,$@),--make-env) $(if $(filter review decide,$@),--verdict "$$VERDICT" --notes "$$NOTES") $@
 
 TITLE ?=
 PARENT ?=

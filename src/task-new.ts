@@ -41,8 +41,9 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   let state = newTaskState(`https://github.com/${repository}/issues/0`, body, now);
   state.requests.push(command);
   payload.body = replaceBodyState(body, state, readiness.metadataBudgetBytes);
-  const existing = JSON.parse(execFileSync('gh', ['api', '--paginate', '--slurp', `repos/${repository}/issues?state=open&per_page=100`], { encoding: 'utf8' })) as { title: string; number: number; html_url: string; body: string }[][];
-  const found = existing.flat().find(issue => issue.title === title && readBodyState(issue.body, issue.html_url)?.requests.some(receipt => receipt.digest === command.digest && receipt.command?.verb === 'task-new'));
+  const existing = execFileSync('gh', ['api', '--paginate', '--jq', '.[]', `repos/${repository}/issues?state=open&per_page=100`], { encoding: 'utf8' })
+    .split('\n').filter(line => line.trim()).map(line => JSON.parse(line) as { title: string; number: number; html_url: string; body: string });
+  const found = existing.find(issue => issue.title === title && readBodyState(issue.body, issue.html_url)?.requests.some(receipt => receipt.digest === command.digest && receipt.command?.verb === 'task-new'));
   const result = found ?? JSON.parse(execFileSync('gh', ['api', '--method', 'POST', `repos/${repository}/issues`, '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) })) as { number: number; html_url: string };
   const endpoint = `repos/${repository}/issues/${result.number}`;
   const preflight = JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8' })) as { body: string };
