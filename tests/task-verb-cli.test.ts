@@ -1,0 +1,74 @@
+import { args, data, fixtureFile, verbState } from './task-verb-fixture.js';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { expect, it, vi } from 'vitest';
+import * as ownerCli from '../src/cli.js';
+import * as ownerTaskCheckout from '../src/task-checkout.js';
+import * as ownerTaskVerbs from '../src/task-verbs.js';
+import * as ownerVerbRefusal from '../src/verb-refusal.js';
+import { temporaryDirectory } from './temp-directory.js';
+
+
+
+it('dispatches meaning-only CLI verbs with one next line and machine JSON', () => {
+  const output: string[] = [];
+  ownerCli.runCli([...args, '--checkout', '/worker/worktree', 'task-start'], value => output.push(value));
+  expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/project-24-7', 8, verbState.f.state().assignment!.id, data.actors.implementer, '/worker/worktree', undefined);
+  expect(output[0]).toMatch(/^next: [^\n]+\n$/);
+  ownerCli.runCli([...args, '--format', 'json', 'task-start'], value => output.push(value));
+  expect(JSON.parse(output[1])).toMatchObject({ command: 'task-start', requestId: expect.stringContaining('verb-') });
+});
+
+
+
+it('prints the derived assignment title through the trusted coordinator CLI and reuses it on retry', () => {
+  const coordinator = [...args]; coordinator[5] = data.actors.coordinator.role; coordinator[7] = data.actors.coordinator.sessionId;
+  const command = [...coordinator, '--target-role', 'reviewer', '--target-session', 'independent-cli-thread', 'task-assign'];
+  const output: string[] = [];
+  const write = (value: string) => output.push(value);
+  ownerCli.runCli(command, write);
+  ownerCli.runCli(command, write);
+  ownerCli.runCli([...command, '--format', 'json'], write);
+  expect(output.slice(0, 2)).toEqual(['next: Title the assigned thread: reviewer-8\n', 'next: Title the assigned thread: reviewer-8\n']);
+  const recorded = verbState.f.state().decisionAssignments;
+  expect(recorded).toHaveLength(1);
+  expect(recorded[0]).toMatchObject({ owner: 'reviewer-8', role: 'reviewer', sessionId: 'independent-cli-thread', workCycle: 1 });
+  expect(JSON.parse(output[2])).toMatchObject({ command: 'task-assign', alias: 'reviewer-8', requestId: recorded[0].id });
+  expect(output[0]).not.toContain('independent-cli-thread');
+});
+
+
+
+it('reads notes and maps meaning arguments, rejecting malformed selectors and extra identity fields', () => {
+  const directory = temporaryDirectory('verb-notes-');
+  const notes = path.join(directory.path, 'notes.txt'); fs.writeFileSync(notes, 'Independent findings');
+  const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = 'reviewer';
+  expect(() => ownerCli.runCli([...reviewer, '--pr', '17', '--verdict', 'approve', '--notes', notes, 'review'], () => {})).toThrow('owned');
+  ownerCli.runCli([...args, '--checkout', '/worker/result', '--pr', '17', '--summary', 'Result', 'task-result'], value => expect(value).toMatch(/^next:/));
+  expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/project-24-7', 8, verbState.f.state().assignment!.id, data.actors.implementer, '/worker/result', undefined);
+  for (const extra of [[], ['--db', 'forbidden'], ['--summary', 'irrelevant']]) {
+    const selected = extra.length ? args : args.slice(0, -2);
+    expect(() => ownerCli.runCli([...selected, ...extra, 'task-start'], () => {})).toThrow('Verb requires');
+  }
+  expect(() => ownerCli.runCli([...args, 'task-start', 'extra'], () => {})).toThrow('Verb requires');
+  for (const value of ['0', '-1', '1.5', 'abc']) expect(() => ownerCli.runCli([...args.slice(0, -2), `--issue=${value}`, 'task-start'], () => {})).toThrow('positive integer');
+  expect(() => ownerCli.runCli([...args, '--format', 'xml', 'task-start'], () => {})).toThrow('format');
+  expect(() => ownerCli.runCli([...args, '--target-role', 'reviewer', '--target-session', 'reviewer', 'task-assign'], () => {})).toThrow(ownerVerbRefusal.VerbRefusal);
+  expect(() => ownerCli.runCli([...args, '--target-role', 'reviewer', 'task-release'], () => {})).toThrow(ownerVerbRefusal.VerbRefusal);
+  expect(() => ownerCli.runCli([...args, '--pr', '17', 'deliver'], () => {})).toThrow(ownerVerbRefusal.VerbRefusal);
+  directory.remove();
+});
+
+
+
+it('enforces coordinator identity and exposes task-ready CLI JSON and text', () => {
+  verbState.f.issues.get(8)!.body = data.header('—');
+  const input = { command: 'task-ready', projectId: 'sample', issue: 8 };
+  expect(() => ownerTaskVerbs.runTaskVerb(data.configuration(), data.actors.implementer, input)).toThrow(ownerVerbRefusal.VerbRefusal);
+  expect(ownerTaskVerbs.runTaskVerb(data.configuration(), data.actors.coordinator, input)).toMatchObject({ command: 'task-ready', result: { issue: 8 } });
+  for (const format of ['json', 'text']) {
+    const write = vi.fn();
+    ownerCli.runCli(['task-ready', '--config', fixtureFile.path, '--project', 'sample', '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
+    expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"changed":false' : 'Ready: #8');
+  }
+});

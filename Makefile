@@ -1,4 +1,4 @@
-.PHONY: help setup build typecheck lint test duplicates deadcode check briefing capacity ci-status ci-dispatch verify
+.PHONY: help setup build typecheck lint test duplicates deadcode health check briefing capacity ci-status ci-dispatch verify
 
 CONFIG ?= examples/factory.yaml
 ROLE ?= coordinator
@@ -20,9 +20,9 @@ dependencies:
 
 node_modules/.package-lock.json: dependencies
 
-board help build typecheck lint test duplicates deadcode check briefing capacity ci-status ci-dispatch verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver deliver-queue task-new task-edit finding: node_modules/.package-lock.json
+board help build typecheck lint test duplicates deadcode health check briefing capacity ci-status ci-dispatch verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver deliver-queue task-new task-edit finding: node_modules/.package-lock.json
 
-build typecheck lint duplicates deadcode:
+build typecheck lint duplicates deadcode health:
 	npm run $@
 
 TEST_ARGS ?=

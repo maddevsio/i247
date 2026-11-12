@@ -15,6 +15,39 @@ function credentials(path: string) {
   return credentialSchema.parse(readQuotaJson(path)).claudeAiOauth;
 }
 
+type Usage = z.infer<typeof usageSchema>;
+type Pools = ProductQuota['quota']['pools'];
+
+function structuredPools(limits: NonNullable<Usage['limits']>, base: Pools[number]['windows'], scoped: Pools) {
+  for (const item of limits) {
+    if (item.percent == null) continue;
+    const minutes = item.kind === 'session' || item.group === 'session' ? 300
+      : item.kind === 'weekly_all' || item.kind === 'weekly_scoped' || item.group === 'weekly' ? 10080 : null;
+    const window = quotaWindow(minutes, item.percent, item.resets_at ?? null);
+    if (item.kind === 'weekly_scoped') scoped.push({ windows: [window] }); else base.push(window);
+  }
+}
+
+function legacyWindows(input: Usage, base: Pools[number]['windows']) {
+  for (const [key, raw] of Object.entries(input)) {
+    const match = /^(five_hour|seven_day)(?:_[a-z0-9_]{1,16})?$/.exec(key);
+    if (!match || raw == null) continue;
+    const item = usageWindow.parse(raw);
+    base.push(quotaWindow(match[1] === 'five_hour' ? 300 : 10080, item.utilization, item.resets_at ?? null));
+  }
+}
+
+function claudeUsage(raw: unknown) {
+  const input = usageSchema.parse(raw);
+  const base: Pools[number]['windows'] = [];
+  const scoped: Pools = [];
+  if (input.limits && input.limits.length > 0) structuredPools(input.limits, base, scoped);
+  else legacyWindows(input, base);
+  if (base.length > 8 || base.length + scoped.length === 0) throw new QuotaFailure('schema_mismatch');
+  const pools = base.length > 0 ? [{ windows: base }, ...scoped] : scoped;
+  return observedQuota('claude.oauth_usage', pools, null);
+}
+
 export async function collectClaude(historyMs = defaultPolicy.capacityHistoryMs): Promise<ProductQuota> {
   try {
     const configured = process.env.CLAUDE_CONFIG_DIR;
@@ -24,29 +57,7 @@ export async function collectClaude(historyMs = defaultPolicy.capacityHistoryMs)
     catch (error) { throw error instanceof QuotaFailure ? error : new QuotaFailure('credentials_unavailable'); }
     if (credential.expiresAt != null && credential.expiresAt <= Date.now() + 30000) throw new QuotaFailure('token_expired');
     const quota = await quotaHistory('claude', credential.accessToken, async () => {
-      const raw = await readQuotaUsage('claude', credential.accessToken);
-      const input = usageSchema.parse(raw);
-      const base: ProductQuota['quota']['pools'][number]['windows'] = [];
-      const scoped: ProductQuota['quota']['pools'] = [];
-      if (input.limits && input.limits.length > 0) {
-        for (const item of input.limits) {
-          if (item.percent == null) continue;
-          const minutes = item.kind === 'session' || item.group === 'session' ? 300
-            : item.kind === 'weekly_all' || item.kind === 'weekly_scoped' || item.group === 'weekly' ? 10080 : null;
-          const window = quotaWindow(minutes, item.percent, item.resets_at ?? null);
-          if (item.kind === 'weekly_scoped') scoped.push({ windows: [window] }); else base.push(window);
-        }
-      } else {
-        for (const [key, raw] of Object.entries(input)) {
-          const match = /^(five_hour|seven_day)(?:_[a-z0-9_]{1,16})?$/.exec(key);
-          if (!match || raw == null) continue;
-          const item = usageWindow.parse(raw);
-          base.push(quotaWindow(match[1] === 'five_hour' ? 300 : 10080, item.utilization, item.resets_at ?? null));
-        }
-      }
-      if (base.length > 8 || base.length + scoped.length === 0) throw new QuotaFailure('schema_mismatch');
-      const pools = base.length > 0 ? [{ windows: base }, ...scoped] : scoped;
-      return observedQuota('claude.oauth_usage', pools, null);
+      return claudeUsage(await readQuotaUsage('claude', credential.accessToken));
     }, () => credentials(path).accessToken, historyMs);
     return { product: 'claude', quota };
   } catch (error) {

@@ -17,6 +17,7 @@
     "duplicates": "jscpd --config .jscpd.json --exit-code 1 --fail-on-empty",
     "deadcode": "jscpd . --config .jscpd-deadcode.json --dead-code --exit-code 1 --fail-on-empty",
     "check": "npm run adr && npm run typecheck && npm run lint && npm test && npm run duplicates && npm run deadcode && npm run build",
+    "health": "jscpd src --config .jscpd.json --health --reporters console,json,markdown --no-colors --output dist/code-quality/health && jscpd src --config .jscpd.json --complexity --reporters console,json --no-colors --output dist/code-quality/complexity",
     "adr": "node --import tsx src/adr-check-main.ts"
   },
   "dependencies": {

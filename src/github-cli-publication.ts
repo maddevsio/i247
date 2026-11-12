@@ -1,0 +1,26 @@
+import { readFileSync } from 'node:fs';
+import * as checkOutput from './output/pr-check.js';
+import * as publicationOutput from './output/pr-status-update.js';
+import * as deliveryOutput from './output/task-deliver.js';
+import { writePrStateLabel } from './pr-state-label.js';
+import { prCheck, publishReadiness } from './pr-status.js';
+import { VerbRefusal } from './verb-refusal.js';
+
+import type { GithubCliContext } from './github-cli-context.js';
+
+export function checkGithubCandidate(command: string, context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) {
+  const { settings } = context;
+
+  const result = prCheck(settings, Number(selector), values.sha, undefined, { role: values.role!, sessionId: values.session! });
+  writePrStateLabel(settings, Number(selector), result.stateLabel);
+  write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : command === 'task-deliver' ? deliveryOutput.renderDelivery(result) : checkOutput.renderCheck(result));
+  if (!result.ready) throw new VerbRefusal('Delivery blocked; publication is separate from candidate readiness');
+}
+
+export function publishGithubReadiness(context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) {
+  const { settings } = context;
+
+  const prose = values['prose-file'] === undefined ? undefined : { text: readFileSync(values['prose-file'], 'utf8'), expectedBodyHash: values['expected-body-hash']! };
+  const result = publishReadiness(settings, Number(selector), undefined, prose, { role: values.role!, sessionId: values.session! });
+  write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : publicationOutput.renderPublication(result));
+}

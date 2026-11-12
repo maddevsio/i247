@@ -30,14 +30,14 @@ function changeRecord(value: Record<string, unknown>) {
 }
 function assignDecision(actor: typeof actors.reviewer, scope = ['SCOPE'], id = 'owned-work') {
   const state = f.state();
-  state.decisionAssignments.push({ ...state.assignment!, ...actor, scope, id }); f.setState(state);
+  state.decisionAssignments.push({ ...state.assignment!, ...actor, scope, id });  f.setState(state);
 }
 function enterOther(branch: string) {
-  const other = path.join(directory.path, 'other'); fs.mkdirSync(other);
+  const other = path.join(directory.path, 'other');  fs.mkdirSync(other);
   trees.push({ path: other, branch, sha: candidateSha });
   vi.mocked(process.cwd).mockReturnValue(other);
 }
-function removedCalls() { return vi.mocked(execFileSync).mock.calls.filter(c => c[0] === 'git' && (c[1]!.includes('remove') || c[1]!.includes('-D'))); }
+function removedCalls() {  return vi.mocked(execFileSync).mock.calls.filter(c => c[0] === 'git' && (c[1]!.includes('remove') || c[1]!.includes('-D'))); }
 beforeEach(() => {
   vi.mocked(execFileSync).mockReset(); f = githubFixture();
   vi.mocked(checkout.bindTaskCheckout).mockRestore();
@@ -53,27 +53,7 @@ beforeEach(() => {
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
     if (command !== 'git') return transport(command, args, options);
-    if (args!.includes('rev-parse')) return common;
-    if (args!.includes('remote')) return remote;
-    if (args!.includes('list')) return trees.map(w => `worktree ${w.path}\0HEAD ${w.sha}\0${w.branch ? 'branch ' + w.branch : 'detached'}\0\0`).join('');
-    if (args!.includes('status')) return dirty;
-    if (args!.includes('rev-list')) { if (failure === 'ancestry') throw new Error('unknown commit'); return unique; }
-    if (args!.includes('remove')) {
-      expect(JSON.parse(fs.readFileSync(file(), 'utf8')).plan).toMatchObject({ sha: candidateSha, head: candidateSha, pr: 17, done: false });
-      if (failure === 'remove') throw new Error('remove uncertain');
-      if (failure !== 'remove-readback') { trees = trees.filter(w => w.path !== own); fs.rmSync(own, { recursive: true }); }
-      if (failure === 'after-remove') throw new Error('remove outcome uncertain');
-      if (failure === 'changed-after-remove') refs = 'b'.repeat(40);
-      return '';
-    }
-    if (args!.includes('for-each-ref')) return refs;
-    if (args!.includes('-D')) {
-      if (failure === 'branch') throw new Error('branch uncertain');
-      if (failure !== 'branch-readback') refs = '';
-      if (failure === 'after-branch') throw new Error('branch outcome uncertain');
-      return '';
-    }
-    throw new Error('Unexpected git command: ' + args);
+    return cleanupGit(args!);
   });
   bind();
 });
@@ -266,3 +246,35 @@ it.each(['review', 'decide'])('publishes %s from a detached linked checkout at t
   expect(f.comments.get(17)).toEqual(expect.arrayContaining([expect.objectContaining({ body: expect.stringContaining('@ ' + candidateSha) })]));
   expect(JSON.parse(fs.readFileSync(file(), 'utf8'))).toMatchObject({ branch: null, path: own });
 });
+
+function cleanupGit(args: NonNullable<Parameters<typeof execFileSync>[1]>) {
+  if (args!.includes('rev-parse')) return common;
+  if (args!.includes('remote')) return remote;
+  if (args!.includes('list')) return trees.map(w => `worktree ${w.path}\0HEAD ${w.sha}\0${w.branch ? 'branch ' + w.branch : 'detached'}\0\0`).join('');
+  if (args!.includes('status')) return dirty;
+  if (args!.includes('rev-list')) { if (failure === 'ancestry') throw new Error('unknown commit'); return unique; }
+  if (args!.includes('remove')) return removeWorktree();
+  if (args!.includes('for-each-ref')) return refs;
+  if (args!.includes('-D')) return deleteBranch();
+  throw new Error('Unexpected git command: ' + args);
+}
+
+function removeWorktree() {
+
+  expect(JSON.parse(fs.readFileSync(file(), 'utf8')).plan).toMatchObject({ sha: candidateSha, head: candidateSha, pr: 17, done: false });
+  if (failure === 'remove') throw new Error('remove uncertain');
+  if (failure !== 'remove-readback') { trees = trees.filter(w => w.path !== own); fs.rmSync(own, { recursive: true }); }
+  if (failure === 'after-remove') throw new Error('remove outcome uncertain');
+  if (failure === 'changed-after-remove') refs = 'b'.repeat(40);
+  return '';
+    
+}
+
+function deleteBranch() {
+
+  if (failure === 'branch') throw new Error('branch uncertain');
+  if (failure !== 'branch-readback') refs = '';
+  if (failure === 'after-branch') throw new Error('branch outcome uncertain');
+  return '';
+    
+}

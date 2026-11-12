@@ -1,0 +1,84 @@
+import * as ownerBoardFixture from './board-fixture.js';
+import { expect, it } from 'vitest';
+import * as ownerBoard from '../src/board.js';
+import * as ownerCli from '../src/cli.js';
+import * as ownerOutputBoard from '../src/output/board.js';
+import * as ownerGithubFixture from './github-fixture.js';
+
+
+it('renders live-format findings separately and requires every row to be closed', () => {
+  const finding = (number: number, state: string, updated = '2026-11-09T00:00:00Z') => ({
+    ...ownerBoardFixture.issue(number), title: 'Finding [race]: Race', labels: [{name: 'finding'}], updated_at: updated,
+    body: `**Owner:** root.
+
+| # | Problem | Seen | Fix | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Race | 11-09 | #1 | ${state} |
+`,
+  });
+  ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, null, ownerBoardFixture.body, 'closed'), finding(142, 'closed (verified live)'), {...finding(143, 'verifying'),body:finding(143,'verifying').body.replace('| #1 |','| — |')}, finding(144, 'closed', ownerGithubFixture.bodyTime)];
+  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample', Date.parse(ownerGithubFixture.bodyTime));
+  expect(board.tasks).toEqual([]);
+  expect(board.actionable).toEqual([]);
+  expect(board.findings.map(row => row.suggestClosing)).toEqual([true, false, false]);
+  expect(ownerOutputBoard.renderBoard(board)).toContain('Findings:\n#142 Finding [race]: Race | race | occurrences: 1 | fixes: #1 | suggest closing');
+  expect(ownerOutputBoard.renderBoard(board)).toContain('fixes: —');
+  expect(board.findings[1].rows[0].state).toBe('verifying');
+  expect(ownerBoardFixture.boardState.calls).toHaveLength(2 + ownerBoardFixture.boardState.pulls.length);
+});
+
+
+it('shares the bounded detail observation when two task reports reference one PR', () => {
+  const shared = ownerBoardFixture.pull(1);
+  ownerBoardFixture.boardState.issues = [1, 2].map(number => {
+    const state = ownerBoardFixture.owned(number, 1);
+    state.progress!.evidence = [shared.html_url];
+    return ownerBoardFixture.issue(number, state);
+  });
+  ownerBoardFixture.boardState.pulls = [shared];
+  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
+  expect(board.tasks.map(task => task.pr?.number)).toEqual([101, 101]);
+  expect(ownerBoardFixture.boardState.calls).toHaveLength(3);
+});
+
+
+it('orders ready tasks by configured priority, dependency readiness and age in board and coordinator briefing', () => {
+  const labeled = (number: number, labels: string[], text = ownerBoardFixture.body) => ({ ...ownerBoardFixture.issue(number, null, text), labels: labels.map(name => ({ name })) });
+  ownerBoardFixture.boardState.issues = [labeled(1, ['ready']), labeled(2, ['ready', 'priority:low']), labeled(3, ['ready', 'priority:high'], ownerBoardFixture.header('#99')),
+    labeled(4, ['ready', 'Priority:High']), labeled(5, ['ready', 'PRIORITY:HIGH']), labeled(6, ['ready', 'priority:alien']), labeled(7, ['backlog', 'priority:high'])];
+  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
+  expect(board.tasks.map(task => task.issue)).toEqual([4, 5, 7, 3, 2, 1, 6]);
+  expect(board.tasks.map(task => task.priority)).toEqual(['high', 'high', 'high', 'high', 'low', 'unprioritized', 'unprioritized']);
+  expect(ownerOutputBoard.renderBoard(board)).toContain('priority: unprioritized');
+  ownerBoardFixture.boardState.config.projects.sample.priorities = ['low', 'high'];
+  expect(ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample').tasks[0].issue).toBe(2);
+  for (const format of ['json', 'text']) {
+    const output: string[] = [];
+    ownerCli.runCli(['briefing', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'coordinator', '--format', format], value => output.push(value));
+    if (format === 'json') expect(JSON.parse(output[0]).board.tasks.map((task: { issue: number }) => task.issue)).toEqual([4, 5, 7, 3, 2, 1, 6]);
+    else expect(output[0]).toContain(ownerOutputBoard.renderBoard(board));
+  }
+});
+
+
+it('shows rank order and the priority delivery gate first in board and coordinator briefing', () => {
+  ownerBoardFixture.boardState.config.projects.sample.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', rank: 90 }, { name: 'high', rank: 80 }];
+  ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, ownerBoardFixture.owned(1, 1)), { ...ownerBoardFixture.issue(3), labels: [{ name: 'priority:critical' }] }, { ...ownerBoardFixture.issue(2), labels: [{ name: 'priority:custom' }] }];
+  ownerBoardFixture.boardState.pulls = [ownerBoardFixture.pull(1)];
+  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
+  expect(board.tasks.map(task => task.issue)).toEqual([3, 2, 1]);
+  expect(board.tasks[2].next.action).toContain('Delivery blocked by priority: #3');
+  expect(board.tasks[2].readiness!.blockers[0].criterion).toBe('Priority delivery gate');
+  const output: string[] = [];
+  ownerCli.runCli(['briefing', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'coordinator'], text => output.push(text));
+  expect(output[0]).toContain('Delivery blocked by priority: #3');
+});
+
+
+it('ranks conflicting priorities with unprioritized rows after valid priorities', () => {
+  ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1), ownerBoardFixture.issue(2), ownerBoardFixture.issue(3)].map((row, index) => ({ ...row, labels: ['ready', ...[['priority:high', 'priority:low'], ['priority:low'], []][index]].map(name => ({ name })) }));
+  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
+  expect(board.tasks.map(task => task.issue)).toEqual([2, 1, 3]);
+  expect(board.tasks.map(task => task.priority)).toEqual(['low', 'conflict', 'unprioritized']);
+  expect(board.actionable.map(task => task.issue)).toEqual([2, 3]);
+});

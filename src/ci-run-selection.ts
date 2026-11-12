@@ -1,0 +1,24 @@
+import { z } from 'zod';
+import { ciApi } from './ci-api.js';
+import { ciResult, runSchema } from './ci-evidence.js';
+import { inspectRun, type RunObservation } from './ci-run-observation.js';
+
+export function discoverRun(context: RunObservation) {
+  const { root, source, testedSha, evidence } = context;
+  const finish = (status: Parameters<typeof ciResult>[1], reason: string) => ciResult(evidence, status, reason);
+  const inspect = (runId: string) => inspectRun(context, runId);
+  const list = z.object({ total_count: z.number().int().nonnegative(), workflow_runs: z.array(runSchema) })
+    .parse(ciApi(`${root}/actions/workflows/${source.workflow}/runs?head_sha=${testedSha}&per_page=100`));
+  if (list.total_count !== list.workflow_runs.length) return finish('unavailable', 'incomplete_runs');
+  const candidates = list.workflow_runs.filter(run => ['push', 'workflow_dispatch'].includes(run.event)).sort((a, b) => b.id - a.id);
+  if (candidates.length === 0) return finish('no-run', 'no_matching_run');
+  // A separate cancellation/pending run does not invalidate verified green at this SHA.
+  const successful = candidates.filter(run => run.status === 'completed' && run.conclusion === 'success');
+  let prior: ReturnType<typeof finish> | undefined;
+  for (const candidate of [...successful, ...candidates.filter(run => !successful.includes(run))]) {
+    const result = inspect(String(candidate.id));
+    if (result.status === 'success') return result;
+    if (!prior || result.status === 'pending') prior = result;
+  }
+  return prior!;
+}

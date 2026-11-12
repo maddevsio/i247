@@ -1,0 +1,138 @@
+import { execFileSync } from 'node:child_process';
+import { afterEach, beforeEach, vi } from 'vitest';
+import * as ci from '../src/ci.js';
+import { deliverQueue } from '../src/deliver-queue.js';
+import { readBodyState, replaceBodyState, type BodyState } from '../src/github-body.js';
+import { actors, candidateSha, configuration, nativeCiEvidence } from './fixture.js';
+import { bodyTime, canonicalState, canonicalText, taskUrl } from './github-fixture.js';
+import { temporaryDirectory } from './temp-directory.js';
+export const queueState = {} as { config: ReturnType<typeof configuration>; issues: Map<number, { number: number; body: string; html_url: string; state: string; labels: { name: string }[] }>; pulls: Map<number, { number: number; head: { sha: string; ref?: string; repo: { full_name: string } }; base: { sha: string; ref: string }; state: string; draft: boolean; mergeable: boolean; merged: boolean; merge_commit_sha: string | null; html_url: string; body: string; user: { login: string } }>; behind: Set<number>; branches: Set<string>; merged: number[]; failure: string; cleanBaseMerge: boolean; prepareMerge: boolean; rejectPush: boolean; currentPr: number; advanceBase: boolean; liveBase: string; parents: Map<string, string>; dispatches: string[] };
+
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+
+export const root = 'repos/maddevsio/project-24-7';
+
+export function add(number: number, labels: string[] = [], at = bodyTime) {
+  const state = canonicalState(number);
+  const outcomes = queueState.config.projects.sample.githubReadiness!.taskDefaults!.outcomes;
+  state.assignment!.scope = outcomes.map(row => row.id);
+  state.progress = { sha: candidateSha, reason: 'Done', next: 'Decide', trigger: 'Review', evidence: [taskUrl(number)], slices: [], at,
+    requirementsHash: state.requirements.hash, role: 'implementer', sessionId: 'builder', assignmentId: state.assignment!.id, operationId: 'result', workCycle: 1,
+    outcomes: [{ id: 'TASK-RESULT', verdict: 'passed', summary: 'Done', evidence: [taskUrl(number)] }] };
+  for (const [role, purpose, scope] of [['reviewer', 'review', 'TASK-REVIEW'], ['acceptor', 'acceptance', 'TASK-ACCEPTANCE']]) {
+    state.decisionAssignments.push({ ...state.assignment!, id: role, owner: role, role, sessionId: role, scope: [scope] });
+    state.decisions.push({ id: role, pr: number, assignmentId: role, purpose, role, sessionId: role, sha: candidateSha, requirementsHash: state.requirements.hash, workCycle: 1, scope: [scope], verdict: 'passed', evidence: [taskUrl(number)], reason: 'Independent proof', at, revokedAt: null });
+  }
+  state.requests = ['result', 'reviewer', 'acceptor'].map(id => ({ id, digest: 'a'.repeat(64), publication: { pr: number, sha: candidateSha, workCycle: 1, status: 'published', error: null } }));
+  queueState.issues.set(number, { number, body: replaceBodyState(canonicalText, state), html_url: taskUrl(number), state: 'open', labels: labels.map(name => ({ name })) });
+  queueState.branches.add(`feature-${number}`);
+  queueState.pulls.set(number, { number, head: { sha: candidateSha, ref: `feature-${number}`, repo: { full_name: 'maddevsio/project-24-7' } }, base: { sha: 'b'.repeat(40), ref: 'main' }, state: 'open', draft: false, mergeable: true, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/project-24-7/pull/${number}`, body: '', user: { login: 'author' } });
+}
+
+export function edit(number: number, change: (state: BodyState) => void) {
+  const issue = queueState.issues.get(number)!;
+  const state = readBodyState(issue.body, issue.html_url)!;  change(state);
+  issue.body = replaceBodyState(canonicalText, state);
+}
+
+export const run = (max?: number) => deliverQueue(queueState.config, 'sample', actors.coordinator, max);
+
+export async function withQueueRoot(action: () => Promise<void>) {
+  const temp = temporaryDirectory('queue-state-');
+  try { queueState.config.projects.sample.root = temp.path; await action(); }
+  finally { temp.remove(); }
+}
+
+afterEach(() => { vi.useRealTimers(); });
+
+beforeEach(() => {
+  queueState.config = configuration(); queueState.issues = new Map(); queueState.pulls = new Map(); queueState.behind = new Set(); queueState.branches = new Set(); queueState.merged = []; queueState.failure = ''; queueState.cleanBaseMerge = false; queueState.prepareMerge = false; queueState.rejectPush = false; queueState.currentPr = 1; queueState.advanceBase = false; queueState.liveBase = 'b'.repeat(40); queueState.parents = new Map(); queueState.dispatches = [];
+  vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
+  vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
+    if (_command === 'git') return gitResponse(args);
+    if (args?.[0] === 'workflow') { queueState.dispatches.push(String(args.find(value => value.startsWith('expected_sha=')))); return ''; }
+    if (args?.[0] === 'pr') return mergeResponse(args);
+    if (args?.[0] === 'issue') { queueState.issues.get(Number(args[2]))!.state = 'closed'; return ''; }
+    return githubResponse(args, options);
+  });
+});
+
+type ExecArgs = Parameters<typeof execFileSync>[1];
+type ExecOptions = Parameters<typeof execFileSync>[2];
+
+function gitResponse(args: ExecArgs) {
+
+  if (['check-ref-format', 'fetch'].includes(String(args?.[0]))) return '';
+  const written = gitWriteResponse(args);
+  if (written !== undefined) return written;
+  if (!queueState.cleanBaseMerge) throw new Error('Git evidence unavailable');
+  if (args?.includes('--remerge-diff')) return '';
+  if (args?.[0] === 'show') return queueState.parents.get(String(args.at(-1))) ?? `${candidateSha} ${'b'.repeat(40)}`;
+  return gitParent(args?.[1]);
+}
+
+function gitWriteResponse(args: ExecArgs) {
+  if (args?.[0] === 'merge-tree') {
+    if (!queueState.prepareMerge) throw Object.assign(new Error('Conflict'), { status: 1 });
+    return 'd'.repeat(40);
+  }
+  if (args?.[0] === 'commit-tree') {
+    const sha = queueState.advanceBase ? 'c'.repeat(39) + String(queueState.parents.size + 1) : 'c'.repeat(40);
+    queueState.parents.set(sha, `${args[3]} ${args[5]}`); return sha;
+  }
+  if (args?.[0] === 'push') { if (queueState.rejectPush) { queueState.behind.clear(); throw Object.assign(new Error('stale info'), { status: 1 }); } queueState.pulls.get(queueState.currentPr)!.head.sha = String(args[args.length - 1]).split(':')[0]; queueState.behind.delete(queueState.currentPr); return ''; }
+  return undefined;
+}
+
+function mergeResponse(args: readonly string[]) {
+
+  const number = Number(args[2]);  queueState.merged.push(number);  queueState.pulls.get(number)!.merged = true;
+  if (queueState.advanceBase) { queueState.liveBase = 'e'.repeat(39) + String(number); for (const pull of queueState.pulls.values()) if (!pull.merged) queueState.behind.add(pull.number); }
+  if (queueState.failure === 'merge') throw new Error('uncertain');
+  return '';
+}
+
+function githubResponse(args: ExecArgs, options: ExecOptions) {
+  const endpoint = String(args?.[1]);
+  const observed = /\/pulls\/(\d+)$/.exec(endpoint);
+  if (observed) { queueState.currentPr = Number(observed[1]); queueState.pulls.get(queueState.currentPr)!.base.sha = queueState.liveBase; }
+  if (queueState.failure === endpoint) throw new Error('unavailable');
+  return JSON.stringify(githubResult(endpoint, args, options));
+}
+
+function githubResult(endpoint: string, args: ExecArgs, options: ExecOptions) {
+
+  if (endpoint === 'user') return  { login: 'blitz-1306' };
+  else if (endpoint === root) return  { default_branch: 'main' };
+  else if (endpoint.includes('/branches/')) return branchResponse(endpoint);
+  else if (endpoint.includes('/git/refs/heads/')) {
+    queueState.branches.delete(decodeURIComponent(endpoint.split('/git/refs/heads/')[1])); return  {};
+  }
+  else if (endpoint.includes('/compare/')) return  { behind_by: queueState.behind.has(queueState.currentPr) ? 1 : 0 };
+  else if (endpoint.includes('/issues?')) return  [...queueState.issues.values()].filter(issue => issue.state === 'open');
+  else if (endpoint.includes('/check-runs')) return  { total_count: 0, check_runs: [] };
+  else if (endpoint.includes('/reviews')) return  [];
+  else return entityResponse(endpoint, args, options);
+}
+
+function branchResponse(endpoint: string) {
+
+  const ref = decodeURIComponent(endpoint.split('/branches/')[1]);
+  if (ref === 'main') return  { commit: { sha: queueState.liveBase } };
+  else {
+    if (!queueState.branches.has(ref)) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
+    return  { protected: false, commit: { sha: [...queueState.pulls.values()].find(pull => pull.head.ref === ref)!.head.sha } };
+  }
+}
+
+function entityResponse(endpoint: string, args: ExecArgs, options: ExecOptions) {
+
+  const number = Number(endpoint.split('/').at(-1));
+  const entry = endpoint.includes('/pulls/') ? queueState.pulls.get(number)! : queueState.issues.get(number)!;
+  if (args?.includes('PATCH')) { entry.body = JSON.parse(String((options as { input: string }).input)).body; if (queueState.failure === 'carry-publication') throw new Error('publication outcome uncertain'); }
+  return entry;
+}
+
+function gitParent(ref: string | undefined) {
+  return queueState.parents.get(String(ref))?.split(' ')[1] ?? (ref === candidateSha ? 'b'.repeat(40) : String(ref));
+}

@@ -34,36 +34,53 @@ export function runtimeSmoke(manifest: { project: string; config: string; issue:
   const revisions = current ? [current, release] : [release];
   const catalogs = revisions.map(path => JSON.parse(readFileSync(join(path, 'src/commands.json'), 'utf8')) as { name: string }[]);
   for (const entry of manifest) {
-    const selected = loadConfig(entry.config);
-    if (!selected.projects[entry.project] || selected.capacitySource) throw new Error('Smoke requires a configured project and built-in read-only capacity source');
-    const projectArgs = ['--project', entry.project];
-    const selectors: Record<string, string[]> = {
-      briefing: [...projectArgs, '--role', selected.topology.coordinator],
-      'task-status': [...projectArgs, '--issue', String(entry.issue)],
-      'pr-status': [...projectArgs, '--pr', String(entry.pr), '--issue', String(entry.issue)],
-      capacity: ['--role', selected.topology.coordinator, '--session', 'runtime-smoke'],
-      board: projectArgs,
-    };
+    const selectors = smokeSelectors(entry);
     for (const name of Object.keys(selectors)) {
       let baseline: Map<string, string> | null = null;
       for (const [index, path] of revisions.entries()) {
-        if (!catalogs[index].some(command => command.name === name)) {
-          if (name !== 'board') throw new Error(`Smoke command unavailable: ${name}`);
-          log('board: not provided by this revision');
-          continue;
-        }
-        const output = run('node', ['--import', 'tsx', 'src/main.ts', '--config', entry.config, '--format', 'json', ...selectors[name], name], path, smokeEnv);
+        const output = observeSmokeRevision(entry, name, selectors[name], path, catalogs[index], smokeEnv, run, log);
+        if (output === null) continue;
         if (!current || !['task-status', 'pr-status'].includes(name)) continue;
         const observed = facts(name, output);
         if (baseline) {
-          for (const [field, before] of baseline) {
-            const after = observed.get(field);
-            const regression = field === 'owner' ? knownOwner(before) && before !== after : before === 'passed' && after !== 'passed';
-            if (regression) throw new Error(`Smoke regression: ${entry.project} issue #${entry.issue} ${name}.${field}`);
-          }
+          compareSmokeFacts(entry, name, baseline, observed);
         }
         baseline = observed;
       }
     }
+  }
+}
+
+type SmokeEntry = { project: string; config: string; issue: number; pr: number };
+
+function smokeSelectors(entry: SmokeEntry) {
+  const selected = loadConfig(entry.config);
+  if (!selected.projects[entry.project] || selected.capacitySource) throw new Error('Smoke requires a configured project and built-in read-only capacity source');
+  const projectArgs = ['--project', entry.project];
+  const selectors: Record<string, string[]> = {
+    briefing: [...projectArgs, '--role', selected.topology.coordinator],
+    'task-status': [...projectArgs, '--issue', String(entry.issue)],
+    'pr-status': [...projectArgs, '--pr', String(entry.pr), '--issue', String(entry.issue)],
+    capacity: ['--role', selected.topology.coordinator, '--session', 'runtime-smoke'],
+    board: projectArgs,
+  };
+  return selectors;
+}
+
+function observeSmokeRevision(entry: SmokeEntry, name: string, selectors: string[], path: string, catalog: { name: string }[], smokeEnv: NodeJS.ProcessEnv,
+  run: typeof runtimeCommand, log: (line: string) => void) {
+  if (!catalog.some(command => command.name === name)) {
+    if (name !== 'board') throw new Error(`Smoke command unavailable: ${name}`);
+    log('board: not provided by this revision');
+    return null;
+  }
+  return run('node', ['--import', 'tsx', 'src/main.ts', '--config', entry.config, '--format', 'json', ...selectors, name], path, smokeEnv);
+}
+
+function compareSmokeFacts(entry: SmokeEntry, name: string, baseline: Map<string, string>, observed: Map<string, string>) {
+  for (const [field, before] of baseline) {
+    const after = observed.get(field);
+    const regression = field === 'owner' ? knownOwner(before) && before !== after : before === 'passed' && after !== 'passed';
+    if (regression) throw new Error(`Smoke regression: ${entry.project} issue #${entry.issue} ${name}.${field}`);
   }
 }
