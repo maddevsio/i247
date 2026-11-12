@@ -66,10 +66,12 @@ result reporting and build steps to the target, then prove discovery with
 `ci-status` before claiming CI is connected. Keep feature CI explicitly dispatched;
 configure main pushes separately. Bound job and setup/install step timeouts.
 
-Choose an available GitHub-hosted or self-hosted runner and edit `runs-on` in the
-target workflow accordingly. This factory currently uses `[linux, fleet-ci]`;
-those labels do not imply a runner exists for your repository.
-TODO(#173): revisit runner selection after configurable CI_RUNS_ON lands.
+Use the runner-selection expression from [manual CI](manual-ci.md) in the target
+workflow: `runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}`.
+Without `CI_RUNS_ON`, it selects GitHub-hosted `ubuntu-latest`. To use an available
+self-hosted runner, set the target repository variable to its JSON label array,
+for example `["linux","fleet-ci"]`. Those labels do not imply a runner exists
+for your repository; verify availability before selecting them.
 In GitHub branch protection/rulesets, require PRs and the actual `check` status on
 the default branch; verify the rule applies and the runner can execute the job.
 Merge the bootstrap PR through the repository's existing authorized process.
@@ -292,8 +294,11 @@ make -s -C /srv/factory/runtime/current task-assign CONFIG=/srv/factory/notetake
 ```
 
 Confirm owner/session readback; assignment alone does not prove execution started.
-TODO(#130): reconcile resource-conflict status guidance when that work lands.
-Until then explicitly inventory conflicting resources before assigning.
+Explicitly inventory conflicting resources before assigning. For an existing PR,
+`task-status`, `pr-status` and `board` report observed merge conflicts or a head
+behind its base and route integration to the implementer: merge `origin/<base>`,
+resolve conflicts, rerun CI and publish `task-result`. Unknown mergeability asks
+for another observation before delivery; it never authorizes a merge.
 
 ## 8. Supervise and resume
 
