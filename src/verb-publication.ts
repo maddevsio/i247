@@ -1,3 +1,4 @@
+import { commandPhase } from './command-progress.js';
 import { refreshOtherPrStateLabels } from './pr-base-labels.js';
 import { syncIssueStateLabel, writePrStateLabel } from './pr-state-label.js';
 import { deleteDeliveredBranch } from './delivery-branch.js';
@@ -33,6 +34,7 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
 
 /** Published exact-head readiness precedes merge; retries observe external outcomes first. */
 export function deliverCandidate(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
+  commandPhase('readiness');
   retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
   const observe = () => z.object({ number: z.literal(pr), base: z.object({ ref: z.string() }), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`${root}/pulls/${pr}`));
@@ -42,18 +44,25 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   if (checked.criteriaReady && checked.published && checked.changed) checked = confirmPrCheck(settings, pr, checked);
   writePrStateLabel(settings, pr, checked.stateLabel);
   if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
+  commandPhase('merge');
   if (!before.merged) {
     githubProcess.githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', before.head.sha], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   }
   const after = observe();
   if (!after.merged || after.head.sha !== before.head.sha) throw new Error('Merge readback failed or candidate changed; inspect and retry deliver');
+  commandPhase('branch-cleanup');
   const branchCleanup = deleteDeliveredBranch(settings.repository, after.head);
+  commandPhase('issue-close');
   const issue = () => z.object({ state: z.string() }).parse(github(`${root}/issues/${settings.issue}`));
   if (issue().state !== 'closed') githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   if (issue().state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
+  commandPhase('issue-label');
   syncIssueStateLabel(settings);
+  commandPhase('delivery-record');
   recordDelivery(settings, pr, after.head.sha, root);
+  commandPhase('base-labels');
   refreshOtherPrStateLabels(settings, pr, after.base.ref);
+  commandPhase('dependents');
   const { promoted, deferred, discoveryError } = readyDependents(settings);
   return { promoted, deferred, discoveryError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }
