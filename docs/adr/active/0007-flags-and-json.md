@@ -27,7 +27,8 @@ superseded_by: null
 
 - Structured writes — agents build schema-validated JSON more reliably (#287).
 - Flags — retained for reads in the owner-approved interface (#287).
-- Why — not recorded
+- stdin — files do not always fit and leave clutter in worktrees (owner, 2026-11-12).
+- Two output formats — text is token-efficient for reading; JSON is for filtering (owner, 2026-11-12).
 
 ## Consequences
 

@@ -3,7 +3,7 @@ id: "0014"
 title: "No sequencing rules in coordinator instructions"
 status: "accepted"
 date: "2026-11-12"
-tags: ["roles", "t3"]
+tags: ["roles"]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/project-24-7/issues/147", "https://github.com/maddevsio/project-24-7/issues/291"]
 supersedes: []
@@ -28,4 +28,3 @@ superseded_by: null
 
 - Ownership/dependencies — respect actual task constraints.
 - Work — keep moving within those constraints.
-- Conflicts — resolve in the later PR.

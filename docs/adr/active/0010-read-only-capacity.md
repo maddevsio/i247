@@ -25,7 +25,7 @@ superseded_by: null
 ## Why
 
 - Capacity output omitted banked resets and credit balances (#290).
-- Why — not recorded
+- Display only — the owner looks at it often; using a reset is the owner's decision (owner, 2026-11-12).
 
 ## Consequences
 

@@ -16,7 +16,7 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0011 — Rename only references to this repository — configuration
 - 0012 — Defer T3 CLI integration — t3, cli
 - 0013 — Enforce structure with tools rather than prose — structure, verification
-- 0014 — No sequencing rules in coordinator instructions — roles, t3
+- 0014 — No sequencing rules in coordinator instructions — roles
 - 0015 — Change requirements only through task-edit — roles, github
 - 0016 — Explain what tools and agents each write — cli, roles
-- 0017 — The factory complements T3 Code — t3, roles, configuration
+- 0017 — The factory complements T3 Code — t3

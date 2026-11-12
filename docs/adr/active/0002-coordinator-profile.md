@@ -22,7 +22,6 @@ superseded_by: null
 
 ## Why
 
-- Documentation sweep — make examples agree with the owner decision (#250).
 - Why — not recorded
 
 ## Consequences

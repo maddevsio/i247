@@ -12,15 +12,18 @@ superseded_by: null
 
 ## Context
 
-- Owner decision — T3 CLI integration deferred (#291).
+- Probe — t3 thread start creates top-level threads with parentThreadId null (owner, 2026-11-12).
+- Delegation — those threads are not delegates (owner, 2026-11-12).
 
 ## Decision
 
 - T3 CLI integration — defer.
+- Agent launch — retain MCP delegate_task (owner, 2026-11-12).
 
 ## Why
 
-- Why — not recorded
+- Completion notifications — the coordinator would lose them with top-level threads (owner, 2026-11-12).
+- Deferral — the owner chose "until better times" (owner, 2026-11-12).
 
 ## Consequences
 

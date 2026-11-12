@@ -3,7 +3,7 @@ id: "0017"
 title: "The factory complements T3 Code"
 status: "accepted"
 date: "2026-11-12"
-tags: ["t3", "roles", "configuration"]
+tags: ["t3"]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/project-24-7/issues/291"]
 supersedes: []
@@ -14,14 +14,14 @@ superseded_by: null
 
 - T3 — provides infrastructure and the communication protocol.
 - Agent launches — T3 provides a cheap way to launch agents.
-- Source — owner decision in #291 and docs/principles.md.
+- Sources — owner, 2026-11-12; docs/principles.md.
+- Principles — "T3 owns conversations, execution and schedules; the harness does not replace it".
 
 ## Decision
 
-- Factory relationship — complement T3 Code.
-- T3 replacement — do not build.
-- Factory contribution — add tools and configurable work protocols.
-- Conversations, execution and schedules — leave with T3.
+- T3 — provides infrastructure, the communication protocol and cheap agent launch.
+- Factory — adds tools and configurable work protocols.
+- Conversations, execution, schedules — owned by T3.
 
 ## Why
 
