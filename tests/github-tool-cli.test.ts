@@ -9,7 +9,7 @@ import { taskUrl } from './github-fixture.js';
 
 it('runs a GitHub-only immutable-role tool command without a Store or actor fields in tool input', () => {
   const output = vi.fn<(value: string) => void>();
-  const file = request({ projectId: 'sample', issue: 8, requestId: 'cli-reconcile', expectedVersion: 1, action: 'reconcile' });
+  const file = request({ projectId: 'example', issue: 8, requestId: 'cli-reconcile', expectedVersion: 1, action: 'reconcile' });
   cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ status: 'recorded' });
   expect(fs.readdirSync(githubCliState.dir)).toEqual(['config.yaml', 'request.json']);
@@ -35,7 +35,7 @@ it('rejects unknown and mismatched startup projects before GitHub calls', () => 
   expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('must match');
   const unknown = startup(); unknown[unknown.indexOf('--project') + 1] = 'other';
   expect(() => cli.runCli(['--format', 'json', ...unknown, '--input-file', file, 'github-call', 'github.update'], output)).toThrow('Unknown project');
-  for (const value of [null, {}, 'sample']) {
+  for (const value of [null, {}, 'example']) {
     fs.writeFileSync(file, JSON.stringify(value));
     expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('must match');
   }
@@ -45,7 +45,7 @@ it('rejects unknown and mismatched startup projects before GitHub calls', () => 
 
 it('returns success with published result and independent review next while preserving its canonical record', () => {
   const output: string[] = [];
-  const file = request({ projectId: 'sample', issue: 8, expectedVersion: 1, requestId: 'cli-own-result', action: 'progress', pr: 17, workCycle: 1,
+  const file = request({ projectId: 'example', issue: 8, expectedVersion: 1, requestId: 'cli-own-result', action: 'progress', pr: 17, workCycle: 1,
     progress: { sha: fixture.candidateSha, reason: 'Own result, independent decisions pending', next: 'Reviewer handoff', trigger: 'Review event', evidence: [taskUrl()], slices: [] } });
   cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], text => output.push(text));
   expect(JSON.parse(output[0])).toMatchObject({ status: 'published', ready: false, complete: false });
@@ -58,12 +58,12 @@ it('returns success with published result and independent review next while pres
 
 it('rejects failed publication with a retry instruction and retains the result', () => {
   githubCliState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('gh: Bad Gateway (HTTP 502) secret-token'); });
-  const file = request({ projectId: 'sample', issue: 8, expectedVersion: 1, requestId: 'cli-publication-failure', action: 'progress', pr: 17, workCycle: 1,
+  const file = request({ projectId: 'example', issue: 8, expectedVersion: 1, requestId: 'cli-publication-failure', action: 'progress', pr: 17, workCycle: 1,
     progress: { sha: fixture.candidateSha, reason: 'Result', next: 'Review', trigger: 'Reply', evidence: [taskUrl()], slices: [] } });
   expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], vi.fn())).toThrow('Retry the same command with requestId=cli-publication-failure');
   expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], vi.fn())).toThrow('GitHub API error (HTTP 502)');
   const write = vi.fn();
-  cli.runCli(['--format', 'json', '--config', join(githubCliState.dir, 'config.yaml'), '--project', 'sample', '--issue', '8', '--format', 'json', 'task-status'], write);
+  cli.runCli(['--format', 'json', '--config', join(githubCliState.dir, 'config.yaml'), '--project', 'example', '--issue', '8', '--format', 'json', 'task-status'], write);
   expect(JSON.parse(write.mock.calls[0][0]).publication[0].error).toBe('GitHub API error (HTTP 502)');
   expect(write.mock.calls[0][0]).not.toContain('secret-token');
   expect(githubCliState.f.state().progress?.sha).toBe(fixture.candidateSha);
@@ -71,7 +71,7 @@ it('rejects failed publication with a retry instruction and retains the result',
 
 
 it('preserves unexpected failures inside the JSON parser', () => {
-  const input = request({ projectId: 'sample' });
+  const input = request({ projectId: 'example' });
   const source = fs.readFileSync(input, 'utf8');
   const failure = new TypeError('Unexpected parser failure');
   const parse = JSON.parse;

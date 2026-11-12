@@ -28,6 +28,7 @@ function retainedOperation(config: FactoryConfig, input: z.infer<typeof retryInp
   if (!receipt?.operation || receipt.tool !== tool) throw new Error('Unknown/legacy retry receipt; provide the original request without inventing a new ID');
   const original = JSON.parse(receipt.operation);
   if (original.action === 'retry') throw new Error('Invalid recursive retry receipt');
+  if (original.projectId === 'sample' && input.projectId === 'i247') original.projectId = input.projectId;
   return original;
 }
 
@@ -45,7 +46,11 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const { settings, endpoint, before, current } = context;
   const hash = digest({ actor, input });
   const previous = current?.requests.find(r => r.id === input.requestId);
-  if (previous) return resumeMutation(input, current!, previous, hash, context, observations, complete);
+  if (previous) {
+    const retainedHash = input.projectId === 'i247' && previous.operation && JSON.parse(previous.operation).projectId === 'sample'
+      ? digest({ actor, input: { ...input, projectId: 'sample' } }) : hash;
+    return resumeMutation(input, current!, previous, retainedHash, context, observations, complete);
+  }
   if ((current?.version ?? 0) !== input.expectedVersion) throw new Error('Stale BODY version; reconcile before explicit retry');
   const now = clock().toISOString();
   validateFreshRequirements(current, input, before);

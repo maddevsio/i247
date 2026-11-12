@@ -1,6 +1,9 @@
+import { scopedConfigFile } from './fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { runCli } from '../src/cli.js';
+
+const fixtureFile = scopedConfigFile();
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
@@ -16,7 +19,7 @@ it('renders compact read-only task Markdown through the CLI using controlled Git
     });
   });
   const output: string[] = [];
-  runCli(['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', '--format', 'markdown', 'task-status'], value => output.push(value));
+  runCli(['--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'markdown', 'task-status'], value => output.push(value));
   expect(output).toHaveLength(1);
   expect(output[0].startsWith('#8 open · owner Unassigned')).toBe(true);
   expect(output[0]).toContain('phase: ❔ unknown');
@@ -25,7 +28,7 @@ it('renders compact read-only task Markdown through the CLI using controlled Git
 
 it('exposes brief as text through the public task command and retains full JSON', () => {
   const output: string[] = [];
-  const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8'];
+  const args = ['--config', fixtureFile.path, '--project', 'example', '--issue', '8'];
   runCli([...args, '--format', 'brief', 'task-status'], value => output.push(value));
   expect(output[0]).toContain('next: not a factory task: Missing task header table');
   expect(output[0]).not.toContain('null');

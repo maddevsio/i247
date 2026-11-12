@@ -12,7 +12,7 @@ it('aggregates the complete workflow with one read per collection and unique CI 
     input: null, output: null, resources: null, checkpointDue: null, wait: null, next: 'Implement candidate' };
   ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1), ownerBoardFixture.issue(2, started), ...[3, 4, 5, 6].map(n => ownerBoardFixture.issue(n, ownerBoardFixture.owned(n, n - 3))), ownerBoardFixture.issue(7, null, ownerBoardFixture.header('#8')), ownerBoardFixture.issue(8), ownerBoardFixture.issue(9, null, ownerBoardFixture.body, 'closed')];
   ownerBoardFixture.boardState.pulls = [3, 4, 5, 6].map(n => ownerBoardFixture.pull(n));
-  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample', Date.parse(ownerGithubFixture.bodyTime));
+  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example', Date.parse(ownerGithubFixture.bodyTime));
   board.tasks.sort((a, b) => a.issue - b.issue);
   expect(board.tasks.map(t => t.next.action)).toEqual(['Verify admission and assign implementer', 'Implement candidate', 'Publish task-result (CI green)',
     'Obtain independent review', 'Obtain independent acceptance', 'Run guarded deliver', 'Wait for dependencies; inspect task-status', 'Verify admission and assign implementer']);
@@ -31,7 +31,7 @@ it('preserves unknown sources, dependencies, conflicts, stale evidence and publi
   ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, null, null), ownerBoardFixture.issue(2, null, ownerBoardFixture.header('#99')), ownerBoardFixture.issue(3, ownerBoardFixture.owned(3)), ownerBoardFixture.issue(4, stale, ownerBoardFixture.body + '\nChanged'), ownerBoardFixture.issue(5, retry),
     ownerBoardFixture.issue(6, null, ownerBoardFixture.header('#7')), ownerBoardFixture.issue(7, null, ownerBoardFixture.body, 'closed'), { ...ownerBoardFixture.issue(88), pull_request: {} }];
   ownerBoardFixture.boardState.pulls = [ownerBoardFixture.pull(3), { ...ownerBoardFixture.pull(3), number: 200 }, ownerBoardFixture.pull(4)];
-  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
+  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
   board.tasks.sort((a, b) => a.issue - b.issue);
   expect(board.tasks).toHaveLength(6);
   expect(board.tasks[0].next.action).toContain('not a factory task'); expect(board.tasks[1].dependencies.items[0].state).toBe('unknown');
@@ -43,11 +43,11 @@ it('routes failed CI, draft delivery and absent owner facts conservatively', () 
   ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, ownerBoardFixture.owned(1)), ownerBoardFixture.issue(2, ownerBoardFixture.owned(2, 1)), ownerBoardFixture.issue(3, ownerBoardFixture.owned(3, 3)), ownerBoardFixture.issue(4, null)];
   ownerBoardFixture.boardState.pulls = [ownerBoardFixture.pull(1), ownerBoardFixture.pull(2), ownerBoardFixture.pull(3, true), ownerBoardFixture.pull(4)];
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...ownerFixture.nativeCiEvidence(), status: 'failure' });
-  let board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
+  let board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
   expect(board.tasks[0].next.action).toContain('after CI'); expect(board.tasks[1].next.action).toContain('CI');
   expect(board.tasks[3].next.actor).toBe('coordinator');
   vi.mocked(ci.ciSnapshot).mockReturnValue(ownerFixture.nativeCiEvidence());
-  board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample'); expect(board.tasks[2].next.action).toContain('draft');
+  board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example'); expect(board.tasks[2].next.action).toContain('draft');
 });
 
 it('links canonical candidate evidence even when PR prose is absent', () => {
@@ -56,18 +56,18 @@ it('links canonical candidate evidence even when PR prose is absent', () => {
   state.progress!.evidence = [candidate.html_url];
   ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, state), ownerBoardFixture.issue(2, null, null)];
   ownerBoardFixture.boardState.pulls = [candidate, ownerBoardFixture.pull(2)];
-  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
+  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
   expect(board.tasks[0].pr?.number).toBe(candidate.number);
   expect(board.tasks[1].marks['TASK-RESULT']).toBe('unknown');
 });
 
 it('respects configured decisions that make an otherwise optional criterion required', () => {
-  const settings = ownerBoardFixture.boardState.config.projects.sample.githubReadiness!;
+  const settings = ownerBoardFixture.boardState.config.projects.example.githubReadiness!;
   settings.taskDefaults!.outcomes.find(row => row.id === 'TASK-REVIEW')!.requiredForDelivery = false;
   settings.decisions = { audit: { roles: ['reviewer'], criterion: 'TASK-REVIEW', marker: 'Audit',
     verdicts: { positive: 'approve', negative: 'changes' }, humanHandoff: false, required: 'any', kind: 'agent', guidance: 'code-review' } };
   ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, ownerBoardFixture.owned(1, 1))]; ownerBoardFixture.boardState.pulls = [ownerBoardFixture.pull(1)];
-  expect(ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample').tasks[0].next.action).toContain('review');
+  expect(ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example').tasks[0].next.action).toContain('review');
 });
 
 it('routes an otherwise complete conflicting candidate to its implementer before delivery', () => {
@@ -76,7 +76,7 @@ it('routes an otherwise complete conflicting candidate to its implementer before
   candidate.mergeable_state = 'dirty';
   ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, ownerBoardFixture.owned(1, 3))];
   ownerBoardFixture.boardState.pulls = [candidate];
-  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'sample');
+  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
   expect(board.tasks[0].next).toEqual({ actor: 'implementer-1',
     action: '⚠ conflicts with main: merge origin/main and resolve conflicts; rerun CI, task-result' });
   expect(board.tasks[0].actionable).toBe(true);

@@ -7,17 +7,17 @@ vi.mock('../src/pr-observation.js', async importOriginal => ({ ...await importOr
 const rule = { id: 'temporary', text: 'Follow the recorded protocol', appliesTo: ['coordinator'], until: '#123', source: 'root' };
 it('validates rule boundaries, uniqueness and known roles', () => {
   const config = configuration();
-  config.projects.sample.operatingRules = [rule];
-  expect(parseConfig(config).projects.sample.operatingRules).toEqual([rule]);
+  config.projects.example.operatingRules = [rule];
+  expect(parseConfig(config).projects.example.operatingRules).toEqual([rule]);
   for (const change of [{ text: '' }, { text: 'x'.repeat(301) }, { appliesTo: [] }, { appliesTo: ['missing'] }, { appliesTo: ['coordinator', 'coordinator'] }, { until: '#0' }, { source: '' }]) {
-    config.projects.sample.operatingRules = [{ ...rule, ...change }];
+    config.projects.example.operatingRules = [{ ...rule, ...change }];
     expect(() => parseConfig(config)).toThrow();
   }
-  config.projects.sample.operatingRules = [rule, rule];
+  config.projects.example.operatingRules = [rule, rule];
   expect(() => parseConfig(config)).toThrow('Rule IDs');
 });
 it('observes local and cross-repository expiry without assuming failed reads expired', () => {
-  const project = configuration().projects.sample;
+  const project = configuration().projects.example;
   delete project.operatingRules;
   expect(operatingRules(project, 'coordinator')).toEqual([]);
   project.operatingRules = [rule, { ...rule, id: 'permanent', until: null }, { ...rule, id: 'cross', until: 'other/repo#4' }];
@@ -36,10 +36,10 @@ it('shows role rules in both briefing formats including specialist guidance', as
   const { startupContext } = await import('../src/bootstrap.js');
   const { renderBriefing } = await import('../src/output/briefing.js');
   const config = configuration();
-  config.projects.sample.operatingRules = [{ ...rule, appliesTo: ['coordinator', 'reviewer'] }];
+  config.projects.example.operatingRules = [{ ...rule, appliesTo: ['coordinator', 'reviewer'] }];
   vi.mocked(observation.github).mockReturnValue({ state: 'closed' });
   for (const role of ['coordinator', 'reviewer']) {
-    const source = startupContext(config, role, 'sample');
+    const source = startupContext(config, role, 'example');
     expect(JSON.parse(source).operatingRules[0].state).toBe('expired');
     expect(renderBriefing(source)).toContain('remove from config');
   }

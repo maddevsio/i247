@@ -7,7 +7,7 @@ import { configuration as config, candidateSha as head } from './fixture.js';
 
 it('observes only the selected project CI contract, without falling back to global CI', () => {
   const settings = config();
-  settings.projects.other = structuredClone(settings.projects.sample);
+  settings.projects.other = structuredClone(settings.projects.example);
   settings.projects.other.githubReadiness!.repository = 'other/repo';
   settings.projects.other.githubReadiness!.ciSource = { repository: 'other/repo', workflow: 'other.yml', requiredJobs: ['other-check'] };
   settings.projects.other.githubReadiness!.requiredChecks = ['other-check'];
@@ -29,26 +29,26 @@ it('observes only the selected project CI contract, without falling back to glob
 
 it('returns unavailable for absent config, authentication/API/JSON/schema/timeout/output errors without leaking stderr', () => {
   const absent = config();
-  delete absent.projects.sample.githubReadiness!.ciSource;
-  expect(ciSnapshot(absent, { project: 'sample', sha: head }).reason).toBe('unconfigured');
+  delete absent.projects.example.githubReadiness!.ciSource;
+  expect(ciSnapshot(absent, { project: 'example', sha: head }).reason).toBe('unconfigured');
   expect(childProcess.spawnSync).not.toHaveBeenCalled();
   for (const result of [{ status: 1, stderr: 'secret' }, { status: 0, error: new Error('timeout') }, { status: 0, stdout: 'invalid' }, { status: 0, stdout: '{}' }]) {
     vi.mocked(childProcess.spawnSync).mockReturnValueOnce(result as unknown as ReturnType<typeof childProcess.spawnSync>);
-    expect(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' })).toMatchObject({ status: 'unavailable', reason: 'github_or_payload_unavailable' });
+    expect(ciSnapshot(config(), { project: 'example', sha: head, run: '42' })).toMatchObject({ status: 'unavailable', reason: 'github_or_payload_unavailable' });
   }
   vi.mocked(childProcess.spawnSync).mockImplementationOnce(() => { throw new Error('spawn unavailable'); });
-  expect(ciSnapshot(config(), { project: 'sample', sha: head }).status).toBe('unavailable');
+  expect(ciSnapshot(config(), { project: 'example', sha: head }).status).toBe('unavailable');
   reply(run, {});
-  expect(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' }).status).toBe('unavailable');
+  expect(ciSnapshot(config(), { project: 'example', sha: head, run: '42' }).status).toBe('unavailable');
 });
 
 
 it('validates trusted configuration and command selectors before contacting GitHub', () => {
   const unbound = config();
-  delete unbound.projects.sample.githubReadiness!.ciSource;
-  expect(parseConfig(unbound).projects.sample.githubReadiness!.ciSource).toBeUndefined();
+  delete unbound.projects.example.githubReadiness!.ciSource;
+  expect(parseConfig(unbound).projects.example.githubReadiness!.ciSource).toBeUndefined();
   const foreign = config();
-  foreign.projects.sample.githubReadiness!.ciSource!.repository = 'other/repo';
+  foreign.projects.example.githubReadiness!.ciSource!.repository = 'other/repo';
   expect(() => parseConfig(foreign)).toThrow('Readiness CI repository must match');
   for (const source of [{ repository: 'bad', workflow: 'check.yml', requiredJobs: ['check'] },
     { repository: 'owner/repo', workflow: '../check.yml', requiredJobs: ['check'] },
@@ -58,7 +58,7 @@ it('validates trusted configuration and command selectors before contacting GitH
   }
   for (const request of [{}, { sha: 'short' }, { sha: head, run: '-1' },
     { sha: head, mode: 'pr-merge' }, { sha: head, mode: 'pr-merge', run: '42' }, { sha: head, mode: 'other' }]) {
-    expect(() => ciSnapshot(config(), { ...request, project: 'sample' })).toThrow();
+    expect(() => ciSnapshot(config(), { ...request, project: 'example' })).toThrow();
   }
   expect(childProcess.spawnSync).not.toHaveBeenCalled();
 });

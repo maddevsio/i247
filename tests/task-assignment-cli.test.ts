@@ -15,7 +15,7 @@ it('returns JSON only after the current-head review permits acceptor assignment'
   const directory = temporaryDirectory('ordered-assignment-');
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(config, JSON.stringify(verbState.f.config));
-  const argv = ['--config', config, '--project', 'sample', '--role', 'coordinator', '--session', data.actors.coordinator.sessionId,
+  const argv = ['--config', config, '--project', 'example', '--role', 'coordinator', '--session', data.actors.coordinator.sessionId,
     '--issue', '8', '--target-role', 'acceptor', '--target-session', 'acceptor', '--format', 'json', 'task-assign'];
   const output: string[] = [];
   let refusal: unknown;
@@ -39,7 +39,7 @@ it('publishes literal environment summaries and file notes through the owning CL
     fs.writeFileSync(config, JSON.stringify(verbState.f.config));
     const checked = `## Checked\n${literalText}`;
     fs.writeFileSync(notes, checked);
-    const argv = ['--config', config, '--project', 'sample', '--issue', '8', '--pr', '17', '--checkout', '/worker/selected'];
+    const argv = ['--config', config, '--project', 'example', '--issue', '8', '--pr', '17', '--checkout', '/worker/selected'];
     vi.stubEnv('SUMMARY', literalText);
     runCli([...argv, '--role', 'implementer', '--session', data.actors.implementer.sessionId, '--make-env', 'task-result'], () => {});
     expect(verbState.f.state().progress!.reason).toBe(literalText);
