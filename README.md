@@ -29,14 +29,7 @@ CI, the repository administrator configures it with:
 gh variable set CI_RUNS_ON --repo maddevsio/project-24-7 --body '["linux","fleet-ci"]'
 ```
 
-The optional `macos-smoke` job is skipped unless `CI_MACOS_RUNS_ON` is set.
-To enable it with an available macOS runner, an administrator can run:
-
-```sh
-gh variable set CI_MACOS_RUNS_ON --repo maddevsio/project-24-7 --body '["macos-latest"]'
-```
-
-Use the JSON label array for your available runner. Required CI evidence uses
+Required CI evidence uses
 only the configured `requiredChecks` (`check` here); optional jobs may remain
 queued, be skipped or be cancelled without blocking delivery.
 
