@@ -11,7 +11,7 @@ import type { ReadinessConfig, PrObservation } from './pr-observation.js';
 import { github, observePull, observePr, verifyBodyWriter } from './pr-observation.js';
 import { admitPublicationWriter, retirePublications, supersedePublications } from './publication-state.js';
 
-const readbackFacts = Symbol('readback');
+export const readbackFacts = Symbol('readback');
 const start = '<!-- project-24-7:readiness:start -->';
 const end = '<!-- project-24-7:readiness:end -->';
 const cell = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
@@ -52,7 +52,14 @@ function nativeResult(source: string, config: ReadinessConfig, facts: PrObservat
   return { verdict: 'unknown' as const, status: '❔ unknown — independent decision required', owner: 'Assigned evidence owner', refs: [] as string[] };
 }
 
-export type PublicationObservations = { ci: Map<string, ReturnType<typeof ciSnapshot>>; briefs: Map<string, ReturnType<typeof ciActionableBrief>> };
+/** One command carries its verified candidate and canonical write readbacks between publications. */
+export type PublicationObservations = {
+  ci: Map<string, ReturnType<typeof ciSnapshot>>;
+  briefs: Map<string, ReturnType<typeof ciActionableBrief>>;
+  candidate?: PrObservation;
+  writerVerified?: boolean;
+  issue?: { number: number; body: string; html_url: string };
+};
 
 /** Stable configured outcomes remain present; native facts do not imply overall acceptance. */
 export function prStatus(config: ReadinessConfig, facts: PrObservation, verifiedCi?: ReturnType<typeof ciSnapshot> | null) {
@@ -174,9 +181,10 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
   const completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]> = new Map();
   return withIssueWriter(config.repository, config.issue, () => {
     if (actor) admitPublicationWriter(config, actor);
-    retirePublications(config, config.issue, true);
-    verifyBodyWriter(config);
-    const observed = observePr(config, number);
+    if (!observations?.candidate) retirePublications(config, config.issue, true);
+    if (!observations?.writerVerified) verifyBodyWriter(config);
+    if (observations) observations.writerVerified = true;
+    const observed = observations?.candidate?.pull.number === number ? observations.candidate : observePr(config, number);
     const blockers: { criterion: string; owner: string; next: string }[] = [];
     if (expectedHead !== undefined && observed.pull.head.sha !== expectedHead) return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
       blockers: [{ criterion: 'Expected candidate SHA is stale', owner: config.bodyWriter, next: 'Reconcile the authorized exact candidate; do not deliver this revision' }] };
@@ -190,6 +198,7 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
     const priorCurrent = section !== null && beforeBody.slice(section.start, section.end) === readinessMarkdown(initial);
     const publication = publishWithJobs(config, number, completedJobs, observed.pull.head.sha, undefined, observations, undefined, observed);
     const after = publication[readbackFacts];
+    if (observations) observations.candidate = after;
     const nativeCi = observeCi(config, after, completedJobs, observations);
     const ci = nativeCi ? ciNext(nativeCi, after.pull.head.ref ?? '', String(number)) : null;
     const current = prStatus(config, after, nativeCi);
@@ -218,5 +227,5 @@ export function confirmPrCheck(config: ReadinessConfig, number: number, checked:
   }
   const blockers = current.blockers;
   return { ...checked, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady: blockers.length === 0,
-    changed: checked.changed || body !== facts.pull.body, blockers };
+    changed: checked.changed || body !== facts.pull.body, blockers, [readbackFacts]: { ...facts, pull: { ...facts.pull, body } } };
 }

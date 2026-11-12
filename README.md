@@ -94,7 +94,10 @@ is a trusted local operator boundary, not authentication against shell users.
 `make capacity` also shows GitHub core remaining/limit and its UTC reset time,
 using the quota-free `gh api rate_limit` endpoint. Failed observations stay unknown.
 GitHub rate-limit refusals exit 2 with one sanitized stderr line; retry the same
-command after the reset.
+command after the reset. Core quota observations use the same gh credentials for
+capacity and assignment; differing reset windows use the smaller remaining count.
+Transient GitHub reads retry at most three times with bounded backoff, then refuse
+with a sanitized diagnostic. Writes still require explicit same-command retry.
 
 `make capacity` collects subscription quotas in TypeScript by default, without Fleet or Python.
 Codex uses the local `codex app-server` account/rate-limit read endpoints; Claude uses

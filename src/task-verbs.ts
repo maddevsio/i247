@@ -1,3 +1,4 @@
+import type { PublicationObservations } from './pr-status.js';
 import { issueRequirements } from './task-observation.js';
 import { currentDecision, readBodyState, refusePendingPublication } from './github-body.js';
 import { supersedePublications } from './publication-state.js';
@@ -12,7 +13,7 @@ import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
 import { updateGithubTask, recordGithubDecision, finishGithubCommand } from './github-update.js';
-import { github, readinessForIssue } from './pr-observation.js';
+import { github, observePr, observePull, verifyBodyWriter, readinessForIssue } from './pr-observation.js';
 import { ciSnapshot } from './ci.js';
 import { deliverCandidate, publishReviewComment } from './verb-publication.js';
 
@@ -51,7 +52,8 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   const issue = z.object({ number: positive, body: z.string(), html_url: z.url() }).parse(github(endpoint));
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
   const state = readBodyState(issue.body, issue.html_url);
-  supersedePublications(settings, state);
+  const candidateFacts = decision && 'pr' in input ? observePr(settings, input.pr, issue) : undefined;
+  supersedePublications(settings, state, candidateFacts ? number => number === candidateFacts.pull.number ? candidateFacts.pull : observePull(settings, number) : undefined);
   if (input.command === 'task-ready') {
     refusePendingPublication(state, undefined, actor);
     const result = readyTask(settings, input.issue);
@@ -71,7 +73,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
     if (!policy || (input.command === 'review' && purpose !== 'review')) throw new VerbRefusal('Decision recorded no current-cycle review criterion or configured purpose for this role');
     validateDecisionNotes(policy, input.verdict, input.notes);
   }
-  const pull = 'pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null;
+  const pull = candidateFacts?.pull ?? ('pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null);
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
   // Assignment receipts keep their derived target ID; find retries by the semantic fingerprint.
@@ -94,7 +96,8 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   if (retained && (retained.publication?.status === 'superseded' || state!.requests.some(r => r.id === `comment-${retained.id}` && r.publication?.status === 'superseded'))) throw new VerbRefusal('Publication superseded; never retry this request');
   const requestId = retained?.id ?? prefix + hash(state?.version ?? 0).slice(0, 12);
   const common = { projectId: input.projectId, issue: input.issue, requestId, expectedVersion: state?.version ?? 0 };
-  const observations = { ci: new Map<string, ReturnType<typeof ciSnapshot>>(), briefs: new Map() };
+  const observations: PublicationObservations = { ci: new Map<string, ReturnType<typeof ciSnapshot>>(), briefs: new Map(), ...(candidateFacts ? { candidate: candidateFacts, issue } : {}) };
+  if (decision) { verifyBodyWriter(settings); observations.writerVerified = true; }
   const publish = (operation: unknown) => decision ? recordGithubDecision(config, actor, operation, observations, false) : updateGithubTask(config, actor, operation, undefined, observations);
   let operation: unknown;
   if (retained) {
@@ -131,27 +134,38 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
         workCycle: assignment!.workCycle, scope: assignment!.scope, verdict: input.verdict === policy!.verdicts.positive ? 'passed' : 'failed', evidence: [pull!.html_url], reason: input.notes.trim().slice(0, 500) };
     }
   }
-  if (retained && decision && state?.requests.some(r => r.id === `comment-${requestId}` && r.publication?.status === 'pending')) {
-    recordGithubDecision(config, actor, { projectId: input.projectId, issue: input.issue, requestId: `comment-${requestId}`, action: 'retry' });
-  }
-  let result = publish(operation);
-  if (input.command === 'review' || input.command === 'decide') {
-    const recorded = readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url);
-    const coversPurpose = settings.outcomes.some(row => (policy!.criterion ? row.id === policy!.criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))
-      && currentDecision(recorded, purpose!, row.id, pull!.head.sha, policy!.roles)?.id === requestId);
-    if (!coversPurpose) {
-      finishGithubCommand(settings, requestId, 2);
-      throw new VerbRefusal(`Decision recorded no current-cycle ${purpose} criterion; release and reassign the decision scope`);
+  try {
+    if (retained && decision && state?.requests.some(r => r.id === `comment-${requestId}` && r.publication?.status === 'pending')) {
+      recordGithubDecision(config, actor, { projectId: input.projectId, issue: input.issue, requestId: `comment-${requestId}`, action: 'retry' });
+      delete observations.issue;
+      delete observations.candidate;
     }
-    const reference = publishReviewComment(settings, input.pr, pull!.head.sha, input.verdict, input.notes, requestId, policy!.marker);
-    const latest = readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)!;
-    const linkId = `comment-${requestId}`;
-    result = recordGithubDecision(config, actor, latest.requests.some(r => r.id === linkId)
-      ? { projectId: input.projectId, issue: input.issue, requestId: linkId, action: 'retry' }
-      : { ...common, expectedVersion: latest.version, requestId: linkId, action: 'link-comment', decisionId: requestId, reference }, observations);
+    let result = publish(operation);
+    if (input.command === 'review' || input.command === 'decide') {
+      const recorded = readBodyState((observations.issue ?? z.object({ body: z.string() }).parse(github(endpoint))).body, issue.html_url);
+      const coversPurpose = settings.outcomes.some(row => (policy!.criterion ? row.id === policy!.criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))
+        && currentDecision(recorded, purpose!, row.id, pull!.head.sha, policy!.roles)?.id === requestId);
+      if (!coversPurpose) {
+        throw new VerbRefusal(`Decision recorded no current-cycle ${purpose} criterion; release and reassign the decision scope`);
+      }
+      const reference = publishReviewComment(settings, input.pr, pull!.head.sha, input.verdict, input.notes, requestId, policy!.marker, observations);
+      const latest = readBodyState((observations.issue ?? z.object({ body: z.string() }).parse(github(endpoint))).body, issue.html_url)!;
+      const linkId = `comment-${requestId}`;
+      result = recordGithubDecision(config, actor, latest.requests.some(r => r.id === linkId)
+        ? { projectId: input.projectId, issue: input.issue, requestId: linkId, action: 'retry' }
+        : { ...common, expectedVersion: latest.version, requestId: linkId, action: 'link-comment', decisionId: requestId, reference }, observations);
+    }
+    if (decision) finishGithubCommand(settings, requestId, 0, observations);
+    const assignedState = input.command === 'task-assign' ? readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)! : state!;
+    const alias = input.command === 'task-assign' ? assignmentAlias(input.issue, [assignedState.assignment, ...assignedState.decisionAssignments].find(a => a?.active && a.role === input.targetRole)!) : coordinator ? agentAlias(actor.role, input.issue, state!.assignment!.workCycle) : assignmentAlias(input.issue, assignment!);
+    return { command: input.command, requestId, alias, result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : (input.command === 'review' || input.command === 'decide') ? (result as { next: string }).next : 'Read task-status for the current owner and next action' };
+  } catch (error) {
+    if (error instanceof VerbRefusal) {
+      const latest = readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url);
+      for (const receipt of latest?.requests ?? []) {
+        if ((receipt.id === requestId || receipt.id === `comment-${requestId}`) && receipt.command?.finishedAt === null) finishGithubCommand(settings, receipt.id, 2);
+      }
+    }
+    throw error;
   }
-  if (decision) finishGithubCommand(settings, requestId);
-  const assignedState = input.command === 'task-assign' ? readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)! : state!;
-  const alias = input.command === 'task-assign' ? assignmentAlias(input.issue, [assignedState.assignment, ...assignedState.decisionAssignments].find(a => a?.active && a.role === input.targetRole)!) : coordinator ? agentAlias(actor.role, input.issue, state!.assignment!.workCycle) : assignmentAlias(input.issue, assignment!);
-  return { command: input.command, requestId, alias, result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : (input.command === 'review' || input.command === 'decide') ? (result as { next: string }).next : 'Read task-status for the current owner and next action' };
 }
