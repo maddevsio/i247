@@ -117,3 +117,29 @@ it.each([
   expect(await waiting).toMatchObject({ status: 'unavailable', reason: 'wait_timeout' });
   expect(observations).toEqual(expected);
 });
+
+it('uses resolved project CI wait policy and controlled clock for initial delay, cap and deadline', async () => {
+  vi.useFakeTimers(); vi.setSystemTime(new Date(run.created_at));
+  const config = configuration();
+  Object.assign(config.projects.sample.policy, { ciWaitInitialMs: 2, ciWaitMaxMs: 3, ciWaitTimeoutMs: 10 });
+  github('queued', null);
+  const delays = vi.spyOn(globalThis, 'setTimeout');
+  const waiting = waitForCi(config, { project: 'sample', sha: candidateSha }, vi.fn());
+  await vi.advanceTimersByTimeAsync(10);
+  expect(await waiting).toMatchObject({ reason: 'wait_timeout' });
+  expect(delays.mock.calls.map(call => call[1])).toEqual([2, 3, 3, 2]);
+});
+
+it.each([false, true])('resolves factory policy or legacy defaults without a project selector (configured=%s)', async configured => {
+  vi.useFakeTimers(); vi.setSystemTime(new Date(run.created_at));
+  github('queued', null);
+  const factory = configuration();
+  const config = { ciSource: factory.projects.sample.githubReadiness!.ciSource,
+    ...(configured ? { policy: { ...factory.policy, ciWaitInitialMs: 1 } } : {}) };
+  const delays = vi.spyOn(globalThis, 'setTimeout');
+  const waiting = waitForCi(config, { sha: candidateSha }, vi.fn());
+  github('completed', 'success');
+  await vi.advanceTimersByTimeAsync(configured ? 1 : 15000);
+  expect(await waiting).toMatchObject({ status: 'success' });
+  expect(delays.mock.calls[0][1]).toBe(configured ? 1 : 15000);
+});

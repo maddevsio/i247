@@ -93,9 +93,8 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   if (pending) blockers.unshift({ criterion: 'Publication pending', owner: config.bodyWriter, next: `Retry operation ${pending.id} with the same request` });
   const integration = prIntegration(facts.pull, facts.behind, metadata?.assignment?.owner);
   if (!facts.pull.merged && facts.pull.state === 'open' && facts.behind === null && !integration) {
-    const base = facts.pull.base?.ref ?? 'main';
     blockers.unshift({ criterion: 'Base ancestry unknown', owner: 'Implementer',
-      next: `Merge origin/${base}, rerun CI, task-result` });
+      next: 'Merge the PR base branch, rerun CI, task-result' });
   }
   if (!facts.pull.merged && facts.pull.state === 'open' && integration) blockers.unshift(integration);
   const first = blockers[0];
@@ -140,9 +139,13 @@ export function observeCi(config: ReadinessConfig, facts: PrObservation, complet
   return snapshot;
 }
 
-/** GitHub may recompute the synthetic merge SHA of an open PR. */
+/** Compare candidate identity and body; GitHub recomputes integration facts asynchronously. */
 function samePull(actual: PrObservation['pull'], expected: PrObservation['pull']) {
-  const normalized = (pull: PrObservation['pull']) => ({ ...pull, merge_commit_sha: pull.merged ? pull.merge_commit_sha : null });
+  const normalized = (pull: PrObservation['pull']) => ({
+    number: pull.number, head: { sha: pull.head.sha, ref: pull.head.ref }, base: pull.base?.sha,
+    state: pull.state, draft: pull.draft, merged: pull.merged,
+    merge_commit_sha: pull.merged ? pull.merge_commit_sha : null, body: pull.body,
+  });
   return JSON.stringify(normalized(actual)) === JSON.stringify(normalized(expected));
 }
 

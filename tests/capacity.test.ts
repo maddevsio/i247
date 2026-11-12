@@ -42,8 +42,12 @@ describe('advisory command capacity port', () => {
   it('uses the builtin collector when no external source is configured', async () => {
     delete config.capacitySource;
     const snapshot = { source: 'builtin', status: 'unknown', reason: null, observed_at: null, freshness: 'unknown', cached: false, products: [] } as const;
-    vi.spyOn(await import('../src/capacity-native.js'), 'builtinCapacity').mockResolvedValue({ ...snapshot, products: [] });
+    const builtin = vi.spyOn(await import('../src/capacity-native.js'), 'builtinCapacity').mockResolvedValue({ ...snapshot, products: [] });
     expect(await capacitySnapshot(config)).toEqual({ ...snapshot, github: null });
+    expect(builtin).toHaveBeenLastCalledWith(3600000);
+    config.projects.sample.policy.capacityHistoryMs = 7;
+    await capacitySnapshot(config, 'sample');
+    expect(builtin).toHaveBeenLastCalledWith(7);
   });
 
   it('includes live GitHub core quota alongside external observations without caching it', async () => {
@@ -57,6 +61,19 @@ describe('advisory command capacity port', () => {
     vi.mocked(githubProcess.githubCore).mockReturnValue(null);
     expect(await capacitySnapshot(config)).toMatchObject({ cached: true, github: null });
     expect(JSON.parse(readFileSync(config.capacitySource!.cacheFile, 'utf8')).snapshot).not.toHaveProperty('github');
+  });
+
+  it('applies factory and selected project reuse/freshness timings and rejects unknown projects before I/O', async () => {
+    config.policy.capacityReuseMs = 10;
+    config.policy.capacityFreshMs = 20;
+    await capacitySnapshot(config);
+    vi.mocked(Date.now).mockReturnValue(Date.parse(observed) + 10);
+    expect((await capacitySnapshot(config)).cached).toBe(false);
+    config.projects.sample.policy.capacityReuseMs = 50;
+    config.projects.sample.policy.capacityFreshMs = 5;
+    expect(await capacitySnapshot(config, 'sample')).toMatchObject({ cached: true, status: 'unknown', reason: 'stale' });
+    expect(await capacitySnapshot(config)).toMatchObject({ cached: true, status: 'available' });
+    await expect(capacitySnapshot(config, 'missing')).rejects.toThrow('Unknown project');
   });
 
   it('projects only safe observed quota fields and reuses one fresh snapshot across calls', async () => {
@@ -222,7 +239,8 @@ describe('advisory command capacity port', () => {
     const output: string[] = [];
     const args = ['--config', path, '--role', 'coordinator', '--session', 'capacity-operator'];
     await runCli(['--format', 'json', ...args, 'capacity'], value => { output.push(value); });
-    expect(() => runCli(['--format', 'json', ...args, '--project', 'sample', 'capacity'], () => {})).toThrow('factory-wide');
+    await runCli(['--format', 'json', ...args, '--project', 'sample', 'capacity'], value => output.push(value));
+    expect(JSON.parse(output[1])).toMatchObject({ source: 'command', cached: true });
     expect(JSON.parse(output[0])).toMatchObject({ source: 'command', products: [{ product: 'codex' }] });
     await runCli([...args, 'capacity'], value => output.push(value));
     expect(output.at(-1)).toContain('capacity available');
