@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, vi } from 'vitest';
 import * as ci from '../src/ci.js';
+import * as configFile from '../src/config-file.js';
 import * as ownerGithubBody from '../src/github-body.js';
 import * as ownerDependencyFixture from './dependency-fixture.js';
 import * as ownerFixture from './fixture.js';
@@ -52,7 +53,12 @@ export function pull(number: number, draft = false) {
 }
 
 beforeEach(() => {
+  vi.restoreAllMocks();
   boardState.config = ownerFixture.configuration(); boardState.issues = []; boardState.pulls = []; boardState.calls = [];
+  const load = configFile.loadConfig;
+  const baseline = load('examples/factory.yaml');
+  delete baseline.projects.sample.capacity.throttle;
+  vi.spyOn(configFile, 'loadConfig').mockImplementation(path => path === 'examples/factory.yaml' ? structuredClone(baseline) : load(path));
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(ownerFixture.nativeCiEvidence());
   vi.mocked(execFileSync).mockImplementation((_cmd, args) => {
     const endpoint = args![1]; boardState.calls.push(endpoint);

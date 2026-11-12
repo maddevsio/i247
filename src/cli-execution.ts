@@ -1,5 +1,5 @@
 import { authorize } from './authorization.js';
-import * as capacity from './capacity.js';
+import { throttleCapacity } from './throttle-runtime.js';
 import { loadConfig } from './config-file.js';
 import * as cliOutput from './output/cli.js';
 import { VerbRefusal } from './verb-refusal.js';
@@ -12,7 +12,7 @@ export function showCliCapacity(context: CliContext) {
   if (!values.config || !values.role || !values.session || values.db !== undefined || positionals.length !== 1) throw new VerbRefusal('capacity requires config, role and session; no database or extra arguments');
   const config = loadConfig(values.config);
   authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
-  return capacity.capacitySnapshot(config, values.project).then(snapshot => { output(snapshot, () => cliOutput.renderCapacity(snapshot)); });
+  return throttleCapacity(config, values.project).then(snapshot => { output(snapshot, () => cliOutput.renderCapacity(snapshot)); });
 
 }
 

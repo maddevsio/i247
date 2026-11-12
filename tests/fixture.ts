@@ -29,6 +29,7 @@ export function configuration(): FactoryConfig {
   delete config.projects.sample.githubReadiness!.issueStateLabels;
   delete config.capacitySource;
   delete config.projects.sample.operatingRules;
+  delete config.projects.sample.capacity.throttle;
   return config;
 }
 

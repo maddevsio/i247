@@ -1,6 +1,8 @@
 import type { capacitySnapshot } from '../capacity.js';
 import { text } from './text.js';
-export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapshot>>): string {
+import { throttleLines } from '../throttle-output.js';
+import type { ThrottleStatus } from '../throttle-schema.js';
+export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapshot>> & { throttling?: Record<string, ThrottleStatus | undefined> }): string {
   const providers = status.products.map(({ product, quota }) => {
     const windows = quota.pools.flatMap(pool => {
       const entries = pool.windows.map(w => {
@@ -21,5 +23,5 @@ export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapsho
   providers.push(status.githubGraphql ? `github graphql ${status.githubGraphql.remaining}/${status.githubGraphql.limit} left · resets ${status.githubGraphql.resets_at.slice(11, 16)} UTC` : 'github graphql unknown');
   return text(`capacity ${status.status} · ${status.freshness}`, { reason: status.reason, detail: status.detail },
     'Use advisory observations with configured role candidates; unknown capacity stays unknown. FORMAT=json for full facts.')
-    .replace('\nnext:', `\n${providers.join('\n')}\nnext:`);
+    .replace('\nnext:', `\n${[...providers, ...Object.values(status.throttling ?? {}).flatMap(throttleLines)].join('\n')}\nnext:`);
 }
