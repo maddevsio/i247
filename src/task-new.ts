@@ -30,7 +30,7 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   const payload = { title, body, labels: [label] };
   if (values['dry-run']) {
     const preview = { dryRun: true, repository, language: project.language, ...payload };
-    write(values.format === 'json' ? `${JSON.stringify(preview)}\n` : renderTaskNew(preview));
+    write(values.format === 'json' ? `${JSON.stringify({ dryRun: true, label, repository, next: 'Inspect the body below; run without DRY_RUN=1 to create the issue.' })}\n` : renderTaskNew(preview));
     return;
   }
   const now = new Date().toISOString();
@@ -64,5 +64,5 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
     if (observed.body !== completedBody) throw new Error('Task creation receipt readback mismatch; inspect the created issue before retrying task-new');
   }
   const receipt = { repository, label, issue: result };
-  write(values.format === 'json' ? `${JSON.stringify(receipt)}\n` : renderTaskNew(receipt));
+  write(values.format === 'json' ? `${JSON.stringify({ issue: result.number, url: result.html_url, label, repository, next: 'Read task-status for the created issue before assigning work.' })}\n` : renderTaskNew(receipt));
 };

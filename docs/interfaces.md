@@ -75,10 +75,23 @@ or their English equivalents; prose remains as supplied in the project's languag
 Russian sections are `## Проблема / цель`, `## Входит в задачу`,
 `## Не входит в задачу`, `## Критерии готовности`, in that order.
 
-`DRY_RUN=1` validates and prints the complete rendered body without a GitHub write.
-Remove it to create the issue; text reports the issue URL and label. `FORMAT=json`
-returns the full machine-readable result. Creation is a single POST with no automatic
-retry: after an uncertain failure, inspect GitHub before invoking creation again.
+`DRY_RUN=1` validates without a GitHub write; text output includes the complete
+rendered body. Remove it to create the issue; text reports the issue URL and label.
+`FORMAT=json` returns only the creation facts and existing next guidance:
+
+```json
+{"issue":90,"url":"https://github.com/owner/name/issues/90","label":"ready","repository":"owner/name","next":"Read task-status for the created issue before assigning work."}
+```
+
+With `DRY_RUN=1 FORMAT=json`, the result omits `issue` and `url` and adds `dryRun`:
+
+```json
+{"dryRun":true,"label":"ready","repository":"owner/name","next":"Inspect the body below; run without DRY_RUN=1 to create the issue."}
+```
+
+The label can be `ready`, `waiting` or `backlog` (with `STATE=backlog`). JSON
+contains no raw GitHub payload or rendered body; use text dry run to inspect the body.
+Creation is a single POST with no automatic retry: after an uncertain failure, inspect GitHub before invoking creation again.
 The creation POST includes a started command receipt in the managed metadata block.
 Until GitHub returns its issue number, the receipt uses issue `0`; readers accept
 that temporary binding only for an unfinished creation in the same repository.
