@@ -107,3 +107,11 @@ it('detects a stale generated index and regenerates it deterministically', () =>
   expect(() => validateAdrCatalog(root)).toThrow(/README.md:1: stale index/);
   expect(validateAdrCatalog(root, true)).toBe(1);
 });
+
+it.each(['Decision', 'Consequences'])('rejects a whitespace-only checklist item in %s', section => {
+  const source = adrSource(adrRecord());
+  for (const item of ['  ', '\t', ' \t ']) {
+    const invalid = source.replace(`- Evidence — ${section}.`, `- ${item} — state`);
+    expect(() => parseAdr(invalid)).toThrow(/\d+: expected Item — state checklist/);
+  }
+});

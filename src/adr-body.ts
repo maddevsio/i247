@@ -16,7 +16,7 @@ export function validateAdrBody(body: string, offset: number) {
     if (section < 0) throw new Error(`${location}: expected Context heading`);
     if (line.length > 160) throw new Error(`${location}: line exceeds 160 characters`);
     const checklist = section === 1 || section === 3;
-    const pattern = checklist ? /^- [^—\r\n]+ — \S.*$/ : /^- \S.*$/;
+    const pattern = checklist ? /^- [^—\r\n]*[^\s—][^—\r\n]* — \S.*$/ : /^- \S.*$/;
     if (!pattern.test(line)) throw new Error(`${location}: ${checklist ? 'expected Item — state checklist' : 'expected bullet line'}`);
     populated = true;
   }
