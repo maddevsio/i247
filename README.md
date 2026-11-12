@@ -14,8 +14,7 @@ for repository setup, configuration, runtime installation and coordinator launch
 
 - Claude Code and Codex CLIs installed and authenticated, with subscriptions
   that provide the capacity needed for your assigned work.
-- Node.js 22.13 or newer, npm, Git 2.36 or newer, GNU Make 4.0 or newer
-  and the `flock` utility.
+- Node.js 22.13 or newer, npm, Git 2.36 or newer and GNU Make 3.81 or newer.
 - GitHub CLI (`gh`) 2.45.0 or newer, authenticated with access to the target repositories.
 - T3 Code configured with each target project and the agent profiles it will use.
 - Mandatory CI in every target repository, with the `workflow` and
@@ -54,18 +53,19 @@ Follow the [worker protocol](docs/worker-protocol.md) before starting work.
 
 Make targets install pinned dependencies automatically when `node_modules` is missing
 or older than `package.json` or `package-lock.json`. Installation notices and npm
-output go to stderr; command output stays on stdout. `make setup` checks these
-four minimum tool versions and `gh auth status`
-before forcing a fresh install. The version declarations live in
-`scripts/check-prerequisites.sh`; the README mirrors them. The CI install step
-runs the same prerequisite check with its workflow token. Installation uses a
-checkout-local `flock` under `.state/`; concurrent
-callers wait and recheck the dependency marker before installing. Abandoned holder
-records are reported and recovered automatically. This requires the `flock` utility: on Debian/Ubuntu install `util-linux` with
-`sudo apt-get install util-linux`; on Fedora use `sudo dnf install util-linux`;
-on macOS use Homebrew `brew install flock`. On Windows, run Make inside WSL
-and install `util-linux` in that Linux distribution. Missing `flock` refuses
-installation with exit 2 and an actionable diagnostic.
+output go to stderr; command output stays on stdout. `make setup` checks the
+minimum tool versions and `gh auth status` before forcing a fresh install.
+Version declarations live in `scripts/check-prerequisites.sh`; the README mirrors
+them. The CI install step runs the same preflight before dependency installation.
+Installation uses a checkout-local Node directory lock under `.state/`;
+concurrent callers wait and recheck the dependency marker before installing.
+Setup holds its process group so surviving npm children retain exclusion after
+the installer exits. Abandoned holder records are recovered only once that group
+is gone, with the same recovery diagnostic.
+Linux and macOS are supported natively; Windows is supported through WSL.
+Shell entry points use POSIX sh; the Makefile requires GNU Make (on macOS,
+invoke `gmake` if the installed `make` is not GNU Make). Locking, timestamps and
+path handling use Node built-ins without GNU-only shell flags.
 CI keeps its explicit installation flow.
 
 The default config is [examples/factory.yaml](examples/factory.yaml). For another

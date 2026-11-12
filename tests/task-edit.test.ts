@@ -140,11 +140,10 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   s.f.config.projects.sample.githubReadiness!.bodyWriter = 'another-writer';
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('sole body writer');
-  vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw new Error('Network unavailable'); });
-  expect(() => s.run()).toThrow('Network unavailable');
-  const limited = new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33');
-  vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw limited; });
-  expect(() => s.run()).toThrow(limited);
+  for (const failure of [new Error('Network unavailable'), new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33')]) {
+    vi.mocked(execFileSync).mockImplementation(() => { throw failure; });
+    expect(s.run).toThrow(failure);
+  }
 });
 
 it('retains an optional Found in row when editing requirements', () => {

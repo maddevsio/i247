@@ -47,3 +47,15 @@ it('bounds the shared runner job and network setup, identity verification and ar
     }
   }
 });
+
+it('smokes exact-head setup on a nonblocking hosted macOS runner with configurable labels', () => {
+  const job = parse(readFileSync('.github/workflows/check.yml', 'utf8')).jobs['macos-smoke'];
+  expect(job['runs-on']).toBe("${{ fromJSON(vars.CI_MACOS_RUNS_ON || '[\"macos-latest\"]') }}");
+  expect(job['continue-on-error']).toBe(true);
+  expect(job.env.GH_TOKEN).toBe('${{ github.token }}');
+  expect(job.steps[0].with.ref).toBe('${{ github.sha }}');
+  expect(job.steps.filter((step: { run?: string }) => step.run).map((step: { run: string }) => step.run)).toEqual([
+    'make --version\nmake setup\n',
+    'make -s briefing ROLE=implementer PROJECT=sample',
+  ]);
+});
