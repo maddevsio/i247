@@ -32,11 +32,6 @@
       "count": 1
     }
   },
-  "tests/setup-make.test.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "tests/task-cleanup.test.ts": {
     "complexity": {
       "count": 1
