@@ -1,4 +1,5 @@
 import type { startupContext } from '../bootstrap.js';
+import { renderBoard } from './board.js';
 import { text } from './text.js';
 export function renderBriefing(source: ReturnType<typeof startupContext>): string {
   const status = JSON.parse(source);
@@ -9,5 +10,5 @@ export function renderBriefing(source: ReturnType<typeof startupContext>): strin
     operating_rules: rules, communication: status.communication, validation: status.validation, decisionSequence: status.decisionSequence,
     launch: status.launch,
     commands: status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`), cleanup: status.cleanup,
-  }, status.next);
+  }, status.next) + (status.board ? renderBoard(status.board) : '');
 }

@@ -55,7 +55,9 @@ it('renders the exact template, resolves all links once, creates a ready issue a
     const created = JSON.parse(s.output[0]);
     expect(created).toEqual({ issue: 90, url: 'https://github.com/maddevsio/project-24-7/issues/90', label: 'ready', repository: 'maddevsio/project-24-7', next: 'Read task-status for the created issue before assigning work.' });
     const post = s.gh.mock.calls.find(call => call[1]!.includes('POST'))!;
-    const body = JSON.parse(String((post[2] as { input: string }).input)).body;
+    const payload = JSON.parse(String((post[2] as { input: string }).input));
+    expect(payload.labels).toEqual(['ready', 'priority:high']);
+    const body = payload.body;
     expect(markdown.requirementsText(body)).toBe(('| Field | Value |\n| --- | --- |\n| Parent | #1 |\n| Depends on | #1, #2 |\n| Blocks | #3 |\n\n' + source).trim());
     const started = readBodyState(body, created.url)!;
     expect(started.requests[0].command).toMatchObject({ verb: 'task-new', issue: 0, sessionId: 'actual-thread', startedAt: new Date(bodyTime).toISOString(), finishedAt: null, exit: null });
@@ -344,4 +346,17 @@ it('adds a validated Found in reference without changing dependency readiness', 
   expect(s.output[0]).toContain('labels: ready');
   expect(s.gh).toHaveBeenCalledTimes(1);
   expect(() => s.run(['--found-in', '#1,#2'])).toThrow('one finding');
+});
+
+it('validates configured priorities before observation and creates one selected label', () => {
+  const s = scenario();
+  s.config.projects.sample.priorities = ['urgent', 'medium'];
+  files.writeFileSync(s.configPath, JSON.stringify(s.config));
+  expect(() => s.run(['--priority', 'high'])).toThrow('PRIORITY must be one of: urgent, medium');
+  expect(s.gh).not.toHaveBeenCalled();
+  s.run(['--dry-run'], s.textArgs);
+  expect(s.output[0]).toContain('labels: priority:urgent');
+  s.run(['--priority', 'medium']);
+  const post = s.gh.mock.calls.find(call => call[1]!.includes('POST'))!;
+  expect(JSON.parse(String((post[2] as { input: string }).input)).labels).toEqual(['ready', 'priority:medium']);
 });
