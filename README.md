@@ -14,8 +14,8 @@ for repository setup, configuration, runtime installation and coordinator launch
 
 - Claude Code and Codex CLIs installed and authenticated, with subscriptions
   that provide the capacity needed for your assigned work.
-- Node.js 22.13 or newer, npm, Git and GNU Make.
-- GitHub CLI (`gh`) authenticated with access to the target repositories.
+- Node.js 22.13 or newer, npm, Git 2.36 or newer and GNU Make 4.0 or newer.
+- GitHub CLI (`gh`) 2.45.0 or newer, authenticated with access to the target repositories.
 - T3 Code configured with each target project and the agent profiles it will use.
 - Mandatory CI in every target repository, with the `workflow` and
   `requiredChecks` configured for that project. The runner is chosen by the
@@ -53,8 +53,11 @@ Follow the [worker protocol](docs/worker-protocol.md) before starting work.
 
 Make targets install pinned dependencies automatically when `node_modules` is missing
 or older than `package.json` or `package-lock.json`. Installation notices and npm
-output go to stderr; command output stays on stdout. `make setup` forces a fresh
-install. Installation uses a checkout-local Node directory lock under `.state/`;
+output go to stderr; command output stays on stdout. `make setup` checks the
+minimum tool versions and `gh auth status` before forcing a fresh install.
+Version declarations live in `scripts/check-prerequisites.sh`; the README mirrors
+them. The CI install step runs the same preflight before dependency installation.
+Installation uses a checkout-local Node directory lock under `.state/`;
 concurrent callers wait and recheck the dependency marker before installing.
 Setup holds its process group so surviving npm children retain exclusion after
 the installer exits. Abandoned holder records are recovered only once that group
