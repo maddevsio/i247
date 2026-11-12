@@ -16,7 +16,7 @@ vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 const prUrl = 'https://github.com/maddevsio/project-24-7/pull/16';
 const sample = () => readinessForIssue(configuration().projects.sample.githubReadiness!, 8);
 function pull(body: string | null = 'Human introduction.\n\nClosing notes.\n') {
-  return { base: { sha: other, ref: 'main' }, draft: true, state: 'open', merged: false, merge_commit_sha: null, number: 16, body, html_url: prUrl, head: { sha: head }, user: { login: 'writer' } };
+  return { base: { sha: other, ref: 'main' }, draft: true, state: 'open', merged: false, mergeable: true as boolean | null, mergeable_state: 'clean', merge_commit_sha: null, number: 16, body, html_url: prUrl, head: { sha: head }, user: { login: 'writer' } };
 }
 function check(id = 1, name = 'check', status = 'completed', conclusion: string | null = 'success', revision = head) {
   return { id, name, app: { slug: 'github-actions' }, head_sha: revision, status, conclusion, html_url: `${prUrl}/checks?check_run_id=${id}` };
@@ -207,11 +207,25 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
 it('prioritizes behind-base instructions and keeps absent ancestry unknown', () => {
   const original = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]![1]).includes('/compare/') ? JSON.stringify({ behind_by: 2 }) : original(...args));
-  expect(status()).toMatchObject({ wait: 'behind main — Implementer', next: 'Merge origin/main, rerun CI, task-result' });
+  expect(status()).toMatchObject({ wait: 'behind main — Implementer', next: 'merge origin/main and resolve conflicts; rerun CI, task-result' });
   current.base.ref = 'release';
-  expect(status().next).toBe('Merge origin/release, rerun CI, task-result');
+  expect(status().next).toBe('merge origin/release and resolve conflicts; rerun CI, task-result');
   delete (current as { base?: unknown }).base;
   expect(status().wait).toContain('Base ancestry unknown');
   current.state = 'closed';
   expect(status().wait).not.toContain('Base ancestry unknown');
+});
+
+it.each([
+  [false, 'clean', '⚠ conflicts with main'],
+  [true, 'dirty', '⚠ conflicts with main'],
+  [true, 'behind', 'behind main'],
+  [null, 'unknown', 'mergeability unknown'],
+  [true, 'unknown', 'mergeability unknown'],
+] as const)('projects native PR integration %s/%s without granting readiness', (mergeable, mergeable_state, message) => {
+  Object.assign(current, { mergeable, mergeable_state });
+  const result = status();
+  expect(result.wait).toContain(message);
+  expect(result.blockers[0].criterion).toContain(message);
+  expect(readinessMarkdown(result)).toContain(message);
 });
