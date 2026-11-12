@@ -161,3 +161,7 @@ finding:
 .PHONY: github-inventory
 github-inventory: node_modules/.package-lock.json
 	@node --import tsx src/main.ts --format "$$FORMAT" github-inventory
+# Generate references explicitly; semantic reconciliation belongs to #300.
+.PHONY: references
+references: node_modules/.package-lock.json
+	npm run references

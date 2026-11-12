@@ -214,8 +214,8 @@ commands default to `~/.local/share/project-24-7/runtime`; override
 See [runtime updates](docs/harness-runtime.md).
 
 `make github-inventory` lists the reviewed per-verb request budgets by REST and
-GraphQL transport (`FORMAT=json` for fixture data). Variable work remains marked
-variable: pagination, retries and CI attempt verification are not free. Commands
+GraphQL transport (`FORMAT=json` for fixture data). Each row names a tested
+scenario; pagination, retries and CI attempt verification can add work. Commands
 print REST/GraphQL request counts and observed GraphQL primary points; `+unknown`
 means a charged request did not return a usable cost. GraphQL admission uses
 `projects.<project>.capacity.github.graphqlReserve` (default 1500), independently
@@ -228,3 +228,7 @@ workflow/head/event/run attempt through GraphQL. Since CheckRun has no attempt
 field, candidate jobs retain a REST attempt-membership check; that fallback adds
 one request per inspected run, rather than rediscovering CI for unrelated PRs.
 The board preserves unknown facts and refuses incomplete GraphQL collections.
+Generated references: [commands](docs/reference/commands.md),
+[configuration](docs/reference/configuration.md), [workflow](docs/reference/workflow.md)
+and [implementation imports](docs/reference/implementation.md). Regenerate with
+`make references`; lifecycle prose remains in the linked guides pending #287.
