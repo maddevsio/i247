@@ -45,10 +45,10 @@ target-repository PR, add or reconcile:
 - The factory [task issue template](../.github/ISSUE_TEMPLATE/task.md), retaining
   its four sections and sequential acceptance criteria. `task-new` inputs omit
   the template's front matter and comments.
-- Labels `ready`, `waiting`, `backlog`, `needs-analysis` and `priority:urgent`,
-  `priority:high`, `priority:medium`, `priority:low`. Create missing labels in
-  GitHub; labels alone do not approve scope or establish ownership.
-  TODO(#164): reconcile priority-label setup with the merged command contract.
+- Labels `ready`, `waiting`, `backlog`, `needs-analysis` and a `priority:<name>`
+  label for each configured priority (default: `priority:high`, `priority:medium`,
+  `priority:low`). Create missing labels in GitHub; labels alone do not approve
+  scope or establish ownership.
 - `docs/product.md` explaining the intended users, outcomes and boundaries, and
   `docs/architecture.md` explaining the implementation and quality commands.
 - A real `make check` target and mandatory CI job named `check`. It must enforce
@@ -96,6 +96,7 @@ projects:
   notetaker:             # PROJECT selector, independent of repository name.
     root: /srv/projects/notetaker # Relative roots resolve against this YAML.
     language: en         # Issues, PRs, commits and docs use this language.
+    priorities: [high, medium, low] # Ordered; first is task-new's default.
     context:
       product: docs/product.md
       architecture: docs/architecture.md
@@ -236,9 +237,21 @@ Notetaker users need to understand how to run the application locally.
 In the coordinator's trusted session, dry-run first, then publish:
 
 ```sh
-make -s -C /srv/factory/runtime/current task-new CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=coordinator SESSION="$T3CODE_THREAD_ID" TITLE='Document local launch' INPUT=/srv/factory/first-task.md DRY_RUN=1
-make -s -C /srv/factory/runtime/current task-new CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=coordinator SESSION="$T3CODE_THREAD_ID" TITLE='Document local launch' INPUT=/srv/factory/first-task.md
+make -s -C /srv/factory/runtime/current task-new CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=coordinator SESSION="$T3CODE_THREAD_ID" TITLE='Document local launch' INPUT=/srv/factory/first-task.md PRIORITY=medium DRY_RUN=1
+make -s -C /srv/factory/runtime/current task-new CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=coordinator SESSION="$T3CODE_THREAD_ID" TITLE='Document local launch' INPUT=/srv/factory/first-task.md PRIORITY=medium
 ```
+
+`projects.<id>.priorities` is a nonempty ordered list of unique lowercase
+identifiers, defaulting to `[high, medium, low]`. `task-new PRIORITY=<name>`
+selects a configured name; omission selects the first. Unknown values refuse
+before writing. `task-edit PRIORITY=<name>` replaces all priority labels with the
+selected label while preserving unrelated labels; omission preserves priorities.
+Board and coordinator briefing order ready tasks by configured priority, then
+satisfied dependencies before blocked/unknown dependencies, then oldest issue
+number first. Missing or unrecognized labels show as `unprioritized` after the
+configured priorities; multiple legacy labels use the first configured match.
+Non-ready rows retain their positions. Delivery queue priorities are configured
+separately. See [task priorities](configuration.md#task-priorities).
 
 If your T3 environment does not expose `T3CODE_THREAD_ID`, replace it with the
 actual caller thread ID. Inspect GitHub after an uncertain creation; retry the
