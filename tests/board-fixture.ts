@@ -11,7 +11,7 @@ import * as ownerGithubFixture from './github-fixture.js';
 export const boardState = {} as { config: ReturnType<typeof ownerFixture.configuration>; issues: object[]; pulls: object[]; calls: string[] };
 
 
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 
 export const header = ownerDependencyFixture.dependencyHeader;
 

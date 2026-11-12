@@ -1,4 +1,4 @@
-import { commandAccounting, countGithubCall } from './github-accounting.js';
+import { commandAccounting } from './github-accounting.js';
 export { withGithubCommand } from './github-accounting.js';
 import { VerbRefusal } from './verb-refusal.js';
 import type { ExecFileSyncOptionsWithStringEncoding, SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
@@ -12,7 +12,6 @@ const coreSchema = z.object({ resources: z.object({ core: z.object({
 /** This endpoint does not consume the core quota; failures remain unknown. */
 export function githubQuota(resource = 'core') {
   try {
-    countGithubCall('gh', ['api', 'rate_limit']);
     const result = spawnSync('gh', ['api', '--hostname', 'github.com', 'rate_limit'], {
       encoding: 'utf8', timeout: 30000, maxBuffer: 65536, stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -30,7 +29,8 @@ export function githubCore() {
   return first.resets_at !== second.resets_at && first.remaining < second.remaining ? first : second;
 }
 
-export class GithubRateLimit extends VerbRefusal {}
+export { GithubRateLimit } from './github-limit-error.js';
+import { GithubRateLimit } from './github-limit-error.js';
 
 export function rethrowGithubRateLimit(error: unknown) {
   if (error instanceof VerbRefusal) throw error;
@@ -51,7 +51,6 @@ export function githubExec(command: string, args: readonly string[], options: Ex
   const read = command === 'gh' && args[0] === 'api' && (method === -1 || args[method + 1] === 'GET');
   for (let attempt = 0; ; attempt++) {
     try {
-      countGithubCall(command, args, String(options.input ?? ''));
       const result = execFileSync(command, args, { ...options, stdio: ['pipe', 'pipe', 'pipe'] });
       if (viewer && counts) counts.viewer = result;
       return result;
@@ -62,7 +61,6 @@ export function githubExec(command: string, args: readonly string[], options: Ex
 }
 
 export function githubSpawn(command: string, args: readonly string[], options: SpawnSyncOptionsWithStringEncoding) {
-  countGithubCall(command, args, String(options.input ?? ''));
   const result = spawnSync(command, args, options);
   if (result.status !== 0) checkRateLimit(result.stderr);
   return result;
@@ -79,4 +77,4 @@ function retryRead(error: unknown, read: boolean, attempt: number, graphql: bool
 }
 
 /** Binary attachments carry no GitHub API credentials or inferred core cost. */
-export function githubDownload(url: URL) { countGithubCall('gh', ['download']); return githubNativeDownload(url); }
+export function githubDownload(url: URL) { return githubNativeDownload(url); }

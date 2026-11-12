@@ -1,3 +1,4 @@
+import { assertBudget } from './github-budget.js';
 import * as fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -40,7 +41,7 @@ function scenario() {
 }
 it('creates the root-owned table, adds rows and occurrences without comments, and preserves evidence', () => {
   const s = scenario(); vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-10T00:00:00Z'));
-  s.run(['--fixed-by','#1','--format','json']);
+  assertBudget('create finding with reference', () => s.run(['--fixed-by','#1','--format','json']));
   expect(JSON.parse(s.output[0]).number).toBe(142);
   expect(s.issue().body).toContain('**Owner:** root');
   expect(rows.findingRows(s.issue().body)).toMatchObject([{id:1,state:'open'}]);

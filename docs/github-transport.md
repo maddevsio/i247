@@ -3,8 +3,24 @@
 The design and per-verb baseline are recorded in
 [issue #278](https://github.com/maddevsio/project-24-7/issues/278#issuecomment-6832260708).
 `make github-inventory FORMAT=json` reads the same reviewed budget rows used by
-the publication budget tests. It performs no GitHub requests. A variable row is
-not a zero budget: its work depends on pages, candidates, retries or transitions.
+the owning-command budget tests. Default, `FORMAT=text` and `FORMAT=json` are
+Make smoke-tested with FORMAT absent from the inherited environment. The command
+performs no GitHub requests. Each row names one concrete fixture; pages, candidates,
+retries and lifecycle transitions can add work. The tests assert actual boundary
+transport, writes, known/unknown primary charges, AST cost and secondary weight.
+Coordinator and worker briefing have distinct rows. Queue/delivery rows include
+native exact-head CI reads and GraphQL label refresh. Removing a row, retagging a
+request or changing its query fanout fails the fixture comparison.
+
+Core and GraphQL costs are known components, with explicit `+unknown` for opaque
+CLI or pagination work. Secondary points count each visible read as one and each
+visible write as five; opaque CLI internals can add points too. `setup` records its
+authentication boundary. `ci-check` records its PR dispatch identity phase; other
+phases perform no direct GitHub API work. Runtime install/update wrapper rows
+count direct API work only: their child smoke CLIs emit their own counters, and
+must be budgeted using their selected task-status, pr-status, capacity and board
+scenarios for each smoke entry and revision. Git clone/fetch is Git transport,
+separate from the REST/GraphQL API inventory.
 
 The client separates request invocations by REST and GraphQL transport from
 GraphQL primary points. Owned GraphQL queries include `rateLimit.cost`.
@@ -21,11 +37,33 @@ observation below the reserve refuses. Missing quota stays unknown. Capacity
 reports each bucket with its own remaining, limit, reset, reserve and status.
 
 All process and binary-download boundaries are centralized in `github-native.ts`.
-`github-process.ts` supplies accounting, sanitized failures and bounded REST read
-retries. The dependency-free authentication entry point and CI identity check
+`github-native.ts` supplies admission and accounting; `github-process.ts` adds
+sanitized failures and bounded REST read retries. The dependency-free authentication entry point and CI identity check
 use this same boundary before npm installation. They do not import application
 schemas or GraphQL dependencies. Query/mutation handling continues through
 `githubGraphqlRequest(query, variables)`; no second GraphQL client was added.
+
+Cooperating processes on one host share `$XDG_CACHE_HOME/project-24-7/github-requests`
+(default `~/.cache/project-24-7/github-requests`). Atomic state transitions persist
+before effects. A mutation lock spans the entire external request, and the next
+mutation starts at least one second after the preceding completion. This also
+bounds content creation to at most 60/minute; a rolling history caps writes at
+500/hour. A shared ledger bounds 100 concurrent requests, 2,000 GraphQL secondary
+points/minute and a conservative 900 REST points/minute across all endpoints.
+Retry-After (seconds or HTTP date), exhausted reset headers, exponential secondary
+backoff and GraphQL timeout penalties survive restart and explicit command retry.
+An older in-flight success cannot erase a newer cooldown. Uncertain writes are
+never replayed automatically. Dead publishers retain their request lease until
+the subprocess timeout plus a margin, then stale ownership can be reclaimed.
+State holds timestamps, process IDs, transport and charge flags, without tokens,
+request bodies or URLs. Corrupt state refuses before effects. These are bounds
+for cooperating factory clients sharing this host/cache; other hosts, different
+cache roots and unrelated token users remain unknown. Binary attachment fetches
+carry no API credentials and are counted as opaque downloads separately.
+
+The recursive boundary scan rejects direct gh process calls, shell exec aliases
+(including `execSync('gh api user')`), shell dispatch and direct fetch. Only the
+shared primitive may perform these GitHub boundaries.
 
 The board observes open issues, findings and open PRs in one shallow query, then
 missing dependency issues and distinct candidate heads in one bulk query.
@@ -55,6 +93,12 @@ Read-only evidence during implementation, against main
 - A matching live board observation produced identical REST and GraphQL JSON and
   text. The GraphQL side used two requests, four primary points and no candidate
   REST fallback; there were no open PR candidates in that observation.
+- The correction comparison on 2026-11-13 included four candidate attempt/jobs
+  reads. REST and GraphQL JSON matched exactly; the GraphQL board made two
+  GraphQL requests plus four candidate-only REST requests, at four primary
+  GraphQL points. This exercises live CI candidates rather than the earlier
+  empty-candidate observation. The three-request total target still needs the
+  missing CheckRun attempt membership field; no wider REST fallback was added.
 - The initial live comparison exposed reversed finding order. Explicit
   `CREATED_AT DESC` restored the REST ordering before the matching comparison.
 

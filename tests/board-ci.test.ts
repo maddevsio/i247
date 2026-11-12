@@ -2,17 +2,14 @@ import { expect, it, vi } from 'vitest';
 import { boardCi } from '../src/board-ci.js';
 import * as api from '../src/ci-api.js';
 import { candidateSha, configuration, nativeCiEvidence } from './fixture.js';
-import { completePage } from './board-graphql-fixture.js';
+import { graphqlHead } from './board-graphql-fixture.js';
 
 vi.mock('../src/ci-api.js', () => ({ ciApi: vi.fn() }));
 function scenario() {
   const settings = configuration().projects.example.githubReadiness!;
   const native = nativeCiEvidence();
-  const run = native.run!;
-  const suite = { app: { slug: 'github-actions' }, status: run.status.toUpperCase(), conclusion: run.conclusion!.toUpperCase(), createdAt: run.created_at, updatedAt: run.updated_at,
-    workflowRun: { url: run.html_url, event: run.event, runAttempt: run.run_attempt, createdAt: run.created_at, updatedAt: run.updated_at, file: { path: run.path }, workflow: { name: 'Check' } },
-    checkRuns: { ...completePage, nodes: native.jobs.map(job => ({ name: job.name, status: job.status.toUpperCase(), conclusion: job.conclusion?.toUpperCase() ?? null, startedAt: job.started_at, completedAt: job.completed_at, detailsUrl: job.html_url, url: job.html_url })) } };
-  const payload = { oid: candidateSha, checkSuites: { ...completePage, nodes: [suite] } };
+  const payload = graphqlHead();
+  const suite = payload.checkSuites.nodes[0];
   vi.mocked(api.ciApi).mockReturnValue({ total_count: native.jobs.length, jobs: native.jobs });
   return { settings, native, payload, suite };
 }
