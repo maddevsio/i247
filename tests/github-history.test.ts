@@ -1,20 +1,55 @@
 import { commandReceipt, finishCommand } from '../src/command-receipt.js';
+
 import { describe, expect, it } from 'vitest';
+
 import { boundHistory } from '../src/github-history.js';
+
 import { currentDecision, replaceBodyState, readBodyState, type BodyState } from '../src/github-body.js';
+
 import { canonicalState, canonicalText, bodyTime, taskUrl } from './github-fixture.js';
+
 import { candidateSha, previousSha } from './fixture.js';
+
 import { VerbRefusal } from '../src/verb-refusal.js';
 
 const request = (id: string, status?: 'pending' | 'published' | 'superseded'): BodyState['requests'][number] => ({ id, digest: 'a'.repeat(64),
   publication: status ? { pr: 17, sha: candidateSha, workCycle: 1, status, error: null } : null });
+
 const assignment = (id: string, active = false) => ({ ...canonicalState().assignment!, id, active, role: 'reviewer', sessionId: 'reviewer' });
+
 const decision = (id: string, assignmentId = 'review') : BodyState['decisions'][number] => ({ id, assignmentId, pr: 17, purpose: 'review', role: 'reviewer', sessionId: 'reviewer',
   sha: candidateSha, requirementsHash: canonicalState().requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [taskUrl()], reason: 'Independent proof', at: bodyTime, revokedAt: null });
+
 const execution = (assignmentId: string): NonNullable<BodyState['execution']> => ({ assignmentId, workCycle: 1, input: null, output: null, resources: null,
   checkpointDue: null, wait: null, next: null, startedAt: null, progressedAt: null, progress: null });
-
 describe('bounded metadata history', () => {
+  receiptRetentionCases();
+  assignmentHistoryCases();
+  decisionReferenceCases();
+});
+
+it('prunes the oldest eligible entry across every history array under byte pressure', () => {
+  const state = canonicalState();
+  const time = (day: number) => `2020-01-0${day}T00:00:00.000Z`;
+  state.executionHistory = [{ ...execution('ancient'), startedAt: time(1) }];
+  state.requirementsHistory = [{ requirements: { ...state.requirements, hash: 'b'.repeat(64) }, reference: taskUrl(), at: time(2) }];
+  state.assignmentHistory = [{ assignment: { ...assignment('released'), at: time(3) }, binding: null, progress: null, disposition: 'stopped', reason: 'Released', reference: taskUrl(), at: time(3) }];
+  state.decisions = [{ ...decision('old', 'inactive'), sha: previousSha, revokedAt: bodyTime, at: time(4) }];
+  state.decisionAssignments = [{ ...assignment('inactive'), at: time(6) }];
+  const completed = commandReceipt({ role: 'implementer', sessionId: 'worker' }, { verb: 'task-start', issue: 8, pr: null, head: null, alias: 'implementer-8', recovery: 'Original request' }, {}, time(5));
+  finishCommand(completed, time(5), 0);
+  state.requests = [completed, request('current', 'pending')];
+  const prune = () => boundHistory(state, 'current', new Map([[17, candidateSha]]), true);
+  expect(prune()).toBe(true); expect(state.executionHistory).toEqual([]);
+  expect(prune()).toBe(true); expect(state.requirementsHistory).toEqual([]);
+  expect(prune()).toBe(true); expect(state.assignmentHistory).toEqual([]);
+  expect(prune()).toBe(true); expect(state.decisions).toEqual([]);
+  expect(prune()).toBe(true); expect(state.requests.map(r => r.id)).toEqual(['current']);
+  expect(prune()).toBe(true); expect(state.decisionAssignments).toEqual([]);
+  expect(prune()).toBe(false);
+});
+function receiptRetentionCases() {
+
   it('handles the #118 shape: thirty mixed receipts, six assignments/decisions and current progress', () => {
     const state = canonicalState();
     state.decisionAssignments = Array.from({ length: 6 }, (_, i) => assignment(`review-${i}`, i === 5));
@@ -63,6 +98,9 @@ describe('bounded metadata history', () => {
     expect(() => boundHistory(state)).toThrow(VerbRefusal);
     expect(() => boundHistory(state)).toThrow('Metadata requests limit 30');
   });
+}
+
+function assignmentHistoryCases() {
 
   it('prunes inactive assignments and stale decisions while retaining pending and current decisions', () => {
     const state = canonicalState();
@@ -97,6 +135,9 @@ describe('bounded metadata history', () => {
     expect(state.requirementsHistory.map(h => h.requirements.hash)).not.toContain('2'.repeat(64));
     expect(state.assignmentHistory).toHaveLength(30); expect(state.executionHistory).toHaveLength(30); expect(state.requirementsHistory).toHaveLength(8);
   });
+}
+
+function decisionReferenceCases() {
 
   it('retains referenced unfinished operations and decisions on the latest head after assignment release', () => {
     const state = canonicalState();
@@ -145,25 +186,4 @@ describe('bounded metadata history', () => {
     state.decisions = Array.from({ length: 31 }, (_, i) => decision(`${i}`));
     expect(() => boundHistory(state)).toThrow('decisions limit 30');
   });
-});
-
-it('prunes the oldest eligible entry across every history array under byte pressure', () => {
-  const state = canonicalState();
-  const time = (day: number) => `2020-01-0${day}T00:00:00.000Z`;
-  state.executionHistory = [{ ...execution('ancient'), startedAt: time(1) }];
-  state.requirementsHistory = [{ requirements: { ...state.requirements, hash: 'b'.repeat(64) }, reference: taskUrl(), at: time(2) }];
-  state.assignmentHistory = [{ assignment: { ...assignment('released'), at: time(3) }, binding: null, progress: null, disposition: 'stopped', reason: 'Released', reference: taskUrl(), at: time(3) }];
-  state.decisions = [{ ...decision('old', 'inactive'), sha: previousSha, revokedAt: bodyTime, at: time(4) }];
-  state.decisionAssignments = [{ ...assignment('inactive'), at: time(6) }];
-  const completed = commandReceipt({ role: 'implementer', sessionId: 'worker' }, { verb: 'task-start', issue: 8, pr: null, head: null, alias: 'implementer-8', recovery: 'Original request' }, {}, time(5));
-  finishCommand(completed, time(5), 0);
-  state.requests = [completed, request('current', 'pending')];
-  const prune = () => boundHistory(state, 'current', new Map([[17, candidateSha]]), true);
-  expect(prune()).toBe(true); expect(state.executionHistory).toEqual([]);
-  expect(prune()).toBe(true); expect(state.requirementsHistory).toEqual([]);
-  expect(prune()).toBe(true); expect(state.assignmentHistory).toEqual([]);
-  expect(prune()).toBe(true); expect(state.decisions).toEqual([]);
-  expect(prune()).toBe(true); expect(state.requests.map(r => r.id)).toEqual(['current']);
-  expect(prune()).toBe(true); expect(state.decisionAssignments).toEqual([]);
-  expect(prune()).toBe(false);
-});
+}
