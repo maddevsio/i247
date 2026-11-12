@@ -86,6 +86,12 @@ posting again. A pending publication is superseded when its PR head changes or t
 
 A write waits for another actor whose command receipt has started but not finished, including the interval after canonical persistence and before confirmed publication. The refusal names the actor alias, verb and request. Superseded publications do not retain admission. Pending publications retry in persisted request order: only the oldest may retry now, as named by task-status. Younger requests wait for it to finish. While a publication is pending, new requests on that issue are refused; the named owner must retry the original command. Review, decision and result retries retain the original candidate SHA. If the head changed, re-check the new head and provide a new scoped report instead of replaying the original evidence. Later configured decision purposes require earlier purposes to have published passing decisions for the same head.
 
+Repeating an unfinished `task-new` recovers the open issue with the same title
+and existing command digest before creating another issue. Unfinished commands
+older than the 30-minute CI wait deadline retain admission and show their original
+recovery instructions as stale. A verb refusal after a persisted start finishes
+its command receipt with exit 2.
+
 GitHub writes are not transactional; this is explicit recovery,
 not an exactly-once execution guarantee.
 

@@ -126,7 +126,6 @@ function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, s
 
 /** Only fixed diagnostic facts escape; process messages can contain request bodies or credentials. */
 function publicationError(error: unknown): Error {
-  if (error instanceof VerbRefusal) return error;
   const detail = error instanceof Error ? error.message + ('stderr' in error ? String(error.stderr) : '') : '';
   const http = /\bHTTP[ :]+([45]\d{2})\b/i.exec(detail);
   if (http) return new Error(`GitHub API error (HTTP ${http[1]})`);
