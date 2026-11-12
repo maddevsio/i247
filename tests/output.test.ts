@@ -193,7 +193,7 @@ it('shows every quota window on one provider line with concise duration, reset a
       ], credits: { has_credits: null, unlimited: true } },
       ...[true, false, null].map(has_credits => ({ windows: [], credits: { has_credits, unlimited: false } })) ] } }] };
   const original = JSON.stringify(snapshot);
-  expect(capacityOutput.renderCapacity(snapshot)).toBe('capacity available · fresh\ncodex unknown · 5h: 0% left, exhausted, resets 11-18 06:44Z · 7m: unknown, expired · window: 99% left · credits unlimited · credits available · credits none · credits unknown · last known age unknown\ngithub unknown\nnext: Use advisory observations with configured role candidates; unknown capacity stays unknown. FORMAT=json for full facts.\n');
+  expect(capacityOutput.renderCapacity(snapshot)).toBe('capacity available · fresh\ncodex unknown · 5h: 0% left, exhausted, resets 11-18 06:44Z · 7m: unknown, expired · window: 99% left · credits unlimited · credits available · credits none · credits unknown · last known age unknown\ngithub unknown\ngithub graphql unknown\nnext: Use advisory observations with configured role candidates; unknown capacity stays unknown. FORMAT=json for full facts.\n');
   expect(JSON.stringify(snapshot)).toBe(original);
   snapshot.products[0].quota.pools = [];
   snapshot.products[0].quota.freshness = null;
@@ -205,7 +205,7 @@ it('shows every quota window on one provider line with concise duration, reset a
   snapshot.github = null;
   snapshot.products = [];
   snapshot.reason = 'malformed'; snapshot.detail = 'Invalid schema';
-  expect(capacityOutput.renderCapacity(snapshot)).toContain('reason: malformed\ndetail: Invalid schema\ngithub unknown\nnext:');
+  expect(capacityOutput.renderCapacity(snapshot)).toContain('reason: malformed\ndetail: Invalid schema\ngithub unknown\ngithub graphql unknown\nnext:');
 });
 
 it('keeps verdict distinctions and configured criterion labels without claiming unobserved task CI', async () => {
@@ -237,4 +237,10 @@ it('keeps verdict distinctions and configured criterion labels without claiming 
   expect(renderPr(pr, null)).toContain('summary: result ✅ aaaaaaa · CI ❔ missing · review ❔ missing · acceptance ❔ missing · CUSTOM ❔ missing');
   expect(renderPr(pr, null)).not.toContain('criteria: TASK-RESULT');
   expect(JSON.stringify(pr)).toBe(original);
+});
+
+it('renders the independent GraphQL quota beside core', () => {
+  const snapshot = { source: 'builtin', status: 'available', reason: null, freshness: 'fresh', cached: false, products: [],
+    observed_at: null, githubGraphql: { remaining: 4000, limit: 5000, resets_at: '2026-11-12T19:00:00Z' } } as const;
+  expect(capacityOutput.renderCapacity({ ...snapshot, products: [] })).toContain('github unknown\ngithub graphql 4000/5000 left · resets 19:00 UTC');
 });

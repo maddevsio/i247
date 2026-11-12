@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as capacity from '../src/capacity.js';
 import * as githubProcess from '../src/github-process.js';
+import * as graphql from '../src/github-graphql.js';
 
 it('uses the builtin collector when no external source is configured', async () => {
   delete config.capacitySource;
   const snapshot = { source: 'builtin', status: 'unknown', reason: null, observed_at: null, freshness: 'unknown', cached: false, products: [] } as const;
   const builtin = vi.spyOn(await import('../src/capacity-native.js'), 'builtinCapacity').mockResolvedValue({ ...snapshot, products: [] });
-  expect(await capacity.capacitySnapshot(config)).toEqual({ ...snapshot, github: null });
+  expect(await capacity.capacitySnapshot(config)).toEqual({ ...snapshot, github: null, githubGraphql: null });
   expect(builtin).toHaveBeenLastCalledWith(3600000);
   config.projects.sample.policy.capacityHistoryMs = 7;
   await capacity.capacitySnapshot(config, 'sample');
@@ -18,6 +19,8 @@ it('uses the builtin collector when no external source is configured', async () 
 it('includes live GitHub core quota alongside external observations without caching it', async () => {
   vi.mocked(githubProcess.githubCore).mockReturnValue({ remaining: 123, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
   expect((await capacity.capacitySnapshot(config)).github).toEqual({ remaining: 123, limit: 5000, resets_at: '2026-11-10T14:33:00Z', reserve: 1000, status: 'low' });
+  vi.mocked(graphql.githubGraphqlQuota).mockReturnValue({ remaining: 4321, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
+  expect((await capacity.capacitySnapshot(config)).githubGraphql).toEqual({ remaining: 4321, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
   config.projects.other = { ...config.projects.sample, capacity: { github: { reserve: 2000 } } };
   expect((await capacity.capacitySnapshot(config)).github).toMatchObject({ reserve: 2000, status: 'low' });
   config.projects.other.capacity.github.reserve = 0;

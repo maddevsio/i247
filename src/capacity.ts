@@ -1,3 +1,4 @@
+import { githubGraphqlQuota } from './github-graphql.js';
 import type { Policy } from './policy.js';
 import { githubCore } from './github-process.js';
 import { builtinCapacity } from './capacity-native.js';
@@ -63,7 +64,7 @@ export async function capacitySnapshot(config: FactoryConfig, projectId?: string
   const policy = projectId === undefined ? config.policy : config.projects[projectId].policy;
   const core = githubCore();
   const reserve = Math.max(...Object.values(config.projects).map(project => project.capacity.github.reserve));
-  return { ...await subscriptionCapacity(config, policy), github: core ? { ...core, reserve, status: core.remaining < reserve ? 'low' as const : 'available' as const } : null };
+  return { ...await subscriptionCapacity(config, policy), githubGraphql: githubGraphqlQuota(), github: core ? { ...core, reserve, status: core.remaining < reserve ? 'low' as const : 'available' as const } : null };
 }
 
 async function subscriptionCapacity(config: FactoryConfig, policy: Policy): Promise<Snapshot> {

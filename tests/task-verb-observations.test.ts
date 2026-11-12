@@ -1,4 +1,5 @@
 import { assign, configured, data, mergeCalls, review, run, verbState } from './task-verb-fixture.js';
+import { bulkLabels, labelSettings } from './pr-label-fixture.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as ownerCommandReceipt from '../src/command-receipt.js';
@@ -9,7 +10,7 @@ import * as ownerVerbPublication from '../src/verb-publication.js';
 import * as ownerVerbRefusal from '../src/verb-refusal.js';
 
 
-it('bounds GitHub transport calls for result, review, decide and delivery', () => {
+it.each([0, 1, 3])('bounds GitHub transport calls for result, review, decide and delivery (%s other PRs)', count => {
   verbState.f.ciSpy.mockRestore();
   verbState.f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
   const evidence = data.nativeCiEvidence();
@@ -19,6 +20,7 @@ it('bounds GitHub transport calls for result, review, decide and delivery', () =
       : endpoint.includes('/jobs?') ? { total_count: 1, jobs: evidence.jobs } : evidence.run;
     return { status: 0, stdout: JSON.stringify(payload) } as ReturnType<typeof child.spawnSync>;
   });
+  vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');
   const writerChecks: number[] = [];
   const measure = (action: () => unknown) => {
     const before = vi.mocked(child.execFileSync).mock.calls.length;
@@ -30,7 +32,7 @@ it('bounds GitHub transport calls for result, review, decide and delivery', () =
     const calls = vi.mocked(child.execFileSync).mock.calls.slice(before).filter(call => call[0] === 'gh');
     writerChecks.push(calls.filter(call => call[1]?.[1] === 'user').length);
     for (const [index, call] of calls.entries()) {
-      if (!call[1]?.includes('PATCH') && !call[1]?.includes('POST')) continue;
+      if (call[1]?.[1] === 'graphql' || !call[1]?.includes('PATCH') && !call[1]?.includes('POST')) continue;
       const next = calls[index + 1];
       expect(next[1]?.[0]).toBe('api');
       expect(next[1]?.[1]).toMatch(new RegExp('^' + call[1][1]));
@@ -48,8 +50,12 @@ it('bounds GitHub transport calls for result, review, decide and delivery', () =
   assign('acceptor');
   const decided = measure(() => run('decide', { pr: 17, verdict: 'accept', notes: '## Checked\nAll criteria verified' }, data.actors.acceptor));
   verbState.f.pull.draft = false;
+  verbState.f.config.projects.sample.githubReadiness!.stateLabels = labelSettings().stateLabels;
+  verbState.f.pull.labels = [{ name: 'state:ready-to-deliver' }];
+  const refreshCalls = observeLabelRefresh(count);
   const delivered = measure(() => run('deliver', { pr: 17 }, data.actors.coordinator));
-  expect({ result, reviewed, decided, delivered }).toEqual({ result: 30, reviewed: 35, decided: 35, delivered: 31 });
+  expect(refreshCalls).toHaveLength(count ? 2 : 1);
+  expect({ result, reviewed, decided, delivered }).toEqual({ result: 30, reviewed: 35, decided: 35, delivered: 31 + (count ? 2 : 1) });
   expect(writerChecks.slice(1, 3)).toEqual([1, 1]);
 });
 
@@ -181,3 +187,29 @@ it('allows two blocking peers to deliver independently and spend the reserve', (
   run('task-result', { pr: 17, summary: 'Critical done' }); verbState.f.pull.draft = false;
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true });
 });
+
+function observeLabelRefresh(count: number) {
+  const real = vi.mocked(child.execFileSync).getMockImplementation()!;
+  const refreshCalls: string[] = [];
+  vi.mocked(child.execFileSync).mockImplementation((...args) => {
+    const endpoint = String(args[1]?.[1]);
+    if (endpoint === 'graphql') {
+      refreshCalls.push(endpoint);
+      const query = JSON.parse(String(args[2]!.input)).query;
+      if (query.startsWith('query')) {
+        expect(query).toContain('pullRequests(first:100,states:OPEN)');
+        expect(query).toContain('labels(first:10)');
+        expect(query.match(/pageInfo\{hasNextPage\}/g)).toHaveLength(2);
+        const limits = Array.from(String(query).matchAll(/first:(\d+)/g), match => Number(match[1]));
+        expect(limits).toEqual([100, 10]);
+        // GitHub's primary-cost estimate counts connection requests: one PR
+        // connection plus one labels connection per PR, normalized by 100.
+        expect(Math.max(1, Math.round((1 + limits[0]!) / 100))).toBeLessThanOrEqual(1);
+        expect(limits[0]! * (1 + limits[1]!)).toBeLessThanOrEqual(1100);
+      }
+      return JSON.stringify({ data: query.startsWith('query') ? bulkLabels(count) : {} });
+    }
+    return real(...args);
+  });
+  return refreshCalls;
+}

@@ -26,7 +26,7 @@ export function githubFixture() {
   issues.set(8, issue(8, replaceBodyState(canonicalText, canonicalState())));
   for (const number of [11, 12, 13, 14, 15, 18]) issues.set(number, issue(number, canonicalText));
   const pull = { labels: [] as { name: string }[], number: 17, body: 'Human context before readiness.\n', html_url: 'https://github.com/maddevsio/project-24-7/pull/17',
-    base: { sha: candidateSha }, draft: true, state: 'open', merged: false, mergeable: true as boolean | null, mergeable_state: 'clean', merge_commit_sha: null as string | null, head: { sha: candidateSha, ref: 'feature/task', repo: { full_name: 'maddevsio/project-24-7' } }, user: { login: 'author' } };
+    base: { sha: candidateSha, ref: 'main' }, draft: true, state: 'open', merged: false, mergeable: true as boolean | null, mergeable_state: 'clean', merge_commit_sha: null as string | null, head: { sha: candidateSha, ref: 'feature/task', repo: { full_name: 'maddevsio/project-24-7' } }, user: { login: 'author' } };
   const checks = [{ id: 1, name: 'check', head_sha: candidateSha, status: 'completed', conclusion: 'success', html_url: 'https://github.com/maddevsio/project-24-7/actions/runs/1', app: { slug: 'github-actions' } }];
   const ciSpy = vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => {
     const evidence = nativeCiEvidence();

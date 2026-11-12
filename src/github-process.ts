@@ -8,22 +8,22 @@ const coreSchema = z.object({ resources: z.object({ core: z.object({
 }) }) });
 
 /** This endpoint does not consume the core quota; failures remain unknown. */
-function readCore() {
+export function githubQuota(resource = 'core') {
   try {
     countCall('gh', ['api', 'rate_limit']);
     const result = spawnSync('gh', ['api', '--hostname', 'github.com', 'rate_limit'], {
       encoding: 'utf8', timeout: 30000, maxBuffer: 65536, stdio: ['ignore', 'pipe', 'pipe'],
     });
     if (result.error || result.status !== 0) return null;
-    const core = coreSchema.parse(JSON.parse(result.stdout)).resources.core;
+    const core = coreSchema.parse({ resources: { core: JSON.parse(result.stdout).resources[resource] } }).resources.core;
     return { remaining: core.remaining, limit: core.limit, resets_at: new Date(core.reset * 1000).toISOString() };
   } catch { return null; }
 }
 
 /** Both capacity and admission use the same credentials and conservative window observation. */
 export function githubCore() {
-  const first = readCore();
-  const second = readCore();
+  const first = githubQuota();
+  const second = githubQuota();
   if (!first || !second) return null;
   return first.resets_at !== second.resets_at && first.remaining < second.remaining ? first : second;
 }
@@ -54,7 +54,7 @@ export function githubExec(command: string, args: readonly string[], options: Ex
       if (viewer && counts) counts.viewer = result;
       return result;
     } catch (error) {
-      retryRead(error, read, attempt);
+      retryRead(error, read, attempt, args[1] === 'graphql');
     }
   }
 }
@@ -91,9 +91,9 @@ function countCall(command: string, args: readonly string[]) {
   if (writes) counts.writes++;
 }
 
-function retryRead(error: unknown, read: boolean, attempt: number) {
+function retryRead(error: unknown, read: boolean, attempt: number, graphql: boolean) {
   const stderr = (error as { stderr?: unknown }).stderr;
-  checkRateLimit(stderr);
+  if (!graphql) checkRateLimit(stderr);
   const status = String(stderr).match(/HTTP (500|502|503|504)\b/)?.[1];
   const timeout = /ETIMEDOUT|timed? out|timeout|TLS handshake/i.test(String(stderr) + String((error as Error).message));
   if (!read || (!status && !timeout)) throw error;

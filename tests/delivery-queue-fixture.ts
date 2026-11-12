@@ -6,7 +6,7 @@ import { readBodyState, replaceBodyState, type BodyState } from '../src/github-b
 import { actors, candidateSha, configuration, nativeCiEvidence } from './fixture.js';
 import { bodyTime, canonicalState, canonicalText, taskUrl } from './github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
-export const queueState = {} as { config: ReturnType<typeof configuration>; issues: Map<number, { number: number; body: string; html_url: string; state: string; labels: { name: string }[] }>; pulls: Map<number, { number: number; head: { sha: string; ref?: string; repo: { full_name: string } }; base: { sha: string }; state: string; draft: boolean; mergeable: boolean; merged: boolean; merge_commit_sha: string | null; html_url: string; body: string; user: { login: string } }>; behind: Set<number>; branches: Set<string>; merged: number[]; failure: string; cleanBaseMerge: boolean; prepareMerge: boolean; rejectPush: boolean; currentPr: number; advanceBase: boolean; liveBase: string; parents: Map<string, string>; dispatches: string[] };
+export const queueState = {} as { config: ReturnType<typeof configuration>; issues: Map<number, { number: number; body: string; html_url: string; state: string; labels: { name: string }[] }>; pulls: Map<number, { number: number; head: { sha: string; ref?: string; repo: { full_name: string } }; base: { sha: string; ref: string }; state: string; draft: boolean; mergeable: boolean; merged: boolean; merge_commit_sha: string | null; html_url: string; body: string; user: { login: string } }>; behind: Set<number>; branches: Set<string>; merged: number[]; failure: string; cleanBaseMerge: boolean; prepareMerge: boolean; rejectPush: boolean; currentPr: number; advanceBase: boolean; liveBase: string; parents: Map<string, string>; dispatches: string[] };
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
@@ -26,7 +26,7 @@ export function add(number: number, labels: string[] = [], at = bodyTime) {
   state.requests = ['result', 'reviewer', 'acceptor'].map(id => ({ id, digest: 'a'.repeat(64), publication: { pr: number, sha: candidateSha, workCycle: 1, status: 'published', error: null } }));
   queueState.issues.set(number, { number, body: replaceBodyState(canonicalText, state), html_url: taskUrl(number), state: 'open', labels: labels.map(name => ({ name })) });
   queueState.branches.add(`feature-${number}`);
-  queueState.pulls.set(number, { number, head: { sha: candidateSha, ref: `feature-${number}`, repo: { full_name: 'maddevsio/project-24-7' } }, base: { sha: 'b'.repeat(40) }, state: 'open', draft: false, mergeable: true, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/project-24-7/pull/${number}`, body: '', user: { login: 'author' } });
+  queueState.pulls.set(number, { number, head: { sha: candidateSha, ref: `feature-${number}`, repo: { full_name: 'maddevsio/project-24-7' } }, base: { sha: 'b'.repeat(40), ref: 'main' }, state: 'open', draft: false, mergeable: true, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/project-24-7/pull/${number}`, body: '', user: { login: 'author' } });
 }
 
 export function edit(number: number, change: (state: BodyState) => void) {
