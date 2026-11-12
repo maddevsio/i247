@@ -12,13 +12,14 @@ superseded_by: null
 
 ## Context
 
+- CLI — i247 follows the #286 cutover.
 - After the CLI cutover, structured writes still need free text/files/flags.
 - Agents construct schema-validated JSON more reliably, according to #287.
 
 ## Decision
 
-- Flags — support as shorthand input.
-- JSON input — support a whole request from file or stdin.
+- Flags — support i247 <verb> --flag value as shorthand input.
+- JSON input — support a whole i247 request from file or stdin.
 - Validation — use one Zod schema per verb for both input modes.
 - Help/schema — generate from that schema.
 - Output formats — retain text and JSON.
