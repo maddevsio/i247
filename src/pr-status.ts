@@ -140,9 +140,13 @@ export function observeCi(config: ReadinessConfig, facts: PrObservation, complet
   return snapshot;
 }
 
-/** GitHub may recompute the synthetic merge SHA of an open PR. */
+/** Compare candidate identity and body; GitHub recomputes integration facts asynchronously. */
 function samePull(actual: PrObservation['pull'], expected: PrObservation['pull']) {
-  const normalized = (pull: PrObservation['pull']) => ({ ...pull, merge_commit_sha: pull.merged ? pull.merge_commit_sha : null });
+  const normalized = (pull: PrObservation['pull']) => ({
+    number: pull.number, head: { sha: pull.head.sha, ref: pull.head.ref }, base: pull.base?.sha,
+    state: pull.state, draft: pull.draft, merged: pull.merged,
+    merge_commit_sha: pull.merged ? pull.merge_commit_sha : null, body: pull.body,
+  });
   return JSON.stringify(normalized(actual)) === JSON.stringify(normalized(expected));
 }
 
