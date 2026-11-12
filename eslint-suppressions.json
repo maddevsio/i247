@@ -7,14 +7,6 @@
       "count": 1
     }
   },
-  "src/capacity-codex.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/ci-runner.ts": {
     "complexity": {
       "count": 1
