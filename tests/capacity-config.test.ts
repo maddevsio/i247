@@ -1,0 +1,15 @@
+import { config, directory, execute } from './capacity-command-fixture.js';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import * as bootstrapApi from '../src/bootstrap.js';
+import * as configApi from '../src/config.js';
+
+it('validates configured argv and relative source paths before command execution', () => {
+  const configured = configApi.parseConfig({ ...config, capacitySource: { command: ['make', '-s', 'agent-capacity'], cwd: 'fleet', cacheFile: 'cache.json' } }, directory);
+  expect(JSON.parse(bootstrapApi.startupContext(configured, 'coordinator', 'sample')).capacity).toEqual({ source: 'command', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows current advisory provider observations' });
+  expect(execute).not.toHaveBeenCalled();
+  expect(configured.capacitySource).toMatchObject({ cwd: join(directory, 'fleet'), cacheFile: join(directory, 'cache.json') });
+  for (const bad of [{ command: [] }, { cwd: ' ' }, { cacheFile: '' }, { unknown: true }]) {
+    expect(() => configApi.parseConfig({ ...config, capacitySource: { ...config.capacitySource, ...bad } })).toThrow();
+  }
+});

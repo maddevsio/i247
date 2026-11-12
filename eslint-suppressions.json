@@ -23,11 +23,6 @@
       "count": 2
     }
   },
-  "src/capacity.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/ci-runner.ts": {
     "complexity": {
       "count": 1
@@ -212,11 +207,6 @@
     "max-lines": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "tests/capacity.test.ts": {
     "max-lines-per-function": {
       "count": 1
     }
