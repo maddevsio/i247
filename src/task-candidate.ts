@@ -1,3 +1,4 @@
+import { integrationFields, prIntegration } from './pr-integration.js';
 import { z } from 'zod';
 import { ciSnapshot } from './ci.js';
 import { baseBehind, github, type ReadinessConfig } from './pr-observation.js';
@@ -19,11 +20,12 @@ export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> |
 export function taskCandidate(config: ReadinessConfig, status: Status) {
   const reference = status.progress?.refs.find(ref => new RegExp(`^https://github.com/${config.repository}/pull/[1-9][0-9]*$`).test(ref));
   const pr = status.candidatePr ?? (reference ? Number(reference.split('/').at(-1)) : null);
-  const candidate = pr ? z.object({ number: z.number().int().positive(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${pr}`)) : null;
+  const candidate = pr ? z.object({ ...integrationFields, number: z.number().int().positive(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string().optional() }).optional() }).parse(github(`repos/${config.repository}/pulls/${pr}`)) : null;
   let ci = status.progress ? ciSnapshot(config, { sha: candidate?.head.sha ?? status.progress.revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
   const current = candidate?.head.sha === status.progress?.revision;
   if (ci && candidate && ci.candidate_sha !== candidate.head.sha) ci = { ...ci, status: 'stale', reason: 'pr_identity_changed' };
   const behind = candidate ? baseBehind(config, candidate) : null;
+  const integration = candidate ? prIntegration(candidate, behind, status.owner) : null;
   const decisions = candidate?.head.sha === (status.candidate ?? status.progress?.revision) ? status.decisions : status.decisions.map(d => ({ ...d, decision: null }));
   const projected = { ...status, decisions };
   if (status.nativeState === 'closed' && candidate?.merged) {
@@ -37,8 +39,13 @@ export function taskCandidate(config: ReadinessConfig, status: Status) {
     if (!candidate || !current || candidate.state !== 'open' || candidate.merged) {
       projected.phase = '⏳ pending — current candidate result required';
       projected.next = 'Reconcile the live PR and publish task-result for its current head';
-    } else if (behind !== 0) {
-      projected.phase = behind === null ? '⏳ pending — base ancestry unknown' : '⏳ pending — behind main';
+    } else if (integration) {
+      projected.phase = `⏳ pending — ${integration.criterion}`;
+      projected.reason = integration.criterion;
+      projected.next = `${integration.owner}: ${integration.next}`;
+      projected.trigger = 'Current base integration and mergeability verified';
+    } else if (behind === null) {
+      projected.phase = '⏳ pending — base ancestry unknown';
       projected.reason = 'Current base integration must be verified before delivery.';
       projected.next = 'Implementer: verify base ancestry; behind main — merge origin/main, rerun CI, task-result';
       projected.trigger = 'Current base integrated and exact-head evidence published';
