@@ -14,7 +14,7 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(workflow['run-name']).toContain('inputs.candidate_short_sha || github.sha');
   expect(workflow['run-name']).toContain('PR #{0}');
   const steps = workflow.jobs.check.steps as { name?: string; uses?: string; if?: string; id?: string; with?: Record<string, string>; env?: Record<string, string>; run?: string }[];
-  expect(workflow.jobs.check['runs-on']).toEqual(['linux', 'fleet-ci']);
+  expect(workflow.jobs.check['runs-on']).toBe("${{ fromJSON(vars.CI_RUNS_ON || '[\"ubuntu-latest\"]') }}");
   expect(steps[0].with?.ref).toBe('${{ github.sha }}');
   expect(steps.find(step => step.name === 'Verify candidate identity')?.run).toBe('make ci-check PHASE=identity');
   const install = steps.find(step => step.name === 'Install locked dependencies')!;
