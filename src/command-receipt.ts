@@ -27,7 +27,8 @@ export function refuseUnfinishedCommand(state: BodyState | null, actor: Actor) {
     return command.role !== actor.role || command.sessionId !== actor.sessionId;
   });
   if (unfinished) {
-    const command = unfinished.command!;
-    throw new VerbRefusal(`wait for ${command.alias} ${command.verb} ${unfinished.id} to finish`);
+    const command = storedCommand(state!, unfinished);
+    const stale = Date.now() - Date.parse(command.startedAt) >= 30 * 60 * 1000;
+    throw new VerbRefusal(`wait for ${command.alias} ${command.verb} ${unfinished.id} to finish since ${command.startedAt.slice(11, 16)}${stale ? `; stale: ${command.recovery}` : ''}`);
   }
 }

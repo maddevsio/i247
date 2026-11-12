@@ -57,7 +57,8 @@ make task-new PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
 ```
 
 `INPUT` contains the four sections in the [task template](../.github/ISSUE_TEMPLATE/task.md),
-in order, without its header table or front matter. All sections need content.
+in order, without front matter or HTML comments. The header table is optional; when included,
+its references must match PARENT, DEPENDS and BLOCKS (omitted parameters mean —). All sections need content.
 Acceptance criteria are unchecked checklist items with sequential, unique `**AC-NN**`
 codes starting at `AC-01`. The last criterion requires `make check` and CI `check`
 to be green on the head SHA, with independent review.
@@ -95,9 +96,9 @@ make task-edit PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
   ISSUE=117 INPUT=updated-task.md DRY_RUN=1
 ```
 
-Unlike creation input, editing input includes the full header table (columns and
-three rows in the project's language), followed by the same four validated sections.
-Reference validation and section rendering are shared with `task-new`.
+Creation and editing use the same input format: four sections with an optional
+header table. Editing preserves the existing task header; an included input header
+must match it. Never-assigned tasks created by task-new can be edited before assignment.
 The command preserves existing receipt values, assignments, cycle, results and
 decisions, and retains the execution section bytes. It adds a command receipt
 before editing requirements and records its end and exit 0 after edit readback.
@@ -120,6 +121,13 @@ Labels, comments and PR bodies are outside this operation.
 
 `make capacity [CONFIG=path]` is factory-wide and advisory. Unavailable or missing
 observations stay unknown and never authorize a launch. See [capacity](capacity.md).
+
+Task creation and editing accept `STATE=auto|backlog`, default `auto`. Auto
+computes ready/waiting from header dependencies; backlog ignores readiness.
+Other values are refused before writes. Editing sets one state label and keeps
+unrelated labels. Only `ROLE=root` may move an existing backlog task to auto:
+`make task-edit PROJECT=sample ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto`.
+Omit INPUT for a state-only edit retaining the current requirements.
 
 Make transports factory parameters as literal environment data. SUMMARY and TITLE
 are read by the CLI through the internal `--make-env` switch; NOTES and INPUT

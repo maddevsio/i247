@@ -52,6 +52,7 @@ jobs:
         with:
           node-version: '22'
       - name: Verify candidate identity
+        timeout-minutes: 5
         run: make ci-check PHASE=identity
       - name: Select untrusted local npm content
         id: local
@@ -139,6 +140,7 @@ jobs:
         if: always()
         run: make ci-check PHASE=summary
       - name: Retain structured result
+        timeout-minutes: 5
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -147,6 +149,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Retain check log
+        timeout-minutes: 5
         if: always()
         uses: actions/upload-artifact@v4
         with:

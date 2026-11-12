@@ -1,3 +1,4 @@
+import { VerbRefusal } from './verb-refusal.js';
 import { maximumMetadataBudgetBytes } from './body-budget.js';
 import { resolve } from 'node:path';
 import { z } from 'zod';
@@ -95,7 +96,7 @@ export type Capability = z.infer<typeof capabilitySchema>;
 export type FactoryConfig = z.infer<typeof configSchema>;
 
 function reference<T>(items: Record<string, T>, key: string, label: string): T {
-  if (!Object.hasOwn(items, key)) throw new Error(`Unknown ${label}: ${key}`);
+  if (!Object.hasOwn(items, key)) throw new VerbRefusal(`Unknown ${label}: ${key}`);
   return items[key];
 }
 
@@ -106,9 +107,9 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
     for (const rule of project.operatingRules ?? []) for (const role of rule.appliesTo) reference(config.roles, role, 'operating rule role');
     project.root = resolve(baseDirectory, project.root);
     const criteria = Object.values(project.githubReadiness?.decisions ?? {}).map(policy => policy.criterion);
-    if (!unique(criteria)) throw new Error('Decision criteria must be unique');
+    if (!unique(criteria)) throw new VerbRefusal('Decision criteria must be unique');
     for (const criterion of criteria) {
-      if (!project.githubReadiness!.taskDefaults?.outcomes.some(row => row.id === criterion && ['review', 'decision'].includes(row.source))) throw new Error('Decision criterion must name a configured review or decision outcome');
+      if (!project.githubReadiness!.taskDefaults?.outcomes.some(row => row.id === criterion && ['review', 'decision'].includes(row.source))) throw new VerbRefusal('Decision criterion must name a configured review or decision outcome');
     }
   }
   if (config.capacitySource) {
@@ -119,17 +120,17 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
     reference(config.profiles, role.profile, 'profile');
     for (const candidate of role.candidates ?? []) {
       const profile = reference(config.profiles, candidate.profile, 'candidate profile');
-      if (profile.provider !== candidate.provider || profile.model !== candidate.model) throw new Error('Candidate selectors must match configured profile');
+      if (profile.provider !== candidate.provider || profile.model !== candidate.model) throw new VerbRefusal('Candidate selectors must match configured profile');
     }
   }
   const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role');
   if (coordinator.permissions.some((tool) => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {
-    throw new Error('Coordinator cannot own specialist assignments, read domain context or submit specialist evidence');
+    throw new VerbRefusal('Coordinator cannot own specialist assignments, read domain context or submit specialist evidence');
   }
   for (const observer of config.topology.observers) {
     const role = reference(config.roles, observer, 'observer role');
     if (role.permissions.some((tool) => !['capacity.snapshot'].includes(tool))) {
-      throw new Error(`Observer supports capacity only: ${observer}`);
+      throw new VerbRefusal(`Observer supports capacity only: ${observer}`);
     }
   }
   return config;

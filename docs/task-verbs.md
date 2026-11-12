@@ -86,6 +86,13 @@ posting again. A pending publication is superseded when its PR head changes or t
 
 A write waits for another actor whose command receipt has started but not finished, including the interval after canonical persistence and before confirmed publication. The refusal names the actor alias, verb and request. Superseded publications do not retain admission. Pending publications retry in persisted request order: only the oldest may retry now, as named by task-status. Younger requests wait for it to finish. While a publication is pending, new requests on that issue are refused; the named owner must retry the original command. Review, decision and result retries retain the original candidate SHA. If the head changed, re-check the new head and provide a new scoped report instead of replaying the original evidence. Later configured decision purposes require earlier purposes to have published passing decisions for the same head.
 
+Repeating an unfinished `task-new` recovers the open issue with the same title
+and existing command digest before creating another issue. A matching finished
+receipt returns the existing issue without another creation write. Unfinished commands
+older than the 30-minute CI wait deadline retain admission and show their original
+recovery instructions as stale. A verb refusal after a persisted start finishes
+its command receipt with exit 2.
+
 GitHub writes are not transactional; this is explicit recovery,
 not an exactly-once execution guarantee.
 
@@ -152,6 +159,21 @@ The sample configuration uses high effort for the implementer and medium effort 
 After requirements change, the current owner acknowledges them with
 `make task-reconcile PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
 Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
+
+Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
+`ready` before any write. Decision assignments retain their existing rules.
+`task-new` and `task-edit` accept `STATE=auto|backlog` (default `auto`, an
+enumeration, not a flag). Auto computes ready/waiting from dependencies; backlog
+sets only backlog. Edits preserve unrelated labels and set exactly one state label.
+Backlog is never promoted by `task-ready` or delivery of a dependency.
+Only the configured `root` role with `github.update` permission may leave backlog:
+
+```sh
+make task-edit PROJECT=sample ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto
+```
+
+For state-only edits omit INPUT to keep the existing requirements. Requirements
+edits still use INPUT. A coordinator editing backlog must pass STATE=backlog.
 
 Canonical BODY persistence and compatibility publication hold a nonblocking kernel
 lock per repository and issue, shared across checkouts through the account cache.
