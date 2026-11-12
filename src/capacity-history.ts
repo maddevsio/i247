@@ -1,3 +1,4 @@
+import { defaultPolicy } from './policy.js';
 import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import { homedir } from 'node:os';
@@ -11,7 +12,7 @@ const recordSchema = z.object({ binding: z.string(), entry: capacityResultSchema
 const transient = new Set(['provider_rate_limited', 'provider_error', 'network_error', 'timeout', 'invalid_response', 'rpc_error']);
 
 /** Persist successes only, fenced by a nonreversible provider/credential binding. */
-export async function quotaHistory(product: ProductQuota['product'], identity: string, collect: () => Promise<ProductQuota['quota']>, currentIdentity?: () => string | Promise<string>): Promise<ProductQuota['quota']> {
+export async function quotaHistory(product: ProductQuota['product'], identity: string, collect: () => Promise<ProductQuota['quota']>, currentIdentity?: () => string | Promise<string>, historyMs = defaultPolicy.capacityHistoryMs): Promise<ProductQuota['quota']> {
   const binding = createHash('sha256').update(product + '\0' + identity).digest('hex');
   const configured = process.env.XDG_CACHE_HOME;
   const directory = join(configured && isAbsolute(configured) ? configured : join(homedir(), '.cache'), 'project-24-7', 'capacity');
@@ -49,7 +50,7 @@ export async function quotaHistory(product: ProductQuota['product'], identity: s
         const saved = recordSchema.parse(readQuotaJson(path));
         const quota = saved.entry.quota;
         const age = quota.observed_at === null ? -1 : Date.now() - Date.parse(quota.observed_at);
-        if (saved.binding === binding && saved.entry.product === product && quota.status === 'available' && age >= 0 && age <= 3600000) {
+        if (saved.binding === binding && saved.entry.product === product && quota.status === 'available' && age >= 0 && age <= historyMs) {
           for (const pool of quota.pools) for (const window of pool.windows) {
             if (window.resets_at !== null && Date.parse(window.resets_at) <= Date.now()) Object.assign(window, { state: 'expired_window', used_percent: null, remaining_percent: null });
           }
