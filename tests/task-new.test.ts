@@ -339,6 +339,23 @@ it('returns the same issue when completion PATCH persisted but its response was 
   expect(s.gh.mock.calls.filter(call => call[1]!.includes('PATCH'))).toHaveLength(1);
 });
 
+it('uses configured task labels and input byte limits before creation', () => {
+  const s = scenario();
+  Object.assign(s.config.projects.sample.policy, { taskReadyLabel: 'custom-ready', taskWaitingLabel: 'custom-wait', taskBacklogLabel: 'custom-backlog' });
+  files.writeFileSync(s.configPath, JSON.stringify(s.config));
+  s.run(['--dry-run']);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ label: 'custom-ready' });
+  s.run(['--dry-run', '--state', 'backlog']);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ label: 'custom-backlog' });
+  s.gh.mockReturnValue(JSON.stringify({ number: 2, state: 'open' }));
+  s.run(['--dry-run', '--depends', '#2']);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ label: 'custom-wait' });
+  s.config.projects.sample.policy.taskInputBytes = Buffer.byteLength(source.trim()) - 1;
+  files.writeFileSync(s.configPath, JSON.stringify(s.config)); s.gh.mockClear();
+  expect(() => s.run(['--dry-run'])).toThrow('Task input exceeds');
+  expect(s.gh).not.toHaveBeenCalled();
+});
+
 it('adds a validated Found in reference without changing dependency readiness', () => {
   const s = scenario();
   s.run(['--found-in', '#2', '--dry-run'], s.textArgs);
@@ -351,6 +368,7 @@ it('adds a validated Found in reference without changing dependency readiness', 
 it('validates configured priorities before observation and creates one selected label', () => {
   const s = scenario();
   s.config.projects.sample.priorities = ['urgent', 'medium'];
+  s.config.projects.sample.policy.taskReadyLabel = 'Ready';
   files.writeFileSync(s.configPath, JSON.stringify(s.config));
   expect(() => s.run(['--priority', 'high'])).toThrow('PRIORITY must be one of: urgent, medium');
   expect(s.gh).not.toHaveBeenCalled();
@@ -358,7 +376,7 @@ it('validates configured priorities before observation and creates one selected 
   expect(s.output[0]).toContain('labels: priority:urgent');
   s.run(['--priority', 'medium']);
   const post = s.gh.mock.calls.find(call => call[1]!.includes('POST'))!;
-  expect(JSON.parse(String((post[2] as { input: string }).input)).labels).toEqual(['ready', 'priority:medium']);
+  expect(JSON.parse(String((post[2] as { input: string }).input)).labels).toEqual(['Ready', 'priority:medium']);
 });
 
 it.each([undefined, 'auto', 'ready'])('refuses missing priority in state %s before any GitHub call', state => {

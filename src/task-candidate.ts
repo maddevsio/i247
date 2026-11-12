@@ -47,7 +47,7 @@ export function taskCandidate(config: ReadinessConfig, status: Status) {
     } else if (behind === null) {
       projected.phase = '⏳ pending — base ancestry unknown';
       projected.reason = 'Current base integration must be verified before delivery.';
-      projected.next = 'Implementer: verify base ancestry; behind main — merge origin/main, rerun CI, task-result';
+      projected.next = 'Implementer: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-result';
       projected.trigger = 'Current base integrated and exact-head evidence published';
     } else if (ci?.status !== 'success') {
       projected.phase = '⏳ pending — exact-head CI required';

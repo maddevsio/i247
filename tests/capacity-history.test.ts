@@ -80,3 +80,11 @@ it('never stores a failed or unobserved collector result', async () => {
   expect((await quotaHistory('claude', 'one', () => Promise.resolve(unobserved))).freshness).toBe('last_known');
   expect(readFileSync(path, 'utf8')).toBe(saved);
 });
+
+it('uses the selected history age at the exact boundary without replacing saved success on failure', async () => {
+  await quotaHistory('claude', 'one', collect);
+  vi.setSystemTime(now + 10);
+  expect((await quotaHistory('claude', 'one', failure, undefined, 10)).freshness).toBe('last_known');
+  vi.setSystemTime(now + 11);
+  expect((await quotaHistory('claude', 'one', failure, undefined, 10)).observed_at).toBeNull();
+});

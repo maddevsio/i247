@@ -1,3 +1,4 @@
+import { taskLabelEqual } from './policy.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
@@ -16,8 +17,9 @@ import { projectTaskFacts } from './task-status.js';
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-  const settings = project.githubReadiness;
+  const settings = { ...project.githubReadiness, policy: project.policy };
   const root = `repos/${settings.repository}`;
+  const isReady = (task: { labels: string[] }) => task.labels.some(name => taskLabelEqual(name, project.policy.taskReadyLabel));
   const issues = githubPages(`${root}/issues?state=all`, issueSchema.extend({ pull_request: z.object({}).optional() })).filter(issue => !issue.pull_request);
   const pulls = githubPages(`${root}/pulls?state=open`, pullSchema.extend({ merged: z.boolean().default(false) }));
   const states = new Map(issues.map(issue => [issue.number, issue.state]));
@@ -52,7 +54,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
     } else if (candidates.length > 1) {
       actor = 'coordinator'; next = 'Reconcile multiple candidate PRs';
     } else if (!task.assignment?.active) {
-      actor = 'coordinator'; next = 'Verify admission and assign implementer'; actionable = task.labels.includes('ready');
+      actor = 'coordinator'; next = 'Verify admission and assign implementer'; actionable = isReady(task);
     } else if (!task.requirementsCurrent || task.publication.some(item => item.status === 'pending')) {
       next = task.next; actionable = true;
     } else if (readiness) {
@@ -69,7 +71,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
       dependencies: task.dependencies, readiness, source: task.source };
   });
   // Keep non-ready rows stable; ready tasks use configured rank, dependency readiness, then creation order (issue number).
-  const ready = tasks.filter(task => task.labels.includes('ready')).sort((a, b) => {
+  const ready = tasks.filter(isReady).sort((a, b) => {
     const rank = (priority: string) => {
       const index = project.priorities.indexOf(priority);
       return index < 0 ? project.priorities.length : index;
@@ -78,7 +80,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
     return rank(a.priority) - rank(b.priority) || Number(blocked(a)) - Number(blocked(b)) || a.issue - b.issue;
   });
   let index = 0;
-  const ordered = tasks.map(task => task.labels.includes('ready') ? ready[index++] : task);
+  const ordered = tasks.map(task => isReady(task) ? ready[index++] : task);
   return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks: ordered, findings: findingsProjection(now, issues),
     actionable: ordered.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
 }

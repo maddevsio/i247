@@ -1122,6 +1122,27 @@ it('preserves a refusal before the first receipt without manufacturing completio
   expect(f.issues.get(8)!.body).toBe('## New task\n');
 });
 
+it('enforces project NOTES overrides on meaning-only and raw decision commands before GitHub access', () => {
+  configured(); assign();
+  f.config.projects.sample.policy.decisionNotesCharacters = 8;
+  vi.mocked(child.execFileSync).mockClear();
+  expect(() => run('review', { pr: 17, verdict: 'approve', notes: '123456789' }, actors.reviewer)).toThrow('NOTES limit is 8');
+  expect(vi.mocked(child.execFileSync)).not.toHaveBeenCalled();
+  expect(() => recordGithubDecision(f.config, actors.reviewer, { projectId: 'sample', issue: 8, expectedVersion: f.state().version,
+    requestId: 'bounded-notes', action: 'record', assignmentId: f.state().decisionAssignments.at(-1)!.id, purpose: 'review',
+    pr: 17, sha: candidateSha, workCycle: 1, scope: ['REVIEW'], verdict: 'passed', evidence: ['https://example.com'], reason: '123456789' })).toThrow('NOTES limit is 8');
+  expect(vi.mocked(child.execFileSync)).not.toHaveBeenCalled();
+});
+
+it('accepts configured NOTES above the historical default and preserves evidence through the normal publisher', () => {
+  configured(); assign();
+  f.config.projects.sample.policy.decisionNotesCharacters = 17000;
+  const notes = 'x'.repeat(17000);
+  run('review', { pr: 17, verdict: 'approve', notes }, actors.reviewer);
+  expect(comments.at(-1)!.body).toContain(notes);
+  expect(f.state().decisions.at(-1)!.reason).toBe(notes.slice(0, 500));
+});
+
 it('names conflicts explicitly when refusing delivery before merge or closure', () => {
   Object.assign(f.pull, { mergeable: false, mergeable_state: 'dirty' });
   run('task-result', { pr: 17, summary: 'Candidate with conflict' });

@@ -27,8 +27,8 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   if (foundIn.length) links.push(foundIn);
   const { text } = taskInput(readFileSync(String(values['input-file']), 'utf8'), locale, links);
   const repository = readiness.repository;
-  const { body, ready } = renderTaskTemplate(repository, locale, taskText(text, locale), links);
-  const label = requestedState === 'backlog' ? 'backlog' : ready ? 'ready' : 'waiting';
+  const { body, ready } = renderTaskTemplate(repository, locale, taskText(text, locale, project.policy.taskInputBytes), links);
+  const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
   const payload = { title, body, labels: [label, ...(priority === null ? [] : [`priority:${priority}`])] };
   if (values['dry-run']) {
     const preview = { dryRun: true, repository, language: project.language, ...payload };
