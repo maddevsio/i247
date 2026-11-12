@@ -4,11 +4,13 @@ import { ciSnapshot } from './ci.js';
 export async function waitForCi(
   config: Parameters<typeof ciSnapshot>[0], request: Parameters<typeof ciSnapshot>[1],
   progress: (message: string) => void,
-  options: { initial?: ReturnType<typeof ciSnapshot>; intervalMs?: number; timeoutMs?: number } = {},
+  options: { ignoreRun?: number; initial?: ReturnType<typeof ciSnapshot>; intervalMs?: number; timeoutMs?: number } = {},
 ) {
   const deadline = Date.now() + (options.timeoutMs ?? 30 * 60 * 1000);
   let interval = options.intervalMs ?? 15000;
-  let snapshot = options.initial ?? ciSnapshot(config, request);
+  const observe = (snapshot: ReturnType<typeof ciSnapshot>) => snapshot.run?.id === options.ignoreRun && options.ignoreRun !== undefined
+    ? { ...snapshot, status: 'no-run' as const, run: null, jobs: [] } : snapshot;
+  let snapshot = observe(options.initial ?? ciSnapshot(config, request));
   let selected = { ...request };
   for (;;) {
     const remaining = deadline - Date.now();
@@ -24,6 +26,6 @@ export async function waitForCi(
     await new Promise(resolve => setTimeout(resolve, Math.min(interval, remaining)));
     if (Date.now() >= deadline) continue;
     interval = options.intervalMs ?? Math.min(interval * 2, 60000);
-    snapshot = ciSnapshot(config, selected);
+    snapshot = observe(ciSnapshot(config, selected));
   }
 }

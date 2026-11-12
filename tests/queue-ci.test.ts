@@ -1,7 +1,8 @@
+import * as policy from '../src/ci-priority.js';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
-import { queueCi } from '../src/queue-ci.js';
+import { dispatchCi, queueCi } from '../src/queue-ci.js';
 import * as ci from '../src/ci.js';
 import { GithubRateLimit } from '../src/github-process.js';
 import { configuration, nativeCiEvidence, candidateSha } from './fixture.js';
@@ -14,73 +15,75 @@ let config: ReturnType<typeof configuration>;
 const green = nativeCiEvidence();
 const missing = { ...green, status: 'no-run' as const, run: null };
 const run = (ref = 'feature') => queueCi(config, 'sample', 17, candidateSha, ref);
+const requests = () => vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'gh');
 const intents = () => fs.readdirSync(temp.path + '/.state/delivery-queue');
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(new Date(green.observed_at));
-  temp = temporaryDirectory('queue-ci-'); config = configuration(); config.projects.sample.root = temp.path;
+  temp = temporaryDirectory('queue-ci-'); config = configuration(); config.projects.sample.root = temp.path; vi.stubEnv('XDG_CACHE_HOME', temp.path);
   Object.assign(config.projects.sample.deliveryQueue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 250 });
   vi.mocked(fs.writeFileSync).mockImplementation(actualFs.writeFileSync);
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(green);
-  vi.mocked(execFileSync).mockReset().mockImplementation(() => {
+  vi.mocked(execFileSync).mockReset().mockImplementation(command => {
+    if (command === 'flock') return '';
     expect(intents()).toHaveLength(1);
     const intent = JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + intents()[0], 'utf8'));
     expect(intent).toMatchObject({ sha: candidateSha, pr: 17, ref: 'feature' });
     return '';
   });
 });
-afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); temp.remove(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers(); temp.remove(); });
 it('retains intent before one dispatch, polls only at the configured interval and pins the discovered run', async () => {
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValueOnce({ ...green, status: 'pending' }).mockReturnValue(green);
   const waiting = run();
-  expect(execFileSync).toHaveBeenCalledTimes(1); expect(ci.ciSnapshot).toHaveBeenCalledTimes(1);
-  expect(vi.mocked(execFileSync).mock.calls[0][1]).toEqual(['workflow', 'run', 'check.yml', '--repo', 'maddevsio/project-24-7', '--ref', 'feature', '--field', `expected_sha=${candidateSha}`, '--field', 'candidate_short_sha=aaaaaaa', '--field', 'candidate_ref=feature', '--field', 'candidate_pr=17']);
+  expect(requests()).toHaveLength(1); expect(ci.ciSnapshot).toHaveBeenCalledTimes(1);
+  expect(requests()[0][1]).toEqual(['workflow', 'run', 'check.yml', '--repo', 'maddevsio/project-24-7', '--ref', 'feature', '--field', `expected_sha=${candidateSha}`, '--field', 'candidate_short_sha=aaaaaaa', '--field', 'candidate_ref=feature', '--field', 'candidate_pr=17']);
   await vi.advanceTimersByTimeAsync(99); expect(ci.ciSnapshot).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(1); expect(ci.ciSnapshot).toHaveBeenCalledTimes(2);
   await vi.advanceTimersByTimeAsync(100); expect(await waiting).toEqual(green);
   expect(vi.mocked(ci.ciSnapshot).mock.calls[2][1]).toMatchObject({ run: '42' });
-  expect(await run()).toEqual(green); expect(execFileSync).toHaveBeenCalledTimes(1);
+  expect(await run()).toEqual(green); expect(requests()).toHaveLength(1);
 });
 it('observes a dispatch with an uncertain external outcome without repeating it', async () => {
-  vi.mocked(execFileSync).mockImplementation(() => { throw new Error('transport uncertain'); });
+  vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw new Error('transport uncertain'); });
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
   const waiting = run(); await vi.advanceTimersByTimeAsync(100);
-  expect(await waiting).toEqual(green); expect(execFileSync).toHaveBeenCalledTimes(1);
-  expect(await run()).toEqual(green); expect(execFileSync).toHaveBeenCalledTimes(1);
+  expect(await waiting).toEqual(green); expect(requests()).toHaveLength(1);
+  expect(await run()).toEqual(green); expect(requests()).toHaveLength(1);
 });
-it('recovers interruption after persisting intent but before dispatch by observation only and bounds discovery', async () => {
+it('recovers cancellation-pending interruption, then bounds uncertain workflow discovery', async () => {
   vi.mocked(ci.ciSnapshot).mockReturnValue(missing);
   vi.mocked(fs.writeFileSync).mockImplementationOnce((path, data, options) => { actualFs.writeFileSync(path, data, options); throw new Error('interrupted'); });
   await expect(run()).rejects.toThrow('interrupted');
-  expect(execFileSync).not.toHaveBeenCalled();
+  expect(requests()).toHaveLength(0);
   const resumed = run(); await vi.advanceTimersByTimeAsync(250);
   expect(await resumed).toMatchObject({ status: 'unavailable', reason: 'wait_timeout' });
-  expect(execFileSync).not.toHaveBeenCalled(); expect(intents()).toHaveLength(1);
+  expect(requests()).toHaveLength(1); expect(intents()).toHaveLength(1);
 });
 it('keeps rate-limit errors visible and observes an existing intent on restart', async () => {
   vi.mocked(ci.ciSnapshot).mockReturnValue(missing);
-  vi.mocked(execFileSync).mockImplementation(() => { throw new GithubRateLimit('rate limited'); });
+  vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw new GithubRateLimit('rate limited'); });
   await expect(run()).rejects.toThrow('rate limited');
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
   const resumed = run(); await vi.advanceTimersByTimeAsync(100);
-  expect(await resumed).toEqual(green); expect(execFileSync).toHaveBeenCalledTimes(1);
+  expect(await resumed).toEqual(green); expect(requests()).toHaveLength(1);
 });
 it('waits on an existing running check without creating an intent or dispatching', async () => {
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce({ ...green, status: 'pending', run: { ...green.run, status: 'queued' } }).mockReturnValue(green);
   const waiting = run(); await vi.advanceTimersByTimeAsync(100);
-  expect(await waiting).toEqual(green); expect(execFileSync).not.toHaveBeenCalled();
+  expect(await waiting).toEqual(green); expect(requests()).toHaveLength(0);
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('CI queued'));
   expect(fs.existsSync(temp.path + '/.state/delivery-queue')).toBe(false);
 });
-it.each(['success', 'failure', 'cancelled', 'stale', 'unavailable'] as const)('reuses a terminal %s observation without polling or dispatching', async status => {
+it.each(['success', 'failure', 'stale', 'unavailable'] as const)('reuses a terminal %s observation without polling or dispatching', async status => {
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...green, status });
   expect(await run()).toMatchObject({ status });
-  expect(ci.ciSnapshot).toHaveBeenCalledTimes(1); expect(execFileSync).not.toHaveBeenCalled();
+  expect(ci.ciSnapshot).toHaveBeenCalledTimes(1); expect(requests()).toHaveLength(0);
 });
 it('leaves missing branch identity for owner reconciliation without polling', async () => {
   vi.mocked(ci.ciSnapshot).mockReturnValue(missing);
   expect(await run('')).toEqual(missing);
-  expect(ci.ciSnapshot).toHaveBeenCalledTimes(1); expect(execFileSync).not.toHaveBeenCalled();
+  expect(ci.ciSnapshot).toHaveBeenCalledTimes(1); expect(requests()).toHaveLength(0);
 });
 
 it('cancels only still-queued ordinary runs before dispatch and preserves intent on failure', async () => {
@@ -88,6 +91,7 @@ it('cancels only still-queued ordinary runs before dispatch and preserves intent
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
   const calls: string[] = [];
   vi.mocked(execFileSync).mockImplementation((_command, args) => {
+    if (_command === 'flock') return '';
     const endpoint = String(args![1]); calls.push(endpoint);
     if (args![0] === 'workflow' || endpoint.endsWith('/cancel')) expect(intents()).toHaveLength(1);
     if (args![0] === 'workflow') return '';
@@ -101,4 +105,87 @@ it('cancels only still-queued ordinary runs before dispatch and preserves intent
   await vi.advanceTimersByTimeAsync(100); expect(await waiting).toEqual(green);
   expect(calls.filter(call => call.endsWith('/cancel'))).toEqual(['repos/maddevsio/project-24-7/actions/runs/1/cancel']);
   expect(calls.at(-1)).toBe('run');
+});
+
+it.each(['cancelled'] as const)('recovers %s through policy and waits past the old run without repeating an uncertain request', async status => {
+  const old = { ...green, status };
+  vi.mocked(ci.ciSnapshot).mockReturnValue(old);
+  const waiting = run();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(ci.ciSnapshot).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(ci.ciSnapshot).mock.calls[1][1]).not.toHaveProperty('run');
+  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...green, run: { ...green.run, id: 43 } });
+  await vi.advanceTimersByTimeAsync(100);
+  expect(await waiting).toMatchObject({ status: 'success', run: { id: 43 } });
+  expect(requests()).toHaveLength(1);
+  vi.mocked(ci.ciSnapshot).mockReturnValue(old);
+  const repeated = run(); await vi.advanceTimersByTimeAsync(250);
+  expect(await repeated).toMatchObject({ status: 'unavailable', reason: 'wait_timeout' });
+  expect(requests()).toHaveLength(1);
+  expect(await run('')).toEqual(old);
+});
+
+it.each([false, true])('recovers interruption around atomic request-phase publication (renamed=%s)', renamed => {
+  vi.mocked(ci.ciSnapshot).mockReturnValue(missing);
+  vi.spyOn(fs, 'renameSync').mockImplementationOnce((from, to) => {
+    if (renamed) actualFs.renameSync(from, to);
+    throw new Error('interrupted transition');
+  });
+  expect(() => dispatchCi(config, 'sample', 17, candidateSha, 'feature')).toThrow('interrupted transition');
+  expect(requests()).toHaveLength(0);
+  dispatchCi(config, 'sample', 17, candidateSha, 'feature');
+  expect(requests()).toHaveLength(renamed ? 0 : 1);
+});
+
+function setup(status: 'no-run' | 'cancelled' = 'no-run') {
+  vi.spyOn(policy, 'admitCiDispatch').mockReturnValue(false);
+  vi.spyOn(policy, 'cancelPriorityRuns').mockImplementation(() => {});
+  const snapshot = vi.mocked(ci.ciSnapshot).mockReturnValue({ ...green, status, run: status === 'no-run' ? null : green.run });
+  return { snapshot, dispatch: () => dispatchCi(config, 'sample', 17, candidateSha, 'feature'),
+    intent: () => temp.path + '/.state/delivery-queue/' + intents().find(name => name.endsWith('.dispatch'))! };
+}
+it('redispatches an ordinary run cancelled for precedence through the shared path', () => {
+  const f = setup('cancelled');
+  f.dispatch(); f.dispatch();
+  expect(requests()).toHaveLength(1);
+});
+it('retries pre-dispatch cancellation failure without losing the critical dispatch', () => {
+  const f = setup();
+  vi.mocked(policy.admitCiDispatch).mockReturnValue(true);
+  vi.mocked(policy.cancelPriorityRuns).mockImplementationOnce(() => {
+    expect(f.dispatch).toThrow('Writer busy');
+    throw new Error('cancel HTTP 503');
+  });
+  expect(f.dispatch).toThrow('cancel HTTP 503');
+  expect(requests()).toHaveLength(0);
+  expect(JSON.parse(fs.readFileSync(f.intent(), 'utf8')).phase).toBe('cancellation-pending');
+  f.dispatch();
+  expect(JSON.parse(fs.readFileSync(f.intent(), 'utf8')).phase).toBe('workflow-request-uncertain');
+  f.dispatch();
+  expect(requests()).toHaveLength(1);
+  expect(policy.cancelPriorityRuns).toHaveBeenCalledTimes(2);
+});
+it('keeps cancelled recovery behind precedence and gives each terminated attempt one request', () => {
+  const f = setup('cancelled');
+  vi.mocked(policy.admitCiDispatch).mockImplementationOnce(() => { throw new Error('wait: CI for #9 first'); });
+  expect(f.dispatch).toThrow('CI for #9 first');
+  expect(requests()).toHaveLength(0);
+  f.dispatch();
+  f.snapshot.mockReturnValue({ ...nativeCiEvidence(), status: 'failure', run: { ...nativeCiEvidence().run, run_attempt: 2 } });
+  f.dispatch(); f.dispatch();
+  expect(requests()).toHaveLength(2);
+});
+it('retains legacy uncertainty and refuses corrupted binding or phase before external writes', () => {
+  const f = setup(); f.dispatch();
+  const path = f.intent();
+  const { phase, ...binding } = JSON.parse(fs.readFileSync(path, 'utf8'));
+  expect(phase).toBe('workflow-request-uncertain');
+  fs.writeFileSync(path, JSON.stringify(binding));
+  f.dispatch();
+  expect(requests()).toHaveLength(1);
+  for (const invalid of [{ ...binding, phase: 'invalid' }, { ...binding, pr: 18, phase: 'cancellation-pending' }]) {
+    fs.writeFileSync(path, JSON.stringify(invalid));
+    expect(f.dispatch).toThrow('intent invalid');
+  }
+  expect(requests()).toHaveLength(1);
 });

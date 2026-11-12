@@ -189,7 +189,7 @@ describe('direct authenticated CI observation', () => {
   it('suggests explicit exact-ref/SHA commands without executing them and distinguishes cancellation from source failure', () => {
     for (const conclusion of ['failure', 'cancelled']) {
       const result = observe({ conclusion });
-      expect(ciNext(result, 'feature')).toMatchObject({ state: 'manual-retry', command: "gh run rerun 42 --repo 'maddevsio/project-24-7'", inspect: expect.stringContaining('--log-failed') });
+      expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `make ci-dispatch PROJECT='sample' PR='4' SHA='${head}' REF='feature'`, inspect: expect.stringContaining('--log-failed') });
     }
     reply({ total_count: 0, workflow_runs: [] });
     const missing = ciSnapshot(config(), { project: 'sample', sha: head });
@@ -261,13 +261,13 @@ describe('direct authenticated CI observation', () => {
 it('reports native run and job timeouts using existing failure and exact-run retry guidance', () => {
   for (const result of [observe({ conclusion: 'timed_out' }), observe({}, [{ ...job, conclusion: 'timed_out' }])]) {
     expect(result).toMatchObject({ status: 'failure', reason: 'timed_out' });
-    expect(ciNext(result, 'feature')).toMatchObject({ state: 'manual-retry', command: "gh run rerun 42 --repo 'maddevsio/project-24-7'" });
+    expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `make ci-dispatch PROJECT='sample' PR='4' SHA='${head}' REF='feature'` });
   }
   const write = vi.fn();
   for (const format of ['json', 'text']) {
-    reply({ ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [job] });
-    runCli(['--format', format, '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42'], write);
+    reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [job] });
+    runCli(['--format', format, '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42', '--pr', '4', '--ref', 'feature'], write);
     expect(write.mock.calls.at(-1)![0]).toContain('timed_out');
-    expect(write.mock.calls.at(-1)![0]).toContain('gh run rerun 42');
+    expect(write.mock.calls.at(-1)![0]).toContain('make ci-dispatch');
   }
 });

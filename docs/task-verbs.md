@@ -354,9 +354,14 @@ For `ciPrecedence`, that single path refuses ordinary dispatch while an open
 priority PR's current head lacks green CI. Priority PRs do not block each other.
 Before priority dispatch it cancels identified queued ordinary PR runs,
 rechecking that they have not started. Unknown ownership and running checks
-remain untouched. Cancelled runs use the normal explicit retry guidance.
-Keep dispatch intents across restarts; uncertain execution requires
-reconciliation rather than an automatic redispatch.
+remain untouched. Cancelled and failed runs recover through the same precedence-aware
+`ci-dispatch` command, with a separate intent bound to the prior run and attempt.
+The queue waits for fresh run evidence rather than treating the displaced run as
+the recovery result. Keep dispatch intents across restarts. A persisted
+`cancellation-pending` phase allows an explicit retry of cancellation. Before
+requesting the workflow, the intent atomically becomes
+`workflow-request-uncertain`; retries then observe without repeating that request.
+Legacy intents without a phase remain uncertain and require reconciliation.
 
 `useCapacityReserve` permits assignment below the project's GitHub reserve.
 GitHub's actual rate-limit refusal remains the hard floor; no numeric floor is

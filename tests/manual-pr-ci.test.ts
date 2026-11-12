@@ -58,7 +58,7 @@ it('waits for the existing current pending run and suggests explicit retries onl
   wire.run.status = 'completed';
   for (const conclusion of ['failure', 'cancelled']) {
     wire.run.conclusion = conclusion;
-    expect(observe()).toMatchObject({ ready: false, ci: { state: 'manual-retry', command: expect.stringContaining('gh run rerun 42'), inspect: expect.stringContaining('--log-failed') } });
+    expect(observe()).toMatchObject({ ready: false, ci: { state: 'manual-retry', command: expect.stringContaining('make ci-dispatch'), inspect: expect.stringContaining('--log-failed') } });
   }
   onlyCiReads();
 });

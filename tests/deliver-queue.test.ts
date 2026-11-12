@@ -173,7 +173,7 @@ it('refuses drafts and closed unmerged PRs, then continues on the next candidate
 it('reports exact CI failure and unavailable guidance without dispatching', async () => {
   add(1);
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
-  expect((await run()).entries[0].next).toContain('gh run rerun');
+  expect((await run()).entries[0].next).toContain('make ci-dispatch');
   delete pulls.get(1)!.head.ref;
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'no-run', run: null });
   expect((await run()).entries[0].next).toContain('Reconcile unavailable CI observation');
