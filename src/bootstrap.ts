@@ -60,7 +60,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     commands: roleCommands(config, roleId).filter(c => !decision || c.command !== 'make review' || decision.guidance === 'code-review'),
     queue: roleId === config.topology.coordinator && project.githubReadiness ? {
       command: `make board ${selector}`,
-      next: 'Select a bounded task, then make task-status ISSUE=N for its actual owner, criteria, version and next action.',
+      next: 'Select the next ready task in board priority/dependency/age order, then make task-status ISSUE=N for its actual owner, criteria, version and next action.',
     } : null,
     cleanup: roleId === config.topology.coordinator ? 'After deliver, message every agent of the task: delivered — run task-cleanup and finish.' : decision || role.permissions.includes('work.submit') ? `After the task is delivered: make task-cleanup ROLE=${roleId} SESSION=<actual-T3-thread-id> ISSUE=N CHECKOUT=<absolute-worker-worktree>` : null,
     next: roleId === config.topology.coordinator ? `On start or compaction run make handover ${selector} ROLE=${roleId} SESSION=<actual-T3-thread-id>; run make board first on every tick, then make task-status ISSUE=N and follow docs/task-verbs.md; private memory is not a factory rule source.` : `make task-status ISSUE=<approved-GitHub-task>; then follow docs/task-verbs.md for meaning-only writes`,

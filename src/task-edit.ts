@@ -7,6 +7,7 @@ import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js
 import * as commandLifecycle from './command-receipt.js';
 import { issueRequirements } from './task-observation.js';
 import * as bodyState from './github-body.js';
+import { requestedPriority } from './task-priority.js';
 import { taskState } from './task-state.js';
 import { loadConfig } from './config-file.js';
 import { supersedePublications } from './publication-state.js';
@@ -17,9 +18,9 @@ import { managedSection, requirementsText } from './markdown-source.js';
 
 /** Edit requirements and admission labels; retain managed evidence bound to its original hash. */
 export const runTaskEdit: template.TaskCommand = (values, positionals, write) => {
-    const allowed = ['config', 'project', 'role', 'session', 'issue', 'input-file', 'dry-run', 'format', 'state'];
+    const allowed = ['config', 'project', 'role', 'session', 'issue', 'input-file', 'dry-run', 'format', 'state', 'priority'];
     if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
-        !values.config || !values.project || !values.role || !values.session || (!values['input-file'] && values.state === undefined)) throw new VerbRefusal('task-edit requires config, project, trusted role/session, issue and input-file or state; no extra arguments');
+        !values.config || !values.project || !values.role || !values.session || (!values['input-file'] && values.state === undefined && values.priority === undefined)) throw new VerbRefusal('task-edit requires config, project, trusted role/session, issue and input-file, state or priority; no extra arguments');
     const requestedState = taskState(values.state);
     const number = z.coerce.number().int().positive().safe().parse(values.issue);
     const config = loadConfig(String(values.config));
@@ -28,6 +29,7 @@ export const runTaskEdit: template.TaskCommand = (values, positionals, write) =>
     if (actor.role !== config.topology.coordinator && actor.role !== 'root') throw new VerbRefusal('Only root or the configured coordinator may edit tasks');
     const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
     if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub repository');
+    const priority = values.priority === undefined ? undefined : requestedPriority(project.priorities, values.priority);
     const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, number);
     return withIssueWriter(settings.repository, number, () => {
     const endpoint = `repos/${settings.repository}/issues/${number}`;
@@ -52,19 +54,19 @@ export const runTaskEdit: template.TaskCommand = (values, positionals, write) =>
     const { body: requirements, ready } = template.renderTaskTemplate(settings.repository, locale, template.taskText(text, locale), existing.links);
     const label = requestedState === 'backlog' ? 'backlog' : ready ? 'ready' : 'waiting';
     if (original.labels.some(l => l.name === 'backlog') && requestedState === 'auto' && actor.role !== 'root') throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
-    const labels = [...original.labels.map(l => l.name).filter(name => !['ready', 'waiting', 'backlog'].includes(name)), label];
+    const labels = [...original.labels.map(l => l.name).filter(name => !['ready', 'waiting', 'backlog'].includes(name) && (priority === undefined || !name.startsWith('priority:'))), label, ...(priority === undefined ? [] : [`priority:${priority}`])];
     let body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
     if (!values['dry-run']) {
       verifyBodyWriter(settings);
       if (JSON.stringify(schema.parse(github(endpoint))) !== JSON.stringify(original)) throw new VerbRefusal('Issue changed before edit; read again before retry');
       const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
-      const recovery = 'make -s task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'state'].filter(key => values[key] !== undefined).map(key => `${key === 'input-file' ? 'INPUT' : key.toUpperCase()}=${quote(values[key]!)}`).join(' ');
+      const recovery = 'make -s task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'state', 'priority'].filter(key => values[key] !== undefined).map(key => `${key === 'input-file' ? 'INPUT' : key.toUpperCase()}=${quote(values[key]!)}`).join(' ');
       const now = new Date().toISOString();
       state ??= newTaskState(original.html_url, requirementsText(source), now);
       const protection = historyProtection(settings, state);
       const details = { verb: 'task-edit', issue: number, pr: null, head: null, alias: actor.role, recovery };
-      const semantic = commandLifecycle.commandReceipt(actor, details, { requirements }, now);
-      const proposed = commandLifecycle.commandReceipt(actor, details, { requirements, state: requestedState, version: state.version }, now);
+      const semantic = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }) }, now);
+      const proposed = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), state: requestedState, version: state.version }, now);
       proposed.operation = JSON.stringify({ edit: semantic.digest, ...(requestedState === 'backlog' ? { state: requestedState } : {}) });
       const unchanged = requirementsText(source) === requirements.trim() && JSON.stringify(original.labels.map(l => l.name).sort()) === JSON.stringify([...labels].sort());
       const receipt = state.requests.findLast(entry => (entry.operation === proposed.operation || (entry.id === semantic.id && requestedState === 'auto'))

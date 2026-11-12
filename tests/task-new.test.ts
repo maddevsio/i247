@@ -63,9 +63,9 @@ it('dry run never writes; dependencies alone determine waiting, no dependencies 
   const s = scenario();
     s.gh.mockReturnValue(JSON.stringify({ number: 2, state: 'open' }));
     s.run(['--dry-run', '--depends', '#2']);
-    expect(JSON.parse(s.output[0])).toMatchObject({ dryRun: true, labels: ['waiting'], language: 'en' });
+    expect(JSON.parse(s.output[0])).toMatchObject({ dryRun: true, labels: ['waiting', 'priority:high'], language: 'en' });
     s.run(['--dry-run', '--blocks', '#2']);
-    expect(JSON.parse(s.output[1]).labels).toEqual(['ready']);
+    expect(JSON.parse(s.output[1]).labels).toEqual(['ready', 'priority:high']);
     s.run(['--dry-run']);
     expect(JSON.parse(s.output[2]).body).toContain('| Parent | — |\n| Depends on | — |\n| Blocks | — |');
     expect(s.gh).toHaveBeenCalledTimes(2);
@@ -200,9 +200,9 @@ it('creates backlog regardless of dependency readiness and rejects state outside
   expect(JSON.parse(s.output[0]).label).toBe('backlog');
   s.gh.mockReturnValue(JSON.stringify({ number: 2, state: 'open' }));
   s.run(['--dry-run', '--depends', '#2', '--state', 'backlog']);
-  expect(JSON.parse(s.output[1]).labels).toEqual(['backlog']);
+  expect(JSON.parse(s.output[1]).labels).toEqual(['backlog', 'priority:high']);
   s.run(['--dry-run', '--state', 'auto']);
-  expect(JSON.parse(s.output[2]).labels).toEqual(['ready']);
+  expect(JSON.parse(s.output[2]).labels).toEqual(['ready', 'priority:high']);
 });
 
 it('publishes literal title and body text from the environment and input file', () => {
@@ -336,7 +336,20 @@ it('adds a validated Found in reference without changing dependency readiness', 
   const s = scenario();
   s.run(['--found-in', '#2', '--dry-run']);
   expect(JSON.parse(s.output[0]).body).toContain('| Found in | #2 |');
-  expect(JSON.parse(s.output[0]).labels).toEqual(['ready']);
+  expect(JSON.parse(s.output[0]).labels).toEqual(['ready', 'priority:high']);
   expect(s.gh).toHaveBeenCalledTimes(1);
   expect(() => s.run(['--found-in', '#1,#2'])).toThrow('one finding');
+});
+
+it('validates configured priorities before observation and creates one selected label', () => {
+  const s = scenario();
+  s.config.projects.sample.priorities = ['urgent', 'medium'];
+  files.writeFileSync(s.configPath, JSON.stringify(s.config));
+  expect(() => s.run(['--priority', 'high'])).toThrow('PRIORITY must be one of: urgent, medium');
+  expect(s.gh).not.toHaveBeenCalled();
+  s.run(['--dry-run']);
+  expect(JSON.parse(s.output[0]).labels).toEqual(['ready', 'priority:urgent']);
+  s.run(['--priority', 'medium']);
+  const post = s.gh.mock.calls.find(call => call[1]!.includes('POST'))!;
+  expect(JSON.parse(String((post[2] as { input: string }).input)).labels).toEqual(['ready', 'priority:medium']);
 });

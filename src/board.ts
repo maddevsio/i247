@@ -1,3 +1,4 @@
+import { taskPriority } from './task-priority.js';
 import { findingsProjection } from './findings-projection.js';
 import { supersedePublications } from './publication-state.js';
 import { createHash } from 'node:crypto';
@@ -56,10 +57,21 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
       else if (!passed('decision')) { actor = 'coordinator'; next = 'Obtain independent acceptance'; }
       else { actor = 'coordinator'; next = pull!.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver'; }
     }
-    return { issue: task.issue, title: task.title, labels: task.labels, owner: task.owner, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
+    return { issue: task.issue, title: task.title, priority: taskPriority(project.priorities, task.labels), labels: task.labels, owner: task.owner, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
       pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor, action: next }, actionable,
       dependencies: task.dependencies, readiness, source: task.source };
   });
-  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks, findings: findingsProjection(now, issues),
-    actionable: tasks.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
+  // Keep non-ready rows stable; ready tasks use configured rank, dependency readiness, then creation order (issue number).
+  const ready = tasks.filter(task => task.labels.includes('ready')).sort((a, b) => {
+    const rank = (priority: string) => {
+      const index = project.priorities.indexOf(priority);
+      return index < 0 ? project.priorities.length : index;
+    };
+    const blocked = (task: typeof a) => !task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied);
+    return rank(a.priority) - rank(b.priority) || Number(blocked(a)) - Number(blocked(b)) || a.issue - b.issue;
+  });
+  let index = 0;
+  const ordered = tasks.map(task => task.labels.includes('ready') ? ready[index++] : task);
+  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks: ordered, findings: findingsProjection(now, issues),
+    actionable: ordered.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
 }

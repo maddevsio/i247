@@ -405,3 +405,26 @@ it('preserves unexpected failures rather than relabeling them as input refusals'
   s.f.hook(() => { throw failure; });
   expect(() => s.run()).toThrow(failure);
 });
+
+it('replaces every priority label, retains unrelated labels and recovers a priority-only retry', () => {
+  const s = editing();
+  const task = s.f.issues.get(8)!;
+  task.labels = [{ name: 'ready' }, { name: 'priority:low' }, { name: 'priority:legacy' }, { name: 'custom' }];
+  const args = s.args.filter((_, i) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(i));
+  const before = task.body;
+  expect(() => s.run(['--priority', 'urgent'], args)).toThrow('PRIORITY must be');
+  expect(s.f.calls).toHaveLength(0);
+  let writes = 0;
+  s.f.hook((_endpoint, patch) => { if (patch && ++writes === 2) throw new Error('Priority patch interrupted'); });
+  expect(() => s.run(['--priority', 'medium', '--format', 'json'], args)).toThrow('Priority patch interrupted');
+  s.f.hook();
+  s.run(['--priority', 'medium', '--format', 'json'], args);
+  expect(task.labels.map(label => label.name).sort()).toEqual(['custom', 'priority:medium', 'ready']);
+  expect(JSON.parse(s.output[0]).body).not.toBe(before);
+  const count = s.f.state().requests.length;
+  s.run(['--priority', 'medium'], args);
+  expect(s.f.state().requests).toHaveLength(count);
+  s.run(['--priority', 'low'], args);
+  expect(task.labels.map(label => label.name)).toContain('priority:low');
+  expect(task.labels.map(label => label.name)).not.toContain('priority:medium');
+});

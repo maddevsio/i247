@@ -1,5 +1,6 @@
 import { VerbRefusal } from './verb-refusal.js';
 import { newTaskState } from './task-metadata.js';
+import { requestedPriority } from './task-priority.js';
 import { taskState } from './task-state.js';
 import { readBodyState, replaceBodyState } from './github-body.js';
 import { commandReceipt, finishCommand } from './command-receipt.js';
@@ -11,11 +12,12 @@ import { type TaskCommand, english, translations, taskInput, taskText, reference
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
 export const runTaskNew: TaskCommand = (values, positionals, write) => {
-  const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'parent', 'depends', 'blocks', 'found-in', 'dry-run', 'format', 'state'];
+  const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'parent', 'depends', 'blocks', 'found-in', 'dry-run', 'format', 'state', 'priority'];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
       !values.config || !values.project || !values.role || !values.session || !values.title || !values['input-file']) throw new VerbRefusal('task-new requires config, project, trusted role/session, title and input-file; no extra arguments');
   const requestedState = taskState(values.state);
   const { role, project, readiness } = issueWriter(values, false);
+  const priority = requestedPriority(project.priorities, values.priority);
   const title = String(values.title).trim();
   if (!title || title.length > 256 || Array.from(title).some(character => character.charCodeAt(0) < 32)) throw new VerbRefusal('Title must be non-empty, single-line and at most 256 characters');
   const locale = translations[project.language] ?? english;
@@ -27,7 +29,7 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   const repository = readiness.repository;
   const { body, ready } = renderTaskTemplate(repository, locale, taskText(text, locale), links);
   const label = requestedState === 'backlog' ? 'backlog' : ready ? 'ready' : 'waiting';
-  const payload = { title, body, labels: [label] };
+  const payload = { title, body, labels: [label, `priority:${priority}`] };
   if (values['dry-run']) {
     const preview = { dryRun: true, repository, language: project.language, ...payload };
     write(values.format === 'json' ? `${JSON.stringify(preview)}\n` : renderTaskNew(preview));
