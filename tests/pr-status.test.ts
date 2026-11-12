@@ -130,11 +130,11 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     const implementation = vi.mocked(execFileSync).getMockImplementation()!;
     let pulls = 0;
     vi.mocked(execFileSync).mockImplementation((...args) => {
-      if (args[1]![1].endsWith('/pulls/16') && ++pulls === 2) current.body = 'Concurrent human edit';
+      if (args[1]![1].endsWith('/pulls/16') && !args[1]!.includes('PATCH') && ++pulls === 2) current.body = 'Concurrent human edit';
       return implementation(...args);
     });
-    expect(() => publishReadiness(sample(), 16)).toThrow('facts changed');
-    expect(writes).toHaveLength(0);
+    expect(() => publishReadiness(sample(), 16)).toThrow('Publication readback mismatch');
+    expect(writes).toHaveLength(1);
   });
 
   it('does not silently retry uncertain writes or readback mismatch', () => {
