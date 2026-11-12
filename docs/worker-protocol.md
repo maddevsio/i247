@@ -87,3 +87,14 @@ Unrelated labels are preserved. The shared PR label writer creates missing label
 on first use; issue synchronization verifies membership by readback. After a
 failure, retry the same assign, release or deliver command to repair stale labels.
 External issue closure is reconciled on the next such command; no watcher runs.
+
+After verified delivery, the publisher invalidates base-related labels on other
+open PRs targeting the delivered base. A bounded GraphQL query observes up to 100
+PRs and 10 labels per PR; incomplete connections refuse before label writes.
+One aliased mutation request adds `needs-update` and removes other managed state
+labels only where needed, preserving unrelated labels. The new base commit is
+absent from other PR heads immediately after delivery, including PRs with unknown
+mergeability. Their next own publication recomputes exact readiness. No checks,
+decisions, comparisons or PR bodies are observed or published by this refresh.
+Partial GraphQL failures require an explicit delivery retry, which reobserves
+labels and repairs drift after the durable delivery record.
