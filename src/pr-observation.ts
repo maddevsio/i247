@@ -63,7 +63,7 @@ export function observePull(config: Pick<ReadinessConfig, 'repository'>, number:
 }
 
 /** Observe native facts afresh. A missing check/review never becomes success. */
-export function observePr(config: ReadinessConfig, number: number) {
+export function observePr(config: ReadinessConfig, number: number, observedIssue?: { body: string; html_url: string }) {
   const base = `repos/${config.repository}`;
   const pull = observePull(config, number);
   // Check runs endpoint wraps each page; request a bounded page and reject truncation.
@@ -71,7 +71,7 @@ export function observePr(config: ReadinessConfig, number: number) {
     .parse(github(`${base}/commits/${pull.head.sha}/check-runs?per_page=100&filter=latest`));
   if (checks.total_count !== checks.check_runs.length) throw new Error('Incomplete CI observation; unknown, no publication');
   const reviews = githubPages(`${base}/pulls/${number}/reviews`, reviewSchema);
-  const issue = z.object({ body: z.string().nullable(), html_url: url }).parse(github(`${base}/issues/${config.issue}`));
+  const issue = observedIssue ?? z.object({ body: z.string().nullable(), html_url: url }).parse(github(`${base}/issues/${config.issue}`));
   const body = issue.body ?? '';
   let metadata: BodyState | null = readBodyState(body, issue.html_url);
   if (metadata && createHash('sha256').update(requirementsText(body)).digest('hex') !== metadata.requirements.hash) metadata = null;
