@@ -12,8 +12,9 @@ superseded_by: null
 
 ## Context
 
-- Review/acceptance comments duplicated their headers because the publisher generated the header and agents also supplied it in NOTES.
-- #267 records the missing guidance.
+- Publisher — generated the decision header.
+- Agents — also supplied the header in NOTES.
+- Guidance — did not explain that split (#267).
 
 ## Decision
 
@@ -22,8 +23,7 @@ superseded_by: null
 
 ## Why
 
-- The duplicate headers came from agents not knowing the publisher contract.
-- Explaining ownership corrects that cause; stripping NOTES hides the contract and was explicitly excluded in #267.
+- Missing authorship guidance caused duplicated headers (#267).
 
 ## Consequences
 

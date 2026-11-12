@@ -12,8 +12,8 @@ superseded_by: null
 
 ## Context
 
-- Comments on #130 added AC-04/AC-05 beyond its requirements snapshot.
-- A root-approved narrowing comment later accepted AC-01..AC-03 and moved the extra work elsewhere.
+- Comments on #130 added AC-04/AC-05 beyond the requirements snapshot.
+- Root later accepted AC-01..AC-03 and moved the extras outside that scope.
 
 ## Decision
 
@@ -22,8 +22,7 @@ superseded_by: null
 
 ## Why
 
-- #130 demonstrates ambiguity when comments add acceptance criteria outside the snapshot.
-- The owner makes the boundary explicit in #291; informal comment additions cannot silently expand implementation scope.
+- #130 required explicit reconciliation of comment additions with the accepted scope.
 
 ## Consequences
 

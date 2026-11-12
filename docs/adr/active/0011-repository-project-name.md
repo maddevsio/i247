@@ -23,8 +23,8 @@ superseded_by: null
 
 ## Why
 
-- The owner rejected the blanket replacement on 2026-11-12 because generic examples are not this repository.
-- Naming every example project-24-7 misrepresents its purpose.
+- The sample project id did not identify what commands selected (#210).
+- Generic examples do not mean this repository (#210).
 
 ## Consequences
 

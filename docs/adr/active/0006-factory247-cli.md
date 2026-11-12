@@ -12,9 +12,9 @@ superseded_by: null
 
 ## Context
 
-- Make wrappers duplicate CLI argument mapping and caused cwd confusion, version differences, shell/free-text escaping and explicit-identity origin
-- hacks.
-- System interaction already occurs in TypeScript without a shell.
+- Make wrappers — duplicated argument mapping with the TypeScript CLI.
+- Reported failures — cwd changes, Make versions, free-text escaping and identity-origin checks.
+- Process calls — already ran in TypeScript without a shell.
 
 ## Decision
 
@@ -24,9 +24,8 @@ superseded_by: null
 
 ## Why
 
-- Keeping Make as the factory interface preserves the documented friction.
-- A long-lived dual interface was rejected in #286.
-- This is an interface change; it does not require changing the existing TypeScript process boundary.
+- Make interface friction — remove the layer that caused the listed failures (#286).
+- System interaction — retain the existing TypeScript process boundary (#286).
 
 ## Consequences
 

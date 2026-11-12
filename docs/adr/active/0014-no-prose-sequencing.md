@@ -12,7 +12,7 @@ superseded_by: null
 
 ## Context
 
-- Row 12 of #147 records four idle implementers with unstarted scope after prose rules such as docs later and one candidate at a time.
+- Prose sequencing — four implementers had unstarted scope but remained idle (#147 row 12).
 
 ## Decision
 
@@ -22,11 +22,10 @@ superseded_by: null
 
 ## Why
 
-- The incident in #147 shows that prose sequencing left available implementers idle and required owner intervention.
-- The root removed those rules and directed the coordinator to briefing guidance.
+- Owner intervention — required to wake the coordinator (#147 row 12).
 
 ## Consequences
 
 - Ownership/dependencies — respect actual task constraints.
 - Work — keep moving within those constraints.
-- Scheduler — introduce none.
+- Conflicts — resolve in the later PR.

@@ -17,14 +17,19 @@ superseded_by: null
 
 ## Decision
 
-- Native data — use GitHub parent, dependencies, Priority field and issue type.
-- Retained state — keep policy ranks/switches, workflow labels and guarded metadata.
+- Parent — use native GitHub sub-issues.
+- Dependencies — use native GitHub dependencies.
+- Priority — use the native Priority field.
+- Kind — use the native issue type.
+- Priority policy — keep ranks/switches in config.
+- Workflow labels — retain.
+- Guarded execution metadata — retain.
 
 ## Why
 
-- The owner explicitly wants less description metadata and simpler code.
-- Continuing the custom table/priority-label representation duplicates GitHub's native model.
-- The design comment retains workflow labels because they express admission/ownership or PR evidence, rather than priority, kind or hierarchy.
+- Owner goal — remove description metadata and simplify code (#281).
+- Workflow labels — describe admission/ownership, separate from priority and kind.
+- PR state labels — describe PR evidence/readiness.
 
 ## Consequences
 

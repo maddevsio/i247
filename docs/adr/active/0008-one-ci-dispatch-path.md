@@ -23,9 +23,8 @@ superseded_by: null
 
 ## Why
 
-- A separate raw invocation can bypass shared dispatch policy.
-- #246 requires one path so priority dispatch and recovery use the same safeguards.
-- Running CI is never inferred from a status read.
+- Dispatch policy existed in two places (#246).
+- Priority CI precedence — enforce in the single dispatch path (#246).
 
 ## Consequences
 

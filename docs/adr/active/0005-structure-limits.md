@@ -17,16 +17,18 @@ superseded_by: null
 
 ## Decision
 
-- ESLint limits — enforce complexity 15, function 60 lines, depth 4, module 300 lines.
+- Function complexity — enforce maximum 15.
+- Function length — enforce maximum 60 lines.
+- Nesting depth — enforce maximum 4.
+- Module length — enforce maximum 300 lines.
+- Length counting — skip blank lines and comments.
 - Delivered suppressions — allow none.
 - Refactoring — extract responsibilities without behavior changes.
 
 ## Why
 
-- Existing quality gates did not catch structural degradation.
-- The owner chose one large trial PR with per-module commits
-- temporary bulk suppressions are only a migration aid inside that draft
-- not an acceptable delivered state.
+- Existing gates did not prevent structural degradation (#167).
+- Probe — 50 functions exceeded complexity 15; the worst measured 146.
 
 ## Consequences
 

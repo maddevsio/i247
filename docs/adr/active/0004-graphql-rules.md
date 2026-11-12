@@ -18,15 +18,18 @@ superseded_by: null
 ## Decision
 
 - GraphQL transport — use shared client and owned raw queries.
-- Safety — bound cost/nodes, paginate, reject partial data and serialize mutations.
+- Query cost/nodes — enforce bounds.
+- Connections — paginate completely.
+- Partial data — reject.
+- Mutations — serialize.
 - Deprecations — scan actual fields and aliases against a dated inventory.
 - Uncertain writes — persist intent and retry explicitly.
 
 ## Why
 
-- REST-only bulk observation repeats requests; opaque high-level GraphQL selections can fail on removed fields.
-- Request count alone understates nested connection cost.
-- The #278 design keeps REST for Actions dispatch/logs/artifacts and any specifically unproven CI fact rather than assuming GraphQL parity.
+- Per-item REST reads — repeated observations cost many calls (#278).
+- Hidden gh selections — deprecated Projects classic fields caused failures (#278).
+- Nested GraphQL connections — request count alone does not measure cost (#278).
 
 ## Consequences
 

@@ -12,8 +12,8 @@ superseded_by: null
 
 ## Context
 
-- Local guidance alternated between a changed-file subset and the full check.
-- Briefing even described this repository's TypeScript/Vitest subset to other projects.
+- Verification guidance — two commands: subset and full check.
+- Briefing — repository-specific TypeScript/Vitest advice appeared for other projects.
 
 ## Decision
 
@@ -22,8 +22,8 @@ superseded_by: null
 
 ## Why
 
-- Keeping two commands was rejected because agents received inconsistent advice and project-specific verification wording leaked into other projects
-- (#207).
+- Agents received inconsistent advice about which command to run (#207).
+- Briefing leaked repository-specific verification wording (#207).
 
 ## Consequences
 

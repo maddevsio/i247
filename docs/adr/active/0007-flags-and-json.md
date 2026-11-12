@@ -17,15 +17,17 @@ superseded_by: null
 
 ## Decision
 
-- Input — support flags and whole-request JSON file/stdin via one Zod schema.
+- Flags — support as shorthand input.
+- JSON input — support a whole request from file or stdin.
+- Validation — use one Zod schema per verb for both input modes.
 - Help/schema — generate from that schema.
 - Output formats — retain text and JSON.
 
 ## Why
 
-- Removing flags was excluded: flags remain convenient for reads, while JSON helps structured writes.
-- Separate validation paths would undermine the required equivalence.
-- The two-output-format seed is specified in #291; further rationale for that choice is unknown in the linked issue bodies/comments.
+- Structured writes — agents build schema-validated JSON more reliably (#287).
+- Flags — retained for reads in the owner-approved interface (#287).
+- Why — not recorded
 
 ## Consequences
 

@@ -12,7 +12,8 @@ superseded_by: null
 
 ## Context
 
-- The two-target example named Codex gpt-6.1-terra for the coordinator while the main example, onboarding and live factory used Claude Opus.
+- Two-target example — coordinator used Codex gpt-6.1-terra.
+- Main example, onboarding and live factory — coordinator used Claude Opus.
 
 ## Decision
 
@@ -21,11 +22,10 @@ superseded_by: null
 
 ## Why
 
-- The owner selected this profile.
-- The reason for preferring Opus over alternative models is unknown in #250
-- the recorded reason for the documentation sweep is consistency with the owner decision and live factory.
+- Documentation sweep — make examples agree with the owner decision (#250).
+- Why — not recorded
 
 ## Consequences
 
 - Examples and docs — keep coordinator profiles consistent.
-- Routing heuristics — introduce none.
+- Other role profiles — leave unchanged.

@@ -17,15 +17,15 @@ superseded_by: null
 
 ## Decision
 
-- Capacity — display exposed reset counts/expiries and credit balances.
+- Banked resets — display exposed counts and expiries.
+- Credits — display exposed balances.
 - Reset consumption — never trigger it.
 - Missing observations — document as unavailable.
 
 ## Why
 
-- Showing these observations lets the owner see recovery resources.
-- Automatic reset use and credit budgeting are explicitly out of scope.
-- The deeper reason for choosing that boundary is unknown in #290.
+- Capacity output omitted banked resets and credit balances (#290).
+- Why — not recorded
 
 ## Consequences
 

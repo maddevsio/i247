@@ -23,8 +23,7 @@ superseded_by: null
 
 ## Why
 
-- Leaving labels until another publication preserves a stale ready signal.
-- Full readiness recomputation for every PR was excluded to keep the refresh narrow and bounded to two requests.
+- Stale ready-to-deliver labels misled the owner in the GitHub PR list (#277).
 
 ## Consequences
 

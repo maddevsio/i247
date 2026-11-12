@@ -12,8 +12,8 @@ superseded_by: null
 
 ## Context
 
-- Existing gates did not catch structural degradation (#167); a report-only metric can be ignored (#273).
-- The updated #291 snapshot records the owner's additional reason: prose instructions are compacted away during long tasks.
+- Structure degradation — existing gates did not prevent it (#167).
+- Report-only health metric — drives no gate (#273).
 
 ## Decision
 
@@ -22,8 +22,8 @@ superseded_by: null
 
 ## Why
 
-- Prose gets compacted and cannot be trusted over long tasks, as the owner states in #291.
-- #167 supplies measurable limits; #273 explains why a score that drives no gate gets ignored.
+- Prose instructions get compacted away during long tasks (#291).
+- Report-only metrics get ignored (#273).
 
 ## Consequences
 

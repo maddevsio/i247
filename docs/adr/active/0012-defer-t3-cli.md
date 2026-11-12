@@ -12,8 +12,7 @@ superseded_by: null
 
 ## Context
 
-- The ADR seed list in #291 records that T3 CLI integration is deferred.
-- No separate source issue or explanatory comment for this decision was identified in the linked sources.
+- Owner decision — T3 CLI integration deferred (#291).
 
 ## Decision
 
@@ -21,10 +20,9 @@ superseded_by: null
 
 ## Why
 
-- The reason for deferral, alternatives considered and rejection reasons are unknown in the available issue evidence.
-- This record deliberately makes no claim about technical feasibility or product priority.
+- Why — not recorded
 
 ## Consequences
 
 - Integration — await a separate requirement with scope and rationale.
-- Scheduler/agent loop/UI — introduce none.
+- Integration work — keep deferred.
