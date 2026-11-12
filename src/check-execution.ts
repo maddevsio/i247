@@ -45,20 +45,7 @@ export function collectMetrics(result: CheckResult, directory: string, read = (p
         stage.metrics = { findings: metric(read('dist/code-quality/deadcode/basta-report.json').findings.length) };
       }
     } catch { /* Absent/malformed reports remain explicitly unavailable in the renderer. */ }
-    if (stage.name === 'tests') {
-      try {
-        const coverageReport = read('coverage/coverage-summary.json');
-        const dimensions = ['statements', 'branches', 'functions', 'lines'];
-        for (const name of dimensions) stage.metrics[name] = metric(coverageReport.total[name].pct);
-        if (stage.status === 'failed' && stage.metrics.failed === 0) {
-          const failures = Object.entries(coverageReport).flatMap(([file, summary]) => file === 'total' ? [] : dimensions.flatMap(name => {
-            const pct = (summary as Record<string, { pct?: unknown }> | null)?.[name]?.pct;
-            return typeof pct === 'number' && pct < 100 ? [`${file}: ${name} ${pct}%`] : [];
-          }));
-          if (failures.length) stage.diagnostic = boundedDiagnostic(`Coverage below 100%: ${failures.join('; ')}`);
-        }
-      } catch { /* Keep available test counts even when coverage is absent. */ }
-    }
+    if (stage.name === 'tests') collectCoverage(stage, read);
   }
 }
 
@@ -68,4 +55,23 @@ export function persistCheck(path: string, result: CheckResult): void {
 
 function metric(value: unknown): string | number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 'unavailable';
+}
+
+function coverageFailures(coverageReport: Record<string, unknown>, dimensions: string[]) {
+  return Object.entries(coverageReport).flatMap(([file, summary]) => file === 'total' ? [] : dimensions.flatMap(name => {
+            const pct = (summary as Record<string, { pct?: unknown }> | null)?.[name]?.pct;
+            return typeof pct === 'number' && pct < 100 ? [`${file}: ${name} ${pct}%`] : [];
+          }));
+}
+
+function collectCoverage(stage: CheckStage, read: NonNullable<Parameters<typeof collectMetrics>[2]>) {
+      try {
+        const coverageReport = read('coverage/coverage-summary.json');
+        const dimensions = ['statements', 'branches', 'functions', 'lines'];
+        for (const name of dimensions) stage.metrics[name] = metric(coverageReport.total[name].pct);
+        if (stage.status === 'failed' && stage.metrics.failed === 0) {
+          const failures = coverageFailures(coverageReport, dimensions);
+          if (failures.length) stage.diagnostic = boundedDiagnostic(`Coverage below 100%: ${failures.join('; ')}`);
+        }
+      } catch { /* Keep available test counts even when coverage is absent. */ }
 }

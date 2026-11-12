@@ -36,11 +36,6 @@
       "count": 1
     }
   },
-  "src/check-execution.ts": {
-    "max-depth": {
-      "count": 1
-    }
-  },
   "src/ci-brief.ts": {
     "complexity": {
       "count": 1
