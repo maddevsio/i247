@@ -70,11 +70,6 @@
       "count": 1
     }
   },
-  "src/github-body.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/github-cli.ts": {
     "complexity": {
       "count": 1
@@ -226,11 +221,6 @@
       "count": 1
     },
     "max-lines": {
-      "count": 1
-    }
-  },
-  "tests/github-body.test.ts": {
-    "max-lines-per-function": {
       "count": 1
     }
   },

@@ -105,8 +105,7 @@ export function currentDecision(state: BodyState | null, purpose: string, scope:
 export function currentResult(state: BodyState | null, scope: string, revision: string) {
   const assignment = state?.assignment;
   const result = state?.progress;
-  if (!assignment?.active || !result || result.requirementsHash !== state!.requirements.hash || result.sha !== revision || result.workCycle !== assignment.workCycle || result.assignmentId !== assignment.id
-    || result.role !== assignment.role || result.sessionId !== assignment.sessionId || !assignment.scope.includes(scope)
+  if (!assignment?.active || !result || result.requirementsHash !== state!.requirements.hash || result.sha !== revision || !resultOwner(result, assignment, scope)
     || !state!.requests.some(r => r.id === result.operationId && r.publication?.status === 'published' && r.publication.error === null && r.publication.sha === revision && r.publication.workCycle === assignment.workCycle)) return null;
   return result.outcomes?.find(outcome => outcome.id === scope) ?? null;
 }
@@ -125,4 +124,9 @@ export function refusePendingPublication(state: BodyState | null, requestId?: st
 export function publicationOwner(state: BodyState, requestId: string) {
   const decision = state.decisions.find(d => d.id === requestId || `comment-${d.id}` === requestId);
   return decision ? state.decisionAssignments.find(a => a.id === decision.assignmentId)! : state.assignment!;
+}
+
+function resultOwner(result: NonNullable<BodyState['progress']>, assignment: NonNullable<BodyState['assignment']>, scope: string) {
+  return result.workCycle === assignment.workCycle && result.assignmentId === assignment.id
+    && result.role === assignment.role && result.sessionId === assignment.sessionId && assignment.scope.includes(scope);
 }
