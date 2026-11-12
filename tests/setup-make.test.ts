@@ -107,45 +107,35 @@ process.stdin.once('data', complete);
     expect(await waiting.done).toBe(0);
     expect(readFileSync(join(first, 'installs'), 'utf8')).toBe('install\n');
 
-    const killed = checkout('killed');
-    const abandoned = run(killed, 'setup');
-    await abandoned.signal('started');
-    const holder = readFileSync(join(killed, '.state/dependencies.holder'), 'utf8').trim();
-    process.kill(-abandoned.child.pid!, 'SIGKILL');
-    expect(await abandoned.done).toBe(null);
-    const recovered = run(killed, 'auto');
-    await recovered.signal('started');
-    expect(recovered.stderr()).toContain(`holder ${holder} stopped; recovering stale install`);
-    recovered.child.stdin.end('release\n');
-    expect(await recovered.done).toBe(0);
-    expect(existsSync(join(killed, '.state/dependencies.holder'))).toBe(false);
-    expect(readFileSync(join(killed, 'installs'), 'utf8')).toBe('install\ninstall\n');
-
-    // Review reproduction: kill only the installer, keeping its npm child alive.
-    const orphan = checkout('orphan');
-    const owner = run(orphan, 'setup');
-    await owner.signal('started');
-    const npmPid = Number(readFileSync(join(orphan, 'npm-pids'), 'utf8').trim());
-    process.kill(owner.child.pid!, 'SIGKILL');
-    expect(await owner.done).toBe(null);
-    expect(process.kill(npmPid, 0)).toBe(true);
-    const contender = run(orphan, 'auto');
-    const observed = await Promise.race([
-      contender.signal('waiting').then(() => 'backoff'),
-      contender.signal('started').then(() => 'overlapping npm'),
-    ]);
-    expect(observed).toBe('backoff');
-    expect(process.kill(npmPid, 0)).toBe(true);
-    expect(readFileSync(join(orphan, 'installs'), 'utf8')).toBe('install\n');
-    expect(readFileSync(join(orphan, 'npm-pids'), 'utf8').trim()).toBe(String(npmPid));
-    expect(existsSync(join(orphan, '.state/dependencies.lock.d'))).toBe(true);
-    writeFileSync(join(orphan, 'release'), 'finish surviving npm');
-    await contender.signal('started');
-    expect(contender.stderr()).toContain('recovering stale install');
-    contender.child.stdin.end('release\n');
-    expect(await contender.done).toBe(0);
-    expect(readFileSync(join(orphan, 'installs'), 'utf8')).toBe('install\ninstall\n');
-    expect(existsSync(join(orphan, '.state/dependencies.lock.d'))).toBe(false);
+    for (const keepNpmAlive of [false, true]) {
+      const cwd = checkout(keepNpmAlive ? 'orphan' : 'killed');
+      const owner = run(cwd, 'setup');
+      await owner.signal('started');
+      const holder = readFileSync(join(cwd, '.state/dependencies.holder'), 'utf8').trim();
+      const npmPid = Number(readFileSync(join(cwd, 'npm-pids'), 'utf8').trim());
+      // Review reproduction leaves npm alive by killing only the installer.
+      process.kill(keepNpmAlive ? owner.child.pid! : -owner.child.pid!, 'SIGKILL');
+      expect(await owner.done).toBe(null);
+      const contender = run(cwd, 'auto');
+      if (keepNpmAlive) {
+        const observed = await Promise.race([
+          contender.signal('waiting').then(() => 'backoff'),
+          contender.signal('started').then(() => 'overlapping npm'),
+        ]);
+        expect(observed).toBe('backoff');
+        expect(process.kill(npmPid, 0)).toBe(true);
+        expect(readFileSync(join(cwd, 'installs'), 'utf8')).toBe('install\n');
+        expect(readFileSync(join(cwd, 'npm-pids'), 'utf8').trim()).toBe(String(npmPid));
+        expect(existsSync(join(cwd, '.state/dependencies.lock.d'))).toBe(true);
+        writeFileSync(join(cwd, 'release'), 'finish surviving npm');
+      }
+      await contender.signal('started');
+      expect(contender.stderr()).toContain(`holder ${holder} stopped; recovering stale install`);
+      contender.child.stdin.end('release\n');
+      expect(await contender.done).toBe(0);
+      expect(readFileSync(join(cwd, 'installs'), 'utf8')).toBe('install\ninstall\n');
+      for (const path of ['.state/dependencies.holder', '.state/dependencies.lock.d']) expect(existsSync(join(cwd, path))).toBe(false);
+    }
   } finally {
     for (const child of children) {
       try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* Already exited. */ }
