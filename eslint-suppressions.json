@@ -12,22 +12,12 @@
       "count": 2
     }
   },
-  "src/task-new.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/task-status.ts": {
     "complexity": {
       "count": 2
     }
   },
   "tests/task-edit.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "tests/task-new.test.ts": {
     "max-lines": {
       "count": 1
     }
