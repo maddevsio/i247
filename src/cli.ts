@@ -34,7 +34,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     row: { type: 'string' }, status: { type: 'string' }, problem: { type: 'string' },
     class: { type: 'string' }, 'fixed-by': { type: 'string' }, 'found-in': { type: 'string' },
     priority: { type: 'string' }, state: { type: 'string' }, max: { type: 'string' }, title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
-    'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
+    'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, attachments: { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
     wait: { type: 'boolean' }, sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
     task: { type: 'string' }, revision: { type: 'string' }, check: { type: 'string' }, checkout: { type: 'string' },
@@ -101,8 +101,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     return;
   }
   if (['pr-status', 'pr-status-update', 'task-status', 'pr-check', 'task-deliver'].includes(command)) {
-    runGithubCommand(command, values as Record<string, string | undefined>, positionals, write);
-    return;
+    return runGithubCommand(command, values as Record<string, string | undefined>, positionals, write);
   }
   if (command === 'board') {
     if (!values.config || !values.project || positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'format'].includes(key))) throw new VerbRefusal('board requires config and project; no extra arguments');

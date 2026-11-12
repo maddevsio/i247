@@ -1,3 +1,4 @@
+import { downloadAttachments } from './task-attachments.js';
 import { writePrStateLabel } from './pr-state-label.js';
 import { admitPublicationWriter } from './publication-state.js';
 import { authorize } from './authorization.js';
@@ -15,7 +16,7 @@ import { prStatus, publishReadiness, prCheck, observeCi } from './pr-status.js';
 import { projectTaskStatus } from './task-status.js';
 
 /** Public projections, publisher and delivery gate share explicit issue and shared task criteria. */
-export function runGithubCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void): void {
+export function runGithubCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void): void | Promise<void> {
   const task = command === 'task-status';
   const gate = command === 'pr-check' || command === 'task-deliver';
   const publishing = gate || command === 'pr-status-update';
@@ -23,7 +24,7 @@ export function runGithubCommand(command: string, values: Record<string, string 
     throw new VerbRefusal(`Run make ${command} PROJECT=${values.project || '<project>'} ROLE=<role> SESSION=<thread> PR=${values.pr || '<pr>'} ISSUE=${values.issue || '<issue>'}${gate ? ' SHA=<full-sha>' : ''}`);
   }
   const selector = task ? values.issue : values.pr;
-  const allowed = ['config', 'project', 'format', 'issue', ...(publishing ? ['role', 'session'] : []), ...(task ? [] : ['pr']), ...(gate ? ['sha'] : command === 'pr-status-update' ? ['prose-file', 'expected-body-hash'] : [])];
+  const allowed = ['config', 'project', 'format', 'issue', ...(publishing ? ['role', 'session'] : []), ...(task ? ['attachments'] : ['pr']), ...(gate ? ['sha'] : command === 'pr-status-update' ? ['prose-file', 'expected-body-hash'] : [])];
   if (!values.config || !values.project || !selector || !/^[1-9][0-9]*$/.test(selector) || !Number.isSafeInteger(Number(selector)) || positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key))) throw new VerbRefusal('GitHub status requires config, project and positive issue/PR number; no database or extra arguments');
   if (values.issue !== undefined && (!/^[1-9][0-9]*$/.test(values.issue) || !Number.isSafeInteger(Number(values.issue)))) throw new VerbRefusal('Issue must be a positive safe integer');
   if (!values.issue) throw new VerbRefusal('GitHub commands require explicit ISSUE=N');
@@ -37,9 +38,14 @@ export function runGithubCommand(command: string, values: Record<string, string 
   const settings = readinessForIssue({ ...project.githubReadiness, root: project.root, policy: project.policy }, Number(values.issue));
   if (publishing) admitPublicationWriter(settings, { role: values.role!, sessionId: values.session! });
   if (task) {
-    const status = taskCandidate(settings, projectTaskStatus(settings, Number(selector)));
+    const { images, ...observed } = projectTaskStatus(settings, Number(selector), undefined, true);
+    const status = taskCandidate(settings, observed);
     status.next = status.next.replace('PROJECT=<project>', `PROJECT=${values.project}`);
-    write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project, config: values.config, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci));
+    const finish = (attachments: Awaited<ReturnType<typeof downloadAttachments>>) => {
+      write(values.format === 'json' ? `${JSON.stringify({ ...status, attachments }, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project!, config: values.config!, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci).replace('\nnext:', () => `\nattachments: ${attachments.count}\n${attachments.files.map(file => `${file.path} · ${file.source}\n`).join('')}next:`));
+    };
+    if (values.attachments !== undefined) return downloadAttachments(images!, values.attachments).then(finish);
+    finish({ count: images!.length, files: [] });
   } else if (gate) {
     const result = prCheck(settings, Number(selector), values.sha, undefined, { role: values.role!, sessionId: values.session! });
     writePrStateLabel(settings, Number(selector), result.stateLabel);

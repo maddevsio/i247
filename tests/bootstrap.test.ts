@@ -274,6 +274,15 @@ it('keeps coordinator guidance available when the project has no GitHub contract
   } finally { temp.remove(); }
 });
 
+it('directs every specialist to download and inspect task-status attachments immediately', () => {
+  const config = configuration();
+  for (const role of ['implementer', 'reviewer', 'acceptor']) {
+    const source = startupContext(config, role, 'sample');
+    expect(source).toContain('ATTACHMENTS=<your-worktree>/.state/attachments');
+    expect(renderBriefing(source)).toContain('look at the images');
+  }
+});
+
 it('validates optional reserved context paths and briefs entry, directory, then named files', () => {
   const temp = temporaryDirectory('project-context-');
   try {
