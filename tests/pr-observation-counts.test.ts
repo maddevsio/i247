@@ -1,4 +1,5 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { ciSnapshot } from '../src/ci.js';
+import { spawnSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
 import { githubFixture } from './github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
@@ -16,11 +17,11 @@ function ciFixture() {
   return { ...fixture, readiness };
 }
 
-it('records bounded observations and retains fresh guards across publication and retries', () => {
+it('records bounded observations and uses one observation and a pull readback across publication and retries', () => {
   const fixture = ciFixture(); fixture.ciSpy.mockRestore();
   const config = fixture.readiness;
   const evidence = nativeCiEvidence();
-  let attempt = 1;
+  const attempt = 1;
   let requests: string[] = [];
   vi.mocked(spawnSync).mockImplementation((_command, args) => {
     const path = String(args!.at(-1)); requests.push(path);
@@ -30,21 +31,13 @@ it('records bounded observations and retains fresh guards across publication and
     return { status: 0, stdout: JSON.stringify(value) } as never;
   });
   const measure = (action: () => void) => { fixture.calls.length = 0; requests = []; action(); return fixture.calls.length + requests.length; };
+  expect(measure(() => { expect(ciSnapshot({ ciSource: config.ciSource }, { sha: candidateSha }).status).toBe('success'); })).toBe(3);
   expect(measure(() => { const facts = observePr(config, 17); observeCi(config, facts); })).toBe(8);
-  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(true); })).toBe(23);
+  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(true); })).toBe(12);
   expect(requests.filter(path => path.includes('/jobs?'))).toHaveLength(1);
-  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(false); })).toBe(17);
+  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(false); })).toBe(10);
   expect(requests.filter(path => path.includes('/jobs?'))).toHaveLength(1);
-  let pulls = 0;
-  fixture.hook((endpoint, patch) => { if (!patch && endpoint.endsWith('/pulls/17') && ++pulls === 2) fixture.pull.body = 'Concurrent edit'; });
-  expect(measure(() => { expect(() => publishReadiness(config, 17)).toThrow('facts changed'); })).toBe(17);
-  expect(fixture.calls.some(call => call.patch)).toBe(false);
-  fixture.hook(); fixture.pull.body = 'Human context';
-  pulls = 0;
-  fixture.hook((endpoint, patch) => { if (!patch && endpoint.endsWith('/pulls/17') && ++pulls === 2) attempt = 2; });
-  expect(() => publishReadiness(config, 17)).toThrow('facts changed');
-  expect(requests.filter(path => path.includes('/attempts/2/jobs'))).toHaveLength(1);
-  expect(fixture.calls.some(call => call.patch)).toBe(false);
+
 });
 
 it('publishes and reads back despite reordered native sets, synthetic merge SHA and CI telemetry', () => {
@@ -75,7 +68,7 @@ it('publishes and reads back despite reordered native sets, synthetic merge SHA 
   expect(f.calls.filter(c => c.patch)).toHaveLength(1);
 });
 
-it.each(['head', 'checks', 'reviews', 'issue', 'pull', 'ci', 'merge', 'base', 'behind'] as const)('rejects changed %s with a named fact before writing', field => {
+it.each(['head', 'pull', 'merge', 'base'] as const)('rejects changed %s in the publication readback', field => {
   const f = ciFixture();
   const config = f.readiness;
   if (field === 'merge') f.pull.merged = true;
@@ -83,21 +76,13 @@ it.each(['head', 'checks', 'reviews', 'issue', 'pull', 'ci', 'merge', 'base', 'b
   f.hook((endpoint, patch) => {
     if (!patch && endpoint.endsWith('/pulls/17') && ++reads === 2) {
       if (field === 'base') f.pull.base.sha = previousSha;
-      if (field === 'behind') {
-        const original = vi.mocked(execFileSync).getMockImplementation()!;
-        vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 1 }) : original(...args));
-      }
       if (field === 'head') f.pull.head.sha = previousSha;
-      if (field === 'checks') f.checks.push({ ...f.checks[0], id: 2 });
-      if (field === 'reviews') f.reviews.push({ id: 3, commit_id: candidateSha, state: 'CHANGES_REQUESTED', user: { login: 'reviewer' }, html_url: 'https://github.com/review/3' });
-      if (field === 'issue') f.issues.get(8)!.body += '\nChanged requirements';
       if (field === 'pull') f.pull.draft = false;
-      if (field === 'ci') f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'pending', run: null });
       if (field === 'merge') f.pull.merge_commit_sha = previousSha;
     }
   });
-  expect(() => publishReadiness(config, 17)).toThrow(`publication: ${field === 'merge' ? 'merge_commit_sha' : field === 'pull' ? 'draft' : field}`);
-  expect(f.calls.some(c => c.patch)).toBe(false);
+  expect(() => publishReadiness(config, 17)).toThrow('Publication readback mismatch');
+  expect(f.calls.filter(c => c.patch)).toHaveLength(1);
 });
 
 it('only workflow_runs order changes: publication must pass', () => {

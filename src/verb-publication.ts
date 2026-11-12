@@ -7,7 +7,7 @@ import { githubExec as execFileSync } from './github-process.js';
 import { z } from 'zod';
 import { github, githubPages, verifyBodyWriter, type ReadinessConfig } from './pr-observation.js';
 import type { PublicationObservations } from './pr-status.js';
-import { prCheck } from './pr-status.js';
+import { confirmPrCheck, prCheck } from './pr-status.js';
 
 /** A durable decision receipt precedes this explicitly retryable external publication. */
 export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker = 'Review') {
@@ -36,7 +36,7 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   const before = observe();
   if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
   let checked = prCheck(settings, pr, before.head.sha, observations);
-  if (checked.criteriaReady && checked.published && checked.changed) checked = prCheck(settings, pr, before.head.sha, observations);
+  if (checked.criteriaReady && checked.published && checked.changed) checked = confirmPrCheck(settings, pr, checked);
   if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
   if (!before.merged) {
     execFileSync('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', before.head.sha], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
