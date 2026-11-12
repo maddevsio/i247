@@ -121,6 +121,13 @@ Labels, comments and PR bodies are outside this operation.
 `make capacity [CONFIG=path]` is factory-wide and advisory. Unavailable or missing
 observations stay unknown and never authorize a launch. See [capacity](capacity.md).
 
+Make transports factory parameters as literal environment data. SUMMARY and TITLE
+are read by the CLI through the internal `--make-env` switch; NOTES and INPUT
+remain file paths and their contents are read by the owning command. Shell
+metacharacters and Make dollar expressions in these values are not evaluated.
+Existing command validation still applies, including single-line task titles.
+Quote values when invoking Make so the calling shell also treats them as data;
+for multiline content, prefer an environment variable or the existing input file.
 
 ## In-flight command receipts
 
