@@ -194,14 +194,14 @@ describe('direct authenticated CI observation', () => {
   it('suggests explicit exact-ref/SHA commands without executing them and distinguishes cancellation from source failure', () => {
     for (const conclusion of ['failure', 'cancelled']) {
       const result = observe({ conclusion }, [{ ...job, conclusion }]);
-      expect(ciNext(result, 'feature')).toMatchObject({ state: 'manual-retry', command: "gh run rerun 42 --repo 'maddevsio/project-24-7'", inspect: expect.stringContaining('--log-failed') });
+      expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `make ci-dispatch PROJECT='sample' PR='4' SHA='${head}' REF='feature'`, inspect: expect.stringContaining('--log-failed') });
     }
     reply({ total_count: 0, workflow_runs: [] });
     const missing = ciSnapshot(config(), { project: 'sample', sha: head });
-    const suggestion = ciNext(missing, "feat/a'$(id)");
+    const suggestion = ciNext(missing, "feat/a'$(id)", '4');
     expect(suggestion).toMatchObject({ state: 'needs-ci', sha: head, ref: "feat/a'$(id)", inspect: null });
-    expect(suggestion.command).toContain(`--field expected_sha='${head}' --field candidate_short_sha='aaaaaaa'`);
-    expect(suggestion.command).toContain("--field candidate_pr=''");
+    expect(suggestion.command).toContain(`make ci-dispatch PROJECT='sample' PR='4' SHA='${head}'`);
+    expect(suggestion.command).toContain("REF='feat/a'\\''$(id)'");
     expect(suggestion.ref_url).toContain('feat%2Fa');
     expect(ciNext(missing, '')).toMatchObject({ state: 'unavailable', command: null, ref_url: null });
     reply({ ...run, head_sha: merge });
@@ -221,7 +221,7 @@ describe('direct authenticated CI observation', () => {
     runCli(['--format', 'json', '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
     const observed = JSON.parse(write.mock.calls[0][0]);
     expect(observed.brief.identity).toBe('PR #4 · aaaaaaa');
-    expect(observed.next.command).toContain("--field candidate_pr='4'");
+    expect(observed.next.command).toContain("PR='4'");
   });
 
   it('exposes a DB-free JSON CLI and rejects invalid invocation', () => {
@@ -256,7 +256,7 @@ describe('direct authenticated CI observation', () => {
       runCli(['--format', 'json', '--config', targets.path, '--project', project, 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
       const observed = JSON.parse(write.mock.calls.at(-1)![0]);
       expect(observed).toMatchObject({ repository: `example/${project}`, workflow: `${project}.yml`, candidate_sha: head, pr: '4', status: 'no-run' });
-      expect(observed.next.command).toContain(`--repo 'example/${project}'`);
+      expect(observed.next.command).toContain(`PROJECT='${project}'`);
       expect(vi.mocked(childProcess.spawnSync).mock.calls.every(call => call[1]?.some(value => value.includes(`repos/example/${project}/`)))).toBe(true);
     }
   });
@@ -266,14 +266,14 @@ describe('direct authenticated CI observation', () => {
 it('reports native run and job timeouts using existing failure and exact-run retry guidance', () => {
   for (const result of [observe({ conclusion: 'timed_out' }, [{ ...job, conclusion: 'timed_out' }]), observe({}, [{ ...job, conclusion: 'timed_out' }])]) {
     expect(result).toMatchObject({ status: 'failure', reason: 'timed_out' });
-    expect(ciNext(result, 'feature')).toMatchObject({ state: 'manual-retry', command: "gh run rerun 42 --repo 'maddevsio/project-24-7'" });
+    expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `make ci-dispatch PROJECT='sample' PR='4' SHA='${head}' REF='feature'` });
   }
   const write = vi.fn();
   for (const format of ['json', 'text']) {
-    reply({ ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [{ ...job, conclusion: 'timed_out' }] });
-    runCli(['--format', format, '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42'], write);
+    reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [{ ...job, conclusion: 'timed_out' }] });
+    runCli(['--format', format, '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42', '--pr', '4', '--ref', 'feature'], write);
     expect(write.mock.calls.at(-1)![0]).toContain('timed_out');
-    expect(write.mock.calls.at(-1)![0]).toContain('gh run rerun 42');
+    expect(write.mock.calls.at(-1)![0]).toContain('make ci-dispatch');
   }
 });
 

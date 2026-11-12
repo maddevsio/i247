@@ -32,7 +32,11 @@ const configSchema = z.strictObject({
     root: text,
     policy: policySchema.partial().prefault({}),
 
-    priorities: z.array(identifier).min(1).refine(unique, 'Priorities must be unique').default(['high', 'medium', 'low']),
+    priorities: z.array(z.union([identifier, z.strictObject({ name: identifier, rank: z.number().finite().optional(),
+      blocksOtherDeliveries: z.boolean().optional(), ciPrecedence: z.boolean().optional(), useCapacityReserve: z.boolean().optional(),
+    })])).min(1).refine(values => unique(values.map(value => typeof value === 'string' ? value : value.name)), 'Priorities must be unique')
+      .default([{ name: 'critical', rank: 100, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true },
+        { name: 'high', rank: 80 }, { name: 'medium', rank: 50 }, { name: 'low', rank: 20 }]),
     findingClasses: z.array(identifier).min(1).refine(unique, 'Finding classes must be unique').default(['race', 'stall', 'status-lie', 'contract', 'env', 'process', 'safety']),
     operatingRules: z.array(z.strictObject({
       id: identifier, text: z.string().trim().min(1).max(300),
