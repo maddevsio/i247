@@ -52,6 +52,7 @@ jobs:
         with:
           node-version: '22'
       - name: Verify candidate identity
+        timeout-minutes: 5
         run: make ci-check PHASE=identity
       - name: Select untrusted local npm content
         id: local
