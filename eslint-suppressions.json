@@ -1,9 +1,4 @@
 {
-  "src/task-dependencies.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/task-status.ts": {
     "complexity": {
       "count": 2
