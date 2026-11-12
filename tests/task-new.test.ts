@@ -244,3 +244,25 @@ it('recovers an issue created before an uncertain POST response by the existing 
   expect(finished.requests[0]).toMatchObject({ digest, command: { issue: 90, exit: 0, finishedAt: expect.any(String) } });
   expect(JSON.parse(s.output[0]).issue.number).toBe(90);
 });
+
+it('returns the same issue when completion PATCH persisted but its response was lost', () => {
+  const s = scenario();
+  const transport = s.gh.getMockImplementation()!;
+  let created: Record<string, unknown> | undefined;
+  s.gh.mockImplementation((cmd, args, options) => {
+    if (args!.includes('--slurp')) return JSON.stringify([created ? [created] : []]);
+    const result = transport(cmd, args, options);
+    if (args!.includes('POST')) created = { ...JSON.parse(String(result)), title: 'New task' };
+    if (args!.includes('PATCH')) {
+      created!.body = JSON.parse(String((options as { input: string }).input)).body;
+      throw new Error('Completion response lost');
+    }
+    return result;
+  });
+  expect(() => s.run()).toThrow('Completion response lost');
+  expect(readBodyState(String(created!.body), String(created!.html_url))!.requests[0].command).toMatchObject({ issue: 90, finishedAt: expect.any(String), exit: 0 });
+  s.run();
+  expect(JSON.parse(s.output[0]).issue.number).toBe(90);
+  expect(s.gh.mock.calls.filter(call => call[1]!.includes('POST'))).toHaveLength(1);
+  expect(s.gh.mock.calls.filter(call => call[1]!.includes('PATCH'))).toHaveLength(1);
+});
