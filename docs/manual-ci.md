@@ -1,7 +1,7 @@
 # Manual candidate CI
 
 Feature pushes and PRs do not start CI. Main pushes do; candidates use
-`workflow_dispatch` after local `make check-fast`; CI runs the full `make check`.
+`workflow_dispatch` after local `make check`; CI runs the same `make check` on the exact SHA.
 
 ```sh
 make ci-status PROJECT=sample SHA=<full-head-sha> PR=<number> REF=<feature-branch>
@@ -23,6 +23,20 @@ green run is reusable; an older successful attempt within a rerun is not.
 
 CI always installs locked dependencies and runs the full gate. Structured
 [results](ci-brief.md) and [cache behavior](npm-cache.md) explain diagnostics.
+
+When onboarding a target repository, use the same runner selection in its workflow:
+
+```yaml
+jobs:
+  check:
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
+```
+
+`CI_RUNS_ON` is a repository variable containing a JSON array of runner labels.
+When unset, it selects GitHub-hosted `ubuntu-latest`. Set it to the labels of an
+available self-hosted runner to use that installation. Configure the workflow file
+and required job names in the factory project's `workflow` and `requiredChecks`.
+See the [README installation note](../README.md) for this repository's labels.
 
 Every target-project CI job should declare `timeout-minutes`; bound setup and
 installation steps too. This repository uses a 20-minute job limit and 5-minute

@@ -46,7 +46,7 @@ function issue(number: number, state: BodyState | null = null, text: string | nu
 }
 function pull(number: number, draft = false) {
   return { number: number + 100, body: `Closes #${number}`, html_url: `https://github.com/maddevsio/project-24-7/pull/${number + 100}`,
-    state: 'open', draft, merge_commit_sha: null, head: { sha: candidateSha, ref: 'feature' }, user: { login: 'author' } };
+    state: 'open', merged: false, draft, mergeable: true as boolean | null, mergeable_state: 'clean', merge_commit_sha: null, head: { sha: candidateSha, ref: 'feature' }, user: { login: 'author' } };
 }
 beforeEach(() => {
   config = configuration(); issues = []; pulls = []; calls = [];
@@ -55,6 +55,7 @@ beforeEach(() => {
     const endpoint = args![1]; calls.push(endpoint);
     if (endpoint.includes('/issues?')) return JSON.stringify(issues);
     if (endpoint.includes('/pulls?')) return JSON.stringify(pulls);
+    if (/\/pulls\/\d+$/.test(endpoint)) return JSON.stringify(pulls.find(p => (p as { number: number }).number === Number(endpoint.split('/').at(-1))));
     throw new Error(`Unexpected write or per-issue read: ${endpoint}`);
   });
 });
@@ -70,7 +71,7 @@ it('aggregates the complete workflow with one read per collection and unique CI 
     'Obtain independent review', 'Obtain independent acceptance', 'Run guarded deliver', 'Wait for dependencies; inspect task-status', 'Verify admission and assign implementer']);
   expect(board.tasks[6].dependencies.items[0].satisfied).toBe(false);
   expect(board.tasks[5].readiness?.blockers).toContainEqual(expect.objectContaining({ criterion: 'Base ancestry unknown' }));
-  expect(calls).toHaveLength(2);
+  expect(calls).toHaveLength(2 + pulls.length);
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(1);
   const text = renderBoard(board);
   expect(text).toContain('(started)'); expect(text).toContain('PR#103@aaaaaaaa');
@@ -174,7 +175,7 @@ it('projects superseded receipts from the PR list without extra reads or retryin
   const board = projectBoard(config, 'sample');
   expect(board.tasks[0].next.action).toBe('Publish task-result (CI green)');
   expect(board.tasks[0].readiness?.publication).toBe('superseded — old-head; never retry');
-  expect(calls).toHaveLength(2);
+  expect(calls).toHaveLength(2 + pulls.length);
 });
 
 it('renders live-format findings separately and requires every row to be closed', () => {
@@ -195,7 +196,35 @@ it('renders live-format findings separately and requires every row to be closed'
   expect(renderBoard(board)).toContain('Findings:\n#142 Finding [race]: Race | race | occurrences: 1 | fixes: #1 | suggest closing');
   expect(renderBoard(board)).toContain('fixes: —');
   expect(board.findings[1].rows[0].state).toBe('verifying');
-  expect(calls).toHaveLength(2);
+  expect(calls).toHaveLength(2 + pulls.length);
+});
+
+it.each([
+  [false, 'dirty', '⚠ conflicts with main'],
+  [true, 'behind', 'behind main'],
+  [null, 'unknown', 'mergeability unknown'],
+] as const)('routes fully approved PR mergeability %s/%s to its implementer', (mergeable, mergeable_state, message) => {
+  issues = [issue(1, owned(1, 3))];
+  pulls = [{ ...pull(1), mergeable, mergeable_state }];
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks[0].next).toMatchObject({ actor: 'implementer-1', action: expect.stringContaining(message) });
+  expect(board.tasks[0].next.action).not.toContain('Run guarded deliver');
+  expect(renderBoard(board)).toContain(message);
+  expect(board.tasks[0].readiness?.wait).toContain(message);
+  expect(calls).toHaveLength(3);
+});
+
+it('shares the bounded detail observation when two task reports reference one PR', () => {
+  const shared = pull(1);
+  issues = [1, 2].map(number => {
+    const state = owned(number, 1);
+    state.progress!.evidence = [shared.html_url];
+    return issue(number, state);
+  });
+  pulls = [shared];
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks.map(task => task.pr?.number)).toEqual([101, 101]);
+  expect(calls).toHaveLength(3);
 });
 
 it('orders ready tasks by configured priority, dependency readiness and age in board and coordinator briefing', () => {

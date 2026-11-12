@@ -14,9 +14,17 @@ Read the [principles](docs/principles.md) and [agent instructions](AGENTS.md).
 - Node.js 22.13 or newer, npm, Git, GNU Make and the `flock` utility.
 - GitHub CLI (`gh`) authenticated with access to the target repositories.
 - T3 Code configured with each target project and the agent profiles it will use.
-- Mandatory CI in every target repository, with an available runner and the
-  configured required checks. This repository's workflow requires a runner
-  labelled `linux` and `fleet-ci`; see [manual CI](docs/manual-ci.md).
+- Mandatory CI in every target repository, with the `workflow` and
+  `requiredChecks` configured for that project. The runner is chosen by the
+  repository variable `CI_RUNS_ON` (a JSON array), defaulting to GitHub-hosted
+  `ubuntu-latest`; see [manual CI](docs/manual-ci.md).
+
+Our installation uses a runner labelled `linux` and `fleet-ci`. Before running
+CI, the repository administrator configures it with:
+
+```sh
+gh variable set CI_RUNS_ON --repo maddevsio/project-24-7 --body '["linux","fleet-ci"]'
+```
 
 From the repository checkout:
 
@@ -144,7 +152,7 @@ Every finished change must pass `make check`: typecheck, lint, tests with
 zero dead-code findings, and build. Do not weaken thresholds or add suppressions.
 GitHub Actions must pass `check` for the exact candidate SHA.
 
-Local Vitest runs, including `make check` and `make check-fast`, default to one
+Local Vitest runs, including `make check`, default to one
 quarter of the available CPUs, rounded down with a minimum of one worker. Set
 `VITEST_MAX_WORKERS` to override this cap; runs print the selected value in one
 line. CI retains its own worker selection.

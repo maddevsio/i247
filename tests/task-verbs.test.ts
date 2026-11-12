@@ -896,7 +896,7 @@ it('refuses delivery of green reviewed heads behind the current base before any 
   assign(); review(); f.pull.draft = false;
   const original = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 1 }) : original(...args));
-  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('behind main: Merge origin/main, rerun CI, task-result');
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('behind main: merge origin/main and resolve conflicts; rerun CI, task-result');
   expect(f.pull.merged).toBe(false);
   expect(f.issues.get(8)!.state).toBe('open');
   expect(vi.mocked(child.execFileSync).mock.calls.some(c => c[1]?.[0] === 'pr' || c[1]?.[0] === 'issue')).toBe(false);
@@ -1086,4 +1086,13 @@ it('preserves a refusal before the first receipt without manufacturing completio
   f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 1;
   expect(() => assign('implementer', 'new-owner')).toThrow(VerbRefusal);
   expect(f.issues.get(8)!.body).toBe('## New task\n');
+});
+
+it('names conflicts explicitly when refusing delivery before merge or closure', () => {
+  Object.assign(f.pull, { mergeable: false, mergeable_state: 'dirty' });
+  run('task-result', { pr: 17, summary: 'Candidate with conflict' });
+  f.pull.draft = false;
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('⚠ conflicts with main');
+  expect(f.pull.merged).toBe(false);
+  expect(f.issues.get(8)!.state).toBe('open');
 });
