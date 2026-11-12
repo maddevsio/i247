@@ -1,3 +1,4 @@
+import { findingsProjection } from './findings-projection.js';
 import { supersedePublications } from './publication-state.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -18,7 +19,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   const pulls = githubPages(`${root}/pulls?state=open`, pullSchema.extend({ merged: z.boolean().default(false) }));
   const states = new Map(issues.map(issue => [issue.number, issue.state]));
   const ciByHead = new Map<string, ReturnType<typeof observeCi>>();
-  const tasks = issues.filter(issue => issue.state === 'open').sort((a, b) => a.number - b.number).map(issue => {
+  const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'finding')).sort((a, b) => a.number - b.number).map(issue => {
     const contract = readinessForIssue(settings, issue.number);
     const observation = taskFromIssue(issue);
     const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
@@ -59,6 +60,6 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
       pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor, action: next }, actionable,
       dependencies: task.dependencies, readiness, source: task.source };
   });
-  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks,
+  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks, findings: findingsProjection(now, issues),
     actionable: tasks.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
 }
