@@ -1,0 +1,64 @@
+import * as configFile from '../src/config-file.js';
+import { runCli } from '../src/cli.js';
+import { execFileSync } from 'node:child_process';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { queuedPriorityRuns, admitCiDispatch } from '../src/ci-priority.js';
+import * as ci from '../src/ci.js';
+import { configuration, nativeCiEvidence, candidateSha } from './fixture.js';
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+let config: ReturnType<typeof configuration>;
+let total: number;
+let status: string;
+let requests: string[];
+let peers: boolean;
+const missing = () => ({ ...nativeCiEvidence(), status: 'no-run' as const, run: null, pr: '17' });
+beforeEach(() => {
+  config = configuration(); total = 5; status = 'queued'; requests = []; peers = false;
+  config.projects.sample.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
+  vi.spyOn(ci, 'ciSnapshot').mockReturnValue(nativeCiEvidence());
+  vi.mocked(execFileSync).mockImplementation((_command, args) => {
+    const endpoint = String(args![1]); requests.push(endpoint);
+    if (endpoint.includes('/issues?')) return JSON.stringify([...(peers ? [{ number: 5, labels: [{ name: 'priority:critical' }] }, { number: 6, labels: [{ name: 'priority:custom' }] }] : []),{ number: 1, labels: [{ name: 'priority:critical' }] }, { number: 2, labels: [{ name: 'priority:high' }] }, { number: 3, labels: [] }, { number: 4, labels: [] }, { number: 99, labels: [], pull_request: {} }]);
+    if (endpoint.includes('/pulls?')) return JSON.stringify([...(peers ? [{ number: 21, body: 'Closes #5', head: { ref: 'peer', sha: candidateSha } }, { number: 22, body: 'Closes #6', head: { ref: 'custom', sha: candidateSha } }] : []),{ number: 17, body: 'Closes #1', head: { ref: 'critical', sha: candidateSha } }, { number: 18, body: 'Fixes #2', head: { ref: 'ordinary', sha: candidateSha } }, { number: 19, body: null, head: { ref: 'unknown', sha: candidateSha } }, { number: 20, body: 'Closes #3, fixes #4', head: { ref: 'ambiguous', sha: candidateSha } }]);
+    return JSON.stringify({ total_count: total, workflow_runs: ['critical', 'ordinary', 'unknown', 'ambiguous', 'missing'].map((head_branch, index) => ({ id: index + 1, head_branch, head_sha: candidateSha, status })) });
+  });
+});
+it('lists only queued ordinary runs, refusing incomplete observations', () => {
+  expect(queuedPriorityRuns(config, 'sample', 17)).toEqual([2]);
+  status = 'in_progress'; expect(queuedPriorityRuns(config, 'sample', 17)).toEqual([]);
+  total = 6; expect(() => queuedPriorityRuns(config, 'sample', 17)).toThrow('incomplete');
+});
+it('admits critical peers and refuses other dispatches until their current heads have green CI', () => {
+  expect(admitCiDispatch(config, 'sample', 17)).toBe(true);
+  vi.mocked(ci.ciSnapshot).mockReturnValue(missing());
+  expect(() => admitCiDispatch(config, 'sample', 18)).toThrow('wait: CI for #1 first');
+  vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
+  expect(admitCiDispatch(config, 'sample', 18)).toBe(false);
+  expect(admitCiDispatch(config, 'sample', 99)).toBe(false);
+  config.projects.sample.priorities = ['critical'];
+  expect(admitCiDispatch(config, 'sample', 18)).toBe(false);
+  expect(requests.every(endpoint => !endpoint.includes('/cancel'))).toBe(true);
+});
+
+it('exposes the shared dispatch without a wait through CLI text and JSON', () => {
+  const loader = vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
+  vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
+  const args = ['ci-dispatch', '--config', 'fixture.yaml', '--project', 'sample', '--sha', candidateSha, '--pr', '17', '--ref', 'critical'];
+  try {
+    const output: string[] = [];
+    runCli(args, text => output.push(text));
+    expect(output[0]).toContain('next: make ci-status');
+    runCli([...args, '--format', 'json'], text => output.push(text));
+    expect(JSON.parse(output[1]).status).toBe('success');
+    for (const invalid of [args.concat('extra'), args.concat('--role', 'implementer'), ...['--config', '--project', '--pr', '--sha', '--ref'].map(flag => args.filter((_, index) => index !== args.indexOf(flag) && index !== args.indexOf(flag) + 1))]) expect(() => runCli(invalid, () => {})).toThrow('requires');
+    expect(() => runCli(args.map(value => value === 'sample' ? 'absent' : value), () => {})).toThrow('Unknown project');
+  } finally { loader.mockRestore(); }
+});
+
+it('uses rank and issue order to name the first ungreen precedence task', () => {
+  peers = true;
+  config.projects.sample.priorities = [{ name: 'critical', rank: 100, ciPrecedence: true }, { name: 'custom', rank: 90, ciPrecedence: true }];
+  vi.mocked(ci.ciSnapshot).mockReturnValueOnce(nativeCiEvidence()).mockReturnValue(missing());
+  expect(() => admitCiDispatch(config, 'sample', 18)).toThrow('CI for #5 first');
+  expect(admitCiDispatch(config, 'sample', 21)).toBe(true);
+});

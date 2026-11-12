@@ -1,6 +1,5 @@
 import { githubSpawn as spawnSync, rethrowGithubRateLimit } from './github-process.js';
 import { z } from 'zod';
-import { candidateTitle } from './ci-identity.js';
 import type { FactoryConfig } from './config.js';
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
@@ -42,7 +41,7 @@ export function ciSnapshot(config: { ciSource?: NonNullable<FactoryConfig['proje
   const evidence = {
     source: 'github-actions/gh-api', observed_at: new Date().toISOString(),
     repository: source?.repository ?? null, workflow: source?.workflow ?? null, required_jobs: required,
-    candidate_sha: input.sha, identity: input.mode, pr: input.pr, requested_run: input.run,
+    project: request.project ?? '', candidate_sha: input.sha, identity: input.mode, pr: input.pr, requested_run: input.run,
     tested_sha: null as string | null, run: null as z.infer<typeof runSchema> | null,
     jobs: [] as z.infer<typeof jobSchema>[],
   };
@@ -113,12 +112,13 @@ export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr 
     ref_url: ref ? `https://github.com/${evidence.repository}/tree/${encodeURIComponent(ref)}` : null };
   if (evidence.status === 'success') return { ...base, state: 'verified-green', command: null, inspect: null, next: 'Reuse existing current-SHA green; no CI request needed' };
   if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: 'Wait for this existing run; do not dispatch a duplicate' };
+  const dispatch = pr && ref ? `make ci-dispatch PROJECT=${quote(evidence.project || '<project>')} PR=${quote(pr)} SHA=${quote(evidence.candidate_sha)} REF=${quote(ref)}` : null;
   if (evidence.status === 'failure' || evidence.status === 'cancelled') return { ...base, state: 'manual-retry',
-    command: `gh run rerun ${evidence.run!.id} --repo ${quote(evidence.repository!)}`,
+    command: dispatch,
     inspect: `gh run view ${evidence.run!.id} --repo ${quote(evidence.repository!)} --log-failed`,
     next: 'Use the failure brief, fix the failed check and run make check locally, then explicitly retry this current-SHA attempt if authorized; cancellation is not source failure' };
   if ((evidence.status === 'no-run' || evidence.status === 'stale') && ref) return { ...base, state: 'needs-ci', inspect: null,
-    command: `gh workflow run ${quote(evidence.workflow!)} --repo ${quote(evidence.repository!)} --ref ${quote(ref)} --field expected_sha=${quote(evidence.candidate_sha)} ${Object.entries(candidateTitle(evidence.candidate_sha, ref, pr)).map(([key, value]) => `--field ${key}=${quote(value)}`).join(' ')}`,
-    next: 'After the final local gate, explicitly dispatch the current ref with this expected SHA; never rerun an old SHA as proof' };
+    command: dispatch,
+    next: pr ? 'After the final local gate, explicitly dispatch the current ref with this expected SHA; never rerun an old SHA as proof' : 'Supply PR=N to ci-status before requesting CI' };
   return { ...base, state: 'unavailable', command: null, inspect: null, next: 'Reconcile unavailable CI observation; do not infer missing CI or submit a duplicate' };
 }

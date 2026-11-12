@@ -1,4 +1,4 @@
-.PHONY: help setup build typecheck lint test duplicates deadcode check briefing capacity ci-status verify
+.PHONY: help setup build typecheck lint test duplicates deadcode check briefing capacity ci-status ci-dispatch verify
 
 CONFIG ?= examples/factory.yaml
 ROLE ?= coordinator
@@ -20,7 +20,7 @@ dependencies:
 
 node_modules/.package-lock.json: dependencies
 
-board help build typecheck lint test duplicates deadcode check briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver deliver-queue task-new task-edit finding: node_modules/.package-lock.json
+board help build typecheck lint test duplicates deadcode check briefing capacity ci-status ci-dispatch verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver deliver-queue task-new task-edit finding: node_modules/.package-lock.json
 
 build typecheck lint duplicates deadcode:
 	npm run $@
@@ -48,6 +48,9 @@ PR ?=
 REF ?=
 ci-status:
 	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --project "$$PROJECT" ci-status $(if $(filter 1,$(WAIT)),--wait) --sha "$$SHA" --run "$$RUN" --mode "$$MODE" --pr "$$PR" $(if $(REF),--ref "$$REF")
+
+ci-dispatch:
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --project "$$PROJECT" ci-dispatch --sha "$$SHA" --pr "$$PR" --ref "$$REF"
 
 # Named configured Make target only; no caller-supplied command or arguments.
 verify:
@@ -141,7 +144,7 @@ make_role_origin := $(origin ROLE)
 make_session_origin := $(origin SESSION)
 $(foreach name,$(make_inputs),$(if $(filter file default undefined,$(origin $(name))),,$(eval override $(name) := $$(value $(name)))))
 # Keep defaults out of unrelated build/test processes and their nested Make calls.
-make_factory_targets := briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver task-new task-edit handover deliver-queue board finding
+make_factory_targets := briefing capacity ci-status ci-dispatch verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver task-new task-edit handover deliver-queue board finding
 $(foreach name,$(filter-out HARNESS_RUNTIME,$(make_inputs)),$(eval $(make_factory_targets): export $(name) := $$(value $(name))))
 harness-install harness-update harness-rollback: export HARNESS_RUNTIME := $(HARNESS_RUNTIME)
 

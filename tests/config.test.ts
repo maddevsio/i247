@@ -201,7 +201,7 @@ it('defaults and validates the per-project GitHub reserve', () => {
 it('validates an ordered nonempty priority list and supplies compatible defaults', () => {
   const config = configuration();
   const project = config.projects.sample;
-  expect(parseConfig({ ...config, projects: { sample: { ...project, priorities: undefined } } }).projects.sample.priorities).toEqual(['high', 'medium', 'low']);
+  expect(parseConfig({ ...config, projects: { sample: { ...project, priorities: undefined } } }).projects.sample.priorities).toEqual([{ name: 'critical', rank: 100, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true }, { name: 'high', rank: 80 }, { name: 'medium', rank: 50 }, { name: 'low', rank: 20 }]);
   expect(parseConfig({ ...config, projects: { sample: { ...project, priorities: ['urgent', 'medium'] } } }).projects.sample.priorities).toEqual(['urgent', 'medium']);
   for (const priorities of [[], ['high', 'high'], ['High'], ['priority:high']]) {
     expect(() => parseConfig({ ...config, projects: { sample: { ...project, priorities } } })).toThrow();
