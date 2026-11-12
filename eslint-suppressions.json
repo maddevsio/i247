@@ -1,0 +1,372 @@
+{
+  "src/advisory.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/board.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/bootstrap.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/capacity-claude.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/capacity-codex.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/capacity-history.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 3
+    }
+  },
+  "src/capacity.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/check-execution.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "src/check-result.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/ci-brief.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/ci-runner.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/ci.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/cli.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/config.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/deliver-queue.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/finding-rows.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/finding.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/github-body.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/github-cli.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/github-process.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/github-update.ts": {
+    "complexity": {
+      "count": 6
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "src/harness-runtime-smoke.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 3
+    }
+  },
+  "src/markdown-source.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/pr-status.ts": {
+    "complexity": {
+      "count": 5
+    }
+  },
+  "src/publication-state.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/queue-merge.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/task-attachments.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "src/task-brief.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/task-candidate.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/task-cleanup.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/task-dependencies.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/task-edit.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/task-new.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/task-status.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/task-template.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/task-verbs.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/verb-cli.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/verb-publication.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/verification.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/board.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "tests/bootstrap.test.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/capacity.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/ci.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/config.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/deliver-queue.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "tests/github-body.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/github-fixture.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/github-history.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/github-update.test.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "tests/harness-runtime.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/main.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/npm-cache.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/pr-status.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/prerequisites.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/queue-merge.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/runtime-make.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/setup-make.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/task-cleanup.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "tests/task-edit.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "tests/task-new.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "tests/task-status.test.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tests/task-verbs.test.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  }
+}
