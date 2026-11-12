@@ -1,4 +1,5 @@
 import { bindTaskCheckout } from '../src/task-checkout.js';
+import { literalText } from './literal-text.js';
 import { afterAll } from 'vitest';
 import { fixtureConfigFile } from './fixture.js';
 const fixtureFile = fixtureConfigFile();
@@ -792,6 +793,27 @@ it('enforces only the assigning project reserve and permits equality and unknown
   expect(() => run('task-start')).not.toThrow();
   f.config.projects.sample.capacity.github.reserve = 999;
   expect(() => assign()).not.toThrow();
+});
+
+it('publishes literal environment summaries and file notes through the owning CLI', () => {
+  const temp = temporaryDirectory('literal-verbs-');
+  try {
+    const config = path.join(temp.path, 'config.json');
+    const notes = path.join(temp.path, 'notes.md');
+    fs.writeFileSync(config, JSON.stringify(f.config));
+    const checked = `## Checked\n${literalText}`;
+    fs.writeFileSync(notes, checked);
+    const argv = ['--config', config, '--project', 'sample', '--issue', '8', '--pr', '17'];
+    vi.stubEnv('SUMMARY', literalText);
+    runCli([...argv, '--role', 'implementer', '--session', actors.implementer.sessionId, '--make-env', 'task-result'], () => {});
+    expect(f.state().progress!.reason).toBe(literalText);
+    assign();
+    runCli([...argv, '--role', 'reviewer', '--session', actors.reviewer.sessionId, '--verdict', 'approve', '--notes', notes, 'review'], () => {});
+    expect(comments.at(-1)!.body).toContain(checked);
+    assign('acceptor', actors.acceptor.sessionId);
+    runCli([...argv, '--role', 'acceptor', '--session', actors.acceptor.sessionId, '--verdict', 'accept', '--notes', notes, 'decide'], () => {});
+    expect(comments.at(-1)!.body).toContain(checked);
+  } finally { vi.unstubAllEnvs(); temp.remove(); }
 });
 
 it.each(['task-ready', 'deliver'])('refuses %s while another actor has an unfinished command', command => {
