@@ -38,11 +38,11 @@ it('keeps stable required job, explicit title inputs and one always-generated st
 });
 
 
-it('bounds the shared runner job and network setup steps', () => {
+it('bounds the shared runner job and network setup and artifact upload steps', () => {
   const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
   for (const job of Object.values(workflow.jobs) as { 'timeout-minutes': number; steps: Record<string, unknown>[] }[]) {
     expect(job['timeout-minutes']).toBe(20);
-    for (const step of job.steps.filter(step => ['actions/checkout@v4', 'actions/setup-node@v4', 'actions/cache/restore@v4', 'actions/cache/save@v4'].includes(String(step.uses)) || step.name === 'Install locked dependencies')) {
+    for (const step of job.steps.filter(step => ['actions/checkout@v4', 'actions/setup-node@v4', 'actions/cache/restore@v4', 'actions/cache/save@v4', 'actions/upload-artifact@v4'].includes(String(step.uses)) || step.name === 'Install locked dependencies')) {
       expect(step['timeout-minutes']).toBe(5);
     }
   }
