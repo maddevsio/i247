@@ -14,7 +14,7 @@ it('publishes product decisions through the CLI with JSON receipts and recovers 
   const notes = path.join(directory.path, 'notes.md');
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(notes, checked); fs.writeFileSync(config, JSON.stringify(verbState.f.config));
-  const argv = ['--config', config, '--project', 'sample', '--role', 'acceptor', '--session', 'acceptor', '--issue', '8', '--pr', '17', '--verdict', 'accept', '--notes', notes, '--format', 'json', 'decide'];
+  const argv = ['--config', config, '--project', 'example', '--role', 'acceptor', '--session', 'acceptor', '--issue', '8', '--pr', '17', '--verdict', 'accept', '--notes', notes, '--format', 'json', 'decide'];
   verbState.uncertain = 'comment';
   expect(() => runCli(argv, () => {})).toThrow('uncertain');
   verbState.uncertain = '';
@@ -41,7 +41,7 @@ it('keeps the compatibility decision interface from impersonating reserved human
   settings.decisions!.acceptance.kind = 'human';
   const state = verbState.f.state();
   expect(() => recordGithubDecision(verbState.f.config, data.actors.acceptor, {
-    projectId: 'sample', issue: 8, action: 'record', requestId: 'human-attempt', expectedVersion: state.version,
+    projectId: 'example', issue: 8, action: 'record', requestId: 'human-attempt', expectedVersion: state.version,
     assignmentId: state.decisionAssignments.find(a => a.role === 'acceptor')!.id, purpose: 'acceptance', pr: 17, sha: data.candidateSha, workCycle: 1,
     scope: ['ACCEPTANCE'], verdict: 'passed', evidence: [verbState.f.pull.html_url], reason: checked,
   })).toThrow('reserved');

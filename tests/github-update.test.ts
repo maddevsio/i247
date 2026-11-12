@@ -36,7 +36,7 @@ it('publishes exact scoped worker evidence, returns ready only after current tab
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('Worker declaration (historical)');
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('scoped checks complete');
   expect(ownerGithubUpdateFixture.updateState.f.pull.body.startsWith('Human context before readiness.\n')).toBe(true);
-  expect(ownerGithubUpdateFixture.update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ status: 'published', ready: true, changed: false });
+  expect(ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ status: 'published', ready: true, changed: false });
   expect(ownerGithubUpdateFixture.updateState.f.state()).toEqual(retained); expect(ownerGithubUpdateFixture.updateState.f.pull.body).toBe(body);
   expect(ownerGithubUpdateFixture.updateState.f.calls.some(c => c.endpoint.includes('/comments') && c.patch)).toBe(false);
   const observed = projectTaskStatus(ownerGithubUpdateFixture.settings(), 8);
@@ -61,8 +61,8 @@ it('retains recorded result on forced publisher failure and converges from store
   expect(projectTaskStatus(ownerGithubUpdateFixture.settings(), 8)).toMatchObject({ phase: '⏳ pending — result recorded; publication incomplete', next: expect.stringContaining('own-result') });
   fail = false;
   const restartedTools = createGithubTools(ownerGithubUpdateFixture.updateState.f.config, ownerGithubUpdateFixture.actors.implementer);
-  expect(callTool(restartedTools, 'github.update', { projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' })).toMatchObject({ ready: true });
-  expect(callTool(restartedTools, 'github.update', { projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' })).toMatchObject({ ready: true });
+  expect(callTool(restartedTools, 'github.update', { projectId: 'example', issue: 8, requestId: 'own-result', action: 'retry' })).toMatchObject({ ready: true });
+  expect(callTool(restartedTools, 'github.update', { projectId: 'example', issue: 8, requestId: 'own-result', action: 'retry' })).toMatchObject({ ready: true });
   expect(ownerGithubUpdateFixture.updateState.f.state().assignment?.workCycle).toBe(1);
   expect(ownerGithubUpdateFixture.updateState.f.state().decisions).toEqual([]);
   expect(ownerGithubUpdateFixture.updateState.f.state().requests[0].command).toMatchObject({ startedAt, exit: 0, finishedAt: expect.any(String) });
@@ -93,7 +93,7 @@ it.each([
   expect(JSON.stringify(status.publication)).not.toMatch(/secret-token|private-body/);
   expect(ownerGithubUpdateFixture.updateState.f.state().progress?.sha).toBe(ownerGithubUpdateFixture.candidateSha);
   ownerGithubUpdateFixture.updateState.f.hook();
-  expect(ownerGithubUpdateFixture.update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' }).status).toBe('published');
+  expect(ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' }).status).toBe('published');
   expect(ownerGithubUpdateFixture.updateState.f.state().assignment?.workCycle).toBe(1);
   expect(ownerGithubUpdateFixture.updateState.f.state().requests).toHaveLength(1);
   expect(ownerGithubUpdateFixture.updateState.f.state().requests[0].publication?.error).toBeNull();
@@ -111,7 +111,7 @@ it('shows an interrupted null-error publication and blocks the same gate until r
   const check = prCheck(ownerGithubUpdateFixture.settings(), 17);
   expect(check).toMatchObject({ ready: false, published: true, criteriaReady: false });
   expect(check.blockers).toContainEqual(projection.blockers[0]);
-  expect(ownerGithubUpdateFixture.update({ projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' }).status).toBe('published');
+  expect(ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: 'own-result', action: 'retry' }).status).toBe('published');
   expect(prStatus(ownerGithubUpdateFixture.settings(), ownerPrObservation.observePr(ownerGithubUpdateFixture.settings(), 17)).publication).toBe('No pending publication observed');
   expect(prCheck(ownerGithubUpdateFixture.settings(), 17)).toMatchObject({ ready: true, published: true });
 });
@@ -125,7 +125,7 @@ it('recovers two pending publications oldest first without mutual refusal', () =
   const interrupted = ownerGithubUpdateFixture.updateState.f.state();
   interrupted.requests.filter(r => r.publication).forEach(r => { r.publication!.status = 'pending'; r.command!.finishedAt = null; });
   ownerGithubUpdateFixture.updateState.f.setState(interrupted);
-  const retry = (requestId: string) => callTool(ownerGithubUpdateFixture.tool(requestId === oldest.requestId ? ownerGithubUpdateFixture.actors.implementer : ownerGithubUpdateFixture.actors.reviewer), requestId === oldest.requestId ? 'github.update' : 'github.decision', { projectId: 'sample', issue: 8, requestId, action: 'retry' });
+  const retry = (requestId: string) => callTool(ownerGithubUpdateFixture.tool(requestId === oldest.requestId ? ownerGithubUpdateFixture.actors.implementer : ownerGithubUpdateFixture.actors.reviewer), requestId === oldest.requestId ? 'github.update' : 'github.decision', { projectId: 'example', issue: 8, requestId, action: 'retry' });
   const writes = () => ownerGithubUpdateFixture.updateState.f.calls.filter(c => c.patch).length;
   const before = writes();
   expect(() => retry(younger.requestId)).toThrow('wait for implementer-8 task-result z-oldest to finish');
@@ -145,7 +145,7 @@ it('reports a changed publication when native facts change during confirmation',
   ownerGithubUpdateFixture.update(input);
   const state = ownerGithubUpdateFixture.updateState.f.state(); state.requests.at(-1)!.publication!.status = 'pending'; ownerGithubUpdateFixture.updateState.f.setState(state);
   ownerGithubUpdateFixture.updateState.f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) ownerGithubUpdateFixture.updateState.f.checks[0].conclusion = 'failure'; });
-  expect(ownerGithubUpdateFixture.update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: true, ready: true });
+  expect(ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: true, ready: true });
   ownerGithubUpdateFixture.updateState.f.afterWrite();
   expect(prCheck(ownerGithubUpdateFixture.settings(), 17).ready).toBe(false);
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('❌ failed');
@@ -157,8 +157,8 @@ it('reports uncertain target readback, tolerates unavailable error persistence, 
   expect(projectTaskStatus(ownerGithubUpdateFixture.settings(), 8).publication[0].error).toBe('Publication error: Publication readback mismatch');
   expect(ownerGithubUpdateFixture.updateState.f.state().progress).not.toBeNull();
   ownerGithubUpdateFixture.updateState.f.afterWrite();
-  expect(ownerGithubUpdateFixture.update({ projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' }).ready).toBe(true);
-  expect(ownerGithubUpdateFixture.update({ projectId: 'sample', issue: 8, requestId: 'own-result', action: 'retry' }).ready).toBe(true);
+  expect(ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: 'own-result', action: 'retry' }).ready).toBe(true);
+  expect(ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: 'own-result', action: 'retry' }).ready).toBe(true);
   let broken = false;
   ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) { broken = true; throw new Error('Outage'); } if (broken) throw new Error('Still unavailable'); });
   const next = ownerGithubUpdateFixture.result('second-result');

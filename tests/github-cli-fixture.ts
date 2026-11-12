@@ -15,6 +15,6 @@ beforeEach(() => { vi.mocked(execFileSync).mockReset(); githubCliState.f = githu
 
 afterEach(() => { githubCliState.removeDirectory(); vi.unstubAllGlobals(); });
 
-export const startup = () => ['--config', join(githubCliState.dir, 'config.yaml'), '--role', 'implementer', '--session', 'builder', '--project', 'sample'];
+export const startup = () => ['--config', join(githubCliState.dir, 'config.yaml'), '--role', 'implementer', '--session', 'builder', '--project', 'example'];
 
 export function request(value: unknown) { const path = join(githubCliState.dir, 'request.json'); fs.writeFileSync(path, JSON.stringify(value)); return path; }

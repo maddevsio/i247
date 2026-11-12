@@ -32,5 +32,5 @@ it('fails closed on malformed/current requirements and context configuration rat
   expect(() => ownerGithubUpdateFixture.decide(ownerGithubUpdateFixture.decision())).toThrow('requirements changed');
   issue.body = previous;
   expect(() => ownerGithubUpdate.recordGithubDecision(ownerGithubUpdateFixture.updateState.f.config, ownerGithubUpdateFixture.actors.coordinator, ownerGithubUpdateFixture.decision())).toThrow('Forbidden');
-  expect(() => ownerGithubUpdateFixture.update({ projectId: 'sample', issue: 18, expectedVersion: 0, requestId: 'no-migrate', action: 'rework', pr: 17, workCycle: 1 }, ownerGithubUpdateFixture.actors.coordinator)).toThrow();
+  expect(() => ownerGithubUpdateFixture.update({ projectId: 'example', issue: 18, expectedVersion: 0, requestId: 'no-migrate', action: 'rework', pr: 17, workCycle: 1 }, ownerGithubUpdateFixture.actors.coordinator)).toThrow();
 });

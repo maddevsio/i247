@@ -15,7 +15,7 @@ import * as ownerVerbRefusal from '../src/verb-refusal.js';
 it.each([0, 1, 3])('bounds GitHub transport calls for result, review, decide and delivery (%s other PRs)', count => {
   vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
   verbState.f.ciSpy.mockRestore();
-  verbState.f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
+  verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
   const evidence = data.nativeCiEvidence();
   vi.mocked(child.spawnSync).mockReset().mockImplementation((_command, args) => {
     const endpoint = String(args!.at(-1));
@@ -53,7 +53,7 @@ it.each([0, 1, 3])('bounds GitHub transport calls for result, review, decide and
   assign('acceptor');
   const decided = measure(() => run('decide', { pr: 17, verdict: 'accept', notes: '## Checked\nAll criteria verified' }, data.actors.acceptor));
   verbState.f.pull.draft = false;
-  verbState.f.config.projects.sample.githubReadiness!.stateLabels = labelSettings().stateLabels;
+  verbState.f.config.projects.example.githubReadiness!.stateLabels = labelSettings().stateLabels;
   verbState.f.pull.labels = [{ name: 'state:ready-to-deliver' }];
   const refreshCalls = observeLabelRefresh(count);
   const delivered = measure(() => run('deliver', { pr: 17 }, data.actors.coordinator));
@@ -64,7 +64,7 @@ it.each([0, 1, 3])('bounds GitHub transport calls for result, review, decide and
 
 
 it('reads back a standalone decision comment without a command observation', () => {
-  ownerVerbPublication.publishReviewComment(readinessForIssue(verbState.f.config.projects.sample.githubReadiness!, 8), 17, data.candidateSha, 'approve', 'Independent evidence', 'standalone');
+  ownerVerbPublication.publishReviewComment(readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8), 17, data.candidateSha, 'approve', 'Independent evidence', 'standalone');
   expect(verbState.comments).toHaveLength(1);
 });
 
@@ -88,9 +88,9 @@ it('retires receipts for another PR while reusing the current candidate observat
   review();
   expect(verbState.f.state().requests.find(r => r.id.startsWith('other-pr-'))!.publication!.status).toBe('superseded');
   seed();
-  const settings = readinessForIssue(verbState.f.config.projects.sample.githubReadiness!, 8);
+  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
   const state = verbState.f.state();
-  ownerGithubUpdate.recordGithubDecision(verbState.f.config, data.actors.reviewer, { projectId: 'sample', issue: 8, requestId: 'other-decision', expectedVersion: state.version,
+  ownerGithubUpdate.recordGithubDecision(verbState.f.config, data.actors.reviewer, { projectId: 'example', issue: 8, requestId: 'other-decision', expectedVersion: state.version,
     action: 'record', assignmentId: state.decisionAssignments[0].id, purpose: 'review', pr: 18, sha: data.candidateSha, workCycle: 1, scope: state.decisionAssignments[0].scope,
     verdict: 'passed', evidence: [verbState.f.pull.html_url], reason: 'Independent other candidate' },
   { ci: new Map(), briefs: new Map(), candidate: observePr(settings, 17) });
@@ -126,7 +126,7 @@ it('refuses assignment during another actor command, shows stale recovery and pe
 
 it('preserves a refusal before the first receipt without manufacturing completion metadata', () => {
   verbState.f.issues.get(8)!.body = '## New task\n';
-  verbState.f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 1;
+  verbState.f.config.projects.example.githubReadiness!.metadataBudgetBytes = 1;
   expect(() => assign('implementer', 'new-owner')).toThrow(ownerVerbRefusal.VerbRefusal);
   expect(verbState.f.issues.get(8)!.body).toBe('## New task\n');
 });
@@ -134,11 +134,11 @@ it('preserves a refusal before the first receipt without manufacturing completio
 
 it('enforces project NOTES overrides on meaning-only and raw decision commands before GitHub access', () => {
   configured(); assign();
-  verbState.f.config.projects.sample.policy.decisionNotesCharacters = 8;
+  verbState.f.config.projects.example.policy.decisionNotesCharacters = 8;
   vi.mocked(child.execFileSync).mockClear();
   expect(() => run('review', { pr: 17, verdict: 'approve', notes: '123456789' }, data.actors.reviewer)).toThrow('NOTES limit is 8');
   expect(vi.mocked(child.execFileSync)).not.toHaveBeenCalled();
-  expect(() => ownerGithubUpdate.recordGithubDecision(verbState.f.config, data.actors.reviewer, { projectId: 'sample', issue: 8, expectedVersion: verbState.f.state().version,
+  expect(() => ownerGithubUpdate.recordGithubDecision(verbState.f.config, data.actors.reviewer, { projectId: 'example', issue: 8, expectedVersion: verbState.f.state().version,
     requestId: 'bounded-notes', action: 'record', assignmentId: verbState.f.state().decisionAssignments.at(-1)!.id, purpose: 'review',
     pr: 17, sha: data.candidateSha, workCycle: 1, scope: ['REVIEW'], verdict: 'passed', evidence: ['https://example.com'], reason: '123456789' })).toThrow('NOTES limit is 8');
   expect(vi.mocked(child.execFileSync)).not.toHaveBeenCalled();
@@ -147,7 +147,7 @@ it('enforces project NOTES overrides on meaning-only and raw decision commands b
 
 it('accepts configured NOTES above the historical default and preserves evidence through the normal publisher', () => {
   configured(); assign();
-  verbState.f.config.projects.sample.policy.decisionNotesCharacters = 17000;
+  verbState.f.config.projects.example.policy.decisionNotesCharacters = 17000;
   const notes = 'x'.repeat(17000);
   run('review', { pr: 17, verdict: 'approve', notes }, data.actors.reviewer);
   expect(verbState.comments.at(-1)!.body).toContain(notes);
@@ -166,7 +166,7 @@ it('names conflicts explicitly when refusing delivery before merge or closure', 
 
 
 it('refuses ordinary delivery while multiple blocking tasks are open and admits peers and reserve use', () => {
-  verbState.f.config.projects.sample.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true, useCapacityReserve: true }, 'high'];
+  verbState.f.config.projects.example.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true, useCapacityReserve: true }, 'high'];
   for (const number of [11, 12]) verbState.f.issues.get(number)!.labels = [{ name: 'priority:critical' }];
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => String(args?.[1]).includes('/issues?state=open') && !String(args?.[1]).includes('labels=')
@@ -182,7 +182,7 @@ it('refuses ordinary delivery while multiple blocking tasks are open and admits 
 
 
 it('allows two blocking peers to deliver independently and spend the reserve', () => {
-  verbState.f.config.projects.sample.priorities = [{ name: 'critical', blocksOtherDeliveries: true, useCapacityReserve: true }];
+  verbState.f.config.projects.example.priorities = [{ name: 'critical', blocksOtherDeliveries: true, useCapacityReserve: true }];
   verbState.f.issues.get(8)!.labels.push({ name: 'priority:critical' });
   verbState.f.issues.get(11)!.labels.push({ name: 'priority:critical' });
   vi.mocked(githubCore).mockReturnValue({ remaining: 1, limit: 5000, resets_at: '2026-11-12T14:33:00Z' });

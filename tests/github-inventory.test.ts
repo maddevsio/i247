@@ -9,5 +9,5 @@ it('prints the same reviewed fixtures in text and JSON without contacting GitHub
   runCli(['github-inventory'], write);
   expect(write.mock.calls[1][0]).toContain('board | 0 | 2 | 0 | 15');
   expect(write.mock.calls[1][0]).toContain('variable');
-  expect(() => runCli(['github-inventory', '--project', 'sample'], write)).toThrow('format only');
+  expect(() => runCli(['github-inventory', '--project', 'i247'], write)).toThrow('format only');
 });

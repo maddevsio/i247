@@ -1,3 +1,4 @@
+import { scopedConfigFile } from './fixture.js';
 import { deliveryCandidate, assign, data, mergeCalls, review, run, verbState } from './task-verb-fixture.js';
 import * as child from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -6,6 +7,8 @@ import * as ownerCli from '../src/cli.js';
 import * as ownerCommandReceipt from '../src/command-receipt.js';
 import * as ownerTaskObservation from '../src/task-observation.js';
 import * as ownerVerbRefusal from '../src/verb-refusal.js';
+
+const fixtureFile = scopedConfigFile();
 
 
 it.each(['task-ready', 'deliver'])('refuses %s while another actor has an unfinished command', command => {
@@ -65,7 +68,7 @@ it('records delivery before deferring a pending dependent and recovers on explic
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => String(args?.[1]).endsWith('/pulls/19')
     ? JSON.stringify({ head: { sha: data.candidateSha }, state: 'open', merged: false }) : transport(command, args, options));
   const result = run('deliver', { pr: 17 }, data.actors.coordinator);
-  expect(result).toMatchObject({ merged: true, closed: true, promoted: [], deferred: [{ issue: 11, reason: 'pending pending-decide', command: 'make task-ready PROJECT=sample ROLE=coordinator SESSION=director ISSUE=11' }] });
+  expect(result).toMatchObject({ merged: true, closed: true, promoted: [], deferred: [{ issue: 11, reason: 'pending pending-decide', command: 'make task-ready PROJECT=example ROLE=coordinator SESSION=director ISSUE=11' }] });
   expect(result.next).toContain('promotion deferred: #11 (pending pending-decide)');
   expect(verbState.f.state().delivery).toMatchObject({ pr: 17, sha: data.candidateSha });
   const version = verbState.f.state().version;
@@ -82,12 +85,12 @@ it('recovers missing delivery records after merge and uncertain record writes', 
   deliveryCandidate(); verbState.f.pull.merged = true; verbState.f.issues.get(8)!.state = 'closed';
   const status = () => {
     const output: string[] = [];
-    ownerCli.runCli(['task-status', '--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', '--format', 'json'], value => output.push(value));
+    ownerCli.runCli(['task-status', '--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json'], value => output.push(value));
     return JSON.parse(output[0]);
   };
   expect(status().phase).toBe('Delivered (record pending)');
   expect(status().next).toContain('ISSUE=8 PR=17');
-  expect(status().next).toContain('make deliver PROJECT=sample ROLE=coordinator SESSION=<coordinator-thread> ISSUE=8 PR=17');
+  expect(status().next).toContain('make deliver PROJECT=example ROLE=coordinator SESSION=<coordinator-thread> ISSUE=8 PR=17');
   verbState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/issues/8')) throw new Error('Record outage'); });
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Record outage');
   verbState.f.hook();
@@ -124,7 +127,7 @@ it('keeps delivery successful when dependent discovery is unavailable', () => {
   const result = run('deliver', { pr: 17 }, data.actors.coordinator);
   expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
   expect(result.next).toContain('dependent promotion discovery deferred: Discovery unavailable');
-  expect(result.next).toContain('make deliver PROJECT=sample ROLE=coordinator SESSION=director ISSUE=8 PR=17');
+  expect(result.next).toContain('make deliver PROJECT=example ROLE=coordinator SESSION=director ISSUE=8 PR=17');
   verbState.f.hook();
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ discoveryError: null });
 });

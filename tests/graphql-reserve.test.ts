@@ -11,7 +11,7 @@ it.each([1499, 1500, 1501])('checks GraphQL reserve at %s without borrowing REST
 });
 it('preserves configured priority reserve authority and unknown quota', () => {
   const observe = vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue({ remaining: 0, limit: 5000, resets_at: '2026-11-13T00:00:00Z' });
-  verbState.f.config.projects.sample.priorities = [{ name: 'critical', useCapacityReserve: true }];
+  verbState.f.config.projects.i247.priorities = [{ name: 'critical', useCapacityReserve: true }];
   verbState.f.issues.get(8)!.labels = [{ name: 'ready' }, { name: 'priority:critical' }];
   expect(() => assign()).not.toThrow();
   observe.mockReturnValue(null);
@@ -22,6 +22,6 @@ it('reports low GraphQL capacity using its own configured reserve', async () => 
   const config = data.configuration();
   // Existing fixture source avoids local credential/provider probes.
   config.capacitySource = verbState.f.config.capacitySource;
-  const result = await capacitySnapshot(config, 'sample');
+  const result = await capacitySnapshot(config, 'i247');
   expect(result.githubGraphql).toMatchObject({ reserve: 1500, status: 'low' });
 });
