@@ -1,3 +1,4 @@
+import { writePrStateLabel } from './pr-state-label.js';
 import { historyProtection } from './history-protection.js';
 import type { HistoryProtection } from './github-history.js';
 import { withIssueWriter } from './issue-writer.js';
@@ -158,12 +159,16 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     // The canonical issue readback remains owned here; writeIssue preflights it before mutation.
     state = readBodyState(observed.body, observed.html_url)!;
     receipt = state.requests.find(r => r.id === requestId)!;
-    if (receipt.publication!.status === 'published' && !published.changed) return { changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: published.ready, complete: published.ready, blockers: published.blockers, next: published.blockers.map(b => b.next).join('; ') || 'Delivery ready' };
+    if (receipt.publication!.status === 'published' && !published.changed) {
+      writePrStateLabel(settings, receipt.publication!.pr, published.stateLabel);
+      return { changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: published.ready, complete: published.ready, blockers: published.blockers, next: published.blockers.map(b => b.next).join('; ') || 'Delivery ready' };
+    }
     receipt.publication!.status = 'published'; receipt.publication!.error = null;
     state.version++; state.updatedAt = new Date().toISOString();
     writeIssue(endpoint, observed, state, settings, observations);
     const confirmed = confirmPrCheck(settings, receipt.publication!.pr, published, state);
     if (observations) observations.candidate = confirmed[readbackFacts];
+    writePrStateLabel(settings, receipt.publication!.pr, confirmed.stateLabel);
     const blockers = confirmed.blockers.filter(b => b.criterion !== 'Incoming required table was missing/stale; truthful table now published');
     return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: blockers.length === 0, complete: blockers.length === 0, blockers, next: blockers.map(b => b.next).join('; ') || 'Delivery ready' };
   } catch (error) {
