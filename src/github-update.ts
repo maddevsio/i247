@@ -251,9 +251,9 @@ function decisionOperation(config: FactoryConfig, actor: Actor, observations?: P
     if (!decisionsFor(settings)[input.purpose]?.roles.includes(actor.role) || !assigned?.active || assigned.role !== actor.role || assigned.sessionId !== actor.sessionId
       || assigned.workCycle !== input.workCycle || state.assignment?.workCycle !== input.workCycle || !state.assignment.active
       || state.assignment.sessionId === actor.sessionId || input.scope.some(s => !assigned.scope.includes(s))) throw new Error('Current independent decision assignment/cycle/scope required');
-    const head = observations?.candidate?.pull ?? z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
+    const head = observations?.candidate?.pull ?? z.object({ head: z.object({ sha }), base: z.object({ sha }).optional() }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
     if (head.head.sha !== input.sha) throw new Error('Decision SHA differs from actual PR head');
-    requireEarlierDecisions(settings, state, input.purpose, input.sha);
+    requireEarlierDecisions(settings, state, input.purpose, input.sha, head.base?.sha);
     state.decisions.push({ id: input.requestId, assignmentId: assigned.id, purpose: input.purpose, role: actor.role, sessionId: actor.sessionId,
       pr: input.pr, sha: input.sha, requirementsHash: state.requirements.hash, workCycle: input.workCycle, scope: input.scope, verdict: input.verdict, evidence: input.evidence, reason: input.reason, at: now, revokedAt: null });
   };
@@ -263,8 +263,8 @@ function requireDecisionAssignment(settings: ReadinessConfig, state: BodyState, 
   if (!earlierDecisionScopes(settings, purpose).length) return;
   const publication = state.requests.find(r => r.id === state.progress?.operationId)?.publication;
   if (!publication) throw new VerbRefusal('Current task-result required before later decision assignment');
-  const pull = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${publication.pr}`));
-  requireEarlierDecisions(settings, state, purpose, pull.head.sha);
+  const pull = z.object({ head: z.object({ sha }), base: z.object({ sha }).optional() }).parse(github(`repos/${settings.repository}/pulls/${publication.pr}`));
+  requireEarlierDecisions(settings, state, purpose, pull.head.sha, pull.base?.sha);
 }
 
 function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, operation: (state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date, observations?: PublicationObservations, complete = true) {

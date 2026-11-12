@@ -596,6 +596,39 @@ it('refuses assignment and acceptance until earlier review is published and pass
   expect(decide().result).toMatchObject({ status: 'published' });
 });
 
+it.each(['clean', 'resolution', 'unavailable', 'missing base', 'disabled'])('gates later decisions on proven review carry-over after a base merge: %s', mode => {
+  const settings = configured();
+  assign(); review(); assign('acceptor');
+  const reviewId = f.state().decisions[0].id;
+  const base = 'c'.repeat(40);
+  f.pull.head.sha = previousSha;
+  f.pull.base.sha = base;
+  if (mode === 'missing base') Reflect.deleteProperty(f.pull, 'base');
+  if (mode === 'disabled') settings.decisions!.review.carryOverOnBaseMerge = false;
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (command !== 'git') return transport(command, args, options);
+    if (mode === 'unavailable') throw new Error('Missing Git objects');
+    if (args!.includes('--remerge-diff')) return mode === 'resolution' ? 'resolution diff' : '';
+    if (args![0] === 'show') return `${candidateSha} ${base}`;
+    return base;
+  });
+  run('task-result', { pr: 17, summary: 'Merged candidate verified' });
+  const status = prStatus(readinessForIssue({ ...settings, root: f.config.projects.sample.root }, 8), observePr(readinessForIssue(settings, 8), 17));
+  expect(status.rows.find(row => row.id === 'REVIEW')!.verdict).toBe(mode === 'clean' ? 'passed' : 'unknown');
+  if (mode === 'clean') {
+    expect(assign('acceptor').alias).toBe('acceptor-8');
+    expect(decide().result).toMatchObject({ status: 'published' });
+    expect(f.state().decisions.at(-1)).toMatchObject({ purpose: 'acceptance', sha: previousSha });
+  } else {
+    expect(() => assign('acceptor')).toThrow('Earlier decision review');
+    expect(() => decide()).toThrow('Earlier decision review');
+  }
+  expect(f.state().decisions.filter(decision => decision.purpose === 'review')).toEqual([
+    expect.objectContaining({ id: reviewId, sha: candidateSha }),
+  ]);
+});
+
 it('refuses other writers during a pending result and permits the owning command retry', () => {
   configured();
   f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('Unavailable'); });
