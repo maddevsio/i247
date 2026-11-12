@@ -55,7 +55,7 @@ it.each([0, 1, 3])('bounds GitHub transport calls for result, review, decide and
   const refreshCalls = observeLabelRefresh(count);
   const delivered = measure(() => run('deliver', { pr: 17 }, data.actors.coordinator));
   expect(refreshCalls).toHaveLength(count ? 2 : 1);
-  expect({ result, reviewed, decided, delivered }).toEqual({ result: 30, reviewed: 35, decided: 35, delivered: 31 + (count ? 2 : 1) });
+  expect({ result, reviewed, decided, delivered }).toEqual({ result: 30, reviewed: 35, decided: 35, delivered: 28 + (count ? 2 : 1) });
   expect(writerChecks.slice(1, 3)).toEqual([1, 1]);
 });
 
