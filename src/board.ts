@@ -49,7 +49,9 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
     let actor = task.owner;
     let next = task.execution?.next ?? task.next;
     let actionable = false;
-    if (!task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied)) {
+    if (['invalid_factory_task', 'state_label_blocks_assignment'].includes(task.advisory.admission.reason)) {
+      actor = 'coordinator'; next = task.advisory.admission.next;
+    } else if (!task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied)) {
       actor = 'coordinator'; next = 'Wait for dependencies; inspect task-status';
     } else if (candidates.length > 1) {
       actor = 'coordinator'; next = 'Reconcile multiple candidate PRs';
