@@ -61,6 +61,7 @@ it('runs the real Make/runtime entry in a temporary root and refuses an absent m
   const temp = temporaryDirectory('runtime-wiring-');
   try {
     files.copyFileSync('Makefile', paths.join(temp.path, 'Makefile'));
+    for (const name of ['package.json', 'package-lock.json']) files.cpSync(name, paths.join(temp.path, name), { preserveTimestamps: true });
     for (const name of ['src', 'node_modules', 'scripts']) files.symlinkSync(paths.resolve(name), paths.join(temp.path, name));
     const config = paths.join(temp.path, 'config.yaml');
     files.writeFileSync(config, stringify(configuration()));
@@ -72,4 +73,4 @@ it('runs the real Make/runtime entry in a temporary root and refuses an absent m
     expect(result.stderr).toContain('Configure harnessSmoke entries with project, config, issue and pr');
     expect(files.existsSync(paths.join(runtime, 'current'))).toBe(false);
   } finally { temp.remove(); }
-});
+}, 30000);

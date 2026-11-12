@@ -39,6 +39,7 @@ describe('CLI bootstrap contract', () => {
         if (role === 'dispatcher') {
           expect(context.taskCreation).toContain("Create tasks only with make task-new PROJECT='sample' CONFIG='examples/factory.yaml' ROLE=dispatcher");
           expect(text).toContain('taskCreation: Create tasks only with make task-new');
+          expect(context.taskCreation).toContain('PRIORITY=<configured-name>');
           expect(context.commands).toContainEqual(expect.objectContaining({ command: 'make task-new' }));
           expect(context.taskTemplate).toBe('.github/ISSUE_TEMPLATE/task.md');
           expect(text).toContain('taskTemplate: .github/ISSUE_TEMPLATE/task.md');
@@ -54,6 +55,9 @@ describe('CLI bootstrap contract', () => {
     config.roles.dispatcher.permissions = [];
     expect(JSON.parse(startupContext(config, 'dispatcher', 'sample')).taskCreation).toBeNull();
     const defaults = loadConfig(targetExample);
+    const coordinatorSource = startupContext(defaults, 'coordinator', 'alpha');
+    expect(JSON.parse(coordinatorSource).profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
+    expect(renderBriefing(coordinatorSource)).toContain('provider: claude · model: claude-opus-5-5');
     expect(JSON.parse(startupContext(defaults, 'implementer', 'alpha')).artifactGuidance)
       .toBe('Write issues, PRs, review comments, commits and docs in en.');
   });
