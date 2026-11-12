@@ -17,13 +17,13 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { runCli } from '../src/cli.js';
 import { temporaryDirectory } from './temp-directory.js';
-import { execFileSync } from 'node:child_process';
+import * as child from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { runTaskVerb } from '../src/task-verbs.js';
 import { githubFixture, canonicalState } from './github-fixture.js';
 import { configuration, actors, candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
 
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
 let comments: { html_url: string; body: string; user: { login: string } }[];
 let uncertain = '';
@@ -34,7 +34,7 @@ function run(command: string, fields = {}, actor = actors.implementer) {
 }
 const assign = (role = 'reviewer', session = role) => run('task-assign', { targetRole: role, targetSession: session }, actors.coordinator);
 const review = (verdict = 'approve') => run('review', { pr: 17, verdict, notes: 'Independent evidence' }, actors.reviewer);
-const mergeCalls = () => vi.mocked(execFileSync).mock.calls.filter(c => c[1]?.[0] === 'pr');
+const mergeCalls = () => vi.mocked(child.execFileSync).mock.calls.filter(c => c[1]?.[0] === 'pr');
 function recoverDelivery(failure: string, reason: string) {
   uncertain = failure;
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow(reason);
@@ -43,15 +43,15 @@ function recoverDelivery(failure: string, reason: string) {
 }
 beforeEach(() => {
   vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
-  vi.mocked(execFileSync).mockReset();
+  vi.mocked(child.execFileSync).mockReset();
   f = githubFixture();
   f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
     { id: 'REVIEW', meaning: 'Independent review', source: 'review', next: 'Review candidate', requiredForDelivery: false },
     { id: 'ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Accept candidate', requiredForDelivery: false },
   );
   comments = []; uncertain = ''; readback = true; branchExists = true;
-  const transport = vi.mocked(execFileSync).getMockImplementation()!;
-  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     const endpoint = String(args?.[1]);
     if (endpoint.includes('/branches/')) {
       if (!branchExists) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
@@ -125,7 +125,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   f.issues.get(11)!.labels = [{ name: 'waiting' }];
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
   expect(branchExists).toBe(false);
-  expect(vi.mocked(execFileSync).mock.calls.find(c => c[1]?.[0] === 'pr')![1]).not.toContain('--delete-branch');
+  expect(vi.mocked(child.execFileSync).mock.calls.find(c => c[1]?.[0] === 'pr')![1]).not.toContain('--delete-branch');
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true });
   expect(mergeCalls()).toHaveLength(1);
 });
@@ -824,13 +824,13 @@ it('refuses delivery of green reviewed heads behind the current base before any 
   run('task-start');
   run('task-result', { pr: 17, summary: 'Verified candidate' });
   assign(); review(); f.pull.draft = false;
-  const original = vi.mocked(execFileSync).getMockImplementation()!;
-  vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 1 }) : original(...args));
+  const original = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 1 }) : original(...args));
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('behind main: Merge origin/main, rerun CI, task-result');
   expect(f.pull.merged).toBe(false);
   expect(f.issues.get(8)!.state).toBe('open');
-  expect(vi.mocked(execFileSync).mock.calls.some(c => c[1]?.[0] === 'pr' || c[1]?.[0] === 'issue')).toBe(false);
-  vi.mocked(execFileSync).mockImplementation(original);
+  expect(vi.mocked(child.execFileSync).mock.calls.some(c => c[1]?.[0] === 'pr' || c[1]?.[0] === 'issue')).toBe(false);
+  vi.mocked(child.execFileSync).mockImplementation(original);
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
 });
 
@@ -841,10 +841,10 @@ it('records delivery before deferring a pending dependent and recovers on explic
   dependent.requests.push({ id: 'pending-decide', digest: 'a'.repeat(64), publication: { pr: 17, sha: candidateSha, workCycle: 1, status: 'pending', error: null } });
   f.setState(dependent, header('#8'));
   f.issues.get(11)!.labels = [{ name: 'waiting' }];
-  const transport = vi.mocked(execFileSync).getMockImplementation()!;
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   dependent.requests[0].publication!.pr = 19;
   f.setState(dependent, header('#8'));
-  vi.mocked(execFileSync).mockImplementation((command, args, options) => String(args?.[1]).endsWith('/pulls/19')
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => String(args?.[1]).endsWith('/pulls/19')
     ? JSON.stringify({ head: { sha: candidateSha }, state: 'open', merged: false }) : transport(command, args, options));
   const result = run('deliver', { pr: 17 }, actors.coordinator);
   expect(result).toMatchObject({ merged: true, closed: true, promoted: [], deferred: [{ issue: 11, reason: 'pending pending-decide', command: 'make task-ready PROJECT=sample ROLE=coordinator SESSION=director ISSUE=11' }] });
@@ -908,4 +908,36 @@ it('keeps delivery successful when dependent discovery is unavailable', () => {
   expect(result.next).toContain('make deliver PROJECT=sample ROLE=coordinator SESSION=director ISSUE=8 PR=17');
   f.hook();
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ discoveryError: null });
+});
+
+it('bounds GitHub transport calls for result, review, decide and delivery', () => {
+  f.ciSpy.mockRestore();
+  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
+  const evidence = nativeCiEvidence();
+  vi.mocked(child.spawnSync).mockReset().mockImplementation((_command, args) => {
+    const endpoint = String(args!.at(-1));
+    const payload = endpoint.endsWith('/pulls/17') ? f.pull : endpoint.includes('/workflows/') ? { total_count: 1, workflow_runs: [evidence.run] }
+      : endpoint.includes('/jobs?') ? { total_count: 1, jobs: evidence.jobs } : evidence.run;
+    return { status: 0, stdout: JSON.stringify(payload) } as ReturnType<typeof child.spawnSync>;
+  });
+  const measure = (action: () => unknown) => {
+    const before = vi.mocked(child.execFileSync).mock.calls.length;
+    const spawned = vi.mocked(child.spawnSync).mock.calls.length;
+    let line = '';
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(value => { line += String(value); return true; });
+    githubProcess.withGithubCommand(() => { action(); });
+    stderr.mockRestore();
+    const calls = vi.mocked(child.execFileSync).mock.calls.slice(before).filter(call => call[0] === 'gh');
+    const total = calls.length + vi.mocked(child.spawnSync).mock.calls.length - spawned;
+    expect(line).toContain(`github calls: ${total}`);
+    return total;
+  };
+  const result = measure(() => run('task-result', { pr: 17, summary: 'Done' }));
+  assign();
+  const reviewed = measure(() => review());
+  assign('acceptor');
+  const decided = measure(() => run('decide', { pr: 17, verdict: 'accept', notes: '## Checked\nAll criteria verified' }, actors.acceptor));
+  f.pull.draft = false;
+  const delivered = measure(() => run('deliver', { pr: 17 }, actors.coordinator));
+  expect({ result, reviewed, decided, delivered }).toEqual({ result: 32, reviewed: 75, decided: 75, delivered: 35 });
 });

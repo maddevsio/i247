@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import * as githubProcess from './github-process.js';
 import { z } from 'zod';
 import { github } from './pr-observation.js';
 
@@ -19,7 +19,7 @@ export function deleteDeliveredBranch(repository: string, head: { ref: string; s
   if (!current) return `Branch ${head.ref} already gone`;
   if (head.repo.full_name !== repository || current.protected) return `Branch ${head.ref} retained: fork or protected branch`;
   if (current.commit.sha !== head.sha) throw new Error('Remote branch changed after merge; inspect before cleanup');
-  execFileSync('gh', ['api', `repos/${repository}/git/refs/heads/${encodeURIComponent(head.ref)}`, '--method', 'DELETE'], {
+  githubProcess.githubExec('gh', ['api', `repos/${repository}/git/refs/heads/${encodeURIComponent(head.ref)}`, '--method', 'DELETE'], {
     encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'],
   });
   if (branch(repository, head.ref)) throw new Error('Remote branch deletion readback failed; retry deliver');
