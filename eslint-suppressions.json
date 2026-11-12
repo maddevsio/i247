@@ -7,14 +7,6 @@
       "count": 1
     }
   },
-  "src/ci.ts": {
-    "complexity": {
-      "count": 3
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/cli.ts": {
     "complexity": {
       "count": 1
@@ -137,11 +129,6 @@
     "max-lines": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "tests/ci.test.ts": {
     "max-lines-per-function": {
       "count": 1
     }
