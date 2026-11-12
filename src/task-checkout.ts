@@ -6,14 +6,16 @@ import { z } from 'zod';
 import type { Actor } from './authorization.js';
 import { VerbRefusal } from './verb-refusal.js';
 
+export const checkoutCommands = ['task-start', 'task-result', 'review', 'decide', 'task-cleanup'];
+
 const identitySchema = z.strictObject({ repository: z.string(), issue: z.number(), assignmentId: z.string(), role: z.string(), sessionId: z.string() });
 type Identity = z.infer<typeof identitySchema>;
 const recordSchema = z.strictObject({ identity: identitySchema, path: z.string(), token: z.string(), branch: z.string().startsWith('refs/heads/'),
   plan: z.strictObject({ sha: z.string().regex(/^[a-f0-9]{40}$/), head: z.string().regex(/^[a-f0-9]{40}$/), pr: z.number().int().positive(), done: z.boolean() }).nullable() });
 
 /** All process paths come from the trusted checkout and Git's own worktree list. */
-export function taskCheckout(identity: Identity) {
-  const cwd = fs.realpathSync(process.cwd());
+export function taskCheckout(identity: Identity, checkout = process.cwd()) {
+  const cwd = fs.realpathSync(checkout);
   const invoke = (root: string, args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const common = fs.realpathSync(resolve(cwd, invoke(cwd, ['rev-parse', '--git-common-dir'])));
   const git = (...args: string[]) => invoke(common, args);
@@ -43,9 +45,9 @@ export function taskCheckout(identity: Identity) {
 }
 
 /** Called only after canonical ownership validation by the owner's own verbs. */
-export function bindTaskCheckout(repository: string, issue: number, assignmentId: string, actor: Actor) {
+export function bindTaskCheckout(repository: string, issue: number, assignmentId: string, actor: Actor, checkout?: string) {
   const identity = { repository, issue, assignmentId, ...actor };
-  const context = taskCheckout(identity);
+  const context = taskCheckout(identity, checkout);
   const list = context.trees();
   const own = list.find(w => w.path === context.cwd);
   if (!own?.branch || own.path === list[0].path || own.branch === list[0].branch) throw new VerbRefusal('Task binding requires your linked worktree and its own branch');

@@ -23,6 +23,13 @@ it('advertises read commands and only permitted role verbs in both briefing form
       if (role === 'coordinator') expect(output).not.toContain('never ask the user');
       else expect(output).toContain('Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.');
     }
+    if (['implementer', 'reviewer', 'acceptor'].includes(role)) {
+      for (const output of [source, renderBriefing(source)]) {
+        expect(output).toContain('make -s -C');
+        expect(output).toContain('CHECKOUT=<absolute-worker-worktree>');
+      }
+      expect(context.runtime).toContain(role === 'implementer' ? 'task-start' : 'decide');
+    }
     if (context.decisionGuidance) expect(renderBriefing(source)).toContain('16000 characters');
     expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual([...names, ...(role === 'coordinator' ? ['board'] : [])].map(name => `make ${name}`));
     for (const output of [source, renderBriefing(source)]) {

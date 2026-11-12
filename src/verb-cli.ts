@@ -1,3 +1,4 @@
+import { checkoutCommands } from './task-checkout.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
@@ -7,7 +8,7 @@ export const verbCommands = ['task-assign', 'task-reconcile', 'task-start', 'tas
 
 export function runVerbCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void) {
   const fields = command === 'task-assign' ? ['target-role', 'target-session'] : command === 'task-release' ? ['target-role'] : command === 'task-result' ? ['pr', 'summary'] : ['review', 'decide'].includes(command) ? ['pr', 'verdict', 'notes'] : command === 'deliver' ? ['pr'] : [];
-  const allowed = ['config', 'project', 'role', 'session', 'issue', 'format', ...fields];
+  const allowed = ['config', 'project', 'role', 'session', 'issue', 'format', ...(checkoutCommands.includes(command) ? ['checkout'] : []), ...fields];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || ['config', 'project', 'role', 'session', 'issue', ...fields].some(key => !values[key])) throw new VerbRefusal('Verb requires configured project, trusted role/session, issue and meaning arguments only');
   const number = (value: string) => {
     if (!/^[1-9][0-9]*$/.test(value)) throw new VerbRefusal('Issue/PR must be a positive integer');
@@ -19,7 +20,7 @@ export function runVerbCommand(command: string, values: Record<string, string | 
     input[field === 'target-role' ? 'targetRole' : field === 'target-session' ? 'targetSession' : field] = field === 'pr' ? number(value) : field === 'notes' ? readFileSync(value, 'utf8') : value;
   }
   let progress = '';
-  const result = runTaskVerb(loadConfig(values.config!), { role: values.role!, sessionId: values.session! }, input, message => { progress += message; });
+  const result = runTaskVerb(loadConfig(values.config!), { role: values.role!, sessionId: values.session! }, input, message => { progress += message; }, undefined, values.checkout);
   if (progress) process.stderr.write(progress);
   write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${command === 'task-assign' ? '' : result.alias + ': '}${result.next.replace(/[\r\n]+/g, ' ')}\n`);
 }
