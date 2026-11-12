@@ -8,7 +8,7 @@ import { readyDependents } from './task-dependencies.js';
 import { VerbRefusal } from './verb-refusal.js';
 import * as githubProcess from './github-process.js';
 import { z } from 'zod';
-import { github, githubPages, verifyBodyWriter, type ReadinessConfig } from './pr-observation.js';
+import { github, githubPages, liveBaseComparison, verifyBodyWriter, type ReadinessConfig } from './pr-observation.js';
 import type { PublicationObservations } from './pr-status.js';
 import { confirmPrCheck, prCheck } from './pr-status.js';
 
@@ -43,6 +43,8 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   writePrStateLabel(settings, pr, checked.stateLabel);
   if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
   if (!before.merged) {
+    const base = liveBaseComparison(settings, before.head.sha);
+    if (base.behind) throw new VerbRefusal(`Delivery blocked: behind ${base.ref}: merge origin/${base.ref} and resolve conflicts; rerun CI, task-result`);
     githubProcess.githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', before.head.sha], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   }
   const after = observe();

@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import * as ownerPrStatus from '../src/pr-status.js';
 
 
-it('prioritizes behind-base instructions and keeps absent ancestry unknown', () => {
+it('prioritizes live default-base instructions and keeps absent ancestry unknown', () => {
 const original = vi.mocked(execFileSync).getMockImplementation()!;
 vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]![1]).includes('/compare/') ? JSON.stringify({ behind_by: 2 }) : original(...args));
 expect(ownerPrStatusFixture.status()).toMatchObject({ wait: 'behind main — Implementer', next: 'merge origin/main and resolve conflicts; rerun CI, task-result' });
