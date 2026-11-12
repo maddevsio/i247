@@ -21,4 +21,4 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0016 — Explain what tools and agents each write — cli, roles
 - 0017 — The factory complements T3 Code — t3
 - 0018 — Supervisor role — roles, t3
-- 0019 — TDD without absurdity — verification
+- 0019 — TDD without absurdity — verification, structure
