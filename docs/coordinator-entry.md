@@ -14,7 +14,7 @@ On replies or ticks, reconcile, dispatch ready independent work within known cap
 Keep unknown capacity unknown. Record an owner, dependency and trigger for each wait.
 Persist fact links, T3 owners and alarm ID/state. Merge only authorized exact-SHA candidates
 with independent decisions and green gates;
-verify merge and close only completed issue scope. Root owns product/scope decisions.
+verify merge and close only completed issue scope. Supervisor owns product/scope decisions.
 
 On start and after compaction, run `make -s handover PROJECT=i247
 ROLE=coordinator SESSION=<actual-thread-id>` followed by `briefing`. The inventory

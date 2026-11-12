@@ -158,3 +158,9 @@ it('validates an ordered nonempty priority list and supplies compatible defaults
     expect(() => ownerConfig.parseConfig({ ...config, projects: { example: { ...project, priorities } } })).toThrow();
   }
 });
+
+it('rejects the retired supervising role with migration guidance', () => {
+  const config = configuration();
+  config.roles.root = config.roles.supervisor;
+  expect(() => ownerConfig.parseConfig(config)).toThrow('Role root was renamed; use supervisor');
+});

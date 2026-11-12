@@ -36,9 +36,17 @@ and the assigned review decision through the supported command.
 using the exact candidate as a user, and records observations and a verdict.
 A green quality gate alone does not establish product acceptance.
 
-**Root / product owner:** defines product intent, approves scope and resolves
-product decisions within delegated authority. GitHub issues and explicit manual
-reconciliation define work; the root does not fabricate specialist evidence.
+**Owner (human):** defines product intent, approves scope and delegates authority.
+The owner remains separate from the supervising agent and can intervene directly.
+
+**Supervisor (supervising agent):** the owner's window to the agent team in any
+topology. Oversees the factory, discusses product/technical questions with the
+owner, makes scope and priority decisions within delegated authority, files tasks
+and findings, curates ADRs and relays owner decisions to the coordinator.
+The supervisor does not merge PRs, launch specialists past the coordinator or do
+routine coordinator work. Routine work belongs to the coordinator and specialists;
+the supervisor never fabricates their evidence. GitHub issues and explicit manual
+reconciliation define approved work.
 
 ## Inspiration and working references
 

@@ -38,7 +38,7 @@ function editInputs(values: EditValues, positionals: string[]) {
   const config = loadConfig(String(values.config));
   const actor = { role: String(values.role), sessionId: String(values.session) };
   authorize(config, actor, 'github.update');
-  if (actor.role !== config.topology.coordinator && actor.role !== 'root') throw new VerbRefusal('Only root or the configured coordinator may edit tasks');
+  if (actor.role !== config.topology.coordinator && actor.role !== 'supervisor') throw new VerbRefusal('Only supervisor or the configured coordinator may edit tasks');
   const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub repository');
   const priority = values.priority === undefined ? undefined : requestedPriority(project.priorities, values.priority);
@@ -69,7 +69,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const { text } = template.taskInput(input, locale, existing.links);
   const { body: requirements, ready } = template.renderTaskTemplate(settings.repository, locale, template.taskText(text, locale, project.policy.taskInputBytes), existing.links);
   const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
-  if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto' && actor.role !== 'root') throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
+  if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto' && actor.role !== 'supervisor') throw new VerbRefusal('Only supervisor may leave backlog with task-edit STATE=auto');
   const labels = [...original.labels.map(l => l.name).filter(name => ![project.policy.taskReadyLabel, project.policy.taskWaitingLabel, project.policy.taskBacklogLabel].some(configured => taskLabelEqual(name, configured)) && (priority === undefined || !name.toLowerCase().startsWith('priority:'))), label, ...(priority === undefined ? [] : [`priority:${priority}`])];
   const body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
   return { ...context, endpoint, schema, original, state, source, requirements, labels, body };

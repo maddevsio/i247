@@ -16,14 +16,14 @@ projects:
         text: "Before deliver the PR head must contain origin/main; otherwise merge main, CI, task-result, then narrow re-check."
         appliesTo: [coordinator]
         until: "#125"
-        source: "root 2026-11-11"
+        source: "supervisor 2026-11-11"
     supervisor:
       threadId: d69972c8-156d-496e-a796-b03d90d7ad44
     deliveryAuthority:
       kind: delegated-product-owner
       threadId: d69972c8-156d-496e-a796-b03d90d7ad44
       scope: Current user-approved GitHub tasks and explicit manual reconciliation for
-        project-24-7; root accepts scope and product decisions.
+        project-24-7; supervisor accepts scope and product decisions.
     verification:
       quality:
         target: check
@@ -90,6 +90,9 @@ projects:
       product: README.md
       architecture: docs/architecture.md
 profiles:
+  supervisor:
+    provider: claude
+    model: claude-opus-5-5
   coordinator:
     provider: claude
     model: claude-opus-5-5
@@ -103,9 +106,10 @@ profiles:
     model: gpt-6.1-sol
     effort: medium
 roles:
-  root:
-    profile: coordinator
+  supervisor:
+    profile: supervisor
     permissions:
+      - capacity.snapshot
       - github.update
   coordinator:
     profile: coordinator
