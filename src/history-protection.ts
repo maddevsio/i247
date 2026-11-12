@@ -7,13 +7,13 @@ import type { HistoryProtection } from './github-history.js';
 export type HistorySettings = Pick<ReadinessConfig, 'repository' | 'metadataBudgetBytes' | 'decisions' | 'decisionRoles' | 'root'>;
 
 /** Observe native heads once and reuse the same decision selector as readiness. */
-export function historyProtection(settings: HistorySettings, state: BodyState): HistoryProtection {
+export function historyProtection(settings: HistorySettings, state: BodyState, observed?: { number: number; head: { sha: string }; base?: { sha: string } }): HistoryProtection {
   const heads = new Map<number, string>();
   const carried = new Set<string>();
   const revision = z.string().regex(/^[a-f0-9]{40}$/);
   const schema = z.object({ head: z.object({ sha: revision }), base: z.object({ sha: revision }).optional() });
   for (const pr of new Set(state.decisions.map(decision => decision.pr))) {
-    const pull = schema.parse(github(`repos/${settings.repository}/pulls/${pr}`));
+    const pull = observed?.number === pr ? observed : schema.parse(github(`repos/${settings.repository}/pulls/${pr}`));
     heads.set(pr, pull.head.sha);
     const seen = new Set<string>();
     for (const decision of state.decisions.filter(entry => entry.pr === pr)) {
