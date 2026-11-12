@@ -53,7 +53,7 @@ The configured coordinator creates tasks only through `task-new`:
 
 ```sh
 make task-new PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
-  TITLE="Bounded task" INPUT=task.md DEPENDS='#12,#14' DRY_RUN=1
+  TITLE="Bounded task" INPUT=task.md PRIORITY=medium DEPENDS='#12,#14' DRY_RUN=1
 ```
 
 `INPUT` contains the four sections in the [task template](../.github/ISSUE_TEMPLATE/task.md),
@@ -135,7 +135,12 @@ Labels, comments and PR bodies are outside this operation.
 `make capacity [CONFIG=path]` is factory-wide and advisory. Unavailable or missing
 observations stay unknown and never authorize a launch. See [capacity](capacity.md).
 
-Task creation and editing accept `STATE=auto|backlog`, default `auto`. Auto
+Task creation accepts `STATE=ready|auto|backlog`; omitted state and `ready` use
+`auto` dependency readiness. Non-backlog creation requires explicit `PRIORITY=<name>`
+from the configured priorities; omission is refused before any write. Backlog may
+omit priority and then receives no priority label.
+
+Task editing accepts `STATE=auto|backlog`, default `auto`. Auto
 computes ready/waiting from header dependencies; backlog ignores readiness.
 Other values are refused before writes. Editing sets one state label and keeps
 unrelated labels. Only `ROLE=root` may move an existing backlog task to auto:

@@ -29,10 +29,10 @@ function scenario() {
   files.writeFileSync(configPath, JSON.stringify(config));
   files.writeFileSync(input, source);
   const output: string[] = [];
-  const args = ['--config', configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--format', 'json', '--input-file', input, 'task-new'];
+  const args = ['--config', configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--priority', 'high', '--format', 'json', '--input-file', input, 'task-new'];
   const textArgs = args.map(arg => arg === 'json' ? 'text' : arg);
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
-  const own = (extra: Record<string, string | boolean> = {}) => runTaskNew({ config: configPath, project: 'sample', role: 'coordinator', session: 'actual-thread', title: 'New task', format: 'json', 'input-file': input, ...extra }, ['task-new'], text => output.push(text));
+  const own = (extra: Record<string, string | boolean | undefined> = {}) => runTaskNew({ config: configPath, project: 'sample', role: 'coordinator', session: 'actual-thread', title: 'New task', priority: 'high', format: 'json', 'input-file': input, ...extra }, ['task-new'], text => output.push(text));
   const gh = vi.mocked(execFileSync);
   gh.mockReset();
   let savedBody = '';
@@ -201,7 +201,7 @@ it('defaults to compact text for creation and includes the complete body in dry-
 
 it('creates backlog regardless of dependency readiness and rejects state outside the enumeration before reads', () => {
   const s = scenario();
-  for (const value of ['', 'ready', 'true']) expect(() => s.run(['--state', value])).toThrow('STATE must be auto or backlog');
+  for (const value of ['', 'true']) expect(() => s.run(['--state', value])).toThrow('STATE must be auto or backlog');
   expect(s.gh).not.toHaveBeenCalled();
   s.run(['--state', 'backlog']);
   expect(JSON.parse(s.output[0]).label).toBe('backlog');
@@ -372,9 +372,29 @@ it('validates configured priorities before observation and creates one selected 
   files.writeFileSync(s.configPath, JSON.stringify(s.config));
   expect(() => s.run(['--priority', 'high'])).toThrow('PRIORITY must be one of: urgent, medium');
   expect(s.gh).not.toHaveBeenCalled();
-  s.run(['--dry-run'], s.textArgs);
+  s.run(['--dry-run', '--priority', 'urgent'], s.textArgs);
   expect(s.output[0]).toContain('labels: priority:urgent');
   s.run(['--priority', 'medium']);
   const post = s.gh.mock.calls.find(call => call[1]!.includes('POST'))!;
   expect(JSON.parse(String((post[2] as { input: string }).input)).labels).toEqual(['Ready', 'priority:medium']);
+});
+
+it.each([undefined, 'auto', 'ready'])('refuses missing priority in state %s before any GitHub call', state => {
+  const s = scenario();
+  s.config.projects.sample.priorities = ['urgent', 'medium'];
+  files.writeFileSync(s.configPath, JSON.stringify(s.config));
+  for (const dryRun of [false, true]) {
+    expect(() => s.own({ priority: undefined, ...(state ? { state } : {}), 'dry-run': dryRun })).toThrow(/^PRIORITY must be one of: urgent, medium$/);
+  }
+  expect(s.gh).not.toHaveBeenCalled();
+  expect(s.output).toEqual([]);
+});
+
+it('creates backlog without a priority label and accepts explicit ready priority', () => {
+  const s = scenario();
+  s.own({ state: 'backlog', priority: undefined });
+  const post = s.gh.mock.calls.find(call => call[1]!.includes('POST'))!;
+  expect(JSON.parse(String((post[2] as { input: string }).input)).labels).toEqual(['backlog']);
+  s.own({ state: 'ready', priority: 'medium', 'dry-run': true });
+  expect(JSON.parse(s.output[1]).label).toBe('ready');
 });
