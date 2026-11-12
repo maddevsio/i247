@@ -18,7 +18,7 @@ export function readinessForIssue(config: ProjectReadiness, issue: number): Read
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const url = z.url().startsWith('https://github.com/');
-export const pullSchema = z.object({ draft: z.boolean(), state: z.enum(['open', 'closed']), merged: z.boolean(), merge_commit_sha: sha.nullable(), number: z.number().int().positive(), body: z.string().nullable(),
+export const pullSchema = z.object({ labels: z.array(z.object({ name: z.string() })).default([]), mergeable: z.boolean().nullable().optional(), draft: z.boolean(), state: z.enum(['open', 'closed']), merged: z.boolean(), merge_commit_sha: sha.nullable(), number: z.number().int().positive(), body: z.string().nullable(),
   base: z.object({ sha, ref: z.string().optional() }).optional(), html_url: url, head: z.object({ sha, ref: z.string().optional() }), user: z.object({ login: z.string().min(1) }) });
 const checkSchema = z.object({ id: z.number(), name: z.string(), head_sha: sha,
   status: z.string(), conclusion: z.string().nullable(), html_url: url, app: z.object({ slug: z.string() }) });
