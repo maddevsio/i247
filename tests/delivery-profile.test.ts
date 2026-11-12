@@ -11,7 +11,30 @@ it('profiles delivery phases at the controlled gh process boundary', () => {
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
   const phases = stderr.mock.calls.map(call => String(call[0])).filter(line => !line.includes('started'));
-  console.info(phases.join(''));
+  expect(phases).toMatchInlineSnapshot(`
+    [
+      "deliver: observe 1.0s; calls unknown, writes unknown, points unknown
+    ",
+      "deliver: readiness 13.0s; calls unknown, writes unknown, points unknown
+    ",
+      "deliver: merge 2.0s; calls unknown, writes unknown, points unknown
+    ",
+      "deliver: branch-cleanup 3.0s; calls unknown, writes unknown, points unknown
+    ",
+      "deliver: issue-close 3.0s; calls unknown, writes unknown, points unknown
+    ",
+      "deliver: issue-label 0.0s; calls unknown, writes unknown, points unknown
+    ",
+      "deliver: delivery-record 6.0s; calls unknown, writes unknown, points unknown
+    ",
+      "deliver: base-labels 0.0s; calls unknown, writes unknown, points unknown
+    ",
+      "deliver: dependents 1.0s; calls unknown, writes unknown, points unknown
+    ",
+      "deliver: total 29.0s; calls unknown, writes unknown, points unknown
+    ",
+    ]
+  `);
   expect(phases.at(-1)).toMatch(/^deliver: total \d+\.0s; /);
   expect(vi.mocked(child.execFileSync).mock.calls.slice(start).filter(call => call[1]?.[0] === 'pr')).toHaveLength(1);
   stderr.mockRestore();
