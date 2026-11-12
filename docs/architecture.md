@@ -1,5 +1,8 @@
 # Architecture
 
+The [ADR catalog](adr/README.md) records accepted decisions and their reasons;
+acceptance of a decision does not imply its implementation has shipped.
+
 GitHub issue bodies hold versioned assignments, requirements, progress and
 independent decisions. Native PRs, reviews and CI supply observed facts.
 T3 owns conversations, execution and schedules.

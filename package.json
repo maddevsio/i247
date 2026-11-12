@@ -16,7 +16,8 @@
     "test": "vitest run --coverage",
     "duplicates": "jscpd --config .jscpd.json --exit-code 1 --fail-on-empty",
     "deadcode": "jscpd . --config .jscpd-deadcode.json --dead-code --exit-code 1 --fail-on-empty",
-    "check": "npm run typecheck && npm run lint && npm test && npm run duplicates && npm run deadcode && npm run build"
+    "check": "npm run adr && npm run typecheck && npm run lint && npm test && npm run duplicates && npm run deadcode && npm run build",
+    "adr": "node --import tsx src/adr-check-main.ts"
   },
   "dependencies": {
     "yaml": "2.9.1",
