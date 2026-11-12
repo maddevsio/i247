@@ -10,18 +10,7 @@ import * as findingTemplate from './finding-template.js';
 
 export function runFinding(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {
   try {
-    const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'class', 'fixed-by', 'format', 'row', 'status', 'problem'];
-    if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || !values.config || !values.project || !values.role || !values.session || !values.title || !values['input-file']) throw new Error('finding requires config, project, trusted role/session, class, title and input-file; no extra arguments');
-    const { project, readiness } = issueWriter(values, true);
-    const kind = String(values.class);
-    if (!project.findingClasses.includes(kind)) throw new Error('Invalid finding class');
-    const requestedRow = values.row === undefined ? undefined : z.coerce.number().int().positive().safe().parse(values.row);
-    const status = values.status === undefined ? undefined : z.enum(findingRows.rowStates).parse(values.status);
-    const title = z.string().trim().min(1).max(256).refine(value => Array.from(value).every(character => character.charCodeAt(0) >= 32), 'Title must be single-line').parse(values.title);
-    const canonicalTitle = title.startsWith('Finding [') ? title : `Finding [${kind}]: ${title}`;
-    const problem = z.string().trim().min(1).parse(values.problem ?? title);
-    const text = findingTemplate.findingText(readFileSync(String(values['input-file']), 'utf8'));
-    const fixes = references(values['fixed-by'] as string | undefined, 'Fixed by');
+    const { readiness, kind, requestedRow, status, title, canonicalTitle, problem, text, fixes } = findingInput(values, positionals);
     const repository = readiness.repository;
     const base = `repos/${repository}/issues`;
     for (const number of fixes) {
@@ -54,4 +43,20 @@ export function runFinding(values: Record<string, string | boolean | undefined>,
     if (error instanceof VerbRefusal) throw error;
     throw new VerbRefusal(String(error));
   }
+}
+
+function findingInput(values: Record<string, string | boolean | undefined>, positionals: string[]) {
+  const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'class', 'fixed-by', 'format', 'row', 'status', 'problem'];
+  if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || !values.config || !values.project || !values.role || !values.session || !values.title || !values['input-file']) throw new Error('finding requires config, project, trusted role/session, class, title and input-file; no extra arguments');
+  const { project, readiness } = issueWriter(values, true);
+  const kind = String(values.class);
+  if (!project.findingClasses.includes(kind)) throw new Error('Invalid finding class');
+  const requestedRow = values.row === undefined ? undefined : z.coerce.number().int().positive().safe().parse(values.row);
+  const status = values.status === undefined ? undefined : z.enum(findingRows.rowStates).parse(values.status);
+  const title = z.string().trim().min(1).max(256).refine(value => Array.from(value).every(character => character.charCodeAt(0) >= 32), 'Title must be single-line').parse(values.title);
+  const canonicalTitle = title.startsWith('Finding [') ? title : `Finding [${kind}]: ${title}`;
+  const problem = z.string().trim().min(1).parse(values.problem ?? title);
+  const text = findingTemplate.findingText(readFileSync(String(values['input-file']), 'utf8'));
+  const fixes = references(values['fixed-by'] as string | undefined, 'Fixed by');
+  return { readiness, kind, requestedRow, status, title, canonicalTitle, problem, text, fixes };
 }
