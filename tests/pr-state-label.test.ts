@@ -8,7 +8,7 @@ import * as stateLabels from '../src/pr-state-label.js';
 import { fixtureConfigFile } from './fixture.js';
 import * as observation from '../src/pr-observation.js';
 import { writeFileSync } from 'node:fs';
-import { githubFixture } from './github-fixture.js';
+import { canonicalText, githubFixture } from './github-fixture.js';
 import { loadConfig } from '../src/config-file.js';
 
 const execute = vi.hoisted(() => vi.fn<typeof execFileSync>());
@@ -132,4 +132,86 @@ it('retains canonical results through label failure and recovers with the origin
   expect(f.pull.labels).toEqual([{ name: 'state:ready-to-deliver' }]);
   expect(writes).toBe(2);
   publish(); expect(writes).toBe(2);
+});
+
+function fixture() {
+  const f = githubFixture();
+  const contract = f.config.projects.sample.githubReadiness!;
+  contract.issueStateLabels = { 'in-progress': { name: 'working', color: 'ededed' } };
+  const settings = observation.readinessForIssue(contract, 8);
+  const issue = f.issues.get(8)!;
+  const run = (command: string, fields = {}) => runTaskVerb(f.config, actors.coordinator, { projectId: 'sample', issue: 8, command, ...fields });
+  const assign = () => run('task-assign', { targetRole: 'implementer', targetSession: actors.implementer.sessionId });
+  const release = () => run('task-release', { targetRole: 'implementer' });
+  return { f, settings, issue, assign, release };
+}
+
+it('repairs stale membership on assign/release retries, preserves unrelated labels and advances reassignment', () => {
+  const { f, settings, issue, assign, release } = fixture();
+  release();
+  const first = assign();
+  expect(issue.labels).toEqual([{ name: 'ready' }, { name: 'working' }]);
+  issue.labels = [{ name: 'ready' }];
+  expect(assign().requestId).toBe(first.requestId);
+  expect(issue.labels.at(-1)!.name).toBe('working');
+  release();
+  issue.labels.push({ name: 'working' });
+  release();
+  expect(issue.labels).toEqual([{ name: 'ready' }]);
+  assign();
+  expect(f.state().assignment!.workCycle).toBe(3);
+  issue.state = 'closed';
+  stateLabels.syncIssueStateLabel(settings);
+  expect(issue.labels).toEqual([{ name: 'ready' }]);
+  issue.state = 'open';
+  const unassigned = f.state(); unassigned.assignment = null; f.setState(unassigned);
+  stateLabels.syncIssueStateLabel(settings);
+  issue.body = canonicalText;
+  stateLabels.syncIssueStateLabel(settings);
+  expect(f.state()).toBeNull();
+  delete settings.issueStateLabels;
+  stateLabels.syncIssueStateLabel(settings);
+});
+
+it('retains canonical assignment before first-use creation and explicit transport/readback retries', () => {
+  const { f, issue, assign, release } = fixture();
+  release();
+  const real = execute.getMockImplementation()!;
+  let failure = 'missing';
+  execute.mockImplementation((...args) => {
+    if (args[1]?.includes('PUT')) {
+      expect(f.state().assignment!.active).toBe(true);
+      if (failure === 'missing') { failure = ''; throw Object.assign(new Error('missing'), { stderr: 'Validation Failed' }); }
+      if (failure === 'offline') throw new Error('offline');
+      if (failure === 'readback') return '[]';
+    }
+    if (args[1]?.includes('POST') && String(args[1][1]).endsWith('/labels')) return '{}';
+    return real(...args);
+  });
+  assign();
+  expect(execute.mock.calls.some(call => call[1]?.includes('POST'))).toBe(true);
+  issue.labels = [{ name: 'ready' }]; failure = 'offline';
+  expect(assign).toThrow('offline');
+  failure = 'readback';
+  expect(assign).toThrow('Issue state label readback mismatch');
+  failure = ''; assign();
+  expect(issue.labels.at(-1)!.name).toBe('working');
+});
+
+it('emits JSON after verified release and keeps primary membership when a decision worker is released', () => {
+  const { f, issue } = fixture();
+  const state = f.state();
+  state.decisionAssignments.push({ ...state.assignment!, id: 'review-assignment', role: 'reviewer', sessionId: 'reviewer' });
+  f.setState(state);
+  const file = fixtureConfigFile();
+  writeFileSync(file.path, JSON.stringify(f.config));
+  const output: string[] = [];
+  try {
+    runCli(['task-release', '--config', file.path, '--project', 'sample', '--role', 'coordinator', '--session', actors.coordinator.sessionId,
+      '--issue', '8', '--target-role', 'reviewer', '--format', 'json'], line => output.push(line));
+    expect(JSON.parse(output.join(''))).toMatchObject({ command: 'task-release' });
+    expect(issue.labels).toEqual([{ name: 'ready' }, { name: 'working' }]);
+    expect(f.state().assignment!.active).toBe(true);
+    expect(f.state().decisionAssignments[0].active).toBe(false);
+  } finally { file.remove(); }
 });
