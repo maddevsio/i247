@@ -1,3 +1,4 @@
+import * as ci from '../src/ci.js';
 import * as childProcess from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
 import { waitForCi } from '../src/ci-wait.js';
@@ -93,4 +94,26 @@ it('keeps queued progress off stderr when a later WAIT check hits the rate limit
   await vi.advanceTimersByTimeAsync(15000);
   await refusal;
   expect(stderr).not.toHaveBeenCalled();
+});
+
+it.each([
+  { timeoutMs: 250, slow: false, expected: [100, 200] },
+  { timeoutMs: 50, slow: true, expected: [] },
+  { timeoutMs: 150, slow: true, expected: [100] },
+])('respects interval and deadline with timeout $timeoutMs and slow observation $slow', async ({ timeoutMs, slow, expected }) => {
+  vi.useFakeTimers();
+  const start = Date.parse(run.created_at); vi.setSystemTime(start);
+  const evidence = nativeCiEvidence();
+  const observations: number[] = [];
+  vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => {
+    observations.push(Date.now() - start);
+    if (slow) { vi.setSystemTime(start + 300); return evidence; }
+    return { ...evidence, status: 'pending' };
+  });
+  const waiting = waitForCi(configuration(), { project: 'sample', sha: candidateSha }, vi.fn(), {
+    initial: { ...evidence, status: 'pending' }, intervalMs: 100, timeoutMs,
+  });
+  await vi.advanceTimersByTimeAsync(timeoutMs);
+  expect(await waiting).toMatchObject({ status: 'unavailable', reason: 'wait_timeout' });
+  expect(observations).toEqual(expected);
 });
