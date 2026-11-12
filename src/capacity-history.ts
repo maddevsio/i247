@@ -31,6 +31,14 @@ export async function quotaHistory(product: ProductQuota['product'], identity: s
     if ('error' in reading) throw reading.error;
     const quota = reading.quota;
     if (quota.status !== 'available' || quota.observed_at === null) throw new QuotaFailure(quota.reason ?? 'invalid_response');
+    saveHistory(directory, temporary, path, binding, product, quota);
+    return quota;
+  } catch (error) {
+    return recoverHistory(error, path, binding, product, historyMs);
+  }
+}
+
+function saveHistory(directory: string, temporary: string, path: string, binding: string, product: ProductQuota['product'], quota: ProductQuota['quota']) {
     try {
       fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
       for (const folder of [dirname(directory), directory]) {
@@ -42,8 +50,15 @@ export async function quotaHistory(product: ProductQuota['product'], identity: s
       fs.renameSync(temporary, path);
     } catch { /* Persistence is optional; a successful live observation remains usable. */ }
     finally { try { fs.rmSync(temporary, { force: true }); } catch { /* Optional cleanup may fail alongside storage. */ } }
-    return quota;
-  } catch (error) {
+}
+
+function expireWindows(quota: ProductQuota['quota']) {
+          for (const pool of quota.pools) for (const window of pool.windows) {
+            if (window.resets_at !== null && Date.parse(window.resets_at) <= Date.now()) Object.assign(window, { state: 'expired_window', used_percent: null, remaining_percent: null });
+          }
+}
+
+function recoverHistory(error: unknown, path: string, binding: string, product: ProductQuota['product'], historyMs: number): ProductQuota['quota'] {
     const reason = quotaReason(error);
     if (transient.has(reason)) {
       try {
@@ -51,13 +66,10 @@ export async function quotaHistory(product: ProductQuota['product'], identity: s
         const quota = saved.entry.quota;
         const age = quota.observed_at === null ? -1 : Date.now() - Date.parse(quota.observed_at);
         if (saved.binding === binding && saved.entry.product === product && quota.status === 'available' && age >= 0 && age <= historyMs) {
-          for (const pool of quota.pools) for (const window of pool.windows) {
-            if (window.resets_at !== null && Date.parse(window.resets_at) <= Date.now()) Object.assign(window, { state: 'expired_window', used_percent: null, remaining_percent: null });
-          }
+          expireWindows(quota);
           return { ...quota, status: 'unknown', reason, freshness: 'last_known', age_seconds: Math.floor(age / 1000) };
         }
       } catch { /* Missing, corrupt or foreign history is never quota evidence. */ }
     }
     return failedQuota(reason);
-  }
 }

@@ -23,14 +23,6 @@
       "count": 2
     }
   },
-  "src/capacity-history.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 3
-    }
-  },
   "src/capacity.ts": {
     "complexity": {
       "count": 1
