@@ -17,6 +17,8 @@ projects:
         appliesTo: [coordinator]
         until: "#125"
         source: "root 2026-11-11"
+    supervisor:
+      threadId: d69972c8-156d-496e-a796-b03d90d7ad44
     deliveryAuthority:
       kind: delegated-product-owner
       threadId: d69972c8-156d-496e-a796-b03d90d7ad44
