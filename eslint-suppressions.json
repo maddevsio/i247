@@ -44,11 +44,6 @@
       "count": 1
     }
   },
-  "src/config.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/deliver-queue.ts": {
     "complexity": {
       "count": 2
@@ -207,11 +202,6 @@
     }
   },
   "tests/ci.test.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "tests/config.test.ts": {
     "max-lines-per-function": {
       "count": 1
     }
