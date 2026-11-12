@@ -34,7 +34,7 @@ function scenario() {
   gh.mockReset();
   let savedBody = '';
   gh.mockImplementation((_cmd, args, options) => {
-    if (args!.includes('--slurp')) return '[[]]';
+    if (args!.includes('--paginate')) return '';
     if (args!.includes('PATCH')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return '{}'; }
     if (String(args![1]).endsWith('/issues/90')) return JSON.stringify({ body: savedBody });
     if (args!.includes('POST')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: savedBody }); }
@@ -48,6 +48,7 @@ it('renders the exact template, resolves all links once, creates a ready issue a
   const s = scenario();
     s.run(['--parent', '#1', '--depends', '#1,#2', '--blocks', '#3']);
     expect(s.gh).toHaveBeenCalledTimes(8);
+    expect(s.gh).toHaveBeenCalledWith('gh', ['api', '--paginate', '--jq', '.[]', 'repos/maddevsio/project-24-7/issues?state=open&per_page=100'], expect.objectContaining({ encoding: 'utf8' }));
     const created = JSON.parse(s.output[0]);
     expect(created).toMatchObject({ repository: 'maddevsio/project-24-7', label: 'ready', issue: { number: 90 } });
     expect(markdown.requirementsText(created.issue.body)).toBe(('| Field | Value |\n| --- | --- |\n| Parent | #1 |\n| Depends on | #1, #2 |\n| Blocks | #3 |\n\n' + source).trim());
@@ -221,17 +222,28 @@ it('publishes literal title and body text from the environment and input file', 
 
 it('retains the unfinished creation receipt on completion failure and never repeats POST', () => {
   const s = scenario();
-  s.gh.mockReturnValueOnce('[[]]').mockImplementationOnce((_cmd, _args, options) => JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: JSON.parse(String((options as { input: string }).input)).body }))
+  s.gh.mockReturnValueOnce('').mockImplementationOnce((_cmd, _args, options) => JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: JSON.parse(String((options as { input: string }).input)).body }))
     .mockImplementationOnce(() => { throw new Error('uncertain completion'); });
   expect(() => s.run()).toThrow('uncertain completion');
   expect(s.gh.mock.calls.filter(call => call[1]!.includes('POST'))).toHaveLength(1);
   const initial = JSON.parse(String((s.gh.mock.calls[1][2] as { input: string }).input)).body;
   expect(readBodyState(initial, 'https://github.com/maddevsio/project-24-7/issues/90')!.requests[0].command!.finishedAt).toBeNull();
-  const create = () => s.gh.mockReturnValueOnce('[[]]').mockImplementationOnce((_cmd, _args, options) => JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: JSON.parse(String((options as { input: string }).input)).body }));
+  const create = () => s.gh.mockReturnValueOnce('').mockImplementationOnce((_cmd, _args, options) => JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: JSON.parse(String((options as { input: string }).input)).body }));
   create().mockReturnValueOnce(JSON.stringify({ body: 'changed' }));
   expect(() => s.run()).toThrow('changed before receipt completion');
   create().mockImplementationOnce(() => JSON.stringify({ body: JSON.parse(String((s.gh.mock.calls.at(-2)![2] as { input: string }).input)).body })).mockReturnValueOnce('{}').mockReturnValueOnce(JSON.stringify({ body: 'changed' }));
   expect(() => s.run()).toThrow('receipt readback mismatch');
+});
+
+it('ignores blank lines and refuses malformed JSON lines before creation', () => {
+  const s = scenario();
+  s.gh.mockReturnValueOnce('\n  \n');
+  s.run();
+  expect(JSON.parse(s.output[0]).issue.number).toBe(90);
+  s.gh.mockClear();
+  s.gh.mockReturnValueOnce(JSON.stringify({ title: 'Other', body: '' }) + '\nnot json\n');
+  expect(() => s.run()).toThrow(SyntaxError);
+  expect(s.gh).toHaveBeenCalledTimes(1);
 });
 
 it('accepts the rendered optional header and refuses mismatches before GitHub access', () => {
@@ -279,7 +291,7 @@ it('recovers an issue created before an uncertain POST response by the existing 
   const transport = s.gh.getMockImplementation()!;
   let created: { number: number; html_url: string; title: string; body: string } | undefined;
   s.gh.mockImplementation((cmd, args, options) => {
-    if (args!.includes('--slurp')) return JSON.stringify([[{ title: 'Other', body: '' }, { title: 'New task', body: '', html_url: 'https://github.com/maddevsio/project-24-7/issues/91' }, ...(created ? [created] : [])]]);
+    if (args!.includes('--paginate')) return [{ title: 'Other', body: '' }, { title: 'New task', body: '', html_url: 'https://github.com/maddevsio/project-24-7/issues/91' }, ...(created ? [created] : [])].map(issue => JSON.stringify(issue)).join('\n') + '\n';
     const result = transport(cmd, args, options);
     if (args!.includes('POST')) {
       created = { ...JSON.parse(String(result)), title: 'New task' };
@@ -303,7 +315,7 @@ it('returns the same issue when completion PATCH persisted but its response was 
   const transport = s.gh.getMockImplementation()!;
   let created: Record<string, unknown> | undefined;
   s.gh.mockImplementation((cmd, args, options) => {
-    if (args!.includes('--slurp')) return JSON.stringify([created ? [created] : []]);
+    if (args!.includes('--paginate')) return created ? JSON.stringify(created) : '';
     const result = transport(cmd, args, options);
     if (args!.includes('POST')) created = { ...JSON.parse(String(result)), title: 'New task' };
     if (args!.includes('PATCH')) {
