@@ -22,11 +22,6 @@
       "count": 1
     }
   },
-  "src/queue-merge.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/task-cleanup.ts": {
     "complexity": {
       "count": 1
@@ -90,11 +85,6 @@
   },
   "tests/prerequisites.test.ts": {
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "tests/queue-merge.test.ts": {
-    "complexity": {
       "count": 1
     }
   },
