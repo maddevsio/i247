@@ -4,5 +4,5 @@ import type { projectBoard } from '../board.js';
 export function renderBoard(board: ReturnType<typeof projectBoard>): string {
   const clean = (value: string) => value.replace(/[\r\n\t]/g, ' ');
   const rows = board.tasks.map(task => `#${task.issue} ${clean(task.title).slice(0, 65)} | ${task.labels.join(',')} | ${task.owner} | ${clean(task.phase)}${task.startedAt ? ' (started)' : ''} | ${task.pr ? `PR#${task.pr.number}@${task.pr.head.slice(0, 8)}` : 'PR unknown'} | ${Object.entries(task.marks).map(([key, value]) => `${key}=${value}`).join(' ')} | ${clean(task.next.actor)}: ${clean(task.next.action)}`);
-  return [`board · ${board.project} · ${board.repository}`, ...rows, 'Actionable:', ...board.actionable.map(task => `#${task.issue} ${clean(task.actor)}: ${clean(task.action)}`)].join('\n') + '\n';
+  return [`board · ${board.project} · ${board.repository}`, ...rows, 'Findings:', ...board.findings.map(item => `#${item.number} ${clean(item.title)} | ${item.class} | occurrences: ${item.occurrences} | fixes: ${item.fixes.join(', ') || '—'}${item.suggestClosing ? ' | suggest closing' : ''}`), 'Actionable:', ...board.actionable.map(task => `#${task.issue} ${clean(task.actor)}: ${clean(task.action)}`)].join('\n') + '\n';
 }

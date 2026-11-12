@@ -24,6 +24,20 @@ green run is reusable; an older successful attempt within a rerun is not.
 CI always installs locked dependencies and runs the full gate. Structured
 [results](ci-brief.md) and [cache behavior](npm-cache.md) explain diagnostics.
 
+When onboarding a target repository, use the same runner selection in its workflow:
+
+```yaml
+jobs:
+  check:
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
+```
+
+`CI_RUNS_ON` is a repository variable containing a JSON array of runner labels.
+When unset, it selects GitHub-hosted `ubuntu-latest`. Set it to the labels of an
+available self-hosted runner to use that installation. Configure the workflow file
+and required job names in the factory project's `workflow` and `requiredChecks`.
+See the [README installation note](../README.md) for this repository's labels.
+
 Every target-project CI job should declare `timeout-minutes`; bound setup and
 installation steps too. This repository uses a 20-minute job limit and 5-minute
 limits for checkout, setup-node, cache restore/save and dependency installation.
