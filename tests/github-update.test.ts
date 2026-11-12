@@ -566,7 +566,7 @@ it('handles an empty native body observed during reconciliation without inventin
   expect(f.calls.some(call => call.patch)).toBe(false);
 });
 
-it('retires moved-head results and preserves pending recovery for cycle or requirements changes', () => {
+it('retires results whose head, cycle or requirements change', () => {
   f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.pull.head.sha = previousSha; });
   expect(() => update(result())).toThrow('Publication pending');
   expect(f.state().requests.at(-1)?.publication?.status).toBe('superseded');
@@ -586,7 +586,7 @@ it('retires moved-head results and preserves pending recovery for cycle or requi
       else { const state = f.state(); state.assignment!.workCycle++; f.setState(state); }
     });
     expect(() => update(result())).toThrow(/Publication pending/);
-    expect(f.state().requests.at(-1)?.publication?.status).toBe(mode === 'confirmed-head' ? 'superseded' : 'pending');
+    expect(f.state().requests.at(-1)?.publication?.status).toBe('superseded');
   }
 });
 
