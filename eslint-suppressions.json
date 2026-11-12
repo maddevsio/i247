@@ -4,22 +4,9 @@
       "count": 1
     }
   },
-  "src/task-edit.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/task-status.ts": {
     "complexity": {
       "count": 2
-    }
-  },
-  "tests/task-edit.test.ts": {
-    "max-lines": {
-      "count": 1
     }
   },
   "tests/task-status.test.ts": {
