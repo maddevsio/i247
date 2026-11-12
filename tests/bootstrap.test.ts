@@ -34,6 +34,7 @@ describe('CLI bootstrap contract', () => {
         if (role === 'dispatcher') {
           expect(context.taskCreation).toContain("Create tasks only with make task-new PROJECT='sample' CONFIG='examples/factory.yaml' ROLE=dispatcher");
           expect(text).toContain('taskCreation: Create tasks only with make task-new');
+          expect(context.taskCreation).toContain('PRIORITY=<configured-name>');
           expect(context.commands).toContainEqual(expect.objectContaining({ command: 'make task-new' }));
           expect(context.taskTemplate).toBe('.github/ISSUE_TEMPLATE/task.md');
           expect(text).toContain('taskTemplate: .github/ISSUE_TEMPLATE/task.md');
