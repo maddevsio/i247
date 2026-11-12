@@ -1,3 +1,6 @@
+import { bindTaskCheckout } from './task-checkout.js';
+import * as taskCleanup from './task-cleanup.js';
+
 import { admissionRefusal } from './task-state.js';
 import type { PublicationObservations } from './pr-status.js';
 import { issueRequirements } from './task-observation.js';
@@ -27,6 +30,7 @@ const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('task-reconcile') }),
   z.strictObject({ ...base, command: z.literal('task-start') }),
   z.strictObject({ ...base, command: z.literal('task-ready') }),
+  z.strictObject({ ...base, command: z.literal('task-cleanup') }),
   z.strictObject({ ...base, command: z.literal('task-result'), pr: positive, summary: text }),
   z.strictObject({ ...base, command: z.literal('review'), pr: positive, verdict: text, notes: z.string() }),
   z.strictObject({ ...base, command: z.literal('decide'), pr: positive, verdict: text, notes: z.string() }),
@@ -37,6 +41,7 @@ const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(valu
 /** Meaning-only operations reuse the canonical publishers and their durable retry receipts. */
 export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, progress?: (message: string) => void, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }) {
   const input = verbInput.parse(raw);
+  if (input.command === 'task-cleanup') return taskCleanup.cleanupTask(config, actor, input.projectId, input.issue);
   if ('notes' in input) validateNotesLength(input.notes);
   const decision = (input.command === 'review' || input.command === 'decide');
   authorize(config, actor, decision ? 'github.decision' : 'github.update');
@@ -78,6 +83,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
     if (!policy || (input.command === 'review' && purpose !== 'review')) throw new VerbRefusal('Decision recorded no current-cycle review criterion or configured purpose for this role');
     validateDecisionNotes(policy, input.verdict, input.notes);
   }
+  if (['task-start', 'task-result', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor);
   const pull = candidateFacts?.pull ?? ('pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null);
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);

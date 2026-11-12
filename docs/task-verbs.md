@@ -153,6 +153,43 @@ to the configured repository; missing source or failed reads never imply closure
 Header admission reports dependency readiness only. Resource conflicts, ownership and
 runtime capacity remain separate checks before assignment.
 
+After verified delivery, implementers, reviewers and acceptors run:
+
+```sh
+make task-cleanup PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=8
+```
+
+The owner's `task-start` or `task-result` records an ownership-bound checkout;
+independent decision roles record theirs through `decide` or `review`. Run these
+from the assigned linked worktree. The binding includes repository, issue,
+assignment, trusted role/session, worktree path, directory identity and branch. Another checkout or
+assignment cannot replace it. Legacy tasks without a binding require manual
+reconciliation; cleanup never infers ownership from cwd alone.
+
+`task-cleanup` verifies canonical ownership, the published PR's merge and issue
+closure. It refuses dirty worktrees, changed or externally checked-out branches,
+and local commits not demonstrably contained in the exact merged PR head.
+Unknown commit ancestry also refuses with one stderr line and exit 2 before
+removal. The main checkout and other agents' worktrees are protected.
+
+Before either deletion, cleanup atomically stores its bound removal plan in the
+git common directory under `factory-checkouts`. This is local state, never a
+committed artifact. It removes the worktree, then the local branch, and verifies
+both outcomes. A failure requires an explicit retry of the same command from
+the surviving main checkout (use an accessible CONFIG path). The persisted plan
+selects the original checkout and branch; retries refuse reused paths, changed
+branches or a different delivered candidate. Completed retries print
+`nothing to remove`, exit zero. `FORMAT=json` lists what this attempt removed.
+The command removes its current directory, so run it last from the worktree.
+Git operations are not transactional and may complete before an error is seen;
+readback and the saved plan reconcile these outcomes without guessing ownership.
+
+`deliver` deletes the remote head through the GitHub API after verified merge,
+then verifies absence independently of local branches. It does not use
+`gh pr merge --delete-branch`, which can fail on a checked-out local branch and
+skip remote deletion. Already absent, protected or fork branches receive a
+one-line note; an unexpected failure or changed remote head stops delivery.
+
 Coordinator launch settings come from the coordinator briefing’s launch table (JSON: `launch`). Use each role’s configured provider, model, optional effort and options when starting its T3 dialogue, including the coordinator’s own profile. Preserve absent effort and pass options through unchanged; do not invent launch settings. The harness provides guidance and does not launch agents.
 
 The sample configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.

@@ -17,6 +17,7 @@ let config: ReturnType<typeof configuration>;
 let issues: Map<number, { number: number; body: string; html_url: string; state: string; labels: { name: string }[] }>;
 let pulls: Map<number, { number: number; head: { sha: string; ref?: string; repo: { full_name: string } }; base: { sha: string }; state: string; draft: boolean; merged: boolean; merge_commit_sha: string | null; html_url: string; body: string; user: { login: string } }>;
 let behind: Set<number>;
+let branches: Set<string>;
 let merged: number[];
 let failure: string;
 let cleanBaseMerge: boolean;
@@ -41,7 +42,8 @@ function add(number: number, labels: string[] = [], at = bodyTime) {
   }
   state.requests = ['result', 'reviewer', 'acceptor'].map(id => ({ id, digest: 'a'.repeat(64), publication: { pr: number, sha: candidateSha, workCycle: 1, status: 'published', error: null } }));
   issues.set(number, { number, body: replaceBodyState(canonicalText, state), html_url: taskUrl(number), state: 'open', labels: labels.map(name => ({ name })) });
-  pulls.set(number, { number, head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'maddevsio/project-24-7' } }, base: { sha: 'b'.repeat(40) }, state: 'open', draft: false, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/project-24-7/pull/${number}`, body: '', user: { login: 'author' } });
+  branches.add(`feature-${number}`);
+  pulls.set(number, { number, head: { sha: candidateSha, ref: `feature-${number}`, repo: { full_name: 'maddevsio/project-24-7' } }, base: { sha: 'b'.repeat(40) }, state: 'open', draft: false, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/project-24-7/pull/${number}`, body: '', user: { login: 'author' } });
 }
 function edit(number: number, change: (state: BodyState) => void) {
   const issue = issues.get(number)!;
@@ -57,7 +59,7 @@ async function withQueueRoot(action: () => Promise<void>) {
 
 afterEach(() => { vi.useRealTimers(); });
 beforeEach(() => {
-  config = configuration(); issues = new Map(); pulls = new Map(); behind = new Set(); merged = []; failure = ''; cleanBaseMerge = false; prepareMerge = false; rejectPush = false; currentPr = 1; advanceBase = false; liveBase = 'b'.repeat(40); parents = new Map(); dispatches = [];
+  config = configuration(); issues = new Map(); pulls = new Map(); behind = new Set(); branches = new Set(); merged = []; failure = ''; cleanBaseMerge = false; prepareMerge = false; rejectPush = false; currentPr = 1; advanceBase = false; liveBase = 'b'.repeat(40); parents = new Map(); dispatches = [];
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     if (_command === 'git') {
@@ -91,7 +93,16 @@ beforeEach(() => {
     let result: unknown;
     if (endpoint === 'user') result = { login: 'blitz-1306' };
     else if (endpoint === root) result = { default_branch: 'main' };
-    else if (endpoint.includes('/branches/')) result = { commit: { sha: liveBase } };
+    else if (endpoint.includes('/branches/')) {
+      const ref = decodeURIComponent(endpoint.split('/branches/')[1]);
+      if (ref === 'main') result = { commit: { sha: liveBase } };
+      else {
+        if (!branches.has(ref)) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
+        result = { protected: false, commit: { sha: [...pulls.values()].find(pull => pull.head.ref === ref)!.head.sha } };
+      }
+    } else if (endpoint.includes('/git/refs/heads/')) {
+      branches.delete(decodeURIComponent(endpoint.split('/git/refs/heads/')[1])); result = {};
+    }
     else if (endpoint.includes('/compare/')) result = { behind_by: behind.has(currentPr) ? 1 : 0 };
     else if (endpoint.includes('/issues?')) result = [...issues.values()].filter(issue => issue.state === 'open');
     else if (endpoint.includes('/check-runs')) result = { total_count: 0, check_runs: [] };
@@ -111,6 +122,7 @@ it('delivers in configured priority, then oldest approval and issue order; rerun
   const result = await run();
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(4);
   expect(merged).toEqual([3, 2, 1, 4]); expect(result.delivered).toBe(4);
+  expect(branches.size).toBe(0);
   expect(renderDeliveryQueue(result).split('\n')).toHaveLength(6);
   expect((await run()).entries).toEqual([]);
 });
@@ -144,7 +156,7 @@ it('requires configured decision purposes rather than selecting unreviewed scope
   expect((await run()).entries).toEqual([]);
 });
 it('skips behind-main and stale decisions with named owners without stalling', async () => {
-  add(1); behind.add(1); expect((await run()).entries[0].next).toContain('worker: merge conflict; git fetch origin; git switch feature; git merge '); behind.clear();
+  add(1); behind.add(1); expect((await run()).entries[0].next).toContain('worker: merge conflict; git fetch origin; git switch feature-1; git merge '); behind.clear();
   pulls.get(1)!.head.sha = 'c'.repeat(40);
   add(2);
   expect(await run()).toMatchObject({ skipped: 1, delivered: 1, entries: [

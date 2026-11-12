@@ -138,6 +138,12 @@
     "permission": "github.update"
   },
   {
+    "name": "task-cleanup",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N [FORMAT=json]",
+    "description": "Remove your own worktree and branch after verified delivery",
+    "permission": null
+  },
+  {
     "name": "task-edit",
     "inputs": "PROJECT=id ROLE=coordinator|root SESSION=actual-thread-id ISSUE=N [INPUT=file.md] [STATE=auto|backlog DRY_RUN=1 FORMAT=text|json]",
     "description": "Edit requirements or state preserving metadata; only root may leave backlog",

@@ -1,0 +1,58 @@
+import * as fs from 'node:fs';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { dirname, join, resolve } from 'node:path';
+import { z } from 'zod';
+import type { Actor } from './authorization.js';
+import { VerbRefusal } from './verb-refusal.js';
+
+const identitySchema = z.strictObject({ repository: z.string(), issue: z.number(), assignmentId: z.string(), role: z.string(), sessionId: z.string() });
+type Identity = z.infer<typeof identitySchema>;
+const recordSchema = z.strictObject({ identity: identitySchema, path: z.string(), token: z.string(), branch: z.string().startsWith('refs/heads/'),
+  plan: z.strictObject({ sha: z.string().regex(/^[a-f0-9]{40}$/), head: z.string().regex(/^[a-f0-9]{40}$/), pr: z.number().int().positive(), done: z.boolean() }).nullable() });
+
+/** All process paths come from the trusted checkout and Git's own worktree list. */
+export function taskCheckout(identity: Identity) {
+  const cwd = fs.realpathSync(process.cwd());
+  const invoke = (root: string, args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const common = fs.realpathSync(resolve(cwd, invoke(cwd, ['rev-parse', '--git-common-dir'])));
+  const git = (...args: string[]) => invoke(common, args);
+  const remote = git('remote', 'get-url', 'origin');
+  if (![`https://github.com/${identity.repository}.git`, `https://github.com/${identity.repository}`, `git@github.com:${identity.repository}.git`].includes(remote)) throw new VerbRefusal('Checkout repository does not match task');
+  const trees = () => git('worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map(block => {
+    const fields = block.split('\0');
+    return { path: fields.find(f => f.startsWith('worktree '))!.slice(9), branch: fields.find(f => f.startsWith('branch '))?.slice(7), sha: fields.find(f => f.startsWith('HEAD '))!.slice(5) };
+  });
+  const file = join(common, 'factory-checkouts', createHash('sha256').update(JSON.stringify(identity)).digest('hex') + '.json');
+  const record = fs.existsSync(file) ? recordSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))) : null;
+  if (record && JSON.stringify(record.identity) !== JSON.stringify(identity)) throw new VerbRefusal('Checkout binding identity mismatch');
+  const save = (value: z.infer<typeof recordSchema>) => {
+    fs.mkdirSync(dirname(file), { recursive: true });
+    fs.writeFileSync(file + '.tmp', JSON.stringify(value), { mode: 0o600 });
+    fs.renameSync(file + '.tmp', file);
+  };
+  const occupied = (checkoutPath: string, branch: string) => fs.existsSync(dirname(file)) && fs.readdirSync(dirname(file)).filter(name => name.endsWith('.json')).some(name => {
+    const other = recordSchema.parse(JSON.parse(fs.readFileSync(join(dirname(file), name), 'utf8')));
+    return !other.plan?.done && (other.path === checkoutPath || other.branch === branch);
+  });
+  const fingerprint = (checkoutPath: string) => {
+    const info = fs.statSync(checkoutPath, { bigint: true });
+    return [info.dev, info.ino, info.birthtimeNs].join(':');
+  };
+  return { cwd, git, trees, record, save, occupied, fingerprint };
+}
+
+/** Called only after canonical ownership validation by the owner's own verbs. */
+export function bindTaskCheckout(repository: string, issue: number, assignmentId: string, actor: Actor) {
+  const identity = { repository, issue, assignmentId, ...actor };
+  const context = taskCheckout(identity);
+  const list = context.trees();
+  const own = list.find(w => w.path === context.cwd);
+  if (!own?.branch || own.path === list[0].path || own.branch === list[0].branch) throw new VerbRefusal('Task binding requires your linked worktree and its own branch');
+  if (context.record) {
+    if (context.record.path !== own.path || context.record.branch !== own.branch || context.record.token !== context.fingerprint(own.path) || context.record.plan) throw new VerbRefusal('Task checkout already bound or cleanup started');
+    return;
+  }
+  if (context.occupied(own.path, own.branch)) throw new VerbRefusal('Checkout or branch is already bound to another task/session');
+  context.save({ identity, path: own.path, token: context.fingerprint(own.path), branch: own.branch, plan: null });
+}
