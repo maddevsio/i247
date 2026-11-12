@@ -11,8 +11,8 @@ export function startupValidation(context: StartupInputs) {
       ci: 'Push; dispatch once per ci-status hint; make ci-status SHA=<full-head-sha> REF=<branch> PR=N WAIT=1; on success publish task-result immediately. Exact-SHA CI must pass make check.',
       failure: 'Read ci-status brief, fix, run make check in the project root and push.',
       ...(role.permissions.includes('work.submit') ? { structure: structureGuidance } : {}),
-      ...(roleId === config.topology.coordinator ? { throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, prompt green-CI owners for results, assign review after results, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
-    communication: roleId === config.topology.coordinator ? null : 'Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.',
+      ...(roleId === config.topology.coordinator ? { throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', toolCancellation: coordinatorPolicy.toolCancellation, action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, prompt green-CI owners for results, assign review after results, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
+    communication: communicationGuidance(context),
     runtime: `${trusted} ${decision ? `decide ROLE=${roleId} SESSION=<actual-T3-thread-id> ISSUE=N PR=N VERDICT=${decision.verdicts.positive} NOTES=/absolute/decision.txt CHECKOUT=<absolute-worker-worktree>` : role.permissions.includes('work.submit') ? `task-start ROLE=${roleId} SESSION=<actual-T3-thread-id> ISSUE=N CHECKOUT=<absolute-worker-worktree>` : `briefing ROLE=${roleId}`}`,
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
   };
@@ -76,4 +76,11 @@ export function workflowGuidance(context: StartupInputs) {
 function readinessHandoff(context: StartupInputs) {
   const { project, decision, role, roleId, config } = context;
   return project.githubReadiness ? { protocol: 'docs/worker-protocol.md', start: 'make task-status ISSUE=N', completion: decision ? `make decide ROLE=${roleId} SESSION=<bound-session> ISSUE=N PR=N VERDICT=${decision.verdicts.positive}|${decision.verdicts.negative} NOTES=decision.txt` : role.permissions.includes('work.submit') ? 'make task-result ROLE=<role> SESSION=<bound-session> ISSUE=N PR=N SUMMARY=<verified-result>' : null, check: 'make pr-status PR=N ISSUE=N', delivery: roleId === config.topology.coordinator && role.permissions.includes('github.update') ? 'make deliver ROLE=<role> SESSION=<bound-session> PR=N ISSUE=N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' } : null;
+}
+
+function communicationGuidance({ roleId, config, project }: StartupInputs): string {
+  if (roleId !== config.topology.coordinator) return 'Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.';
+  return project.supervisor
+    ? `Send blocking questions to the supervisor role via t3_thread_send, threadId: ${project.supervisor.threadId}.`
+    : 'Supervisor channel is not configured. Obtain projects.<project>.supervisor.threadId from the operator before routing blocking questions; never guess a thread.';
 }
