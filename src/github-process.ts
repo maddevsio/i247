@@ -8,7 +8,7 @@ const coreSchema = z.object({ resources: z.object({ core: z.object({
 }) }) });
 
 /** This endpoint does not consume the core quota; failures remain unknown. */
-export function githubCore() {
+function readCore() {
   try {
     countCall('gh', ['api', 'rate_limit']);
     const result = spawnSync('gh', ['api', '--hostname', 'github.com', 'rate_limit'], {
@@ -20,10 +20,18 @@ export function githubCore() {
   } catch { return null; }
 }
 
+/** Both capacity and admission use the same credentials and conservative window observation. */
+export function githubCore() {
+  const first = readCore();
+  const second = readCore();
+  if (!first || !second) return null;
+  return first.resets_at !== second.resets_at && first.remaining < second.remaining ? first : second;
+}
+
 export class GithubRateLimit extends VerbRefusal {}
 
 export function rethrowGithubRateLimit(error: unknown) {
-  if (error instanceof GithubRateLimit) throw error;
+  if (error instanceof VerbRefusal) throw error;
 }
 
 function checkRateLimit(stderr: unknown) {
@@ -37,15 +45,23 @@ export function githubExec(command: string, args: readonly string[], options: Ex
   const counts = commands.getStore();
   const viewer = command === 'gh' && args.length === 2 && args[0] === 'api' && args[1] === 'user';
   if (viewer && counts?.viewer !== undefined) return counts.viewer;
-  countCall(command, args);
-  try {
-    const result = execFileSync(command, args, { ...options, stdio: ['pipe', 'pipe', 'pipe'] });
-    if (viewer && counts) counts.viewer = result;
-    return result;
-  }
-  catch (error) {
-    checkRateLimit((error as { stderr?: unknown }).stderr);
-    throw error;
+  const method = args.indexOf('--method');
+  const read = command === 'gh' && args[0] === 'api' && (method === -1 || args[method + 1] === 'GET');
+  for (let attempt = 0; ; attempt++) {
+    countCall(command, args);
+    try {
+      const result = execFileSync(command, args, { ...options, stdio: ['pipe', 'pipe', 'pipe'] });
+      if (viewer && counts) counts.viewer = result;
+      return result;
+    } catch (error) {
+      const stderr = (error as { stderr?: unknown }).stderr;
+      checkRateLimit(stderr);
+      const status = String(stderr).match(/HTTP (500|502|503|504)\b/)?.[1];
+      const timeout = /ETIMEDOUT|timed? out|timeout|TLS handshake/i.test(String(stderr) + String((error as Error).message));
+      if (!read || (!status && !timeout)) throw error;
+      if (attempt === 2) throw new VerbRefusal(`GitHub unavailable (${status ? `HTTP ${status}` : 'network timeout'}); retry the same command`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100 * (attempt + 1));
+    }
   }
 }
 

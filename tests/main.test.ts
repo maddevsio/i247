@@ -17,7 +17,7 @@ vi.mock('../src/cli.js', () => ({ runCli: vi.fn() }));
 afterEach(() => { process.exitCode = undefined; vi.restoreAllMocks(); });
 
 it('prints expected refusals on one stderr line with exit 2 and preserves unexpected failures', async () => {
-  for (const expected of ['domain', 'schema', 'rate-limit', 'reserve', 'unexpected']) {
+  for (const expected of ['domain', 'schema', 'rate-limit', 'reserve', 'unavailable', 'unexpected']) {
 
     vi.resetModules();
     const { GithubReserve, VerbRefusal } = await import('../src/verb-refusal.js');
@@ -25,7 +25,7 @@ it('prints expected refusals on one stderr line with exit 2 and preserves unexpe
     const { GithubRateLimit } = await import('../src/github-process.js');
     const { z } = await import('zod');
     const schema = z.object({ profiles: z.object({ default: z.object({ effort: z.string() }) }) }).safeParse({ profiles: { default: { effort: 7 } } });
-    const error = expected === 'reserve' ? new GithubReserve('GitHub reserve: 1499 left < 1500, resets 14:33') : expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected === 'schema' ? schema.error : expected === 'domain' ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
+    const error = expected === 'unavailable' ? new VerbRefusal('GitHub unavailable (HTTP 503); retry the same command') : expected === 'reserve' ? new GithubReserve('GitHub reserve: 1499 left < 1500, resets 14:33') : expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected === 'schema' ? schema.error : expected === 'domain' ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
 
 
     vi.mocked(runCli).mockImplementation(() => { throw error; });
@@ -33,7 +33,7 @@ it('prints expected refusals on one stderr line with exit 2 and preserves unexpe
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     if (expected !== 'unexpected') {
       await import('../src/main.js');
-      expect(stderr.mock.calls).toEqual([[expected === 'reserve' ? 'GitHub reserve: 1499 left < 1500, resets 14:33\n' : expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : expected === 'domain' ? 'Refused: Delivery blocked: Missing result Review required\n' : 'Refused: profiles.default.effort: Invalid input: expected string, received number\n'], ['github calls: 0 (writes 0)\n']]);
+      expect(stderr.mock.calls).toEqual([[expected === 'unavailable' ? 'GitHub unavailable (HTTP 503); retry the same command\n' : expected === 'reserve' ? 'GitHub reserve: 1499 left < 1500, resets 14:33\n' : expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : expected === 'domain' ? 'Refused: Delivery blocked: Missing result Review required\n' : 'Refused: profiles.default.effort: Invalid input: expected string, received number\n'], ['github calls: 0 (writes 0)\n']]);
 
       expect(process.exitCode).toBe(2);
     } else {
@@ -126,7 +126,7 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   const mode = join(directory.path, 'mode');
   const input = join(directory.path, 'task.md');
   writeFileSync(input, '## Problem / goal\n\nGoal.\n\n## In scope\n\nScope.\n\n## Out of scope\n\nOther work.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review.\n');
-  writeFileSync(gh, `#!${process.execPath}\nconst fs = require('node:fs');\nif (process.argv.includes('rate_limit')) console.log(JSON.stringify({resources:{core:{remaining:0,limit:5000,reset:1794407580}}}));\nelse if (fs.readFileSync(${JSON.stringify(mode)}, 'utf8') === 'fail') { console.error('gh: API rate limit exceeded (HTTP 403)'); process.exitCode=1; }\nelse if (process.argv.includes('POST')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log(JSON.stringify({number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'})); }\nelse if (process.argv.includes('PATCH')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log('{}'); }\nelse if (process.argv.some(arg => arg.endsWith('/issues/99'))) console.log(fs.readFileSync(${JSON.stringify(join(directory.path, 'body'))}, 'utf8'));\nelse console.log(JSON.stringify(process.argv.includes('POST') ? {number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'} : {total_count:0,workflow_runs:[]}));\n`, { mode: 0o700 });
+  writeFileSync(gh, `#!${process.execPath}\nconst fs = require('node:fs');\nif (process.argv.includes('rate_limit')) console.log(JSON.stringify({resources:{core:{remaining:0,limit:5000,reset:1794407580}}}));\nelse if (fs.readFileSync(${JSON.stringify(mode)}, 'utf8') === 'fail') { console.error('gh: API rate limit exceeded (HTTP 403)'); process.exitCode=1; }\nelse if (process.argv.includes('--slurp')) console.log('[[]]');\nelse if (process.argv.includes('POST')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log(JSON.stringify({number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'})); }\nelse if (process.argv.includes('PATCH')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log('{}'); }\nelse if (process.argv.some(arg => arg.endsWith('/issues/99'))) console.log(fs.readFileSync(${JSON.stringify(join(directory.path, 'body'))}, 'utf8'));\nelse console.log(JSON.stringify(process.argv.includes('POST') ? {number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'} : {total_count:0,workflow_runs:[]}));\n`, { mode: 0o700 });
   const args = ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'sample', command,
     ...(command === 'ci-status' ? ['--sha', 'a'.repeat(40)] : ['--role', 'coordinator', '--session', 'root', '--title', 'Task', '--input-file', input])];
   const options = { env: { ...process.env, PATH: `${directory.path}:${process.env.PATH}` }, encoding: 'utf8' as const, timeout: 30000 };
@@ -134,7 +134,7 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   const refused = spawnSync(process.execPath, args, options);
   expect(refused.status).toBe(2);
   expect(refused.stdout).toBe('');
-  expect(refused.stderr).toBe(`GitHub rate limit: 0 left, resets 14:33\ngithub calls: 2 (writes ${command === 'task-new' ? 1 : 0})\n`);
+  expect(refused.stderr).toBe(`GitHub rate limit: 0 left, resets 14:33\ngithub calls: 3 (writes 0)\n`);
   writeFileSync(mode, 'success');
   const retry = spawnSync(process.execPath, args, options);
   expect(retry.status).toBe(0);
