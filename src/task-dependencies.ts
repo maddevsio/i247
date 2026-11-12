@@ -1,4 +1,4 @@
-import { defaultPolicy } from './policy.js';
+import { defaultPolicy, taskLabelEqual } from './policy.js';
 import { retirePublications, supersedePublications } from './publication-state.js';
 import { readBodyState, refusePendingPublication } from './github-body.js';
 import { VerbRefusal } from './verb-refusal.js';
@@ -48,7 +48,7 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   const endpoint = `repos/${settings.repository}/issues/${number}`;
   const observe = () => issueSchema.extend({ number: z.literal(number) }).parse(github(endpoint));
   const issue = observe();
-  if (issue.labels.some(l => l.name === policy.taskBacklogLabel)) throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
+  if (issue.labels.some(l => taskLabelEqual(l.name, policy.taskBacklogLabel))) throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
   const metadata = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${number}`);
   supersedePublications(settings, metadata);
   refusePendingPublication(metadata);
@@ -60,12 +60,12 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   const retired = retirePublications(settings, number);
   const labels = issue.labels.map(label => label.name);
   const mutate = (args: string[]) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
-  if (!labels.includes(policy.taskReadyLabel)) mutate([`${endpoint}/labels`, '--method', 'POST', '-f', `labels[]=${policy.taskReadyLabel}`]);
-  if (!observe().labels.some(label => label.name === policy.taskReadyLabel)) throw new Error('Ready label readback failed; retry task-ready');
-  if (labels.includes(policy.taskWaitingLabel)) mutate([`${endpoint}/labels/${encodeURIComponent(policy.taskWaitingLabel)}`, '--method', 'DELETE']);
+  if (!labels.some(name => taskLabelEqual(name, policy.taskReadyLabel))) mutate([`${endpoint}/labels`, '--method', 'POST', '-f', `labels[]=${policy.taskReadyLabel}`]);
+  if (!observe().labels.some(label => taskLabelEqual(label.name, policy.taskReadyLabel))) throw new Error('Ready label readback failed; retry task-ready');
+  if (labels.some(name => taskLabelEqual(name, policy.taskWaitingLabel))) mutate([`${endpoint}/labels/${encodeURIComponent(policy.taskWaitingLabel)}`, '--method', 'DELETE']);
   const after = observe();
-  if (after.state !== 'open' || !after.labels.some(label => label.name === policy.taskReadyLabel) || after.labels.some(label => label.name === policy.taskWaitingLabel)) throw new Error('Ready transition readback failed; retry task-ready');
-  return { issue: number, dependencies, changed: retired || !labels.includes(policy.taskReadyLabel) || labels.includes(policy.taskWaitingLabel) };
+  if (after.state !== 'open' || !after.labels.some(label => taskLabelEqual(label.name, policy.taskReadyLabel)) || after.labels.some(label => taskLabelEqual(label.name, policy.taskWaitingLabel))) throw new Error('Ready transition readback failed; retry task-ready');
+  return { issue: number, dependencies, changed: retired || !labels.some(name => taskLabelEqual(name, policy.taskReadyLabel)) || labels.some(name => taskLabelEqual(name, policy.taskWaitingLabel)) };
 }
 
 const promotionError = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -81,7 +81,7 @@ export function readyDependents(settings: ReadinessConfig) {
   }
   const promoted: number[] = [];
   const deferred: { issue: number; reason: string }[] = [];
-  for (const issue of issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === policy.taskBacklogLabel) && issue.labels.some(label => label.name === policy.taskWaitingLabel) && parseDependencies(issue.body ?? '')?.includes(settings.issue))) {
+  for (const issue of issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => taskLabelEqual(label.name, policy.taskBacklogLabel)) && issue.labels.some(label => taskLabelEqual(label.name, policy.taskWaitingLabel)) && parseDependencies(issue.body ?? '')?.includes(settings.issue))) {
     try {
       if (observeDependencies(settings.repository, issue.body!).items.every(item => item.satisfied)) promoted.push(readyTask(settings, issue.number).issue);
     } catch (error) {

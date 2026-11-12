@@ -40,3 +40,14 @@ it('bounds raw NOTES by the selected character policy before trimming', () => {
   expect(() => validateNotesLength('   ', 4)).toThrow('must contain');
   expect(() => validateNotesLength('x'.repeat(18000), 18000)).not.toThrow();
 });
+
+it('rejects case-only label collisions in factory policy and across project inheritance', () => {
+  const config = configuration();
+  const { policy: inherited, ...project } = config.projects.sample;
+  expect(inherited.taskReadyLabel).toBe('ready');
+  for (const [first, second] of [['taskReadyLabel', 'taskWaitingLabel'], ['taskReadyLabel', 'taskBacklogLabel'], ['taskWaitingLabel', 'taskBacklogLabel']]) {
+    const policy = { [first]: 'Ready', [second]: 'ready' };
+    expect(() => parseConfig({ ...config, policy })).toThrow('Task labels must differ');
+    expect(() => parseConfig({ ...config, policy: { [first]: 'Ready' }, projects: { sample: { ...project, policy: { [second]: 'ready' } } } })).toThrow('Task labels must differ');
+  }
+});

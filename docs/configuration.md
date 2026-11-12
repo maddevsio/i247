@@ -33,7 +33,7 @@ can therefore be repaired by a normal next command without a manual body edit.
 `policy:` accepts the keys below at factory level and under each project. Resolution
 is built-in defaults, then factory values, then that project's explicitly supplied
 keys. Omitted project keys inherit factory values. Unknown keys, nonpositive or
-unsafe integers, equal task labels, and an initial CI interval above its cap are
+unsafe integers, case-insensitively equal task labels, and an initial CI interval above its cap are
 rejected before commands run. Durations cannot exceed the Node timer maximum
 (2147483647 ms). Labels are nonempty, trimmed, at most 50 characters, and cannot
 contain commas or line breaks.

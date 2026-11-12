@@ -28,6 +28,11 @@ export type Policy = z.infer<typeof policySchema>;
 
 export function validatePolicy(policy: Policy): Policy {
   if (policy.ciWaitInitialMs > policy.ciWaitMaxMs) throw new Error('CI initial interval must not exceed maximum');
-  if (new Set([policy.taskReadyLabel, policy.taskWaitingLabel, policy.taskBacklogLabel]).size !== 3) throw new Error('Task labels must differ');
+  if (new Set([policy.taskReadyLabel, policy.taskWaitingLabel, policy.taskBacklogLabel].map(name => name.toLowerCase())).size !== 3) throw new Error('Task labels must differ');
   return policy;
+}
+
+/** GitHub label identity is case-insensitive; retain configured spelling for writes. */
+export function taskLabelEqual(left: string, right: string): boolean {
+  return left.toLowerCase() === right.toLowerCase();
 }

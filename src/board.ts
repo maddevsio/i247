@@ -1,3 +1,4 @@
+import { taskLabelEqual } from './policy.js';
 import { supersedePublications } from './publication-state.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -44,7 +45,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
     } else if (candidates.length > 1) {
       actor = 'coordinator'; next = 'Reconcile multiple candidate PRs';
     } else if (!task.assignment?.active) {
-      actor = 'coordinator'; next = 'Verify admission and assign implementer'; actionable = task.labels.includes(project.policy.taskReadyLabel);
+      actor = 'coordinator'; next = 'Verify admission and assign implementer'; actionable = task.labels.some(name => taskLabelEqual(name, project.policy.taskReadyLabel));
     } else if (!task.requirementsCurrent || task.publication.some(item => item.status === 'pending')) {
       next = task.next; actionable = true;
     } else if (readiness) {

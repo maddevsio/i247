@@ -408,3 +408,15 @@ it('uses project labels and input limits while editing existing tasks', () => {
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run(['--dry-run'])).toThrow('Task input exceeds 5 bytes');
 });
+
+it('accepts canonical label casing on edit readback and reuses a completed case-only retry', () => {
+  const s = editing();
+  s.f.config.projects.sample.policy.taskReadyLabel = 'Ready';
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  s.f.afterWrite(() => { for (const label of s.f.issues.get(8)!.labels) label.name = label.name.toLowerCase(); });
+  s.run();
+  expect(s.f.issues.get(8)!.labels).toEqual([{ name: 'ready' }]);
+  const requests = s.f.state().requests.length;
+  s.run();
+  expect(s.f.state().requests).toHaveLength(requests);
+});
