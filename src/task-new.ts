@@ -15,9 +15,9 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'parent', 'depends', 'blocks', 'found-in', 'dry-run', 'format', 'state', 'priority'];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
       !values.config || !values.project || !values.role || !values.session || !values.title || !values['input-file']) throw new VerbRefusal('task-new requires config, project, trusted role/session, title and input-file; no extra arguments');
-  const requestedState = taskState(values.state);
+  const requestedState = taskState(values.state === 'ready' ? 'auto' : values.state);
   const { role, project, readiness } = issueWriter(values, false);
-  const priority = requestedPriority(project.priorities, values.priority);
+  const priority = requestedState === 'backlog' && values.priority === undefined ? null : requestedPriority(project.priorities, values.priority ?? '');
   const title = String(values.title).trim();
   if (!title || title.length > 256 || Array.from(title).some(character => character.charCodeAt(0) < 32)) throw new VerbRefusal('Title must be non-empty, single-line and at most 256 characters');
   const locale = translations[project.language] ?? english;
@@ -29,7 +29,7 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   const repository = readiness.repository;
   const { body, ready } = renderTaskTemplate(repository, locale, taskText(text, locale), links);
   const label = requestedState === 'backlog' ? 'backlog' : ready ? 'ready' : 'waiting';
-  const payload = { title, body, labels: [label, `priority:${priority}`] };
+  const payload = { title, body, labels: [label, ...(priority === null ? [] : [`priority:${priority}`])] };
   if (values['dry-run']) {
     const preview = { dryRun: true, repository, language: project.language, ...payload };
     write(values.format === 'json' ? `${JSON.stringify({ dryRun: true, label, repository, next: 'Inspect the body below; run without DRY_RUN=1 to create the issue.' })}\n` : renderTaskNew(preview));
