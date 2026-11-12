@@ -37,16 +37,16 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   if (disposition === 'moved') verbState.f.pull.head.sha = data.previousSha;
   if (disposition === 'closed') verbState.f.pull.state = 'closed';
   if (disposition === 'merged') verbState.f.pull.merged = true;
-  const settings = readinessForIssue(verbState.f.config.projects.sample.githubReadiness!, 8);
+  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
   const task = ownerTaskStatus.projectTaskStatus(settings, 8);
   expect(task.publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: pending.id, status: 'superseded' })]));
   expect(prStatus(settings, observePr(settings, 17)).publication).toContain('superseded');
-  expect(() => ownerGithubUpdate.recordGithubDecision(verbState.f.config, data.actors.reviewer, { projectId: 'sample', issue: 8, requestId: pending.id, action: 'retry' })).toThrow(ownerVerbRefusal.VerbRefusal);
+  expect(() => ownerGithubUpdate.recordGithubDecision(verbState.f.config, data.actors.reviewer, { projectId: 'example', issue: 8, requestId: pending.id, action: 'retry' })).toThrow(ownerVerbRefusal.VerbRefusal);
   expect(() => review()).toThrow(ownerVerbRefusal.VerbRefusal);
   expect(verbState.f.state().decisions[0]).toEqual(recorded);
   run('task-result', { pr: 17, summary: 'Fresh result after supersession' });
   verbState.f.config.roles.replacement = { ...verbState.f.config.roles.reviewer };
-  verbState.f.config.projects.sample.githubReadiness!.decisions!.review.roles.push('replacement');
+  verbState.f.config.projects.example.githubReadiness!.decisions!.review.roles.push('replacement');
   assign('replacement');
   run('task-release', { targetRole: 'replacement' }, data.actors.coordinator);
   expect(verbState.f.state().requests.find(r => r.id === pending.id)!.publication!.status).toBe('superseded');
@@ -57,13 +57,13 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   for (const command of ['task-status', 'pr-status']) {
     for (const format of ['json', 'text']) {
       const output: string[] = [];
-      ownerCli.runCli(['--config', config, '--project', 'sample', '--issue', '8', ...(command === 'pr-status' ? ['--pr', '17'] : []), '--format', format, command], value => output.push(value));
+      ownerCli.runCli(['--config', config, '--project', 'example', '--issue', '8', ...(command === 'pr-status' ? ['--pr', '17'] : []), '--format', format, command], value => output.push(value));
       expect(output.join('')).toContain('superseded');
     }
   }
   directory.remove();
   verbState.f.pull.head.sha = data.candidateSha; verbState.f.pull.state = 'open'; verbState.f.pull.merged = false;
-  expect(() => ownerGithubUpdate.recordGithubDecision(verbState.f.config, data.actors.reviewer, { projectId: 'sample', issue: 8, requestId: pending.id, action: 'retry' })).toThrow('Publication superseded');
+  expect(() => ownerGithubUpdate.recordGithubDecision(verbState.f.config, data.actors.reviewer, { projectId: 'example', issue: 8, requestId: pending.id, action: 'retry' })).toThrow('Publication superseded');
   run('task-result', { pr: 17, summary: 'Restored candidate verified again' });
   expect(() => review()).toThrow('Publication superseded');
 });
@@ -85,7 +85,7 @@ it.each(['review', 'decide'])('retires a stale pending %s after a historical req
   const directory = temporaryDirectory('stale-review-edit-');
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(config, JSON.stringify(verbState.f.config));
-  const edit = () => ownerCli.runCli(['task-edit', '--config', config, '--project', 'sample', '--role', 'coordinator', '--session', 'director', '--issue', '8', '--state', 'auto'], () => {});
+  const edit = () => ownerCli.runCli(['task-edit', '--config', config, '--project', 'example', '--role', 'coordinator', '--session', 'director', '--issue', '8', '--state', 'auto'], () => {});
   expect(edit).toThrow(/wait for|Publication pending/);
   directory.remove();
   verbState.f.issues.get(8)!.body += '\nRequirements narrowed by the historical task-edit.\n';
@@ -111,10 +111,10 @@ it.each(['task-ready', 'deliver', 'pr-status-update'])('persists retirement befo
     verbState.f.pull.draft = false;
     expect(() => run(command, { pr: 17 }, data.actors.coordinator)).toThrow('Delivery blocked');
   } else {
-    const settings = readinessForIssue(verbState.f.config.projects.sample.githubReadiness!, 8);
+    const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
     prCheck(settings, 17);
   }
   expect(verbState.f.state().requests.find(r => r.id === 'abandoned')!.publication!.status).toBe('superseded');
   verbState.f.pull.head.sha = data.previousSha;
-  expect(ownerTaskStatus.projectTaskStatus(readinessForIssue(verbState.f.config.projects.sample.githubReadiness!, 8), 8).publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: 'abandoned', status: 'superseded' })]));
+  expect(ownerTaskStatus.projectTaskStatus(readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8), 8).publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: 'abandoned', status: 'superseded' })]));
 });

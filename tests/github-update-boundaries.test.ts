@@ -16,14 +16,14 @@ return entries.map((record, i) => ({ id: i + 1, user: { login: 'blitz-1306' }, c
 }
 
 it('migrates only the actual legacy assignment/binding, preserves snapshot provenance, and rejects ambiguous or foreign history', () => {
-const input = { projectId: 'sample', issue: 8, expectedVersion: 0, requestId: 'legacy-to-body', action: 'reconcile' };
+const input = { projectId: 'example', issue: 8, expectedVersion: 0, requestId: 'legacy-to-body', action: 'reconcile' };
 ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body = ownerGithubUpdateFixture.canonicalText+'\nNew requirement.\n';
 ownerGithubUpdateFixture.updateState.f.comments.set(8, legacyRecords());
 expect(ownerGithubUpdateFixture.update(input).status).toBe('recorded');
 expect(ownerGithubUpdateFixture.updateState.f.state().assignment).toMatchObject({ id: 'legacy-owned', owner: 'legacy-worker', sessionId: ownerGithubUpdateFixture.actors.implementer.sessionId });
 expect(ownerGithubUpdateFixture.updateState.f.state().legacy.references).toHaveLength(3);
 expect(ownerGithubUpdateFixture.updateState.f.state().requirementsHistory[0].requirements.snapshot).toBe(ownerGithubUpdateFixture.canonicalText);
-expect(ownerGithubUpdateFixture.update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: false, status: 'recorded' });
+expect(ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: false, status: 'recorded' });
 const failures = ['duplicate', 'no-binding', 'wrong-session', 'wrong-role', 'wrong-issue', 'wrong-cycle'];
 for (const failure of failures) {
   ownerGithubUpdateFixture.updateState.f = ownerGithubUpdateFixture.githubFixture(); ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body = ownerGithubUpdateFixture.canonicalText;
@@ -117,7 +117,7 @@ const mutators = [
 const baseline = ownerGithubUpdateFixture.updateState.f.state();
 for (const change of mutators) { const state = structuredClone(baseline); change(state); ownerGithubUpdateFixture.updateState.f.setState(state); expect(() => ownerGithubUpdateFixture.decide(ownerGithubUpdateFixture.decision('invalid'))).toThrow('assignment/cycle/scope'); }
 ownerGithubUpdateFixture.updateState.f.setState(baseline);
-ownerGithubUpdateFixture.updateState.f.config.projects.sample.githubReadiness!.decisionRoles = undefined;
+ownerGithubUpdateFixture.updateState.f.config.projects.example.githubReadiness!.decisionRoles = undefined;
 expect(() => ownerGithubUpdateFixture.decide(ownerGithubUpdateFixture.decision('no-role-contract'))).toThrow('assignment/cycle/scope');
 });
 
@@ -148,7 +148,7 @@ expect(() => publishReadiness(ownerGithubUpdateFixture.settings(), 17, ownerGith
 it('releases the actual stopped legacy primary without impersonating it or inventing ownership', () => {
 ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body = ownerGithubUpdateFixture.canonicalText;
 ownerGithubUpdateFixture.updateState.f.comments.set(8, legacyRecords());
-const input = { projectId: 'sample', issue: 8, expectedVersion: 0, requestId: 'retire-legacy', action: 'release',
+const input = { projectId: 'example', issue: 8, expectedVersion: 0, requestId: 'retire-legacy', action: 'release',
   assignmentId: 'legacy-owned', workCycle: 1, disposition: 'stopped', reason: 'Native thread is stopped', reference: 't3-thread://v2/env/actual' };
 expect(() => ownerGithubUpdateFixture.update({ ...input, assignmentId: 'foreign' }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('Current primary');
 expect(ownerGithubUpdateFixture.update(input, ownerGithubUpdateFixture.actors.coordinator)).toMatchObject({ status: 'recorded', changed: true });

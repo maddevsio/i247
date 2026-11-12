@@ -17,7 +17,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
     observer: [...reads, 'capacity'],
   };
   for (const [role, names] of Object.entries(roles)) {
-    const source = startupContext(config, role, 'sample');
+    const source = startupContext(config, role, 'example');
     const context = JSON.parse(source);
     for (const output of [source, renderBriefing(source)]) {
       if (role === 'coordinator') expect(output).not.toContain('never ask the user');
@@ -76,8 +76,8 @@ it('shows queued duration at observation time without changing CI facts or other
 it('keeps product briefing within ten lines and makes human handoff explicit only when enabled', () => {
   const config = configuration();
   const policy = { roles: ['acceptor'], criterion: 'TASK-ACCEPTANCE', marker: 'Acceptance', verdicts: { positive: 'accept', negative: 'reject' }, required: 'all' as const, kind: 'agent' as const, guidance: 'product' as const, humanHandoff: false };
-  config.projects.sample.githubReadiness!.decisions = { acceptance: policy };
-  const brief = () => renderBriefing(startupContext(config, 'acceptor', 'sample'));
+  config.projects.example.githubReadiness!.decisions = { acceptance: policy };
+  const brief = () => renderBriefing(startupContext(config, 'acceptor', 'example'));
   expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
   expect(brief()).toContain('every AC-NN');
   expect(brief()).not.toContain('NOTES must contain ## For a human');
@@ -86,12 +86,12 @@ it('keeps product briefing within ten lines and makes human handoff explicit onl
   policy.humanHandoff = true;
   expect(brief()).toContain('NOTES must contain ## For a human');
   expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
-  expect(renderBriefing(startupContext(config, 'coordinator', 'sample'))).toContain('Assign acceptors after review passed');
+  expect(renderBriefing(startupContext(config, 'coordinator', 'example'))).toContain('Assign acceptors after review passed');
 });
 
 it('advertises finding to a configured root with publication authority', () => {
   const config = configuration();
   config.roles.root = { profile: config.roles.coordinator.profile, permissions: ['github.update'] };
-  const source = startupContext(config, 'root', 'sample');
+  const source = startupContext(config, 'root', 'example');
   expect(JSON.parse(source).commands.map((entry: { command: string }) => entry.command)).toContain('make finding');
 });

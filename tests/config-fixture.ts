@@ -4,6 +4,7 @@ import type { FactoryConfig } from '../src/config.js';
 
 export function configuration(): FactoryConfig {
   const config = ownerConfigFile.loadConfig('examples/factory.yaml');
-  delete config.projects.sample.operatingRules;
+  config.projects = { example: config.projects.i247 ?? config.projects.example };
+  delete config.projects.example.operatingRules;
   return config;
 }

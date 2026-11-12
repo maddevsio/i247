@@ -18,7 +18,7 @@ it.each(['pending', 'published'])('refuses the second writer during the result %
     expect(() => review()).toThrow(`wait for implementer-8 task-result ${receipt.id} to finish since`);
     expect(verbState.f.calls.filter(c => c.patch)).toHaveLength(before);
     expect(verbState.comments).toHaveLength(0);
-    expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.projects.sample.githubReadiness!, 8).commands.find(r => r.requestId === receipt.id)).toMatchObject({ finishedAt: null });
+    expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.projects.example.githubReadiness!, 8).commands.find(r => r.requestId === receipt.id)).toMatchObject({ finishedAt: null });
   });
   run('task-result', { pr: 17, summary: 'Done' });
   expect(observed).toBe(true);
@@ -29,10 +29,10 @@ it.each(['pending', 'published'])('refuses the second writer during the result %
 
 
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
-  verbState.f.config.projects.sample.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'in-progress', color: 'ededed' } };
-  verbState.f.config.projects.sample.githubReadiness!.taskDefaults = data.configuration().projects.sample.githubReadiness!.taskDefaults;
-  verbState.f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes = verbState.f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'decision');
-  expect(verbState.f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.map(row => row.source)).toEqual(['result', 'ci', 'review']);
+  verbState.f.config.projects.example.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'in-progress', color: 'ededed' } };
+  verbState.f.config.projects.example.githubReadiness!.taskDefaults = data.configuration().projects.example.githubReadiness!.taskDefaults;
+  verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes = verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'decision');
+  expect(verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.map(row => row.source)).toEqual(['result', 'ci', 'review']);
   const state = data.canonicalState(); state.assignment = null; state.binding = null; verbState.f.setState(state);
   const assignment = assign('implementer', data.actors.implementer.sessionId);
   expect(assign('implementer', data.actors.implementer.sessionId).requestId).toBe(assignment.requestId);
@@ -131,7 +131,7 @@ it('enforces roles, ownership, configured contracts, response identity and unamb
   expect(() => run('task-result', { pr: 17, summary: 'Done' })).toThrow('another PR');
   verbState.f.issues.get(8)!.number = 99;
   expect(() => run('task-start')).toThrow('another issue');
-  delete verbState.f.config.projects.sample.githubReadiness;
+  delete verbState.f.config.projects.example.githubReadiness;
   expect(() => run('task-start')).toThrow('BODY contract');
 });
 
@@ -153,7 +153,7 @@ it('blocks delivery before readiness and recovers merge/closure failures without
   run('task-result', { pr: 17, summary: 'Done' });
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('open, ready');
   verbState.f.pull.draft = false;
-  verbState.f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Fix CI', requiredForDelivery: true });
+  verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Fix CI', requiredForDelivery: true });
   verbState.f.checks[0].conclusion = 'failure';
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow(ownerVerbRefusal.VerbRefusal);
   verbState.f.checks[0].conclusion = 'success';
@@ -170,6 +170,6 @@ it('derives stable aliases, advances aliases with the cycle and derives configur
   expect(verbState.f.state().binding?.link).toBe('t3-thread://v2/test-env/builder');
   expect(run('task-start')).toMatchObject({ alias: 'implementer-8-c2' });
   expect(assign()).toMatchObject({ alias: 'reviewer-8-c2' });
-  delete verbState.f.config.projects.sample.githubReadiness!.decisionRoles;
+  delete verbState.f.config.projects.example.githubReadiness!.decisionRoles;
   expect(() => assign('unknown-role')).toThrow('no duplicate ownership');
 });

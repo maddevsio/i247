@@ -63,12 +63,12 @@ it('reads notes and maps meaning arguments, rejecting malformed selectors and ex
 
 it('enforces coordinator identity and exposes task-ready CLI JSON and text', () => {
   verbState.f.issues.get(8)!.body = data.header('—');
-  const input = { command: 'task-ready', projectId: 'sample', issue: 8 };
+  const input = { command: 'task-ready', projectId: 'example', issue: 8 };
   expect(() => ownerTaskVerbs.runTaskVerb(data.configuration(), data.actors.implementer, input)).toThrow(ownerVerbRefusal.VerbRefusal);
   expect(ownerTaskVerbs.runTaskVerb(data.configuration(), data.actors.coordinator, input)).toMatchObject({ command: 'task-ready', result: { issue: 8 } });
   for (const format of ['json', 'text']) {
     const write = vi.fn();
-    ownerCli.runCli(['task-ready', '--config', fixtureFile.path, '--project', 'sample', '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
+    ownerCli.runCli(['task-ready', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
     expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"changed":false' : 'Ready: #8');
   }
 });

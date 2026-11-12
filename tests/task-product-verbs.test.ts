@@ -89,7 +89,7 @@ it('shares review-alias retry receipts and supports purpose and verdict words be
   const settings = configured(); assign();
   const original = review();
   const progress = vi.fn();
-  const alias = ownerTaskVerbs.runTaskVerb(verbState.f.config, data.actors.reviewer, { command: 'decide', projectId: 'sample', issue: 8, pr: 17, verdict: 'approve', notes: 'Independent evidence' }, progress);
+  const alias = ownerTaskVerbs.runTaskVerb(verbState.f.config, data.actors.reviewer, { command: 'decide', projectId: 'example', issue: 8, pr: 17, verdict: 'approve', notes: 'Independent evidence' }, progress);
   expect(progress).toHaveBeenCalledWith('decide: recording decision and observing candidate readiness...\n');
   expect(alias.requestId).toBe(original.requestId);
   expect(verbState.comments).toHaveLength(1);
@@ -109,8 +109,8 @@ it('supports legacy acceptance roles and reports unknown after their policy is r
   assign(); review(); verbState.comments = []; assign('acceptor'); decide();
 
   expect(verbState.comments[0].body).toContain(`Acceptance: ACCEPT @ ${data.candidateSha}`);
-  delete verbState.f.config.projects.sample.githubReadiness!.decisionRoles;
-  const contract = readinessForIssue(verbState.f.config.projects.sample.githubReadiness!, 8);
+  delete verbState.f.config.projects.example.githubReadiness!.decisionRoles;
+  const contract = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
   expect(ownerTaskStatus.projectTaskStatus(contract, 8).decisions.at(-1)!.decision).toBeNull();
   expect(ownerPrStatus.prStatus(contract, observePr(contract, 17)).rows.find(row => row.id === 'ACCEPTANCE')!.verdict).toBe('unknown');
 });

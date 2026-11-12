@@ -55,7 +55,7 @@ policy:
   decisionNotesCharacters: 16000
   taskInputBytes: 60000
 projects:
-  sample:
+  example:
     # Existing project fields omitted here.
     policy:
       ciWaitTimeoutMs: 900000
@@ -96,7 +96,7 @@ records the invariant boundary and deferred migration areas under
 
 | Already configured policy / source owner | Default | Existing key / task owner |
 | --- | --- | --- |
-| GitHub reserve, `capacity.ts`, assignment | 1500; sample overrides 1000 | `projects.*.capacity.github.reserve`, #149 |
+| GitHub reserve, `capacity.ts`, assignment | 1500; factory config overrides 1000 | `projects.*.capacity.github.reserve`, #149 |
 | Task priorities, `task-priority.ts` | high, medium, low | `projects.*.priorities`, #164 |
 | Delivery queue priorities, `deliver-queue.ts` | urgent, high, medium, low | `deliveryQueue.priorityLabels`, #164 |
 | Queue state, Git timeout and CI wait, `queue-merge.ts`, `queue-ci.ts` | `.state/delivery-queue`, 30 s, 60 s, 30 min | `deliveryQueue.stateDirectory`, `gitTimeoutMs`, `ciPollIntervalMs`, `ciWaitTimeoutMs` |

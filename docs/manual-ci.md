@@ -3,8 +3,10 @@
 The [exact-candidate CI decision](adr/active/0024-exact-candidate-ci.md)
 records trigger and evidence policy. Use the following observation workflow.
 
+For this repository's default configuration:
+
 ```sh
-make ci-status PROJECT=sample SHA=<full-head-sha> PR=<number> REF=<feature-branch>
+make ci-status PROJECT=i247 SHA=<full-head-sha> PR=<number> REF=<feature-branch>
 ```
 
 Read the returned `next` action:
