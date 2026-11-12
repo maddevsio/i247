@@ -82,7 +82,7 @@ it('rejects bad selectors, identity, project, title and references before writes
     ] as [string[], string][]) expect(() => s.run([], args)).toThrow(error);
     for (const extra of [['extra'], ['--db', 'state']]) expect(() => s.run(extra)).toThrow('requires');
     for (const [flag, value] of [['parent', '#1,#2'], ['depends', '#1,#1'], ['blocks', '1'], ['depends', '#9007199254740992']]) expect(() => s.run([`--${flag}`, value])).toThrow(/references|parents/);
-    delete s.config.projects.sample.githubReadiness;
+    delete s.config.projects.example.githubReadiness;
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     expect(() => s.run()).toThrow('repository');
     expect(s.gh).not.toHaveBeenCalled();
@@ -114,7 +114,7 @@ it('normalizes CRLF and leaves fenced examples outside structural validation', (
 
 it('localizes Russian fields and headings, accepts English fallback, and falls back for unknown locales', () => {
   const s = scenario();
-    s.config.projects.sample.language = 'ru';
+    s.config.projects.example.language = 'ru';
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     s.run(['--dry-run'], s.textArgs);
     const body: string = s.output[0].split('\n\n').slice(1).join('\n\n');
@@ -125,7 +125,7 @@ it('localizes Russian fields and headings, accepts English fallback, and falls b
     files.writeFileSync(s.input, body.slice(body.indexOf('## ')).replace(quality, '- [ ] **AC-02** — make check и CI check зелёные на head SHA; независимое ревью.'));
     s.run(['--dry-run'], s.textArgs);
     expect(s.output[1].split('\n\n').slice(1).join('\n\n')).toContain('независимое ревью');
-    s.config.projects.sample.language = 'fr';
+    s.config.projects.example.language = 'fr';
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     files.writeFileSync(s.input, source);
     s.run(['--dry-run'], s.textArgs);
@@ -135,13 +135,13 @@ it('localizes Russian fields and headings, accepts English fallback, and falls b
 
 it.each(['en', 'ru'])('assigns a generated %s task through the owning harness and retains requirements on retry', language => {
   const s = scenario();
-  s.config.projects.sample.language = language;
+  s.config.projects.example.language = language;
   files.writeFileSync(s.configPath, JSON.stringify(s.config));
   s.run(['--dry-run'], s.textArgs);
   const body: string = s.output[0].split('\n\n').slice(1).join('\n\n');
   const fixture = githubFixture();
   fixture.issues.get(18)!.body = body;
-  const operation = { action: 'assign', projectId: 'sample', issue: 18, expectedVersion: 0, requestId: 'new-task-assignment',
+  const operation = { action: 'assign', projectId: 'example', issue: 18, expectedVersion: 0, requestId: 'new-task-assignment',
     targetId: 'new-owner', targetOwner: 'new-worker', targetRole: 'implementer', targetSession: 'new-task-thread',
     targetReference: 't3-thread://v2/test/new-task-thread', scope: ['SCOPE'] };
   const clock = () => new Date(bodyTime);

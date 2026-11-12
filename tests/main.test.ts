@@ -30,7 +30,7 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
   const directory = temporaryDirectory('oversize-notes-');
   const notes = join(directory.path, 'notes.md');
   writeFileSync(notes, 'x'.repeat(16001));
-  const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'sample', '--role', 'reviewer', '--session', 'test', '--issue', '8', '--pr', '17', '--verdict', 'approve', '--notes', notes, command], { cwd: process.cwd(), env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+  const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'example', '--role', 'reviewer', '--session', 'test', '--issue', '8', '--pr', '17', '--verdict', 'approve', '--notes', notes, command], { cwd: process.cwd(), env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expect(result.status).toBe(2);
   expect(result.stdout).toBe('');
   expect(result.stderr).toBe('refused: NOTES limit is 16000 characters; actual length 16001\ngithub calls: 0 (writes 0)\n');
@@ -39,7 +39,7 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
 
 
 it.each(['task-assign', 'task-start', 'task-result', 'task-release', 'task-ready', 'deliver'])('refuses unsupported %s schema help with exit 2 instead of a stack trace', command => {
-  const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', 'command-help', command], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+  const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', 'command-help', command], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expect(result.status).toBe(2);
   expect(result.stderr).toBe('refused: Input schema help supports task-update and task-decision; use make help for verb parameters\ngithub calls: 0 (writes 0)\n');
   expect(result.stdout).toBe('');
@@ -65,7 +65,7 @@ it.each([
     const config = configFile.loadConfig('examples/factory.yaml');
     const path = join(directory.path, 'config.yaml');
     writeFileSync(path, yaml.stringify({ ...config, profiles: { ...config.profiles, coordinator: { ...config.profiles.coordinator, [field]: value } } }));
-    const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', path, '--project', 'sample', '--role', 'coordinator', '--format', 'json', 'briefing'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+    const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', path, '--project', 'example', '--role', 'coordinator', '--format', 'json', 'briefing'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
     expectSingleRefusal(result);
     expect(result.stderr).toContain('refused: profiles.coordinator');
     expect(result.stderr).toContain(field);
@@ -82,7 +82,7 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   const input = join(directory.path, 'task.md');
   writeFileSync(input, '## Problem / goal\n\nGoal.\n\n## In scope\n\nScope.\n\n## Out of scope\n\nOther work.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review.\n');
   writeFileSync(gh, `#!${process.execPath}\nconst fs = require('node:fs');\nif (process.argv.includes('rate_limit')) console.log(JSON.stringify({resources:{core:{remaining:0,limit:5000,reset:1794407580}}}));\nelse if (fs.readFileSync(${JSON.stringify(mode)}, 'utf8') === 'fail') { console.error('gh: API rate limit exceeded (HTTP 403)'); process.exitCode=1; }\nelse if (process.argv.includes('--paginate')) process.stdout.write('');\nelse if (process.argv.includes('POST')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log(JSON.stringify({number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'})); }\nelse if (process.argv.includes('PATCH')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log('{}'); }\nelse if (process.argv.some(arg => arg.endsWith('/issues/99'))) console.log(fs.readFileSync(${JSON.stringify(join(directory.path, 'body'))}, 'utf8'));\nelse console.log(JSON.stringify(process.argv.includes('POST') ? {number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'} : {total_count:0,workflow_runs:[]}));\n`, { mode: 0o700 });
-  const args = ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'sample', command,
+  const args = ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'example', command,
     ...(command === 'ci-status' ? ['--sha', 'a'.repeat(40)] : ['--role', 'coordinator', '--session', 'root', '--title', 'Task', '--priority', 'medium', '--input-file', input])];
   const options = { env: { ...process.env, PATH: `${directory.path}:${process.env.PATH}` }, encoding: 'utf8' as const, timeout: 30000 };
   writeFileSync(mode, 'fail');
@@ -100,7 +100,7 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
 
 
 it('refuses branch writes with a single runtime diagnostic before any external write', () => {
-  const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+  const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', 'examples/factory.yaml', '--project', 'i247', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expectSingleRefusal(result);
   expect(result.stderr).toContain('refused: Live writes require a verified release; use make -s -C');
 });
@@ -119,7 +119,7 @@ it.each(['task-new', 'task-edit', 'task-start', 'task-status', 'briefing', 'ci-s
   try {
     const invalid = join(directory.path, 'invalid.yaml');
     writeFileSync(invalid, 'projects: [');
-    for (const flags of [[], ['--unknown'], ['--config', invalid, '--project', 'sample', '--role', 'coordinator']]) {
+    for (const flags of [[], ['--unknown'], ['--config', invalid, '--project', 'example', '--role', 'coordinator']]) {
       const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', command, ...flags], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
       expectSingleRefusal(result);
       expect(result.stderr).toMatch(/^refused: /);
@@ -135,7 +135,7 @@ it.each(['heading', 'quality', 'header'])('reports actionable task-new %s errors
     const input = join(directory.path, 'task.md');
     const sections = '## Problem / goal\nGoal\n## In scope\nScope\n## Out of scope\nOther\n## Acceptance criteria\n- [ ] **AC-01** — Tests pass.';
     writeFileSync(input, failure === 'heading' ? sections.replace('## Out of scope', '## Start condition') : failure === 'header' ? '| Wrong | Header |\n' + sections : sections);
-    const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', 'task-new', '--config', fixtureFile.path, '--project', 'sample', '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--priority', 'medium', '--input-file', input, '--dry-run'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+    const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', 'task-new', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--priority', 'medium', '--input-file', input, '--dry-run'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
     expectSingleRefusal(result);
     expect(result.stderr).toContain(failure === 'heading' ? 'found ## Start condition; expected order:' : failure === 'header' ? 'copy the template header or omit it' : 'Final quality criterion must require make check and CI check green on the head SHA; independent review');
   } finally { directory.remove(); }
@@ -148,7 +148,7 @@ it.each(['json', 'config'])('refuses invalid %s input with complete selectors th
     const input = join(directory.path, 'request.json');
     const missing = join(directory.path, 'missing.yaml');
     writeFileSync(input, '{"action":');
-    const args = ['--config', failure === 'config' ? missing : fixtureFile.path, '--project', 'sample', '--role', 'coordinator', '--session', 'test', '--input-file', input,
+    const args = ['--config', failure === 'config' ? missing : fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'test', '--input-file', input,
       ...(failure === 'config' ? ['task-new', '--title', 'Task', '--dry-run'] : ['github-call', 'github.update'])];
     const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', ...args], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
     expectSingleRefusal(result);

@@ -17,8 +17,8 @@ afterEach(() => vi.restoreAllMocks());
 
 function labeled() {
   const f = githubFixture();
-  const sample = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname).projects.sample.githubReadiness!;
-  const config = observation.readinessForIssue(sample, 8);
+  const example = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname).projects.i247.githubReadiness!;
+  const config = observation.readinessForIssue(example, 8);
   const facts = observation.observePr(config, 17);
   facts.pull.draft = false;
   const rows = config.outcomes.map(row => ({ id: row.id, verdict: 'passed', requiredForDelivery: true }));
@@ -100,20 +100,20 @@ it('reuses readiness publication facts for labels and reports later drift withou
 it('prints a project-specific existing publisher as the drift repair command in text and JSON', () => {
   const { f, config } = labeled();
   const file = fixtureConfigFile();
-  f.config.projects.sample.githubReadiness!.stateLabels = config.stateLabels;
+  f.config.projects.example.githubReadiness!.stateLabels = config.stateLabels;
   writeFileSync(file.path, JSON.stringify(f.config));
   try {
     for (const format of ['text', 'json']) {
       const lines: string[] = [];
-      expect(runCli(['pr-status', '--config', file.path, '--project', 'sample', '--pr', '17', '--issue', '8', '--format', format], value => lines.push(value))).toBeUndefined();
-      expect(lines.join('')).toContain('make pr-status-update PROJECT=sample ROLE=coordinator SESSION=<bound-session> PR=17 ISSUE=8');
+      expect(runCli(['pr-status', '--config', file.path, '--project', 'example', '--pr', '17', '--issue', '8', '--format', format], value => lines.push(value))).toBeUndefined();
+      expect(lines.join('')).toContain('make pr-status-update PROJECT=example ROLE=coordinator SESSION=<bound-session> PR=17 ISSUE=8');
     }
   } finally { file.remove(); }
 });
 
 it('retains canonical results through label failure and recovers with the original publication retry', () => {
   const { f, config } = labeled();
-  f.config.projects.sample.githubReadiness!.stateLabels = config.stateLabels;
+  f.config.projects.example.githubReadiness!.stateLabels = config.stateLabels;
   f.pull.draft = false;
   const real = execute.getMockImplementation()!;
   let fail = true;
@@ -125,7 +125,7 @@ it('retains canonical results through label failure and recovers with the origin
     }
     return real(...args);
   });
-  const input = { command: 'task-result', projectId: 'sample', issue: 8, pr: 17, summary: 'Implemented scoped outcome' };
+  const input = { command: 'task-result', projectId: 'example', issue: 8, pr: 17, summary: 'Implemented scoped outcome' };
   const publish = () => runTaskVerb(f.config, actors.implementer, input);
   expect(publish).toThrow('Publication pending');
   expect(f.state().progress?.outcomes?.[0].verdict).toBe('passed');
@@ -139,11 +139,11 @@ it('retains canonical results through label failure and recovers with the origin
 
 function fixture() {
   const f = githubFixture();
-  const contract = f.config.projects.sample.githubReadiness!;
+  const contract = f.config.projects.example.githubReadiness!;
   contract.issueStateLabels = { 'in-progress': { name: 'working', color: 'ededed' } };
   const settings = observation.readinessForIssue(contract, 8);
   const issue = f.issues.get(8)!;
-  const run = (command: string, fields = {}) => runTaskVerb(f.config, actors.coordinator, { projectId: 'sample', issue: 8, command, ...fields });
+  const run = (command: string, fields = {}) => runTaskVerb(f.config, actors.coordinator, { projectId: 'example', issue: 8, command, ...fields });
   const assign = () => run('task-assign', { targetRole: 'implementer', targetSession: actors.implementer.sessionId });
   const release = () => run('task-release', { targetRole: 'implementer' });
   return { f, settings, issue, assign, release };
@@ -210,7 +210,7 @@ it('emits JSON after verified release and keeps primary membership when a decisi
   writeFileSync(file.path, JSON.stringify(f.config));
   const output: string[] = [];
   try {
-    runCli(['task-release', '--config', file.path, '--project', 'sample', '--role', 'coordinator', '--session', actors.coordinator.sessionId,
+    runCli(['task-release', '--config', file.path, '--project', 'example', '--role', 'coordinator', '--session', actors.coordinator.sessionId,
       '--issue', '8', '--target-role', 'reviewer', '--format', 'json'], line => output.push(line));
     expect(JSON.parse(output.join(''))).toMatchObject({ command: 'task-release' });
     expect(issue.labels).toEqual([{ name: 'ready' }, { name: 'working' }]);
