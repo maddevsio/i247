@@ -22,7 +22,7 @@ superseded_by: null
 
 ## Why
 
-- Completion notifications — the coordinator would lose them with top-level threads (owner, 2026-11-12).
+- Completion notifications — the coordinator would lose them with top-level threads (supervisor probe, 2026-11-12).
 - Deferral — the owner chose "until better times" (owner, 2026-11-12).
 
 ## Consequences
