@@ -70,10 +70,9 @@ uses the selected history age and never treats last-known quota as available.
 Queue-specific polling remains governed by existing `deliveryQueue` settings.
 Input policy never relaxes GitHub's serialized-body boundary or metadata budget.
 
-The local fast check asks GitHub for the checkout repository's default branch
-(`gh repo view --json defaultBranchRef`); `CHECK_FAST_BASE` remains an explicit
-override. The clean-primary writer guard uses the same repository observation and
-requires the local default branch at its `origin/<default>` revision. Missing
+The clean-primary writer guard asks GitHub for the checkout repository's default
+branch (`gh repo view --json defaultBranchRef`) and requires the local default
+branch at its `origin/<default>` revision. Missing
 repository facts fail closed. PR ancestry uses the observed PR base, which may
 intentionally differ from the default branch. Briefing describes this rule without
 adding a network request. No installation assumes the default is `main`.
@@ -96,7 +95,7 @@ scope for #174.
 | Creation/edit labels, dependency promotion, assignment/status admission and board | `ready`, `waiting`, `backlog` | `policy.taskReadyLabel`, `taskWaitingLabel`, `taskBacklogLabel` | #174 task lifecycle |
 | Decision input, `decision-notes.ts`, `task-verbs.ts`, `github-update.ts`, briefing | 16000 characters | `policy.decisionNotesCharacters` | #174 decisions |
 | Task sections, `task-template.ts`, creation/edit | 60000 UTF-8 bytes | `policy.taskInputBytes` | #174 task inputs |
-| Default branch, `check-fast.ts`, `writer-release.ts`; PR base guidance | GitHub repository default / observed PR base | Repository fact, no policy override except explicit `CHECK_FAST_BASE` | #174 repository |
+| Default branch, `writer-release.ts`; PR base guidance | GitHub repository default / observed PR base | Repository fact, no policy override | #174 repository |
 
 | Already configured policy / source owner | Default | Existing key / task owner |
 | --- | --- | --- |

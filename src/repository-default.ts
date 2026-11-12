@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { z } from 'zod';
 
 /** Ask GitHub for this checkout's repository default; never guess a branch on failure. */
-export function repositoryDefaultBranch(cwd = process.cwd()): string {
+export function repositoryDefaultBranch(cwd: string): string {
   const result = spawnSync('gh', ['repo', 'view', '--json', 'defaultBranchRef'], {
     cwd, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'],
   });

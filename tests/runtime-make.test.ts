@@ -74,7 +74,6 @@ process.exitCode = 97;
     expect(cleanup).toContain('--issue "$ISSUE"');
     expect(cleanup).toContain('task-cleanup');
     expect(cleanup).not.toMatch(/--pr\s/);
-    expect(make(['--just-print', 'check-fast', 'CHECK_FAST_BASE=origin/topic']).stdout).toContain('src/check-fast-main.ts "$CHECK_FAST_BASE"');
     writeFileSync(join(root, 'src/smoke-value.ts'), "throw new Error('source-failed'); export const value = 43;\n");
     const failed = make(['capacity', 'FORMAT=json']);
     expect(failed.status).not.toBe(0);

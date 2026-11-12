@@ -23,12 +23,13 @@ it('admits only clean primary main at origin/main or activated verified runtime 
   vi.stubEnv('HARNESS_RUNTIME', temp.path);
   const source = process.cwd();
   let defaultBranch = 'main';
+  let repositoryResult: ReturnType<typeof processes.spawnSync> | undefined;
   let branch = 'feature', dirty = '', remote = 'a', common = '.git', marker = false, activated = false, saved = 'a';
   vi.spyOn(fs, 'existsSync').mockImplementation(path => String(path).endsWith('.verified-runtime.json') ? marker : activated);
   vi.spyOn(fs, 'realpathSync').mockReturnValue(source);
   vi.spyOn(fs, 'readFileSync').mockImplementation(() => JSON.stringify({ sha: saved }));
   const spawn = vi.mocked(processes.spawnSync).mockImplementation((_cmd, args) => {
-    if (_cmd === 'gh') return { status: 0, stdout: JSON.stringify({ defaultBranchRef: { name: defaultBranch } }) } as ReturnType<typeof processes.spawnSync>;
+    if (_cmd === 'gh') return repositoryResult ?? { status: 0, stdout: JSON.stringify({ defaultBranchRef: { name: defaultBranch } }) } as ReturnType<typeof processes.spawnSync>;
     const command = (args as string[]).join(' ');
     const stdout = command === 'rev-parse HEAD' ? 'a' : command.startsWith('status') ? dirty : command.startsWith('symbolic-ref') ? branch : command === `rev-parse origin/${defaultBranch}` ? remote : common;
     return { status: 0, stdout } as ReturnType<typeof processes.spawnSync>;
@@ -39,6 +40,10 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     requireReleasedWriter(true, '', 'sample'); expect(spawn).not.toHaveBeenCalled();
     refused(); branch = 'main'; check();
     defaultBranch = 'trunk'; refused(); branch = 'trunk'; check();
+    for (const failure of [{ status: 1 }, { status: 0, error: new Error('missing gh') }, { status: 0, stdout: '{}' }, { status: 0, stdout: 'invalid' }]) {
+      repositoryResult = failure as ReturnType<typeof processes.spawnSync>; refused();
+    }
+    repositoryResult = undefined; check();
     remote = 'b'; refused(); remote = 'a'; common = '/another/.git'; refused(); common = '.git';
     dirty = ' M src/cli.ts'; refused(); dirty = '';
     branch = 'HEAD'; marker = true; refused(); activated = true; check();

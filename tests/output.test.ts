@@ -143,7 +143,7 @@ it('keeps identity aliases stable across briefing, Make defaults and verb text a
   const context = JSON.parse((await import('../src/bootstrap.js')).startupContext(config, 'coordinator', 'sample'));
   expect(context.threadTitles).toContain('task-assign alias');
   const briefing = (await import('../src/output/briefing.js')).renderBriefing(JSON.stringify(context));
-  for (const field of ['language: en', 'artifacts: Write issues', 'taskTemplate: .github/ISSUE_TEMPLATE/task.md', 'thread_titles:', 'make task-assign', 'taskCreation: Create tasks only with make task-new', 'make task-new', 'validation.local: make check-fast', 'validation.ci:', 'validation.failure:']) expect(briefing).toContain(field);
+  for (const field of ['language: en', 'artifacts: Write issues', 'taskTemplate: .github/ISSUE_TEMPLATE/task.md', 'thread_titles:', 'make task-assign', 'taskCreation: Create tasks only with make task-new', 'make task-new', 'validation.local: Run make check', 'validation.ci:', 'validation.failure:']) expect(briefing).toContain(field);
   expect(context.commands.map((c: {command:string}) => c.command)).toEqual(expect.arrayContaining(['make task-assign', 'make task-release', 'make deliver']));
   const outputs: string[] = [];
   const args = ['--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-start'];
