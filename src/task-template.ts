@@ -32,7 +32,9 @@ export function taskInput(source: string, locale: typeof english, links?: number
       const value = line.slice(prefix.length, -2);
       return references(value === '—' ? undefined : value.replaceAll(', ', ','), english.rows[index]);
     });
-    lines.splice(0, 5);
+    const found = /^\| Found in \| (#[1-9][0-9]*) \|$/.exec(lines[5]);
+    if (found) header.push(references(found[1], 'Found in'));
+    lines.splice(0, found ? 6 : 5);
   }
   if (links && header && JSON.stringify(header) !== JSON.stringify(links)) throw new VerbRefusal('Task header references must match parameters or existing header; correct or omit the input header');
   return { text: lines.join('\n'), links: header ?? links };
@@ -76,7 +78,8 @@ export function renderTaskTemplate(repository: string, locale: typeof english, t
     if (issue.number !== number || issue.pull_request || !['open', 'closed'].includes(issue.state)) throw new VerbRefusal(`Invalid issue reference #${number} in ${repository}`);
     if (links[1].includes(number) && issue.state !== 'closed') ready = false;
   }
-  const rows = locale.rows.map((name, index) => `| ${name} | ${links[index].map(number => `#${number}`).join(', ') || '—'} |`);
+  const names = links.length > 3 ? [...locale.rows, 'Found in'] : locale.rows;
+  const rows = names.map((name, index) => `| ${name} | ${links[index].map(number => `#${number}`).join(', ') || '—'} |`);
   const body = [`| ${locale.columns.join(' | ')} |`, '| --- | --- |', ...rows, '', text, ''].join('\n');
   return { body, ready };
 }

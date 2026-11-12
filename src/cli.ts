@@ -1,3 +1,4 @@
+import { runFinding } from './finding.js';
 import { checkoutCommands } from './task-checkout.js';
 import * as makeInput from './make-input.js';
 import { projectBoard } from './board.js';
@@ -29,6 +30,8 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     'make-env': { type: 'boolean' }, 'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
 
+    row: { type: 'string' }, status: { type: 'string' }, problem: { type: 'string' },
+    class: { type: 'string' }, 'fixed-by': { type: 'string' }, 'found-in': { type: 'string' },
     state: { type: 'string' }, max: { type: 'string' }, title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
     'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
     wait: { type: 'boolean' }, sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
@@ -47,10 +50,14 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     write(['project-24-7 commands', ...commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | build'].join('\n') + '\n');
     return;
   }
-  if ([...verbCommands, 'deliver-queue', 'task-edit', 'task-new', 'github-call', 'pr-status-update', 'pr-check', 'task-deliver'].includes(command) && values.config && values.project) {
+  if ([...verbCommands, 'finding', 'deliver-queue', 'task-edit', 'task-new', 'github-call', 'pr-status-update', 'pr-check', 'task-deliver'].includes(command) && values.config && values.project) {
     const config = loadConfig(values.config);
     const settings = config.projects[values.project]?.githubReadiness;
     if (settings) requireReleasedWriter(settings.testFixture, values.config, values.project);
+  }
+  if (command === 'finding') {
+    runFinding(values, positionals, write);
+    return;
   }
   if (command === 'task-edit') {
     runTaskEdit(values, positionals, write);

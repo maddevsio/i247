@@ -127,7 +127,7 @@
   },
   {
     "name": "task-new",
-    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M BLOCKS=#N STATE=auto|backlog DRY_RUN=1 FORMAT=text|json]",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M FOUND_IN=#N BLOCKS=#N STATE=auto|backlog DRY_RUN=1 FORMAT=text|json]",
     "description": "Create a task through the validated template (coordinator only)",
     "permission": "github.update"
   },
@@ -166,5 +166,11 @@
     "inputs": "PROJECT=id [CONFIG=path] [FORMAT=text|json]",
     "description": "Read project tasks and next actions in one overview",
     "permission": null
+  },
+  {
+    "name": "finding",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id CLASS=class TITLE=text INPUT=file.md [PROBLEM=text ROW=N STATUS=fixing|verifying|closed FIXED_BY=#N FORMAT=json]",
+    "description": "Create a finding or append an occurrence",
+    "permission": "github.update"
   }
 ]

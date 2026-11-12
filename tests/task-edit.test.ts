@@ -147,6 +147,15 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   expect(() => s.run()).toThrow(limited);
 });
 
+it('retains an optional Found in row when editing requirements', () => {
+  const s = editing();
+  const withFinding = (body: string) => body.replace('| Blocks | — |', '| Blocks | — |\n| Found in | #11 |');
+  s.f.issues.get(8)!.body = withFinding(s.f.issues.get(8)!.body);
+  files.writeFileSync(s.input, withFinding(template));
+  s.run(['--dry-run']);
+  expect(s.output[0]).toContain('| Found in | #11 |');
+});
+
 it('refuses edits during another publication before any write and names its owner', () => {
   const s = editing();
   const state = taskFixtures.pendingPublicationState('pending-result');
