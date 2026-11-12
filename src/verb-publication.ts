@@ -29,13 +29,13 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
 }
 
 /** Published exact-head readiness precedes merge; retries observe external outcomes first. */
-export function deliverCandidate(settings: ReadinessConfig, pr: number) {
+export function deliverCandidate(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
   retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
   const observe = () => z.object({ number: z.literal(pr), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`${root}/pulls/${pr}`));
   const before = observe();
   if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
-  let checked = prCheck(settings, pr, before.head.sha);
+  let checked = prCheck(settings, pr, before.head.sha, observations);
   if (checked.criteriaReady && checked.published && checked.changed) checked = confirmPrCheck(settings, pr, checked);
   if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
   if (!before.merged) {

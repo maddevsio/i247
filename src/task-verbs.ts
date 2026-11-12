@@ -35,7 +35,7 @@ const verbInput = z.discriminatedUnion('command', [
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 /** Meaning-only operations reuse the canonical publishers and their durable retry receipts. */
-export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, progress?: (message: string) => void) {
+export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, progress?: (message: string) => void, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }) {
   const input = verbInput.parse(raw);
   if ('notes' in input) validateNotesLength(input.notes);
   const decision = (input.command === 'review' || input.command === 'decide');
@@ -68,7 +68,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   if (input.command === 'deliver') {
     refusePendingPublication(state, undefined, actor);
     if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new VerbRefusal('Delivery requires a published candidate for this issue');
-    const delivery = deliverCandidate(settings, input.pr);
+    const delivery = deliverCandidate(settings, input.pr, observations);
     const deferred = delivery.deferred.map(item => ({ ...item, command: `make task-ready PROJECT=${input.projectId} ROLE=${actor.role} SESSION=${actor.sessionId} ISSUE=${item.issue}` }));
     return { ...delivery, deferred, next: delivery.next + deferred.map(item => `; promotion deferred: #${item.issue} (${item.reason}); retry: ${item.command}`).join('') + (delivery.discoveryError ? `; dependent promotion discovery deferred: ${delivery.discoveryError}; retry: make deliver PROJECT=${input.projectId} ROLE=${actor.role} SESSION=${actor.sessionId} ISSUE=${input.issue} PR=${input.pr}` : ''), alias: agentAlias(actor.role, input.issue, state.assignment!.workCycle) };
   }
@@ -101,7 +101,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   if (retained && (retained.publication?.status === 'superseded' || state!.requests.some(r => r.id === `comment-${retained.id}` && r.publication?.status === 'superseded'))) throw new VerbRefusal('Publication superseded; never retry this request');
   const requestId = retained?.id ?? prefix + hash(state?.version ?? 0).slice(0, 12);
   const common = { projectId: input.projectId, issue: input.issue, requestId, expectedVersion: state?.version ?? 0 };
-  const observations: PublicationObservations = { ci: new Map<string, ReturnType<typeof ciSnapshot>>(), briefs: new Map(), ...(candidateFacts ? { candidate: candidateFacts, issue } : {}) };
+  if (candidateFacts) Object.assign(observations, { candidate: candidateFacts, issue });
   if (decision) { verifyBodyWriter(settings); observations.writerVerified = true; }
   const publish = (operation: unknown) => decision ? recordGithubDecision(config, actor, operation, observations, false) : updateGithubTask(config, actor, operation, undefined, observations);
   let operation: unknown;

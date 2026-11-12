@@ -43,6 +43,7 @@ const configSchema = z.strictObject({
     deliveryQueue: z.strictObject({
       priorityLabels: z.array(text).refine(unique, 'Priority labels must be unique').default(['priority:urgent', 'priority:high', 'priority:medium', 'priority:low']),
       stateDirectory: text.default('.state/delivery-queue'), gitTimeoutMs: z.number().int().positive().default(30000),
+      ciPollIntervalMs: z.number().int().positive().default(60000), ciWaitTimeoutMs: z.number().int().positive().default(1800000),
       commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory'),
       commitAuthorEmail: z.email().default('factory@project-24-7.invalid'),
     }).prefault({}),
