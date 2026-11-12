@@ -1,23 +1,11 @@
 # Изделие 247 (*Izdeliye 247*, "Product No. 247") principles
 
-Изделие 247 complements T3 Code with an established work protocol.
-Work configuration lives as code in validated project, role and profile config.
-Agent routing and work transitions use commands rather than improvised prose.
-Commands enforce formats, ownership and transitions so agents behave consistently
-and deterministically at those boundaries. Agents do not invent metadata formats.
-T3 owns conversations, execution and schedules; the harness does not replace it.
-
-## Non-negotiable requirements
-
-- Every finished change passes `make check`: 100% statements, branches, functions
-  and lines coverage. Never lower thresholds or hide code from the gates.
-- JSCPD reports zero duplicates; dead-code analysis reports zero findings.
-- Required CI is green for the exact PR head SHA.
-- Independent review and independent product acceptance precede delivery.
-- One writer owns an issue's managed state at a time. Keep one writer per
-  conflicting checkout, file set and PR body; release before reassignment.
-- Persist state before side effects and retry uncertain publications explicitly.
-  External operations are not guaranteed to execute exactly once.
+The [ADR catalog](adr/README.md) records the factory's decisions:
+[T3 and factory responsibilities](adr/active/0017-complement-t3-code.md),
+[verification](adr/active/0001-one-verification-command.md),
+[tool-enforced quality](adr/active/0013-tool-enforced-structure.md) and
+[owned evidence and recovery](adr/active/0020-owned-exact-revision-evidence.md).
+Operational quality and authority instructions remain in [AGENTS](../AGENTS.md).
 
 ## Roles
 

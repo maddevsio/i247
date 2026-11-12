@@ -1,7 +1,7 @@
 # Manual candidate CI
 
-Feature pushes and PRs do not start CI. Main pushes do; candidates use
-`workflow_dispatch` after local `make check`; CI runs the same `make check` on the exact SHA.
+The [exact-candidate CI decision](adr/active/0024-exact-candidate-ci.md)
+records trigger and evidence policy. Use the following observation workflow.
 
 ```sh
 make ci-status PROJECT=sample SHA=<full-head-sha> PR=<number> REF=<feature-branch>

@@ -1,10 +1,11 @@
 # Verified harness runtime
 
-Development checkouts are never live runtimes. Each explicit `harness-install`
+Follow the [live-runtime decision](adr/active/0021-verified-live-runtime.md).
+Each explicit `harness-install`
 or `harness-update REF=origin/main` resolves a commit, clones it into a unique
 release directory, installs its locked dependencies and runs read-only smoke
 commands before atomically renaming the `current` symlink. Releases have their
-own node_modules. No update runs automatically on merge.
+own node_modules.
 
 Configure smoke targets in the factory YAML passed as CONFIG:
 
