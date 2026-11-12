@@ -90,17 +90,20 @@ it('refuses ambiguous matches, writer mismatch, concurrent changes and uncertain
   s.gh.mockImplementation(() => { throw new Error('network'); }); s.gh.mockClear();
   expect(() => s.run()).toThrow('network'); expect(s.gh).toHaveBeenCalledTimes(1);
 });
-it('projects findings, counts, fixes and conservative 24-hour closing suggestions', () => {
-  const s = scenario(); s.setExists();
+it('projects counts and conservative closing suggestions from board records', () => {
+  const s = scenario();
   const now = Date.parse('2026-11-12T00:00:00Z');
-  expect(findingsProjection('maddevsio/project-24-7', now)[0]).toMatchObject({ occurrences: '4+', fixes: ['#1'], suggestClosing: true });
-  expect(findingsProjection('maddevsio/project-24-7', now - 1)[0].suggestClosing).toBe(false);
-  for (const fixes of ['—', 'bad', 'other/repo#2']) {
-    s.gh.mockImplementation((cmd, args, options) => String(args![1]).includes('labels=finding') ? JSON.stringify([{...s.issue(), body: s.issue().body.replace('#1', fixes)}, {...s.issue(), pull_request: {}}]) : s.original(cmd, args, options));
-    expect(findingsProjection('maddevsio/project-24-7', now)[0].suggestClosing).toBe(fixes === 'other/repo#2');
+  const record = { ...s.issue(), state: 'open', labels: [{name: 'finding'}] };
+  const fixed = { ...record, number: 1, state: 'closed', labels: [] };
+  const project = (at = now, records = [record, fixed]) => findingsProjection('maddevsio/project-24-7', at, records);
+  expect(project()[0]).toMatchObject({ occurrences: '4+', fixes: ['#1'], suggestClosing: true });
+  expect(project(now - 1)[0].suggestClosing).toBe(false);
+  expect(s.gh).not.toHaveBeenCalled();
+  for (const fixes of ['—', 'bad', 'other/repo#2', '#2']) {
+    expect(project(now, [{...record, body: record.body.replace('#1', fixes)}])[0].suggestClosing).toBe(['other/repo#2', '#2'].includes(fixes));
   }
-  s.gh.mockImplementation((cmd, args, options) => String(args![1]).endsWith('/1') ? '{"state":"open"}' : s.original(cmd, args, options));
-  expect(findingsProjection('maddevsio/project-24-7', now)[0].suggestClosing).toBe(false);
+  expect(project(now, [record, {...fixed, state: 'open'}])[0].suggestClosing).toBe(false);
+  expect(() => project(now, [{...record, body: null as unknown as string}])).toThrow('Malformed');
 });
 it('allows configured root authority and custom classes while refusing unknown repositories', () => {
   const s = scenario();

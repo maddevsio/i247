@@ -1,3 +1,4 @@
+import { bindTaskCheckout } from '../src/task-checkout.js';
 import { literalText } from './literal-text.js';
 import { afterAll } from 'vitest';
 import { fixtureConfigFile } from './fixture.js';
@@ -28,6 +29,7 @@ let f: ReturnType<typeof githubFixture>;
 let comments: { html_url: string; body: string; user: { login: string } }[];
 let uncertain = '';
 let readback = true;
+let branchExists = true;
 function run(command: string, fields = {}, actor = actors.implementer) {
   return runTaskVerb(f.config, actor, { command, projectId: 'sample', issue: 8, ...fields });
 }
@@ -48,9 +50,15 @@ beforeEach(() => {
     { id: 'REVIEW', meaning: 'Independent review', source: 'review', next: 'Review candidate', requiredForDelivery: false },
     { id: 'ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Accept candidate', requiredForDelivery: false },
   );
-  comments = []; uncertain = ''; readback = true;
+  comments = []; uncertain = ''; readback = true; branchExists = true;
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    const endpoint = String(args?.[1]);
+    if (endpoint.includes('/branches/')) {
+      if (!branchExists) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
+      return JSON.stringify({ protected: false, commit: { sha: candidateSha } });
+    }
+    if (endpoint.includes('/git/refs/heads/')) { branchExists = false; return ''; }
     if (args?.[0] === 'pr') {
       f.pull.merged = uncertain !== 'unmerged';
       if (uncertain === 'changed') f.pull.head.sha = previousSha;
@@ -100,6 +108,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   const assignment = assign('implementer', actors.implementer.sessionId);
   expect(assign('implementer', actors.implementer.sessionId).requestId).toBe(assignment.requestId);
   run('task-start'); run('task-start');
+  expect(bindTaskCheckout).toHaveBeenCalledWith('maddevsio/project-24-7', 8, f.state().assignment!.id, actors.implementer);
   const result = run('task-result', { pr: 17, summary: 'Verified implementation' });
   expect(f.state().progress?.evidence).toContain('https://github.com/run/42');
   f.checks[0].conclusion = 'failure';
@@ -116,6 +125,8 @@ it('runs the synthetic issue → assign → start → result → review → deli
   f.issues.get(11)!.body = '| Depends on | #8 |';
   f.issues.get(11)!.labels = [{ name: 'waiting' }];
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
+  expect(branchExists).toBe(false);
+  expect(vi.mocked(child.execFileSync).mock.calls.find(c => c[1]?.[0] === 'pr')![1]).not.toContain('--delete-branch');
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true });
   expect(mergeCalls()).toHaveLength(1);
 });
@@ -580,6 +591,14 @@ it('requires the same actor and a current independent decision before linking co
   expect(() => link()).toThrow('Current owned decision');
 });
 
+it('preserves exact-SHA CI readiness when the observed PR has no branch name', () => {
+  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Native candidate CI', source: 'ci', next: 'Observe configured checks', requiredForDelivery: true });
+  run('task-result', { pr: 17, summary: 'Verified candidate' });
+  Reflect.deleteProperty(f.pull.head, 'ref');
+  const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  expect(prCheck(settings, 17).ci).toMatchObject({ state: 'verified-green', sha: candidateSha, ref: '', ref_url: null, command: null });
+});
+
 it('refuses assignment and acceptance until earlier review is published and passed for the same head', () => {
   configured();
   expect(() => assign('acceptor')).toThrow('Earlier decision review');
@@ -593,7 +612,7 @@ it('refuses assignment and acceptance until earlier review is published and pass
   f.pull.head.sha = candidateSha;
   run('task-result', { pr: 17, summary: 'Original head restored' });
   expect(assign('acceptor').alias).toBe('acceptor-8');
-  expect(decide().result).toMatchObject({ status: 'published' });
+  expect(decide()).toMatchObject({ result: { status: 'published' } });
 });
 
 it.each(['clean', 'resolution', 'unavailable', 'missing base', 'disabled'])('gates later decisions on proven review carry-over after a base merge: %s', mode => {
@@ -618,7 +637,7 @@ it.each(['clean', 'resolution', 'unavailable', 'missing base', 'disabled'])('gat
   expect(status.rows.find(row => row.id === 'REVIEW')!.verdict).toBe(mode === 'clean' ? 'passed' : 'unknown');
   if (mode === 'clean') {
     expect(assign('acceptor').alias).toBe('acceptor-8');
-    expect(decide().result).toMatchObject({ status: 'published' });
+    expect(decide()).toMatchObject({ result: { status: 'published' } });
     expect(f.state().decisions.at(-1)).toMatchObject({ purpose: 'acceptance', sha: previousSha });
   } else {
     expect(() => assign('acceptor')).toThrow('Earlier decision review');
@@ -642,7 +661,7 @@ it('refuses other writers during a pending result and permits the owning command
     ['task-ready', {}, actors.coordinator],
   ] as const) expect(() => run(command, fields, actor)).toThrow(pending);
   f.hook();
-  expect(run('task-result', { pr: 17, summary: 'Candidate' }).result).toMatchObject({ status: 'published' });
+  expect(run('task-result', { pr: 17, summary: 'Candidate' })).toMatchObject({ result: { status: 'published' } });
 });
 
 it.each(['review', 'decide', 'task-result'])('keeps a failed %s invocation bound to its original head across CLI restart', command => {
@@ -807,6 +826,17 @@ it('enforces only the assigning project reserve and permits equality and unknown
   expect(() => run('task-start')).not.toThrow();
   f.config.projects.sample.capacity.github.reserve = 999;
   expect(() => assign()).not.toThrow();
+});
+
+it('blocks primary assignment before writes for backlog, waiting and missing ready while decisions remain assignable', () => {
+  for (const labels of [['backlog', 'ready'], ['waiting', 'ready'], []]) {
+    f.issues.get(8)!.labels = labels.map(name => ({ name }));
+    expect(() => assign('implementer', 'new-worker')).toThrow(/backlog|waiting|ready label required/);
+    expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).advisory.admission).toMatchObject({ state: 'no', next: expect.stringMatching(/root|coordinator/) });
+  }
+  expect(f.calls.some(c => c.patch)).toBe(false);
+  f.issues.get(8)!.labels = [{ name: 'backlog' }];
+  expect(assign().command).toBe('task-assign');
 });
 
 it('publishes literal environment summaries and file notes through the owning CLI', () => {
@@ -986,7 +1016,7 @@ it('bounds GitHub transport calls for result, review, decide and delivery', () =
   const decided = measure(() => run('decide', { pr: 17, verdict: 'accept', notes: '## Checked\nAll criteria verified' }, actors.acceptor));
   f.pull.draft = false;
   const delivered = measure(() => run('deliver', { pr: 17 }, actors.coordinator));
-  expect({ result, reviewed, decided, delivered }).toEqual({ result: 30, reviewed: 35, decided: 35, delivered: 32 });
+  expect({ result, reviewed, decided, delivered }).toEqual({ result: 30, reviewed: 35, decided: 35, delivered: 31 });
   expect(writerChecks.slice(1, 3)).toEqual([1, 1]);
 });
 

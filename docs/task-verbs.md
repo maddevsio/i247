@@ -153,12 +153,64 @@ to the configured repository; missing source or failed reads never imply closure
 Header admission reports dependency readiness only. Resource conflicts, ownership and
 runtime capacity remain separate checks before assignment.
 
+After verified delivery, implementers, reviewers and acceptors run:
+
+```sh
+make task-cleanup PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=8
+```
+
+The owner's `task-start` or `task-result` records an ownership-bound checkout;
+independent decision roles record theirs through `decide` or `review`. Run these
+from the assigned linked worktree. The binding includes repository, issue,
+assignment, trusted role/session, worktree path, directory identity and branch. Another checkout or
+assignment cannot replace it. Legacy tasks without a binding require manual
+reconciliation; cleanup never infers ownership from cwd alone.
+
+`task-cleanup` verifies canonical ownership, the published PR's merge and issue
+closure. It refuses dirty worktrees, changed or externally checked-out branches,
+and local commits not demonstrably contained in the exact merged PR head.
+Unknown commit ancestry also refuses with one stderr line and exit 2 before
+removal. The main checkout and other agents' worktrees are protected.
+
+Before either deletion, cleanup atomically stores its bound removal plan in the
+git common directory under `factory-checkouts`. This is local state, never a
+committed artifact. It removes the worktree, then the local branch, and verifies
+both outcomes. A failure requires an explicit retry of the same command from
+the surviving main checkout (use an accessible CONFIG path). The persisted plan
+selects the original checkout and branch; retries refuse reused paths, changed
+branches or a different delivered candidate. Completed retries print
+`nothing to remove`, exit zero. `FORMAT=json` lists what this attempt removed.
+The command removes its current directory, so run it last from the worktree.
+Git operations are not transactional and may complete before an error is seen;
+readback and the saved plan reconcile these outcomes without guessing ownership.
+
+`deliver` deletes the remote head through the GitHub API after verified merge,
+then verifies absence independently of local branches. It does not use
+`gh pr merge --delete-branch`, which can fail on a checked-out local branch and
+skip remote deletion. Already absent, protected or fork branches receive a
+one-line note; an unexpected failure or changed remote head stops delivery.
+
 Coordinator launch settings come from the coordinator briefing’s launch table (JSON: `launch`). Use each role’s configured provider, model, optional effort and options when starting its T3 dialogue, including the coordinator’s own profile. Preserve absent effort and pass options through unchanged; do not invent launch settings. The harness provides guidance and does not launch agents.
 
 The sample configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.
 After requirements change, the current owner acknowledges them with
 `make task-reconcile PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
 Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
+
+Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
+`ready` before any write. Decision assignments retain their existing rules.
+`task-new` and `task-edit` accept `STATE=auto|backlog` (default `auto`, an
+enumeration, not a flag). Auto computes ready/waiting from dependencies; backlog
+sets only backlog. Edits preserve unrelated labels and set exactly one state label.
+Backlog is never promoted by `task-ready` or delivery of a dependency.
+Only the configured `root` role with `github.update` permission may leave backlog:
+
+```sh
+make task-edit PROJECT=sample ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto
+```
+
+For state-only edits omit INPUT to keep the existing requirements. Requirements
+edits still use INPUT. A coordinator editing backlog must pass STATE=backlog.
 
 Canonical BODY persistence and compatibility publication hold a nonblocking kernel
 lock per repository and issue, shared across checkouts through the account cache.
@@ -198,13 +250,29 @@ The default branch is observed anew for each item, since every delivery can adva
 commit its files. Git credentials and the working tree stay outside the plans.
 
 After preparation the queue re-observes the live head and existing scoped readiness.
-Missing carry-over reports the same specialists and their re-check commands. Missing
-CI reports the exact merged-head dispatch or wait guidance. CI automation, bounded
-wait configuration and dispatch recovery remain in #197; this slice does not dispatch
-CI. Existing current-base green candidates still use guarded delivery. Durable plans
-and observed readback support explicit retries; they do not promise exactly-once
+Missing carry-over reports the same specialists and their re-check commands. Exact-head
+CI is observed once: green is reused, an existing run is pinned and waited on, and
+only a confirmed no-run observation permits a dispatch. A `.dispatch` intent file in
+the existing state directory is created exclusively and flushed before that call.
+Reruns with an intent only observe CI; even a failed or uncertain dispatch call is
+never automatically repeated. Keep these files across restarts. An interrupted call
+can leave an intent without a run; its absence is uncertain execution, not permission
+to dispatch again. Reconcile manually with the CI operator if discovery times out.
+
+Queue waits use `ciPollIntervalMs` (default 60000) and `ciWaitTimeoutMs` (1800000)
+under `projects.<id>.deliveryQueue`. The existing `gitTimeoutMs` also bounds the
+workflow dispatch process. Each subsequent CI observation waits the configured
+interval; polling pins the discovered run and never dispatches. Failed, stale,
+unavailable or timed-out CI is listed with the owner and exact next command while
+later items continue. Successful CI is passed through the existing readiness and
+delivery publishers without repeated CI discovery in the same operation. Readiness
+publication records carried decisions with their original SHA and evidence owners.
+Reruns observe existing merge and closure results before repeating delivery effects.
+
+Durable intent and observed readback support recovery without promising exactly-once
 external execution. Keep one writer per conflicting resource as required by the
-worker protocol.
+worker protocol. `FORMAT=json` retains the same per-item outcomes and summary; queued
+CI progress goes to stderr.
 
 Root and the configured coordinator can record factory defects:
 

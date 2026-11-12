@@ -174,3 +174,18 @@ it('projects superseded receipts from the PR list without extra reads or retryin
   expect(board.tasks[0].readiness?.publication).toBe('superseded — old-head; never retry');
   expect(calls).toHaveLength(2);
 });
+
+it('renders findings separately with counts and fixes using the existing issue collection', () => {
+  const finding = (number: number, fixes: string, updated = '2026-11-09T00:00:00Z') => ({
+    ...issue(number), labels: [{name: 'finding'}], updated_at: updated,
+    body: `| Class | First seen | Occurrences | Fixed by |\n| --- | --- | --- | --- |\n| race | 2026-11-09 | 4+ | ${fixes} |\n`,
+  });
+  issues = [issue(1, null, body, 'closed'), finding(142, '#1'), finding(143, '—'), finding(144, '#1', bodyTime)];
+  const board = projectBoard(config, 'sample', Date.parse(bodyTime));
+  expect(board.tasks).toEqual([]);
+  expect(board.actionable).toEqual([]);
+  expect(board.findings.map(row => row.suggestClosing)).toEqual([true, false, false]);
+  expect(renderBoard(board)).toContain('Findings:\n#142 Task 142 Title | race | occurrences: 4+ | fixes: #1 | suggest closing');
+  expect(renderBoard(board)).toContain('fixes: —');
+  expect(calls).toHaveLength(2);
+});

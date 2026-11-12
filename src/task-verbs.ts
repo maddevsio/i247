@@ -1,3 +1,7 @@
+import { bindTaskCheckout } from './task-checkout.js';
+import * as taskCleanup from './task-cleanup.js';
+
+import { admissionRefusal } from './task-state.js';
 import type { PublicationObservations } from './pr-status.js';
 import { issueRequirements } from './task-observation.js';
 import { currentDecision, readBodyState, refusePendingPublication } from './github-body.js';
@@ -26,6 +30,7 @@ const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('task-reconcile') }),
   z.strictObject({ ...base, command: z.literal('task-start') }),
   z.strictObject({ ...base, command: z.literal('task-ready') }),
+  z.strictObject({ ...base, command: z.literal('task-cleanup') }),
   z.strictObject({ ...base, command: z.literal('task-result'), pr: positive, summary: text }),
   z.strictObject({ ...base, command: z.literal('review'), pr: positive, verdict: text, notes: z.string() }),
   z.strictObject({ ...base, command: z.literal('decide'), pr: positive, verdict: text, notes: z.string() }),
@@ -34,8 +39,9 @@ const verbInput = z.discriminatedUnion('command', [
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 /** Meaning-only operations reuse the canonical publishers and their durable retry receipts. */
-export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, progress?: (message: string) => void) {
+export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, progress?: (message: string) => void, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }) {
   const input = verbInput.parse(raw);
+  if (input.command === 'task-cleanup') return taskCleanup.cleanupTask(config, actor, input.projectId, input.issue);
   if ('notes' in input) validateNotesLength(input.notes);
   const decision = (input.command === 'review' || input.command === 'decide');
   authorize(config, actor, decision ? 'github.decision' : 'github.update');
@@ -49,8 +55,12 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(actor.role));
   const policy = purpose ? policies[purpose] : undefined;
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
-  const issue = z.object({ number: positive, body: z.string(), html_url: z.url() }).parse(github(endpoint));
+  const { labels, ...issue } = z.object({ number: positive, body: z.string(), html_url: z.url(), labels: z.array(z.object({ name: z.string() })) }).parse(github(endpoint));
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
+  if (input.command === 'task-assign' && !Object.values(policies).some(p => p.roles.includes(input.targetRole))) {
+    const refusal = admissionRefusal(labels.map(l => l.name));
+    if (refusal) throw new VerbRefusal(refusal);
+  }
   const state = readBodyState(issue.body, issue.html_url);
   const candidateFacts = decision && 'pr' in input ? observePr(settings, input.pr, issue) : undefined;
   supersedePublications(settings, state, candidateFacts ? number => number === candidateFacts.pull.number ? candidateFacts.pull : observePull(settings, number) : undefined);
@@ -63,7 +73,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   if (input.command === 'deliver') {
     refusePendingPublication(state, undefined, actor);
     if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new VerbRefusal('Delivery requires a published candidate for this issue');
-    const delivery = deliverCandidate(settings, input.pr);
+    const delivery = deliverCandidate(settings, input.pr, observations);
     const deferred = delivery.deferred.map(item => ({ ...item, command: `make task-ready PROJECT=${input.projectId} ROLE=${actor.role} SESSION=${actor.sessionId} ISSUE=${item.issue}` }));
     return { ...delivery, deferred, next: delivery.next + deferred.map(item => `; promotion deferred: #${item.issue} (${item.reason}); retry: ${item.command}`).join('') + (delivery.discoveryError ? `; dependent promotion discovery deferred: ${delivery.discoveryError}; retry: make deliver PROJECT=${input.projectId} ROLE=${actor.role} SESSION=${actor.sessionId} ISSUE=${input.issue} PR=${input.pr}` : ''), alias: agentAlias(actor.role, input.issue, state.assignment!.workCycle) };
   }
@@ -73,6 +83,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
     if (!policy || (input.command === 'review' && purpose !== 'review')) throw new VerbRefusal('Decision recorded no current-cycle review criterion or configured purpose for this role');
     validateDecisionNotes(policy, input.verdict, input.notes);
   }
+  if (['task-start', 'task-result', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor);
   const pull = candidateFacts?.pull ?? ('pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null);
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
@@ -96,7 +107,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   if (retained && (retained.publication?.status === 'superseded' || state!.requests.some(r => r.id === `comment-${retained.id}` && r.publication?.status === 'superseded'))) throw new VerbRefusal('Publication superseded; never retry this request');
   const requestId = retained?.id ?? prefix + hash(state?.version ?? 0).slice(0, 12);
   const common = { projectId: input.projectId, issue: input.issue, requestId, expectedVersion: state?.version ?? 0 };
-  const observations: PublicationObservations = { ci: new Map<string, ReturnType<typeof ciSnapshot>>(), briefs: new Map(), ...(candidateFacts ? { candidate: candidateFacts, issue } : {}) };
+  if (candidateFacts) Object.assign(observations, { candidate: candidateFacts, issue });
   if (decision) { verifyBodyWriter(settings); observations.writerVerified = true; }
   const publish = (operation: unknown) => decision ? recordGithubDecision(config, actor, operation, observations, false) : updateGithubTask(config, actor, operation, undefined, observations);
   let operation: unknown;

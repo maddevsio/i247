@@ -1,6 +1,7 @@
-import { storedCommand } from './command-storage.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { admissionRefusal } from './task-state.js';
+import * as commandStorage from './command-storage.js';
 import { evaluateAdvisory } from './advisory.js';
 import { resolvedDecision, decisionsFor } from './decisions.js';
 import { publicationOwner, pendingPublications } from './github-body.js';
@@ -100,13 +101,15 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
     execution, progressLimitMs: config.progressLimitMs ?? null, dependencies, active: null }, now);
   // Header admission is known independently of runtime resource/capacity advice.
   if (dependencies.complete && dependencies.items.every(item => item.satisfied)) advisory.admission = { state: 'yes', reason: 'header_dependencies_closed', references: dependencies.items.map(item => item.reference), next: 'Header dependencies satisfied; verify ownership, resource conflicts and runtime capacity before assignment' };
+  const refusal = admissionRefusal(parent.labels);
+  if (refusal) advisory.admission = { state: 'no', reason: 'state_label_blocks_assignment', references: [observation.issue.html_url], next: refusal };
 
   return { ...screen, ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory,
     commands: (metadata?.requests ?? []).flatMap(receipt => {
       const command = receipt.command;
       if (!command) return [];
       const who = `${command.alias} ${command.verb} since ${command.startedAt.slice(11, 16)}`;
-      return [{ requestId: receipt.id, ...storedCommand(metadata!, receipt), summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
+      return [{ requestId: receipt.id, ...commandStorage.storedCommand(metadata!, receipt), summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
     }),
     delivery: metadata?.delivery, executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], decisions, publication,
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery })) };

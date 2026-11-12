@@ -127,20 +127,26 @@
   },
   {
     "name": "task-new",
-    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M FOUND_IN=#N BLOCKS=#N DRY_RUN=1 FORMAT=text|json]",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M FOUND_IN=#N BLOCKS=#N STATE=auto|backlog DRY_RUN=1 FORMAT=text|json]",
     "description": "Create a task through the validated template (coordinator only)",
     "permission": "github.update"
   },
   {
     "name": "task-ready",
     "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N [CONFIG=path] [FORMAT=json]",
-    "description": "Promote an open task when all header dependencies are closed",
+    "description": "Promote an open task outside backlog when all header dependencies are closed",
     "permission": "github.update"
   },
   {
+    "name": "task-cleanup",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id ISSUE=N [FORMAT=json]",
+    "description": "Remove your own worktree and branch after verified delivery",
+    "permission": null
+  },
+  {
     "name": "task-edit",
-    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N INPUT=file.md [DRY_RUN=1 FORMAT=text|json]",
-    "description": "Replace task requirements while preserving managed metadata",
+    "inputs": "PROJECT=id ROLE=coordinator|root SESSION=actual-thread-id ISSUE=N [INPUT=file.md] [STATE=auto|backlog DRY_RUN=1 FORMAT=text|json]",
+    "description": "Edit requirements or state preserving metadata; only root may leave backlog",
     "permission": "github.update"
   },
   {

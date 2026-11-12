@@ -48,6 +48,12 @@ function interruptRequirementsPatch(s: ReturnType<typeof editing>, observe: () =
   return s.f.state().requests.at(-1)!;
 }
 
+function changeAtWrite(s: ReturnType<typeof editing>, at: number, change: () => void) {
+  let writes = 0;
+  s.f.afterWrite(() => { if (++writes === at) change(); });
+  return () => writes;
+}
+
 it('preserves existing receipts and evidence while recording task-edit across repeat edits and status reads', () => {
   const s = editing();
   const state = taskFixtures.canonicalState();
@@ -173,6 +179,48 @@ it.each(['head', 'closed'])('persists retirement across an edit and later %s res
   expect(s.f.state().requests[0].publication!.status).toBe('superseded');
 });
 
+it('sets exactly one state, preserves other labels and restricts leaving backlog to trusted root', () => {
+  const s = editing();
+  s.f.issues.get(8)!.labels = ['custom', 'ready', 'waiting'].map(name => ({ name }));
+  s.run(['--state', 'backlog']);
+  expect(s.f.issues.get(8)!.labels.map(l => l.name)).toEqual(['custom', 'backlog']);
+  s.run(['--state', 'backlog']);
+  const writes = s.f.calls.filter(c => c.patch).length;
+  expect(() => s.run(['--state', 'auto'])).toThrow('Only root may leave backlog');
+  expect(() => s.run()).toThrow('Only root may leave backlog');
+  expect(() => s.run(['--state', 'waiting'])).toThrow('STATE must be');
+  expect(s.f.calls.filter(c => c.patch)).toHaveLength(writes);
+  const rootArgs = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'root' : a);
+  s.run(['--state', 'auto', '--format', 'json'], rootArgs);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['custom', 'ready'] });
+  s.run(['--state', 'auto'], rootArgs.filter((_, i) => i !== rootArgs.indexOf('--input-file') && i !== rootArgs.indexOf('--input-file') + 1));
+  s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace('| Depends on | — |', '| Depends on | #11 |');
+  files.writeFileSync(s.input, template.slice(template.indexOf('## ')));
+  s.run(['--state', 'auto']);
+  expect(s.f.issues.get(8)!.labels.map(l => l.name)).toEqual(['custom', 'waiting']);
+});
+
+it.each([1, 2])('refuses concurrent label changes at write %s', failAt => {
+  const s = editing();
+  changeAtWrite(s, failAt, () => { s.f.issues.get(8)!.labels = []; });
+  expect(() => s.run()).toThrow(failAt === 1 ? 'changed before edit completion' : 'readback mismatch');
+});
+
+it('promotes a newly created backlog issue without managed assignment metadata using state-only root edit', () => {
+  const s = editing();
+  s.f.issues.get(8)!.body = execution + '\n\n' + template;
+  s.f.issues.get(8)!.labels = [{ name: 'backlog' }];
+  const args = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'root' : a)
+    .filter((_, i) => i !== s.args.indexOf('--input-file') && i !== s.args.indexOf('--input-file') + 1);
+  s.run(['--state', 'auto', '--dry-run', '--format', 'json'], args);
+  expect(JSON.parse(s.output.at(-1)!).next).toBe('Coordinator may assign task #8');
+  expect(s.f.calls.some(c => c.patch)).toBe(false);
+  s.run(['--state', 'auto'], args);
+  expect(s.f.state().requirements.snapshot).toBe(template.trim());
+  expect(s.f.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', exit: 0 });
+  expect(s.f.issues.get(8)!.labels).toEqual([{ name: 'ready' }]);
+});
+
 it('publishes literal text from the input file without interpreting its contents', () => {
   const s = editing();
   files.writeFileSync(s.input, template.replace('New requirements.', literalText));
@@ -197,12 +245,9 @@ it('persists the start before requirement edits and resumes the same receipt aft
 
 it.each([2, 3])('keeps uncertain edit/completion readback recoverable at write %s', failAt => {
   const s = editing();
-  let writes = 0;
-  s.f.afterWrite(() => {
-    if (++writes === failAt) s.f.issues.get(8)!.body += '\nConcurrent update';
-  });
+  const writes = changeAtWrite(s, failAt, () => { s.f.issues.get(8)!.body += '\nConcurrent update'; });
   expect(() => s.run()).toThrow(failAt === 2 ? 'Task edit readback mismatch' : 'completion readback mismatch');
-  expect(writes).toBe(failAt);
+  expect(writes()).toBe(failAt);
   s.f.afterWrite();
   s.run();
   expect(s.f.state().requests).toHaveLength(failAt === 2 ? 1 : 2);
@@ -292,6 +337,40 @@ it('prunes for the requested edit before saving the start receipt', () => {
   expect(started.requests.length).toBeLessThan(21);
   expect(started.requests.at(-1)!.command).toMatchObject({ finishedAt: null, exit: null });
   expect(s.f.state().requests.at(-1)!.command).toMatchObject({ finishedAt: expect.any(String), exit: 0 });
+});
+
+it('keeps state transitions distinct and retries an interrupted backlog request with its original state', () => {
+  const s = editing();
+  const rootArgs = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'root' : a);
+  const run = (state: string) => s.run(['--state', state], rootArgs);
+  run('auto');
+  let writes = 0;
+  s.f.hook((endpoint, patch) => {
+    if (patch && endpoint.endsWith('/issues/8') && ++writes === 2) throw new Error('State PATCH interrupted');
+  });
+  expect(() => run('backlog')).toThrow('State PATCH interrupted');
+  const started = s.f.state().requests.at(-1)!;
+  expect(started.command!.recovery).toContain("STATE='backlog'");
+  s.f.hook();
+  run('backlog');
+  expect(s.f.state().requests.at(-1)!.id).toBe(started.id);
+  expect(s.f.issues.get(8)!.labels).toEqual([{ name: 'backlog' }]);
+  run('auto');
+  expect(s.f.issues.get(8)!.labels).toEqual([{ name: 'ready' }]);
+  expect(s.f.state().requests).toHaveLength(3);
+});
+
+it('does not reuse a legacy auto receipt for an explicit backlog edit', () => {
+  const s = editing();
+  const state = s.f.state();
+  state.requests.push(commandLifecycle.commandReceipt({ role: 'coordinator', sessionId: 'root' },
+    { verb: 'task-edit', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Repeat original auto edit' },
+    { requirements: template }, '2026-11-11T14:00:00.000Z'));
+  s.f.setState(state);
+  s.run(['--state', 'backlog']);
+  expect(s.f.state().requests).toHaveLength(2);
+  expect(s.f.state().requests[0].command!.finishedAt).toBeNull();
+  expect(s.f.state().requests[1].command!.exit).toBe(0);
 });
 
 it.each([true, false])('edits never-assigned creation metadata with header=%s and preserves references', header => {

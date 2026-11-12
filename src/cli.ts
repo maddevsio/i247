@@ -30,7 +30,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     'make-env': { type: 'boolean' }, 'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
 
     class: { type: 'string' }, 'fixed-by': { type: 'string' }, 'found-in': { type: 'string' },
-    max: { type: 'string' }, title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
+    state: { type: 'string' }, max: { type: 'string' }, title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
     'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
     wait: { type: 'boolean' }, sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
@@ -136,8 +136,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     if (!values.config || !values.project || !values.role || !values.session || positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'role', 'session', 'format', 'max'].includes(key))) throw new VerbRefusal('deliver-queue requires config, project, coordinator role, session and optional max only');
     if (values.max !== undefined && !/^[1-9][0-9]*$/.test(values.max)) throw new VerbRefusal('MAX must be a positive integer');
     const result = deliverQueue(loadConfig(values.config), values.project, { role: values.role, sessionId: values.session }, values.max === undefined ? undefined : Number(values.max));
-    output(result, () => renderDeliveryQueue(result));
-    return;
+    return result.then(snapshot => { output(snapshot, () => renderDeliveryQueue(snapshot)); });
   }
   if (command === 'handover') {
     if (!values.config || !values.project || !values.role || !values.session || positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'role', 'session', 'format'].includes(key))) throw new VerbRefusal('handover requires config, project, coordinator role and session only');
