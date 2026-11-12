@@ -34,21 +34,13 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
 
 /** Published exact-head readiness precedes merge; retries observe external outcomes first. */
 export function deliverCandidate(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
-  commandPhase('readiness');
-  if (observations?.candidate) retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
-  const observe = () => z.object({ number: z.literal(pr), base: z.object({ ref: z.string() }), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`${root}/pulls/${pr}`));
-  const before = observe();
-  if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
-  let checked = prCheck(settings, pr, before.head.sha, observations);
-  if (checked.criteriaReady && checked.published && checked.changed) checked = confirmPrCheck(settings, pr, checked);
-  writePrStateLabel(settings, pr, checked.stateLabel);
-  if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
+  const before = prepareDelivery(settings, pr, observations);
   commandPhase('merge');
   if (!before.merged) {
     githubProcess.githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', before.head.sha], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   }
-  const after = observe();
+  const after = observeDeliveryPull(settings, pr);
   if (!after.merged || after.head.sha !== before.head.sha) throw new Error('Merge readback failed or candidate changed; inspect and retry deliver');
   commandPhase('branch-cleanup');
   const branchCleanup = deleteDeliveredBranch(settings.repository, after.head);
@@ -81,4 +73,20 @@ function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, root
     github(endpoint, { body });
     if (z.object({ body: z.string() }).parse(github(endpoint)).body !== body) throw new VerbRefusal('Delivery record readback mismatch; retry deliver');
   }
+}
+
+function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
+  return z.object({ number: z.literal(pr), base: z.object({ ref: z.string() }), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
+}
+
+function prepareDelivery(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
+  commandPhase('readiness');
+  if (observations?.candidate) retirePublications(settings, settings.issue);
+  const before = observeDeliveryPull(settings, pr);
+  if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
+  let checked = prCheck(settings, pr, before.head.sha, observations);
+  if (checked.criteriaReady && checked.published && checked.changed) checked = confirmPrCheck(settings, pr, checked);
+  writePrStateLabel(settings, pr, checked.stateLabel);
+  if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
+  return before;
 }
