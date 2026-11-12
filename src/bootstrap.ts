@@ -33,7 +33,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
     taskTemplate: roleId === config.topology.coordinator ? '.github/ISSUE_TEMPLATE/task.md' : null,
     taskCreation: roleId === config.topology.coordinator && role.permissions.includes('github.update')
-      ? `Create tasks only with make task-new ROLE=${roleId} SESSION=<actual-T3-thread-id> TITLE=<title> INPUT=<sections.md>. Do not create issues manually.` : null,
+      ? `Create tasks only with make task-new ROLE=${roleId} SESSION=<actual-T3-thread-id> TITLE=<title> INPUT=<sections.md> PRIORITY=<configured-name>. Do not create issues manually.` : null,
     admission: 'Implementer assignment requires ready and forbids backlog or waiting. Only root may leave backlog with task-edit STATE=auto; coordinator uses task-ready after dependencies close.',
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
     deliveryAuthority: project.deliveryAuthority ?? { kind: 'user' },

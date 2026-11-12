@@ -212,7 +212,9 @@ Non-owners and unchanged requirements are refused; raw task-update reconcile rem
 
 Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
 `ready` before any write. Decision assignments retain their existing rules.
-`task-new` and `task-edit` accept `STATE=auto|backlog` (default `auto`, an
+`task-new` requires explicit `PRIORITY=<configured-name>` unless `STATE=backlog`;
+backlog without priority gets no priority label. `STATE=ready` is a creation alias
+for `auto`. Both `task-new` and `task-edit` accept `STATE=auto|backlog` (default `auto`, an
 enumeration, not a flag). Auto computes ready/waiting from dependencies; backlog
 sets only backlog. Edits preserve unrelated labels and set exactly one state label.
 Backlog is never promoted by `task-ready` or delivery of a dependency.
