@@ -8,7 +8,10 @@ import { temporaryDirectory } from './temp-directory.js';
 it('runs Make directly from source without dist or compiler calls and preserves output and failure behavior', () => {
   const temp = temporaryDirectory('runtime-make-');
   const root = temp.path;
-  const make = (args: string[]) => spawnSync('make', ['--no-print-directory', ...args], { cwd: root, encoding: 'utf8', timeout: 30000 });
+  const make = (args: string[]) => spawnSync('make', ['--no-print-directory', ...args], {
+    cwd: root, encoding: 'utf8', timeout: 30000,
+    env: { ...process.env, ROLE: undefined, SESSION: undefined, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '' },
+  });
   try {
     for (const file of ['src', 'scripts', 'examples', 'Makefile', 'package.json', 'package-lock.json', 'tsconfig.json']) cpSync(file, join(root, file), { recursive: true, preserveTimestamps: true });
     const config = configuration();
@@ -28,15 +31,15 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     expect(editRefusal.stderr).not.toContain('at runTaskEdit');
     for (const command of ['pr-status-update', 'pr-check', 'task-deliver']) {
       const refused = make([command, 'PROJECT=sample', 'PR=17', 'ISSUE=8']);
-      expect(refused.status).toBe(2);
+      expect(refused.status, refused.stderr).toBe(2);
       expect(refused.stdout).toBe('');
-      expect(refused.stderr.match(/^Refused: .*$/gm)).toEqual([
+      expect(refused.stderr.match(/^Refused: .*$/gm), refused.stderr).toEqual([
         expect.stringContaining(`make ${command} PROJECT=sample ROLE=<role> SESSION=<thread> PR=17 ISSUE=8`),
       ]);
       expect(refused.stderr).not.toContain('at runGithubCommand');
     }
     const forwarded = make(['--just-print', 'task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=sample', 'ISSUE=8', 'INPUT=updated.md', 'DRY_RUN=1']).stdout;
-    expect(forwarded).toContain("task-edit --state 'auto' --format 'text' --issue '8' --input-file 'updated.md' --dry-run");
+    expect(forwarded).toContain('task-edit --state "$STATE" --format "$FORMAT" --issue "$ISSUE" --input-file "$INPUT" --dry-run');
     const started = performance.now();
     const cold = make(args);
     const coldMs = performance.now() - started;
@@ -58,8 +61,8 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     expect(JSON.parse(make(['capacity', 'FORMAT=json']).stdout)).toEqual({ value: 42 });
     // CLI scenarios own behavior; this wrapper smoke verifies selector forwarding.
     const wiring = make(['--just-print', 'pr-status', 'pr-status-update', 'pr-check', 'task-deliver', 'PR=29', 'ISSUE=25']).stdout;
-    expect(wiring.match(/--issue "25"/g)).toHaveLength(4);
-    expect(make(['--just-print', 'check-fast', 'CHECK_FAST_BASE=origin/topic']).stdout).toContain('src/check-fast-main.ts "origin/topic"');
+    expect(wiring.match(/--issue "\$ISSUE"/g)).toHaveLength(4);
+    expect(make(['--just-print', 'check-fast', 'CHECK_FAST_BASE=origin/topic']).stdout).toContain('src/check-fast-main.ts "$CHECK_FAST_BASE"');
     writeFileSync(join(root, 'src/smoke-value.ts'), "throw new Error('source-failed'); export const value = 43;\n");
     const failed = make(['capacity', 'FORMAT=json']);
     expect(failed.status).not.toBe(0);

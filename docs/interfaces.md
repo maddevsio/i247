@@ -128,6 +128,14 @@ unrelated labels. Only `ROLE=root` may move an existing backlog task to auto:
 `make task-edit PROJECT=sample ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto`.
 Omit INPUT for a state-only edit retaining the current requirements.
 
+Make transports factory parameters as literal environment data. SUMMARY and TITLE
+are read by the CLI through the internal `--make-env` switch; NOTES and INPUT
+remain file paths and their contents are read by the owning command. Shell
+metacharacters and Make dollar expressions in these values are not evaluated.
+Existing command validation still applies, including single-line task titles.
+Quote values when invoking Make so the calling shell also treats them as data;
+for multiline content, prefer an environment variable or the existing input file.
+
 ## In-flight command receipts
 
 `task-status` exposes `commands` in JSON with the original actor alias, role,

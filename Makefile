@@ -33,15 +33,15 @@ check:
 
 CHECK_FAST_BASE ?= origin/main
 check-fast:
-	@node --import tsx src/check-fast-main.ts "$(CHECK_FAST_BASE)"
+	@node --import tsx src/check-fast-main.ts "$$CHECK_FAST_BASE"
 
 briefing:
-	@test "$(origin ROLE)" != file && test -n "$(ROLE)" || { echo 'briefing requires explicit ROLE=id' >&2; exit 1; }
-	@test -n "$(PROJECT)" || { echo 'briefing requires PROJECT=id' >&2; exit 1; }
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --role "$(ROLE)" --project "$(PROJECT)" briefing
+	@test "$(make_role_origin)" != file && test -n "$$ROLE" || { echo 'briefing requires explicit ROLE=id' >&2; exit 1; }
+	@test -n "$$PROJECT" || { echo 'briefing requires PROJECT=id' >&2; exit 1; }
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --role "$$ROLE" --project "$$PROJECT" briefing
 
 capacity:
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --role "$(ROLE)" --session "$(SESSION)" capacity
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --role "$$ROLE" --session "$$SESSION" capacity
 
 # Explicit candidate identity; optional run and PR merge-ref verification.
 SHA ?=
@@ -50,48 +50,48 @@ MODE ?= head
 PR ?=
 REF ?=
 ci-status:
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" ci-status $(if $(filter 1,$(WAIT)),--wait) --sha "$(SHA)" --run "$(RUN)" --mode "$(MODE)" --pr "$(PR)" $(if $(REF),--ref "$(REF)")
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --project "$$PROJECT" ci-status $(if $(filter 1,$(WAIT)),--wait) --sha "$$SHA" --run "$$RUN" --mode "$$MODE" --pr "$$PR" $(if $(REF),--ref "$$REF")
 
 # Named configured Make target only; no caller-supplied command or arguments.
 verify:
-	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n "$(ROLE)" && test -n "$(SESSION)" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --role "$(ROLE)" --session "$(SESSION)" --project "$(PROJECT)" --revision "$(REVISION)" --check "$(CHECK)" --checkout "$(CHECKOUT)" verify
+	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --role "$$ROLE" --session "$$SESSION" --project "$$PROJECT" --revision "$$REVISION" --check "$$CHECK" --checkout "$$CHECKOUT" verify
 
 FORMAT ?= text
 
 .PHONY: pr-status pr-status-update
 pr-status pr-status-update:
-	@test "$@" != pr-status || test -n "$(PR)" || { echo 'requires PR=number' >&2; exit 1; }
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" --pr "$(PR)" $(if $(ISSUE),--issue "$(ISSUE)") $(if $(filter pr-status-update,$@),$(if $(filter-out file,$(origin ROLE)),--role "$(ROLE)") $(if $(filter-out file,$(origin SESSION)),--session "$(SESSION)")) $(if $(PROSE_FILE),--prose-file "$(PROSE_FILE)" --expected-body-hash "$(EXPECT_BODY_HASH)") $@
+	@test "$@" != pr-status || test -n "$$PR" || { echo 'requires PR=number' >&2; exit 1; }
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --project "$$PROJECT" --pr "$$PR" $(if $(ISSUE),--issue "$$ISSUE") $(if $(filter pr-status-update,$@),$(if $(filter-out file,$(make_role_origin)),--role "$$ROLE") $(if $(filter-out file,$(make_session_origin)),--session "$$SESSION")) $(if $(PROSE_FILE),--prose-file "$$PROSE_FILE" --expected-body-hash "$$EXPECT_BODY_HASH") $@
 
 ISSUE ?=
 .PHONY: task-status
 task-status:
-	@test -n "$(ISSUE)" || { echo 'requires ISSUE=number' >&2; exit 1; }
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" --issue "$(ISSUE)" task-status
+	@test -n "$$ISSUE" || { echo 'requires ISSUE=number' >&2; exit 1; }
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --project "$$PROJECT" --issue "$$ISSUE" task-status
 
 INPUT ?=
 .PHONY: task-update task-decision
 task-update task-decision:
-	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n "$(ROLE)" && test -n "$(SESSION)" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --role "$(ROLE)" --session "$(SESSION)" --project "$(PROJECT)" --input-file "$(INPUT)" github-call $(if $(filter task-decision,$@),github.decision,github.update)
+	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --role "$$ROLE" --session "$$SESSION" --project "$$PROJECT" --input-file "$$INPUT" github-call $(if $(filter task-decision,$@),github.decision,github.update)
 
 PROSE_FILE ?=
 EXPECT_BODY_HASH ?=
 .PHONY: pr-check task-deliver
 pr-check task-deliver:
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" --pr "$(PR)" $(if $(ISSUE),--issue "$(ISSUE)") $(if $(SHA),--sha "$(SHA)") $(if $(filter-out file,$(origin ROLE)),--role "$(ROLE)") $(if $(filter-out file,$(origin SESSION)),--session "$(SESSION)") $@
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --project "$$PROJECT" --pr "$$PR" $(if $(ISSUE),--issue "$$ISSUE") $(if $(SHA),--sha "$$SHA") $(if $(filter-out file,$(make_role_origin)),--role "$$ROLE") $(if $(filter-out file,$(make_session_origin)),--session "$$SESSION") $@
 
 COMMAND ?=
 .PHONY: command-help
 command-help:
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --role "$(ROLE)" --project "$(PROJECT)" command-help "$(COMMAND)"
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --role "$$ROLE" --project "$$PROJECT" command-help "$$COMMAND"
 
 # Node's dependency-free type stripper works even when npm installation fails.
 PHASE ?= gates
 .PHONY: ci-check
 ci-check:
-	@node --experimental-strip-types src/ci-runner-main.ts "$(PHASE)"
+	@node --experimental-strip-types src/ci-runner-main.ts "$$PHASE"
 
 TARGET_ROLE ?=
 TARGET_SESSION ?=
@@ -100,8 +100,8 @@ VERDICT ?=
 NOTES ?=
 .PHONY: task-assign task-reconcile task-start task-result review decide task-release task-ready deliver
 task-assign task-reconcile task-start task-result review decide task-release task-ready deliver:
-	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n "$(ROLE)" && test -n "$(SESSION)" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config "$(CONFIG)" --role "$(ROLE)" --session "$(SESSION)" --project "$(PROJECT)" --issue "$(ISSUE)" --format "$(FORMAT)" $(if $(filter task-assign task-release,$@),--target-role "$(TARGET_ROLE)") $(if $(filter task-assign,$@),--target-session "$(TARGET_SESSION)") $(if $(filter task-result review decide deliver,$@),--pr "$(PR)") $(if $(filter task-result,$@),--summary "$(SUMMARY)") $(if $(filter review decide,$@),--verdict "$(VERDICT)" --notes "$(NOTES)") $@
+	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@node --import tsx src/main.ts --config "$$CONFIG" --role "$$ROLE" --session "$$SESSION" --project "$$PROJECT" --issue "$$ISSUE" --format "$$FORMAT" $(if $(filter task-assign task-release,$@),--target-role "$$TARGET_ROLE") $(if $(filter task-assign,$@),--target-session "$$TARGET_SESSION") $(if $(filter task-result review decide deliver,$@),--pr "$$PR") $(if $(filter task-result,$@),--make-env) $(if $(filter review decide,$@),--verdict "$$VERDICT" --notes "$$NOTES") $@
 
 TITLE ?=
 PARENT ?=
@@ -109,32 +109,46 @@ DEPENDS ?=
 BLOCKS ?=
 STATE ?= auto
 DRY_RUN ?=
-task_new_quote = '$(subst ','"'"',$(1))'
 .PHONY: task-new
 task-new:
-	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n $(call task_new_quote,$(ROLE)) && test -n $(call task_new_quote,$(SESSION)) || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config $(call task_new_quote,$(CONFIG)) --project $(call task_new_quote,$(PROJECT)) --role $(call task_new_quote,$(ROLE)) --session $(call task_new_quote,$(SESSION)) task-new --state $(call task_new_quote,$(STATE)) --format $(call task_new_quote,$(FORMAT)) --title $(call task_new_quote,$(TITLE)) --input-file $(call task_new_quote,$(INPUT)) $(if $(PARENT),--parent $(call task_new_quote,$(PARENT))) $(if $(DEPENDS),--depends $(call task_new_quote,$(DEPENDS))) $(if $(BLOCKS),--blocks $(call task_new_quote,$(BLOCKS))) $(if $(DRY_RUN),--dry-run)
+	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-new --state "$$STATE" --format "$$FORMAT" --make-env --input-file "$$INPUT" $(if $(PARENT),--parent "$$PARENT") $(if $(DEPENDS),--depends "$$DEPENDS") $(if $(BLOCKS),--blocks "$$BLOCKS") $(if $(DRY_RUN),--dry-run)
 
 .PHONY: board
 board:
-	@node --import tsx src/main.ts --format "$(FORMAT)" --config "$(CONFIG)" --project "$(PROJECT)" board
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --project "$$PROJECT" board
 
 .PHONY: task-edit
 task-edit:
-	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n $(call task_new_quote,$(ROLE)) && test -n $(call task_new_quote,$(SESSION)) || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config $(call task_new_quote,$(CONFIG)) --project $(call task_new_quote,$(PROJECT)) --role $(call task_new_quote,$(ROLE)) --session $(call task_new_quote,$(SESSION)) task-edit --state $(call task_new_quote,$(STATE)) --format $(call task_new_quote,$(FORMAT)) --issue $(call task_new_quote,$(ISSUE)) --input-file $(call task_new_quote,$(INPUT)) $(if $(DRY_RUN),--dry-run)
+	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-edit --state "$$STATE" --format "$$FORMAT" --issue "$$ISSUE" --input-file "$$INPUT" $(if $(DRY_RUN),--dry-run)
 
 .PHONY: handover
 handover: node_modules/.package-lock.json
-	@test "$(origin ROLE)" != file && test "$(origin SESSION)" != file && test -n "$(ROLE)" && test -n "$(SESSION)" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config "$(CONFIG)" --project "$(PROJECT)" --role "$(ROLE)" --session "$(SESSION)" --format "$(FORMAT)" handover
+	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" --format "$$FORMAT" handover
 # Explicit runtime releases; never update automatically during delivery.
 HARNESS_RUNTIME ?= $(HOME)/.local/share/project-24-7/runtime
 .PHONY: harness-install harness-update harness-rollback
 harness-install harness-update harness-rollback: node_modules/.package-lock.json
-	@HARNESS_RUNTIME="$(HARNESS_RUNTIME)" node --import tsx src/harness-runtime-main.ts "$@" "$(abspath $(CONFIG))" "$(or $(REF),origin/main)"
+	@HARNESS_RUNTIME="$$HARNESS_RUNTIME" node --import tsx src/harness-runtime-main.ts "$@" "$$CONFIG" "$${REF:-origin/main}"
 
 .PHONY: deliver-queue
 deliver-queue:
-	@test -n "$(PROJECT)" -a -n "$(ROLE)" -a -n "$(SESSION)"
-	@node --import tsx src/main.ts --config "$(CONFIG)" --project "$(PROJECT)" --role "$(ROLE)" --session "$(SESSION)" $(if $(MAX),--max "$(MAX)") --format "$(FORMAT)" deliver-queue
+	@test -n "$$PROJECT" -a -n "$$ROLE" -a -n "$$SESSION"
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" $(if $(MAX),--max "$$MAX") --format "$$FORMAT" deliver-queue
+
+# Preserve literal caller data, including Make dollar syntax, before export.
+make_inputs := CONFIG ROLE SESSION PROJECT FORMAT SHA RUN MODE PR REF WAIT REVISION CHECK CHECKOUT ISSUE INPUT PROSE_FILE EXPECT_BODY_HASH COMMAND PHASE TARGET_ROLE TARGET_SESSION SUMMARY VERDICT NOTES TITLE STATE PARENT DEPENDS BLOCKS DRY_RUN CHECK_FAST_BASE HARNESS_RUNTIME MAX
+make_role_origin := $(origin ROLE)
+make_session_origin := $(origin SESSION)
+$(foreach name,$(make_inputs),$(if $(filter file default undefined,$(origin $(name))),,$(eval override $(name) := $$(value $(name)))))
+# Keep defaults out of unrelated build/test processes and their nested Make calls.
+make_factory_targets := briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready deliver task-new task-edit handover deliver-queue board
+$(foreach name,$(filter-out HARNESS_RUNTIME,$(make_inputs)),$(eval $(make_factory_targets): export $(name) := $$(value $(name))))
+harness-install harness-update harness-rollback: export HARNESS_RUNTIME := $(HARNESS_RUNTIME)
+
+# These entry points do not select a factory identity for their child processes.
+ci-check: export PHASE := $(PHASE)
+check-fast: export CHECK_FAST_BASE := $(CHECK_FAST_BASE)
+$(foreach name,CONFIG REF,$(eval harness-install harness-update harness-rollback: export $(name) := $$(value $(name))))
