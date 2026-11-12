@@ -134,7 +134,7 @@ export function replaceReadiness(body: string, section: string): string {
 export function observeCi(config: ReadinessConfig, facts: PrObservation, completedJobs?: Parameters<typeof ciSnapshot>[2], observations?: PublicationObservations) {
   if (!config.outcomes.some(row => row.source === 'ci')) return null;
   const sha = facts.pull.head.sha;
-  const snapshot = observations?.ci.get(sha) ?? ciSnapshot({ ciSource: config.ciSource }, { sha }, completedJobs);
+  const snapshot = observations?.ci.get(sha) ?? ciSnapshot(config, { sha }, completedJobs);
   observations?.ci.set(sha, snapshot);
   return snapshot;
 }

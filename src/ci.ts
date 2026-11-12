@@ -33,13 +33,15 @@ function api(path: string): unknown {
 }
 
 /** One explicit authenticated observation; no watcher, cache, polling or production writes. */
-export function ciSnapshot(config: { ciSource?: NonNullable<FactoryConfig['projects'][string]['githubReadiness']>['ciSource'] } & Partial<Pick<FactoryConfig, 'projects'>>, request: { sha?: string; run?: string; mode?: string; pr?: string; project?: string }, completedJobs = new Map<string, z.infer<typeof jobSchema>[]>()) {
+export function ciSnapshot(config: { ciSource?: NonNullable<FactoryConfig['projects'][string]['githubReadiness']>['ciSource'] } & { requiredChecks?: string[] } & Partial<Pick<FactoryConfig, 'projects'>>, request: { sha?: string; run?: string; mode?: string; pr?: string; project?: string }, completedJobs = new Map<string, z.infer<typeof jobSchema>[]>()) {
   const input = requestSchema.parse(request);
   if (request.project !== undefined && (!request.project || !config.projects || !Object.hasOwn(config.projects, request.project))) throw new Error('Unknown project');
-  const source = request.project === undefined ? config.ciSource : config.projects![request.project].githubReadiness?.ciSource;
+  const readiness = request.project === undefined ? config : config.projects![request.project].githubReadiness;
+  const source = readiness?.ciSource;
+  const required = readiness?.requiredChecks ?? source?.requiredJobs ?? [];
   const evidence = {
     source: 'github-actions/gh-api', observed_at: new Date().toISOString(),
-    repository: source?.repository ?? null, workflow: source?.workflow ?? null, required_jobs: source?.requiredJobs ?? [],
+    repository: source?.repository ?? null, workflow: source?.workflow ?? null, required_jobs: required,
     candidate_sha: input.sha, identity: input.mode, pr: input.pr, requested_run: input.run,
     tested_sha: null as string | null, run: null as z.infer<typeof runSchema> | null,
     jobs: [] as z.infer<typeof jobSchema>[],
@@ -74,11 +76,13 @@ export function ciSnapshot(config: { ciSource?: NonNullable<FactoryConfig['proje
       if (collection.total_count !== collection.jobs.length) return finish('unavailable', 'incomplete_jobs');
       if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== testedSha)) return finish('stale', 'job_identity_mismatch');
       if (run.status === 'completed' && collection.jobs.every(job => job.status === 'completed')) completedJobs.set(key, evidence.jobs);
-      if (run.status !== 'completed' || collection.jobs.some(job => job.status !== 'completed')) return finish('pending', 'not_terminal');
-      if (run.conclusion === 'timed_out' || collection.jobs.some(job => job.conclusion === 'timed_out')) return finish('failure', 'timed_out');
-      if (run.conclusion === 'cancelled' || collection.jobs.some(job => job.conclusion === 'cancelled')) return finish('cancelled', 'cancelled');
-      if (run.conclusion !== 'success' || collection.jobs.some(job => job.conclusion !== 'success' || job.completed_at === null)) return finish('failure', 'unsuccessful_conclusion');
-      if (!source.requiredJobs.every(name => collection.jobs.some(job => job.name === name))) return finish('unavailable', 'missing_required_jobs');
+      const jobs = collection.jobs.filter(job => required.includes(job.name));
+      if (!required.every(name => jobs.some(job => job.name === name))) return run.status === 'completed'
+        ? finish('unavailable', 'missing_required_jobs') : finish('pending', 'not_terminal');
+      if (jobs.some(job => job.status !== 'completed')) return finish('pending', 'not_terminal');
+      if (jobs.some(job => job.conclusion === 'timed_out')) return finish('failure', 'timed_out');
+      if (jobs.some(job => job.conclusion === 'cancelled')) return finish('cancelled', 'cancelled');
+      if (jobs.some(job => job.conclusion !== 'success' || job.completed_at === null)) return finish('failure', 'unsuccessful_conclusion');
       return finish('success', 'all_jobs_succeeded');
     };
     if (input.run) return inspect(input.run);
@@ -90,12 +94,12 @@ export function ciSnapshot(config: { ciSource?: NonNullable<FactoryConfig['proje
     // A separate cancellation/pending run does not invalidate verified green at this SHA.
     const successful = candidates.filter(run => run.status === 'completed' && run.conclusion === 'success');
     let prior: ReturnType<typeof finish> | undefined;
-    for (const candidate of successful) {
-      prior = inspect(String(candidate.id));
-      if (prior.status === 'success') return prior;
+    for (const candidate of [...successful, ...candidates.filter(run => !successful.includes(run))]) {
+      const result = inspect(String(candidate.id));
+      if (result.status === 'success') return result;
+      if (!prior || result.status === 'pending') prior = result;
     }
-    const current = candidates.find(run => run.status !== 'completed') ?? candidates.find(run => !successful.includes(run));
-    return current ? inspect(String(current.id)) : prior!;
+    return prior!;
   } catch (error) {
     rethrowGithubRateLimit(error);
     return finish('unavailable', 'github_or_payload_unavailable');

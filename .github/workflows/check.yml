@@ -162,7 +162,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   macos-smoke:
-    runs-on: ${{ fromJSON(vars.CI_MACOS_RUNS_ON || '["macos-latest"]') }}
+    if: vars.CI_MACOS_RUNS_ON != ''
+    runs-on: ${{ fromJSON(vars.CI_MACOS_RUNS_ON) }}
     continue-on-error: true
     timeout-minutes: 20
     env:

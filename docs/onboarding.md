@@ -72,6 +72,18 @@ Without `CI_RUNS_ON`, it selects GitHub-hosted `ubuntu-latest`. To use an availa
 self-hosted runner, set the target repository variable to its JSON label array,
 for example `["linux","fleet-ci"]`. Those labels do not imply a runner exists
 for your repository; verify availability before selecting them.
+The factory's optional `macos-smoke` job is skipped by default. To enable it,
+an administrator selects an available macOS runner with a JSON label array:
+
+```sh
+gh variable set CI_MACOS_RUNS_ON --repo OWNER/REPO --body '["macos-latest"]'
+```
+
+Replace `OWNER/REPO` and the labels with your repository and available runner.
+Setting this variable does not provision a runner. Exact-head CI evidence uses
+only configured `requiredChecks`; optional queued, skipped or cancelled jobs do
+not block a successful required `check`.
+
 In GitHub branch protection/rulesets, require PRs and the actual `check` status on
 the default branch; verify the rule applies and the runner can execute the job.
 Merge the bootstrap PR through the repository's existing authorized process.
