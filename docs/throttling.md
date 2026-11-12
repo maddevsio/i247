@@ -28,7 +28,10 @@ Configure any number of descending levels for each provider window and the
 independent GitHub `core`/`graphql` buckets. Rule IDs and window durations must
 be unique within their buckets. Enter strictly below `belowPercent`, clear at
 or above `recoverPercent`; recovery must exceed entry. Matching anonymous pools
-use the least remaining percentage. A known low window still restricts admission
+use the least remaining percentage. Recovery requires complete observations of
+all active matching windows; a newly selected minimum is not a reset. Reset
+evidence conservatively retains the latest matching reset, or stays unknown if
+any matching reset is unknown. A known low window still restricts admission
 when a sibling pool has expired. Missing, partial, expired and stale data
 remain unknown. Existing restrictions persist through unavailable observations
 until fresh recovery or their known reset; an unknown reset stays unknown.
@@ -41,7 +44,9 @@ An incomplete issue list cannot establish a free lane. Review and acceptance
 can finish existing work without taking an implementation lane. The delivery
 queue attempts at most one candidate per invocation while narrowed; new CI
 dispatches share one project lane and defer on unknown or occupied run state.
-Existing priority, reserve, readiness and exact-head CI checks still apply.
+Read-only CI priority validation precedes throttle reservation, so refusal
+cannot strand a lane before dispatch. Existing reserve, readiness and exact-head
+CI checks still apply.
 
 `stop` dominates: no new assignments (including independent decision assignments),
 CI dispatches or deliveries, including queue merge preparation. Already running
@@ -55,7 +60,8 @@ There is no model routing or inference of model-specific capacity. Caps are
 project-local concurrency limits, not spending guarantees across installations.
 
 Board, coordinator briefing and capacity share JSON state and text lines:
-`throttled: <bucket/reason>, <strategy>, until <reset>`.
+`throttle: normal (not throttled)` or `throttle: narrow|stop`, followed by reason
+and reset details. Unknown-quota details stay on their own line.
 Each cause retains its own reset time. Visibility-only providers are marked
 `spendCredits=true`; unknown inputs are shown explicitly. The coordinator reports
 state changes to its configured supervisor and continues permitted work without

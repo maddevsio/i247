@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as board from '../src/board.js';
 import { runCli } from '../src/cli.js';
-import { throttleScenario } from './throttle-fixture.js';
+import { throttleScenario, throttleSnapshot } from './throttle-fixture.js';
 
 let scenario: ReturnType<typeof throttleScenario>;
 let path: string;
@@ -15,7 +15,10 @@ beforeEach(() => {
 });
 afterEach(() => { scenario.close(); });
 
-it('surfaces identical stop state in board, coordinator briefing and capacity JSON and text', async () => {
+it.each([[40, 'normal', 0, false], [19, 'narrow', 1, false], [4, 'stop', 3, false], [40, 'normal', 0, true]] as const)('surfaces quota %s with effective mode %s across all CLI projections', async (remaining, mode, reasonCount, unknown) => {
+  const snapshot = throttleSnapshot(remaining);
+  if (unknown) snapshot.products = [];
+  scenario.collect.mockResolvedValue(snapshot);
   for (const command of ['board', 'briefing', 'capacity']) {
     const selector = command === 'board' ? [] : command === 'briefing' ? ['--role', 'coordinator'] : ['--role', 'observer', '--session', 'observer'];
     const output: string[] = [];
@@ -24,9 +27,10 @@ it('surfaces identical stop state in board, coordinator briefing and capacity JS
     }
     const status = JSON.parse(output[0]);
     const state = command === 'briefing' ? status.board.throttling : command === 'capacity' ? status.throttling.example : status.throttling;
-    expect(state.mode).toBe('stop'); expect(state.reasons).toHaveLength(3);
-    expect(output[1]).toContain('throttled: codex/300');
-    expect(output[1]).toContain('stop, until 2026-11-13T01:00:00Z');
+    expect(state.mode).toBe(mode); expect(state.reasons).toHaveLength(reasonCount);
+    expect(output[1]).toContain(mode === 'normal' ? 'throttle: normal (not throttled)' : `throttle: ${mode}`);
+    if (mode !== 'normal') expect(output[1]).toContain('until 2026-11-13T01:00:00Z');
+    if (unknown) expect(output[1]).toContain('throttle quota unknown: codex/300');
     if (command === 'briefing') expect(output[1]).toContain('Report throttle state changes to the configured supervisor');
   }
   expect(scenario.collect).toHaveBeenCalledTimes(6);

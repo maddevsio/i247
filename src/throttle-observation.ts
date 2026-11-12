@@ -1,6 +1,7 @@
 import type { CapacitySnapshot } from './capacity-schema.js';
 import type { ThrottleBucket } from './throttle-evaluate.js';
 import type { ThrottleConfig } from './throttle-schema.js';
+import { aggregateThrottleWindows } from './throttle-windows.js';
 
 type Quota = CapacitySnapshot['products'][number]['quota'];
 type WindowRule = NonNullable<ThrottleConfig['providers']['codex']>['windows'][number];
@@ -21,12 +22,10 @@ export function throttleBuckets(policy: ThrottleConfig, snapshot: CapacitySnapsh
 
 function providerBucket(name: string, visibilityOnly: boolean, rule: WindowRule, quota: Quota | undefined, freshMs: number, now: number): ThrottleBucket {
   const windows = quota?.pools.flatMap(pool => pool.windows).filter(window => window.window_minutes === rule.windowMinutes);
-  const valid = windows?.filter(window => window.remaining_percent !== null && window.state !== 'expired_window' && (window.resets_at === null || Date.parse(window.resets_at) > now));
-  const least = valid?.sort((a, b) => a.remaining_percent! - b.remaining_percent!)[0];
+  const aggregate = aggregateThrottleWindows(windows ?? [], now);
   const fresh = quota?.status === 'available' && quota.freshness !== 'last_known' && recent(quota.observed_at, freshMs, now);
   return { key: name + '/' + rule.windowMinutes, levels: rule.thresholds, visibilityOnly,
-    fresh: fresh && least !== undefined, remaining: least?.remaining_percent ?? null,
-    reset: least?.resets_at ?? null, observedAt: quota?.observed_at ?? null };
+    fresh: fresh && aggregate.remaining !== null, ...aggregate, observedAt: quota?.observed_at ?? null };
 }
 
 function githubBucket(name: string, levels: ThrottleBucket['levels'], quota: CapacitySnapshot['github'], now: number, recent: boolean, observedAt: number): ThrottleBucket {

@@ -36,15 +36,17 @@ it('expires old restrictions at reset without interpreting old/unknown observati
   expect(evaluateThrottle([bucket], [], Date.parse(throttleReset)).mode).toBe('normal');
 });
 
-it('keeps unknown-reset restrictions until fresh recovery and does not inherit hysteresis across reset epochs', () => {
+it('keeps restrictions until recovery or an established reset, not a changed selected pool', () => {
   const bucket = { ...throttleBucket(4), reset: null };
   const previous = evaluateThrottle([bucket], [], throttleNow).reasons;
   expect(evaluateThrottle([{ ...bucket, remaining: null }], previous, throttleNow).mode).toBe('stop');
   expect(evaluateThrottle([{ ...bucket, remaining: 25 }], previous, throttleNow).mode).toBe('normal');
   const reset = '2026-11-14T01:00:00Z';
-  expect(evaluateThrottle([{ ...bucket, remaining: 21, reset }], previous, throttleNow).mode).toBe('normal');
+  expect(evaluateThrottle([{ ...bucket, remaining: 21, reset }], previous, throttleNow).mode).toBe('narrow');
   const known = evaluateThrottle([throttleBucket(4)], [], throttleNow).reasons;
-  expect(evaluateThrottle([{ ...bucket, remaining: 21, reset }], known, throttleNow).mode).toBe('normal');
+  expect(evaluateThrottle([{ ...bucket, remaining: 21, reset }], known, throttleNow).mode).toBe('narrow');
+  expect(evaluateThrottle([{ ...bucket, remaining: 21, reset }], known, Date.parse(throttleReset)).mode).toBe('normal');
+  expect(evaluateThrottle([{ ...bucket, remaining: 7 }], known, throttleNow).reasons[0].reset).toBeNull();
 });
 
 it('spendCredits preserves visibility while other buckets can still stop the factory', () => {

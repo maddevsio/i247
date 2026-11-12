@@ -59,3 +59,29 @@ it('the shared dispatcher refuses stop before workflow dispatch; spendCredits le
   delete config.projects.example.capacity.throttle;
   admitThrottleCi(config, 'example', 17, candidateSha, initial);
 });
+
+it('priority refusal creates no throttle reservation; a higher-priority dispatch can proceed after restart', async () => {
+  config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
+  config.projects.example.deliveryQueue.stateDirectory = scenario.directory + '/dispatch';
+  const issues = [8, 9, 10].map(number => ({ number, labels: [{ name: number === 9 ? 'priority:high' : 'priority:critical' }] }));
+  const pulls = [
+    { number: 17, body: 'Closes #9', head: { ref: 'ordinary', sha: 'b'.repeat(40) } },
+    { number: 18, body: 'Closes #8', head: { ref: 'critical', sha: candidateSha } },
+    { number: 19, body: 'Closes #10', head: { ref: 'peer', sha: 'c'.repeat(40) } },
+  ];
+  vi.spyOn(observation, 'githubPages').mockImplementation((endpoint, schema) =>
+    (endpoint.includes('/issues?') ? issues : pulls).map(value => schema.parse(value)));
+  const execute = vi.spyOn(processOwner, 'githubExec').mockReturnValue('' as never);
+  await withThrottle(config, 'example', () => {
+    expect(() => dispatchCi(config, 'example', 17, 'b'.repeat(40), 'ordinary', initial)).toThrow('CI for #8 first');
+  });
+  expect(execute).not.toHaveBeenCalled();
+  await withThrottle(config, 'example', () => {
+    expect(dispatchCi(config, 'example', 18, candidateSha, 'critical', initial)).toBe(initial);
+  });
+  expect(execute).toHaveBeenCalledExactlyOnceWith('gh', expect.arrayContaining(['workflow', 'run', '--ref', 'critical']), expect.anything());
+  await withThrottle(config, 'example', () => {
+    expect(() => dispatchCi(config, 'example', 19, 'c'.repeat(40), 'peer', initial)).toThrow('dispatch outcome uncertain');
+  });
+  expect(execute).toHaveBeenCalledTimes(1);
+});

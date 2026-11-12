@@ -18,8 +18,8 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
   const settings = project.deliveryQueue;
   const retry = initial.status === 'cancelled' || initial.status === 'failure';
   if ((initial.status === 'no-run' || retry) && ref) {
-    admitThrottleCi(config, projectId, pr, sha, initial);
     const precedence = admitCiDispatch(config, projectId, pr);
+    admitThrottleCi(config, projectId, pr, sha, initial);
     const binding = { repository: initial.repository!, workflow: initial.workflow!, sha, ref, pr, ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
     return withIssueWriter(binding.repository, pr, () => {
       const directory = resolve(project.root, settings.stateDirectory);
