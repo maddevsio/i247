@@ -41,16 +41,7 @@ export function runVerification(config: FactoryConfig, actor: Actor,
     if (result.before !== input.revision || git(actual, ['status', '--porcelain']) !== '') {
       throw new Error('Verification requires the exact revision and a clean checkout before execution');
     }
-    const environment = { ...process.env };
-    for (const key of ['MAKEFILES', 'MAKE', 'MAKE_COMMAND', 'MAKEFLAGS', 'MFLAGS', 'MAKEOVERRIDES', 'GNUMAKEFLAGS', 'MAKELEVEL',
-      'CONFIG', 'DB', 'ROLE', 'SESSION', 'TASK', 'REVISION', 'CHECK', 'CHECKOUT', 'PROJECT']) delete environment[key];
-    const execution = spawnSync(result.command[0], result.command.slice(1), { cwd: actual, encoding: 'utf8',
-      env: environment, timeout: check.timeoutMs, maxBuffer: 65536, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });
-    result.exitCode = execution.status;
-    result.signal = execution.signal;
-    result.stdout = (execution.stdout ?? '').slice(0, 8192);
-    result.stderr = (execution.stderr ?? '').slice(0, 8192);
-    result.error = execution.error ? execution.error.message.slice(0, 1024) : null;
+    const execution = executeVerification(result, actual, check.timeoutMs);
     result.after = git(actual, ['rev-parse', 'HEAD']);
     if (result.after !== input.revision || git(actual, ['status', '--porcelain']) !== '') {
       throw new Error('Revision or checkout changed during verification');
@@ -60,4 +51,18 @@ export function runVerification(config: FactoryConfig, actor: Actor,
     result.error = String(error).slice(0, 1024);
   }
   return result;
+}
+
+function executeVerification(result: VerificationResult, actual: string, timeoutMs: number) {
+  const environment = { ...process.env };
+  for (const key of ['MAKEFILES', 'MAKE', 'MAKE_COMMAND', 'MAKEFLAGS', 'MFLAGS', 'MAKEOVERRIDES', 'GNUMAKEFLAGS', 'MAKELEVEL',
+    'CONFIG', 'DB', 'ROLE', 'SESSION', 'TASK', 'REVISION', 'CHECK', 'CHECKOUT', 'PROJECT']) delete environment[key];
+  const execution = spawnSync(result.command[0], result.command.slice(1), { cwd: actual, encoding: 'utf8',
+    env: environment, timeout: timeoutMs, maxBuffer: 65536, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });
+  result.exitCode = execution.status;
+  result.signal = execution.signal;
+  result.stdout = (execution.stdout ?? '').slice(0, 8192);
+  result.stderr = (execution.stderr ?? '').slice(0, 8192);
+  result.error = execution.error ? execution.error.message.slice(0, 1024) : null;
+  return execution;
 }

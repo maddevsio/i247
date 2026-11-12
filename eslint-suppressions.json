@@ -162,11 +162,6 @@
       "count": 1
     }
   },
-  "src/verification.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "tests/bootstrap.test.ts": {
     "max-lines": {
       "count": 1
