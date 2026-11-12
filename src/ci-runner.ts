@@ -19,18 +19,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     try { result = parseCheckResult(JSON.parse(readFileSync(reportPath, 'utf8')), base) ?? base; } catch { /* Early failure: explicit unknowns below. */ }
   }
   const persist = (value: CheckResult) => persistCheck(reportPath, value);
-  if (phase === 'identity') {
-    const start = Date.now();
-    let diagnostic: string | null = null;
-    try {
-      const git = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' });
-      verifyCandidate(env, git.stdout.trim());
-      result.pr = env.CANDIDATE_PR ?? '';
-    } catch (error) { diagnostic = boundedDiagnostic(String(error)); }
-    result.stages.push({ name: 'identity', status: diagnostic ? 'failed' : 'passed', diagnostic, duration_ms: Date.now() - start, metrics: {} });
-    persist(result);
-    return diagnostic === null;
-  }
+  if (phase === 'identity') return verifyCiIdentity(result, env, persist);
   if (phase === 'summary') {
     for (const name of ['identity', 'install', ...gateCommands(script())]) {
       if (!result.stages.some(stage => stage.name === name)) result.stages.push({ name, status: 'unknown', duration_ms: null, diagnostic: null, metrics: {} });
@@ -64,4 +53,17 @@ function gateCommands(script: string): string[] {
     if (!match) throw new Error('Unsupported check command');
     return match[1];
   });
+}
+
+function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: (value: CheckResult) => void): boolean {
+  const start = Date.now();
+  let diagnostic: string | null = null;
+  try {
+    const git = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' });
+    verifyCandidate(env, git.stdout.trim());
+    result.pr = env.CANDIDATE_PR ?? '';
+  } catch (error) { diagnostic = boundedDiagnostic(String(error)); }
+  result.stages.push({ name: 'identity', status: diagnostic ? 'failed' : 'passed', diagnostic, duration_ms: Date.now() - start, metrics: {} });
+  persist(result);
+  return diagnostic === null;
 }
