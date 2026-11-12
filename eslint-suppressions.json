@@ -1,9 +1,4 @@
 {
-  "src/finding-rows.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/markdown-source.ts": {
     "complexity": {
       "count": 1
