@@ -15,9 +15,9 @@ import { commandReceipt, finishCommand } from './command-receipt.js';
 import { agentAlias, assignmentAlias } from './agent-alias.js';
 import { bodyStateSchema, progressSchema, checkpointFactsSchema, currentDecision, refusePendingPublication, pendingPublications, readBodyState, replaceBodyState, type BodyState } from './github-body.js';
 import type { PublicationObservations } from './pr-status.js';
-import { confirmPrCheck, prCheck } from './pr-status.js';
+import { confirmPrCheck, prCheck, readbackFacts } from './pr-status.js';
 import { managedSection } from './markdown-source.js';
-import { github, verifyBodyWriter, readinessForIssue, type ReadinessConfig } from './pr-observation.js';
+import { github, observePull, verifyBodyWriter, readinessForIssue, type ReadinessConfig } from './pr-observation.js';
 import { issueRequirements, observeTask } from './task-observation.js';
 
 const text = z.string().trim().min(1).max(4096);
@@ -109,9 +109,10 @@ function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessC
   }, protection);
 }
 
-function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig) {
-  supersedePublications(settings, state);
-  const protection = historyProtection(settings, state);
+function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig, observations?: PublicationObservations) {
+  const pull = observations?.candidate?.pull;
+  supersedePublications(settings, state, pull ? number => number === pull.number ? pull : observePull(settings, number) : undefined);
+  const protection = historyProtection(settings, state, pull);
   boundHistory(state, undefined, protection.heads, false, protection.carried);
   const body = issueBody(before, bodyStateSchema.parse(state), settings, protection);
   return withIssueWriter(settings.repository, settings.issue, () => {
@@ -120,6 +121,7 @@ function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, s
   github(endpoint, { body });
   const readback = issueResponse.parse(github(endpoint));
   if (readback.body !== body) throw new Error('BODY readback mismatch; outcome uncertain, inspect before explicit retry');
+  if (observations) observations.issue = readback;
   return readback;
   });
 }
@@ -149,8 +151,9 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     if (state.requirements.hash !== requirements(observed.body).hash || state.assignment?.workCycle !== receipt.publication.workCycle) throw new Error('Publication requirements/cycle are stale');
     if (receipt.publication.error !== null) {
       receipt.publication.error = null; state.version++; state.updatedAt = new Date().toISOString();
-      observed = writeIssue(endpoint, observed, state, settings);
+      observed = writeIssue(endpoint, observed, state, settings, observations);
     }
+    // Keep the last verified PR projection until confirmation renders this canonical receipt.
     const published = prCheck(settings, receipt.publication.pr, receipt.publication.sha, observations);
     if (!published.published || published.head !== receipt.publication.sha) throw new Error('Authorized candidate publication did not complete');
     // The canonical issue readback remains owned here; writeIssue preflights it before mutation.
@@ -159,8 +162,9 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     if (receipt.publication!.status === 'published' && !published.changed) return { changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: published.ready, complete: published.ready, blockers: published.blockers, next: published.blockers.map(b => b.next).join('; ') || 'Delivery ready' };
     receipt.publication!.status = 'published'; receipt.publication!.error = null;
     state.version++; state.updatedAt = new Date().toISOString();
-    writeIssue(endpoint, observed, state, settings);
+    writeIssue(endpoint, observed, state, settings, observations);
     const confirmed = confirmPrCheck(settings, receipt.publication!.pr, published, state);
+    if (observations) observations.candidate = confirmed[readbackFacts];
     const blockers = confirmed.blockers.filter(b => b.criterion !== 'Incoming required table was missing/stale; truthful table now published');
     return { changed: changed || published.changed || confirmed.changed, status: 'published', version: state.version, url: observed.html_url, head: published.head, retryRef: requestId, ready: blockers.length === 0, complete: blockers.length === 0, blockers, next: blockers.map(b => b.next).join('; ') || 'Delivery ready' };
   } catch (error) {
@@ -173,7 +177,7 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
       const pending = retained.requests.find(r => r.id === requestId)!.publication!;
       pending.status = 'pending'; pending.error = reason;
       retained.version++; retained.updatedAt = new Date().toISOString();
-      writeIssue(endpoint, latest, retained, settings);
+      writeIssue(endpoint, latest, retained, settings, observations);
     } catch (error) {
       rethrowGithubRateLimit(error);
       /* The previously recorded pending receipt remains the recovery source if API is unavailable. */ }
@@ -186,21 +190,21 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
 function finishMutation(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean, observations?: PublicationObservations, complete = true, readback?: IssueResponse) {
   const result = finishPublication(settings, endpoint, requestId, changed, observations, readback);
   if (!complete) return result;
-  const version = finishGithubCommand(settings, requestId);
+  const version = finishGithubCommand(settings, requestId, 0, observations);
   return { ...result, version };
 }
 
 /** The verb completes its receipt only after all of its publications have returned. */
-export function finishGithubCommand(settings: ReadinessConfig, requestId: string, exit = 0) {
+export function finishGithubCommand(settings: ReadinessConfig, requestId: string, exit = 0, observations?: PublicationObservations) {
   const endpoint = `repos/${settings.repository}/issues/${settings.issue}`;
-  const before = issueResponse.parse(github(endpoint));
+  const before = observations?.issue ?? issueResponse.parse(github(endpoint));
   const state = readBodyState(before.body, before.html_url)!;
   const receipt = state.requests.find(entry => entry.id === requestId)!;
   if (!receipt.command || receipt.command.finishedAt !== null) return state.version;
   finishCommand(receipt, new Date().toISOString(), exit);
   state.version++;
   state.updatedAt = receipt.command.finishedAt!;
-  writeIssue(endpoint, before, state, settings);
+  writeIssue(endpoint, before, state, settings, observations);
   return state.version;
 }
 
@@ -226,17 +230,17 @@ function runMutation<T extends Update | Decision>(config: FactoryConfig, actor: 
 }
 
 export function recordGithubDecision(config: FactoryConfig, actor: Actor, raw: unknown, observations?: PublicationObservations, complete = true): unknown {
-  return runMutation(config, actor, raw, 'github.decision', githubDecisionInput, decisionOperation(config, actor), undefined, observations, complete);
+  return runMutation(config, actor, raw, 'github.decision', githubDecisionInput, decisionOperation(config, actor, observations), undefined, observations, complete);
 }
 
-function decisionOperation(config: FactoryConfig, actor: Actor) {
+function decisionOperation(config: FactoryConfig, actor: Actor, observations?: PublicationObservations) {
   return (input: Decision, state: BodyState, settings: ReadinessConfig, now: string) => {
     if (input.action === 'revoke' || input.action === 'link-comment') {
       const decision = state.decisions.find(d => d.id === input.decisionId);
       if (!decision || decision.role !== actor.role || decision.sessionId !== actor.sessionId) throw new Error('Own decision required for revocation');
       authorize(config, actor, decisionPermission(settings, decision.purpose));
       if (input.action === 'link-comment') {
-        const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${decision.pr}`));
+        const head = observations?.candidate?.pull ?? z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${decision.pr}`));
         if (currentDecision(state, decision.purpose, decision.scope[0], head.head.sha, decisionsFor(settings)[decision.purpose]?.roles.filter(role => role === actor.role))?.id !== decision.id) throw new Error('Current owned decision required for comment evidence');
         decision.evidence = [...new Set([...decision.evidence, input.reference])];
       } else decision.revokedAt = now;
@@ -248,7 +252,7 @@ function decisionOperation(config: FactoryConfig, actor: Actor) {
     if (!decisionsFor(settings)[input.purpose]?.roles.includes(actor.role) || !assigned?.active || assigned.role !== actor.role || assigned.sessionId !== actor.sessionId
       || assigned.workCycle !== input.workCycle || state.assignment?.workCycle !== input.workCycle || !state.assignment.active
       || state.assignment.sessionId === actor.sessionId || input.scope.some(s => !assigned.scope.includes(s))) throw new Error('Current independent decision assignment/cycle/scope required');
-    const head = z.object({ head: z.object({ sha }), base: z.object({ sha }).optional() }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
+    const head = observations?.candidate?.pull ?? z.object({ head: z.object({ sha }), base: z.object({ sha }).optional() }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
     if (head.head.sha !== input.sha) throw new Error('Decision SHA differs from actual PR head');
     requireEarlierDecisions(settings, state, input.purpose, input.sha, head.base?.sha);
     state.decisions.push({ id: input.requestId, assignmentId: assigned.id, purpose: input.purpose, role: actor.role, sessionId: actor.sessionId,
@@ -268,12 +272,13 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const project = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no GitHub BODY contract');
   const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, input.issue);
-  verifyBodyWriter(settings);
+  if (!observations?.writerVerified) verifyBodyWriter(settings);
+  if (observations) observations.writerVerified = true;
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
-  const before = issueResponse.parse(github(endpoint));
+  const before = observations?.issue ?? issueResponse.parse(github(endpoint));
   if (before.number !== input.issue) throw new Error('GitHub returned another issue');
   const current = readBodyState(before.body, before.html_url);
-  supersedePublications(settings, current);
+  supersedePublications(settings, current, observations?.candidate ? number => number === observations.candidate!.pull.number ? observations.candidate!.pull : observePull(settings, number) : undefined);
   refusePendingPublication(current, input.requestId, actor);
   const hash = digest({ actor, input });
   const previous = current?.requests.find(r => r.id === input.requestId);
@@ -285,7 +290,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
     const upgrade = previous.operation === undefined;
     if (upgrade) {
       previous.operation = JSON.stringify(input); previous.tool = tool; current!.version++;
-      writeIssue(endpoint, before, current!, settings);
+      writeIssue(endpoint, before, current!, settings, observations);
     }
     return finishMutation(settings, endpoint, input.requestId, upgrade, observations, complete);
   }
@@ -315,7 +320,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
     recovery: `Repeat the original ${verb} command with requestId=${input.requestId}` }, input, now).command;
   state.requests.push({ id: input.requestId, digest: hash, publication, command, operation: JSON.stringify(input), tool: ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update' });
   let readback: IssueResponse;
-  try { readback = writeIssue(endpoint, before, state, settings); } catch (error) {
+  try { readback = writeIssue(endpoint, before, state, settings, observations); } catch (error) {
     rethrowGithubRateLimit(error);
     const failure = publicationError(error);
     failure.message = `Canonical write failed or uncertain: ${failure.message}; inspect and retry the same requestId=${input.requestId}`;
