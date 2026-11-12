@@ -809,6 +809,17 @@ it('enforces only the assigning project reserve and permits equality and unknown
   expect(() => assign()).not.toThrow();
 });
 
+it('blocks primary assignment before writes for backlog, waiting and missing ready while decisions remain assignable', () => {
+  for (const labels of [['backlog', 'ready'], ['waiting', 'ready'], []]) {
+    f.issues.get(8)!.labels = labels.map(name => ({ name }));
+    expect(() => assign('implementer', 'new-worker')).toThrow(/backlog|waiting|ready label required/);
+    expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).advisory.admission).toMatchObject({ state: 'no', next: expect.stringMatching(/root|coordinator/) });
+  }
+  expect(f.calls.some(c => c.patch)).toBe(false);
+  f.issues.get(8)!.labels = [{ name: 'backlog' }];
+  expect(assign().command).toBe('task-assign');
+});
+
 it('publishes literal environment summaries and file notes through the owning CLI', () => {
   const temp = temporaryDirectory('literal-verbs-');
   try {

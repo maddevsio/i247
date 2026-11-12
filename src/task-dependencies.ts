@@ -46,6 +46,7 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   const endpoint = `repos/${settings.repository}/issues/${number}`;
   const observe = () => issueSchema.extend({ number: z.literal(number) }).parse(github(endpoint));
   const issue = observe();
+  if (issue.labels.some(l => l.name === 'backlog')) throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
   const metadata = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${number}`);
   supersedePublications(settings, metadata);
   refusePendingPublication(metadata);
@@ -77,7 +78,7 @@ export function readyDependents(settings: ReadinessConfig) {
   }
   const promoted: number[] = [];
   const deferred: { issue: number; reason: string }[] = [];
-  for (const issue of issues.filter(issue => issue.state === 'open' && issue.labels.some(label => label.name === 'waiting') && parseDependencies(issue.body ?? '')?.includes(settings.issue))) {
+  for (const issue of issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'backlog') && issue.labels.some(label => label.name === 'waiting') && parseDependencies(issue.body ?? '')?.includes(settings.issue))) {
     try {
       if (observeDependencies(settings.repository, issue.body!).items.every(item => item.satisfied)) promoted.push(readyTask(settings, issue.number).issue);
     } catch (error) {
