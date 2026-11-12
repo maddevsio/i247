@@ -22,6 +22,7 @@ export function requestedPriority(priorities: Priorities, value: string | boolea
 /** Resolve labels by rank; missing or unknown labels remain unprioritized. */
 export function taskPriority(priorities: Priorities, labels: string[]): string {
   const normalized = labels.map(label => label.toLowerCase());
+  if (new Set(normalized.filter(label => label.startsWith('priority:'))).size > 1) return 'conflict';
   return rankedPriorities(priorities).find(priority => normalized.includes(`priority:${priority.name}`))?.name ?? 'unprioritized';
 }
 

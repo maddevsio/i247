@@ -9,12 +9,17 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
   try {
     copyFileSync('Makefile', join(temp.path, 'Makefile'));
     mkdirSync(join(temp.path, 'scripts'));
-    copyFileSync('scripts/install-dependencies.sh', join(temp.path, 'scripts/install-dependencies.sh'));
-    for (const file of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, file), '{}');
+    mkdirSync(join(temp.path, 'src'));
+    for (const name of ['install-dependencies', 'install-dependencies-main', 'node-lock']) copyFileSync('src/' + name + '.ts', join(temp.path, 'src', name + '.ts'));
+    for (const script of ['install-dependencies', 'check-prerequisites']) copyFileSync(`scripts/${script}.sh`, join(temp.path, `scripts/${script}.sh`));
+    for (const file of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, file), '{"type":"module"}');
     const bin = join(temp.path, 'bin');
     mkdirSync(bin);
     writeFileSync(join(bin, 'npm'), '#!/bin/sh\necho "$*" >> installs\necho npm-output\nif [ "$INSTALL_FAIL" = 1 ]; then exit 1; fi\nmkdir -p node_modules\n', { mode: 0o755 });
-    writeFileSync(join(bin, 'node'), '#!/bin/sh\necho harness-output\n', { mode: 0o755 });
+    writeFileSync(join(bin, 'node'), `#!/bin/sh\nif [ "$1" = --version ]; then echo v22.13.0; exit 0; fi\nif [ "$1" = --experimental-strip-types ] && [ "$2" != src/ci-runner-main.ts ]; then exec '${process.execPath}' "$@"; fi\necho harness-output\n`, { mode: 0o755 });
+    for (const [tool, banner] of [['git', 'git version 2.36.0'], ['gh', 'gh version 2.45.0']]) {
+      writeFileSync(join(bin, tool!), `#!/bin/sh\necho '${banner}'\n`, { mode: 0o755 });
+    }
     const run = (args: string[], fail = false) => spawnSync('make', ['-s', '--no-print-directory', ...args], {
       cwd: temp.path, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, INSTALL_FAIL: fail ? '1' : '0' },
     });
@@ -42,24 +47,16 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     expect(run(args).status).toBe(0);
     expect(run(['setup']).stderr).toBe('npm-output\n');
     expect(readFileSync(join(temp.path, 'installs'), 'utf8')).toBe('ci\n'.repeat(6));
+    writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho gh version 2.44.0\n', { mode: 0o755 });
+    const unsupported = run(['setup']);
+    expect(unsupported.status).toBe(2);
+    expect(unsupported.stderr).toContain('gh: found 2.44.0; required >= 2.45.0');
+    expect(readFileSync(join(temp.path, 'installs'), 'utf8')).toBe('ci\n'.repeat(6));
     rmSync(join(temp.path, 'node_modules'), { recursive: true });
     expect(run(['ci-check', 'PHASE=identity']).stderr).toBe('');
     expect(existsSync(marker)).toBe(false);
   } finally { temp.remove(); }
-});
-
-it('refuses missing flock with one actionable diagnostic before changing the checkout', () => {
-  const temp = temporaryDirectory('missing-flock-');
-  try {
-    const result = spawnSync('/bin/sh', [join(process.cwd(), 'scripts/install-dependencies.sh'), 'setup'], {
-      cwd: temp.path, env: { ...process.env, PATH: temp.path }, encoding: 'utf8',
-    });
-    expect(result.status).toBe(2);
-    expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('Dependency install holder unavailable: flock is missing; install util-linux (Linux) or brew install flock (macOS), then retry make setup.\n');
-    expect(existsSync(join(temp.path, '.state'))).toBe(false);
-  } finally { temp.remove(); }
-});
+}, 30000);
 
 it('coordinates waiting setup, independent checkouts and killed-holder recovery through explicit barriers', async () => {
   const { spawn } = await import('node:child_process');
@@ -68,13 +65,14 @@ it('coordinates waiting setup, independent checkouts and killed-holder recovery 
   try {
     const bin = join(temp.path, 'bin');
     mkdirSync(bin);
-    const flock = spawnSync('which', ['flock'], { encoding: 'utf8' }).stdout.trim();
-    writeFileSync(join(bin, 'flock'), `#!/bin/sh\nif [ "$1" = -n ]; then\n  '${flock}' "$@" && exit 0\n  echo waiting >&2\n  exit 1\nfi\nexec '${flock}' "$@"\n`, { mode: 0o755 });
     writeFileSync(join(bin, 'npm'), `#!${process.execPath}
 const fs = require('node:fs');
+const complete = () => { watcher.close(); fs.mkdirSync('node_modules', { recursive: true }); process.exit(0); };
+const watcher = fs.watch('.', (_event, file) => { if (file === 'release') complete(); });
+fs.appendFileSync('npm-pids', String(process.pid) + '\\n');
 fs.appendFileSync('installs', 'install\\n');
 process.stderr.write('started\\n');
-process.stdin.once('data', () => { fs.mkdirSync('node_modules', { recursive: true }); process.exit(0); });
+process.stdin.once('data', complete);
 `, { mode: 0o755 });
     const checkout = (name: string) => {
       const cwd = join(temp.path, name);
@@ -83,7 +81,9 @@ process.stdin.once('data', () => { fs.mkdirSync('node_modules', { recursive: tru
       return cwd;
     };
     const run = (cwd: string, mode: string) => {
-      const child = spawn('/bin/sh', [join(process.cwd(), 'scripts/install-dependencies.sh'), mode], {
+      const child = spawn(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning',
+        '--import', 'data:text/javascript,' + encodeURIComponent("const wait = Atomics.wait; Atomics.wait = (...args) => { process.stderr.write('waiting\\n'); return wait(...args); };"),
+        join(process.cwd(), 'src/install-dependencies-main.ts'), mode], {
         cwd, detached: true, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
       });
       children.push(child);
@@ -115,23 +115,39 @@ process.stdin.once('data', () => { fs.mkdirSync('node_modules', { recursive: tru
     expect(await waiting.done).toBe(0);
     expect(readFileSync(join(first, 'installs'), 'utf8')).toBe('install\n');
 
-    const killed = checkout('killed');
-    const abandoned = run(killed, 'setup');
-    await abandoned.signal('started');
-    const holder = readFileSync(join(killed, '.state/dependencies.holder'), 'utf8').trim();
-    process.kill(-abandoned.child.pid!, 'SIGKILL');
-    expect(await abandoned.done).toBe(null);
-    const recovered = run(killed, 'auto');
-    await recovered.signal('started');
-    expect(recovered.stderr()).toContain(`holder ${holder} stopped; recovering stale install`);
-    recovered.child.stdin.end('release\n');
-    expect(await recovered.done).toBe(0);
-    expect(existsSync(join(killed, '.state/dependencies.holder'))).toBe(false);
-    expect(readFileSync(join(killed, 'installs'), 'utf8')).toBe('install\ninstall\n');
+    for (const keepNpmAlive of [false, true]) {
+      const cwd = checkout(keepNpmAlive ? 'orphan' : 'killed');
+      const owner = run(cwd, 'setup');
+      await owner.signal('started');
+      const holder = readFileSync(join(cwd, '.state/dependencies.holder'), 'utf8').trim();
+      const npmPid = Number(readFileSync(join(cwd, 'npm-pids'), 'utf8').trim());
+      // Review reproduction leaves npm alive by killing only the installer.
+      process.kill(keepNpmAlive ? owner.child.pid! : -owner.child.pid!, 'SIGKILL');
+      expect(await owner.done).toBe(null);
+      const contender = run(cwd, 'auto');
+      if (keepNpmAlive) {
+        const observed = await Promise.race([
+          contender.signal('waiting').then(() => 'backoff'),
+          contender.signal('started').then(() => 'overlapping npm'),
+        ]);
+        expect(observed).toBe('backoff');
+        expect(process.kill(npmPid, 0)).toBe(true);
+        expect(readFileSync(join(cwd, 'installs'), 'utf8')).toBe('install\n');
+        expect(readFileSync(join(cwd, 'npm-pids'), 'utf8').trim()).toBe(String(npmPid));
+        expect(existsSync(join(cwd, '.state/dependencies.lock.d'))).toBe(true);
+        writeFileSync(join(cwd, 'release'), 'finish surviving npm');
+      }
+      await contender.signal('started');
+      expect(contender.stderr()).toContain(`holder ${holder} stopped; recovering stale install`);
+      contender.child.stdin.end('release\n');
+      expect(await contender.done).toBe(0);
+      expect(readFileSync(join(cwd, 'installs'), 'utf8')).toBe('install\ninstall\n');
+      for (const path of ['.state/dependencies.holder', '.state/dependencies.lock.d']) expect(existsSync(join(cwd, path))).toBe(false);
+    }
   } finally {
     for (const child of children) {
       try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* Already exited. */ }
     }
     temp.remove();
   }
-});
+}, 30000);

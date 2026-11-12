@@ -43,7 +43,6 @@ const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(valu
 export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, progress?: (message: string) => void, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }, checkout?: string) {
   const input = verbInput.parse(raw);
   if (input.command === 'task-cleanup') return taskCleanup.cleanupTask(config, actor, input.projectId, input.issue, checkout);
-  if ('notes' in input) validateNotesLength(input.notes);
   const decision = (input.command === 'review' || input.command === 'decide');
   authorize(config, actor, decision ? 'github.decision' : 'github.update');
   const coordinator = ['task-assign', 'task-release', 'deliver', 'task-ready'].includes(input.command);
@@ -51,7 +50,9 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   if (input.command === 'task-start' || input.command === 'task-result') authorize(config, actor, 'work.submit');
   const contract = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId].githubReadiness : undefined;
   if (!contract) throw new Error('Project has no GitHub BODY contract');
-  const settings = readinessForIssue({ ...contract, root: config.projects[input.projectId].root }, input.issue);
+  const project = config.projects[input.projectId];
+  if ('notes' in input) validateNotesLength(input.notes, project.policy.decisionNotesCharacters);
+  const settings = readinessForIssue({ ...contract, root: project.root, policy: project.policy }, input.issue);
   const policies = decisionsFor(settings);
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(actor.role));
   const policy = purpose ? policies[purpose] : undefined;
@@ -59,7 +60,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   const { labels, ...issue } = z.object({ number: positive, body: z.string(), html_url: z.url(), labels: z.array(z.object({ name: z.string() })) }).parse(github(endpoint));
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
   if (input.command === 'task-assign' && !Object.values(policies).some(p => p.roles.includes(input.targetRole))) {
-    const refusal = admissionRefusal(labels.map(l => l.name));
+    const refusal = admissionRefusal(labels.map(l => l.name), settings.policy);
     if (refusal) throw new VerbRefusal(refusal);
   }
   const state = readBodyState(issue.body, issue.html_url);

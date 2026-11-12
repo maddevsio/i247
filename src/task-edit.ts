@@ -1,3 +1,4 @@
+import { taskLabelEqual } from './policy.js';
 import { z } from 'zod';
 import * as fs from 'node:fs';
 import { historyProtection } from './history-protection.js';
@@ -30,7 +31,7 @@ export const runTaskEdit: template.TaskCommand = (values, positionals, write) =>
     const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
     if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub repository');
     const priority = values.priority === undefined ? undefined : requestedPriority(project.priorities, values.priority);
-    const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, number);
+    const settings = readinessForIssue({ ...project.githubReadiness, root: project.root, policy: project.policy }, number);
     return withIssueWriter(settings.repository, number, () => {
     const endpoint = `repos/${settings.repository}/issues/${number}`;
     const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), labels: z.array(z.object({ name: z.string() })), pull_request: z.never().optional() });
@@ -51,10 +52,10 @@ export const runTaskEdit: template.TaskCommand = (values, positionals, write) =>
     const existing = template.taskInput(requirementsText(original.body), locale);
     if (!existing.links) throw new VerbRefusal('Existing task lacks header references; restore the template header');
     const { text } = template.taskInput(input, locale, existing.links);
-    const { body: requirements, ready } = template.renderTaskTemplate(settings.repository, locale, template.taskText(text, locale), existing.links);
-    const label = requestedState === 'backlog' ? 'backlog' : ready ? 'ready' : 'waiting';
-    if (original.labels.some(l => l.name === 'backlog') && requestedState === 'auto' && actor.role !== 'root') throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
-    const labels = [...original.labels.map(l => l.name).filter(name => !['ready', 'waiting', 'backlog'].includes(name) && (priority === undefined || !name.toLowerCase().startsWith('priority:'))), label, ...(priority === undefined ? [] : [`priority:${priority}`])];
+    const { body: requirements, ready } = template.renderTaskTemplate(settings.repository, locale, template.taskText(text, locale, project.policy.taskInputBytes), existing.links);
+    const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
+    if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto' && actor.role !== 'root') throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
+    const labels = [...original.labels.map(l => l.name).filter(name => ![project.policy.taskReadyLabel, project.policy.taskWaitingLabel, project.policy.taskBacklogLabel].some(configured => taskLabelEqual(name, configured)) && (priority === undefined || !name.toLowerCase().startsWith('priority:'))), label, ...(priority === undefined ? [] : [`priority:${priority}`])];
     let body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
     if (!values['dry-run']) {
       verifyBodyWriter(settings);

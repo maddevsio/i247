@@ -1,3 +1,4 @@
+import { defaultPolicy } from './policy.js';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { quotaHistory } from './capacity-history.js';
@@ -14,7 +15,7 @@ function credentials(path: string) {
   return credentialSchema.parse(readQuotaJson(path)).claudeAiOauth;
 }
 
-export async function collectClaude(): Promise<ProductQuota> {
+export async function collectClaude(historyMs = defaultPolicy.capacityHistoryMs): Promise<ProductQuota> {
   try {
     const configured = process.env.CLAUDE_CONFIG_DIR;
     const path = join(configured && isAbsolute(configured) ? configured : join(homedir(), '.claude'), '.credentials.json');
@@ -46,7 +47,7 @@ export async function collectClaude(): Promise<ProductQuota> {
       if (base.length > 8 || base.length + scoped.length === 0) throw new QuotaFailure('schema_mismatch');
       const pools = base.length > 0 ? [{ windows: base }, ...scoped] : scoped;
       return observedQuota('claude.oauth_usage', pools, null);
-    }, () => credentials(path).accessToken);
+    }, () => credentials(path).accessToken, historyMs);
     return { product: 'claude', quota };
   } catch (error) {
     return { product: 'claude', quota: failedQuota(quotaReason(error)) };

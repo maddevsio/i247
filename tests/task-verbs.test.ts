@@ -103,6 +103,7 @@ it.each(['pending', 'published'])('refuses the second writer during the result %
 });
 
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
+  f.config.projects.sample.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'in-progress', color: 'ededed' } };
   f.config.projects.sample.githubReadiness!.taskDefaults = configuration().projects.sample.githubReadiness!.taskDefaults;
   f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes = f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'decision');
   expect(f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.map(row => row.source)).toEqual(['result', 'ci', 'review']);
@@ -127,6 +128,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   f.issues.get(11)!.body = '| Depends on | #8 |';
   f.issues.get(11)!.labels = [{ name: 'waiting' }];
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
+  expect(f.issues.get(8)!.labels).toEqual([{ name: 'ready' }]);
   expect(branchExists).toBe(false);
   expect(vi.mocked(child.execFileSync).mock.calls.find(c => c[1]?.[0] === 'pr')![1]).not.toContain('--delete-branch');
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true });
@@ -1120,6 +1122,27 @@ it('preserves a refusal before the first receipt without manufacturing completio
   f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 1;
   expect(() => assign('implementer', 'new-owner')).toThrow(VerbRefusal);
   expect(f.issues.get(8)!.body).toBe('## New task\n');
+});
+
+it('enforces project NOTES overrides on meaning-only and raw decision commands before GitHub access', () => {
+  configured(); assign();
+  f.config.projects.sample.policy.decisionNotesCharacters = 8;
+  vi.mocked(child.execFileSync).mockClear();
+  expect(() => run('review', { pr: 17, verdict: 'approve', notes: '123456789' }, actors.reviewer)).toThrow('NOTES limit is 8');
+  expect(vi.mocked(child.execFileSync)).not.toHaveBeenCalled();
+  expect(() => recordGithubDecision(f.config, actors.reviewer, { projectId: 'sample', issue: 8, expectedVersion: f.state().version,
+    requestId: 'bounded-notes', action: 'record', assignmentId: f.state().decisionAssignments.at(-1)!.id, purpose: 'review',
+    pr: 17, sha: candidateSha, workCycle: 1, scope: ['REVIEW'], verdict: 'passed', evidence: ['https://example.com'], reason: '123456789' })).toThrow('NOTES limit is 8');
+  expect(vi.mocked(child.execFileSync)).not.toHaveBeenCalled();
+});
+
+it('accepts configured NOTES above the historical default and preserves evidence through the normal publisher', () => {
+  configured(); assign();
+  f.config.projects.sample.policy.decisionNotesCharacters = 17000;
+  const notes = 'x'.repeat(17000);
+  run('review', { pr: 17, verdict: 'approve', notes }, actors.reviewer);
+  expect(comments.at(-1)!.body).toContain(notes);
+  expect(f.state().decisions.at(-1)!.reason).toBe(notes.slice(0, 500));
 });
 
 it('names conflicts explicitly when refusing delivery before merge or closure', () => {

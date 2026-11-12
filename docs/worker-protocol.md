@@ -77,3 +77,13 @@ or readback. Missing labels are created on first-use validation failure, then th
 same write is retried. Other failures propagate through existing publication retry
 handling. `pr-status` reports expected/current labels and drift; its suggested
 `pr-status-update` command repairs drift through the existing authorized publisher.
+
+Projects may configure `githubReadiness.issueStateLabels.in-progress` with
+`name` and `color` (the sample uses `in-progress`). Primary assignment and
+release synchronize this issue label from persisted ownership; independent
+decision assignments do not change it. Delivery removes it after verified issue
+closure. A closed issue observed during synchronization also loses the label.
+Unrelated labels are preserved. The shared PR label writer creates missing labels
+on first use; issue synchronization verifies membership by readback. After a
+failure, retry the same assign, release or deliver command to repair stale labels.
+External issue closure is reconciled on the next such command; no watcher runs.

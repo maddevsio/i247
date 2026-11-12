@@ -1,3 +1,4 @@
+import { defaultPolicy } from './policy.js';
 import { lstatSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
@@ -45,7 +46,7 @@ async function keyFromStore(): Promise<string> {
   } finally { database.close(); }
 }
 
-export async function collectOpenCode(): Promise<ProductQuota> {
+export async function collectOpenCode(historyMs = defaultPolicy.capacityHistoryMs): Promise<ProductQuota> {
   try {
     const key = await keyFromStore();
     const quota = await quotaHistory('opencode', key, async () => {
@@ -56,7 +57,7 @@ export async function collectOpenCode(): Promise<ProductQuota> {
         return quotaWindow([300, 10080, null][index], value.status === 'rate-limited' ? 100 : value.percent, value.resetsAt);
       });
       return observedQuota('opencode.zen_go_usage', [{ windows }], null);
-    }, keyFromStore);
+    }, keyFromStore, historyMs);
     return { product: 'opencode', quota };
   } catch (error) {
     return { product: 'opencode', quota: failedQuota(quotaReason(error)) };

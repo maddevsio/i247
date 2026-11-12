@@ -1,3 +1,4 @@
+import { taskLabelEqual } from './policy.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
@@ -16,8 +17,9 @@ import { projectTaskFacts } from './task-status.js';
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-  const settings = project.githubReadiness;
+  const settings = { ...project.githubReadiness, policy: project.policy };
   const root = `repos/${settings.repository}`;
+  const isReady = (task: { labels: string[] }) => task.labels.some(name => taskLabelEqual(name, project.policy.taskReadyLabel));
   const issues = githubPages(`${root}/issues?state=all`, issueSchema.extend({ pull_request: z.object({}).optional() })).filter(issue => !issue.pull_request);
   const pulls = githubPages(`${root}/pulls?state=open`, pullSchema.extend({ merged: z.boolean().default(false) }));
   const states = new Map(issues.map(issue => [issue.number, issue.state]));
@@ -47,12 +49,14 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
     let actor = task.owner;
     let next = task.execution?.next ?? task.next;
     let actionable = false;
-    if (!task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied)) {
+    if (['invalid_factory_task', 'state_label_blocks_assignment'].includes(task.advisory.admission.reason)) {
+      actor = 'coordinator'; next = task.advisory.admission.next;
+    } else if (!task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied)) {
       actor = 'coordinator'; next = 'Wait for dependencies; inspect task-status';
     } else if (candidates.length > 1) {
       actor = 'coordinator'; next = 'Reconcile multiple candidate PRs';
     } else if (!task.assignment?.active) {
-      actor = 'coordinator'; next = 'Verify admission and assign implementer'; actionable = task.labels.includes('ready');
+      actor = 'coordinator'; next = 'Verify admission and assign implementer'; actionable = isReady(task);
     } else if (!task.requirementsCurrent || task.publication.some(item => item.status === 'pending')) {
       next = task.next; actionable = true;
     } else if (readiness) {

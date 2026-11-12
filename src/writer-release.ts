@@ -1,3 +1,4 @@
+import { repositoryDefaultBranch } from './repository-default.js';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -22,7 +23,8 @@ export function requireReleasedWriter(testFixture: boolean, config: string, proj
         const link = join(runtimeRoot(), name);
         return existsSync(link) && realpathSync(link) === source;
       }) && (JSON.parse(readFileSync(marker, 'utf8')) as { sha: string }).sha === head) return;
-      if (git('symbolic-ref', '--short', 'HEAD') === 'main' && git('rev-parse', 'origin/main') === head
+      const branch = repositoryDefaultBranch(source);
+      if (git('symbolic-ref', '--short', 'HEAD') === branch && git('rev-parse', `origin/${branch}`) === head
         && resolve(source, git('rev-parse', '--git-common-dir')) === join(source, '.git')) return;
     }
   } catch { /* Missing or invalid release evidence fails closed. */ }

@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import * as taskProjection from '../src/task-status.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -6,7 +8,8 @@ import * as ci from '../src/ci.js';
 import { runCli } from '../src/cli.js';
 import { replaceBodyState, type BodyState } from '../src/github-body.js';
 import { renderBoard } from '../src/output/board.js';
-import { configuration, candidateSha, nativeCiEvidence } from './fixture.js';
+import * as taskOutput from '../src/output/task-status.js';
+import { configuration, fixtureConfigFile, candidateSha, nativeCiEvidence } from './fixture.js';
 import { canonicalState, bodyTime, taskUrl } from './github-fixture.js';
 import { dependencyHeader } from './dependency-fixture.js';
 
@@ -15,7 +18,8 @@ let config: ReturnType<typeof configuration>;
 let issues: object[];
 let pulls: object[];
 let calls: string[];
-const body = dependencyHeader('—');
+const header = dependencyHeader;
+const body = header('—');
 function owned(number: number, stage = 0) {
   const state = canonicalState(number);
   state.requirements = { algorithm: 'sha256', hash: createHash('sha256').update(body).digest('hex'), snapshot: body };
@@ -53,6 +57,8 @@ beforeEach(() => {
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(nativeCiEvidence());
   vi.mocked(execFileSync).mockImplementation((_cmd, args) => {
     const endpoint = args![1]; calls.push(endpoint);
+    if (/\/issues\/\d+$/.test(endpoint)) return JSON.stringify(issues.find(row => (row as { number: number }).number === Number(endpoint.split('/').at(-1))));
+    if (endpoint.includes('/comments?')) return '[]';
     if (endpoint.includes('/issues?')) return JSON.stringify(issues);
     if (endpoint.includes('/pulls?')) return JSON.stringify(pulls);
     if (/\/pulls\/\d+$/.test(endpoint)) return JSON.stringify(pulls.find(p => (p as { number: number }).number === Number(endpoint.split('/').at(-1))));
@@ -63,7 +69,7 @@ it('aggregates the complete workflow with one read per collection and unique CI 
   const started = owned(2);
   started.execution = { assignmentId: started.assignment!.id, workCycle: 1, startedAt: bodyTime, progressedAt: null, progress: null,
     input: null, output: null, resources: null, checkpointDue: null, wait: null, next: 'Implement candidate' };
-  issues = [issue(1), issue(2, started), ...[3, 4, 5, 6].map(n => issue(n, owned(n, n - 3))), issue(7, null, dependencyHeader('#8')), issue(8), issue(9, null, body, 'closed')];
+  issues = [issue(1), issue(2, started), ...[3, 4, 5, 6].map(n => issue(n, owned(n, n - 3))), issue(7, null, header('#8')), issue(8), issue(9, null, body, 'closed')];
   pulls = [3, 4, 5, 6].map(n => pull(n));
   const board = projectBoard(config, 'sample', Date.parse(bodyTime));
   board.tasks.sort((a, b) => a.issue - b.issue);
@@ -80,13 +86,13 @@ it('aggregates the complete workflow with one read per collection and unique CI 
 it('preserves unknown sources, dependencies, conflicts, stale evidence and publication retries', () => {
   const stale = owned(4, 1);
   const retry = owned(5); receipt(retry, 'uncertain'); retry.requests[0].publication!.status = 'pending'; retry.requests[0].publication!.error = 'Uncertain';
-  issues = [issue(1, null, null), issue(2, null, dependencyHeader('#99')), issue(3, owned(3)), issue(4, stale, body + '\nChanged'), issue(5, retry),
-    issue(6, null, dependencyHeader('#7')), issue(7, null, body, 'closed'), { ...issue(88), pull_request: {} }];
+  issues = [issue(1, null, null), issue(2, null, header('#99')), issue(3, owned(3)), issue(4, stale, body + '\nChanged'), issue(5, retry),
+    issue(6, null, header('#7')), issue(7, null, body, 'closed'), { ...issue(88), pull_request: {} }];
   pulls = [pull(3), { ...pull(3), number: 200 }, pull(4)];
   const board = projectBoard(config, 'sample');
   board.tasks.sort((a, b) => a.issue - b.issue);
   expect(board.tasks).toHaveLength(6);
-  expect(board.tasks[0].next.action).toContain('dependencies'); expect(board.tasks[1].dependencies.items[0].state).toBe('unknown');
+  expect(board.tasks[0].next.action).toContain('not a factory task'); expect(board.tasks[1].dependencies.items[0].state).toBe('unknown');
   expect(board.tasks[2].next.action).toContain('multiple'); expect(board.tasks[3].next.action).toContain('task-reconcile');
   expect(board.tasks[4].next.action).toContain('retry the same command'); expect(board.tasks[5].actionable).toBe(true);
 });
@@ -138,7 +144,7 @@ it('reads a paginated issue response larger than 1 MiB through the bounded proce
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
     expect(command).toBe('gh');
     const endpoint = args![1]; calls.push(endpoint);
-    const response = endpoint.includes('/pulls?') ? '[]' : endpoint.endsWith('page=1') ? page : JSON.stringify([issue(101, null, dependencyHeader('#1'))]);
+    const response = endpoint.includes('/pulls?') ? '[]' : endpoint.endsWith('page=1') ? page : JSON.stringify([issue(101, null, header('#1'))]);
     const limit = (options as { maxBuffer: number }).maxBuffer;
     expect(limit).toBe(16 * 1024 * 1024);
     if (Buffer.byteLength(response) > limit) throw Object.assign(new Error('spawnSync gh ENOBUFS'), { code: 'ENOBUFS' });
@@ -229,7 +235,7 @@ it('shares the bounded detail observation when two task reports reference one PR
 
 it('orders ready tasks by configured priority, dependency readiness and age in board and coordinator briefing', () => {
   const labeled = (number: number, labels: string[], text = body) => ({ ...issue(number, null, text), labels: labels.map(name => ({ name })) });
-  issues = [labeled(1, ['ready']), labeled(2, ['ready', 'priority:low']), labeled(3, ['ready', 'priority:high'], dependencyHeader('#99')),
+  issues = [labeled(1, ['ready']), labeled(2, ['ready', 'priority:low']), labeled(3, ['ready', 'priority:high'], header('#99')),
     labeled(4, ['ready', 'Priority:High']), labeled(5, ['ready', 'PRIORITY:HIGH']), labeled(6, ['ready', 'priority:alien']), labeled(7, ['backlog', 'priority:high'])];
   const board = projectBoard(config, 'sample');
   expect(board.tasks.map(task => task.issue)).toEqual([4, 5, 7, 3, 2, 1, 6]);
@@ -256,4 +262,67 @@ it('shows rank order and the priority delivery gate first in board and coordinat
   const output: string[] = [];
   runCli(['briefing', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'coordinator'], text => output.push(text));
   expect(output[0]).toContain('Delivery blocked by priority: #3');
+});
+
+
+it.each([['available', 'available'], ['Ready', 'Ready'], ['Ready', 'ready']])('orders board and coordinator briefing by priority for configured %s and native %s labels', (configured, native) => {
+  config.projects.sample.policy.taskReadyLabel = configured;
+  issues = [1, 2].map(number => ({ ...issue(number), labels: [{ name: native }, { name: `priority:${number === 1 ? 'low' : 'high'}` }] }));
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks.map(task => task.issue)).toEqual([2, 1]);
+  expect(board.actionable.map(task => task.issue)).toEqual([2, 1]);
+  const file = fixtureConfigFile();
+  try {
+    writeFileSync(file.path, JSON.stringify(config));
+    for (const format of ['json', 'text']) {
+      const output: string[] = [];
+      runCli(['briefing', '--config', file.path, '--project', 'sample', '--role', 'coordinator', '--format', format], value => output.push(value));
+      if (format === 'json') {
+        const briefing = JSON.parse(output[0]);
+        expect(briefing.board.tasks.map((task: { issue: number }) => task.issue)).toEqual([2, 1]);
+        expect(briefing.board.actionable.map((task: { issue: number }) => task.issue)).toEqual([2, 1]);
+      } else expect(output[0]).toContain(renderBoard(board));
+    }
+  } finally { file.remove(); }
+});
+
+it.each([
+  ['plain text', 'plain text', ['ready'], 'not a factory task: Missing task header'],
+  ['missing header', body.slice(body.indexOf('##')), ['ready'], 'not a factory task: Missing task header'],
+  ['invalid header', body.replace('| Parent |', '| Other |'), ['ready'], 'not a factory task: Expected header row: Parent'],
+  ['missing section', body.replace('## In scope', '## Other'), ['ready'], 'not a factory task: Expected section 2'],
+  ['priority conflict', body, ['ready', 'priority:high', 'priority:low'], 'Priority label conflict'],
+  ['unlabelled', body, [], 'triage: label ready or backlog'],
+  ['backlog', body, ['backlog'], 'backlog — root moves to ready'],
+  ['waiting', body, ['waiting'], 'waiting blocks assignment'],
+] as const)('gives matching board and task-status admission for %s', (_shape, source, labels, expected) => {
+  const row = { ...issue(1, null, source), labels: labels.map(name => ({ name })) };
+  issues = [row];
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks[0].next.action).toContain(expected);
+  expect(board.tasks[0].actionable).toBe(false);
+  expect(board.actionable).toEqual([]);
+  const settings = { ...config.projects.sample.githubReadiness!, policy: config.projects.sample.policy };
+  const status = taskProjection.projectTaskStatus(settings, 1, Date.parse(bodyTime));
+  expect(status.advisory.admission.state).toBe('no');
+  expect(status.reason).toContain(expected);
+  expect(status.next).toBe(board.tasks[0].next.action);
+  expect(taskOutput.renderTask(status, { project: 'sample', config: 'examples/factory.yaml' })).toContain(expected);
+  expect(renderBoard(board)).toContain(expected);
+});
+
+it('ranks conflicting priorities with unprioritized rows after valid priorities', () => {
+  issues = [issue(1), issue(2), issue(3)].map((row, index) => ({ ...row, labels: ['ready', ...[['priority:high', 'priority:low'], ['priority:low'], []][index]].map(name => ({ name })) }));
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks.map(task => task.issue)).toEqual([2, 1, 3]);
+  expect(board.tasks.map(task => task.priority)).toEqual(['low', 'conflict', 'unprioritized']);
+  expect(board.actionable.map(task => task.issue)).toEqual([2, 3]);
+});
+
+it('preserves dependency uncertainty for an existing canonical assignment', () => {
+  issues = [issue(1, owned(1), 'Historical assigned requirements')];
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks[0].dependencies.complete).toBe(false);
+  expect(board.tasks[0].next.action).toBe('Wait for dependencies; inspect task-status');
+  expect(board.actionable).toEqual([]);
 });

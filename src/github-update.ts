@@ -1,4 +1,4 @@
-import { writePrStateLabel } from './pr-state-label.js';
+import { syncIssueStateLabel, writePrStateLabel } from './pr-state-label.js';
 import { historyProtection } from './history-protection.js';
 import type { HistoryProtection } from './github-history.js';
 import { withIssueWriter } from './issue-writer.js';
@@ -7,7 +7,7 @@ import { earlierDecisionScopes, requireEarlierDecisions, decisionsFor, decisionP
 import { retirePublications, supersedePublications } from './publication-state.js';
 import { rethrowGithubRateLimit } from './github-process.js';
 import { VerbRefusal } from './verb-refusal.js';
-import { decisionNotesSchema } from './decision-notes.js';
+import * as decisionNotes from './decision-notes.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
@@ -39,7 +39,7 @@ export const githubUpdateInput = z.discriminatedUnion('action', [retryInput,
 ]);
 export const githubDecisionInput = z.discriminatedUnion('action', [retryInput,
   z.strictObject({ ...base, action: z.literal('record'), assignmentId: text, purpose: z.string().regex(/^[a-z][a-z0-9_-]*$/), pr: z.number().int().positive(),
-    sha, workCycle: z.number().int().positive(), scope, verdict: z.enum(['passed', 'failed', 'blocked']), evidence: z.array(z.url()).min(1).max(20), reason: decisionNotesSchema }),
+    sha, workCycle: z.number().int().positive(), scope, verdict: z.enum(['passed', 'failed', 'blocked']), evidence: z.array(z.url()).min(1).max(20), reason: decisionNotes.decisionNotesSchema }),
   z.strictObject({ ...base, action: z.literal('revoke'), decisionId: text }),
   z.strictObject({ ...base, action: z.literal('link-comment'), decisionId: text, reference: z.url() }),
 ]);
@@ -193,6 +193,11 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
 /** Preserve the original start through publication failures and explicit same-request retries. */
 function finishMutation(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean, observations?: PublicationObservations, complete = true, readback?: IssueResponse) {
   const result = finishPublication(settings, endpoint, requestId, changed, observations, readback);
+  if (settings.issueStateLabels) {
+    const observed = readback ?? issueResponse.parse(github(endpoint));
+    const receipt = readBodyState(observed.body, observed.html_url)!.requests.find(r => r.id === requestId)!;
+    if (['assign', 'release'].includes(JSON.parse(receipt.operation!).action)) syncIssueStateLabel(settings);
+  }
   if (!complete) return result;
   const version = finishGithubCommand(settings, requestId, 0, observations);
   return { ...result, version };
@@ -275,7 +280,8 @@ function requireDecisionAssignment(settings: ReadinessConfig, state: BodyState, 
 function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, operation: (state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date, observations?: PublicationObservations, complete = true) {
   const project = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no GitHub BODY contract');
-  const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, input.issue);
+  const settings = readinessForIssue({ ...project.githubReadiness, root: project.root, policy: project.policy }, input.issue);
+  if (input.action === 'record') decisionNotes.validateNotesLength(input.reason, project.policy.decisionNotesCharacters);
   if (!observations?.writerVerified) verifyBodyWriter(settings);
   if (observations) observations.writerVerified = true;
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;

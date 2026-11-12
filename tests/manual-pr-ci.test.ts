@@ -1,3 +1,4 @@
+import type { ciSnapshot } from '../src/ci.js';
 import { readinessForIssue } from '../src/pr-observation.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -9,7 +10,7 @@ import { candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
-let wire: ReturnType<typeof nativeCiEvidence>;
+let wire: { run: NonNullable<ReturnType<typeof ciSnapshot>['run']>; jobs: ReturnType<typeof ciSnapshot>['jobs'] };
 let runs: typeof wire.run[];
 beforeEach(() => {
   vi.mocked(execFileSync).mockReset();
@@ -53,11 +54,14 @@ it('reuses verified dispatch green across checks and PR stage changes even with 
 
 it('waits for the existing current pending run and suggests explicit retries only for failed/cancelled attempts', () => {
   wire.run.status = 'in_progress';
+  wire.jobs[0].status = 'in_progress';
   for (let count = 0; count < 2; count++) expect(observe()).toMatchObject({ ready: false, ci: { state: 'wait', command: null, run: wire.run.html_url } });
   expect(f.pull.body).toContain('Wait for this existing run');
   wire.run.status = 'completed';
+  wire.jobs[0].status = 'completed';
   for (const conclusion of ['failure', 'cancelled']) {
     wire.run.conclusion = conclusion;
+    wire.jobs[0].conclusion = conclusion;
     expect(observe()).toMatchObject({ ready: false, ci: { state: 'manual-retry', command: expect.stringContaining('make ci-dispatch'), inspect: expect.stringContaining('--log-failed') } });
   }
   onlyCiReads();
@@ -89,12 +93,14 @@ it('reports new pending evidence after publication and reuses the completed atte
   f.afterWrite(() => {
     wire.run.run_attempt = 2; wire.jobs[0].run_attempt = 2;
     wire.run.status = 'in_progress';
+    wire.jobs[0].status = 'in_progress';
   });
   const result = observe();
   expect(result).toMatchObject({ ready: false, criteriaReady: false, ci: { state: 'wait', command: null } });
   expect(result.blockers.some(blocker => blocker.criterion === 'Facts changed after publication')).toBe(true);
   f.afterWrite();
   wire.run.status = 'completed';
+  wire.jobs[0].status = 'completed';
   expect(observe()).toMatchObject({ ready: true, nativeCi: { run: { run_attempt: 2 } } });
   onlyCiReads();
 });
@@ -130,6 +136,7 @@ it.each(['markdown', 'json'])('read-only %s status rejects foreign workflow gree
 
 it.each(['queued', 'in_progress', 'completed'])('never suggests dispatch for an existing exact-SHA %s run', status => {
   wire.run.status = status;
+  wire.jobs[0].status = status;
   const result = observe();
   expect(result.ci?.command).toBeNull();
   expect(result.ci?.state).toBe(status === 'completed' ? 'verified-green' : 'wait');
@@ -140,5 +147,17 @@ it('reports an explicitly selected cancelled superseded SHA as stale rather than
   wire.run.head_sha = previousSha;
   wire.run.conclusion = 'cancelled';
   expect(observe()).toMatchObject({ ready: false, nativeCi: { status: 'stale', reason: 'run_identity_mismatch' } });
+  onlyCiReads();
+});
+
+it.each(['skipped', 'cancelled', null])('publishes delivery readiness from requiredChecks despite optional %s', conclusion => {
+  f.config.projects.sample.githubReadiness!.ciSource!.requiredJobs = ['macos-smoke'];
+  wire.run.status = conclusion === null ? 'in_progress' : 'completed';
+  wire.run.conclusion = conclusion;
+  wire.jobs.push({ ...wire.jobs[0], id: 101, name: 'macos-smoke',
+    status: conclusion === null ? 'queued' : 'completed', conclusion, completed_at: null });
+  observe();
+  expect(observe()).toMatchObject({ ready: true, ci: { state: 'verified-green', command: null },
+    nativeCi: { status: 'success', required_jobs: ['check'] } });
   onlyCiReads();
 });

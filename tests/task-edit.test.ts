@@ -140,11 +140,10 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   s.f.config.projects.sample.githubReadiness!.bodyWriter = 'another-writer';
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('sole body writer');
-  vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw new Error('Network unavailable'); });
-  expect(() => s.run()).toThrow('Network unavailable');
-  const limited = new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33');
-  vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw limited; });
-  expect(() => s.run()).toThrow(limited);
+  for (const failure of [new Error('Network unavailable'), new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33')]) {
+    vi.mocked(execFileSync).mockImplementation(() => { throw failure; });
+    expect(s.run).toThrow(failure);
+  }
 });
 
 it('retains an optional Found in row when editing requirements', () => {
@@ -404,6 +403,32 @@ it('preserves unexpected failures rather than relabeling them as input refusals'
   const failure = new TypeError('Internal edit failure');
   s.f.hook(() => { throw failure; });
   expect(() => s.run()).toThrow(failure);
+});
+
+it('uses project labels and input limits while editing existing tasks', () => {
+  const s = editing();
+  const policy = s.f.config.projects.sample.policy;
+  Object.assign(policy, { taskReadyLabel: 'available', taskWaitingLabel: 'dependent', taskBacklogLabel: 'later' });
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  s.f.config.projects.sample.priorities = ['urgent'];
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  s.run(['--dry-run', '--priority', 'urgent', '--format', 'json']);
+  expect(JSON.parse(s.output.at(-1)!).labels).toEqual(['ready', 'available', 'priority:urgent']);
+  policy.taskInputBytes = 5;
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  expect(() => s.run(['--dry-run'])).toThrow('Task input exceeds 5 bytes');
+});
+
+it('accepts canonical label casing on edit readback and reuses a completed case-only retry', () => {
+  const s = editing();
+  s.f.config.projects.sample.policy.taskReadyLabel = 'Ready';
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  s.f.afterWrite(() => { for (const label of s.f.issues.get(8)!.labels) label.name = label.name.toLowerCase(); });
+  s.run();
+  expect(s.f.issues.get(8)!.labels).toEqual([{ name: 'ready' }]);
+  const requests = s.f.state().requests.length;
+  s.run();
+  expect(s.f.state().requests).toHaveLength(requests);
 });
 
 it('replaces every priority label, retains unrelated labels and recovers a priority-only retry', () => {

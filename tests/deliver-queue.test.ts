@@ -118,12 +118,12 @@ beforeEach(() => {
   });
 });
 
-it('delivers in configured priority, then oldest approval and issue order; reruns are empty', async () => {
+it('delivers by priority and approval age with conflicting labels unprioritized; reruns are empty', async () => {
   config.projects.sample.priorities = ['urgent', 'high', 'medium', 'low'];
   add(1, [], '2026-11-01T00:00:00Z'); add(2, ['priority:high']); add(3, ['unrelated', 'priority:urgent', 'priority:low']); add(4, [], '2026-11-01T00:00:00Z');
   const result = await run();
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(4);
-  expect(merged).toEqual([3, 2, 1, 4]); expect(result.delivered).toBe(4);
+  expect(merged).toEqual([2, 1, 4, 3]); expect(result.delivered).toBe(4);
   expect(branches.size).toBe(0);
   expect(renderDeliveryQueue(result).split('\n')).toHaveLength(6);
   expect((await run()).entries).toEqual([]);

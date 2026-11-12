@@ -1,13 +1,15 @@
 import type { startupContext } from '../bootstrap.js';
 import { renderBoard } from './board.js';
-import { text } from './text.js';
+import { facts, text } from './text.js';
 export function renderBriefing(source: ReturnType<typeof startupContext>): string {
   const status = JSON.parse(source);
+  const context = Object.fromEntries(Object.entries(status.project.context).map(([key, path]) => [key, key === 'entry' ? `${path} (read first)` : key === 'directory' ? `${path} (further context on demand)` : path]));
+  const policy = Object.entries(status.policy).map(([key, value]) => `policy.${key}: ${value}`);
   const rules = status.operatingRules.map((r: { id: string; state: string; text: string; guidance: string }) => `${r.id} [${r.state}] (${r.guidance}): ${r.text}`);
-  if (status.decisionGuidance) return [`briefing · ${status.role} · ${status.project.id} · language: ${status.project.language}. ${status.artifactGuidance} Trusted command: ${status.runtime}`, ...rules, ...status.decisionGuidance.map((line: string, index: number) => index === 0 ? `${line} ${status.communication}` : line), ...status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`)].join('\n') + `; ${status.cleanup}\n`;
+  if (status.decisionGuidance) return [`briefing · ${status.role} · ${status.project.id} · language: ${status.project.language}. ${status.artifactGuidance} Trusted command: ${status.runtime}; ${facts({ context }).join('; ')}`, ...rules, ...policy, ...status.decisionGuidance.map((line: string, index: number) => index === 0 ? `${line} ${status.communication}` : line), ...status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`)].join('\n') + `; ${status.cleanup}\n`;
   return text(`briefing · ${status.role} · ${status.project.id}`, {
-    runtime: status.runtime, thread_titles: status.threadTitles, root: status.project.root, language: status.project.language, artifacts: status.artifactGuidance, taskTemplate: status.taskTemplate, taskCreation: status.taskCreation, context: status.project.context, authority: status.authority, admission: status.admission,
-    operating_rules: rules, communication: status.communication, validation: status.validation, decisionSequence: status.decisionSequence,
+    runtime: status.runtime, thread_titles: status.threadTitles, root: status.project.root, language: status.project.language, artifacts: status.artifactGuidance, taskTemplate: status.taskTemplate, taskCreation: status.taskCreation, context, authority: status.authority, admission: status.admission,
+    policy: status.policy, operating_rules: rules, communication: status.communication, validation: status.validation, decisionSequence: status.decisionSequence,
     launch: status.launch,
     commands: status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`), cleanup: status.cleanup,
   }, status.next) + (status.board ? renderBoard(status.board) : '');
