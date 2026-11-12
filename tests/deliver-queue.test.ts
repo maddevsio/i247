@@ -15,7 +15,7 @@ import { temporaryDirectory } from './temp-directory.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let config: ReturnType<typeof configuration>;
 let issues: Map<number, { number: number; body: string; html_url: string; state: string; labels: { name: string }[] }>;
-let pulls: Map<number, { number: number; head: { sha: string; ref?: string; repo: { full_name: string } }; base: { sha: string }; state: string; draft: boolean; merged: boolean; merge_commit_sha: string | null; html_url: string; body: string; user: { login: string } }>;
+let pulls: Map<number, { number: number; head: { sha: string; ref?: string; repo: { full_name: string } }; base: { sha: string }; state: string; draft: boolean; mergeable: boolean; merged: boolean; merge_commit_sha: string | null; html_url: string; body: string; user: { login: string } }>;
 let behind: Set<number>;
 let branches: Set<string>;
 let merged: number[];
@@ -43,7 +43,7 @@ function add(number: number, labels: string[] = [], at = bodyTime) {
   state.requests = ['result', 'reviewer', 'acceptor'].map(id => ({ id, digest: 'a'.repeat(64), publication: { pr: number, sha: candidateSha, workCycle: 1, status: 'published', error: null } }));
   issues.set(number, { number, body: replaceBodyState(canonicalText, state), html_url: taskUrl(number), state: 'open', labels: labels.map(name => ({ name })) });
   branches.add(`feature-${number}`);
-  pulls.set(number, { number, head: { sha: candidateSha, ref: `feature-${number}`, repo: { full_name: 'maddevsio/project-24-7' } }, base: { sha: 'b'.repeat(40) }, state: 'open', draft: false, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/project-24-7/pull/${number}`, body: '', user: { login: 'author' } });
+  pulls.set(number, { number, head: { sha: candidateSha, ref: `feature-${number}`, repo: { full_name: 'maddevsio/project-24-7' } }, base: { sha: 'b'.repeat(40) }, state: 'open', draft: false, mergeable: true, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/project-24-7/pull/${number}`, body: '', user: { login: 'author' } });
 }
 function edit(number: number, change: (state: BodyState) => void) {
   const issue = issues.get(number)!;
