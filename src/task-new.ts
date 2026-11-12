@@ -1,3 +1,4 @@
+import { VerbRefusal } from './verb-refusal.js';
 import { createHash } from 'node:crypto';
 import { replaceBodyState, type BodyState } from './github-body.js';
 import { commandReceipt, finishCommand } from './command-receipt.js';
@@ -6,26 +7,26 @@ import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
 import { renderTaskNew } from './output/task-new.js';
-import { english, translations, taskText, references, renderTaskTemplate } from './task-template.js';
+import { english, translations, taskInput, taskText, references, renderTaskTemplate } from './task-template.js';
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
 export function runTaskNew(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {
   const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'parent', 'depends', 'blocks', 'dry-run', 'format'];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
-      !values.config || !values.project || !values.role || !values.session || !values.title || !values['input-file']) throw new Error('task-new requires config, project, trusted role/session, title and input-file; no extra arguments');
+      !values.config || !values.project || !values.role || !values.session || !values.title || !values['input-file']) throw new VerbRefusal('task-new requires config, project, trusted role/session, title and input-file; no extra arguments');
   const config = loadConfig(String(values.config));
   const role = String(values.role);
   authorize(config, { role, sessionId: String(values.session) }, 'github.update');
-  if (role !== config.topology.coordinator) throw new Error('Only the configured coordinator may create tasks');
+  if (role !== config.topology.coordinator) throw new VerbRefusal('Only the configured coordinator may create tasks');
   const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
-  if (!project?.githubReadiness) throw new Error('Project has no configured GitHub repository');
+  if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub repository');
   const title = String(values.title).trim();
-  if (!title || title.length > 256 || Array.from(title).some(character => character.charCodeAt(0) < 32)) throw new Error('Title must be non-empty, single-line and at most 256 characters');
+  if (!title || title.length > 256 || Array.from(title).some(character => character.charCodeAt(0) < 32)) throw new VerbRefusal('Title must be non-empty, single-line and at most 256 characters');
   const locale = translations[project.language] ?? english;
-  const text = taskText(readFileSync(String(values['input-file']), 'utf8'), locale);
   const links = [references(values.parent as string | undefined, 'Parent'), references(values.depends as string | undefined, 'Depends on'), references(values.blocks as string | undefined, 'Blocks')];
+  const { text } = taskInput(readFileSync(String(values['input-file']), 'utf8'), locale, links);
   const repository = project.githubReadiness.repository;
-  const { body, ready } = renderTaskTemplate(repository, locale, text, links);
+  const { body, ready } = renderTaskTemplate(repository, locale, taskText(text, locale), links);
   const label = ready ? 'ready' : 'waiting';
   const payload = { title, body, labels: [label] };
   if (values['dry-run']) {

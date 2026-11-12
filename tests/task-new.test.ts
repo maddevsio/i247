@@ -203,3 +203,43 @@ it('retains the unfinished creation receipt on completion failure and never repe
   create().mockImplementationOnce(() => JSON.stringify({ body: JSON.parse(String((s.gh.mock.calls.at(-2)![2] as { input: string }).input)).body })).mockReturnValueOnce('{}').mockReturnValueOnce(JSON.stringify({ body: 'changed' }));
   expect(() => s.run()).toThrow('receipt readback mismatch');
 });
+
+it('accepts the rendered optional header and refuses mismatches before GitHub access', () => {
+  const s = scenario();
+  s.run(['--dry-run']);
+  const body = JSON.parse(s.output[0]).body;
+  writeFileSync(s.input, body);
+  s.run(['--dry-run']);
+  expect(JSON.parse(s.output[1]).body).toBe(body);
+  writeFileSync(s.input, body.replace('| Parent | — |', '| Parent | #1 |'));
+  expect(() => s.run(['--dry-run'])).toThrow('must match');
+  expect(s.gh).not.toHaveBeenCalled();
+});
+
+it.each([false, true])('edits a task-new creation before its first assignment with header=%s', header => {
+  const s = scenario();
+  s.run();
+  const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
+  const created = JSON.parse(String((patch[2] as { input: string }).input)).body;
+  const fixture = githubFixture();
+  fixture.issues.get(8)!.body = created.replaceAll('/issues/90', '/issues/8');
+  writeFileSync(s.configPath, JSON.stringify(fixture.config));
+  writeFileSync(s.input, header ? markdown.requirementsText(created) : source);
+  const output: string[] = [];
+  runCli(['task-edit', '--config', s.configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--issue', '8', '--input-file', s.input, '--format', 'json'], text => output.push(text));
+  expect(fixture.state().assignment).toBeNull();
+  expect(fixture.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', exit: 0 });
+  expect(markdown.requirementsText(JSON.parse(output[0]).body)).toBe(markdown.requirementsText(created));
+  fixture.ciSpy.mockRestore();
+});
+
+it('refuses malformed YAML configuration and missing section headings', () => {
+  const s = scenario();
+  writeFileSync(s.input, '');
+  expect(() => s.run()).toThrow('found end of input');
+  writeFileSync(s.configPath, 'projects: [');
+  expect(() => s.run()).toThrow('Invalid config:');
+  writeFileSync(s.configPath, '{}');
+  expect(() => s.run()).toThrow();
+  expect(s.gh).not.toHaveBeenCalled();
+});

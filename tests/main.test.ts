@@ -17,7 +17,7 @@ vi.mock('../src/cli.js', () => ({ runCli: vi.fn() }));
 afterEach(() => { process.exitCode = undefined; vi.restoreAllMocks(); });
 
 it('prints expected refusals on one stderr line with exit 2 and preserves unexpected failures', async () => {
-  for (const expected of ['domain', 'schema', 'rate-limit', 'reserve', 'unexpected']) {
+  for (const expected of ['domain', 'schema', 'rate-limit', 'reserve', 'argument', 'unexpected', 'non-error', 'internal-code']) {
 
     vi.resetModules();
     const { GithubReserve, VerbRefusal } = await import('../src/verb-refusal.js');
@@ -25,15 +25,15 @@ it('prints expected refusals on one stderr line with exit 2 and preserves unexpe
     const { GithubRateLimit } = await import('../src/github-process.js');
     const { z } = await import('zod');
     const schema = z.object({ profiles: z.object({ default: z.object({ effort: z.string() }) }) }).safeParse({ profiles: { default: { effort: 7 } } });
-    const error = expected === 'reserve' ? new GithubReserve('GitHub reserve: 1499 left < 1500, resets 14:33') : expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected === 'schema' ? schema.error : expected === 'domain' ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
+    const error = expected === 'non-error' ? 'Unexpected thrown value' : expected === 'internal-code' ? Object.assign(new Error('Internal I/O failure'), { code: 'EIO' }) : expected === 'argument' ? Object.assign(new Error('Unknown option --bad'), { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' }) : expected === 'reserve' ? new GithubReserve('GitHub reserve: 1499 left < 1500, resets 14:33') : expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected === 'schema' ? schema.error : expected === 'domain' ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
 
 
     vi.mocked(runCli).mockImplementation(() => { throw error; });
     const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-    if (expected !== 'unexpected') {
+    if (!['unexpected', 'non-error', 'internal-code'].includes(expected)) {
       await import('../src/main.js');
-      expect(stderr.mock.calls).toEqual([[expected === 'reserve' ? 'GitHub reserve: 1499 left < 1500, resets 14:33\n' : expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : expected === 'domain' ? 'Refused: Delivery blocked: Missing result Review required\n' : 'Refused: profiles.default.effort: Invalid input: expected string, received number\n'], ['github calls: 0 (writes 0)\n']]);
+      expect(stderr.mock.calls).toEqual([[expected === 'argument' ? 'refused: Unknown option --bad\n' : expected === 'reserve' ? 'GitHub reserve: 1499 left < 1500, resets 14:33\n' : expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : expected === 'domain' ? 'refused: Delivery blocked: Missing result Review required\n' : 'refused: profiles.default.effort: Invalid input: expected string, received number\n'], ['github calls: 0 (writes 0)\n']]);
 
       expect(process.exitCode).toBe(2);
     } else {
@@ -54,7 +54,7 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'sample', '--role', 'reviewer', '--session', 'test', '--issue', '8', '--pr', '17', '--verdict', 'approve', '--notes', notes, command], { cwd: process.cwd(), env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expect(result.status).toBe(2);
   expect(result.stdout).toBe('');
-  expect(result.stderr).toBe('Refused: NOTES limit is 16000 characters; actual length 16001\ngithub calls: 0 (writes 0)\n');
+  expect(result.stderr).toBe('refused: NOTES limit is 16000 characters; actual length 16001\ngithub calls: 0 (writes 0)\n');
   directory.remove();
 }, 35000);
 
@@ -80,15 +80,15 @@ it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 o
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   await import('../src/main.js');
   expect(stderr.mock.calls).toEqual([[mode === 'history'
-    ? 'Refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
-    : mode === 'read' ? 'Refused: Production metadata exceeds 65536-byte cap\n' : expect.stringMatching(/^Refused: Metadata body cannot fit 60000-byte target within 65536-byte cap: largest protected fields requirements=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes\n$/)], ['github calls: 0 (writes 0)\n']]);
+    ? 'refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
+    : mode === 'read' ? 'refused: Production metadata exceeds 65536-byte cap\n' : expect.stringMatching(/^refused: Metadata body cannot fit 60000-byte target within 65536-byte cap: largest protected fields requirements=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes\n$/)], ['github calls: 0 (writes 0)\n']]);
   expect(process.exitCode).toBe(2);
 });
 
 it.each(['task-assign', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'deliver'])('refuses unsupported %s schema help with exit 2 instead of a stack trace', command => {
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', 'command-help', command], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expect(result.status).toBe(2);
-  expect(result.stderr).toBe('Refused: Input schema help supports task-update and task-decision; use make help for verb parameters\ngithub calls: 0 (writes 0)\n');
+  expect(result.stderr).toBe('refused: Input schema help supports task-update and task-decision; use make help for verb parameters\ngithub calls: 0 (writes 0)\n');
   expect(result.stdout).toBe('');
 }, 35000);
 
@@ -113,7 +113,7 @@ it.each([
     writeFileSync(path, yaml.stringify({ ...config, profiles: { ...config.profiles, coordinator: { ...config.profiles.coordinator, [field]: value } } }));
     const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', path, '--project', 'sample', '--role', 'coordinator', '--format', 'json', 'briefing'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
     expectSingleRefusal(result);
-    expect(result.stderr).toContain('Refused: profiles.coordinator');
+    expect(result.stderr).toContain('refused: profiles.coordinator');
     expect(result.stderr).toContain(field);
     expect(result.stderr).toContain(diagnostic);
     expect(result.stderr).not.toContain('at ');
@@ -146,7 +146,7 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
 it('refuses branch writes with a single runtime diagnostic before any external write', () => {
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expectSingleRefusal(result);
-  expect(result.stderr).toContain('Refused: Live writes require a verified release; use make -s -C');
+  expect(result.stderr).toContain('refused: Live writes require a verified release; use make -s -C');
 });
 
 function expectSingleRefusal(result: ReturnType<typeof spawnSync>) {
@@ -155,3 +155,29 @@ function expectSingleRefusal(result: ReturnType<typeof spawnSync>) {
   expect(String(result.stderr).trim().split('\n')).toHaveLength(2);
   expect(result.stderr).toContain('github calls: 0 (writes 0)\n');
 }
+
+it.each(['task-new', 'task-edit', 'task-start', 'task-status', 'briefing', 'ci-status', 'github-call', 'verify', 'board', 'capacity', 'handover', 'deliver-queue'])('refuses %s parameter and config errors at the entry point', command => {
+  const directory = temporaryDirectory('input-contract-');
+  try {
+    const invalid = join(directory.path, 'invalid.yaml');
+    writeFileSync(invalid, 'projects: [');
+    for (const flags of [[], ['--unknown'], ['--config', invalid, '--project', 'sample', '--role', 'coordinator']]) {
+      const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', command, ...flags], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+      expectSingleRefusal(result);
+      expect(result.stderr).toMatch(/^refused: /);
+      expect(result.stderr).not.toContain('at runCli');
+    }
+  } finally { directory.remove(); }
+}, 35000);
+
+it.each(['heading', 'quality', 'header'])('reports actionable task-new %s errors without a stack trace', failure => {
+  const directory = temporaryDirectory('template-contract-');
+  try {
+    const input = join(directory.path, 'task.md');
+    const sections = '## Problem / goal\nGoal\n## In scope\nScope\n## Out of scope\nOther\n## Acceptance criteria\n- [ ] **AC-01** — Tests pass.';
+    writeFileSync(input, failure === 'heading' ? sections.replace('## Out of scope', '## Start condition') : failure === 'header' ? '| Wrong | Header |\n' + sections : sections);
+    const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', 'task-new', '--config', fixtureFile.path, '--project', 'sample', '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--input-file', input, '--dry-run'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+    expectSingleRefusal(result);
+    expect(result.stderr).toContain(failure === 'heading' ? 'found ## Start condition; expected order:' : failure === 'header' ? 'copy the template header or omit it' : 'Final quality criterion must require make check and CI check green on the head SHA; independent review');
+  } finally { directory.remove(); }
+}, 35000);
