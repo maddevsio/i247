@@ -91,6 +91,11 @@ External issue closure is reconciled on the next such command; no watcher runs.
 After verified delivery, the publisher invalidates base-related labels on other
 open PRs targeting the delivered base. A bounded GraphQL query observes up to 100
 PRs and 10 labels per PR; incomplete connections refuse before label writes.
+The query budget is one estimated primary GraphQL point and at most 1100
+connection nodes (100 PRs plus 100 × 10 labels), enforced by the delivery budget
+test. The [GitHub cost estimate](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api#predicting-the-point-value-of-a-query)
+counts 1 PR connection plus 100 label connections, divided by 100 and rounded,
+with a minimum of 1 point.
 One aliased mutation request adds `needs-update` and removes other managed state
 labels only where needed, preserving unrelated labels. The new base commit is
 absent from other PR heads immediately after delivery, including PRs with unknown

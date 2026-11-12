@@ -1070,6 +1070,12 @@ it.each([0, 1, 3])('bounds GitHub transport calls for result, review, decide and
         expect(query).toContain('pullRequests(first:100,states:OPEN)');
         expect(query).toContain('labels(first:10)');
         expect(query.match(/pageInfo\{hasNextPage\}/g)).toHaveLength(2);
+        const limits = Array.from(String(query).matchAll(/first:(\d+)/g), match => Number(match[1]));
+        expect(limits).toEqual([100, 10]);
+        // GitHub's primary-cost estimate counts connection requests: one PR
+        // connection plus one labels connection per PR, normalized by 100.
+        expect(Math.max(1, Math.round((1 + limits[0]!) / 100))).toBeLessThanOrEqual(1);
+        expect(limits[0]! * (1 + limits[1]!)).toBeLessThanOrEqual(1100);
       }
       return JSON.stringify({ data: query.startsWith('query') ? bulkLabels(count) : {} });
     }
