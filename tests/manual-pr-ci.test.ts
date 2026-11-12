@@ -151,10 +151,10 @@ it('reports an explicitly selected cancelled superseded SHA as stale rather than
 });
 
 it.each(['skipped', 'cancelled', null])('publishes delivery readiness from requiredChecks despite optional %s', conclusion => {
-  f.config.projects.sample.githubReadiness!.ciSource!.requiredJobs = ['macos-smoke'];
+  f.config.projects.sample.githubReadiness!.ciSource!.requiredJobs = ['optional-job'];
   wire.run.status = conclusion === null ? 'in_progress' : 'completed';
   wire.run.conclusion = conclusion;
-  wire.jobs.push({ ...wire.jobs[0], id: 101, name: 'macos-smoke',
+  wire.jobs.push({ ...wire.jobs[0], id: 101, name: 'optional-job',
     status: conclusion === null ? 'queued' : 'completed', conclusion, completed_at: null });
   observe();
   expect(observe()).toMatchObject({ ready: true, ci: { state: 'verified-green', command: null },

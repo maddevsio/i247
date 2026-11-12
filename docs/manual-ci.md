@@ -44,8 +44,3 @@ limits for checkout, setup-node, cache restore/save and dependency installation.
 Copy these limits during target onboarding. Native run/job timeouts appear in
 `ci-status` as failure reason `timed_out`, with the existing exact-run retry command.
 Inspect the timeout before explicitly retrying; observation never starts a run.
-
-The non-blocking `macos-smoke` job also checks the exact run SHA with `make setup`
-and a source-entry `briefing` smoke. It defaults to GitHub-hosted `macos-latest`;
-`CI_MACOS_RUNS_ON` accepts the same JSON-array format as `CI_RUNS_ON` to select
-other macOS runner labels. Its result is recorded separately from required `check`.

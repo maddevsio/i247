@@ -278,7 +278,7 @@ it('reports native run and job timeouts using existing failure and exact-run ret
 });
 
 it.each(['skipped', 'cancelled', 'failure', 'timed_out', null])('reports required-check green through JSON CLI despite optional %s and whole-run state', conclusion => {
-  const optional = { ...job, id: 101, name: 'macos-smoke', conclusion,
+  const optional = { ...job, id: 101, name: 'optional-job', conclusion,
     status: conclusion === null ? 'queued' : 'completed', completed_at: null };
   const write = vi.fn();
   reply({ ...run, status: conclusion === null ? 'in_progress' : 'completed', conclusion }, { total_count: 2, jobs: [job, optional] });
@@ -289,7 +289,7 @@ it.each(['skipped', 'cancelled', 'failure', 'timed_out', null])('reports require
 
 it('uses requiredChecks over legacy job names and discovers green in cancelled runs', () => {
   const settings = config();
-  settings.projects.sample.githubReadiness!.ciSource!.requiredJobs = ['macos-smoke'];
+  settings.projects.sample.githubReadiness!.ciSource!.requiredJobs = ['optional-job'];
   const cancelled = { ...run, conclusion: 'cancelled' };
   reply({ total_count: 1, workflow_runs: [cancelled] }, cancelled, { total_count: 1, jobs: [job] });
   expect(ciSnapshot(settings, { project: 'sample', sha: head })).toMatchObject({ status: 'success', required_jobs: ['check'] });
