@@ -1,7 +1,8 @@
-import { metadataStart, metadataEnd, readBodyState, replaceBodyState } from '../src/github-body.js';
+import { literalText } from './literal-text.js';
+import * as bodyState from '../src/github-body.js';
 import { GithubRateLimit } from '../src/github-process.js';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import * as files from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as commandLifecycle from '../src/command-receipt.js';
 import { runCli } from '../src/cli.js';
@@ -24,8 +25,8 @@ function editing() {
   const f = taskFixtures.githubFixture();
   const path = `${temp.path}/config.json`;
   const input = `${temp.path}/edit.md`;
-  writeFileSync(path, JSON.stringify(f.config));
-  writeFileSync(input, template);
+  files.writeFileSync(path, JSON.stringify(f.config));
+  files.writeFileSync(input, template);
   f.issues.get(8)!.body = `${execution}\n\n${f.issues.get(8)!.body}`;
   const output: string[] = [];
   const args = ['task-edit', '--config', path, '--project', 'sample', '--role', 'coordinator', '--session', 'root', '--issue', '8', '--input-file', input];
@@ -52,18 +53,18 @@ it('preserves existing receipts and evidence while recording task-edit across re
   state.requests.push(commandLifecycle.commandReceipt({ role: 'coordinator', sessionId: 'creation-thread' }, { verb: 'task-new', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Inspect the original creation request' }, { title: 'Task' }, state.updatedAt));
   state.progress = { sha: 'a'.repeat(40), reason: 'Previous result', next: 'Review', trigger: 'Ready', evidence: [], slices: [], at: state.updatedAt };
   state.decisions = [{ id: 'review', pr: 17, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer', sessionId: 'independent', sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [state.issue], reason: 'Old approval', at: state.updatedAt, revokedAt: null }];
-  s.f.issues.get(8)!.body = replaceBodyState(s.f.issues.get(8)!.body, state);
+  s.f.issues.get(8)!.body = bodyState.replaceBodyState(s.f.issues.get(8)!.body, state);
   expect(() => s.run()).toThrow('wait for coordinator task-new');
   expect(s.f.calls.some(c => c.patch)).toBe(false);
   commandLifecycle.finishCommand(state.requests[0], state.updatedAt, 0);
-  s.f.issues.get(8)!.body = replaceBodyState(s.f.issues.get(8)!.body, state);
+  s.f.issues.get(8)!.body = bodyState.replaceBodyState(s.f.issues.get(8)!.body, state);
   s.run(['--format', 'json']);
   const body = JSON.parse(s.output[0]).body;
-  const completed = readBodyState(body, state.issue)!;
+  const completed = bodyState.readBodyState(body, state.issue)!;
   const edit = completed.requests.at(-1)!;
   expect(edit.command).toMatchObject({ verb: 'task-edit', issue: 8, role: 'coordinator', sessionId: 'root', exit: 0, finishedAt: expect.any(String) });
   expect(edit.command!.recovery).toBeUndefined();
-  expect(body).toBe(`${execution}\n\n${body.slice(managedSection(body, metadataStart, metadataEnd)!.start, managedSection(body, metadataStart, metadataEnd)!.end)}\n\n${template}`);
+  expect(body).toBe(`${execution}\n\n${body.slice(managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.start, managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.end)}\n\n${template}`);
   expect({ ...completed, version: state.version, updatedAt: state.updatedAt, requests: completed.requests.slice(0, -1) }).toEqual(state);
   expect(projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8)).toMatchObject({ requirementsCurrent: false });
   s.run();
@@ -73,7 +74,7 @@ it('preserves existing receipts and evidence while recording task-edit across re
 
 it('dry runs validate references without writes and print the entire resulting body in both formats', () => {
   const s = editing();
-  writeFileSync(s.input, template.replace('| Parent | — |', '| Parent | #11 |').replaceAll('\n', '\r\n'));
+  files.writeFileSync(s.input, template.replace('| Parent | — |', '| Parent | #11 |').replaceAll('\n', '\r\n'));
   s.run(['--dry-run']);
   s.run(['--dry-run', '--format', 'json']);
   expect(s.output[0]).toContain('validated (dry run) #8');
@@ -93,11 +94,11 @@ it('rejects malformed selectors, identities and headers before any write', () =>
   }
   for (const extra of [['extra'], ['--title', 'Wrong']]) expect(() => s.run(extra)).toThrow('requires');
   for (const source of [template.replace('Field', 'Wrong'), template.replace('| Parent |', '| Wrong |'), template.replace('| Parent | — |', '| Parent | —'), template.slice(0, template.indexOf('| Parent')), template.replace('**AC-01**', '**AC-02**'), template.replace('| Blocks | — |', '| Blocks | #11,#11 |')]) {
-    writeFileSync(s.input, source);
+    files.writeFileSync(s.input, source);
     expect(() => s.run()).toThrow(VerbRefusal);
   }
   delete s.f.config.projects.sample.githubReadiness;
-  writeFileSync(s.path, JSON.stringify(s.f.config));
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('repository');
   expect(s.f.calls.some(call => call.patch)).toBe(false);
 });
@@ -105,7 +106,7 @@ it('rejects malformed selectors, identities and headers before any write', () =>
 it('refuses absent, corrupt, duplicate and overlapping managed sections', () => {
   const s = editing();
   const original = s.f.issues.get(8)!.body;
-  for (const body of [template, original.replace(metadataEnd, ''), original + '\n' + metadataStart, original.replace('"schemaVersion": 1', '"schemaVersion": 9'), original.replace(execution, '').replace(metadataEnd, execution + '\n' + metadataEnd)]) {
+  for (const body of [template, original.replace(bodyState.metadataEnd, ''), original + '\n' + bodyState.metadataStart, original.replace('"schemaVersion": 1', '"schemaVersion": 9'), original.replace(execution, '').replace(bodyState.metadataEnd, execution + '\n' + bodyState.metadataEnd)]) {
     s.f.issues.get(8)!.body = body;
     expect(() => s.run()).toThrow(VerbRefusal);
   }
@@ -116,7 +117,7 @@ it('supports metadata without execution and language fallback', () => {
   const s = editing();
   s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace(execution, '');
   s.f.config.projects.sample.language = 'fr';
-  writeFileSync(s.path, JSON.stringify(s.f.config));
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
   s.run(['--dry-run']);
   expect(s.output[0]).toContain(template);
 });
@@ -130,7 +131,7 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   expect(() => s.run()).toThrow('start readback mismatch');
   expect(s.f.calls.filter(call => call.patch)).toHaveLength(1);
   s.f.config.projects.sample.githubReadiness!.bodyWriter = 'another-writer';
-  writeFileSync(s.path, JSON.stringify(s.f.config));
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('sole body writer');
   vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw new Error('Network unavailable'); });
   expect(() => s.run()).toThrow('Network unavailable');
@@ -162,6 +163,13 @@ it.each(['head', 'closed'])('persists retirement across an edit and later %s res
   s.f.pull.head.sha = 'a'.repeat(40); s.f.pull.state = 'open';
   s.run();
   expect(s.f.state().requests[0].publication!.status).toBe('superseded');
+});
+
+it('publishes literal text from the input file without interpreting its contents', () => {
+  const s = editing();
+  files.writeFileSync(s.input, template.replace('New requirements.', literalText));
+  s.run();
+  expect(s.f.issues.get(8)!.body).toContain(literalText);
 });
 
 it('persists the start before requirement edits and resumes the same receipt after interruption', () => {
@@ -213,11 +221,11 @@ it('starts a new A to B to A transition and resumes an interrupted restoring PAT
   vi.setSystemTime('2026-11-11T14:01:00Z');
   s.run();
   const first = s.f.state().requests.at(-1)!;
-  writeFileSync(s.input, template.replace('New requirements.', 'Requirements B.'));
+  files.writeFileSync(s.input, template.replace('New requirements.', 'Requirements B.'));
   vi.setSystemTime('2026-11-11T14:02:00Z');
   s.run();
   const earlier = s.f.state().requests;
-  writeFileSync(s.input, template);
+  files.writeFileSync(s.input, template);
   vi.setSystemTime('2026-11-11T14:03:00Z');
   const restoring = interruptRequirementsPatch(s, () => {
     const status = projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8);
@@ -251,7 +259,7 @@ it('resumes an unfinished task-edit receipt saved before transition identities w
 it('refuses an impossible requested edit before any receipt or requirements PATCH', () => {
   const s = editing();
   const original = s.f.issues.get(8)!.body;
-  writeFileSync(s.input, template.replace('New requirements.', 'x'.repeat(59000)));
+  files.writeFileSync(s.input, template.replace('New requirements.', 'x'.repeat(59000)));
   expect(() => s.run()).toThrow('60000-byte target');
   expect(s.f.calls.filter(call => call.patch)).toHaveLength(0);
   expect(s.f.issues.get(8)!.body).toBe(original);
@@ -264,7 +272,7 @@ it('prunes for the requested edit before saving the start receipt', () => {
   const state = s.f.state();
   state.requests = Array.from({ length: 20 }, (_, index) => ({ id: `old-${index}`, digest: 'a'.repeat(64), publication: null, operation: JSON.stringify({ historical: 'x'.repeat(1000) }) }));
   s.f.setState(state);
-  writeFileSync(s.input, template.replace('New requirements.', 'x'.repeat(40000)));
+  files.writeFileSync(s.input, template.replace('New requirements.', 'x'.repeat(40000)));
   const saved: string[] = [];
   s.f.afterWrite(endpoint => {
     if (endpoint.endsWith('/issues/8')) saved.push(s.f.issues.get(8)!.body);
@@ -272,7 +280,7 @@ it('prunes for the requested edit before saving the start receipt', () => {
   s.run();
   expect(saved).toHaveLength(3);
   for (const body of saved) expect(Buffer.byteLength(body)).toBeLessThanOrEqual(60000);
-  const started = readBodyState(saved[0], state.issue)!;
+  const started = bodyState.readBodyState(saved[0], state.issue)!;
   expect(started.requests.length).toBeLessThan(21);
   expect(started.requests.at(-1)!.command).toMatchObject({ finishedAt: null, exit: null });
   expect(s.f.state().requests.at(-1)!.command).toMatchObject({ finishedAt: expect.any(String), exit: 0 });

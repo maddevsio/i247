@@ -1,3 +1,4 @@
+import { literalText } from './literal-text.js';
 import { afterAll } from 'vitest';
 import { fixtureConfigFile } from './fixture.js';
 const fixtureFile = fixtureConfigFile();
@@ -775,6 +776,27 @@ it('enforces only the assigning project reserve and permits equality and unknown
   expect(() => assign()).not.toThrow();
 });
 
+it('publishes literal environment summaries and file notes through the owning CLI', () => {
+  const temp = temporaryDirectory('literal-verbs-');
+  try {
+    const config = path.join(temp.path, 'config.json');
+    const notes = path.join(temp.path, 'notes.md');
+    fs.writeFileSync(config, JSON.stringify(f.config));
+    const checked = `## Checked\n${literalText}`;
+    fs.writeFileSync(notes, checked);
+    const argv = ['--config', config, '--project', 'sample', '--issue', '8', '--pr', '17'];
+    vi.stubEnv('SUMMARY', literalText);
+    runCli([...argv, '--role', 'implementer', '--session', actors.implementer.sessionId, '--make-env', 'task-result'], () => {});
+    expect(f.state().progress!.reason).toBe(literalText);
+    assign();
+    runCli([...argv, '--role', 'reviewer', '--session', actors.reviewer.sessionId, '--verdict', 'approve', '--notes', notes, 'review'], () => {});
+    expect(comments.at(-1)!.body).toContain(checked);
+    assign('acceptor', actors.acceptor.sessionId);
+    runCli([...argv, '--role', 'acceptor', '--session', actors.acceptor.sessionId, '--verdict', 'accept', '--notes', notes, 'decide'], () => {});
+    expect(comments.at(-1)!.body).toContain(checked);
+  } finally { vi.unstubAllEnvs(); temp.remove(); }
+});
+
 it.each(['task-ready', 'deliver'])('refuses %s while another actor has an unfinished command', command => {
   const state = f.state();
   state.requests.push(commandReceipt(actors.implementer, { verb: 'task-result', issue: 8, pr: 17, head: candidateSha, alias: 'implementer-8', recovery: 'Repeat result' }, {}, state.updatedAt));
@@ -901,6 +923,7 @@ it('bounds GitHub transport calls for result, review, decide and delivery', () =
       : endpoint.includes('/jobs?') ? { total_count: 1, jobs: evidence.jobs } : evidence.run;
     return { status: 0, stdout: JSON.stringify(payload) } as ReturnType<typeof child.spawnSync>;
   });
+  const writerChecks: number[] = [];
   const measure = (action: () => unknown) => {
     const before = vi.mocked(child.execFileSync).mock.calls.length;
     const spawned = vi.mocked(child.spawnSync).mock.calls.length;
@@ -909,6 +932,16 @@ it('bounds GitHub transport calls for result, review, decide and delivery', () =
     githubProcess.withGithubCommand(() => { action(); });
     stderr.mockRestore();
     const calls = vi.mocked(child.execFileSync).mock.calls.slice(before).filter(call => call[0] === 'gh');
+    writerChecks.push(calls.filter(call => call[1]?.[1] === 'user').length);
+    for (const [index, call] of calls.entries()) {
+      if (!call[1]?.includes('PATCH') && !call[1]?.includes('POST')) continue;
+      const next = calls[index + 1];
+      expect(next[1]?.[0]).toBe('api');
+      expect(next[1]?.[1]).toMatch(new RegExp('^' + call[1][1]));
+      expect(next[1]).not.toContain('PATCH');
+      expect(next[1]).not.toContain('POST');
+    }
+    expect(f.state().requests.every(receipt => receipt.command?.finishedAt && receipt.command.exit === 0)).toBe(true);
     const total = calls.length + vi.mocked(child.spawnSync).mock.calls.length - spawned;
     expect(line).toContain(`github calls: ${total}`);
     return total;
@@ -920,7 +953,41 @@ it('bounds GitHub transport calls for result, review, decide and delivery', () =
   const decided = measure(() => run('decide', { pr: 17, verdict: 'accept', notes: '## Checked\nAll criteria verified' }, actors.acceptor));
   f.pull.draft = false;
   const delivered = measure(() => run('deliver', { pr: 17 }, actors.coordinator));
-  expect({ result, reviewed, decided, delivered }).toEqual({ result: 32, reviewed: 75, decided: 75, delivered: 32 });
+  expect({ result, reviewed, decided, delivered }).toEqual({ result: 30, reviewed: 35, decided: 35, delivered: 32 });
+  expect(writerChecks.slice(1, 3)).toEqual([1, 1]);
+});
+
+it('reads back a standalone decision comment without a command observation', () => {
+  publishReviewComment(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 17, candidateSha, 'approve', 'Independent evidence', 'standalone');
+  expect(comments).toHaveLength(1);
+});
+
+it('retires receipts for another PR while reusing the current candidate observation', () => {
+  run('task-result', { pr: 17, summary: 'Done' });
+  assign();
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  const otherPull = { ...f.pull, number: 18 };
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (!String(args?.[1]).endsWith('/pulls/18')) return transport(command, args, options);
+    if (args?.includes('PATCH')) otherPull.body = JSON.parse(String((options as { input: string }).input)).body;
+    return JSON.stringify(otherPull);
+  });
+  const seed = () => {
+    const state = f.state();
+    state.requests.push({ id: 'other-pr-' + state.requests.length, digest: 'a'.repeat(64), publication: { pr: 18, sha: previousSha, workCycle: 1, status: 'pending', error: null } });
+    f.setState(state);
+  };
+  seed();
+  review();
+  expect(f.state().requests.find(r => r.id.startsWith('other-pr-'))!.publication!.status).toBe('superseded');
+  seed();
+  const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  const state = f.state();
+  recordGithubDecision(f.config, actors.reviewer, { projectId: 'sample', issue: 8, requestId: 'other-decision', expectedVersion: state.version,
+    action: 'record', assignmentId: state.decisionAssignments[0].id, purpose: 'review', pr: 18, sha: candidateSha, workCycle: 1, scope: state.decisionAssignments[0].scope,
+    verdict: 'passed', evidence: [f.pull.html_url], reason: 'Independent other candidate' },
+  { ci: new Map(), briefs: new Map(), candidate: observePr(settings, 17) });
+  expect(f.state().requests.filter(r => r.id.startsWith('other-pr-')).every(r => r.publication!.status === 'superseded')).toBe(true);
 });
 
 it('finishes a persisted decision start with exit 2 when publication refuses', () => {
