@@ -1,0 +1,30 @@
+import * as prOutput from './output/pr-status.js';
+import * as taskOutput from './output/task-status.js';
+import { observePr } from './pr-observation.js';
+import { observeCi, prStatus } from './pr-status.js';
+import { downloadAttachments } from './task-attachments.js';
+import { taskCandidate } from './task-candidate.js';
+import { projectTaskStatus } from './task-status.js';
+
+import type { GithubCliContext } from './github-cli-context.js';
+
+export function showGithubTask(context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) {
+  const { config, settings } = context;
+
+  const { images, ...observed } = projectTaskStatus(settings, Number(selector), undefined, true);
+  const status = taskCandidate(settings, observed);
+  status.next = status.next.replace('PROJECT=<project>', `PROJECT=${values.project}`);
+  const finish = (attachments: Awaited<ReturnType<typeof downloadAttachments>>) => {
+    write(values.format === 'json' ? `${JSON.stringify({ ...status, attachments }, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project!, config: values.config!, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci).replace('\nnext:', () => `\nattachments: ${attachments.count}\n${attachments.files.map(file => `${file.path} · ${file.source}\n`).join('')}next:`));
+  };
+  if (values.attachments !== undefined) return downloadAttachments(images!, values.attachments).then(finish);
+  finish({ count: images!.length, files: [] });
+}
+
+export function showGithubPr(context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) {
+  const { config, settings } = context;
+
+  const facts = observePr(settings, Number(selector));
+  const status = prStatus(settings, facts, observeCi(settings, facts));
+  if (status.stateLabel) status.stateLabel.fix = status.stateLabel.fix.replace('PROJECT=<project>', `PROJECT=${values.project}`).replace('ROLE=<body-writer-role>', `ROLE=${config.topology.coordinator}`);
+  write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : prOutput.renderPr(status, facts.metadata));}

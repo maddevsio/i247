@@ -28,11 +28,6 @@
       "count": 1
     }
   },
-  "src/github-cli.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/harness-runtime-smoke.ts": {
     "complexity": {
       "count": 1
