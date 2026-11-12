@@ -139,7 +139,7 @@ deliver-queue:
 	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" $(if $(MAX),--max "$$MAX") --format "$$FORMAT" deliver-queue
 
 # Preserve literal caller data, including Make dollar syntax, before export.
-make_inputs := CONFIG ROLE SESSION PROJECT FORMAT SHA RUN MODE PR REF WAIT REVISION CHECK CHECKOUT ISSUE INPUT PROSE_FILE EXPECT_BODY_HASH COMMAND PHASE TARGET_ROLE TARGET_SESSION SUMMARY VERDICT NOTES TITLE CLASS FIXED_BY FOUND_IN STATE PARENT DEPENDS BLOCKS DRY_RUN CHECK_FAST_BASE HARNESS_RUNTIME MAX
+make_inputs := CONFIG ROLE SESSION PROJECT FORMAT SHA RUN MODE PR REF WAIT REVISION CHECK CHECKOUT ISSUE INPUT PROSE_FILE EXPECT_BODY_HASH COMMAND PHASE TARGET_ROLE TARGET_SESSION SUMMARY VERDICT NOTES TITLE ROW STATUS PROBLEM CLASS FIXED_BY FOUND_IN STATE PARENT DEPENDS BLOCKS DRY_RUN CHECK_FAST_BASE HARNESS_RUNTIME MAX
 make_role_origin := $(origin ROLE)
 make_session_origin := $(origin SESSION)
 $(foreach name,$(make_inputs),$(if $(filter file default undefined,$(origin $(name))),,$(eval override $(name) := $$(value $(name)))))
@@ -156,4 +156,4 @@ $(foreach name,CONFIG REF,$(eval harness-install harness-update harness-rollback
 .PHONY: finding
 finding:
 	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" finding --format "$$FORMAT" --class "$$CLASS" --title "$$TITLE" --input-file "$$INPUT" $(if $(FIXED_BY),--fixed-by "$$FIXED_BY")
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" finding --format "$$FORMAT" --class "$$CLASS" --title "$$TITLE" --input-file "$$INPUT" $(if $(FIXED_BY),--fixed-by "$$FIXED_BY") $(if $(ROW),--row "$$ROW") $(if $(STATUS),--status "$$STATUS") $(if $(PROBLEM),--problem "$$PROBLEM")

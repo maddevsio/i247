@@ -29,6 +29,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     'make-env': { type: 'boolean' }, 'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
 
+    row: { type: 'string' }, status: { type: 'string' }, problem: { type: 'string' },
     class: { type: 'string' }, 'fixed-by': { type: 'string' }, 'found-in': { type: 'string' },
     state: { type: 'string' }, max: { type: 'string' }, title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
     'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },

@@ -30,7 +30,7 @@ it.each([undefined, literalText])('transports literal Make input without Make ex
     files.writeFileSync(join(temp.path, 'bin/node'), `#!${process.execPath}
 process.stdout.write(JSON.stringify({args:process.argv.slice(2), summary:process.env.SUMMARY, title:process.env.TITLE, role:process.env.ROLE, session:process.env.SESSION})+'\\n');
 `, { mode: 0o755 });
-    const result = spawnSync('make', ['-s', '--no-print-directory', 'task-result', 'task-new', 'task-edit', 'review', 'decide', 'board', 'task-cleanup', 'finding', 'CLASS=race', 'FOUND_IN=#142', 'FIXED_BY=#1', 'ROLE=coordinator', 'SESSION=worker', `PROJECT=${text}`, 'ISSUE=8', 'PR=17', `SUMMARY=${text}`, `TITLE=${text}`, `INPUT=${text}`, `NOTES=${text}`, ...(state === undefined ? [] : [`STATE=${state}`])], {
+    const result = spawnSync('make', ['-s', '--no-print-directory', 'task-result', 'task-new', 'task-edit', 'review', 'decide', 'board', 'task-cleanup', 'finding', 'CLASS=race', 'ROW=2', 'STATUS=fixing', `PROBLEM=${text}`, 'FOUND_IN=#142', 'FIXED_BY=#1', 'ROLE=coordinator', 'SESSION=worker', `PROJECT=${text}`, 'ISSUE=8', 'PR=17', `SUMMARY=${text}`, `TITLE=${text}`, `INPUT=${text}`, `NOTES=${text}`, ...(state === undefined ? [] : [`STATE=${state}`])], {
       cwd: temp.path, encoding: 'utf8', env: { ...process.env, CONFIG: undefined, FORMAT: undefined, PATH: `${temp.path}/bin:${process.env.PATH}` },
     });
     expect(result.status, result.stderr).toBe(0);
@@ -48,6 +48,9 @@ process.stdout.write(JSON.stringify({args:process.argv.slice(2), summary:process
     const findingArgs = rows[7].args as string[];
     expect(findingArgs[findingArgs.indexOf('--title') + 1]).toBe(text);
     expect(findingArgs[findingArgs.indexOf('--class') + 1]).toBe('race');
+    expect(findingArgs[findingArgs.indexOf('--row') + 1]).toBe('2');
+    expect(findingArgs[findingArgs.indexOf('--status') + 1]).toBe('fixing');
+    expect(findingArgs[findingArgs.indexOf('--problem') + 1]).toBe(text);
     expect(findingArgs[findingArgs.indexOf('--fixed-by') + 1]).toBe('#1');
     expect(rows[1].args[rows[1].args.indexOf('--found-in') + 1]).toBe('#142');
     const cleanup = rows[6].args as string[];

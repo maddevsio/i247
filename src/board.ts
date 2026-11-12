@@ -60,6 +60,6 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
       pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor, action: next }, actionable,
       dependencies: task.dependencies, readiness, source: task.source };
   });
-  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks, findings: findingsProjection(settings.repository, now, issues),
+  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks, findings: findingsProjection(now, issues),
     actionable: tasks.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
 }

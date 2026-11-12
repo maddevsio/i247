@@ -169,7 +169,7 @@
   },
   {
     "name": "finding",
-    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id CLASS=class TITLE=text INPUT=file.md [FIXED_BY=#N FORMAT=json]",
+    "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id CLASS=class TITLE=text INPUT=file.md [PROBLEM=text ROW=N STATUS=fixing|verifying|closed FIXED_BY=#N FORMAT=json]",
     "description": "Create a finding or append an occurrence",
     "permission": "github.update"
   }

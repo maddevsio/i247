@@ -175,17 +175,23 @@ it('projects superseded receipts from the PR list without extra reads or retryin
   expect(calls).toHaveLength(2);
 });
 
-it('renders findings separately with counts and fixes using the existing issue collection', () => {
-  const finding = (number: number, fixes: string, updated = '2026-11-09T00:00:00Z') => ({
-    ...issue(number), labels: [{name: 'finding'}], updated_at: updated,
-    body: `| Class | First seen | Occurrences | Fixed by |\n| --- | --- | --- | --- |\n| race | 2026-11-09 | 4+ | ${fixes} |\n`,
+it('renders live-format findings separately and requires every row to be closed', () => {
+  const finding = (number: number, state: string, updated = '2026-11-09T00:00:00Z') => ({
+    ...issue(number), title: 'Finding [race]: Race', labels: [{name: 'finding'}], updated_at: updated,
+    body: `**Owner:** root.
+
+| # | Problem | Seen | Fix | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Race | 11-09 | #1 | ${state} |
+`,
   });
-  issues = [issue(1, null, body, 'closed'), finding(142, '#1'), finding(143, '—'), finding(144, '#1', bodyTime)];
+  issues = [issue(1, null, body, 'closed'), finding(142, 'closed (verified live)'), {...finding(143, 'verifying'),body:finding(143,'verifying').body.replace('| #1 |','| — |')}, finding(144, 'closed', bodyTime)];
   const board = projectBoard(config, 'sample', Date.parse(bodyTime));
   expect(board.tasks).toEqual([]);
   expect(board.actionable).toEqual([]);
   expect(board.findings.map(row => row.suggestClosing)).toEqual([true, false, false]);
-  expect(renderBoard(board)).toContain('Findings:\n#142 Task 142 Title | race | occurrences: 4+ | fixes: #1 | suggest closing');
+  expect(renderBoard(board)).toContain('Findings:\n#142 Finding [race]: Race | race | occurrences: 1 | fixes: #1 | suggest closing');
   expect(renderBoard(board)).toContain('fixes: —');
+  expect(board.findings[1].rows[0].state).toBe('verifying');
   expect(calls).toHaveLength(2);
 });

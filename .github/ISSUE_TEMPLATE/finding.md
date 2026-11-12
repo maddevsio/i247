@@ -3,22 +3,13 @@ name: Finding
 about: Evidence of a defect in how the factory works
 labels: finding
 ---
-| Class | First seen | Occurrences | Fixed by |
-| --- | --- | --- | --- |
-| process | YYYY-MM-DD | 1 | — |
+**Owner:** root.
 
-## Evidence
+Use a title such as Finding [race]: Two writers on one issue.
 
-Describe when and how the defect occurred, with links.
+**Lifecycle of a row:** open → fixing → verifying → closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.
+**This issue** stays open while any row is not closed and reopens on recurrence.
 
-## Impact
-
-Describe its effect on work.
-
-## Immediate correction
-
-Describe the immediate recovery.
-
-## Permanent fix
-
-Link the fix tasks and describe the intended prevention.
+| # | Problem | Seen | Fix | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Describe the problem and its evidence | YYYY-MM-DD | — | open |

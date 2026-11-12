@@ -285,20 +285,29 @@ Input contains the four nonempty sections from
 [the finding template](../.github/ISSUE_TEMPLATE/finding.md): Evidence, Impact,
 Immediate correction, Permanent fix. `findingClasses` in the project config
 validates classes before GitHub writes; defaults are race, stall, status-lie,
-contract, env, process and safety. An open finding with the same title and class
-receives an occurrence comment and an increased count; legacy `4+` counts retain
-their lower-bound meaning. Fix references are merged. No real finding is created
-by tests.
+contract, env, process and safety. The verb matches findings of the same title and class across open and closed
+issues. A title without a class prefix is stored as Finding [class]: title.
 
-Creation and occurrence publication do not retry automatically. After an uncertain
-failure, inspect the issue and comments before explicitly retrying. The counter
-is persisted before the comment, so a failed comment can leave a counted occurrence
-without its evidence; reconcile that outcome before publishing again. Concurrent
-writers must be serialized by the coordinator; read-before-write guards are not
-transactional locking.
+Without ROW, the command adds a problem row; PROBLEM defaults to TITLE. With
+ROW=N it appends an occurrence and evidence to that row and reopens it in fixing.
+With ROW=N STATUS=fixing|verifying|closed it advances exactly one lifecycle step.
+Every operation requires INPUT with the same four evidence sections. Cells escape
+pipes and line breaks so evidence cannot create extra table rows. Existing rows
+and surrounding evidence remain intact. FIXED_BY supplies fix references.
 
-`make -s task-new ... FOUND_IN='#142'` adds a validated `Found in` header row.
-Board lists open findings separately with counts and fix references. It suggests
-closing only when every fix is closed and the finding has had no updates for at
-least 24 hours. Updates unrelated to occurrences conservatively delay that
-suggestion. It does not close findings automatically.
+Setting verifying is the root assertion that the fix is in every runtime and the
+triggering path has run live; INPUT must document that evidence. The timestamp is
+retained in the row. Closing requires a full 24 hours since that assertion and the
+last occurrence. A verifying row can be attested again with STATUS=verifying, including legacy
+rows without a verification timestamp; this starts a fresh quiet day. The class issue stays open while any row is not
+closed, closes when the final row closes, and reopens on recurrence. Historical
+manual row evidence remains unchanged.
+
+Updates persist body and issue state together, check the original body before
+writing, and verify readback. They never post occurrence comments or automatically
+retry uncertain writes. Inspect GitHub before explicitly retrying after a failure.
+
+`make -s task-new ... FOUND_IN='#142'` adds a validated Found in header row.
+Board lists open findings with their problem rows and counts. A closing suggestion
+requires every row to be closed and a quiet day; closed fix tasks alone do not
+establish runtime verification. No live findings are modified by tests.
