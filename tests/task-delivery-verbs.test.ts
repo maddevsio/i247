@@ -1,0 +1,130 @@
+import { deliveryCandidate, assign, data, mergeCalls, review, run, verbState } from './task-verb-fixture.js';
+import * as child from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { expect, it, vi } from 'vitest';
+import * as ownerCli from '../src/cli.js';
+import * as ownerCommandReceipt from '../src/command-receipt.js';
+import * as ownerTaskObservation from '../src/task-observation.js';
+import * as ownerVerbRefusal from '../src/verb-refusal.js';
+
+
+it.each(['task-ready', 'deliver'])('refuses %s while another actor has an unfinished command', command => {
+  const state = verbState.f.state();
+  state.requests.push(ownerCommandReceipt.commandReceipt(data.actors.implementer, { verb: 'task-result', issue: 8, pr: 17, head: data.candidateSha, alias: 'implementer-8', recovery: 'Repeat result' }, {}, state.updatedAt));
+  verbState.f.setState(state);
+  expect(() => run(command, command === 'deliver' ? { pr: 17 } : {}, data.actors.coordinator)).toThrow('wait for implementer-8 task-result');
+  expect(verbState.f.calls.some(c => c.patch)).toBe(false);
+});
+
+
+it('serializes a second writer arriving between canonical preflight and PATCH', () => {
+  run('task-result', { pr: 17, summary: 'Initial result' });
+  const initialResult = verbState.f.state().progress;
+  assign();
+  let interleaved = false;
+  let refusal: unknown;
+  verbState.f.hook((endpoint, patch) => {
+    if (interleaved || !patch || !endpoint.endsWith('/issues/8')) return;
+    interleaved = true;
+    try { run('task-result', { pr: 17, summary: 'Concurrent result' }); } catch (error) { refusal = error; }
+  });
+  review();
+  expect(interleaved).toBe(true);
+  expect(refusal).toBeInstanceOf(ownerVerbRefusal.VerbRefusal);
+  expect(verbState.f.state().progress).toEqual(initialResult);
+  expect(verbState.f.state().requests.some(r => r.command?.verb === 'task-result')).toBe(true);
+});
+
+
+it('refuses delivery of green reviewed heads behind the current base before any merge or closure', () => {
+  run('task-start');
+  run('task-result', { pr: 17, summary: 'Verified candidate' });
+  assign(); review(); verbState.f.pull.draft = false;
+  const original = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 1 }) : original(...args));
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('behind main: merge origin/main and resolve conflicts; rerun CI, task-result');
+  expect(verbState.f.pull.merged).toBe(false);
+  expect(verbState.f.issues.get(8)!.state).toBe('open');
+  expect(vi.mocked(child.execFileSync).mock.calls.some(c => c[1]?.[0] === 'pr' || c[1]?.[0] === 'issue')).toBe(false);
+  vi.mocked(child.execFileSync).mockImplementation(original);
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+});
+
+
+it('records delivery before deferring a pending dependent and recovers on explicit retry', () => {
+  deliveryCandidate();
+  const dependent = data.canonicalState(11);
+  dependent.requirements.snapshot = ownerTaskObservation.issueRequirements(data.header('#8'));
+  dependent.requirements.hash = createHash('sha256').update(dependent.requirements.snapshot).digest('hex');
+  dependent.requests.push({ id: 'pending-decide', digest: 'a'.repeat(64), publication: { pr: 17, sha: data.candidateSha, workCycle: 1, status: 'pending', error: null } });
+  verbState.f.setState(dependent, data.header('#8'));
+  verbState.f.issues.get(11)!.labels = [{ name: 'waiting' }];
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  dependent.requests[0].publication!.pr = 19;
+  verbState.f.setState(dependent, data.header('#8'));
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => String(args?.[1]).endsWith('/pulls/19')
+    ? JSON.stringify({ head: { sha: data.candidateSha }, state: 'open', merged: false }) : transport(command, args, options));
+  const result = run('deliver', { pr: 17 }, data.actors.coordinator);
+  expect(result).toMatchObject({ merged: true, closed: true, promoted: [], deferred: [{ issue: 11, reason: 'pending pending-decide', command: 'make task-ready PROJECT=sample ROLE=coordinator SESSION=director ISSUE=11' }] });
+  expect(result.next).toContain('promotion deferred: #11 (pending pending-decide)');
+  expect(verbState.f.state().delivery).toMatchObject({ pr: 17, sha: data.candidateSha });
+  const version = verbState.f.state().version;
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ deferred: [{ issue: 11 }] });
+  expect(verbState.f.state().version).toBe(version);
+  dependent.requests[0].publication!.status = 'published';
+  verbState.f.setState(dependent, data.header('#8'));
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ promoted: [11], deferred: [] });
+  expect(mergeCalls()).toHaveLength(1);
+});
+
+
+it('recovers missing delivery records after merge and uncertain record writes', () => {
+  deliveryCandidate(); verbState.f.pull.merged = true; verbState.f.issues.get(8)!.state = 'closed';
+  const status = () => {
+    const output: string[] = [];
+    ownerCli.runCli(['task-status', '--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', '--format', 'json'], value => output.push(value));
+    return JSON.parse(output[0]);
+  };
+  expect(status().phase).toBe('Delivered (record pending)');
+  expect(status().next).toContain('ISSUE=8 PR=17');
+  expect(status().next).toContain('make deliver PROJECT=sample ROLE=coordinator SESSION=<coordinator-thread> ISSUE=8 PR=17');
+  verbState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/issues/8')) throw new Error('Record outage'); });
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Record outage');
+  verbState.f.hook();
+  run('deliver', { pr: 17 }, data.actors.coordinator);
+  expect(status().phase).toBe('Delivered — merge and closure recorded');
+  expect(mergeCalls()).toHaveLength(0);
+});
+
+
+it('refuses conflicting delivery record writes and recovers uncertain readback', () => {
+  deliveryCandidate();
+  const originalBody = verbState.f.issues.get(8)!.body;
+  verbState.f.hook(endpoint => {
+    if (endpoint === 'user' && verbState.f.pull.merged) verbState.f.issues.get(8)!.body += '\nConcurrent edit';
+  });
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Issue changed before delivery record');
+  verbState.f.hook();
+  verbState.f.issues.get(8)!.body = originalBody;
+  verbState.f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) verbState.f.issues.get(8)!.body += '\nReadback changed'; });
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Delivery record readback mismatch');
+  verbState.f.afterWrite();
+  verbState.f.setState(verbState.f.state());
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+  const state = verbState.f.state(); state.delivery!.sha = data.previousSha; state.delivery!.futureField = { retained: true }; verbState.f.setState(state);
+  run('deliver', { pr: 17 }, data.actors.coordinator);
+  expect(verbState.f.state().delivery).toMatchObject({ sha: data.candidateSha, futureField: { retained: true } });
+});
+
+
+it('keeps delivery successful when dependent discovery is unavailable', () => {
+  run('task-result', { pr: 17, summary: 'Discovery outage candidate' });
+  verbState.f.pull.draft = false;
+  verbState.f.hook(endpoint => { if (endpoint.includes('/issues?')) throw new Error('Discovery unavailable'); });
+  const result = run('deliver', { pr: 17 }, data.actors.coordinator);
+  expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
+  expect(result.next).toContain('dependent promotion discovery deferred: Discovery unavailable');
+  expect(result.next).toContain('make deliver PROJECT=sample ROLE=coordinator SESSION=director ISSUE=8 PR=17');
+  verbState.f.hook();
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ discoveryError: null });
+});
