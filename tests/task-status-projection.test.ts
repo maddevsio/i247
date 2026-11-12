@@ -1,3 +1,4 @@
+import { scopedConfigFile } from './fixture.js';
 import { assignment, body, comment, install, now, observations, progress, requirements, root, settings, status } from './task-status-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -8,6 +9,8 @@ import * as taskOutput from '../src/output/task-status.js';
 import * as projection from '../src/task-status.js';
 import { dependencyHeader as header } from './dependency-fixture.js';
 import * as githubFixtures from './github-fixture.js';
+
+const fixtureFile = scopedConfigFile();
 
 
   it('rejects malformed marked records, forged snapshots and kind mismatches while ignoring unrelated/untrusted prose', () => {
@@ -34,7 +37,7 @@ import * as githubFixtures from './github-fixture.js';
 
 
   it('renders task CLI formats and rejects cross-command selectors', () => {
-    const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', '--format', 'json', 'task-status'];
+    const args = ['--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json', 'task-status'];
     const writer = vi.fn<(value: string) => void>();
     runCli(args, writer);
     expect(JSON.parse(writer.mock.calls[0][0])).not.toHaveProperty('children');
@@ -56,7 +59,7 @@ it('renders the reviewer regression: valid 3565-character managed result without
   state.progress = { sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, at: now,
     reason, next: 'Independent review', trigger: 'Reviewer reply', evidence: [root], slices: [] };
   observations.currentBody = replaceBodyState(githubFixtures.canonicalText, state);
-  const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', 'task-status'];
+  const args = ['--config', fixtureFile.path, '--project', 'example', '--issue', '8', 'task-status'];
   const output: string[] = [];
   for (const format of [[], ['--format', 'brief'], ['--format', 'markdown'], ['--format', 'json']]) runCli([...args, ...format], value => output.push(value));
   for (const value of output.slice(0, 3)) {
@@ -83,12 +86,12 @@ it('projects English and Russian dependency states in status JSON, text and mark
     const status = projection.projectTaskStatus(settings(), 8);
     expect(status.dependencies.items.map(item => item.state)).toEqual(['closed', 'open']);
     expect(status.advisory.admission.state).toBe('no');
-    expect(taskOutput.renderTask(status, { project: 'sample', config: 'examples/factory.yaml' })).toContain('depends: #11 ✅ closed · #12 ❌ open');
+    expect(taskOutput.renderTask(status, { project: 'example', config: 'examples/factory.yaml' })).toContain('depends: #11 ✅ closed · #12 ❌ open');
     expect(projection.taskStatusMarkdown(status)).toContain('#11 ✅ closed');
     f.issues.get(12)!.state = 'closed';
     expect(projection.projectTaskStatus(settings(), 8).advisory.admission).toMatchObject({ state: 'yes', reason: 'header_dependencies_closed' });
     f.issues.get(8)!.body = header('—');
-    expect(taskOutput.renderTask(projection.projectTaskStatus(settings(), 8), { project: 'sample', config: 'x' })).toContain('depends: —');
+    expect(taskOutput.renderTask(projection.projectTaskStatus(settings(), 8), { project: 'example', config: 'x' })).toContain('depends: —');
     expect(projection.taskStatusMarkdown(projection.projectTaskStatus(settings(), 8))).toContain('**Depends:** —');
   }
 });
@@ -102,15 +105,15 @@ it('projects command starts and completion in task-status JSON, text and markdow
     { verb: 'task-result', issue: 8, pr: 17, head: 'a'.repeat(40), alias: 'implementer-8', recovery: 'Repeat original task-result' }, { requestId: 'original' }, '2026-11-11T14:12:00.000Z');
   state.requests.push(receipt, { id: 'legacy', digest: 'a'.repeat(64), publication: null });
   f.setState(state);
-  const project = f.config.projects.sample.githubReadiness!;
+  const project = f.config.projects.example.githubReadiness!;
   const running = projection.projectTaskStatus(project, 8);
   expect(running.commands).toEqual([expect.objectContaining({ requestId: receipt.id, summary: 'in flight: implementer-8 task-result since 14:12', finishedAt: null, exit: null })]);
-  expect(taskOutput.renderTask(running, { project: 'sample', config: 'examples/factory.yaml' })).toContain('in flight: implementer-8 task-result since 14:12');
+  expect(taskOutput.renderTask(running, { project: 'example', config: 'examples/factory.yaml' })).toContain('in flight: implementer-8 task-result since 14:12');
   expect(projection.taskStatusMarkdown(running)).toContain('in flight: implementer-8 task-result since 14:12');
   finishCommand(receipt, '2026-11-11T14:13:02.000Z', 2);
   f.setState(state);
   const finished = projection.projectTaskStatus(project, 8);
   expect(finished.commands[0]).toMatchObject({ startedAt: receipt.command!.startedAt, finishedAt: '2026-11-11T14:13:02.000Z', exit: 2 });
-  expect(taskOutput.renderTask(finished, { project: 'sample', config: 'examples/factory.yaml' })).toContain('finished: implementer-8 task-result since 14:12; end 2026-11-11T14:13:02.000Z; exit 2');
+  expect(taskOutput.renderTask(finished, { project: 'example', config: 'examples/factory.yaml' })).toContain('finished: implementer-8 task-result since 14:12; end 2026-11-11T14:13:02.000Z; exit 2');
   expect(projection.taskStatusMarkdown(finished)).not.toContain('in flight:');
 });

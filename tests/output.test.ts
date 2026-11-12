@@ -17,7 +17,7 @@ beforeEach(() => { vi.mocked(childProcess.execFileSync).mockReset(); githubFixtu
 
 async function taskView(fixture: ReturnType<typeof githubFixture>) {
   const observer = await import('../src/pr-observation.js');
-  const settings = observer.readinessForIssue(fixture.config.projects.sample.githubReadiness!, 8);
+  const settings = observer.readinessForIssue(fixture.config.projects.example.githubReadiness!, 8);
   const status = (await import('../src/task-status.js')).projectTaskStatus(settings, 8);
   const { renderTask } = await import('../src/output/task-status.js');
   return { observer, settings, status, renderTask };
@@ -46,7 +46,7 @@ it('renders missing, stale, exhausted and credit observations without inventing 
 
 it('keeps schemas in JSON and summarizes operation parameters in text', () => {
   for (const command of ['task-update', 'task-decision']) {
-    const result = commandHelp(configuration(), command === 'task-update' ? 'implementer' : 'reviewer', command, 'sample', 'examples/factory.yaml');
+    const result = commandHelp(configuration(), command === 'task-update' ? 'implementer' : 'reviewer', command, 'example', 'examples/factory.yaml');
     expect(helpOutput.renderHelp(result)).toContain('parameters: projectId, issue');
     expect(helpOutput.renderHelp(result)).not.toContain('$schema');
   }
@@ -54,7 +54,7 @@ it('keeps schemas in JSON and summarizes operation parameters in text', () => {
 });
 
 it('defaults all read-only public projections to text and supports both legacy text aliases', async () => {
-  const base = ['--config', 'examples/factory.yaml', '--project', 'sample'];
+  const base = ['--config', fixtureFile.path, '--project', 'example'];
   for (const command of [
     [...base, '--issue', '8', 'task-status'], [...base, '--issue', '8', '--pr', '17', 'pr-status'],
     [...base, '--sha', 'a'.repeat(40), 'ci-status'],
@@ -88,7 +88,7 @@ it('keeps PR blockers and CI diagnostics plus their next actions when their fiel
   const short = long.slice(0, 300) + '… (full: FORMAT=json)';
   const f = githubFixture();
   const prObservation = await import('../src/pr-observation.js');
-  const settings = prObservation.readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  const settings = prObservation.readinessForIssue(f.config.projects.example.githubReadiness!, 8);
   const pr = (await import('../src/pr-status.js')).prStatus(settings, prObservation.observePr(settings, 17));
   pr.rows[0].verdict = 'failed';
   pr.rows[0].status = '❌ failed ' + long;
@@ -120,7 +120,7 @@ it('renders deterministic aliases for canonical, historical and reviewer identit
     binding: null, progress: null, disposition: 'stopped', reason: 'Released', reference: state.issue, at: state.updatedAt }];
   f.setState(state);
   const { observer, settings, status, renderTask: taskRenderer } = await taskView(f);
-  const context = { project: 'sample', config: 'examples/factory.yaml' };
+  const context = { project: 'example', config: 'examples/factory.yaml' };
   const task = taskRenderer(status, context);
   expect(task).toContain('owner implementer-8-c2');
   expect(task).not.toContain(worker);
@@ -140,13 +140,13 @@ it('renders deterministic aliases for canonical, historical and reviewer identit
 
 it('keeps identity aliases stable across briefing, Make defaults and verb text aliases', async () => {
   const config = configuration();
-  const context = JSON.parse((await import('../src/bootstrap.js')).startupContext(config, 'coordinator', 'sample'));
+  const context = JSON.parse((await import('../src/bootstrap.js')).startupContext(config, 'coordinator', 'example'));
   expect(context.threadTitles).toContain('task-assign alias');
   const briefing = (await import('../src/output/briefing.js')).renderBriefing(JSON.stringify(context));
   for (const field of ['language: en', 'artifacts: Write issues', 'taskTemplate: .github/ISSUE_TEMPLATE/task.md', 'thread_titles:', 'make task-assign', 'taskCreation: Create tasks only with make task-new', 'make task-new', 'validation.local: Run make check', 'validation.ci:', 'validation.failure:']) expect(briefing).toContain(field);
   expect(context.commands.map((c: {command:string}) => c.command)).toEqual(expect.arrayContaining(['make task-assign', 'make task-release', 'make deliver']));
   const outputs: string[] = [];
-  const args = ['--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-start'];
+  const args = ['--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-start'];
   for (const format of ['text', 'brief', 'markdown']) await cli.runCli([...args, '--format', format], value => outputs.push(value));
   expect(new Set(outputs).size).toBe(1);
   expect(outputs[0]).not.toContain('builder');
@@ -162,7 +162,7 @@ it('forwards the configured T3 environment to text links while machine output ke
   try {
     const config = configuration(); config.t3 = { environmentId: 'configured-env' };
     fs.writeFileSync(path, JSON.stringify(config));
-    const base = ['--config', path, '--project', 'sample', '--issue', '8', 'task-status'];
+    const base = ['--config', path, '--project', 'example', '--issue', '8', 'task-status'];
     const output: string[] = [];
     cli.runCli(base, value => output.push(value));
     cli.runCli([...base, '--format', 'json'], value => output.push(value));
@@ -175,10 +175,10 @@ it('does not invent a thread link for an unbound owner and renders unassigned PR
   const f = githubFixture();
   const state = f.state(); state.binding = null; f.setState(state);
   const { observer: observation, settings, status, renderTask: render } = await taskView(f);
-  expect(render(status, { project: 'sample', config: 'config.yaml', environmentId: 'env' })).not.toContain('thread:');
+  expect(render(status, { project: 'example', config: 'config.yaml', environmentId: 'env' })).not.toContain('thread:');
   state.assignment = null; f.setState(state);
   const unassigned = (await import('../src/task-status.js')).projectTaskStatus(settings, 8);
-  expect(render(unassigned, { project: 'sample', config: 'config.yaml' })).toContain('owner Unassigned');
+  expect(render(unassigned, { project: 'example', config: 'config.yaml' })).toContain('owner Unassigned');
   const pr = (await import('../src/pr-status.js')).prStatus(settings, observation.observePr(settings, 17));
   expect((await import('../src/output/pr-status.js')).renderPr(pr, state)).toContain('Unknown — no current canonical owner');
 });
@@ -217,19 +217,19 @@ it('keeps verdict distinctions and configured criterion labels without claiming 
   const { settings: config, status, renderTask, observer } = await taskView(f);
   const before = JSON.stringify(status);
   status.advisory.overdue.state = 'unknown';
-  const rendered = renderTask(status, { project: 'sample', config: 'examples/factory.yaml' });
+  const rendered = renderTask(status, { project: 'example', config: 'examples/factory.yaml' });
   expect(rendered).toContain('summary: result ❔ missing · CI ❔ unobserved');
   expect(rendered).not.toContain('overdue: unknown');
   expect(JSON.stringify(status)).toBe(before);
   status.advisory.overdue = { ...status.advisory.overdue, state: 'yes', reason: 'checkpoint_due' };
   status.advisory.wait = { ...status.advisory.wait, state: 'no', reason: 'no_explicit_wait' };
-  const known = renderTask(status, { project: 'sample', config: 'config' });
+  const known = renderTask(status, { project: 'example', config: 'config' });
   expect(known).toContain('advisory: overdue: yes (checkpoint_due)');
   expect(known).toContain('advisory: wait: no (no_explicit_wait)');
   status.progress = { revision: 'a'.repeat(40), timestamp: '2026-11-11T00:00:00Z', refs: [] };
   status.decisions = [{ scope: 'CUSTOM', purpose: 'review', decision: { reason: 'Needs changes', verdict: 'failed' } as NonNullable<typeof status.decisions[number]['decision']> }];
-  expect(renderTask(status, { project: 'sample', config: 'config' })).toContain('summary: result ❔ reported aaaaaaa (exact-head CI required) · CI ❔ unobserved · review ❌');
-  expect(renderTask(status, { project: 'sample', config: 'config' })).toContain('decisions: CUSTOM Needs changes');
+  expect(renderTask(status, { project: 'example', config: 'config' })).toContain('summary: result ❔ reported aaaaaaa (exact-head CI required) · CI ❔ unobserved · review ❌');
+  expect(renderTask(status, { project: 'example', config: 'config' })).toContain('decisions: CUSTOM Needs changes');
   const pr = prStatus(config, observer.observePr(config, 17));
   const row = pr.rows[0];
   pr.rows = ['TASK-RESULT', 'TASK-CHECK', 'TASK-REVIEW', 'TASK-ACCEPTANCE', 'CUSTOM'].map((id, index) => ({ ...row, id, verdict: index === 0 ? 'passed' : 'unknown' }));

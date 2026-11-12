@@ -94,7 +94,7 @@ it('starts a new A to B to A transition and resumes an interrupted restoring PAT
   files.writeFileSync(s.input, edits.template);
   vi.setSystemTime('2026-11-11T14:03:00Z');
   const restoring = edits.interruptRequirementsPatch(s, () => {
-    const status = projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8);
+    const status = projectTaskStatus(s.f.config.projects.example.githubReadiness!, 8);
     expect(status.commands.at(-1)).toMatchObject({ summary: 'in flight: coordinator task-edit since 14:03', finishedAt: null, exit: null });
     expect(s.f.issues.get(8)!.body).toContain('Requirements B.');
   });

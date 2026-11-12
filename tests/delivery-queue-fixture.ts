@@ -14,7 +14,7 @@ export const root = 'repos/maddevsio/project-24-7';
 
 export function add(number: number, labels: string[] = [], at = bodyTime) {
   const state = canonicalState(number);
-  const outcomes = queueState.config.projects.sample.githubReadiness!.taskDefaults!.outcomes;
+  const outcomes = queueState.config.projects.example.githubReadiness!.taskDefaults!.outcomes;
   state.assignment!.scope = outcomes.map(row => row.id);
   state.progress = { sha: candidateSha, reason: 'Done', next: 'Decide', trigger: 'Review', evidence: [taskUrl(number)], slices: [], at,
     requirementsHash: state.requirements.hash, role: 'implementer', sessionId: 'builder', assignmentId: state.assignment!.id, operationId: 'result', workCycle: 1,
@@ -35,11 +35,11 @@ export function edit(number: number, change: (state: BodyState) => void) {
   issue.body = replaceBodyState(canonicalText, state);
 }
 
-export const run = (max?: number) => deliverQueue(queueState.config, 'sample', actors.coordinator, max);
+export const run = (max?: number) => deliverQueue(queueState.config, 'example', actors.coordinator, max);
 
 export async function withQueueRoot(action: () => Promise<void>) {
   const temp = temporaryDirectory('queue-state-');
-  try { queueState.config.projects.sample.root = temp.path; await action(); }
+  try { queueState.config.projects.example.root = temp.path; await action(); }
   finally { temp.remove(); }
 }
 

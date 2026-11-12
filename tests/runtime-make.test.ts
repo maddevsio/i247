@@ -15,7 +15,7 @@ it('runs Make directly from source without dist or compiler calls and preserves 
 try {
   prepareSourceCheckout(root);
 
-    const args = ['briefing', 'FORMAT=json', 'ROLE=implementer', 'PROJECT=sample'];
+    const args = ['briefing', 'FORMAT=json', 'ROLE=implementer', 'PROJECT=example'];
   checkRuntimeSelectors(root, make);
 
     const started = performance.now();
@@ -59,7 +59,7 @@ try {
 
     expect(wiring.match(/--issue "\$ISSUE"/g)).toHaveLength(4);
 
-    const cleanup = make(['--just-print', 'task-cleanup', 'ROLE=reviewer', 'SESSION=bound-thread', 'PROJECT=sample', 'ISSUE=25']).stdout;
+    const cleanup = make(['--just-print', 'task-cleanup', 'ROLE=reviewer', 'SESSION=bound-thread', 'PROJECT=example', 'ISSUE=25']).stdout;
 
     expect(cleanup).toContain('--role "$ROLE" --session "$SESSION"');
 
@@ -113,13 +113,13 @@ process.exitCode = 97;
 
 function checkRuntimeSelectors(root: string, make: ReturnType<typeof sourceMake>) {
 
-  for (const selectors of [[], ['ROLE=', 'PROJECT=sample'], ['ROLE=reviewer', 'PROJECT=']]) {
+  for (const selectors of [[], ['ROLE=', 'PROJECT=example'], ['ROLE=reviewer', 'PROJECT=']]) {
     const rejected = make(['briefing', 'FORMAT=json', ...selectors]);
     expect(rejected.status).not.toBe(0);
     expect(rejected.stdout).toBe('');
   }
 
-  const editRefusal = make(['task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=sample', 'ISSUE=8', 'STATE=invalid']);
+  const editRefusal = make(['task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=example', 'ISSUE=8', 'STATE=invalid']);
 
   expect(editRefusal.status).toBe(2);
 
@@ -132,16 +132,16 @@ function checkRuntimeSelectors(root: string, make: ReturnType<typeof sourceMake>
   expect(existsSync(join(root, 'github-access'))).toBe(false);
 
   for (const command of ['pr-status-update', 'pr-check', 'task-deliver']) {
-    const refused = make([command, 'PROJECT=sample', 'PR=17', 'ISSUE=8']);
+    const refused = make([command, 'PROJECT=example', 'PR=17', 'ISSUE=8']);
     expect(refused.status, refused.stderr).toBe(2);
     expect(refused.stdout).toBe('');
     expect(refused.stderr.match(/^refused: .*$/gm)).toEqual([
-      expect.stringContaining(`make ${command} PROJECT=sample ROLE=<role> SESSION=<thread> PR=17 ISSUE=8`),
+      expect.stringContaining(`make ${command} PROJECT=example ROLE=<role> SESSION=<thread> PR=17 ISSUE=8`),
     ]);
     expect(refused.stderr).not.toContain('at runGithubCommand');
   }
 
-  const forwarded = make(['--just-print', 'task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=sample', 'ISSUE=8', 'INPUT=updated.md', 'DRY_RUN=1']).stdout;
+  const forwarded = make(['--just-print', 'task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=example', 'ISSUE=8', 'INPUT=updated.md', 'DRY_RUN=1']).stdout;
 
   expect(forwarded).toContain('task-edit --state "$STATE" --format "$FORMAT" --issue "$ISSUE" --input-file "$INPUT" --dry-run');
 }

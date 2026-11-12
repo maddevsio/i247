@@ -28,7 +28,7 @@ export const progress = () => ({ ...relation, kind: 'worker-progress', requestId
   evidence: ['https://github.com/maddevsio/project-24-7/pull/16'],
   slices: [{ issue: 11, phase: 'reported-complete', reason: 'Renderer shipped; review pending.', next: 'Await independent review reply.', trigger: 'Reviewer event' },
     { issue: 12, phase: 'implementing', reason: 'Read-only status under development; lifecycle not delivered.', next: 'Deliver read-only candidate.', trigger: 'Exact candidate gate' }] });
-export const settings = () => readinessForIssue(loadConfig('examples/factory.yaml').projects.sample.githubReadiness!, 8);
+export const settings = () => readinessForIssue(loadConfig('examples/factory.yaml').projects.i247.githubReadiness!, 8);
 export function install() {
   vi.mocked(execFileSync).mockImplementation((_cmd, args) => {
     const endpoint = args![1];

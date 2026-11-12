@@ -61,7 +61,7 @@ it('refuses metadata overflow before a decision or comment is saved and names th
 it('requires the same actor and a current independent decision before linking comment evidence', () => {
   configured(); assign(); const result = review();
   const baseline = verbState.f.state();
-  const link = (actor = data.actors.reviewer) => ownerGithubUpdate.recordGithubDecision(verbState.f.config, actor, { projectId: 'sample', issue: 8, requestId: 'evidence-check', expectedVersion: verbState.f.state().version, action: 'link-comment', decisionId: result.requestId, reference: verbState.comments[0].html_url });
+  const link = (actor = data.actors.reviewer) => ownerGithubUpdate.recordGithubDecision(verbState.f.config, actor, { projectId: 'example', issue: 8, requestId: 'evidence-check', expectedVersion: verbState.f.state().version, action: 'link-comment', decisionId: result.requestId, reference: verbState.comments[0].html_url });
   expect(() => link(data.actors.acceptor)).toThrow('Own decision');
   const mutations = [
     (state: typeof baseline) => { state.decisionAssignments = []; },
@@ -76,6 +76,6 @@ it('requires the same actor and a current independent decision before linking co
     expect(() => link()).toThrow('Current owned decision');
   }
   verbState.f.pull.head.sha = data.candidateSha; verbState.f.setState(baseline);
-  delete verbState.f.config.projects.sample.githubReadiness!.decisions!.review;
+  delete verbState.f.config.projects.example.githubReadiness!.decisions!.review;
   expect(() => link()).toThrow('Current owned decision');
 });
