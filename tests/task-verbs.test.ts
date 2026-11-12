@@ -22,6 +22,7 @@ import { runCli } from '../src/cli.js';
 import { temporaryDirectory } from './temp-directory.js';
 import * as child from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { bulkLabels, labelSettings } from './pr-label-fixture.js';
 import { runTaskVerb } from '../src/task-verbs.js';
 import { githubFixture, canonicalState } from './github-fixture.js';
 import { configuration, actors, candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
@@ -1016,7 +1017,7 @@ it('keeps delivery successful when dependent discovery is unavailable', () => {
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ discoveryError: null });
 });
 
-it('bounds GitHub transport calls for result, review, decide and delivery', () => {
+it.each([0, 1, 3])('bounds GitHub transport calls for result, review, decide and delivery (%s other PRs)', count => {
   f.ciSpy.mockRestore();
   f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
   const evidence = nativeCiEvidence();
@@ -1026,6 +1027,7 @@ it('bounds GitHub transport calls for result, review, decide and delivery', () =
       : endpoint.includes('/jobs?') ? { total_count: 1, jobs: evidence.jobs } : evidence.run;
     return { status: 0, stdout: JSON.stringify(payload) } as ReturnType<typeof child.spawnSync>;
   });
+  vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');
   const writerChecks: number[] = [];
   const measure = (action: () => unknown) => {
     const before = vi.mocked(child.execFileSync).mock.calls.length;
@@ -1037,7 +1039,7 @@ it('bounds GitHub transport calls for result, review, decide and delivery', () =
     const calls = vi.mocked(child.execFileSync).mock.calls.slice(before).filter(call => call[0] === 'gh');
     writerChecks.push(calls.filter(call => call[1]?.[1] === 'user').length);
     for (const [index, call] of calls.entries()) {
-      if (!call[1]?.includes('PATCH') && !call[1]?.includes('POST')) continue;
+      if (call[1]?.[1] === 'graphql' || !call[1]?.includes('PATCH') && !call[1]?.includes('POST')) continue;
       const next = calls[index + 1];
       expect(next[1]?.[0]).toBe('api');
       expect(next[1]?.[1]).toMatch(new RegExp('^' + call[1][1]));
@@ -1055,8 +1057,33 @@ it('bounds GitHub transport calls for result, review, decide and delivery', () =
   assign('acceptor');
   const decided = measure(() => run('decide', { pr: 17, verdict: 'accept', notes: '## Checked\nAll criteria verified' }, actors.acceptor));
   f.pull.draft = false;
+  f.config.projects.sample.githubReadiness!.stateLabels = labelSettings().stateLabels;
+  f.pull.labels = [{ name: 'state:ready-to-deliver' }];
+  const real = vi.mocked(child.execFileSync).getMockImplementation()!;
+  const refreshCalls: string[] = [];
+  vi.mocked(child.execFileSync).mockImplementation((...args) => {
+    const endpoint = String(args[1]?.[1]);
+    if (endpoint === 'graphql') {
+      refreshCalls.push(endpoint);
+      const query = JSON.parse(String(args[2]!.input)).query;
+      if (query.startsWith('query')) {
+        expect(query).toContain('pullRequests(first:100,states:OPEN)');
+        expect(query).toContain('labels(first:10)');
+        expect(query.match(/pageInfo\{hasNextPage\}/g)).toHaveLength(2);
+        const limits = Array.from(String(query).matchAll(/first:(\d+)/g), match => Number(match[1]));
+        expect(limits).toEqual([100, 10]);
+        // GitHub's primary-cost estimate counts connection requests: one PR
+        // connection plus one labels connection per PR, normalized by 100.
+        expect(Math.max(1, Math.round((1 + limits[0]!) / 100))).toBeLessThanOrEqual(1);
+        expect(limits[0]! * (1 + limits[1]!)).toBeLessThanOrEqual(1100);
+      }
+      return JSON.stringify({ data: query.startsWith('query') ? bulkLabels(count) : {} });
+    }
+    return real(...args);
+  });
   const delivered = measure(() => run('deliver', { pr: 17 }, actors.coordinator));
-  expect({ result, reviewed, decided, delivered }).toEqual({ result: 30, reviewed: 35, decided: 35, delivered: 31 });
+  expect(refreshCalls).toHaveLength(count ? 2 : 1);
+  expect({ result, reviewed, decided, delivered }).toEqual({ result: 30, reviewed: 35, decided: 35, delivered: 31 + (count ? 2 : 1) });
   expect(writerChecks.slice(1, 3)).toEqual([1, 1]);
 });
 

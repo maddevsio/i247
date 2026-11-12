@@ -30,7 +30,7 @@ it('maps resolved current-head outcomes to one state, preserving unrelated label
   const label = () => stateLabels.prStateLabel(config, facts, rows)!;
   expect(label().state).toBe('ready-to-deliver');
   for (const behind of [2, null]) {
-    facts.behind = behind; expect(label().state).toBe(behind === null ? 'ready-to-deliver' : 'needs-update');
+    facts.behind = behind; expect(label().state).toBe(behind === null ? 'in-progress' : 'needs-update');
   }
   facts.behind = 0; facts.pull.mergeable = false;
   expect(label().state).toBe('needs-update');
@@ -40,6 +40,9 @@ it('maps resolved current-head outcomes to one state, preserving unrelated label
   facts.pull.mergeable_state = 'behind';
   expect(label().state).toBe('needs-update');
   facts.pull.mergeable_state = 'clean';
+  facts.behind = 1; rows[3].verdict = 'unknown'; rows[0].verdict = 'unknown';
+  expect(label().state).toBe('needs-update');
+  facts.behind = 0; rows[0].verdict = 'passed';
   rows[3].verdict = 'unknown'; expect(label().state).toBe('in-acceptance');
   rows[2].verdict = 'unknown'; expect(label().state).toBe('in-review');
   rows[1].verdict = 'pending'; expect(label().state).toBe('in-progress');
