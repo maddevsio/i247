@@ -69,6 +69,11 @@ process.exitCode = 97;
     // CLI scenarios own behavior; this wrapper smoke verifies selector forwarding.
     const wiring = make(['--just-print', 'pr-status', 'pr-status-update', 'pr-check', 'task-deliver', 'PR=29', 'ISSUE=25']).stdout;
     expect(wiring.match(/--issue "\$ISSUE"/g)).toHaveLength(4);
+    const cleanup = make(['--just-print', 'task-cleanup', 'ROLE=reviewer', 'SESSION=bound-thread', 'PROJECT=sample', 'ISSUE=25']).stdout;
+    expect(cleanup).toContain('--role "$ROLE" --session "$SESSION"');
+    expect(cleanup).toContain('--issue "$ISSUE"');
+    expect(cleanup).toContain('task-cleanup');
+    expect(cleanup).not.toMatch(/--pr\s/);
     expect(make(['--just-print', 'check-fast', 'CHECK_FAST_BASE=origin/topic']).stdout).toContain('src/check-fast-main.ts "$CHECK_FAST_BASE"');
     writeFileSync(join(root, 'src/smoke-value.ts'), "throw new Error('source-failed'); export const value = 43;\n");
     const failed = make(['capacity', 'FORMAT=json']);

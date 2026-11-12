@@ -10,6 +10,10 @@ its dry run performs no GitHub writes.
 `cli.ts` dispatches commands; Make runs TypeScript through pinned tsx.
 `command-catalog.ts` supplies help and role bootstrap. `config.ts` validates
 projects, roles and profiles; `authorization.ts` checks trusted startup identity.
+`delivery-branch.ts` deletes and verifies remote PR heads through the GitHub API;
+`task-cleanup.ts` removes only the caller's bound linked worktree and branch
+after verified delivery. `task-checkout.ts` persists owner-bound checkouts and
+retryable removal plans in the git common directory before cleanup side effects.
 `decisions.ts` normalizes configured purposes and legacy role selectors, validates
 product evidence and aggregates assigned decisions for delivery. `decide` selects
 the purpose from trusted caller role; `review` is its review-purpose alias.
