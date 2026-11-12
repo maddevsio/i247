@@ -74,7 +74,12 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     if (positionals.length !== 2 || !values['input-file']) throw new VerbRefusal('github-call requires tool and input-file');
     const source = fs.readFileSync(values['input-file'], 'utf8');
     if (Buffer.byteLength(source) > 65536) throw new VerbRefusal('GitHub tool input exceeds 65536 bytes');
-    const input: unknown = JSON.parse(source);
+    let input: unknown;
+    try { input = JSON.parse(source); }
+    catch (error) {
+      if (error instanceof SyntaxError) throw new VerbRefusal(`Invalid JSON input in ${values['input-file']}; correct the file to contain valid JSON`);
+      throw error;
+    }
     if (!input || typeof input !== 'object' || !('projectId' in input) || input.projectId !== values.project) throw new VerbRefusal('Input projectId must match selected project');
     const tools = createGithubTools(config, { role: values.role, sessionId: values.session });
     const result = callTool(tools, name!, input);

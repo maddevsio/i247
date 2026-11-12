@@ -17,7 +17,7 @@ vi.mock('../src/cli.js', () => ({ runCli: vi.fn() }));
 afterEach(() => { process.exitCode = undefined; vi.restoreAllMocks(); });
 
 it('prints expected refusals on one stderr line with exit 2 and preserves unexpected failures', async () => {
-  for (const expected of ['domain', 'schema', 'rate-limit', 'reserve', 'argument', 'unexpected', 'non-error', 'internal-code']) {
+  for (const expected of ['domain', 'schema', 'rate-limit', 'reserve', 'argument', 'unexpected', 'non-error', 'internal-code', 'internal-syntax']) {
 
     vi.resetModules();
     const { GithubReserve, VerbRefusal } = await import('../src/verb-refusal.js');
@@ -25,13 +25,13 @@ it('prints expected refusals on one stderr line with exit 2 and preserves unexpe
     const { GithubRateLimit } = await import('../src/github-process.js');
     const { z } = await import('zod');
     const schema = z.object({ profiles: z.object({ default: z.object({ effort: z.string() }) }) }).safeParse({ profiles: { default: { effort: 7 } } });
-    const error = expected === 'non-error' ? 'Unexpected thrown value' : expected === 'internal-code' ? Object.assign(new Error('Internal I/O failure'), { code: 'EIO' }) : expected === 'argument' ? Object.assign(new Error('Unknown option --bad'), { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' }) : expected === 'reserve' ? new GithubReserve('GitHub reserve: 1499 left < 1500, resets 14:33') : expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected === 'schema' ? schema.error : expected === 'domain' ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
+    const error = expected === 'internal-syntax' ? new SyntaxError('Internal parsing failure') : expected === 'non-error' ? 'Unexpected thrown value' : expected === 'internal-code' ? Object.assign(new Error('Internal I/O failure'), { code: 'EIO' }) : expected === 'argument' ? Object.assign(new Error('Unknown option --bad'), { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' }) : expected === 'reserve' ? new GithubReserve('GitHub reserve: 1499 left < 1500, resets 14:33') : expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected === 'schema' ? schema.error : expected === 'domain' ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
 
 
     vi.mocked(runCli).mockImplementation(() => { throw error; });
     const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-    if (!['unexpected', 'non-error', 'internal-code'].includes(expected)) {
+    if (!['unexpected', 'non-error', 'internal-code', 'internal-syntax'].includes(expected)) {
       await import('../src/main.js');
       expect(stderr.mock.calls).toEqual([[expected === 'argument' ? 'refused: Unknown option --bad\n' : expected === 'reserve' ? 'GitHub reserve: 1499 left < 1500, resets 14:33\n' : expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : expected === 'domain' ? 'refused: Delivery blocked: Missing result Review required\n' : 'refused: profiles.default.effort: Invalid input: expected string, received number\n'], ['github calls: 0 (writes 0)\n']]);
 
@@ -179,5 +179,21 @@ it.each(['heading', 'quality', 'header'])('reports actionable task-new %s errors
     const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', 'task-new', '--config', fixtureFile.path, '--project', 'sample', '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--input-file', input, '--dry-run'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
     expectSingleRefusal(result);
     expect(result.stderr).toContain(failure === 'heading' ? 'found ## Start condition; expected order:' : failure === 'header' ? 'copy the template header or omit it' : 'Final quality criterion must require make check and CI check green on the head SHA; independent review');
+  } finally { directory.remove(); }
+}, 35000);
+
+it.each(['json', 'config'])('refuses invalid %s input with complete selectors through the real CLI', failure => {
+  const directory = temporaryDirectory('review-input-');
+  try {
+    const input = join(directory.path, 'request.json');
+    const missing = join(directory.path, 'missing.yaml');
+    writeFileSync(input, '{"action":');
+    const args = ['--config', failure === 'config' ? missing : fixtureFile.path, '--project', 'sample', '--role', 'coordinator', '--session', 'test', '--input-file', input,
+      ...(failure === 'config' ? ['task-new', '--title', 'Task', '--dry-run'] : ['github-call', 'github.update'])];
+    const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', ...args], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+    expectSingleRefusal(result);
+    expect(result.stderr).toBe(failure === 'json'
+      ? `refused: Invalid JSON input in ${input}; correct the file to contain valid JSON\ngithub calls: 0 (writes 0)\n`
+      : `refused: Config file not found: ${missing}; set CONFIG to an existing configuration file\ngithub calls: 0 (writes 0)\n`);
   } finally { directory.remove(); }
 }, 35000);

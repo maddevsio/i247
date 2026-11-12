@@ -11,6 +11,7 @@ export function loadConfig(path: string): FactoryConfig {
     return parseConfig(parse(readFileSync(path, 'utf8')), dirname(resolve(path)));
   } catch (error) {
     if (error instanceof YAMLParseError) throw new VerbRefusal(`Invalid config: ${error.message}; fix YAML in ${path}`);
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') throw new VerbRefusal(`Config file not found: ${path}; set CONFIG to an existing configuration file`);
     throw error;
   }
 }
