@@ -9,14 +9,6 @@
       "count": 1
     }
   },
-  "src/harness-runtime-smoke.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 3
-    }
-  },
   "src/markdown-source.ts": {
     "complexity": {
       "count": 1
@@ -69,11 +61,6 @@
     }
   },
   "tests/github-history.test.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "tests/harness-runtime.test.ts": {
     "max-lines-per-function": {
       "count": 1
     }
