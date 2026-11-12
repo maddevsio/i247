@@ -1,6 +1,7 @@
 import { VerbRefusal } from './verb-refusal.js';
-import { createHash } from 'node:crypto';
-import { readBodyState, replaceBodyState, type BodyState } from './github-body.js';
+import { newTaskState } from './task-metadata.js';
+import { taskState } from './task-state.js';
+import { readBodyState, replaceBodyState } from './github-body.js';
 import { commandReceipt, finishCommand } from './command-receipt.js';
 import { githubExec as execFileSync } from './github-process.js';
 import { readFileSync } from 'node:fs';
@@ -11,9 +12,10 @@ import { type TaskCommand, english, translations, taskInput, taskText, reference
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
 export const runTaskNew: TaskCommand = (values, positionals, write) => {
-  const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'parent', 'depends', 'blocks', 'dry-run', 'format'];
+  const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'parent', 'depends', 'blocks', 'dry-run', 'format', 'state'];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
       !values.config || !values.project || !values.role || !values.session || !values.title || !values['input-file']) throw new VerbRefusal('task-new requires config, project, trusted role/session, title and input-file; no extra arguments');
+  const requestedState = taskState(values.state);
   const config = loadConfig(String(values.config));
   const role = String(values.role);
   authorize(config, { role, sessionId: String(values.session) }, 'github.update');
@@ -27,7 +29,7 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   const { text } = taskInput(readFileSync(String(values['input-file']), 'utf8'), locale, links);
   const repository = project.githubReadiness.repository;
   const { body, ready } = renderTaskTemplate(repository, locale, taskText(text, locale), links);
-  const label = ready ? 'ready' : 'waiting';
+  const label = requestedState === 'backlog' ? 'backlog' : ready ? 'ready' : 'waiting';
   const payload = { title, body, labels: [label] };
   if (values['dry-run']) {
     const preview = { dryRun: true, repository, language: project.language, ...payload };
@@ -39,10 +41,8 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
     verb: 'task-new', issue: 0, pr: null, head: null, alias: role,
     recovery: `Inspect GitHub for the created issue before explicitly repeating the original task-new request (INPUT=${String(values['input-file'])})`,
   }, payload, now);
-  let state: BodyState = { schemaVersion: 1, version: 1, issue: `https://github.com/${repository}/issues/0`, updatedAt: now,
-    requirements: { algorithm: 'sha256', hash: createHash('sha256').update(body.trim()).digest('hex'), snapshot: body.trim() },
-    assignment: null, binding: null, progress: null, decisionAssignments: [], decisions: [], requirementsHistory: [],
-    legacy: { disposition: 'historical-provenance-only', references: [] }, requests: [command] };
+  let state = newTaskState(`https://github.com/${repository}/issues/0`, body, now);
+  state.requests.push(command);
   payload.body = replaceBodyState(body, state, project.githubReadiness.metadataBudgetBytes);
   const existing = JSON.parse(execFileSync('gh', ['api', '--paginate', '--slurp', `repos/${repository}/issues?state=open&per_page=100`], { encoding: 'utf8' })) as { title: string; number: number; html_url: string; body: string }[][];
   const found = existing.flat().find(issue => issue.title === title && readBodyState(issue.body, issue.html_url)?.requests.some(receipt => receipt.digest === command.digest && receipt.command?.verb === 'task-new'));

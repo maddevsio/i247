@@ -1,3 +1,4 @@
+import { admissionRefusal } from './task-state.js';
 import type { PublicationObservations } from './pr-status.js';
 import { issueRequirements } from './task-observation.js';
 import { currentDecision, readBodyState, refusePendingPublication } from './github-body.js';
@@ -49,8 +50,12 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(actor.role));
   const policy = purpose ? policies[purpose] : undefined;
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
-  const issue = z.object({ number: positive, body: z.string(), html_url: z.url() }).parse(github(endpoint));
+  const { labels, ...issue } = z.object({ number: positive, body: z.string(), html_url: z.url(), labels: z.array(z.object({ name: z.string() })) }).parse(github(endpoint));
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
+  if (input.command === 'task-assign' && !Object.values(policies).some(p => p.roles.includes(input.targetRole))) {
+    const refusal = admissionRefusal(labels.map(l => l.name));
+    if (refusal) throw new VerbRefusal(refusal);
+  }
   const state = readBodyState(issue.body, issue.html_url);
   const candidateFacts = decision && 'pr' in input ? observePr(settings, input.pr, issue) : undefined;
   supersedePublications(settings, state, candidateFacts ? number => number === candidateFacts.pull.number ? candidateFacts.pull : observePull(settings, number) : undefined);

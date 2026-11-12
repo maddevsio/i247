@@ -26,7 +26,7 @@ const reviewSchema = z.object({ id: z.number(), commit_id: sha, state: z.string(
   user: z.object({ login: z.string() }), html_url: url });
 
 /** Bounded GitHub transport. No shell interpolation, local production store or cached success. */
-export function github(endpoint: string, body?: { body: string }): unknown {
+export function github(endpoint: string, body?: { body: string; labels?: string[] }): unknown {
   const args = ['api', endpoint];
   if (body) { assertBodyBudget(body.body, githubBodyByteLimit); args.push('--method', 'PATCH', '--input', '-'); }
   try {
