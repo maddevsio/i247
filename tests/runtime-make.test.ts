@@ -27,13 +27,13 @@ it('runs Make directly from source without dist or compiler calls and preserves 
     const editRefusal = make(['task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=sample', 'ISSUE=8']);
     expect(editRefusal.status).toBe(2);
     expect(editRefusal.stdout).toBe('');
-    expect(editRefusal.stderr.match(/^Refused: .*$/gm)).toHaveLength(1);
+    expect(editRefusal.stderr.match(/^refused: .*$/gm)).toHaveLength(1);
     expect(editRefusal.stderr).not.toContain('at runTaskEdit');
     for (const command of ['pr-status-update', 'pr-check', 'task-deliver']) {
       const refused = make([command, 'PROJECT=sample', 'PR=17', 'ISSUE=8']);
       expect(refused.status, refused.stderr).toBe(2);
       expect(refused.stdout).toBe('');
-      expect(refused.stderr.match(/^Refused: .*$/gm), refused.stderr).toEqual([
+      expect(refused.stderr.match(/^refused: .*$/gm)).toEqual([
         expect.stringContaining(`make ${command} PROJECT=sample ROLE=<role> SESSION=<thread> PR=17 ISSUE=8`),
       ]);
       expect(refused.stderr).not.toContain('at runGithubCommand');

@@ -7,9 +7,10 @@ await withGithubCommand(async () => {
   try {
     await runCli(process.argv.slice(2), (text) => { process.stdout.write(text); });
   } catch (error) {
-    const refusal = error instanceof ZodError ? new VerbRefusal(error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ')) : error;
+    const argumentError = error instanceof Error && 'code' in error && String(error.code).startsWith('ERR_PARSE_ARGS_');
+    const refusal = argumentError ? new VerbRefusal(error.message) : error instanceof ZodError ? new VerbRefusal(error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ')) : error;
     if (!(refusal instanceof VerbRefusal)) throw error;
-    process.stderr.write(`${refusal instanceof GithubRateLimit || refusal instanceof GithubReserve || refusal.message.startsWith('GitHub unavailable (') ? "" : "Refused: "}${refusal.message.replace(/[\r\n]+/g, ' ')}\n`);
+    process.stderr.write(`${refusal instanceof GithubRateLimit || refusal instanceof GithubReserve || refusal.message.startsWith('GitHub unavailable (') ? "" : "refused: "}${refusal.message.replace(/[\r\n]+/g, ' ')}\n`);
     process.exitCode = 2;
   }
 });
