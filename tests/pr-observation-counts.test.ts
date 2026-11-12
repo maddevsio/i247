@@ -32,10 +32,10 @@ it('records bounded observations and uses one observation and a pull readback ac
   });
   const measure = (action: () => void) => { fixture.calls.length = 0; requests = []; action(); return fixture.calls.length + requests.length; };
   expect(measure(() => { expect(ciSnapshot({ ciSource: config.ciSource }, { sha: candidateSha }).status).toBe('success'); })).toBe(3);
-  expect(measure(() => { const facts = observePr(config, 17); observeCi(config, facts); })).toBe(8);
-  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(true); })).toBe(12);
+  expect(measure(() => { const facts = observePr(config, 17); observeCi(config, facts); })).toBe(10);
+  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(true); })).toBe(14);
   expect(requests.filter(path => path.includes('/jobs?'))).toHaveLength(1);
-  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(false); })).toBe(10);
+  expect(measure(() => { expect(publishReadiness(config, 17).changed).toBe(false); })).toBe(12);
   expect(requests.filter(path => path.includes('/jobs?'))).toHaveLength(1);
 
 });

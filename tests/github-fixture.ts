@@ -83,6 +83,8 @@ function fixtureResponse(context: FixtureTransport, args: readonly string[], opt
 
   const endpoint = args![1];  const patch = args!.includes('PATCH');
   calls.push({ endpoint, patch });  controls.hook?.(endpoint, patch);
+  if (endpoint === 'repos/maddevsio/project-24-7') return JSON.stringify({ default_branch: 'main' });
+  if (endpoint.endsWith('/branches/main')) return JSON.stringify({ commit: { sha: candidateSha } });
   if (endpoint.includes('/branches/')) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
   if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
   if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });

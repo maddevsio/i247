@@ -43,6 +43,7 @@ beforeEach(() => {
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     const endpoint = String(args?.[1]);
+    if (endpoint.endsWith('/branches/main')) return transport(command, args, options);
     if (endpoint.includes('/branches/')) {
       if (!verbState.branchExists) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
       return JSON.stringify({ protected: false, commit: { sha: candidateSha } });

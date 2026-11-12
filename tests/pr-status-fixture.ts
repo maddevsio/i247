@@ -32,6 +32,8 @@ export function review(id: number, state: string, login = 'reviewer', revision =
 export function install() {
   vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
     const endpoint = args![1];
+    if (endpoint === 'repos/maddevsio/project-24-7') return JSON.stringify({ default_branch: 'main' });
+    if (endpoint.includes('/branches/')) return JSON.stringify({ commit: { sha: ownerFixture.previousSha } });
     if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
     if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });
     if (args!.includes('PATCH')) {
