@@ -31,7 +31,7 @@ permissions:
   pull-requests: read
 jobs:
   check:
-    runs-on: [linux, fleet-ci]
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
     # Bound shared-runner occupancy when a step hangs.
     timeout-minutes: 20
     env:

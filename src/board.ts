@@ -1,14 +1,18 @@
-import { supersedePublications } from './publication-state.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { FactoryConfig } from './config.js';
-import { githubPages, pullSchema, readinessForIssue } from './pr-observation.js';
-import { issueSchema, taskFromIssue } from './task-observation.js';
-import { projectTaskFacts } from './task-status.js';
-import { dependencyFacts } from './task-dependencies.js';
-import { observeCi, prStatus } from './pr-status.js';
 
-/** One bounded issue list and PR list; CI is shared for each candidate head. No writes. */
+import type { FactoryConfig } from './config.js';
+import { findingsProjection } from './findings-projection.js';
+import { prIntegration } from './pr-integration.js';
+import { githubPages, observePull as readPull, pullSchema, readinessForIssue } from './pr-observation.js';
+import { observeCi, prStatus } from './pr-status.js';
+import { supersedePublications } from './publication-state.js';
+import { dependencyFacts } from './task-dependencies.js';
+import { issueSchema, taskFromIssue } from './task-observation.js';
+import { taskPriority } from './task-priority.js';
+import { projectTaskFacts } from './task-status.js';
+
+/** One bounded issue list and PR list plus one detail per linked PR; CI is shared for each candidate head. No writes. */
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
@@ -17,16 +21,20 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   const issues = githubPages(`${root}/issues?state=all`, issueSchema.extend({ pull_request: z.object({}).optional() })).filter(issue => !issue.pull_request);
   const pulls = githubPages(`${root}/pulls?state=open`, pullSchema.extend({ merged: z.boolean().default(false) }));
   const states = new Map(issues.map(issue => [issue.number, issue.state]));
+  const detailByPr = new Map<number, ReturnType<typeof readPull>>();
   const ciByHead = new Map<string, ReturnType<typeof observeCi>>();
-  const tasks = issues.filter(issue => issue.state === 'open').sort((a, b) => a.number - b.number).map(issue => {
+  const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'finding')).sort((a, b) => a.number - b.number).map(issue => {
     const contract = readinessForIssue(settings, issue.number);
     const observation = taskFromIssue(issue);
     const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
-    supersedePublications(contract, observation.metadata, observePull);
+    supersedePublications(contract, observation.metadata, observePull, issue.body ?? '');
     const task = projectTaskFacts(contract, observation, dependencyFacts(settings.repository, issue.body ?? '', number => states.get(number) ?? 'unknown'), now, observePull);
     const candidates = pulls.filter(pull => task.progress?.refs.includes(pull.html_url)
       || new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${settings.repository}/issues/|#)${issue.number}\\b`, 'i').test(pull.body ?? ''));
-    const pull = candidates.length === 1 ? candidates[0] : null;
+    const listed = candidates.length === 1 ? candidates[0] : null;
+    if (listed && !detailByPr.has(listed.number)) detailByPr.set(listed.number, readPull(contract, listed.number));
+    const pull = listed ? detailByPr.get(listed.number)! : null;
+    const integration = pull ? prIntegration(pull, null, task.owner) : null;
     let readiness: ReturnType<typeof prStatus> | null = null;
     if (pull) {
       const facts = { pull, behind: null, checks: [], reviews: [], metadata: task.requirementsCurrent ? observation.metadata : null,
@@ -49,16 +57,28 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
       next = task.next; actionable = true;
     } else if (readiness) {
       actionable = true;
-      if (!passed('result')) next = passed('ci') ? 'Publish task-result (CI green)' : 'Complete candidate and publish task-result after CI';
+      if (integration) { actor = integration.owner; next = `${integration.criterion}: ${integration.next}`; }
+      else if (!passed('result')) next = passed('ci') ? 'Publish task-result (CI green)' : 'Complete candidate and publish task-result after CI';
       else if (!passed('ci')) { actor = 'implementer'; next = 'Inspect current-head CI'; }
       else if (!passed('review')) { actor = 'coordinator'; next = 'Obtain independent review'; }
       else if (!passed('decision')) { actor = 'coordinator'; next = 'Obtain independent acceptance'; }
       else { actor = 'coordinator'; next = pull!.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver'; }
     }
-    return { issue: task.issue, title: task.title, labels: task.labels, owner: task.owner, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
+    return { issue: task.issue, title: task.title, priority: taskPriority(project.priorities, task.labels), labels: task.labels, owner: task.owner, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
       pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor, action: next }, actionable,
       dependencies: task.dependencies, readiness, source: task.source };
   });
-  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks,
-    actionable: tasks.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
+  // Keep non-ready rows stable; ready tasks use configured rank, dependency readiness, then creation order (issue number).
+  const ready = tasks.filter(task => task.labels.includes('ready')).sort((a, b) => {
+    const rank = (priority: string) => {
+      const index = project.priorities.indexOf(priority);
+      return index < 0 ? project.priorities.length : index;
+    };
+    const blocked = (task: typeof a) => !task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied);
+    return rank(a.priority) - rank(b.priority) || Number(blocked(a)) - Number(blocked(b)) || a.issue - b.issue;
+  });
+  let index = 0;
+  const ordered = tasks.map(task => task.labels.includes('ready') ? ready[index++] : task);
+  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks: ordered, findings: findingsProjection(now, issues),
+    actionable: ordered.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
 }

@@ -1,4 +1,4 @@
-.PHONY: help setup build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify
+.PHONY: help setup build typecheck lint test duplicates deadcode check briefing capacity ci-status verify
 
 CONFIG ?= examples/factory.yaml
 ROLE ?= coordinator
@@ -19,7 +19,7 @@ dependencies:
 
 node_modules/.package-lock.json: dependencies
 
-board help build typecheck lint test duplicates deadcode check check-fast briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver deliver-queue task-new task-edit: node_modules/.package-lock.json
+board help build typecheck lint test duplicates deadcode check briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver deliver-queue task-new task-edit finding: node_modules/.package-lock.json
 
 build typecheck lint duplicates deadcode:
 	npm run $@
@@ -30,10 +30,6 @@ test:
 
 check:
 	npm run check
-
-CHECK_FAST_BASE ?= origin/main
-check-fast:
-	@node --import tsx src/check-fast-main.ts "$$CHECK_FAST_BASE"
 
 briefing:
 	@test "$(make_role_origin)" != file && test -n "$$ROLE" || { echo 'briefing requires explicit ROLE=id' >&2; exit 1; }
@@ -101,7 +97,7 @@ NOTES ?=
 .PHONY: task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver
 task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver:
 	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config "$$CONFIG" --role "$$ROLE" --session "$$SESSION" --project "$$PROJECT" --issue "$$ISSUE" --format "$$FORMAT" $(if $(filter task-assign task-release,$@),--target-role "$$TARGET_ROLE") $(if $(filter task-assign,$@),--target-session "$$TARGET_SESSION") $(if $(filter task-result review decide deliver,$@),--pr "$$PR") $(if $(filter task-result,$@),--make-env) $(if $(filter review decide,$@),--verdict "$$VERDICT" --notes "$$NOTES") $@
+	@node --import tsx src/main.ts --config "$$CONFIG" --role "$$ROLE" --session "$$SESSION" --project "$$PROJECT" --issue "$$ISSUE" --format "$$FORMAT" $(if $(filter task-assign task-release,$@),--target-role "$$TARGET_ROLE") $(if $(filter task-assign,$@),--target-session "$$TARGET_SESSION") $(if $(filter task-result review decide deliver,$@),--pr "$$PR") $(if $(and $(filter task-start task-result review decide task-cleanup,$@),$(CHECKOUT)),--checkout "$$CHECKOUT") $(if $(filter task-result,$@),--make-env) $(if $(filter review decide,$@),--verdict "$$VERDICT" --notes "$$NOTES") $@
 
 TITLE ?=
 PARENT ?=
@@ -112,7 +108,7 @@ DRY_RUN ?=
 .PHONY: task-new
 task-new:
 	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-new --state "$$STATE" --format "$$FORMAT" --make-env --input-file "$$INPUT" $(if $(PARENT),--parent "$$PARENT") $(if $(DEPENDS),--depends "$$DEPENDS") $(if $(BLOCKS),--blocks "$$BLOCKS") $(if $(DRY_RUN),--dry-run)
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-new $(if $(PRIORITY),--priority "$$PRIORITY") --state "$$STATE" --format "$$FORMAT" --make-env --input-file "$$INPUT" $(if $(PARENT),--parent "$$PARENT") $(if $(DEPENDS),--depends "$$DEPENDS") $(if $(BLOCKS),--blocks "$$BLOCKS") $(if $(FOUND_IN),--found-in "$$FOUND_IN") $(if $(DRY_RUN),--dry-run)
 
 .PHONY: board
 board:
@@ -121,7 +117,7 @@ board:
 .PHONY: task-edit
 task-edit:
 	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-edit --state "$$STATE" --format "$$FORMAT" --issue "$$ISSUE" --input-file "$$INPUT" $(if $(DRY_RUN),--dry-run)
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-edit --state "$$STATE" --format "$$FORMAT" --issue "$$ISSUE" --input-file "$$INPUT" $(if $(DRY_RUN),--dry-run) $(if $(PRIORITY),--priority "$$PRIORITY")
 
 .PHONY: handover
 handover: node_modules/.package-lock.json
@@ -139,16 +135,20 @@ deliver-queue:
 	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" $(if $(MAX),--max "$$MAX") --format "$$FORMAT" deliver-queue
 
 # Preserve literal caller data, including Make dollar syntax, before export.
-make_inputs := CONFIG ROLE SESSION PROJECT FORMAT SHA RUN MODE PR REF WAIT REVISION CHECK CHECKOUT ISSUE INPUT PROSE_FILE EXPECT_BODY_HASH COMMAND PHASE TARGET_ROLE TARGET_SESSION SUMMARY VERDICT NOTES TITLE STATE PARENT DEPENDS BLOCKS DRY_RUN CHECK_FAST_BASE HARNESS_RUNTIME MAX
+make_inputs := CONFIG ROLE SESSION PROJECT FORMAT SHA RUN MODE PR REF WAIT REVISION CHECK CHECKOUT ISSUE INPUT PROSE_FILE EXPECT_BODY_HASH COMMAND PHASE TARGET_ROLE TARGET_SESSION SUMMARY VERDICT NOTES TITLE ROW STATUS PROBLEM CLASS FIXED_BY FOUND_IN STATE PRIORITY PARENT DEPENDS BLOCKS DRY_RUN HARNESS_RUNTIME MAX
 make_role_origin := $(origin ROLE)
 make_session_origin := $(origin SESSION)
 $(foreach name,$(make_inputs),$(if $(filter file default undefined,$(origin $(name))),,$(eval override $(name) := $$(value $(name)))))
 # Keep defaults out of unrelated build/test processes and their nested Make calls.
-make_factory_targets := briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver task-new task-edit handover deliver-queue board
+make_factory_targets := briefing capacity ci-status verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver task-new task-edit handover deliver-queue board finding
 $(foreach name,$(filter-out HARNESS_RUNTIME,$(make_inputs)),$(eval $(make_factory_targets): export $(name) := $$(value $(name))))
 harness-install harness-update harness-rollback: export HARNESS_RUNTIME := $(HARNESS_RUNTIME)
 
 # These entry points do not select a factory identity for their child processes.
 ci-check: export PHASE := $(PHASE)
-check-fast: export CHECK_FAST_BASE := $(CHECK_FAST_BASE)
 $(foreach name,CONFIG REF,$(eval harness-install harness-update harness-rollback: export $(name) := $$(value $(name))))
+
+.PHONY: finding
+finding:
+	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" finding --format "$$FORMAT" --class "$$CLASS" --title "$$TITLE" --input-file "$$INPUT" $(if $(FIXED_BY),--fixed-by "$$FIXED_BY") $(if $(ROW),--row "$$ROW") $(if $(STATUS),--status "$$STATUS") $(if $(PROBLEM),--problem "$$PROBLEM")

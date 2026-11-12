@@ -1,0 +1,135 @@
+import { runTaskVerb } from '../src/task-verbs.js';
+import { actors } from './fixture.js';
+import { afterEach, expect, it, vi } from 'vitest';
+import * as readiness from '../src/pr-status.js';
+import { runCli } from '../src/cli.js';
+import type { execFileSync } from 'node:child_process';
+import * as stateLabels from '../src/pr-state-label.js';
+import { fixtureConfigFile } from './fixture.js';
+import * as observation from '../src/pr-observation.js';
+import { writeFileSync } from 'node:fs';
+import { githubFixture } from './github-fixture.js';
+import { loadConfig } from '../src/config-file.js';
+
+const execute = vi.hoisted(() => vi.fn<typeof execFileSync>());
+vi.mock('node:child_process', () => ({ execFileSync: execute }));
+afterEach(() => vi.restoreAllMocks());
+
+function labeled() {
+  const f = githubFixture();
+  const sample = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname).projects.sample.githubReadiness!;
+  const config = observation.readinessForIssue(sample, 8);
+  const facts = observation.observePr(config, 17);
+  facts.pull.draft = false;
+  const rows = config.outcomes.map(row => ({ id: row.id, verdict: 'passed', requiredForDelivery: true }));
+  return { f, config, facts, rows };
+}
+
+it('maps resolved current-head outcomes to one state, preserving unrelated labels and exposing drift', () => {
+  const { config, facts, rows } = labeled();
+  const label = () => stateLabels.prStateLabel(config, facts, rows)!;
+  expect(label().state).toBe('ready-to-deliver');
+  for (const behind of [2, null]) {
+    facts.behind = behind; expect(label().state).toBe(behind === null ? 'ready-to-deliver' : 'needs-update');
+  }
+  facts.behind = 0; facts.pull.mergeable = false;
+  expect(label().state).toBe('needs-update');
+  facts.pull.mergeable = null;
+  expect(label().state).toBe('in-progress');
+  facts.pull.mergeable = true;
+  facts.pull.mergeable_state = 'behind';
+  expect(label().state).toBe('needs-update');
+  facts.pull.mergeable_state = 'clean';
+  rows[3].verdict = 'unknown'; expect(label().state).toBe('in-acceptance');
+  rows[2].verdict = 'unknown'; expect(label().state).toBe('in-review');
+  rows[1].verdict = 'pending'; expect(label().state).toBe('in-progress');
+  rows[3].verdict = 'failed'; expect(label().state).toBe('changes-requested');
+  rows[3].verdict = 'blocked'; expect(label().state).toBe('changes-requested');
+  facts.pull.draft = true; expect(label().state).toBe('in-progress');
+  facts.pull.draft = false; rows[3].verdict = 'passed'; rows[0].verdict = 'unknown';
+  expect(label().state).toBe('in-progress');
+  rows.forEach(row => { row.verdict = 'passed'; });
+  rows.push({ id: 'EXTRA', verdict: 'pending', requiredForDelivery: true });
+  expect(label().state).toBe('in-progress');
+  rows.at(-1)!.requiredForDelivery = false; expect(label().state).toBe('ready-to-deliver');
+  facts.pull.labels = [{ name: 'bug' }, { name: 'state:in-review' }, { name: 'state:needs-update' }];
+  expect(label()).toMatchObject({ drift: true, labels: ['bug', 'state:ready-to-deliver'], fix: expect.stringContaining('pr-status-update') });
+  facts.pull.labels = [{ name: 'bug' }, { name: 'state:ready-to-deliver' }];
+  expect(label().drift).toBe(false);
+  delete config.stateLabels; expect(stateLabels.prStateLabel(config, facts, rows)).toBeUndefined();
+});
+
+it('publishes one label write without any observation and creates only on a first-use failure', () => {
+  const { f, config, facts, rows } = labeled();
+  const label = stateLabels.prStateLabel(config, facts, rows)!;
+  const invoke = () => stateLabels.writePrStateLabel(config, 17, label);
+  const process = execute; process.mockReset().mockReturnValue('{}');
+  invoke();
+  expect(process).toHaveBeenCalledTimes(1);
+  expect(process.mock.calls[0][1]).toContain('PUT');
+  expect(JSON.parse(String(process.mock.calls[0][2]!.input))).toEqual({ labels: ['state:ready-to-deliver'] });
+  process.mockClear(); label.drift = false; invoke(); stateLabels.writePrStateLabel(config, 17, undefined);
+  expect(process).not.toHaveBeenCalled(); label.drift = true;
+  const missing = Object.assign(new Error('missing'), { stderr: 'Validation Failed' });
+  process.mockImplementationOnce(() => { throw missing; }); invoke();
+  expect(process.mock.calls.map(call => call[1]![3])).toEqual(['PUT', 'POST', 'PUT']);
+  process.mockClear().mockImplementationOnce(() => { throw new Error('offline'); });
+  expect(invoke).toThrow('offline'); expect(process).toHaveBeenCalledTimes(1);
+  process.mockImplementationOnce(() => { throw missing; }).mockImplementationOnce(() => { throw new Error('creation failed'); });
+  expect(invoke).toThrow('creation failed');
+  f.ciSpy.mockRestore();
+});
+
+it('reuses readiness publication facts for labels and reports later drift without mutating on status', () => {
+  const { config } = labeled();
+  const original = execute.getMockImplementation()!;
+  const labelCalls: unknown[][] = [];
+  execute.mockImplementation((...args) => {
+    if (args[1]?.includes('PUT')) { labelCalls.push([...args]); return '[]'; }
+    return original(...args);
+  });
+  readiness.publishReadiness(config, 17);
+  expect(labelCalls).toHaveLength(1);
+  expect(readiness.prStatus(config, observation.observePr(config, 17)).stateLabel).toMatchObject({ state: 'in-progress', drift: true });
+  expect(labelCalls).toHaveLength(1);
+});
+
+it('prints a project-specific existing publisher as the drift repair command in text and JSON', () => {
+  const { f, config } = labeled();
+  const file = fixtureConfigFile();
+  f.config.projects.sample.githubReadiness!.stateLabels = config.stateLabels;
+  writeFileSync(file.path, JSON.stringify(f.config));
+  try {
+    for (const format of ['text', 'json']) {
+      const lines: string[] = [];
+      expect(runCli(['pr-status', '--config', file.path, '--project', 'sample', '--pr', '17', '--issue', '8', '--format', format], value => lines.push(value))).toBeUndefined();
+      expect(lines.join('')).toContain('make pr-status-update PROJECT=sample ROLE=coordinator SESSION=<bound-session> PR=17 ISSUE=8');
+    }
+  } finally { file.remove(); }
+});
+
+it('retains canonical results through label failure and recovers with the original publication retry', () => {
+  const { f, config } = labeled();
+  f.config.projects.sample.githubReadiness!.stateLabels = config.stateLabels;
+  f.pull.draft = false;
+  const real = execute.getMockImplementation()!;
+  let fail = true;
+  let writes = 0;
+  execute.mockImplementation((...args) => {
+    if (args[1]?.includes('PUT')) {
+      writes++;
+      if (fail) throw new Error('transport unavailable');
+    }
+    return real(...args);
+  });
+  const input = { command: 'task-result', projectId: 'sample', issue: 8, pr: 17, summary: 'Implemented scoped outcome' };
+  const publish = () => runTaskVerb(f.config, actors.implementer, input);
+  expect(publish).toThrow('Publication pending');
+  expect(f.state().progress?.outcomes?.[0].verdict).toBe('passed');
+  expect(f.state().requests.at(-1)?.publication?.status).toBe('pending');
+  fail = false; publish();
+  expect(f.state().requests.at(-1)?.publication?.status).toBe('published');
+  expect(f.pull.labels).toEqual([{ name: 'state:ready-to-deliver' }]);
+  expect(writes).toBe(2);
+  publish(); expect(writes).toBe(2);
+});

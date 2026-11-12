@@ -130,8 +130,8 @@ describe('CLI bootstrap contract', () => {
     for(const command of ['serve','call','tools','github-serve'])expect(()=>runCli(['--format', 'json', command],write)).toThrow('Unknown command');
   });
   it('executes the public Make bootstrap from source', () => {
-    const text=execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=coordinator','PROJECT=sample'],{encoding:'utf8', timeout: 30000});
-    expect(JSON.parse(text).commands).toContainEqual(expect.objectContaining({command:'make task-assign'}));
+    const text=execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=implementer','PROJECT=sample'],{encoding:'utf8', timeout: 30000});
+    expect(JSON.parse(text).commands).toContainEqual(expect.objectContaining({command:'make task-start'}));
     expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=','PROJECT=sample'],{stdio:'pipe', timeout: 30000})).toThrow();
     expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=reviewer','PROJECT='],{stdio:'pipe', timeout: 30000})).toThrow();
   }, 60000);
@@ -197,12 +197,22 @@ it('renders briefing with large context pointers without inheriting the JSON boo
   } finally { temp.remove(); }
 });
 
-it('briefs implementers on fast local feedback and one exact-SHA CI dispatch', () => {
-  const context = startupContext(loadConfig('examples/factory.yaml'), 'implementer', 'sample');
-  expect(context).toContain('make check-fast');
-  expect(context).toContain('dispatch once per ci-status hint');
-  expect(context).toContain('Exact-SHA CI must pass make check');
-  expect(renderBriefing(context)).toContain('make check-fast');
+it('briefs sample and notetaker implementers on one project-neutral local and exact-SHA CI check', () => {
+  const config = configuration();
+  config.projects.notetaker = { ...config.projects.sample, root: '/projects/notetaker' };
+  for (const project of ['sample', 'notetaker']) {
+    const source = startupContext(config, 'implementer', project);
+    const context = JSON.parse(source);
+    expect(context.validation.local).toBe('Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.');
+    expect(context.validation.failure).toBe('Read ci-status brief, fix, run make check in the project root and push.');
+    expect(context.validation.ci).toContain('dispatch once per ci-status hint');
+    expect(context.validation.ci).toContain('Exact-SHA CI must pass make check');
+    const text = renderBriefing(source);
+    for (const field of ['local', 'failure']) {
+      expect(text).toContain(`validation.${field}: ${context.validation[field]}`);
+      expect(context.validation[field]).not.toMatch(/Vitest|TypeScript|typecheck|lint|merge.base/i);
+    }
+  }
 });
 
 it('shows every configured launch profile only to the coordinator in text and JSON', () => {
@@ -236,4 +246,17 @@ it('preserves literal Make commands in nested profile and launch options', () =>
     }
     expect(context.next).toContain("PROJECT='sample'");
   }
+});
+
+it('keeps coordinator guidance available when the project has no GitHub contract', () => {
+  const temp = temporaryDirectory('offline-briefing-');
+  try {
+    const config = configuration();
+    delete config.projects.sample.githubReadiness;
+    const path = join(temp.path, 'config.json');
+    writeFileSync(path, JSON.stringify(config));
+    const output: string[] = [];
+    runCli(['briefing', '--config', path, '--project', 'sample', '--role', 'coordinator', '--format', 'json'], value => output.push(value));
+    expect(JSON.parse(output[0]).board).toBeUndefined();
+  } finally { temp.remove(); }
 });

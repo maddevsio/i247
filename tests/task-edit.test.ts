@@ -147,10 +147,19 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   expect(() => s.run()).toThrow(limited);
 });
 
+it('retains an optional Found in row when editing requirements', () => {
+  const s = editing();
+  const withFinding = (body: string) => body.replace('| Blocks | — |', '| Blocks | — |\n| Found in | #11 |');
+  s.f.issues.get(8)!.body = withFinding(s.f.issues.get(8)!.body);
+  files.writeFileSync(s.input, withFinding(template));
+  s.run(['--dry-run']);
+  expect(s.output[0]).toContain('| Found in | #11 |');
+});
+
 it('refuses edits during another publication before any write and names its owner', () => {
   const s = editing();
   const state = taskFixtures.pendingPublicationState('pending-result');
-  s.f.setState(state);
+  s.f.setState(state, taskFixtures.canonicalText);
   const before = s.f.issues.get(8)!.body;
   expect(() => s.run(['--format', 'json'])).toThrow(/pending-result.*implementer/);
   expect(s.f.issues.get(8)!.body).toBe(before);
@@ -395,4 +404,40 @@ it('preserves unexpected failures rather than relabeling them as input refusals'
   const failure = new TypeError('Internal edit failure');
   s.f.hook(() => { throw failure; });
   expect(() => s.run()).toThrow(failure);
+});
+
+it('replaces every priority label, retains unrelated labels and recovers a priority-only retry', () => {
+  const s = editing();
+  const task = s.f.issues.get(8)!;
+  task.labels = [{ name: 'ready' }, { name: 'Priority:Low' }, { name: 'PRIORITY:legacy' }, { name: 'priority:HIGH' }, { name: 'custom' }];
+  const args = s.args.filter((_, i) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(i));
+  const before = task.body;
+  expect(() => s.run(['--priority', 'urgent'], args)).toThrow('PRIORITY must be');
+  expect(s.f.calls).toHaveLength(0);
+  let writes = 0;
+  s.f.hook((_endpoint, patch) => { if (patch && ++writes === 2) throw new Error('Priority patch interrupted'); });
+  expect(() => s.run(['--priority', 'medium', '--format', 'json'], args)).toThrow('Priority patch interrupted');
+  s.f.hook();
+  s.run(['--priority', 'medium', '--format', 'json'], args);
+  expect(task.labels.map(label => label.name).sort()).toEqual(['custom', 'priority:medium', 'ready']);
+  expect(JSON.parse(s.output[0]).body).not.toBe(before);
+  const count = s.f.state().requests.length;
+  s.run(['--priority', 'medium'], args);
+  expect(s.f.state().requests).toHaveLength(count);
+  s.run(['--priority', 'low'], args);
+  expect(task.labels).toEqual([{ name: 'custom' }, { name: 'ready' }, { name: 'priority:low' }]);
+});
+
+it('accepts GitHub label capitalization on readback and reuses the completed edit receipt', () => {
+  const s = editing();
+  const task = s.f.issues.get(8)!;
+  s.f.afterWrite(() => {
+    task.labels = task.labels.map(label => label.name === 'priority:medium' ? { name: 'Priority:MeDiUm' } : label);
+  });
+  s.run(['--priority', 'medium']);
+  expect(task.labels.map(label => label.name)).toEqual(['ready', 'Priority:MeDiUm']);
+  const requests = s.f.state().requests.length;
+  s.run(['--priority', 'medium']);
+  expect(s.f.state().requests).toHaveLength(requests);
+  expect(task.labels.map(label => label.name)).toEqual(['ready', 'Priority:MeDiUm']);
 });

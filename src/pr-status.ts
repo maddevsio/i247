@@ -1,3 +1,5 @@
+import { prIntegration } from './pr-integration.js';
+import { prStateLabel, writePrStateLabel } from './pr-state-label.js';
 import { withIssueWriter } from './issue-writer.js';
 import type { Actor } from './authorization.js';
 import { decisionCarryover } from './decision-carryover.js';
@@ -89,11 +91,13 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
     if (ci.state !== 'verified-green') blockers.unshift({ criterion: `Current-SHA native CI: ${ci.state}`, owner: 'GitHub Actions / authorized CI operator', next: ci.command ?? ci.next });
   }
   if (pending) blockers.unshift({ criterion: 'Publication pending', owner: config.bodyWriter, next: `Retry operation ${pending.id} with the same request` });
-  if (!facts.pull.merged && facts.pull.state === 'open' && facts.behind !== 0) {
+  const integration = prIntegration(facts.pull, facts.behind, metadata?.assignment?.owner);
+  if (!facts.pull.merged && facts.pull.state === 'open' && facts.behind === null && !integration) {
     const base = facts.pull.base?.ref ?? 'main';
-    blockers.unshift({ criterion: facts.behind === null ? 'Base ancestry unknown' : `behind ${base}`, owner: 'Implementer',
+    blockers.unshift({ criterion: 'Base ancestry unknown', owner: 'Implementer',
       next: `Merge origin/${base}, rerun CI, task-result` });
   }
+  if (!facts.pull.merged && facts.pull.state === 'open' && integration) blockers.unshift(integration);
   const first = blockers[0];
   return { version: 1, kind: 'pr-readiness', repository: config.repository, pr: facts.pull.number,
     scope: config.scopeLabel, bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown',
@@ -104,7 +108,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
     workerDeclaration: report ? { reason: report.reason, next: report.next } : null,
     publication: [...(pending ? [`⏳ pending — operation ${pending.id}; retry the same command/request`] : []), ...(superseded.length ? [`superseded — ${superseded.map(r => r.id).join(', ')}; never retry`] : [])].join('; ') || 'No pending publication observed',
     readiness: first ? '⏳ incomplete — scoped checks require action; product decision is separate' : '✅ scoped checks complete — product decision and merge permission are separate',
-    rows, blockers };
+    stateLabel: prStateLabel(config, facts, rows), rows, blockers };
 }
 
 function scopedBlockers(rows: { id: string; status: string; owner: string; next: string; requiredForDelivery: boolean; verdict: string }[]) {
@@ -144,7 +148,11 @@ function samePull(actual: PrObservation['pull'], expected: PrObservation['pull']
 
 /** Explicit sole-writer publication: observe, guard, mutate once, then exact readback. */
 export function publishReadiness(config: ReadinessConfig, number: number, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, actor?: Actor) {
-  return withIssueWriter(config.repository, config.issue, () => publishWithJobs(config, number, new Map(), expectedHead, prose, undefined, actor));
+  return withIssueWriter(config.repository, config.issue, () => {
+    const result = publishWithJobs(config, number, new Map(), expectedHead, prose, undefined, actor);
+    writePrStateLabel(config, number, result.stateLabel);
+    return result;
+  });
 }
 
 function publishWithJobs(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, observations?: PublicationObservations, actor?: Actor, observed?: PrObservation) {
@@ -154,7 +162,8 @@ function publishWithJobs(config: ReadinessConfig, number: number, completedJobs:
   const first = observed ?? observePr(config, number);
   if (expectedHead !== undefined && first.pull.head.sha !== expectedHead) throw new Error('Publication candidate SHA is stale');
   const firstCi = observeCi(config, first, completedJobs, observations);
-  const section = readinessMarkdown(prStatus(config, first, firstCi));
+  const status = prStatus(config, first, firstCi);
+  const section = readinessMarkdown(status);
   const current = first.pull.body ?? '';
   let body: string;
   if (prose) {
@@ -169,11 +178,11 @@ function publishWithJobs(config: ReadinessConfig, number: number, completedJobs:
     }
     body = desired;
   } else body = replaceReadiness(current, section);
-  if (body === current) return { changed: false, url: first.pull.html_url, head: first.pull.head.sha, [readbackFacts]: first };
+  if (body === current) return { changed: false, url: first.pull.html_url, head: first.pull.head.sha, stateLabel: status.stateLabel, [readbackFacts]: first };
   github(`repos/${config.repository}/pulls/${number}`, { body });
   const readback = { ...first, pull: observePull(config, number) };
   if (!samePull(readback.pull, { ...first.pull, body })) throw new Error('Publication readback mismatch; outcome uncertain, inspect before explicit retry');
-  return { changed: true, url: first.pull.html_url, head: first.pull.head.sha, [readbackFacts]: readback };
+  return { changed: true, url: first.pull.html_url, head: first.pull.head.sha, stateLabel: status.stateLabel, [readbackFacts]: readback };
 }
 
 /** Reconcile and publish first; delivery remains blocked if the incoming table was missing/stale. */
@@ -211,7 +220,7 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
     if (!tableCurrent) blockers.push({ criterion: 'Facts changed after publication', owner: config.bodyWriter, next: 'Reconcile once more on the current event' });
     const ciBrief = nativeCi ? observations?.briefs.get(current.head) ?? ciActionableBrief(nativeCi, ci!) : null;
     if (ciBrief) observations?.briefs.set(current.head, ciBrief);
-    return { ciBrief, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady, published: tableCurrent, changed: publication.changed, head: current.head, nativeCi, ci, blockers, [readbackFacts]: after };
+    return { stateLabel: current.stateLabel, ciBrief, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady, published: tableCurrent, changed: publication.changed, head: current.head, nativeCi, ci, blockers, [readbackFacts]: after };
   });
 }
 
@@ -226,6 +235,6 @@ export function confirmPrCheck(config: ReadinessConfig, number: number, checked:
     if (!samePull(observePull(config, number), { ...facts.pull, body })) throw new Error('Confirmed candidate changed');
   }
   const blockers = current.blockers;
-  return { ...checked, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady: blockers.length === 0,
+  return { ...checked, stateLabel: current.stateLabel, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady: blockers.length === 0,
     changed: checked.changed || body !== facts.pull.body, blockers, [readbackFacts]: { ...facts, pull: { ...facts.pull, body } } };
 }

@@ -27,3 +27,20 @@ completed commands retain their start, end, exit and alias without the redundant
 recovery text. Readers accept earlier full receipts; the next supported publisher
 compacts and bounds them before writing. Historical issue bodies around 71 KB
 can therefore be repaired by a normal next command without a manual body edit.
+
+# Task priorities
+
+`projects.<id>.priorities` is an ordered, nonempty list of unique names (lowercase
+identifiers), defaulting to `[high, medium, low]`. Each maps to the existing
+`priority:<name>` GitHub label. The first entry is the default for `task-new`;
+pass `PRIORITY=<name>` to select another. `task-edit PRIORITY=<name>` replaces
+all priority labels with exactly the selected label, preserving unrelated labels.
+Omitting PRIORITY on edit preserves existing priority labels. Unknown values
+refuse before any write; `DRY_RUN=1` previews without writing.
+
+Board and coordinator briefing show ready tasks in configured priority order,
+then satisfied dependencies before blocked/unknown dependencies, then oldest
+issue number first. Missing or unrecognized priority labels show as
+`unprioritized` after configured priorities. Multiple legacy labels resolve to
+the first configured match until explicitly edited. Non-ready rows retain their
+existing positions. Delivery queue priorities remain separately configured.

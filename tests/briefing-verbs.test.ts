@@ -23,8 +23,15 @@ it('advertises read commands and only permitted role verbs in both briefing form
       if (role === 'coordinator') expect(output).not.toContain('never ask the user');
       else expect(output).toContain('Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.');
     }
+    if (['implementer', 'reviewer', 'acceptor'].includes(role)) {
+      for (const output of [source, renderBriefing(source)]) {
+        expect(output).toContain('make -s -C');
+        expect(output).toContain('CHECKOUT=<absolute-worker-worktree>');
+      }
+      expect(context.runtime).toContain(role === 'implementer' ? 'task-start' : 'decide');
+    }
     if (context.decisionGuidance) expect(renderBriefing(source)).toContain('16000 characters');
-    expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual([...names, ...(role === 'coordinator' ? ['board'] : [])].map(name => `make ${name}`));
+    expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual([...names, ...(role === 'coordinator' ? ['board', 'finding'] : [])].map(name => `make ${name}`));
     for (const output of [source, renderBriefing(source)]) {
       if (role === 'coordinator') expect(output).toContain('message every agent of the task: delivered — run task-cleanup and finish');
       else if (role !== 'observer') {
@@ -36,8 +43,8 @@ it('advertises read commands and only permitted role verbs in both briefing form
       }
       if (!context.decisionGuidance || output === source) {
         expect(output).toContain('pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION');
-        expect(output).toContain('exact-SHA CI run is queued');
-        expect(output).toContain('report the local result for that SHA');
+        expect(output).toContain('CI runs the same make check on the exact SHA');
+        expect(output).toContain('Report the local result for that SHA');
       }
     }
   }
@@ -80,4 +87,11 @@ it('keeps product briefing within ten lines and makes human handoff explicit onl
   expect(brief()).toContain('For a human');
   expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
   expect(renderBriefing(startupContext(config, 'coordinator', 'sample'))).toContain('Assign acceptors after review passed');
+});
+
+it('advertises finding to a configured root with publication authority', () => {
+  const config = configuration();
+  config.roles.root = { profile: config.roles.coordinator.profile, permissions: ['github.update'] };
+  const source = startupContext(config, 'root', 'sample');
+  expect(JSON.parse(source).commands.map((entry: { command: string }) => entry.command)).toContain('make finding');
 });

@@ -46,7 +46,7 @@ function issue(number: number, state: BodyState | null = null, text: string | nu
 }
 function pull(number: number, draft = false) {
   return { number: number + 100, body: `Closes #${number}`, html_url: `https://github.com/maddevsio/project-24-7/pull/${number + 100}`,
-    state: 'open', draft, merge_commit_sha: null, head: { sha: candidateSha, ref: 'feature' }, user: { login: 'author' } };
+    state: 'open', merged: false, draft, mergeable: true as boolean | null, mergeable_state: 'clean', merge_commit_sha: null, head: { sha: candidateSha, ref: 'feature' }, user: { login: 'author' } };
 }
 beforeEach(() => {
   config = configuration(); issues = []; pulls = []; calls = [];
@@ -55,6 +55,7 @@ beforeEach(() => {
     const endpoint = args![1]; calls.push(endpoint);
     if (endpoint.includes('/issues?')) return JSON.stringify(issues);
     if (endpoint.includes('/pulls?')) return JSON.stringify(pulls);
+    if (/\/pulls\/\d+$/.test(endpoint)) return JSON.stringify(pulls.find(p => (p as { number: number }).number === Number(endpoint.split('/').at(-1))));
     throw new Error(`Unexpected write or per-issue read: ${endpoint}`);
   });
 });
@@ -65,11 +66,12 @@ it('aggregates the complete workflow with one read per collection and unique CI 
   issues = [issue(1), issue(2, started), ...[3, 4, 5, 6].map(n => issue(n, owned(n, n - 3))), issue(7, null, dependencyHeader('#8')), issue(8), issue(9, null, body, 'closed')];
   pulls = [3, 4, 5, 6].map(n => pull(n));
   const board = projectBoard(config, 'sample', Date.parse(bodyTime));
+  board.tasks.sort((a, b) => a.issue - b.issue);
   expect(board.tasks.map(t => t.next.action)).toEqual(['Verify admission and assign implementer', 'Implement candidate', 'Publish task-result (CI green)',
     'Obtain independent review', 'Obtain independent acceptance', 'Run guarded deliver', 'Wait for dependencies; inspect task-status', 'Verify admission and assign implementer']);
   expect(board.tasks[6].dependencies.items[0].satisfied).toBe(false);
   expect(board.tasks[5].readiness?.blockers).toContainEqual(expect.objectContaining({ criterion: 'Base ancestry unknown' }));
-  expect(calls).toHaveLength(2);
+  expect(calls).toHaveLength(2 + pulls.length);
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(1);
   const text = renderBoard(board);
   expect(text).toContain('(started)'); expect(text).toContain('PR#103@aaaaaaaa');
@@ -82,6 +84,7 @@ it('preserves unknown sources, dependencies, conflicts, stale evidence and publi
     issue(6, null, dependencyHeader('#7')), issue(7, null, body, 'closed'), { ...issue(88), pull_request: {} }];
   pulls = [pull(3), { ...pull(3), number: 200 }, pull(4)];
   const board = projectBoard(config, 'sample');
+  board.tasks.sort((a, b) => a.issue - b.issue);
   expect(board.tasks).toHaveLength(6);
   expect(board.tasks[0].next.action).toContain('dependencies'); expect(board.tasks[1].dependencies.items[0].state).toBe('unknown');
   expect(board.tasks[2].next.action).toContain('multiple'); expect(board.tasks[3].next.action).toContain('task-reconcile');
@@ -172,5 +175,72 @@ it('projects superseded receipts from the PR list without extra reads or retryin
   const board = projectBoard(config, 'sample');
   expect(board.tasks[0].next.action).toBe('Publish task-result (CI green)');
   expect(board.tasks[0].readiness?.publication).toBe('superseded — old-head; never retry');
-  expect(calls).toHaveLength(2);
+  expect(calls).toHaveLength(2 + pulls.length);
+});
+
+it('renders live-format findings separately and requires every row to be closed', () => {
+  const finding = (number: number, state: string, updated = '2026-11-09T00:00:00Z') => ({
+    ...issue(number), title: 'Finding [race]: Race', labels: [{name: 'finding'}], updated_at: updated,
+    body: `**Owner:** root.
+
+| # | Problem | Seen | Fix | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Race | 11-09 | #1 | ${state} |
+`,
+  });
+  issues = [issue(1, null, body, 'closed'), finding(142, 'closed (verified live)'), {...finding(143, 'verifying'),body:finding(143,'verifying').body.replace('| #1 |','| — |')}, finding(144, 'closed', bodyTime)];
+  const board = projectBoard(config, 'sample', Date.parse(bodyTime));
+  expect(board.tasks).toEqual([]);
+  expect(board.actionable).toEqual([]);
+  expect(board.findings.map(row => row.suggestClosing)).toEqual([true, false, false]);
+  expect(renderBoard(board)).toContain('Findings:\n#142 Finding [race]: Race | race | occurrences: 1 | fixes: #1 | suggest closing');
+  expect(renderBoard(board)).toContain('fixes: —');
+  expect(board.findings[1].rows[0].state).toBe('verifying');
+  expect(calls).toHaveLength(2 + pulls.length);
+});
+
+it.each([
+  [false, 'dirty', '⚠ conflicts with main'],
+  [true, 'behind', 'behind main'],
+  [null, 'unknown', 'mergeability unknown'],
+] as const)('routes fully approved PR mergeability %s/%s to its implementer', (mergeable, mergeable_state, message) => {
+  issues = [issue(1, owned(1, 3))];
+  pulls = [{ ...pull(1), mergeable, mergeable_state }];
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks[0].next).toMatchObject({ actor: 'implementer-1', action: expect.stringContaining(message) });
+  expect(board.tasks[0].next.action).not.toContain('Run guarded deliver');
+  expect(renderBoard(board)).toContain(message);
+  expect(board.tasks[0].readiness?.wait).toContain(message);
+  expect(calls).toHaveLength(3);
+});
+
+it('shares the bounded detail observation when two task reports reference one PR', () => {
+  const shared = pull(1);
+  issues = [1, 2].map(number => {
+    const state = owned(number, 1);
+    state.progress!.evidence = [shared.html_url];
+    return issue(number, state);
+  });
+  pulls = [shared];
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks.map(task => task.pr?.number)).toEqual([101, 101]);
+  expect(calls).toHaveLength(3);
+});
+
+it('orders ready tasks by configured priority, dependency readiness and age in board and coordinator briefing', () => {
+  const labeled = (number: number, labels: string[], text = body) => ({ ...issue(number, null, text), labels: labels.map(name => ({ name })) });
+  issues = [labeled(1, ['ready']), labeled(2, ['ready', 'priority:low']), labeled(3, ['ready', 'priority:high'], dependencyHeader('#99')),
+    labeled(4, ['ready', 'Priority:High']), labeled(5, ['ready', 'PRIORITY:HIGH']), labeled(6, ['ready', 'priority:alien']), labeled(7, ['backlog', 'priority:high'])];
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks.map(task => task.issue)).toEqual([4, 5, 3, 2, 1, 6, 7]);
+  expect(board.tasks.map(task => task.priority)).toEqual(['high', 'high', 'high', 'low', 'unprioritized', 'unprioritized', 'high']);
+  expect(renderBoard(board)).toContain('priority: unprioritized');
+  config.projects.sample.priorities = ['low', 'high'];
+  expect(projectBoard(config, 'sample').tasks[0].issue).toBe(2);
+  for (const format of ['json', 'text']) {
+    const output: string[] = [];
+    runCli(['briefing', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'coordinator', '--format', format], value => output.push(value));
+    if (format === 'json') expect(JSON.parse(output[0]).board.tasks.map((task: { issue: number }) => task.issue)).toEqual([4, 5, 3, 2, 1, 6, 7]);
+    else expect(output[0]).toContain(renderBoard(board));
+  }
 });

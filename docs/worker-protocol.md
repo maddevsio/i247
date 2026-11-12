@@ -16,11 +16,9 @@ conversation's language.
    independent reviews, assignments, releases and guarded delivery. That guide is
    the command reference, including trusted identity, aliases and retry behavior.
    These are owner reports, not independent acceptance; missing facts stay unknown.
-4. Implement, run `make check-fast` locally (typecheck, lint, Vitest changed tests
-   against the merge base with `origin/main`; override with `CHECK_FAST_BASE`), push
-   and open a PR to main with `Closes #N`. Full `make check` runs in exact-SHA CI;
-   run it locally when explicitly needed or the exact-SHA run is queued, and report
-   the local result for that SHA. The gate requires 100% statements/branches/functions/lines,
+4. Implement, run `make check` locally in the project root, push
+   and open a PR to main with `Closes #N`. CI runs the same `make check`
+   on the exact SHA; report the local result for that SHA. The gate requires 100% statements/branches/functions/lines,
    zero duplicates and zero dead code. No threshold changes or suppressions.
 5. Publish your own scoped result for the current PR head using the linked command
    reference. Publication exit 0 confirms readback, even while delivery is pending.
@@ -28,7 +26,7 @@ conversation's language.
    replace an uncertain operation with a new request.
 6. Read CI guidance from `pr-check` or `ci-status`. Reuse exact-SHA green; wait for
    pending CI. If no run exists, an authorized worker runs the suggested dispatch
-   once. On failure read the `ci-status` brief, fix, run `check-fast` and push.
+   once. On failure read the `ci-status` brief, fix, run `make check` and push.
    Inspect failures before retrying. Status commands do not start CI.
 7. An independent reviewer publishes their own review and current-cycle decision
    through the linked command reference. Independent product acceptance uses `decide` with configured verdicts and
@@ -59,11 +57,23 @@ with `githubReadiness.testFixture: true` (default false). This is trusted config
 for an isolated test target, never a live repository. Never run branch code against
 live issues, even to publish its own progress or result. Use the verified runtime
 command shown by briefing; the primary main checkout is also permitted only when
-its tracked files are clean and its HEAD equals origin/main. Reads remain available
-from development checkouts. Runtime activation records the smoke-verified revision;
+its tracked files are clean and its HEAD equals origin/main.
+Pass `CHECKOUT=/absolute/worker-worktree` to checkout-bound verbs when running
+trusted code with `make -C <runtime-or-clean-main>`; see the command reference.
+Reads remain available from development checkouts. Runtime activation records
+the smoke-verified revision;
 old installations need an explicit runtime update before publishing.
 
 Managed metadata preserves unknown fields when reading and rewriting records. A newer
 `schemaVersion` can be observed, but any rewrite refuses with
 `metadata written by a newer factory; update the runtime`. Update the runtime rather
 than removing unknown data or retrying with branch code.
+
+Projects may configure `githubReadiness.stateLabels` with the six PR states and
+label names/colors (see the sample config). Existing PR observations supply label
+membership; publishers use resolved current-head outcome rows, including decision
+carry-over, and preserve unrelated labels. A label write has no extra observation
+or readback. Missing labels are created on first-use validation failure, then the
+same write is retried. Other failures propagate through existing publication retry
+handling. `pr-status` reports expected/current labels and drift; its suggested
+`pr-status-update` command repairs drift through the existing authorized publisher.
