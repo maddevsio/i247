@@ -53,7 +53,9 @@ or older than `package.json` or `package-lock.json`. Installation notices and np
 output go to stderr; command output stays on stdout. `make setup` forces a fresh
 install. Installation uses a checkout-local Node directory lock under `.state/`;
 concurrent callers wait and recheck the dependency marker before installing.
-Abandoned holder records are reported and recovered automatically.
+Setup holds its process group so surviving npm children retain exclusion after
+the installer exits. Abandoned holder records are recovered only once that group
+is gone, with the same recovery diagnostic.
 Linux and macOS are supported natively; Windows is supported through WSL.
 Shell entry points use POSIX sh; the Makefile requires GNU Make (on macOS,
 invoke `gmake` if the installed `make` is not GNU Make). Locking, timestamps and

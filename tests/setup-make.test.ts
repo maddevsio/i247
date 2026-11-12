@@ -59,9 +59,12 @@ it('coordinates waiting setup, independent checkouts and killed-holder recovery 
     mkdirSync(bin);
     writeFileSync(join(bin, 'npm'), `#!${process.execPath}
 const fs = require('node:fs');
+const complete = () => { watcher.close(); fs.mkdirSync('node_modules', { recursive: true }); process.exit(0); };
+const watcher = fs.watch('.', (_event, file) => { if (file === 'release') complete(); });
+fs.appendFileSync('npm-pids', String(process.pid) + '\\n');
 fs.appendFileSync('installs', 'install\\n');
 process.stderr.write('started\\n');
-process.stdin.once('data', () => { fs.mkdirSync('node_modules', { recursive: true }); process.exit(0); });
+process.stdin.once('data', complete);
 `, { mode: 0o755 });
     const checkout = (name: string) => {
       const cwd = join(temp.path, name);
@@ -117,6 +120,32 @@ process.stdin.once('data', () => { fs.mkdirSync('node_modules', { recursive: tru
     expect(await recovered.done).toBe(0);
     expect(existsSync(join(killed, '.state/dependencies.holder'))).toBe(false);
     expect(readFileSync(join(killed, 'installs'), 'utf8')).toBe('install\ninstall\n');
+
+    // Review reproduction: kill only the installer, keeping its npm child alive.
+    const orphan = checkout('orphan');
+    const owner = run(orphan, 'setup');
+    await owner.signal('started');
+    const npmPid = Number(readFileSync(join(orphan, 'npm-pids'), 'utf8').trim());
+    process.kill(owner.child.pid!, 'SIGKILL');
+    expect(await owner.done).toBe(null);
+    expect(process.kill(npmPid, 0)).toBe(true);
+    const contender = run(orphan, 'auto');
+    const observed = await Promise.race([
+      contender.signal('waiting').then(() => 'backoff'),
+      contender.signal('started').then(() => 'overlapping npm'),
+    ]);
+    expect(observed).toBe('backoff');
+    expect(process.kill(npmPid, 0)).toBe(true);
+    expect(readFileSync(join(orphan, 'installs'), 'utf8')).toBe('install\n');
+    expect(readFileSync(join(orphan, 'npm-pids'), 'utf8').trim()).toBe(String(npmPid));
+    expect(existsSync(join(orphan, '.state/dependencies.lock.d'))).toBe(true);
+    writeFileSync(join(orphan, 'release'), 'finish surviving npm');
+    await contender.signal('started');
+    expect(contender.stderr()).toContain('recovering stale install');
+    contender.child.stdin.end('release\n');
+    expect(await contender.done).toBe(0);
+    expect(readFileSync(join(orphan, 'installs'), 'utf8')).toBe('install\ninstall\n');
+    expect(existsSync(join(orphan, '.state/dependencies.lock.d'))).toBe(false);
   } finally {
     for (const child of children) {
       try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* Already exited. */ }

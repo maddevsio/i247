@@ -15,9 +15,10 @@ function alive(pid: number): boolean {
   }
 }
 
-/** Atomic directory ownership; never expire a live process or recursively delete a successor. */
-export function acquireLock(directory: string): (() => void) | undefined {
-  const holder = `${process.pid}-${Date.now() - Math.floor(process.uptime() * 1000)}-${randomUUID()}`;
+/** Negative PID selects a POSIX process group, including surviving children.
+ * Atomic directory ownership; never expire a live process or recursively delete a successor. */
+export function acquireLock(directory: string, pid = process.pid): (() => void) | undefined {
+  const holder = `${pid}-${Date.now() - Math.floor(process.uptime() * 1000)}-${randomUUID()}`;
   const owner = join(directory, holder);
   try {
     mkdirSync(directory, { mode: 0o700 });
@@ -42,23 +43,23 @@ export function acquireLock(directory: string): (() => void) | undefined {
     try {
       const holders = readdirSync(directory);
       for (const holder of holders) {
-        const match = /^(\d+)-(\d+)-[a-f0-9-]+$/.exec(holder);
+        const match = /^(-?\d+)-(\d+)-[a-f0-9-]+$/.exec(holder);
         if (!match || alive(Number(match[1]))) return undefined;
         rmdirSync(join(directory, holder));
       }
       rmdirSync(directory);
-      return acquireLock(directory);
+      return acquireLock(directory, pid);
     } catch (error) { raced(error); }
   }
   return undefined;
 }
 
 /** Setup waits with capped backoff; issue publications use acquireLock without waiting. */
-export function waitForLock(directory: string): { release: () => void; waited: boolean } {
+export function waitForLock(directory: string, pid = process.pid): { release: () => void; waited: boolean } {
   let delay = 10;
   let waited = false;
   for (;;) {
-    const release = acquireLock(directory);
+    const release = acquireLock(directory, pid);
     if (release) return { release, waited };
     waited = true;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);

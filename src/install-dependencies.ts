@@ -2,9 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { waitForLock } from './node-lock.ts';
 
-export function installDependencies(mode: string): number {
+export function installDependencies(mode: string, pid = process.pid): number {
   mkdirSync('.state', { recursive: true });
-  const { release, waited } = waitForLock('.state/dependencies.lock.d');
+  const { release, waited } = waitForLock('.state/dependencies.lock.d', pid);
   const holder = '.state/dependencies.holder';
   const marker = 'node_modules/.package-lock.json';
   try {
