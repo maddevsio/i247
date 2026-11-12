@@ -36,48 +36,13 @@ export function githubFixture() {
   });
   const reviews: unknown[] = [];
   const calls: { endpoint: string; patch: boolean }[] = [];
-  let hook: ((endpoint: string, patch: boolean) => void) | undefined;
-  let afterWrite: ((endpoint: string) => void) | undefined;
+  const controls: FixtureControls = {};
   const comments = new Map<number, unknown[]>();
-  vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
-    const endpoint = args![1]; const patch = args!.includes('PATCH');
-    calls.push({ endpoint, patch }); hook?.(endpoint, patch);
-    if (endpoint.includes('/branches/')) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
-    if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
-    if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });
-    if (endpoint.includes('/issues?')) return JSON.stringify([...issues.values()].filter(issue => issue.state === 'open' && issue.labels.some(label => label.name === 'waiting')));
-    if (endpoint.includes('/check-runs')) return JSON.stringify({ total_count: checks.length, check_runs: checks });
-    if (endpoint.includes('/reviews')) return JSON.stringify(reviews);
-    if (args!.includes('PUT') && endpoint.endsWith('/issues/17/labels')) {
-      pull.labels = JSON.parse(String((options as { input: string }).input)).labels.map((name: string) => ({ name }));
-      return JSON.stringify(pull.labels);
-    }
-    const match = /\/issues\/(\d+)/.exec(endpoint);
-    if (match) {
-      const number = Number(match[1]);
-      if (endpoint.includes('/comments')) {
-        const entries = comments.get(number) ?? [];
-        if (args!.includes('POST')) {
-          const submitted = JSON.parse(String((options as { input: string }).input)).body;
-          entries.push({ body: submitted, user: { login: 'blitz-1306' }, html_url: `${pull.html_url}#issuecomment-${entries.length + 1}` });
-          comments.set(number, entries);
-        }
-        return JSON.stringify(entries);
-      }
-      const entry = issues.get(number)!;
-      if (args!.includes('PUT') && endpoint.endsWith('/labels')) entry.labels = JSON.parse(String((options as { input: string }).input)).labels.map((name: string) => ({ name }));
-      if (args!.includes('POST') && endpoint.endsWith('/labels')) entry.labels.push({ name: 'ready' });
-      if (args!.includes('DELETE') && endpoint.endsWith('/labels/waiting')) entry.labels = entry.labels.filter(label => label.name !== 'waiting');
-      if (patch) { const payload = JSON.parse(String((options as { input: string }).input)); entry.body = payload.body; if (payload.labels) entry.labels = payload.labels.map((name: string) => ({ name })); afterWrite?.(endpoint); }
-      return JSON.stringify(entry);
-    }
-    if (patch) { pull.body = JSON.parse(String((options as { input: string }).input)).body; afterWrite?.(endpoint); }
-    return JSON.stringify(pull);
-  });
+  installFixtureTransport({ issues, pull, checks, reviews, calls, comments, controls });
   return { config, issues, pull, checks, reviews, calls, comments, ciSpy,
     state: (number = 8) => readBodyState(issues.get(number)!.body, taskUrl(number))!,
     setState: (state: BodyState, body = canonicalText) => { issues.get(Number(state.issue.split('/').at(-1)))!.body = replaceBodyState(body, state); },
-    hook: (value?: typeof hook) => { hook = value; }, afterWrite: (value?: typeof afterWrite) => { afterWrite = value; } };
+    hook: (value?: FixtureControls['hook']) => { controls.hook = value; }, afterWrite: (value?: FixtureControls['afterWrite']) => { controls.afterWrite = value; } };
 }
 
 export function pendingPublicationState(id: string, sha = candidateSha) {
@@ -100,4 +65,62 @@ export function sizedHistoryBody(requests: BodyState['requests'], render: () => 
 export function checkpointRequest(state: BodyState, requestId: string) {
   return { projectId: 'sample', issue: Number(state.issue.split('/').at(-1)), expectedVersion: state.version, requestId, action: 'checkpoint', assignmentId: state.assignment!.id, workCycle: state.assignment!.workCycle, progress: null,
     facts: { input: 'Current requirements', output: 'Candidate', resources: ['schema'], checkpointDue: null, wait: null, next: 'Review' } };
+}
+
+type FixtureControls = {
+  hook?: (endpoint: string, patch: boolean) => void;
+  afterWrite?: (endpoint: string) => void;
+};
+type FixtureTransport = Pick<ReturnType<typeof githubFixture>, 'issues' | 'pull' | 'checks' | 'reviews' | 'calls' | 'comments'> & { controls: FixtureControls };
+type ExecOptions = Parameters<typeof execFileSync>[2];
+
+function installFixtureTransport(context: FixtureTransport) {
+  vi.mocked(execFileSync).mockImplementation((_command, args, options) => fixtureResponse(context, args!, options));
+}
+
+function fixtureResponse(context: FixtureTransport, args: readonly string[], options: ExecOptions) {
+  const { issues, pull, checks, reviews, calls, controls } = context;
+
+  const endpoint = args![1];  const patch = args!.includes('PATCH');
+  calls.push({ endpoint, patch });  controls.hook?.(endpoint, patch);
+  if (endpoint.includes('/branches/')) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
+  if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
+  if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });
+  if (endpoint.includes('/issues?')) return JSON.stringify([...issues.values()].filter(issue => issue.state === 'open' && issue.labels.some(label => label.name === 'waiting')));
+  if (endpoint.includes('/check-runs')) return JSON.stringify({ total_count: checks.length, check_runs: checks });
+  if (endpoint.includes('/reviews')) return JSON.stringify(reviews);
+  if (args!.includes('PUT') && endpoint.endsWith('/issues/17/labels')) {
+    pull.labels = JSON.parse(String((options as { input: string }).input)).labels.map((name: string) => ({ name }));
+    return JSON.stringify(pull.labels);
+  }
+  const match = /\/issues\/(\d+)/.exec(endpoint);
+  if (match) return issueResponse(context, Number(match[1]), endpoint, args, options, patch);
+  if (patch) { pull.body = JSON.parse(String((options as { input: string }).input)).body; controls.afterWrite?.(endpoint); }
+  return JSON.stringify(pull);
+}
+
+function issueResponse(context: FixtureTransport, number: number, endpoint: string, args: readonly string[], options: ExecOptions, patch: boolean) {
+  const { issues, controls } = context;
+
+  if (endpoint.includes('/comments')) return issueComments(context, number, args, options);
+  const entry = issues.get(number)!;
+  if (args!.includes('PUT') && endpoint.endsWith('/labels')) entry.labels = JSON.parse(String((options as { input: string }).input)).labels.map((name: string) => ({ name }));
+  if (args!.includes('POST') && endpoint.endsWith('/labels')) entry.labels.push({ name: 'ready' });
+  if (args!.includes('DELETE') && endpoint.endsWith('/labels/waiting')) entry.labels = entry.labels.filter(label => label.name !== 'waiting');
+  if (patch) { const payload = JSON.parse(String((options as { input: string }).input)); entry.body = payload.body; if (payload.labels) entry.labels = payload.labels.map((name: string) => ({ name })); controls.afterWrite?.(endpoint); }
+  return JSON.stringify(entry);
+
+}
+
+function issueComments(context: FixtureTransport, number: number, args: readonly string[], options: ExecOptions) {
+  const { comments, pull } = context;
+
+  const entries = comments.get(number) ?? [];
+  if (args!.includes('POST')) {
+    const submitted = JSON.parse(String((options as { input: string }).input)).body;
+    entries.push({ body: submitted, user: { login: 'blitz-1306' }, html_url: `${pull.html_url}#issuecomment-${entries.length + 1}` });
+    comments.set(number, entries);
+  }
+  return JSON.stringify(entries);
+
 }

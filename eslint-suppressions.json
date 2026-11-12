@@ -32,14 +32,6 @@
       "count": 1
     }
   },
-  "tests/github-fixture.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "tests/github-history.test.ts": {
     "max-lines-per-function": {
       "count": 1
