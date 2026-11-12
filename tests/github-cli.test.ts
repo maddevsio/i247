@@ -38,7 +38,7 @@ it('runs a GitHub-only immutable-role tool command without a Store or actor fiel
   fs.writeFileSync(file, 'x'.repeat(65537));
   expect(() => runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('65536');
   fs.writeFileSync(file, 'invalid JSON');
-  expect(() => runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow();
+  expect(() => runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow(`Invalid JSON input in ${file}; correct the file to contain valid JSON`);
 });
 
 it('rejects unknown and mismatched startup projects before GitHub calls', () => {
@@ -219,4 +219,18 @@ it.each(['pr-status-update', 'pr-check', 'task-deliver'])('refuses %s when a wri
   });
   expect(() => runCli([...startup(), '--pr', '17', '--issue', '8', ...(command === 'pr-status-update' ? [] : ['--sha', fixture.candidateSha]), command], vi.fn())).toThrow('wait for reviewer-8 review');
   expect(f.calls.some(c => c.patch)).toBe(false);
+});
+
+it('preserves unexpected failures inside the JSON parser', () => {
+  const input = request({ projectId: 'sample' });
+  const source = fs.readFileSync(input, 'utf8');
+  const failure = new TypeError('Unexpected parser failure');
+  const parse = JSON.parse;
+  const mocked = vi.spyOn(JSON, 'parse').mockImplementation((text, reviver) => {
+    if (text === source) throw failure;
+    return parse(text, reviver);
+  });
+  try {
+    expect(() => runCli([...startup(), '--input-file', input, 'github-call', 'github.update'], vi.fn())).toThrow(failure);
+  } finally { mocked.mockRestore(); }
 });
