@@ -19,10 +19,10 @@ it('preserves result and stable operation when source preflight/readback is unce
 it('rejects reused requests with different payloads and unknown/recursive/foreign-tool retry receipts', () => {
   const input = ownerGithubUpdateFixture.result(); ownerGithubUpdateFixture.update(input);
   expect(() => ownerGithubUpdateFixture.update({ ...input, progress: { ...input.progress, reason: 'different' } })).toThrow('different actor or payload');
-  expect(() => ownerGithubUpdateFixture.update({ projectId: 'sample', issue: 8, requestId: 'absent', action: 'retry' })).toThrow('Unknown/legacy');
-  expect(() => ownerGithubUpdateFixture.decide({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toThrow('Unknown/legacy');
+  expect(() => ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: 'absent', action: 'retry' })).toThrow('Unknown/legacy');
+  expect(() => ownerGithubUpdateFixture.decide({ projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' })).toThrow('Unknown/legacy');
   const state = ownerGithubUpdateFixture.updateState.f.state(); state.requests[0].operation = '{"action":"retry"}'; ownerGithubUpdateFixture.updateState.f.setState(state);
-  expect(() => ownerGithubUpdateFixture.update({ projectId: 'sample', issue: 8, requestId: input.requestId, action: 'retry' })).toThrow('recursive');
+  expect(() => ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' })).toThrow('recursive');
   const old = ownerGithubUpdateFixture.updateState.f.state(); old.requests[0].operation = undefined; old.requests[0].tool = undefined; ownerGithubUpdateFixture.updateState.f.setState(old);
   expect(ownerGithubUpdateFixture.update(input).status).toBe('published');
   expect(ownerGithubUpdateFixture.updateState.f.state().requests[0].operation).toBeDefined();

@@ -14,13 +14,13 @@ let temp: ReturnType<typeof temporaryDirectory>;
 let config: ReturnType<typeof configuration>;
 const green = nativeCiEvidence();
 const missing = { ...green, status: 'no-run' as const, run: null };
-const run = (ref = 'feature') => queueCi(config, 'sample', 17, candidateSha, ref);
+const run = (ref = 'feature') => queueCi(config, 'example', 17, candidateSha, ref);
 const requests = () => vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'gh');
 const intents = () => fs.readdirSync(temp.path + '/.state/delivery-queue');
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(new Date(green.observed_at));
-  temp = temporaryDirectory('queue-ci-'); config = configuration(); config.projects.sample.root = temp.path; vi.stubEnv('XDG_CACHE_HOME', temp.path);
-  Object.assign(config.projects.sample.deliveryQueue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 250 });
+  temp = temporaryDirectory('queue-ci-'); config = configuration(); config.projects.example.root = temp.path; vi.stubEnv('XDG_CACHE_HOME', temp.path);
+  Object.assign(config.projects.example.deliveryQueue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 250 });
   vi.mocked(fs.writeFileSync).mockImplementation(actualFs.writeFileSync);
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(green);
@@ -87,7 +87,7 @@ it('leaves missing branch identity for owner reconciliation without polling', as
 });
 
 it('cancels only still-queued ordinary runs before dispatch and preserves intent on failure', async () => {
-  config.projects.sample.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
+  config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
   const calls: string[] = [];
   vi.mocked(execFileSync).mockImplementation((_command, args) => {
@@ -101,7 +101,7 @@ it('cancels only still-queued ordinary runs before dispatch and preserves intent
     if (endpoint.endsWith('/cancel')) return '';
     return JSON.stringify({ status: endpoint.endsWith('/1') ? 'queued' : 'in_progress' });
   });
-  const waiting = queueCi(config, 'sample', 17, candidateSha, 'feature');
+  const waiting = queueCi(config, 'example', 17, candidateSha, 'feature');
   await vi.advanceTimersByTimeAsync(100); expect(await waiting).toEqual(green);
   expect(calls.filter(call => call.endsWith('/cancel'))).toEqual(['repos/maddevsio/project-24-7/actions/runs/1/cancel']);
   expect(calls.at(-1)).toBe('run');
@@ -131,9 +131,9 @@ it.each([false, true])('recovers interruption around atomic request-phase public
     if (renamed) actualFs.renameSync(from, to);
     throw new Error('interrupted transition');
   });
-  expect(() => dispatchCi(config, 'sample', 17, candidateSha, 'feature')).toThrow('interrupted transition');
+  expect(() => dispatchCi(config, 'example', 17, candidateSha, 'feature')).toThrow('interrupted transition');
   expect(requests()).toHaveLength(0);
-  dispatchCi(config, 'sample', 17, candidateSha, 'feature');
+  dispatchCi(config, 'example', 17, candidateSha, 'feature');
   expect(requests()).toHaveLength(renamed ? 0 : 1);
 });
 
@@ -141,7 +141,7 @@ function setup(status: 'no-run' | 'cancelled' = 'no-run') {
   vi.spyOn(policy, 'admitCiDispatch').mockReturnValue(false);
   vi.spyOn(policy, 'cancelPriorityRuns').mockImplementation(() => {});
   const snapshot = vi.mocked(ci.ciSnapshot).mockReturnValue({ ...green, status, run: status === 'no-run' ? null : green.run });
-  return { snapshot, dispatch: () => dispatchCi(config, 'sample', 17, candidateSha, 'feature'),
+  return { snapshot, dispatch: () => dispatchCi(config, 'example', 17, candidateSha, 'feature'),
     intent: () => temp.path + '/.state/delivery-queue/' + intents().find(name => name.endsWith('.dispatch'))! };
 }
 it('redispatches an ordinary run cancelled for precedence through the shared path', () => {
