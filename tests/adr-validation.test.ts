@@ -10,7 +10,7 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: 
 function catalog() { const root = adrDirectory(); roots.push(root); return root; }
 
 it('validates real seeds, an empty catalog and archival with and without replacement', () => {
-  expect(validateAdrCatalog('docs/adr')).toBe(17);
+  expect(validateAdrCatalog('docs/adr')).toBe(18);
   const root = catalog();
   expect(validateAdrCatalog(root, true)).toBe(0);
   saveAdr(root, adrRecord({ supersedes: ['0041'] }));
