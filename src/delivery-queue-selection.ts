@@ -1,7 +1,10 @@
 import { configuredDecision, decisionsFor } from './decisions.js';
 import { pendingPublications, publicationOwner, readBodyState } from './github-body.js';
 import { readinessForIssue, type ReadinessConfig } from './pr-observation.js';
-import { rankedPriorities, taskPriority } from './task-priority.js';
+import { rankedPriorities } from './task-priority.js';
+import { taskPriority } from './native-policy.js';
+import { nativePriority } from './native-read.js';
+import { VerbRefusal } from './verb-refusal.js';
 
 import type { QueueContext } from './delivery-queue-context.js';
 
@@ -23,7 +26,7 @@ function approval(config: ReadinessConfig, state: NonNullable<ReturnType<typeof 
 }
 
 export function queueCandidates(context: QueueContext) {
-  const { issues, projectId, settings, project } = context;
+  const { issues, projectId, settings, project, native } = context;
   const entries: Entry[] = [];
   const candidates: { issue: number; pr: number; priority: number; at: string }[] = [];
   for (const issue of issues.filter(issue => issue.pull_request === undefined)) {
@@ -43,7 +46,9 @@ export function queueCandidates(context: QueueContext) {
     const pr = state.requests.findLast(receipt => receipt.publication?.sha === state.progress!.sha && receipt.publication.status === 'published')?.publication?.pr;
     if (!at || !pr) continue;
     const priorities = rankedPriorities(project.priorities);
-    const rank = priorities.findIndex(value => value.name === taskPriority(project.priorities, issue.labels.map(label => label.name)));
+    const metadata = native.get(issue.number);
+    if (!metadata) throw new VerbRefusal('Delivery queue native issue inventory incomplete; re-observe before retry');
+    const rank = priorities.findIndex(value => value.name === taskPriority(project.priorities, nativePriority(metadata)));
     candidates.push({ issue: issue.number, pr, at, priority: rank < 0 ? priorities.length : rank });
   }
   candidates.sort((a, b) => a.priority - b.priority || a.at.localeCompare(b.at) || a.issue - b.issue);

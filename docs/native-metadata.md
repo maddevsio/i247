@@ -1,0 +1,74 @@
+# Native issue metadata
+
+Task hierarchy uses GitHub sub-issues. `PARENT='#12'` creates a parent relation;
+`DEPENDS='#13,#14'` means those issues block this task; `BLOCKS='#15'` means this
+task blocks #15. Parentage by itself does not block admission. All prerequisites
+must be observed closed before a task becomes ready. Incomplete native data
+refuses admission.
+
+`ISSUE_TYPE=Task|Bug|Feature` selects an enabled organization issue type.
+`PRIORITY=critical|high|medium|low` selects the organization's Priority field:
+critical maps to Urgent. Configuration retains numeric ranks and the three policy
+switches; a custom name declares `option: Exact native option name`. Organization
+admins manage definitions; factory commands refuse missing definitions instead
+of creating them. Ready, waiting, backlog, ownership and PR state remain labels.
+
+New task INPUT contains the four task sections only. Native relationship switches
+replace the header table. For edits, omission preserves a native value;
+`PARENT=—`, `DEPENDS=—` and `BLOCKS=—` explicitly clear that relation. Read-only
+previews use `DRY_RUN=1`. Found in remains discovery provenance, separate from
+hierarchy and blocking relations.
+
+## One-time cutover
+
+Only run live migration after delivery and the coordinator's explicit approval.
+Pause conflicting factory writers across hosts. Use a released implementation
+with the same trusted config, project and coordinator session throughout. Store
+the plan and journal outside Git and retain them across restarts.
+
+```sh
+make -s metadata-migrate PROJECT=sample ROLE=coordinator SESSION=actual-thread \
+  PLAN=/absolute/private/metadata-plan.json
+```
+
+This is a dry run: it inventories every open issue, validates legacy source and
+native definitions, checks conflicts and graph cycles, and writes an immutable
+plan. Review the full plan, affected relation targets (including closed issues),
+source cleanup and returned digest before approving it. A changed config requires
+a new dry run. Unknown references, ambiguous priority/kind labels and conflicting
+native values require explicit reconciliation. Do not edit a signed-off plan.
+
+```sh
+make -s metadata-migrate PROJECT=sample ROLE=coordinator SESSION=actual-thread \
+  PLAN=/absolute/private/metadata-plan.json DIGEST=approved-digest APPLY=1
+```
+
+The journal flushes each intent before the external operation. Writes are
+sequential through the shared GraphQL client, at least one second apart. Honor
+rate-limit cooldowns and content-creation limits; do not run parallel writers.
+Native readback precedes source cleanup. Cleanup removes converted label
+memberships, preserves unrelated labels and historical managed metadata, and
+removes only the recognized unmanaged task header. It does not delete label or
+field definitions. Each affected owner reconciles the changed requirements
+snapshot before publishing further evidence; the migration grants no acceptance.
+
+On interruption or uncertain execution, inspect the reported state and explicitly
+repeat the same command, plan, digest and session. Already completed native
+operations are observed instead of blindly replayed. No external exactly-once or
+cross-issue transaction guarantee is made. A new dry run after successful apply
+must report zero operations and zero cleanup. Verify native status, board order,
+admission and the critical gate before resuming factory writers.
+
+Rollback is a separate approved compensation, first reviewed against the retained
+before/after plan. Coordinate the reader/runtime cutover with the coordinator.
+
+```sh
+make -s metadata-migrate PROJECT=sample ROLE=coordinator SESSION=actual-thread \
+  PLAN=/absolute/private/metadata-plan.json DIGEST=approved-digest ROLLBACK=1
+```
+
+Rollback restores original source before reversing migration-added native changes.
+It refuses changed source or scalar values and never removes pre-existing edges.
+Its own journal supports explicit retry. Stop on drift and reconcile with the
+owner; do not force old snapshots over new work. Keep the isolated legacy importer
+out of ordinary readers and retire it after the approved cutover is complete.

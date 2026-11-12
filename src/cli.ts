@@ -1,3 +1,4 @@
+import { runMetadataMigration } from './metadata-command.js';
 import * as findingOwner from './finding.js';
 import { runGithubCommand } from './github-cli.js';
 import * as taskEditOwner from './task-edit.js';
@@ -28,6 +29,7 @@ const handlers: Record<string, (context: CliContext) => void | Promise<void>> = 
 
 function runInputCommand(context: CliContext) {
   const { command, values, positionals, write } = context;
+  if (command === 'metadata-migrate') { runMetadataMigration(values, positionals, write); return true; }
   if (command === 'finding') { findingOwner.runFinding(values, positionals, write); return true; }
   if (command === 'task-edit') { taskEditOwner.runTaskEdit(values, positionals, write); return true; }
   if (command === 'task-new') { taskNewOwner.runTaskNew(values, positionals, write); return true; }

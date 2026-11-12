@@ -133,7 +133,7 @@
   },
   {
     "name": "task-new",
-    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M FOUND_IN=#N BLOCKS=#N PRIORITY=name STATE=ready|auto|backlog DRY_RUN=1 FORMAT=text|json]",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md PRIORITY=name [ISSUE_TYPE=Task PARENT=#N DEPENDS=#N,#M BLOCKS=#N FOUND_IN=#N STATE=auto|backlog DRY_RUN=1 FORMAT=text|json]",
     "description": "Create a task through the validated template (coordinator only)",
     "permission": "github.update"
   },
@@ -151,7 +151,7 @@
   },
   {
     "name": "task-edit",
-    "inputs": "PROJECT=id ROLE=coordinator|root SESSION=actual-thread-id ISSUE=N [INPUT=file.md] [PRIORITY=name STATE=auto|backlog DRY_RUN=1 FORMAT=text|json]",
+    "inputs": "PROJECT=id ROLE=coordinator|root SESSION=actual-thread-id ISSUE=N [INPUT=file.md PRIORITY=name ISSUE_TYPE=name PARENT=#N|— DEPENDS=#N,#M|— BLOCKS=#N|— STATE=auto|backlog DRY_RUN=1 FORMAT=text|json]",
     "description": "Edit requirements or state preserving metadata; only root may leave backlog",
     "permission": "github.update"
   },
@@ -177,6 +177,12 @@
     "name": "finding",
     "inputs": "PROJECT=id ROLE=id SESSION=actual-thread-id CLASS=class TITLE=text INPUT=file.md [PROBLEM=text ROW=N STATUS=fixing|verifying|closed FIXED_BY=#N FORMAT=json]",
     "description": "Create a finding or append an occurrence",
+    "permission": "github.update"
+  },
+  {
+    "name": "metadata-migrate",
+    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread PLAN=absolute-path [DIGEST=approved-digest APPLY=1|ROLLBACK=1]",
+    "description": "Plan the one-time native metadata cutover; apply or compensate only an explicitly approved digest after delivery.",
     "permission": "github.update"
   }
 ]

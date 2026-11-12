@@ -3,15 +3,9 @@ name: Task
 about: A bounded task with scope and verifiable acceptance criteria
 labels: needs-analysis
 ---
-| Field | Value |
-| --- | --- |
-| Parent | — |
-| Depends on | — |
-| Blocks | — |
-
-<!-- For task-new and task-edit INPUT, use the four sections below, with an optional header table.
-When included, keep all three rows and match task-new parameters or the existing task header.
-Use bare #N issue references or — when none. Omit front matter and comments from INPUT. -->
+<!-- For task-new and task-edit INPUT, use the four sections below.
+Set parent, dependencies, priority and type through native metadata switches.
+Omit front matter and comments from INPUT. -->
 
 ## Problem / goal
 

@@ -1,3 +1,4 @@
+import { readNativeIssues } from './native-read.js';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
@@ -16,7 +17,8 @@ export function queueContext(config: FactoryConfig, projectId: string, actor: Ac
   const settings = { ...project.githubReadiness, root: project.root, policy: project.policy };
   const root = `repos/${settings.repository}`;
   const issues = githubPages(`${root}/issues?state=open`, issueSchema);
-  return { config, projectId, actor, project, limit, settings, root, issues };
+  const native = new Map(readNativeIssues(settings.repository, true).map(issue => [issue.number, issue]));
+  return { config, projectId, actor, project, limit, settings, root, issues, native };
 }
 export type QueueContext = ReturnType<typeof queueContext>;
 

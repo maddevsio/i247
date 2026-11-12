@@ -1,0 +1,53 @@
+import type { NativeIssue, NativeReference } from './native-schema.js';
+import { nativePriority } from './native-read.js';
+import { nativeOption, nativeType, type nativeCatalog } from './native-catalog.js';
+import { VerbRefusal } from './verb-refusal.js';
+
+export type NativeIntent = {
+  priority?: string | null; type?: string | null; parent?: NativeReference | null;
+  blockedBy?: NativeReference[]; blocking?: NativeReference[];
+};
+export type NativeOperation = { kind: 'priority' | 'type' | 'parent' | 'dependency'; issue: string; from: string | null; to: string | null; field?: string };
+
+/** A pure deterministic delta. Omitted properties preserve; explicit null/[] clear. */
+export function planNative(issue: NativeIssue, intent: NativeIntent, catalog: ReturnType<typeof nativeCatalog>): NativeOperation[] {
+  const operations: NativeOperation[] = [];
+  scalarDelta(operations, issue, intent, catalog);
+  parentDelta(operations, issue, intent);
+  if (intent.blockedBy !== undefined) edgeDelta(operations, issue, intent.blockedBy, false);
+  if (intent.blocking !== undefined) edgeDelta(operations, issue, intent.blocking, true);
+  return operations;
+}
+
+function edgeDelta(operations: NativeOperation[], issue: NativeIssue, desired: NativeReference[], inverse: boolean) {
+  const ids = desired.map(value => value.id);
+  if (ids.includes(issue.id) || new Set(ids).size !== ids.length) throw new VerbRefusal('Self or duplicate issue dependency');
+  const current = (inverse ? issue.blocking : issue.blockedBy).nodes.map(value => value.id);
+  for (const id of current.filter(id => !ids.includes(id))) operations.push({ kind: 'dependency', issue: inverse ? id : issue.id, from: inverse ? issue.id : id, to: null });
+  for (const id of ids.filter(id => !current.includes(id))) operations.push({ kind: 'dependency', issue: inverse ? id : issue.id, from: null, to: inverse ? issue.id : id });
+}
+
+function scalarDelta(operations: NativeOperation[], issue: NativeIssue, intent: NativeIntent, catalog: ReturnType<typeof nativeCatalog>) {
+  if (intent.priority !== undefined) {
+    nativePriority(issue);
+    const current = issue.issueFieldValues.nodes.find(value => value.field?.id === catalog.field.id)?.optionId ?? null;
+    const target = intent.priority === null ? null : nativeOption(catalog, intent.priority);
+    if (current !== target) operations.push({ kind: 'priority', issue: issue.id, field: catalog.field.id, from: current, to: target });
+  }
+  if (intent.type !== undefined) {
+    const target = intent.type === null ? null : nativeType(catalog, intent.type);
+    if (issue.issueType?.id !== target && (issue.issueType !== null || target !== null)) operations.push({ kind: 'type', issue: issue.id, from: issue.issueType?.id ?? null, to: target });
+  }
+}
+
+function parentDelta(operations: NativeOperation[], issue: NativeIssue, intent: NativeIntent) {
+  if (intent.parent !== undefined) {
+    if (intent.parent?.id === issue.id) throw new VerbRefusal('An issue cannot parent itself');
+    const current = issue.parent?.id ?? null;
+    const target = intent.parent?.id ?? null;
+    if (current !== target) {
+      if (current) operations.push({ kind: 'parent', issue: issue.id, from: current, to: null });
+      if (target) operations.push({ kind: 'parent', issue: issue.id, from: null, to: target });
+    }
+  }
+}

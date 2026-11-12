@@ -2,19 +2,21 @@ import { VerbRefusal } from './verb-refusal.js';
 import { githubExec } from './github-process.js';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
-import { priorityPolicy, rankedPriorities } from './task-priority.js';
+import { rankedPriorities } from './task-priority.js';
+import { priorityPolicy } from './native-policy.js';
+import { readNativeIssues, nativePriority } from './native-read.js';
 import { github, githubPages } from './pr-observation.js';
 import { ciSnapshot } from './ci.js';
 
 function candidates(config: FactoryConfig, projectId: string) {
   const project = config.projects[projectId];
   const root = `repos/${project.githubReadiness!.repository}`;
-  const issues = githubPages(`${root}/issues?state=open`, z.object({ number: z.number(), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional() }));
+  const issues = readNativeIssues(project.githubReadiness!.repository, true);
   const pulls = githubPages(`${root}/pulls?state=open`, z.object({ number: z.number(), body: z.string().nullable(), head: z.object({ ref: z.string(), sha: z.string() }) }));
   return pulls.map(pull => {
-    const linked = issues.filter(issue => issue.pull_request === undefined && new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${project.githubReadiness!.repository}/issues/|#)${issue.number}\\b`, 'i').test(pull.body ?? ''));
+    const linked = issues.filter(issue => new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${project.githubReadiness!.repository}/issues/|#)${issue.number}\\b`, 'i').test(pull.body ?? ''));
     return { ...pull, issue: linked.length === 1 ? linked[0].number : null,
-      policy: linked.length === 1 ? priorityPolicy(project.priorities, linked[0].labels.map(label => label.name)) : undefined };
+      policy: linked.length === 1 ? priorityPolicy(project.priorities, nativePriority(linked[0])) : undefined };
   });
 }
 

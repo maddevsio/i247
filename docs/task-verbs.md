@@ -134,9 +134,8 @@ exit 2 without a stack trace. Unexpected failures retain their stack trace. The 
 `task-update` and `task-decision` commands remain available for compatibility.
 
 `make task-ready PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N`
-recomputes an open task's header dependencies (`Depends on` or `Зависит от`,
-with bare `#N` references or `—`). It refuses unknown headers and lists open
-dependencies. When all dependencies are closed, it adds `ready` before removing
+recomputes an open task's native GitHub `blockedBy` dependencies. It refuses
+incomplete native observations and lists open prerequisites. When all dependencies are closed, it adds `ready` before removing
 `waiting`, verifies the labels, and supports explicit retries after uncertain
 writes. Other labels are preserved; repeating a completed transition is a no-op.
 `deliver` performs the same recomputation for open `waiting` dependents after
@@ -152,7 +151,7 @@ coordinator thread as `SESSION`.
 `task-status` includes dependency states in text and JSON. Dependencies are local
 to the configured repository; missing source or failed reads never imply closure.
 
-Header admission reports dependency readiness only. Resource conflicts, ownership and
+Native dependency admission reports readiness only. Resource conflicts, ownership and
 runtime capacity remain separate checks before assignment.
 
 After verified delivery, implementers, reviewers and acceptors run:
@@ -215,7 +214,7 @@ Non-owners and unchanged requirements are refused; raw task-update reconcile rem
 Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
 `ready` before any write. Decision assignments retain their existing rules.
 `task-new` requires explicit `PRIORITY=<configured-name>` unless `STATE=backlog`;
-backlog without priority gets no priority label. `STATE=ready` is a creation alias
+backlog without priority leaves the native Priority field unset. `STATE=ready` is a creation alias
 for `auto`. Both `task-new` and `task-edit` accept `STATE=auto|backlog` (default `auto`, an
 enumeration, not a flag). Auto computes ready/waiting from dependencies; backlog
 sets only backlog. Edits preserve unrelated labels and set exactly one state label.
@@ -240,9 +239,8 @@ hosts or external GitHub clients still require operational single-writer routing
 GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
 
 `make deliver-queue PROJECT=id ROLE=coordinator SESSION=actual-thread-id [MAX=n]`
-processes published approved candidates in `projects.<id>.deliveryQueue.priorityLabels`
-order (default: `priority:urgent`, `priority:high`, `priority:medium`, `priority:low`).
-Unlabelled tasks follow labelled tasks; ties use oldest completed approval and then
+processes published approved candidates in configured native Priority rank order.
+Unprioritized tasks follow configured priorities; ties use oldest completed approval and then
 issue number. `MAX` limits candidate attempts, including skipped candidates; pending
 publications are always reported separately with their owner and exact retry input.
 The command prints one line per item and a summary; `FORMAT=json` exposes the same facts.
@@ -325,7 +323,7 @@ Updates persist body and issue state together, check the original body before
 writing, and verify readback. They never post occurrence comments or automatically
 retry uncertain writes. Inspect GitHub before explicitly retrying after a failure.
 
-`make -s task-new ... FOUND_IN='#142'` adds a validated Found in header row.
+`make -s task-new ... FOUND_IN='#142'` adds validated discovery provenance in the task text.
 Board lists open findings with their problem rows and counts. A closing suggestion
 requires every row to be closed and a quiet day; closed fix tasks alone do not
 establish runtime verification. No live findings are modified by tests.
@@ -335,8 +333,7 @@ objects with `name`, numeric `rank` (higher first), `blocksOtherDeliveries`,
 `ciPrecedence` and `useCapacityReserve`. Omitted switches are false; omitted ranks
 use list position. Rank ties retain configuration order, before dependency/age
 ordering. Board, coordinator briefing and delivery queue share this ranking.
-`deliveryQueue.priorityLabels` remains readable for old configurations; task order
-now follows the project's `priorities`.
+Task order follows the project's `priorities`.
 
 The built-in priorities are critical (100), high (80), medium (50), low (20).
 Only critical enables all three switches by default, as shown in
@@ -372,3 +369,5 @@ Legacy intents without a phase remain uncertain and require reconciliation.
 GitHub's actual rate-limit refusal remains the hard floor; no numeric floor is
 introduced. Other priorities still stop at the reserve; unknown capacity remains
 unknown.
+
+See [native metadata and migration](native-metadata.md) for option mappings, explicit relation edits and the approved one-time cutover.

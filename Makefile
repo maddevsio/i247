@@ -113,7 +113,7 @@ DRY_RUN ?=
 .PHONY: task-new
 task-new:
 	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-new $(if $(PRIORITY),--priority "$$PRIORITY") --state "$$STATE" --format "$$FORMAT" --make-env --input-file "$$INPUT" $(if $(PARENT),--parent "$$PARENT") $(if $(DEPENDS),--depends "$$DEPENDS") $(if $(BLOCKS),--blocks "$$BLOCKS") $(if $(FOUND_IN),--found-in "$$FOUND_IN") $(if $(DRY_RUN),--dry-run)
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-new $(if $(ISSUE_TYPE),--type "$$ISSUE_TYPE") $(if $(PRIORITY),--priority "$$PRIORITY") --state "$$STATE" --format "$$FORMAT" --make-env --input-file "$$INPUT" $(if $(PARENT),--parent "$$PARENT") $(if $(DEPENDS),--depends "$$DEPENDS") $(if $(BLOCKS),--blocks "$$BLOCKS") $(if $(FOUND_IN),--found-in "$$FOUND_IN") $(if $(DRY_RUN),--dry-run)
 
 .PHONY: board
 board:
@@ -122,7 +122,7 @@ board:
 .PHONY: task-edit
 task-edit:
 	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
-	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-edit --state "$$STATE" --format "$$FORMAT" --issue "$$ISSUE" --input-file "$$INPUT" $(if $(DRY_RUN),--dry-run) $(if $(PRIORITY),--priority "$$PRIORITY")
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" task-edit --state "$$STATE" --format "$$FORMAT" --issue "$$ISSUE" --input-file "$$INPUT" $(if $(DRY_RUN),--dry-run) $(if $(PRIORITY),--priority "$$PRIORITY") $(if $(ISSUE_TYPE),--type "$$ISSUE_TYPE") $(if $(PARENT),--parent "$$PARENT") $(if $(DEPENDS),--depends "$$DEPENDS") $(if $(BLOCKS),--blocks "$$BLOCKS")
 
 .PHONY: handover
 handover: node_modules/.package-lock.json
@@ -139,8 +139,15 @@ deliver-queue:
 	@test -n "$$PROJECT" -a -n "$$ROLE" -a -n "$$SESSION"
 	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" $(if $(MAX),--max "$$MAX") --format "$$FORMAT" deliver-queue
 
+PLAN ?=
+DIGEST ?=
+.PHONY: metadata-migrate
+metadata-migrate: node_modules/.package-lock.json
+	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
+	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" --format "$$FORMAT" metadata-migrate --plan "$$PLAN" $(if $(DIGEST),--digest "$$DIGEST") $(if $(filter 1,$(APPLY)),--apply) $(if $(filter 1,$(ROLLBACK)),--rollback)
+
 # Preserve literal caller data, including Make dollar syntax, before export.
-make_inputs := ATTACHMENTS CONFIG ROLE SESSION PROJECT FORMAT SHA RUN MODE PR REF WAIT REVISION CHECK CHECKOUT ISSUE INPUT PROSE_FILE EXPECT_BODY_HASH COMMAND PHASE TARGET_ROLE TARGET_SESSION SUMMARY VERDICT NOTES TITLE ROW STATUS PROBLEM CLASS FIXED_BY FOUND_IN STATE PRIORITY PARENT DEPENDS BLOCKS DRY_RUN HARNESS_RUNTIME MAX
+make_inputs := ATTACHMENTS CONFIG ROLE SESSION PROJECT FORMAT SHA RUN MODE PR REF WAIT REVISION CHECK CHECKOUT ISSUE INPUT PROSE_FILE EXPECT_BODY_HASH COMMAND PHASE TARGET_ROLE TARGET_SESSION SUMMARY VERDICT NOTES TITLE ROW STATUS PROBLEM CLASS FIXED_BY FOUND_IN STATE PRIORITY PARENT DEPENDS BLOCKS DRY_RUN HARNESS_RUNTIME MAX ISSUE_TYPE PLAN DIGEST APPLY ROLLBACK
 make_role_origin := $(origin ROLE)
 make_session_origin := $(origin SESSION)
 $(foreach name,$(make_inputs),$(if $(filter file default undefined,$(origin $(name))),,$(eval override $(name) := $$(value $(name)))))
