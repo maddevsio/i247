@@ -23,7 +23,7 @@ const outcomeRows = z.array(z.strictObject({
 })).min(1).refine(rows => unique(rows.map(row => row.id)), 'Outcome IDs must be unique')
   .refine(rows => rows.some(row => row.requiredForDelivery), 'At least one delivery criterion required');
 
-const configSchema = z.strictObject({
+export const configSchema = z.strictObject({
   version: z.literal(1),
   policy: policySchema.partial().prefault({}),
   harnessSmoke: z.array(z.strictObject({ project: identifier, config: text, issue: z.number().int().positive(), pr: z.number().int().positive() })).min(1).optional(),

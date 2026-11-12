@@ -1,7 +1,7 @@
 # Manual candidate CI
 
-Feature pushes and PRs do not start CI. Main pushes do; candidates use
-`workflow_dispatch` after local `make check`; CI runs the same `make check` on the exact SHA.
+The [exact-candidate CI decision](adr/active/0024-exact-candidate-ci.md)
+records trigger and evidence policy. Use the following observation workflow.
 
 For this repository's default configuration:
 
@@ -26,23 +26,12 @@ green run is reusable; an older successful attempt within a rerun is not.
 CI always installs locked dependencies and runs the full gate. Structured
 [results](ci-brief.md) and [cache behavior](npm-cache.md) explain diagnostics.
 
-When onboarding a target repository, use the same runner selection in its workflow:
+When onboarding, use the generated [shipped workflow](reference/workflow.md#shipped-workflow)
+for runner selection, the CI_RUNS_ON fallback, job/step timeouts and artifact
+retention. Choose available runner labels for the target repository, and configure
+its workflow and required checks. See the [README installation note](../README.md)
+for this repository's runner choice.
 
-```yaml
-jobs:
-  check:
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
-```
-
-`CI_RUNS_ON` is a repository variable containing a JSON array of runner labels.
-When unset, it selects GitHub-hosted `ubuntu-latest`. Set it to the labels of an
-available self-hosted runner to use that installation. Configure the workflow file
-and required job names in the factory project's `workflow` and `requiredChecks`.
-See the [README installation note](../README.md) for this repository's labels.
-
-Every target-project CI job should declare `timeout-minutes`; bound setup and
-installation steps too. This repository uses a 20-minute job limit and 5-minute
-limits for checkout, setup-node, cache restore/save and dependency installation.
-Copy these limits during target onboarding. Native run/job timeouts appear in
-`ci-status` as failure reason `timed_out`, with the existing exact-run retry command.
-Inspect the timeout before explicitly retrying; observation never starts a run.
+Native run/job timeouts appear in ci-status as failure reason `timed_out`, with
+the existing exact-run retry command. Inspect the timeout before explicitly
+retrying; observation never starts a run.
