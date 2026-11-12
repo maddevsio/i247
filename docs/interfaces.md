@@ -182,3 +182,18 @@ title and class; otherwise it creates a new issue. See the
 `task-new FOUND_IN='#N'` adds a `Found in` reference; `task-edit` accepts and retains
 that optional row after `Blocks`. Finding references do not change dependency
 readiness.
+
+### Issue images
+
+`make task-status PROJECT=sample ISSUE=N` reports `attachments: N` from the
+issue and all observed comments using GitHub's `full+json` HTML. To inspect
+images, rerun immediately with `ATTACHMENTS=/absolute/worktree/.state/attachments`.
+The read-only command downloads signed image URLs with Node and prints each
+local path with its body/comment ID, author and creation time. JSON output has
+an `attachments` object with `count` and `files` (path and source); signed URLs
+are never printed. Existing files are preserved and each download gets a unique
+filename. Limits are 100 images, 10 MiB per image and 50 MiB per invocation;
+comments retain the existing 1000-record observation bound. Downloads time out
+after 30 seconds. Failures exit 2 with one sanitized error
+line; previously completed files remain available. Rerun the same status command
+to refresh expired URLs. No GitHub changes are made.

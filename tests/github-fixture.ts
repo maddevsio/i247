@@ -40,7 +40,6 @@ export function githubFixture() {
   let afterWrite: ((endpoint: string) => void) | undefined;
   const comments = new Map<number, unknown[]>();
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
-    if (_command === 'flock') return '';
     const endpoint = args![1]; const patch = args!.includes('PATCH');
     calls.push({ endpoint, patch }); hook?.(endpoint, patch);
     if (endpoint.includes('/branches/')) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
@@ -66,6 +65,7 @@ export function githubFixture() {
         return JSON.stringify(entries);
       }
       const entry = issues.get(number)!;
+      if (args!.includes('PUT') && endpoint.endsWith('/labels')) entry.labels = JSON.parse(String((options as { input: string }).input)).labels.map((name: string) => ({ name }));
       if (args!.includes('POST') && endpoint.endsWith('/labels')) entry.labels.push({ name: 'ready' });
       if (args!.includes('DELETE') && endpoint.endsWith('/labels/waiting')) entry.labels = entry.labels.filter(label => label.name !== 'waiting');
       if (patch) { const payload = JSON.parse(String((options as { input: string }).input)); entry.body = payload.body; if (payload.labels) entry.labels = payload.labels.map((name: string) => ({ name })); afterWrite?.(endpoint); }

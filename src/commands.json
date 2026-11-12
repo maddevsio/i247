@@ -13,7 +13,7 @@
   },
   {
     "name": "task-status",
-    "inputs": "PROJECT=id [CONFIG=path] ISSUE=N [FORMAT=text|json]",
+    "inputs": "PROJECT=id [CONFIG=path] ISSUE=N [ATTACHMENTS=dir] [FORMAT=text|json]",
     "description": "Read current owner and next action; JSON has full details",
     "permission": null
   },
@@ -27,6 +27,12 @@
     "name": "ci-status",
     "inputs": "PROJECT=id [CONFIG=path] SHA=full-sha [PR=N REF=branch RUN=id WAIT=1]",
     "description": "Observe exact-candidate hosted CI",
+    "permission": null
+  },
+  {
+    "name": "ci-dispatch",
+    "inputs": "PROJECT=id PR=number SHA=full-sha REF=branch",
+    "description": "Request exact-head CI through the shared recoverable dispatch",
     "permission": null
   },
   {

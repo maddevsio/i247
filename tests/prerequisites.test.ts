@@ -58,7 +58,7 @@ it('checks declared tool minima and authentication through controlled processes 
       fake(tool, minimum);
     }
     writeFileSync(join(temp.path, 'make'), '#!/bin/sh\necho BSD Make 99.0\n', { mode: 0o755 });
-    refuses('GNU Make', 'unknown', '4.0');
+    refuses('GNU Make', 'unknown', '3.81');
     fake('make', '4.0');
     const unauthenticated = run('1');
     expect(unauthenticated.status).toBe(2);

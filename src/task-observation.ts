@@ -1,3 +1,4 @@
+import { imageAttachments } from './task-attachments.js';
 import { z } from 'zod';
 import { requirementsText } from './markdown-source.js';
 import { readBodyState, requirementsSchema, type BodyState } from './github-body.js';
@@ -15,9 +16,10 @@ const recordSchema = z.discriminatedUnion('kind', [
   z.object({ ...related, kind: z.literal('worker-progress'), revision: z.string().regex(/^[a-f0-9]{40}$/), requirementsHash: z.string().regex(/^[a-f0-9]{64}$/).optional(), ...next,
     evidence: z.array(reference), slices: z.array(slice).max(5).refine(values => new Set(values.map(v => v.issue)).size === values.length, 'Duplicate progress slice') }),
 ]);
-const commentSchema = z.object({ id: z.number(), body: z.string(), html_url: reference,
+const imageFields = { body_html: z.string().nullable().optional(), created_at: z.string().optional(), user: z.object({ login: z.string() }).optional() };
+const commentSchema = z.object({ ...imageFields, id: z.number(), body: z.string(), html_url: reference,
   created_at: z.iso.datetime(), user: z.object({ login: z.string() }) });
-export const issueSchema = z.object({ number: z.number().int().positive(), title: z.string(), body: z.string().nullable(),
+export const issueSchema = z.object({ ...imageFields, number: z.number().int().positive(), title: z.string(), body: z.string().nullable(),
   html_url: reference, updated_at: z.iso.datetime(), state: z.enum(['open', 'closed']), labels: z.array(z.object({ name: z.string() })) });
 
 export { requirementsText as issueRequirements };
@@ -49,13 +51,14 @@ export function taskFromIssue(issue: z.infer<typeof issueSchema>) {
 }
 
 /** Read bounded, authored source records. Generated headers/labels are never assignment evidence. */
-export function observeTask(config: ReadinessConfig, number: number) {
+export function observeTask(config: ReadinessConfig, number: number, attachments = false) {
   const endpoint = `repos/${config.repository}/issues/${number}`;
-  const issue = issueSchema.parse(github(endpoint));
+  const issue = issueSchema.parse(github(endpoint, undefined, attachments));
   if (issue.number !== number) throw new Error('GitHub returned a different issue');
   const metadata = readBodyState(issue.body ?? '', issue.html_url);
-  if (metadata) return { issue, records: bodyRecords(metadata), metadata, source: 'managed-body' as const };
-  const comments = githubPages(`${endpoint}/comments`, commentSchema);
+  const comments = !metadata || attachments ? githubPages(`${endpoint}/comments`, commentSchema, attachments) : [];
+  const images = attachments ? imageAttachments(issue, comments) : [];
+  if (metadata) return { issue, records: bodyRecords(metadata), metadata, images, source: 'managed-body' as const };
   const records: SourceRecord[] = [];
   for (const comment of comments) {
     if (comment.user.login !== config.bodyWriter) continue;
@@ -69,6 +72,6 @@ export function observeTask(config: ReadinessConfig, number: number) {
     records.push({ record, url: comment.html_url, timestamp: comment.created_at, id: comment.id });
   }
   records.sort((a, b) => a.id - b.id);
-  return { issue, records, metadata: null, source: 'legacy-comments-read-only' as const };
+  return { issue, records, metadata: null, images, source: 'legacy-comments-read-only' as const };
 }
-export type TaskObservation = ReturnType<typeof observeTask>;
+export type TaskObservation = Omit<ReturnType<typeof observeTask>, 'images'> & { images?: ReturnType<typeof imageAttachments> };

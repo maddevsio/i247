@@ -1,17 +1,22 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { renderBriefing } from '../src/output/briefing.js';
 import { startupContext } from '../src/bootstrap.js';
+import { parseConfig } from '../src/config.js';
 import { loadConfig } from '../src/config-file.js';
 import { runCli } from '../src/cli.js';
 import { renderHelp } from '../src/output/command-help.js';
 import { commandHelp, roleCommands } from '../src/command-catalog.js';
 import { authorize } from '../src/authorization.js';
 import { createGithubTools, callTool } from '../src/tools.js';
-import { actors, configuration } from './fixture.js';
+import { actors, configuration, twoTargetConfigFile } from './fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
+
+const targets = twoTargetConfigFile();
+afterAll(() => targets.remove());
+const targetExample = targets.path;
 
 describe('CLI bootstrap contract', () => {
   it('shows configured artifact language to every role in JSON and text, and routes the configured coordinator to the template', () => {
@@ -50,7 +55,10 @@ describe('CLI bootstrap contract', () => {
     }
     config.roles.dispatcher.permissions = [];
     expect(JSON.parse(startupContext(config, 'dispatcher', 'sample')).taskCreation).toBeNull();
-    const defaults = loadConfig('examples/two-target.yaml');
+    const defaults = loadConfig(targetExample);
+    const coordinatorSource = startupContext(defaults, 'coordinator', 'alpha');
+    expect(JSON.parse(coordinatorSource).profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
+    expect(renderBriefing(coordinatorSource)).toContain('provider: claude · model: claude-opus-5-5');
     expect(JSON.parse(startupContext(defaults, 'implementer', 'alpha')).artifactGuidance)
       .toBe('Write issues, PRs, review comments, commits and docs in en.');
   });
@@ -139,7 +147,7 @@ describe('CLI bootstrap contract', () => {
   }, 60000);
   it('keeps each selected target in executable bootstrap and command-help handoffs', () => {
     for (const project of ['alpha', 'beta']) {
-      const config = 'examples/two-target.yaml';
+      const config = targetExample;
       const bootstrap = JSON.parse(execFileSync('make', ['--no-print-directory', 'briefing', 'FORMAT=json', 'ROLE=implementer', `PROJECT=${project}`, `CONFIG=${config}`], { encoding: 'utf8', timeout: 30000 }));
       const selectors = `PROJECT='${project}' CONFIG='${config}'`;
       for (const command of [bootstrap.prReadiness.start, bootstrap.prReadiness.check]) expect(command).toContain(selectors);
@@ -158,7 +166,7 @@ describe('CLI bootstrap contract', () => {
       writeFileSync(gh, '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HANDOFF_LOG"\nexit 1\n'); chmodSync(gh, 0o755);
       const env = { ...process.env, PATH: `${temp.path}:${process.env.PATH}`, HANDOFF_LOG: log };
       for (const project of ['alpha', 'beta']) {
-        const bootstrap = JSON.parse(startupContext(loadConfig('examples/two-target.yaml'), 'implementer', project, 'examples/two-target.yaml'));
+        const bootstrap = JSON.parse(startupContext(loadConfig(targetExample), 'implementer', project, targetExample));
         for (const handoff of [bootstrap.prReadiness.start, bootstrap.prReadiness.check]) {
           writeFileSync(log, '');
           const command = handoff.replace('make ', 'make --no-print-directory FORMAT=json ').replace('ISSUE=N', 'ISSUE=8').replace('PR=N', 'PR=17')
@@ -186,7 +194,11 @@ it('renders briefing with large context pointers without inheriting the JSON boo
   const temp = temporaryDirectory('long-briefing-');
   try {
     const config = configuration();
-    config.projects.sample.context.product = 'Context pointer '.repeat(2000);
+    config.projects.sample.root = temp.path;
+    const segment = 'context-pointer'.repeat(8);
+    config.projects.sample.context = { product: Array(4).fill(segment).join('/') + '/entry.md' };
+    mkdirSync(join(temp.path, Array(4).fill(segment).join('/')), { recursive: true });
+    writeFileSync(join(temp.path, config.projects.sample.context.product), 'Context');
     const path = join(temp.path, 'config.yaml');
     writeFileSync(path, (await import('yaml')).stringify(config));
     const output: string[] = [];
@@ -218,7 +230,7 @@ it('briefs sample and notetaker implementers on one project-neutral local and ex
 });
 
 it('shows every configured launch profile only to the coordinator in text and JSON', () => {
-  const config = loadConfig('examples/factory.yaml');
+  const config = configuration();
   const source = startupContext(config, 'coordinator', 'sample');
   const launch = JSON.parse(source).launch;
   const rendered = renderBriefing(source);
@@ -293,4 +305,62 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
     expect(() => commandHelp(config, 'implementer', command, 'sample', 'examples/factory.yaml')).toThrow('Command unavailable');
   }
   expect(JSON.parse(startupContext(config, 'implementer', 'sample')).decisionGuidance).toBeNull();
+});
+
+it('directs every specialist to download and inspect task-status attachments immediately', () => {
+  const config = configuration();
+  for (const role of ['implementer', 'reviewer', 'acceptor']) {
+    const source = startupContext(config, role, 'sample');
+    expect(source).toContain('ATTACHMENTS=<your-worktree>/.state/attachments');
+    expect(renderBriefing(source)).toContain('look at the images');
+  }
+});
+
+it('validates optional reserved context paths and briefs entry, directory, then named files', () => {
+  const temp = temporaryDirectory('project-context-');
+  try {
+    mkdirSync(join(temp.path, 'docs'));
+    writeFileSync(join(temp.path, 'docs/start.md'), 'Contents are not inlined');
+    const config = configuration();
+    config.projects.sample.root = '.';
+    const combinations: Record<string, string>[] = [
+      {}, { entry: 'docs/start.md' }, { directory: 'docs' },
+      { product: 'docs/start.md' },
+      { product: 'docs/start.md', directory: 'docs', entry: 'docs/start.md' },
+    ];
+    for (const context of combinations) {
+      config.projects.sample.context = context;
+      const parsed = parseConfig(config, temp.path);
+      expect(parsed.projects.sample.root).toBe(temp.path);
+      const source = startupContext(parsed, 'implementer', 'sample');
+      const expected = ['entry', 'directory', 'product'].filter(key => key in context);
+      expect(Object.keys(JSON.parse(source).project.context)).toEqual(expected);
+      const text = renderBriefing(source);
+      expect(text.split('\n').filter(line => line.startsWith('context.')).map(line => line.split(':')[0])).toEqual(expected.map(key => `context.${key}`));
+      if ('entry' in context) expect(text).toContain('context.entry: docs/start.md (read first)');
+      if ('directory' in context) expect(text).toContain('context.directory: docs (further context on demand)');
+      expect(text).not.toContain('Contents are not inlined');
+    }
+    for (const [key, path, kind] of [
+      ['entry', 'absent', 'file'], ['directory', 'absent', 'directory'], ['product', 'absent', 'file'],
+      ['entry', 'docs', 'file'], ['directory', 'docs/start.md', 'directory'], ['product', 'docs', 'file'],
+      ['entry', 'missing\nfile', 'file'], ['entry', 'x'.repeat(300), 'file'],
+    ]) {
+      config.projects.sample.context = { [key]: path };
+      expect(() => parseConfig(config, temp.path)).toThrow(`Invalid context.${key}: expected existing ${kind}`);
+    }
+    config.projects.sample.root = temp.path;
+    const path = join(temp.path, 'config.json');
+    writeFileSync(path, JSON.stringify(config));
+    try {
+      execFileSync('node', ['--import', 'tsx', 'src/main.ts', '--config', path, '--project', 'sample', '--role', 'implementer', 'briefing'], { stdio: 'pipe' });
+      throw new Error('Expected refusal');
+    } catch (error) {
+      const failure = error as { status: number; stderr: Buffer; stdout: Buffer };
+      expect(failure.status).toBe(2);
+      expect(failure.stdout.toString()).toBe('');
+      expect(failure.stderr.toString().split('\n').filter(line => line.startsWith('refused:'))).toHaveLength(1);
+      expect(failure.stderr.toString()).not.toContain(' at parseConfig');
+    }
+  } finally { temp.remove(); }
 });

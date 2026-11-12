@@ -1,0 +1,68 @@
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, readdirSync, rmdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+function raced(error: unknown): boolean {
+  if (['ENOENT', 'EEXIST', 'ENOTEMPTY'].includes((error as NodeJS.ErrnoException).code!)) return true;
+  throw error;
+}
+
+function alive(pid: number): boolean {
+  try { process.kill(pid, 0); return true; }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ESRCH') return false;
+    throw error;
+  }
+}
+
+/** Negative PID selects a POSIX process group, including surviving children.
+ * Atomic directory ownership; never expire a live process or recursively delete a successor. */
+export function acquireLock(directory: string, pid = process.pid): (() => void) | undefined {
+  const holder = `${pid}-${Date.now() - Math.floor(process.uptime() * 1000)}-${randomUUID()}`;
+  const owner = join(directory, holder);
+  try {
+    mkdirSync(directory, { mode: 0o700 });
+    try {
+      mkdirSync(owner);
+      // A paused initializer may resume inside a replacement directory.
+      // Only a sole holder can enter; competing initializers withdraw.
+      const holders = readdirSync(directory);
+      if (holders.length === 1 && holders[0] === holder) {
+        return () => {
+          // Only our exact holder may release this directory.
+          try { rmdirSync(owner); rmdirSync(directory); } catch (error) { raced(error); }
+        };
+      }
+      rmdirSync(owner);
+    } catch (error) { raced(error); }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      raced(error);
+      return undefined;
+    }
+    try {
+      const holders = readdirSync(directory);
+      for (const holder of holders) {
+        const match = /^(-?\d+)-(\d+)-[a-f0-9-]+$/.exec(holder);
+        if (!match || alive(Number(match[1]))) return undefined;
+        rmdirSync(join(directory, holder));
+      }
+      rmdirSync(directory);
+      return acquireLock(directory, pid);
+    } catch (error) { raced(error); }
+  }
+  return undefined;
+}
+
+/** Setup waits with capped backoff; issue publications use acquireLock without waiting. */
+export function waitForLock(directory: string, pid = process.pid): { release: () => void; waited: boolean } {
+  let delay = 10;
+  let waited = false;
+  for (;;) {
+    const release = acquireLock(directory, pid);
+    if (release) return { release, waited };
+    waited = true;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
+    delay = Math.min(delay * 2, 250);
+  }
+}

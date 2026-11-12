@@ -1,4 +1,4 @@
-import { writePrStateLabel } from './pr-state-label.js';
+import { syncIssueStateLabel, writePrStateLabel } from './pr-state-label.js';
 import { historyProtection } from './history-protection.js';
 import type { HistoryProtection } from './github-history.js';
 import { withIssueWriter } from './issue-writer.js';
@@ -193,6 +193,11 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
 /** Preserve the original start through publication failures and explicit same-request retries. */
 function finishMutation(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean, observations?: PublicationObservations, complete = true, readback?: IssueResponse) {
   const result = finishPublication(settings, endpoint, requestId, changed, observations, readback);
+  if (settings.issueStateLabels) {
+    const observed = readback ?? issueResponse.parse(github(endpoint));
+    const receipt = readBodyState(observed.body, observed.html_url)!.requests.find(r => r.id === requestId)!;
+    if (['assign', 'release'].includes(JSON.parse(receipt.operation!).action)) syncIssueStateLabel(settings);
+  }
   if (!complete) return result;
   const version = finishGithubCommand(settings, requestId, 0, observations);
   return { ...result, version };

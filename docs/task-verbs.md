@@ -229,12 +229,13 @@ make task-edit PROJECT=sample ROLE=root SESSION=actual-thread-id ISSUE=N STATE=a
 For state-only edits omit INPUT to keep the existing requirements. Requirements
 edits still use INPUT. A coordinator editing backlog must pass STATE=backlog.
 
-Canonical BODY persistence and compatibility publication hold a nonblocking kernel
+Canonical BODY persistence and compatibility publication hold a nonblocking Node directory
 lock per repository and issue, shared across checkouts through the account cache.
 The lock covers final observation, admission, PATCH and readback. A competing
 local process is refused before writing and must explicitly retry its original
-command. Process exit releases the kernel lock; no timeout or stale lock removal
-is used. This serializes cooperating writers on one host. Writers on different
+command. The holder records its PID and process start time. A dead holder is recovered
+on retry; a live holder is never expired. This serializes cooperating writers on
+one host. Writers on different
 hosts or external GitHub clients still require operational single-writer routing;
 GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
 
@@ -328,3 +329,46 @@ retry uncertain writes. Inspect GitHub before explicitly retrying after a failur
 Board lists open findings with their problem rows and counts. A closing suggestion
 requires every row to be closed and a quiet day; closed fix tasks alone do not
 establish runtime verification. No live findings are modified by tests.
+
+Priorities may be plain names (legacy list order, with no special permissions) or
+objects with `name`, numeric `rank` (higher first), `blocksOtherDeliveries`,
+`ciPrecedence` and `useCapacityReserve`. Omitted switches are false; omitted ranks
+use list position. Rank ties retain configuration order, before dependency/age
+ordering. Board, coordinator briefing and delivery queue share this ranking.
+`deliveryQueue.priorityLabels` remains readable for old configurations; task order
+now follows the project's `priorities`.
+
+The built-in priorities are critical (100), high (80), medium (50), low (20).
+Only critical enables all three switches by default, as shown in
+`examples/factory.yaml`. Use critical for a broken critical path of the product
+or factory cycle, not urgent features. Customize rank and switches in project
+configuration; plain `critical` alone grants no special behavior.
+
+An open task with `blocksOtherDeliveries` blocks ordinary delivery until it is
+closed or its priority is lowered with `task-edit`. Blocking tasks do not block
+each other. Implementation, review and acceptance can continue. Board and
+briefing show this gate first on ordinary PRs. Delivery re-observes open tasks;
+there is no timeout that lifts the gate.
+
+`make ci-dispatch PROJECT=id PR=N SHA=full-sha REF=branch` exposes the existing
+queue dispatch without waiting. `ci-status` prints this command for missing CI;
+`deliver-queue` calls the same function and then waits. Both reuse exact-head
+green or pending evidence and persist a durable dispatch intent before writes.
+
+For `ciPrecedence`, that single path refuses ordinary dispatch while an open
+priority PR's current head lacks green CI. Priority PRs do not block each other.
+Before priority dispatch it cancels identified queued ordinary PR runs,
+rechecking that they have not started. Unknown ownership and running checks
+remain untouched. Cancelled and failed runs recover through the same precedence-aware
+`ci-dispatch` command, with a separate intent bound to the prior run and attempt.
+The queue waits for fresh run evidence rather than treating the displaced run as
+the recovery result. Keep dispatch intents across restarts. A persisted
+`cancellation-pending` phase allows an explicit retry of cancellation. Before
+requesting the workflow, the intent atomically becomes
+`workflow-request-uncertain`; retries then observe without repeating that request.
+Legacy intents without a phase remain uncertain and require reconciliation.
+
+`useCapacityReserve` permits assignment below the project's GitHub reserve.
+GitHub's actual rate-limit refusal remains the hard floor; no numeric floor is
+introduced. Other priorities still stop at the reserve; unknown capacity remains
+unknown.
