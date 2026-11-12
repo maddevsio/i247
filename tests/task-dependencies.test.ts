@@ -1,3 +1,4 @@
+import { admissionRefusal } from '../src/task-state.js';
 import { dependencyHeader as header } from './dependency-fixture.js';
 import { readinessForIssue } from '../src/pr-observation.js';
 import { parseDependencies, observeDependencies, readyDependents, readyTask } from '../src/task-dependencies.js';
@@ -24,12 +25,12 @@ beforeEach(() => {
     const issue = issues.get(number)!;
     if (args!.includes('POST')) {
       writes.push('ready');
-      if (failure !== 'missing-ready') issue.labels.push({ name: 'ready' });
+      if (failure !== 'missing-ready') issue.labels.push({ name: String(args!.find(value => String(value).startsWith('labels[]='))).slice(9) });
       if (failure === 'post') throw new Error('Uncertain POST');
     }
     if (args!.includes('DELETE')) {
       writes.push('remove-waiting');
-      if (failure !== 'waiting') issue.labels = issue.labels.filter(label => label.name !== 'waiting');
+      if (failure !== 'waiting') issue.labels = issue.labels.filter(label => label.name !== decodeURIComponent(String(endpoint).split('/').at(-1)!));
       if (failure === 'delete') throw new Error('Uncertain DELETE');
       if (failure === 'closed') issue.state = 'closed';
       if (failure === 'lost-ready') issue.labels = [];
@@ -112,4 +113,20 @@ it.each([new Error('Promotion unavailable'), 'Transport interrupted'])('defers a
     return transport(command, args, options);
   });
   expect(readyDependents(settings())).toEqual({ promoted: [10], deferred: [{ issue: 9, reason: error instanceof Error ? error.message : error }], discoveryError: null });
+});
+
+it('promotes and admits using resolved label policy, with encoded transport and unchanged state semantics', () => {
+  const policy = { ...configuration().projects.sample.policy, taskReadyLabel: 'available', taskWaitingLabel: 'needs / dependency', taskBacklogLabel: 'later' };
+  const selected = { ...settings(), policy };
+  for (const issue of issues.values()) issue.labels = [{ name: policy.taskWaitingLabel }, { name: 'custom' }];
+  issues.get(11)!.labels.push({ name: policy.taskBacklogLabel });
+  expect(readyDependents(selected).promoted).toEqual([9]);
+  expect(issues.get(9)!.labels).toEqual([{ name: 'custom' }, { name: 'available' }]);
+  expect(readyTask(selected, 9).changed).toBe(false);
+  expect(() => readyTask(selected, 11)).toThrow('Only root');
+  expect(admissionRefusal(['available'], policy)).toBeNull();
+  expect(admissionRefusal(['ready'], policy)).toContain('ready label required');
+  expect(admissionRefusal(['available', 'needs / dependency'], policy)).toContain('waiting blocks');
+  expect(admissionRefusal(['later'], policy)).toContain('backlog blocks');
+  expect(vi.mocked(execFileSync).mock.calls.some(call => call[1]?.some(arg => String(arg).includes('labels=needs%20%2F%20dependency')))).toBe(true);
 });

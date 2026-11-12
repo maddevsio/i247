@@ -28,7 +28,7 @@ export const runTaskEdit: template.TaskCommand = (values, positionals, write) =>
     if (actor.role !== config.topology.coordinator && actor.role !== 'root') throw new VerbRefusal('Only root or the configured coordinator may edit tasks');
     const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
     if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub repository');
-    const settings = readinessForIssue({ ...project.githubReadiness, root: project.root }, number);
+    const settings = readinessForIssue({ ...project.githubReadiness, root: project.root, policy: project.policy }, number);
     return withIssueWriter(settings.repository, number, () => {
     const endpoint = `repos/${settings.repository}/issues/${number}`;
     const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), labels: z.array(z.object({ name: z.string() })), pull_request: z.never().optional() });

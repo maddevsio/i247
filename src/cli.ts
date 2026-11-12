@@ -121,10 +121,9 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   }
   if (command === 'capacity') {
     if (!values.config || !values.role || !values.session || values.db !== undefined || positionals.length !== 1) throw new VerbRefusal('capacity requires config, role and session; no database or extra arguments');
-    if (values.project !== undefined) throw new VerbRefusal('capacity is factory-wide and does not accept project');
     const config = loadConfig(values.config);
     authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
-    return capacitySnapshot(config).then(snapshot => { output(snapshot, () => renderCapacity(snapshot)); });
+    return capacitySnapshot(config, values.project).then(snapshot => { output(snapshot, () => renderCapacity(snapshot)); });
   }
   if (command === 'deliver-queue') {
     if (!values.config || !values.project || !values.role || !values.session || positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'role', 'session', 'format', 'max'].includes(key))) throw new VerbRefusal('deliver-queue requires config, project, coordinator role, session and optional max only');

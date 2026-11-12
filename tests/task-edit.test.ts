@@ -396,3 +396,15 @@ it('preserves unexpected failures rather than relabeling them as input refusals'
   s.f.hook(() => { throw failure; });
   expect(() => s.run()).toThrow(failure);
 });
+
+it('uses project labels and input limits while editing existing tasks', () => {
+  const s = editing();
+  const policy = s.f.config.projects.sample.policy;
+  Object.assign(policy, { taskReadyLabel: 'available', taskWaitingLabel: 'dependent', taskBacklogLabel: 'later' });
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  s.run(['--dry-run', '--format', 'json']);
+  expect(JSON.parse(s.output.at(-1)!).labels).toContain('available');
+  policy.taskInputBytes = 5;
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  expect(() => s.run(['--dry-run'])).toThrow('Task input exceeds 5 bytes');
+});

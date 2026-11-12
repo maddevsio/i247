@@ -319,3 +319,20 @@ it('returns the same issue when completion PATCH persisted but its response was 
   expect(s.gh.mock.calls.filter(call => call[1]!.includes('POST'))).toHaveLength(1);
   expect(s.gh.mock.calls.filter(call => call[1]!.includes('PATCH'))).toHaveLength(1);
 });
+
+it('uses configured task labels and input byte limits before creation', () => {
+  const s = scenario();
+  Object.assign(s.config.projects.sample.policy, { taskReadyLabel: 'custom-ready', taskWaitingLabel: 'custom-wait', taskBacklogLabel: 'custom-backlog' });
+  files.writeFileSync(s.configPath, JSON.stringify(s.config));
+  s.run(['--dry-run']);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['custom-ready'] });
+  s.run(['--dry-run', '--state', 'backlog']);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['custom-backlog'] });
+  s.gh.mockReturnValue(JSON.stringify({ number: 2, state: 'open' }));
+  s.run(['--dry-run', '--depends', '#2']);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['custom-wait'] });
+  s.config.projects.sample.policy.taskInputBytes = Buffer.byteLength(source.trim()) - 1;
+  files.writeFileSync(s.configPath, JSON.stringify(s.config)); s.gh.mockClear();
+  expect(() => s.run(['--dry-run'])).toThrow('Task input exceeds');
+  expect(s.gh).not.toHaveBeenCalled();
+});

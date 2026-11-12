@@ -53,3 +53,15 @@ it('maps the Make entry result to a failing or successful exit code and forwards
     }
   } finally { process.argv = args; process.exitCode = exitCode; }
 });
+
+it('reads a non-main GitHub default when no base override is supplied and fails closed on missing repository facts', () => {
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  execute.mockReturnValue(observed(0)).mockReturnValueOnce(observed(0, JSON.stringify({ defaultBranchRef: { name: 'trunk' } }))).mockReturnValueOnce(observed(0, 'base'));
+  expect(runCheckFast('')).toBe(true);
+  expect(execute).toHaveBeenCalledWith('git', ['merge-base', 'HEAD', 'origin/trunk'], expect.any(Object));
+  for (const result of [observed(1), { error: new Error('missing'), status: 0 }, observed(0, '{}'), observed(0, 'invalid')]) {
+    execute.mockReset().mockReturnValue(result as ReturnType<typeof spawnSync>);
+    expect(() => runCheckFast('')).toThrow();
+    expect(execute).toHaveBeenCalledOnce();
+  }
+});

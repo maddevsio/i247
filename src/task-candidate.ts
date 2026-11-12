@@ -38,9 +38,9 @@ export function taskCandidate(config: ReadinessConfig, status: Status) {
       projected.phase = '⏳ pending — current candidate result required';
       projected.next = 'Reconcile the live PR and publish task-result for its current head';
     } else if (behind !== 0) {
-      projected.phase = behind === null ? '⏳ pending — base ancestry unknown' : '⏳ pending — behind main';
+      projected.phase = behind === null ? '⏳ pending — base ancestry unknown' : '⏳ pending — behind the PR base';
       projected.reason = 'Current base integration must be verified before delivery.';
-      projected.next = 'Implementer: verify base ancestry; behind main — merge origin/main, rerun CI, task-result';
+      projected.next = 'Implementer: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-result';
       projected.trigger = 'Current base integrated and exact-head evidence published';
     } else if (ci?.status !== 'success') {
       projected.phase = '⏳ pending — exact-head CI required';

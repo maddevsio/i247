@@ -12,7 +12,7 @@ import { observeCi, prStatus } from './pr-status.js';
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-  const settings = project.githubReadiness;
+  const settings = { ...project.githubReadiness, policy: project.policy };
   const root = `repos/${settings.repository}`;
   const issues = githubPages(`${root}/issues?state=all`, issueSchema.extend({ pull_request: z.object({}).optional() })).filter(issue => !issue.pull_request);
   const pulls = githubPages(`${root}/pulls?state=open`, pullSchema.extend({ merged: z.boolean().default(false) }));
@@ -44,7 +44,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
     } else if (candidates.length > 1) {
       actor = 'coordinator'; next = 'Reconcile multiple candidate PRs';
     } else if (!task.assignment?.active) {
-      actor = 'coordinator'; next = 'Verify admission and assign implementer'; actionable = task.labels.includes('ready');
+      actor = 'coordinator'; next = 'Verify admission and assign implementer'; actionable = task.labels.includes(project.policy.taskReadyLabel);
     } else if (!task.requirementsCurrent || task.publication.some(item => item.status === 'pending')) {
       next = task.next; actionable = true;
     } else if (readiness) {

@@ -1,4 +1,4 @@
-import { policySchema, validatePolicy } from './policy.js';
+import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { maximumMetadataBudgetBytes } from './body-budget.js';
 import { resolve } from 'node:path';
@@ -24,7 +24,7 @@ const outcomeRows = z.array(z.strictObject({
 
 const configSchema = z.strictObject({
   version: z.literal(1),
-  policy: policySchema.prefault({}),
+  policy: policySchema.partial().prefault({}),
   harnessSmoke: z.array(z.strictObject({ project: identifier, config: text, issue: z.number().int().positive(), pr: z.number().int().positive() })).min(1).optional(),
   t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/) }).optional(),
   projects: dictionary(z.strictObject({
@@ -95,7 +95,7 @@ const configSchema = z.strictObject({
     coordinator: identifier,
     observers: z.array(identifier).refine(unique, 'Observers must be unique'),
   }),
-}).transform(config => ({ ...config, policy: validatePolicy(config.policy), projects: Object.fromEntries(Object.entries(config.projects).map(([id, project]) => [id, { ...project, policy: validatePolicy({ ...config.policy, ...project.policy }) }])) }));
+}).transform(config => ({ ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }), projects: Object.fromEntries(Object.entries(config.projects).map(([id, project]) => [id, { ...project, policy: validatePolicy({ ...defaultPolicy, ...config.policy, ...project.policy }) }])) }));
 
 export type Capability = z.infer<typeof capabilitySchema>;
 export type FactoryConfig = z.infer<typeof configSchema>;

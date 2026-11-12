@@ -1,3 +1,4 @@
+import type { Policy } from './policy.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { assertBodyBudget, githubBodyByteLimit } from './body-budget.js';
 import { readBodyState, type BodyState } from './github-body.js';
@@ -7,7 +8,7 @@ import { githubExec as execFileSync } from './github-process.js';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 
-type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string };
+type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string; policy?: Policy };
 export type ReadinessConfig = ProjectReadiness & NonNullable<ProjectReadiness['taskDefaults']> & { issue: number };
 
 /** Every issue uses the same configured task criteria. */

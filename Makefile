@@ -31,7 +31,7 @@ test:
 check:
 	npm run check
 
-CHECK_FAST_BASE ?= origin/main
+CHECK_FAST_BASE ?=
 check-fast:
 	@node --import tsx src/check-fast-main.ts "$$CHECK_FAST_BASE"
 
@@ -41,7 +41,7 @@ briefing:
 	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --role "$$ROLE" --project "$$PROJECT" briefing
 
 capacity:
-	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --role "$$ROLE" --session "$$SESSION" capacity
+	@node --import tsx src/main.ts --format "$$FORMAT" --config "$$CONFIG" --role "$$ROLE" --session "$$SESSION" $(if $(PROJECT),--project "$$PROJECT") capacity
 
 # Explicit candidate identity; optional run and PR merge-ref verification.
 SHA ?=

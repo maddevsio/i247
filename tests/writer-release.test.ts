@@ -22,13 +22,15 @@ it('admits only clean primary main at origin/main or activated verified runtime 
   const temp = temporaryDirectory('writer-release-');
   vi.stubEnv('HARNESS_RUNTIME', temp.path);
   const source = process.cwd();
+  let defaultBranch = 'main';
   let branch = 'feature', dirty = '', remote = 'a', common = '.git', marker = false, activated = false, saved = 'a';
   vi.spyOn(fs, 'existsSync').mockImplementation(path => String(path).endsWith('.verified-runtime.json') ? marker : activated);
   vi.spyOn(fs, 'realpathSync').mockReturnValue(source);
   vi.spyOn(fs, 'readFileSync').mockImplementation(() => JSON.stringify({ sha: saved }));
   const spawn = vi.mocked(processes.spawnSync).mockImplementation((_cmd, args) => {
+    if (_cmd === 'gh') return { status: 0, stdout: JSON.stringify({ defaultBranchRef: { name: defaultBranch } }) } as ReturnType<typeof processes.spawnSync>;
     const command = (args as string[]).join(' ');
-    const stdout = command === 'rev-parse HEAD' ? 'a' : command.startsWith('status') ? dirty : command.startsWith('symbolic-ref') ? branch : command === 'rev-parse origin/main' ? remote : common;
+    const stdout = command === 'rev-parse HEAD' ? 'a' : command.startsWith('status') ? dirty : command.startsWith('symbolic-ref') ? branch : command === `rev-parse origin/${defaultBranch}` ? remote : common;
     return { status: 0, stdout } as ReturnType<typeof processes.spawnSync>;
   });
   const check = () => requireReleasedWriter(false, 'examples/factory.yaml', 'sample');
@@ -36,6 +38,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
   try {
     requireReleasedWriter(true, '', 'sample'); expect(spawn).not.toHaveBeenCalled();
     refused(); branch = 'main'; check();
+    defaultBranch = 'trunk'; refused(); branch = 'trunk'; check();
     remote = 'b'; refused(); remote = 'a'; common = '/another/.git'; refused(); common = '.git';
     dirty = ' M src/cli.ts'; refused(); dirty = '';
     branch = 'HEAD'; marker = true; refused(); activated = true; check();

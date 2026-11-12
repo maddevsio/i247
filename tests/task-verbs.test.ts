@@ -892,7 +892,7 @@ it('refuses delivery of green reviewed heads behind the current base before any 
   assign(); review(); f.pull.draft = false;
   const original = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 1 }) : original(...args));
-  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('behind main: Merge origin/main, rerun CI, task-result');
+  expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('behind the PR base: Merge the PR base branch, rerun CI, task-result');
   expect(f.pull.merged).toBe(false);
   expect(f.issues.get(8)!.state).toBe('open');
   expect(vi.mocked(child.execFileSync).mock.calls.some(c => c[1]?.[0] === 'pr' || c[1]?.[0] === 'issue')).toBe(false);
@@ -1082,4 +1082,25 @@ it('preserves a refusal before the first receipt without manufacturing completio
   f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 1;
   expect(() => assign('implementer', 'new-owner')).toThrow(VerbRefusal);
   expect(f.issues.get(8)!.body).toBe('## New task\n');
+});
+
+it('enforces project NOTES overrides on meaning-only and raw decision commands before GitHub access', () => {
+  configured(); assign();
+  f.config.projects.sample.policy.decisionNotesCharacters = 8;
+  vi.mocked(child.execFileSync).mockClear();
+  expect(() => run('review', { pr: 17, verdict: 'approve', notes: '123456789' }, actors.reviewer)).toThrow('NOTES limit is 8');
+  expect(vi.mocked(child.execFileSync)).not.toHaveBeenCalled();
+  expect(() => recordGithubDecision(f.config, actors.reviewer, { projectId: 'sample', issue: 8, expectedVersion: f.state().version,
+    requestId: 'bounded-notes', action: 'record', assignmentId: f.state().decisionAssignments.at(-1)!.id, purpose: 'review',
+    pr: 17, sha: candidateSha, workCycle: 1, scope: ['REVIEW'], verdict: 'passed', evidence: ['https://example.com'], reason: '123456789' })).toThrow('NOTES limit is 8');
+  expect(vi.mocked(child.execFileSync)).not.toHaveBeenCalled();
+});
+
+it('accepts configured NOTES above the historical default and preserves evidence through the normal publisher', () => {
+  configured(); assign();
+  f.config.projects.sample.policy.decisionNotesCharacters = 17000;
+  const notes = 'x'.repeat(17000);
+  run('review', { pr: 17, verdict: 'approve', notes }, actors.reviewer);
+  expect(comments.at(-1)!.body).toContain(notes);
+  expect(f.state().decisions.at(-1)!.reason).toBe(notes.slice(0, 500));
 });

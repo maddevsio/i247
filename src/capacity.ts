@@ -1,3 +1,4 @@
+import type { Policy } from './policy.js';
 import { githubCore } from './github-process.js';
 import { builtinCapacity } from './capacity-native.js';
 import { createHash } from 'node:crypto';
@@ -73,24 +74,26 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>, freshMill
 }
 
 /** Advisory observations only: no model calls, routing or polling. */
-export async function capacitySnapshot(config: FactoryConfig): Promise<Snapshot> {
+export async function capacitySnapshot(config: FactoryConfig, projectId?: string): Promise<Snapshot> {
+  if (projectId !== undefined && !Object.hasOwn(config.projects, projectId)) throw new Error('Unknown project');
+  const policy = projectId === undefined ? config.policy : config.projects[projectId].policy;
   const core = githubCore();
   const reserve = Math.max(...Object.values(config.projects).map(project => project.capacity.github.reserve));
-  return { ...await subscriptionCapacity(config), github: core ? { ...core, reserve, status: core.remaining < reserve ? 'low' as const : 'available' as const } : null };
+  return { ...await subscriptionCapacity(config, policy), github: core ? { ...core, reserve, status: core.remaining < reserve ? 'low' as const : 'available' as const } : null };
 }
 
-async function subscriptionCapacity(config: FactoryConfig): Promise<Snapshot> {
+async function subscriptionCapacity(config: FactoryConfig, policy: Policy): Promise<Snapshot> {
   const source = config.capacitySource;
-  if (!source) return builtinCapacity(config.policy.capacityHistoryMs);
+  if (!source) return builtinCapacity(policy.capacityHistoryMs);
   const key = createHash('sha256').update(JSON.stringify([source.command, source.cwd])).digest('hex');
   const now = Date.now();
   try {
     const cache = cacheSchema.parse(JSON.parse(readFileSync(source.cacheFile, 'utf8')));
-    if (cache.snapshot.status === 'available' && cache.key === key && now >= cache.stored_at && now - cache.stored_at < config.policy.capacityReuseMs) {
-      return current({ ...cache.snapshot, cached: true }, now, config.policy.capacityFreshMs);
+    if (cache.snapshot.status === 'available' && cache.key === key && now >= cache.stored_at && now - cache.stored_at < policy.capacityReuseMs) {
+      return current({ ...cache.snapshot, cached: true }, now, policy.capacityFreshMs);
     }
   } catch { /* Missing or invalid local cache is a cache miss, never capacity evidence. */ }
-  const snapshot = collect(source, config.policy.capacityFreshMs);
+  const snapshot = collect(source, policy.capacityFreshMs);
   if (snapshot.status !== 'available') return snapshot;
   try {
     mkdirSync(dirname(source.cacheFile), { recursive: true });

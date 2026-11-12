@@ -103,7 +103,7 @@ export async function collectCodex(historyMs = defaultPolicy.capacityHistoryMs):
       }));
       if (!pools.some(pool => pool.windows.length > 0)) throw new QuotaFailure('schema_mismatch');
       return observedQuota('codex.app_server.account_rate_limits_read', pools, limits.ordinaryUsageAllowed ?? null);
-    }, historyMs);
+    }, undefined, historyMs);
     return { product: 'codex', quota };
   } catch (error) {
     return { product: 'codex', quota: failedQuota(quotaReason(error)) };

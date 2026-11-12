@@ -1,3 +1,4 @@
+import { defaultPolicy } from './policy.js';
 import { retirePublications, supersedePublications } from './publication-state.js';
 import { readBodyState, refusePendingPublication } from './github-body.js';
 import { VerbRefusal } from './verb-refusal.js';
@@ -43,10 +44,11 @@ const issueSchema = z.object({ number: z.number().int().positive(), body: z.stri
 
 /** Label intent is persisted as ready before waiting is removed; explicit retries read native facts. */
 export function readyTask(settings: ReadinessConfig, number: number) {
+  const policy = settings.policy ?? defaultPolicy;
   const endpoint = `repos/${settings.repository}/issues/${number}`;
   const observe = () => issueSchema.extend({ number: z.literal(number) }).parse(github(endpoint));
   const issue = observe();
-  if (issue.labels.some(l => l.name === 'backlog')) throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
+  if (issue.labels.some(l => l.name === policy.taskBacklogLabel)) throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
   const metadata = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${number}`);
   supersedePublications(settings, metadata);
   refusePendingPublication(metadata);
@@ -58,27 +60,28 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   const retired = retirePublications(settings, number);
   const labels = issue.labels.map(label => label.name);
   const mutate = (args: string[]) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
-  if (!labels.includes('ready')) mutate([`${endpoint}/labels`, '--method', 'POST', '-f', 'labels[]=ready']);
-  if (!observe().labels.some(label => label.name === 'ready')) throw new Error('Ready label readback failed; retry task-ready');
-  if (labels.includes('waiting')) mutate([`${endpoint}/labels/waiting`, '--method', 'DELETE']);
+  if (!labels.includes(policy.taskReadyLabel)) mutate([`${endpoint}/labels`, '--method', 'POST', '-f', `labels[]=${policy.taskReadyLabel}`]);
+  if (!observe().labels.some(label => label.name === policy.taskReadyLabel)) throw new Error('Ready label readback failed; retry task-ready');
+  if (labels.includes(policy.taskWaitingLabel)) mutate([`${endpoint}/labels/${encodeURIComponent(policy.taskWaitingLabel)}`, '--method', 'DELETE']);
   const after = observe();
-  if (after.state !== 'open' || !after.labels.some(label => label.name === 'ready') || after.labels.some(label => label.name === 'waiting')) throw new Error('Ready transition readback failed; retry task-ready');
-  return { issue: number, dependencies, changed: retired || !labels.includes('ready') || labels.includes('waiting') };
+  if (after.state !== 'open' || !after.labels.some(label => label.name === policy.taskReadyLabel) || after.labels.some(label => label.name === policy.taskWaitingLabel)) throw new Error('Ready transition readback failed; retry task-ready');
+  return { issue: number, dependencies, changed: retired || !labels.includes(policy.taskReadyLabel) || labels.includes(policy.taskWaitingLabel) };
 }
 
 const promotionError = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 /** Recompute only waiting open dependents of the verified closed issue. */
 export function readyDependents(settings: ReadinessConfig) {
+  const policy = settings.policy ?? defaultPolicy;
   let issues: z.infer<typeof issueSchema>[];
   try {
-    issues = githubPages(`repos/${settings.repository}/issues?state=open&labels=waiting`, issueSchema);
+    issues = githubPages(`repos/${settings.repository}/issues?state=open&labels=${encodeURIComponent(policy.taskWaitingLabel)}`, issueSchema);
   } catch (error) {
     return { promoted: [], deferred: [], discoveryError: promotionError(error) };
   }
   const promoted: number[] = [];
   const deferred: { issue: number; reason: string }[] = [];
-  for (const issue of issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'backlog') && issue.labels.some(label => label.name === 'waiting') && parseDependencies(issue.body ?? '')?.includes(settings.issue))) {
+  for (const issue of issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === policy.taskBacklogLabel) && issue.labels.some(label => label.name === policy.taskWaitingLabel) && parseDependencies(issue.body ?? '')?.includes(settings.issue))) {
     try {
       if (observeDependencies(settings.repository, issue.body!).items.every(item => item.satisfied)) promoted.push(readyTask(settings, issue.number).issue);
     } catch (error) {

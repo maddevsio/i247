@@ -91,9 +91,9 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   }
   if (pending) blockers.unshift({ criterion: 'Publication pending', owner: config.bodyWriter, next: `Retry operation ${pending.id} with the same request` });
   if (!facts.pull.merged && facts.pull.state === 'open' && facts.behind !== 0) {
-    const base = facts.pull.base?.ref ?? 'main';
-    blockers.unshift({ criterion: facts.behind === null ? 'Base ancestry unknown' : `behind ${base}`, owner: 'Implementer',
-      next: `Merge origin/${base}, rerun CI, task-result` });
+    const base = facts.pull.base?.ref;
+    blockers.unshift({ criterion: facts.behind === null ? 'Base ancestry unknown' : `behind ${base ?? 'the PR base'}`, owner: 'Implementer',
+      next: `Merge ${base ? `origin/${base}` : 'the PR base branch'}, rerun CI, task-result` });
   }
   const first = blockers[0];
   return { version: 1, kind: 'pr-readiness', repository: config.repository, pr: facts.pull.number,
