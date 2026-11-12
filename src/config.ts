@@ -30,6 +30,8 @@ const configSchema = z.strictObject({
   projects: dictionary(z.strictObject({
     root: text,
     policy: policySchema.partial().prefault({}),
+
+    priorities: z.array(identifier).min(1).refine(unique, 'Priorities must be unique').default(['high', 'medium', 'low']),
     findingClasses: z.array(identifier).min(1).refine(unique, 'Finding classes must be unique').default(['race', 'stall', 'status-lie', 'contract', 'env', 'process', 'safety']),
     operatingRules: z.array(z.strictObject({
       id: identifier, text: z.string().trim().min(1).max(300),

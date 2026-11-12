@@ -4,7 +4,7 @@ import type { HistoryProtection } from './github-history.js';
 import { withIssueWriter } from './issue-writer.js';
 import { boundHistory } from './github-history.js';
 import { earlierDecisionScopes, requireEarlierDecisions, decisionsFor, decisionPermission } from './decisions.js';
-import { supersedePublications } from './publication-state.js';
+import { retirePublications, supersedePublications } from './publication-state.js';
 import { rethrowGithubRateLimit } from './github-process.js';
 import { VerbRefusal } from './verb-refusal.js';
 import * as decisionNotes from './decision-notes.js';
@@ -112,7 +112,7 @@ function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessC
 
 function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig, observations?: PublicationObservations) {
   const pull = observations?.candidate?.pull;
-  supersedePublications(settings, state, pull ? number => number === pull.number ? pull : observePull(settings, number) : undefined);
+  supersedePublications(settings, state, pull ? number => number === pull.number ? pull : observePull(settings, number) : undefined, before.body);
   const protection = historyProtection(settings, state, pull);
   boundHistory(state, undefined, protection.heads, false, protection.carried);
   const body = issueBody(before, bodyStateSchema.parse(state), settings, protection);
@@ -131,15 +131,15 @@ function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, s
 function publicationError(error: unknown): Error {
   const detail = error instanceof Error ? error.message + ('stderr' in error ? String(error.stderr) : '') : '';
   const http = /\bHTTP[ :]+([45]\d{2})\b/i.exec(detail);
-  if (http) return new Error(`GitHub API error (HTTP ${http[1]})`);
+  if (http) return new VerbRefusal(`GitHub API error (HTTP ${http[1]})`);
   const fact = /^(BODY readback mismatch|Publication readback mismatch|PR facts changed before publication|Publication candidate SHA is stale|Issue changed before write|Publication requirements\/cycle (?:are stale|changed)|Authorized candidate publication did not complete|Confirmed candidate changed)\b/.exec(detail);
   if (fact) {
     const changed = /^(?:PR facts changed before publication|Issue changed before write): ([a-z_, ]+); reconcile and explicitly retry$/.exec(detail);
     const names = changed?.[1].split(', ').filter(name => ['head', 'body', 'draft', 'state', 'merged', 'merge_commit_sha', 'number', 'html_url', 'user', 'issue', 'checks', 'reviews', 'ci', 'issue metadata version', 'issue body'].includes(name));
-    return new Error(`Publication error: ${fact[1]}${names?.length ? ': ' + names.join(', ') : ''}`);
+    return new VerbRefusal(`Publication error: ${fact[1]}${names?.length ? ': ' + names.join(', ') : ''}`);
   }
   const kind = error instanceof Error && /^(Error|TypeError|SyntaxError|RangeError|ZodError)$/.test(error.name) ? error.name : 'Unknown error';
-  return new Error(`${kind}: publication failed; no safe diagnostic fact available`);
+  return new VerbRefusal(`${kind}: publication failed; no safe diagnostic fact available`);
 }
 
 function finishPublication(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean, observations?: PublicationObservations, readback?: IssueResponse) {
@@ -283,12 +283,15 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const before = observations?.issue ?? issueResponse.parse(github(endpoint));
   if (before.number !== input.issue) throw new Error('GitHub returned another issue');
   const current = readBodyState(before.body, before.html_url);
-  supersedePublications(settings, current, observations?.candidate ? number => number === observations.candidate!.pull.number ? observations.candidate!.pull : observePull(settings, number) : undefined);
+  supersedePublications(settings, current, observations?.candidate ? number => number === observations.candidate!.pull.number ? observations.candidate!.pull : observePull(settings, number) : undefined, before.body);
   refusePendingPublication(current, input.requestId, actor);
   const hash = digest({ actor, input });
   const previous = current?.requests.find(r => r.id === input.requestId);
   if (previous) {
-    if (previous.publication?.status === 'superseded') throw new VerbRefusal('Publication superseded; never retry this request');
+    if (previous.publication?.status === 'superseded') {
+      retirePublications(settings, input.issue);
+      throw new VerbRefusal(`Publication superseded; re-check current requirements and run make task-reconcile PROJECT=${input.projectId} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${input.issue}`);
+    }
     if (previous.digest !== hash) throw new Error('Request ID already has a different actor or payload');
     if (input.action === 'assign-decision') requireDecisionAssignment(settings, current!, input.purpose);
     const tool = ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update';

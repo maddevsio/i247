@@ -159,7 +159,7 @@ it('retains an optional Found in row when editing requirements', () => {
 it('refuses edits during another publication before any write and names its owner', () => {
   const s = editing();
   const state = taskFixtures.pendingPublicationState('pending-result');
-  s.f.setState(state);
+  s.f.setState(state, taskFixtures.canonicalText);
   const before = s.f.issues.get(8)!.body;
   expect(() => s.run(['--format', 'json'])).toThrow(/pending-result.*implementer/);
   expect(s.f.issues.get(8)!.body).toBe(before);
@@ -411,8 +411,10 @@ it('uses project labels and input limits while editing existing tasks', () => {
   const policy = s.f.config.projects.sample.policy;
   Object.assign(policy, { taskReadyLabel: 'available', taskWaitingLabel: 'dependent', taskBacklogLabel: 'later' });
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
-  s.run(['--dry-run', '--format', 'json']);
-  expect(JSON.parse(s.output.at(-1)!).labels).toContain('available');
+  s.f.config.projects.sample.priorities = ['urgent'];
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  s.run(['--dry-run', '--priority', 'urgent', '--format', 'json']);
+  expect(JSON.parse(s.output.at(-1)!).labels).toEqual(['ready', 'available', 'priority:urgent']);
   policy.taskInputBytes = 5;
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run(['--dry-run'])).toThrow('Task input exceeds 5 bytes');
@@ -428,4 +430,40 @@ it('accepts canonical label casing on edit readback and reuses a completed case-
   const requests = s.f.state().requests.length;
   s.run();
   expect(s.f.state().requests).toHaveLength(requests);
+});
+
+it('replaces every priority label, retains unrelated labels and recovers a priority-only retry', () => {
+  const s = editing();
+  const task = s.f.issues.get(8)!;
+  task.labels = [{ name: 'ready' }, { name: 'Priority:Low' }, { name: 'PRIORITY:legacy' }, { name: 'priority:HIGH' }, { name: 'custom' }];
+  const args = s.args.filter((_, i) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(i));
+  const before = task.body;
+  expect(() => s.run(['--priority', 'urgent'], args)).toThrow('PRIORITY must be');
+  expect(s.f.calls).toHaveLength(0);
+  let writes = 0;
+  s.f.hook((_endpoint, patch) => { if (patch && ++writes === 2) throw new Error('Priority patch interrupted'); });
+  expect(() => s.run(['--priority', 'medium', '--format', 'json'], args)).toThrow('Priority patch interrupted');
+  s.f.hook();
+  s.run(['--priority', 'medium', '--format', 'json'], args);
+  expect(task.labels.map(label => label.name).sort()).toEqual(['custom', 'priority:medium', 'ready']);
+  expect(JSON.parse(s.output[0]).body).not.toBe(before);
+  const count = s.f.state().requests.length;
+  s.run(['--priority', 'medium'], args);
+  expect(s.f.state().requests).toHaveLength(count);
+  s.run(['--priority', 'low'], args);
+  expect(task.labels).toEqual([{ name: 'custom' }, { name: 'ready' }, { name: 'priority:low' }]);
+});
+
+it('accepts GitHub label capitalization on readback and reuses the completed edit receipt', () => {
+  const s = editing();
+  const task = s.f.issues.get(8)!;
+  s.f.afterWrite(() => {
+    task.labels = task.labels.map(label => label.name === 'priority:medium' ? { name: 'Priority:MeDiUm' } : label);
+  });
+  s.run(['--priority', 'medium']);
+  expect(task.labels.map(label => label.name)).toEqual(['ready', 'Priority:MeDiUm']);
+  const requests = s.f.state().requests.length;
+  s.run(['--priority', 'medium']);
+  expect(s.f.state().requests).toHaveLength(requests);
+  expect(task.labels.map(label => label.name)).toEqual(['ready', 'Priority:MeDiUm']);
 });

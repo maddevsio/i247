@@ -66,6 +66,7 @@ it('aggregates the complete workflow with one read per collection and unique CI 
   issues = [issue(1), issue(2, started), ...[3, 4, 5, 6].map(n => issue(n, owned(n, n - 3))), issue(7, null, dependencyHeader('#8')), issue(8), issue(9, null, body, 'closed')];
   pulls = [3, 4, 5, 6].map(n => pull(n));
   const board = projectBoard(config, 'sample', Date.parse(bodyTime));
+  board.tasks.sort((a, b) => a.issue - b.issue);
   expect(board.tasks.map(t => t.next.action)).toEqual(['Verify admission and assign implementer', 'Implement candidate', 'Publish task-result (CI green)',
     'Obtain independent review', 'Obtain independent acceptance', 'Run guarded deliver', 'Wait for dependencies; inspect task-status', 'Verify admission and assign implementer']);
   expect(board.tasks[6].dependencies.items[0].satisfied).toBe(false);
@@ -83,6 +84,7 @@ it('preserves unknown sources, dependencies, conflicts, stale evidence and publi
     issue(6, null, dependencyHeader('#7')), issue(7, null, body, 'closed'), { ...issue(88), pull_request: {} }];
   pulls = [pull(3), { ...pull(3), number: 200 }, pull(4)];
   const board = projectBoard(config, 'sample');
+  board.tasks.sort((a, b) => a.issue - b.issue);
   expect(board.tasks).toHaveLength(6);
   expect(board.tasks[0].next.action).toContain('dependencies'); expect(board.tasks[1].dependencies.items[0].state).toBe('unknown');
   expect(board.tasks[2].next.action).toContain('multiple'); expect(board.tasks[3].next.action).toContain('task-reconcile');
@@ -223,4 +225,22 @@ it('shares the bounded detail observation when two task reports reference one PR
   const board = projectBoard(config, 'sample');
   expect(board.tasks.map(task => task.pr?.number)).toEqual([101, 101]);
   expect(calls).toHaveLength(3);
+});
+
+it('orders ready tasks by configured priority, dependency readiness and age in board and coordinator briefing', () => {
+  const labeled = (number: number, labels: string[], text = body) => ({ ...issue(number, null, text), labels: labels.map(name => ({ name })) });
+  issues = [labeled(1, ['ready']), labeled(2, ['ready', 'priority:low']), labeled(3, ['ready', 'priority:high'], dependencyHeader('#99')),
+    labeled(4, ['ready', 'Priority:High']), labeled(5, ['ready', 'PRIORITY:HIGH']), labeled(6, ['ready', 'priority:alien']), labeled(7, ['backlog', 'priority:high'])];
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks.map(task => task.issue)).toEqual([4, 5, 3, 2, 1, 6, 7]);
+  expect(board.tasks.map(task => task.priority)).toEqual(['high', 'high', 'high', 'low', 'unprioritized', 'unprioritized', 'high']);
+  expect(renderBoard(board)).toContain('priority: unprioritized');
+  config.projects.sample.priorities = ['low', 'high'];
+  expect(projectBoard(config, 'sample').tasks[0].issue).toBe(2);
+  for (const format of ['json', 'text']) {
+    const output: string[] = [];
+    runCli(['briefing', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'coordinator', '--format', format], value => output.push(value));
+    if (format === 'json') expect(JSON.parse(output[0]).board.tasks.map((task: { issue: number }) => task.issue)).toEqual([4, 5, 3, 2, 1, 6, 7]);
+    else expect(output[0]).toContain(renderBoard(board));
+  }
 });

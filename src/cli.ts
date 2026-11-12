@@ -32,7 +32,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
 
     row: { type: 'string' }, status: { type: 'string' }, problem: { type: 'string' },
     class: { type: 'string' }, 'fixed-by': { type: 'string' }, 'found-in': { type: 'string' },
-    state: { type: 'string' }, max: { type: 'string' }, title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
+    priority: { type: 'string' }, state: { type: 'string' }, max: { type: 'string' }, title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
     'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
     wait: { type: 'boolean' }, sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
@@ -148,7 +148,10 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   if (command === 'briefing') {
     if (!values.config || !values.role || !values.project) throw new VerbRefusal('briefing requires --config PATH --role ROLE --project PROJECT');
     if (positionals.length !== 1 || values.db !== undefined || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config, --role and --project; task context is optional separate input');
-    const source = startupContext(loadConfig(values.config), values.role, values.project, values.config);
+    const config = loadConfig(values.config);
+    const context = JSON.parse(startupContext(config, values.role, values.project, values.config));
+    if (values.role === config.topology.coordinator && config.projects[values.project].githubReadiness) context.board = projectBoard(config, values.project);
+    const source = JSON.stringify(context, null, 2) + '\n';
     write(values.format === 'json' ? source : renderBriefing(source));
     return;
   }

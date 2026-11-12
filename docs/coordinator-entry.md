@@ -28,3 +28,8 @@ Project `operatingRules` contain unique `id`, `text` (1–300 characters),
 Closed expiry issues mark rules expired with “remove from config” guidance;
 unavailable observations remain unknown and visible. Remove expired entries
 through reviewed config changes. Cross-repository expiry uses the named repository.
+
+Pick the next ready task in board order: configured priority, dependency readiness,
+then age. Coordinator briefing includes the same board. Change priority through
+`make task-edit ... PRIORITY=<configured-name>`, so it survives a coordinator
+restart; chat messages do not change task priority.

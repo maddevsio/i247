@@ -11,9 +11,10 @@ it('resolves defaults, factory policy and partial project overrides without cros
   const { policy: omitted, ...project } = config.projects.sample;
   expect(omitted).toEqual(defaultPolicy);
   const parsed = parseConfig({ ...config, policy: { ciWaitInitialMs: 7, decisionNotesCharacters: 18000 }, projects: {
-    sample: { ...project, policy: { ciWaitMaxMs: 17 } }, other: project,
+    sample: { ...project, priorities: ['urgent', 'routine'], policy: { ciWaitMaxMs: 17 } }, other: project,
   } });
   expect(parsed.policy).toEqual({ ...defaultPolicy, ciWaitInitialMs: 7, decisionNotesCharacters: 18000 });
+  expect(parsed.projects.sample.priorities).toEqual(['urgent', 'routine']);
   expect(parsed.projects.sample.policy).toEqual({ ...parsed.policy, ciWaitMaxMs: 17 });
   expect(parsed.projects.other.policy).toEqual(parsed.policy);
   const source = startupContext(parsed, 'implementer', 'sample');

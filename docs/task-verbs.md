@@ -82,7 +82,7 @@ it with `task-release TARGET_ROLE=reviewer`, then assigns it again before review
 
 If publication fails, repeat the same command with the same notes and arguments.
 It recovers the saved receipt and observes an existing matching comment before
-posting again. A pending publication is superseded when its PR head changes or the PR closes or merges. Superseded receipts remain visible in task and PR status, retain their decisions for the original SHA, do not block writers, and cannot be retried. Every successful metadata or body publisher persists observed retirement before its external side effects, including task-edit, task-ready and deliver. Restoring a prior head or reopening a PR cannot revive a retired request.
+posting again. A pending publication is superseded when its requirements or work cycle become stale, its PR head changes, or the PR closes or merges. Retrying a stale receipt persists retirement and refuses with the owner’s task-reconcile command. Superseded receipts remain visible in task and PR status, retain their decisions for the original SHA, do not block writers, and cannot be retried. Every successful metadata or body publisher persists observed retirement before its external side effects, including task-edit, task-ready and deliver. Restoring a prior head or reopening a PR cannot revive a retired request.
 
 A write waits for another actor whose command receipt has started but not finished, including the interval after canonical persistence and before confirmed publication. The refusal names the actor alias, verb and request. Superseded publications do not retain admission. Pending publications retry in persisted request order: only the oldest may retry now, as named by task-status. Younger requests wait for it to finish. While a publication is pending, new requests on that issue are refused; the named owner must retry the original command. Review, decision and result retries retain the original candidate SHA. If the head changed, re-check the new head and provide a new scoped report instead of replaying the original evidence. Later configured decision purposes require earlier purposes to have published passing decisions for the same head.
 
@@ -166,7 +166,7 @@ when invoking trusted code from the verified runtime or clean main checkout.
 `task-start`, `task-result`, `review`, `decide` and `task-cleanup` accept the same
 `CHECKOUT=path` selector as `verify`, defaulting to the current directory.
 The selected path is checked against Git’s linked worktree list and must have its
-own branch; selecting a path never changes assignment ownership. For example:
+own branch; `review` and `decide` also allow a detached linked worktree at the exact PR head being decided, whose cleanup removes only the worktree; selecting a path never changes assignment ownership. For example:
 
 ```sh
 make -s -C <verified-runtime>/current CONFIG=/absolute/factory.yaml task-start PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=8 CHECKOUT=/absolute/worker-worktree

@@ -1,15 +1,17 @@
 import { taskLabelEqual } from './policy.js';
-import { prIntegration } from './pr-integration.js';
-import { findingsProjection } from './findings-projection.js';
-import { supersedePublications } from './publication-state.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+
 import type { FactoryConfig } from './config.js';
+import { findingsProjection } from './findings-projection.js';
+import { prIntegration } from './pr-integration.js';
 import { githubPages, observePull as readPull, pullSchema, readinessForIssue } from './pr-observation.js';
-import { issueSchema, taskFromIssue } from './task-observation.js';
-import { projectTaskFacts } from './task-status.js';
-import { dependencyFacts } from './task-dependencies.js';
 import { observeCi, prStatus } from './pr-status.js';
+import { supersedePublications } from './publication-state.js';
+import { dependencyFacts } from './task-dependencies.js';
+import { issueSchema, taskFromIssue } from './task-observation.js';
+import { taskPriority } from './task-priority.js';
+import { projectTaskFacts } from './task-status.js';
 
 /** One bounded issue list and PR list plus one detail per linked PR; CI is shared for each candidate head. No writes. */
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
@@ -26,7 +28,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
     const contract = readinessForIssue(settings, issue.number);
     const observation = taskFromIssue(issue);
     const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
-    supersedePublications(contract, observation.metadata, observePull);
+    supersedePublications(contract, observation.metadata, observePull, issue.body ?? '');
     const task = projectTaskFacts(contract, observation, dependencyFacts(settings.repository, issue.body ?? '', number => states.get(number) ?? 'unknown'), now, observePull);
     const candidates = pulls.filter(pull => task.progress?.refs.includes(pull.html_url)
       || new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${settings.repository}/issues/|#)${issue.number}\\b`, 'i').test(pull.body ?? ''));
@@ -63,10 +65,21 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
       else if (!passed('decision')) { actor = 'coordinator'; next = 'Obtain independent acceptance'; }
       else { actor = 'coordinator'; next = pull!.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver'; }
     }
-    return { issue: task.issue, title: task.title, labels: task.labels, owner: task.owner, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
+    return { issue: task.issue, title: task.title, priority: taskPriority(project.priorities, task.labels), labels: task.labels, owner: task.owner, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
       pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor, action: next }, actionable,
       dependencies: task.dependencies, readiness, source: task.source };
   });
-  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks, findings: findingsProjection(now, issues),
-    actionable: tasks.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
+  // Keep non-ready rows stable; ready tasks use configured rank, dependency readiness, then creation order (issue number).
+  const ready = tasks.filter(task => task.labels.includes('ready')).sort((a, b) => {
+    const rank = (priority: string) => {
+      const index = project.priorities.indexOf(priority);
+      return index < 0 ? project.priorities.length : index;
+    };
+    const blocked = (task: typeof a) => !task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied);
+    return rank(a.priority) - rank(b.priority) || Number(blocked(a)) - Number(blocked(b)) || a.issue - b.issue;
+  });
+  let index = 0;
+  const ordered = tasks.map(task => task.labels.includes('ready') ? ready[index++] : task);
+  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks: ordered, findings: findingsProjection(now, issues),
+    actionable: ordered.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
 }

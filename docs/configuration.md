@@ -100,6 +100,7 @@ scope for #174.
 | Already configured policy / source owner | Default | Existing key / task owner |
 | --- | --- | --- |
 | GitHub reserve, `capacity.ts`, assignment | 1500; sample overrides 1000 | `projects.*.capacity.github.reserve`, #149 |
+| Task priorities, `task-priority.ts` | high, medium, low | `projects.*.priorities`, #164 |
 | Delivery queue priorities, `deliver-queue.ts` | urgent, high, medium, low | `deliveryQueue.priorityLabels`, #164 |
 | Queue state, Git timeout and CI wait, `queue-merge.ts`, `queue-ci.ts` | `.state/delivery-queue`, 30 s, 60 s, 30 min | `deliveryQueue.stateDirectory`, `gitTimeoutMs`, `ciPollIntervalMs`, `ciWaitTimeoutMs` |
 | Queue commit identity | Project 24-7 factory / factory@project-24-7.invalid | `deliveryQueue.commitAuthorName`, `commitAuthorEmail` |
@@ -139,3 +140,20 @@ scope for #174.
 | Git and publication semantics, delivery/checkouts/queue | Clean exact revision, two-parent merge, expected-head lease, pending-before-side-effect, explicit retry, fail-closed observations | Safety/ownership protocol; cannot be disabled by configuration |
 | Quality gates, check execution/results | 100% four-way coverage, zero duplicates and dead code; typecheck/lint/test/build stages | Project invariants, not configurable thresholds |
 | Advisory semantics, capacity/advisory/board | unknown remains unknown; known provider set, role capability names, no automatic execution | Product boundary, not model routing or scheduler policy |
+
+# Task priorities
+
+`projects.<id>.priorities` is an ordered, nonempty list of unique names (lowercase
+identifiers), defaulting to `[high, medium, low]`. Each maps to the existing
+`priority:<name>` GitHub label. The first entry is the default for `task-new`;
+pass `PRIORITY=<name>` to select another. `task-edit PRIORITY=<name>` replaces
+all priority labels with exactly the selected label, preserving unrelated labels.
+Omitting PRIORITY on edit preserves existing priority labels. Unknown values
+refuse before any write; `DRY_RUN=1` previews without writing.
+
+Board and coordinator briefing show ready tasks in configured priority order,
+then satisfied dependencies before blocked/unknown dependencies, then oldest
+issue number first. Missing or unrecognized priority labels show as
+`unprioritized` after configured priorities. Multiple legacy labels resolve to
+the first configured match until explicitly edited. Non-ready rows retain their
+existing positions. Delivery queue priorities remain separately configured.

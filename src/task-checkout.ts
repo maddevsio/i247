@@ -10,7 +10,7 @@ export const checkoutCommands = ['task-start', 'task-result', 'review', 'decide'
 
 const identitySchema = z.strictObject({ repository: z.string(), issue: z.number(), assignmentId: z.string(), role: z.string(), sessionId: z.string() });
 type Identity = z.infer<typeof identitySchema>;
-const recordSchema = z.strictObject({ identity: identitySchema, path: z.string(), token: z.string(), branch: z.string().startsWith('refs/heads/'),
+const recordSchema = z.strictObject({ identity: identitySchema, path: z.string(), token: z.string(), branch: z.string().startsWith('refs/heads/').nullable(),
   plan: z.strictObject({ sha: z.string().regex(/^[a-f0-9]{40}$/), head: z.string().regex(/^[a-f0-9]{40}$/), pr: z.number().int().positive(), done: z.boolean() }).nullable() });
 
 /** All process paths come from the trusted checkout and Git's own worktree list. */
@@ -33,9 +33,9 @@ export function taskCheckout(identity: Identity, checkout = process.cwd()) {
     fs.writeFileSync(file + '.tmp', JSON.stringify(value), { mode: 0o600 });
     fs.renameSync(file + '.tmp', file);
   };
-  const occupied = (checkoutPath: string, branch: string) => fs.existsSync(dirname(file)) && fs.readdirSync(dirname(file)).filter(name => name.endsWith('.json')).some(name => {
+  const occupied = (checkoutPath: string, branch: string | null) => fs.existsSync(dirname(file)) && fs.readdirSync(dirname(file)).filter(name => name.endsWith('.json')).some(name => {
     const other = recordSchema.parse(JSON.parse(fs.readFileSync(join(dirname(file), name), 'utf8')));
-    return !other.plan?.done && (other.path === checkoutPath || other.branch === branch);
+    return !other.plan?.done && (other.path === checkoutPath || (branch !== null && other.branch === branch));
   });
   const fingerprint = (checkoutPath: string) => {
     const info = fs.statSync(checkoutPath, { bigint: true });
@@ -45,16 +45,17 @@ export function taskCheckout(identity: Identity, checkout = process.cwd()) {
 }
 
 /** Called only after canonical ownership validation by the owner's own verbs. */
-export function bindTaskCheckout(repository: string, issue: number, assignmentId: string, actor: Actor, checkout?: string) {
+export function bindTaskCheckout(repository: string, issue: number, assignmentId: string, actor: Actor, checkout?: string, decisionHead?: string) {
   const identity = { repository, issue, assignmentId, ...actor };
   const context = taskCheckout(identity, checkout);
   const list = context.trees();
   const own = list.find(w => w.path === context.cwd);
-  if (!own?.branch || own.path === list[0].path || own.branch === list[0].branch) throw new VerbRefusal('Task binding requires your linked worktree and its own branch');
+  if (!own || own.path === list[0].path || (own.branch ? own.branch === list[0].branch : !decisionHead || own.sha !== decisionHead)) throw new VerbRefusal('Task binding requires your linked worktree and its own branch');
+  const branch = own.branch ?? null;
   if (context.record) {
-    if (context.record.path !== own.path || context.record.branch !== own.branch || context.record.token !== context.fingerprint(own.path) || context.record.plan) throw new VerbRefusal('Task checkout already bound or cleanup started');
+    if (context.record.path !== own.path || context.record.branch !== branch || context.record.token !== context.fingerprint(own.path) || context.record.plan) throw new VerbRefusal('Task checkout already bound or cleanup started');
     return;
   }
-  if (context.occupied(own.path, own.branch)) throw new VerbRefusal('Checkout or branch is already bound to another task/session');
-  context.save({ identity, path: own.path, token: context.fingerprint(own.path), branch: own.branch, plan: null });
+  if (context.occupied(own.path, branch)) throw new VerbRefusal('Checkout or branch is already bound to another task/session');
+  context.save({ identity, path: own.path, token: context.fingerprint(own.path), branch, plan: null });
 }

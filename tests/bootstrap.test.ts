@@ -130,8 +130,8 @@ describe('CLI bootstrap contract', () => {
     for(const command of ['serve','call','tools','github-serve'])expect(()=>runCli(['--format', 'json', command],write)).toThrow('Unknown command');
   });
   it('executes the public Make bootstrap from source', () => {
-    const text=execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=coordinator','PROJECT=sample'],{encoding:'utf8', timeout: 30000});
-    expect(JSON.parse(text).commands).toContainEqual(expect.objectContaining({command:'make task-assign'}));
+    const text=execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=implementer','PROJECT=sample'],{encoding:'utf8', timeout: 30000});
+    expect(JSON.parse(text).commands).toContainEqual(expect.objectContaining({command:'make task-start'}));
     expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=','PROJECT=sample'],{stdio:'pipe', timeout: 30000})).toThrow();
     expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=reviewer','PROJECT='],{stdio:'pipe', timeout: 30000})).toThrow();
   }, 60000);
@@ -246,4 +246,17 @@ it('preserves literal Make commands in nested profile and launch options', () =>
     }
     expect(context.next).toContain("PROJECT='sample'");
   }
+});
+
+it('keeps coordinator guidance available when the project has no GitHub contract', () => {
+  const temp = temporaryDirectory('offline-briefing-');
+  try {
+    const config = configuration();
+    delete config.projects.sample.githubReadiness;
+    const path = join(temp.path, 'config.json');
+    writeFileSync(path, JSON.stringify(config));
+    const output: string[] = [];
+    runCli(['briefing', '--config', path, '--project', 'sample', '--role', 'coordinator', '--format', 'json'], value => output.push(value));
+    expect(JSON.parse(output[0]).board).toBeUndefined();
+  } finally { temp.remove(); }
 });
