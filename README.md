@@ -11,7 +11,7 @@ Read the [principles](docs/principles.md) and [agent instructions](AGENTS.md).
 
 - Claude Code and Codex CLIs installed and authenticated, with subscriptions
   that provide the capacity needed for your assigned work.
-- Node.js 22.13 or newer, npm, Git, GNU Make and the `flock` utility.
+- Node.js 22.13 or newer, npm, Git and GNU Make.
 - GitHub CLI (`gh`) authenticated with access to the target repositories.
 - T3 Code configured with each target project and the agent profiles it will use.
 - Mandatory CI in every target repository, with an available runner and the
@@ -43,13 +43,13 @@ Follow the [worker protocol](docs/worker-protocol.md) before starting work.
 Make targets install pinned dependencies automatically when `node_modules` is missing
 or older than `package.json` or `package-lock.json`. Installation notices and npm
 output go to stderr; command output stays on stdout. `make setup` forces a fresh
-install. Installation uses a checkout-local `flock` under `.state/`; concurrent
-callers wait and recheck the dependency marker before installing. Abandoned holder
-records are reported and recovered automatically. This requires the `flock` utility: on Debian/Ubuntu install `util-linux` with
-`sudo apt-get install util-linux`; on Fedora use `sudo dnf install util-linux`;
-on macOS use Homebrew `brew install flock`. On Windows, run Make inside WSL
-and install `util-linux` in that Linux distribution. Missing `flock` refuses
-installation with exit 2 and an actionable diagnostic.
+install. Installation uses a checkout-local Node directory lock under `.state/`;
+concurrent callers wait and recheck the dependency marker before installing.
+Abandoned holder records are reported and recovered automatically.
+Linux and macOS are supported natively; Windows is supported through WSL.
+Shell entry points use POSIX sh; the Makefile requires GNU Make (on macOS,
+invoke `gmake` if the installed `make` is not GNU Make). Locking, timestamps and
+path handling use Node built-ins without GNU-only shell flags.
 CI keeps its explicit installation flow.
 
 The default config is [examples/factory.yaml](examples/factory.yaml). For another

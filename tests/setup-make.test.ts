@@ -9,12 +9,14 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
   try {
     copyFileSync('Makefile', join(temp.path, 'Makefile'));
     mkdirSync(join(temp.path, 'scripts'));
+    mkdirSync(join(temp.path, 'src'));
+    for (const name of ['install-dependencies', 'install-dependencies-main', 'node-lock']) copyFileSync('src/' + name + '.ts', join(temp.path, 'src', name + '.ts'));
     copyFileSync('scripts/install-dependencies.sh', join(temp.path, 'scripts/install-dependencies.sh'));
-    for (const file of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, file), '{}');
+    for (const file of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, file), '{"type":"module"}');
     const bin = join(temp.path, 'bin');
     mkdirSync(bin);
     writeFileSync(join(bin, 'npm'), '#!/bin/sh\necho "$*" >> installs\necho npm-output\nif [ "$INSTALL_FAIL" = 1 ]; then exit 1; fi\nmkdir -p node_modules\n', { mode: 0o755 });
-    writeFileSync(join(bin, 'node'), '#!/bin/sh\necho harness-output\n', { mode: 0o755 });
+    writeFileSync(join(bin, 'node'), `#!/bin/sh\nif [ "$1" = --experimental-strip-types ] && [ "$2" != src/ci-runner-main.ts ]; then exec '${process.execPath}' "$@"; fi\necho harness-output\n`, { mode: 0o755 });
     const run = (args: string[], fail = false) => spawnSync('make', ['-s', '--no-print-directory', ...args], {
       cwd: temp.path, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, INSTALL_FAIL: fail ? '1' : '0' },
     });
@@ -46,20 +48,7 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     expect(run(['ci-check', 'PHASE=identity']).stderr).toBe('');
     expect(existsSync(marker)).toBe(false);
   } finally { temp.remove(); }
-});
-
-it('refuses missing flock with one actionable diagnostic before changing the checkout', () => {
-  const temp = temporaryDirectory('missing-flock-');
-  try {
-    const result = spawnSync('/bin/sh', [join(process.cwd(), 'scripts/install-dependencies.sh'), 'setup'], {
-      cwd: temp.path, env: { ...process.env, PATH: temp.path }, encoding: 'utf8',
-    });
-    expect(result.status).toBe(2);
-    expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('Dependency install holder unavailable: flock is missing; install util-linux (Linux) or brew install flock (macOS), then retry make setup.\n');
-    expect(existsSync(join(temp.path, '.state'))).toBe(false);
-  } finally { temp.remove(); }
-});
+}, 30000);
 
 it('coordinates waiting setup, independent checkouts and killed-holder recovery through explicit barriers', async () => {
   const { spawn } = await import('node:child_process');
@@ -68,8 +57,6 @@ it('coordinates waiting setup, independent checkouts and killed-holder recovery 
   try {
     const bin = join(temp.path, 'bin');
     mkdirSync(bin);
-    const flock = spawnSync('which', ['flock'], { encoding: 'utf8' }).stdout.trim();
-    writeFileSync(join(bin, 'flock'), `#!/bin/sh\nif [ "$1" = -n ]; then\n  '${flock}' "$@" && exit 0\n  echo waiting >&2\n  exit 1\nfi\nexec '${flock}' "$@"\n`, { mode: 0o755 });
     writeFileSync(join(bin, 'npm'), `#!${process.execPath}
 const fs = require('node:fs');
 fs.appendFileSync('installs', 'install\\n');
@@ -83,7 +70,9 @@ process.stdin.once('data', () => { fs.mkdirSync('node_modules', { recursive: tru
       return cwd;
     };
     const run = (cwd: string, mode: string) => {
-      const child = spawn('/bin/sh', [join(process.cwd(), 'scripts/install-dependencies.sh'), mode], {
+      const child = spawn(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning',
+        '--import', 'data:text/javascript,' + encodeURIComponent("const wait = Atomics.wait; Atomics.wait = (...args) => { process.stderr.write('waiting\\n'); return wait(...args); };"),
+        join(process.cwd(), 'src/install-dependencies-main.ts'), mode], {
         cwd, detached: true, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
       });
       children.push(child);
@@ -134,4 +123,4 @@ process.stdin.once('data', () => { fs.mkdirSync('node_modules', { recursive: tru
     }
     temp.remove();
   }
-});
+}, 30000);
