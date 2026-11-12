@@ -8,7 +8,7 @@ import { taskCheckout } from './task-checkout.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 /** Cleanup uses an ownership-bound checkout receipt and an explicitly retryable plan. */
-export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: string, issue: number) {
+export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: string, issue: number, checkout?: string) {
   authorize(config, actor, actor.role === 'implementer' ? 'work.submit' : 'github.decision');
   const contract = Object.hasOwn(config.projects, projectId) ? config.projects[projectId].githubReadiness : undefined;
   if (!contract) throw new VerbRefusal('Project has no GitHub BODY contract');
@@ -21,7 +21,7 @@ export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: stri
   if (task.state !== 'closed' || !pr) throw new VerbRefusal('Cleanup requires merged PR and closed issue');
   const pull = z.object({ number: z.literal(pr), merged: z.boolean(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
   if (!pull.merged) throw new VerbRefusal('Cleanup requires merged PR and closed issue');
-  const context = taskCheckout({ repository: settings.repository, issue, assignmentId: assignment.id, ...actor });
+  const context = taskCheckout({ repository: settings.repository, issue, assignmentId: assignment.id, ...actor }, checkout);
   const { record, git } = context;
   if (!record) throw new VerbRefusal('No owned checkout binding; record it through your own task-start, task-result or decision verb before delivery');
   const list = context.trees();

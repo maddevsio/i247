@@ -1,4 +1,5 @@
 import { defaultPolicy } from './policy.js';
+import { resolve } from 'node:path';
 import { operatingRules } from './operating-rules.js';
 import { runtimeRoot } from './harness-runtime.js';
 import { decisionsFor } from './decisions.js';
@@ -12,6 +13,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
   if (!Object.hasOwn(config.projects, projectId)) throw new Error(`Unknown project: ${projectId}`);
   const role = config.roles[roleId];
   const project = config.projects[projectId];
+  const trusted = `make -s -C '${runtimeRoot().replaceAll("'", "'\\''")}/current' CONFIG='${resolve(configPath).replaceAll("'", "'\\''")}' PROJECT='${projectId.replaceAll("'", "'\\''")}'`;
   const selector = `PROJECT='${projectId.replaceAll("'", "'\\''")}' CONFIG='${configPath.replaceAll("'", "'\\''")}'`;
   const selected = (text: string) => text.replace(/make (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-result|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, `make $1 ${selector}`);
   const decision = project.githubReadiness ? Object.values(decisionsFor(project.githubReadiness)).find(p => p.roles.includes(roleId)) : undefined;
@@ -27,7 +29,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
       failure: 'Read ci-status brief, fix, run make check-fast and push.',
       ...(roleId === config.topology.coordinator ? { action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, prompt green-CI owners for results, assign review after results, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
     communication: roleId === config.topology.coordinator ? null : 'Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.',
-    runtime: `make -s -C '${runtimeRoot().replaceAll("'", "'\\''")}/current' CONFIG='${configPath}' PROJECT='${projectId}' briefing ROLE=${roleId}`,
+    runtime: `${trusted} ${decision ? `decide ROLE=${roleId} SESSION=<actual-T3-thread-id> ISSUE=N PR=N VERDICT=${decision.verdicts.positive} NOTES=/absolute/decision.txt CHECKOUT=<absolute-worker-worktree>` : role.permissions.includes('work.submit') ? `task-start ROLE=${roleId} SESSION=<actual-T3-thread-id> ISSUE=N CHECKOUT=<absolute-worker-worktree>` : `briefing ROLE=${roleId}`}`,
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
     taskTemplate: roleId === config.topology.coordinator ? '.github/ISSUE_TEMPLATE/task.md' : null,
     taskCreation: roleId === config.topology.coordinator && role.permissions.includes('github.update')
@@ -61,7 +63,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
       command: `make board ${selector}`,
       next: 'Select a bounded task, then make task-status ISSUE=N for its actual owner, criteria, version and next action.',
     } : null,
-    cleanup: roleId === config.topology.coordinator ? 'After deliver, message every agent of the task: delivered — run task-cleanup and finish.' : decision || role.permissions.includes('work.submit') ? `After the task is delivered: make task-cleanup ROLE=${roleId} SESSION=<actual-T3-thread-id> ISSUE=N` : null,
+    cleanup: roleId === config.topology.coordinator ? 'After deliver, message every agent of the task: delivered — run task-cleanup and finish.' : decision || role.permissions.includes('work.submit') ? `After the task is delivered: make task-cleanup ROLE=${roleId} SESSION=<actual-T3-thread-id> ISSUE=N CHECKOUT=<absolute-worker-worktree>` : null,
     next: roleId === config.topology.coordinator ? `On start or compaction run make handover ${selector} ROLE=${roleId} SESSION=<actual-T3-thread-id>; run make board first on every tick, then make task-status ISSUE=N and follow docs/task-verbs.md; private memory is not a factory rule source.` : `make task-status ISSUE=<approved-GitHub-task>; then follow docs/task-verbs.md for meaning-only writes`,
     prReadiness: project.githubReadiness ? { protocol: 'docs/worker-protocol.md', start: 'make task-status ISSUE=N', completion: decision ? `make decide ROLE=${roleId} SESSION=<bound-session> ISSUE=N PR=N VERDICT=${decision.verdicts.positive}|${decision.verdicts.negative} NOTES=decision.txt` : role.permissions.includes('work.submit') ? 'make task-result ROLE=<role> SESSION=<bound-session> ISSUE=N PR=N SUMMARY=<verified-result>' : null, check: 'make pr-status PR=N ISSUE=N', delivery: roleId === config.topology.coordinator && role.permissions.includes('github.update') ? 'make deliver ROLE=<role> SESSION=<bound-session> PR=N ISSUE=N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' } : null,
     coordinationPolicy: roleId === config.topology.coordinator ? coordinatorPolicy : null,

@@ -123,7 +123,7 @@ it('requires merging the current base before delivery when the candidate is behi
   Object.assign(f.pull, { base: { sha: 'c'.repeat(40) } });
   const original = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]![1]).includes('/compare/') ? JSON.stringify({ behind_by: 2 }) : original(...args));
-  expect(c.project()).toMatchObject({ phase: expect.stringContaining('behind the PR base'), next: expect.stringContaining('merge its remote branch') });
+  expect(c.project()).toMatchObject({ phase: expect.stringContaining('behind main'), next: expect.stringContaining('merge origin/main') });
   vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]![1]).includes('/compare/') ? JSON.stringify({ behind_by: 0 }) : original(...args));
   expect(c.project().phase).toContain('ready');
   delete (f.pull as { base?: unknown }).base;
@@ -139,4 +139,13 @@ it('requires configured decision purposes even on optional rows and ignores opti
   expect(c.project().next).toBe('Assign/record review (reviewer) for this head');
   c.config.decisions = { other: { ...policy, criterion: 'other' } };
   expect(c.project().phase).toContain('ready');
+});
+
+it.each([false, null, undefined])('does not report a fully approved candidate ready when mergeable is %s', mergeable => {
+  const c = candidate();
+  Object.assign(f.pull, { mergeable });
+  const result = c.project();
+  expect(result.phase).toContain(mergeable === false ? '⚠ conflicts with main' : 'mergeability unknown');
+  expect(result.next).toContain(c.status.owner);
+  expect(result.phase).not.toContain('ready');
 });
