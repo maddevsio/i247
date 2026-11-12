@@ -7,14 +7,6 @@
       "count": 1
     }
   },
-  "src/cli.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/deliver-queue.ts": {
     "complexity": {
       "count": 2
@@ -156,11 +148,6 @@
   },
   "tests/harness-runtime.test.ts": {
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "tests/main.test.ts": {
-    "complexity": {
       "count": 1
     }
   },
