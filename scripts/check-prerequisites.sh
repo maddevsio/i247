@@ -49,6 +49,6 @@ while IFS='|' read -r tool label minimum; do
 done <<'TOOLS'
 node|Node.js|22.13
 git|Git|2.36
-make|GNU Make|4.0
+make|GNU Make|3.81
 gh|gh|2.45.0
 TOOLS

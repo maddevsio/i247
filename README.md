@@ -14,7 +14,7 @@ for repository setup, configuration, runtime installation and coordinator launch
 
 - Claude Code and Codex CLIs installed and authenticated, with subscriptions
   that provide the capacity needed for your assigned work.
-- Node.js 22.13 or newer, npm, Git 2.36 or newer and GNU Make 4.0 or newer.
+- Node.js 22.13 or newer, npm, Git 2.36 or newer and GNU Make 3.81 or newer.
 - GitHub CLI (`gh`) 2.45.0 or newer, authenticated with access to the target repositories.
 - T3 Code configured with each target project and the agent profiles it will use.
 - Mandatory CI in every target repository, with the `workflow` and
