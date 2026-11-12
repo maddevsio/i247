@@ -140,6 +140,20 @@ jobs:
       - name: Generated check summary
         if: always()
         run: make ci-check PHASE=summary
+      - name: Report source health and complexity
+        if: always() && steps.install.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          make health 2>&1 | tee "$RUNNER_TEMP/health.log"
+          {
+            printf '\n## Source health and complexity (report only)\n\n'
+            printf 'The required dead-code gate scans the repository; this report scans src. See docs/code-quality.md.\n\n'
+            printf '<details><summary>jscpd report</summary>\n\n```text\n'
+            cat "$RUNNER_TEMP/health.log"
+            printf '\n```\n</details>\n'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Retain structured result
         timeout-minutes: 5
         if: always()
@@ -159,5 +173,8 @@ jobs:
             ${{ runner.temp }}/install.log
             ${{ runner.temp }}/check.log
             dist/npm-cache-scenarios.json
+            ${{ runner.temp }}/health.log
+            dist/code-quality/health/
+            dist/code-quality/complexity/
           if-no-files-found: ignore
           retention-days: 7

@@ -18,16 +18,41 @@ export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> |
 
 /** Replace historical worker instructions only when current candidate evidence permits it. */
 export function taskCandidate(config: ReadinessConfig, status: Status) {
+  const evidence = observeCandidate(config, status);
+  const { candidate, ci, projected } = evidence;
+  projectDeliveredCandidate(evidence);
+  if (status.nativeState === 'open' && status.progress && !status.publication.some(p => p.status === 'pending')) projectOpenCandidate(config, evidence);
+  return { ...projected, pull: candidate, ci, summary: taskSummary(projected, ci) };
+}
+
+function readCandidate(config: ReadinessConfig, status: Status) {
   const reference = status.progress?.refs.find(ref => new RegExp(`^https://github.com/${config.repository}/pull/[1-9][0-9]*$`).test(ref));
   const pr = status.candidatePr ?? (reference ? Number(reference.split('/').at(-1)) : null);
   const candidate = pr ? z.object({ ...integrationFields, number: z.number().int().positive(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string().optional() }).optional() }).parse(github(`repos/${config.repository}/pulls/${pr}`)) : null;
+  return candidate;
+}
+
+function candidateDecisions(status: Status, candidate: ReturnType<typeof readCandidate>) {
+  const decisions = candidate?.head.sha === (status.candidate ?? status.progress?.revision) ? status.decisions : status.decisions.map(d => ({ ...d, decision: null }));
+  return decisions;
+}
+
+function observeCandidate(config: ReadinessConfig, status: Status) {
+  const candidate = readCandidate(config, status);
   let ci = status.progress ? ciSnapshot(config, { sha: candidate?.head.sha ?? status.progress.revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
   const current = candidate?.head.sha === status.progress?.revision;
   if (ci && candidate && ci.candidate_sha !== candidate.head.sha) ci = { ...ci, status: 'stale', reason: 'pr_identity_changed' };
   const behind = candidate ? baseBehind(config, candidate) : null;
   const integration = candidate ? prIntegration(candidate, behind, status.owner) : null;
-  const decisions = candidate?.head.sha === (status.candidate ?? status.progress?.revision) ? status.decisions : status.decisions.map(d => ({ ...d, decision: null }));
+  const decisions = candidateDecisions(status, candidate);
   const projected = { ...status, decisions };
+  return { status, candidate, ci, current, behind, integration, decisions, projected };
+}
+
+type CandidateEvidence = ReturnType<typeof observeCandidate>;
+
+function projectDeliveredCandidate(evidence: CandidateEvidence) {
+  const { status, candidate, projected } = evidence;
   if (status.nativeState === 'closed' && candidate?.merged) {
     const recorded = status.delivery?.pr === candidate.number && status.delivery.sha === candidate.head.sha;
     projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
@@ -35,30 +60,37 @@ export function taskCandidate(config: ReadinessConfig, status: Status) {
     projected.next = recorded ? 'Report verified delivery to the coordinator' : `Retry: make deliver PROJECT=<project> ROLE=coordinator SESSION=<coordinator-thread> ISSUE=${status.issue} PR=${candidate.number}`;
     projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
   }
-  if (status.nativeState === 'open' && status.progress && !status.publication.some(p => p.status === 'pending')) {
-    if (!candidate || !current || candidate.state !== 'open' || candidate.merged) {
-      projected.phase = '⏳ pending — current candidate result required';
-      projected.next = 'Reconcile the live PR and publish task-result for its current head';
-    } else if (integration) {
-      projected.phase = `⏳ pending — ${integration.criterion}`;
-      projected.reason = integration.criterion;
-      projected.next = `${integration.owner}: ${integration.next}`;
-      projected.trigger = 'Current base integration and mergeability verified';
-    } else if (behind === null) {
-      projected.phase = '⏳ pending — base ancestry unknown';
-      projected.reason = 'Current base integration must be verified before delivery.';
-      projected.next = 'Implementer: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-result';
-      projected.trigger = 'Current base integrated and exact-head evidence published';
-    } else if (ci?.status !== 'success') {
-      projected.phase = '⏳ pending — exact-head CI required';
-      projected.next = 'Obtain green CI for this exact head, then verify the recorded decisions';
-    } else {
-      const missing = decisions.filter(d => (config.outcomes.some(row => row.id === d.scope && row.requiredForDelivery) || Object.values(config.decisions ?? {}).some(policy => policy.criterion === d.scope)) && d.decision?.verdict !== 'passed');
-      projected.phase = missing.length ? '⏳ pending — independent decisions required' : '✅ ready — candidate evidence complete';
-      projected.reason = missing.length ? 'Required current-head decisions are missing or not passed.' : 'Current result, exact-head CI and required independent decisions passed.';
-      projected.next = missing.length ? missing.map(d => `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].roles.join(', ')}) for this head${d.recheck ? `: ${d.recheck}` : ''}`).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
-      projected.trigger = missing.length ? 'Missing current-head decisions published and passed' : 'Guarded delivery for this exact head';
-    }
+}
+
+function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEvidence) {
+  const { candidate, current, projected, integration, behind, ci } = evidence;
+
+  if (!candidate || !current || candidate.state !== 'open' || candidate.merged) {
+    projected.phase = '⏳ pending — current candidate result required';
+    projected.next = 'Reconcile the live PR and publish task-result for its current head';
+  } else if (integration) {
+    projected.phase = `⏳ pending — ${integration.criterion}`;
+    projected.reason = integration.criterion;
+    projected.next = `${integration.owner}: ${integration.next}`;
+    projected.trigger = 'Current base integration and mergeability verified';
+  } else if (behind === null) {
+    projected.phase = '⏳ pending — base ancestry unknown';
+    projected.reason = 'Current base integration must be verified before delivery.';
+    projected.next = 'Implementer: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-result';
+    projected.trigger = 'Current base integrated and exact-head evidence published';
+  } else if (ci?.status !== 'success') {
+    projected.phase = '⏳ pending — exact-head CI required';
+    projected.next = 'Obtain green CI for this exact head, then verify the recorded decisions';
+  } else {
+    projectCandidateDecisions(config, evidence);
   }
-  return { ...projected, pull: candidate, ci, summary: taskSummary(projected, ci) };
+}
+
+function projectCandidateDecisions(config: ReadinessConfig, evidence: CandidateEvidence) {
+  const { decisions, projected } = evidence;
+  const missing = decisions.filter(d => (config.outcomes.some(row => row.id === d.scope && row.requiredForDelivery) || Object.values(config.decisions ?? {}).some(policy => policy.criterion === d.scope)) && d.decision?.verdict !== 'passed');
+  projected.phase = missing.length ? '⏳ pending — independent decisions required' : '✅ ready — candidate evidence complete';
+  projected.reason = missing.length ? 'Required current-head decisions are missing or not passed.' : 'Current result, exact-head CI and required independent decisions passed.';
+  projected.next = missing.length ? missing.map(d => `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].roles.join(', ')}) for this head${d.recheck ? `: ${d.recheck}` : ''}`).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
+  projected.trigger = missing.length ? 'Missing current-head decisions published and passed' : 'Guarded delivery for this exact head';
 }

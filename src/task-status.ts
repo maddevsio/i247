@@ -18,33 +18,10 @@ function executionStatus(facts: TaskObservation) {
   if (assignments.length > 1) throw new Error('Multiple assignments require explicit reconciliation; ownership unknown');
   const assigned = assignments[0];
   const assignment = assigned?.record;
-  const baseline = { version: 1, kind: 'task-status', issue: facts.issue.number, title: facts.issue.title, url: facts.issue.html_url,
-    source: facts.source, labels: facts.issue.labels.map(l => l.name), phase: '❔ unknown — execution unverified', owner: 'Unassigned', cycle: null as number | null,
-    ownerRole: null as string | null, threadId: null as string | null, thread: '❔ unknown — no binding receipt', reason: 'No canonical assignment; labels and header prose do not prove execution.',
-    next: 'Coordinator verifies admission and existing parent scope before assigning; do not duplicate an existing assignment.',
-    trigger: 'Canonical assignment with reconciled requirements and actual worker receipt',
-    sourceTimestamp: null as string | null, sourceRefs: [facts.issue.html_url],
-    requirementsCurrent: false, requirements: 'Unknown — no assigned snapshot', progress: null as null | { revision: string; timestamp: string; refs: string[] },
-    reported: null as null | { reason: string; next: string; trigger: string; at: string; reference: string; revision: string; requirementsHash: string | null; requirementsCurrent: boolean | null },
-    slices: [] as Extract<TaskObservation['records'][number]['record'], { kind: 'worker-progress' }>['slices'] };
+  const baseline = executionBaseline(facts);
   if (!assigned || assignment?.kind !== 'assignment') return baseline;
   if (assignment.issue !== facts.issue.html_url) throw new Error('Assignment names a different canonical issue');
-  const related = facts.records.filter(item => 'assignmentRequestId' in item.record
-    && item.record.assignmentRequestId === assignment.requestId && item.record.owner === assignment.owner
-    && item.record.workCycle === assignment.workCycle && item.id > assigned.id);
-  const reconciled = related.findLast(item => item.record.kind === 'requirements-reconcile');
-  const expected = reconciled?.record.kind === 'requirements-reconcile' ? reconciled.record.requirements : assignment.requirements;
-  const observed = createHash('sha256').update(issueRequirements(facts.issue.body ?? '')).digest('hex');
-  const binding = related.findLast(item => item.record.kind === 'binding-receipt');
-  const reported = related.findLast(item => item.record.kind === 'worker-progress');
-  const requirementSource = reconciled ?? assigned;
-  const common = { ...baseline, owner: assignment.owner, ownerRole: assignment.role, threadId: binding?.record.kind === 'binding-receipt' ? binding.record.threadId : null, cycle: assignment.workCycle,
-    thread: binding?.record.kind === 'binding-receipt' ? binding.record.link : baseline.thread,
-    reported: reported?.record.kind === 'worker-progress' ? { reason: reported.record.reason, next: reported.record.next,
-      trigger: reported.record.trigger, at: reported.timestamp, reference: reported.url, revision: reported.record.revision,
-      requirementsHash: reported.record.requirementsHash ?? null, requirementsCurrent: reported.record.requirementsHash ? reported.record.requirementsHash === observed && observed === expected.hash : null } : null,
-    sourceTimestamp: requirementSource.timestamp,
-    sourceRefs: [facts.issue.html_url, assigned.url, requirementSource.url, ...(binding ? [binding.url] : [])] };
+  const { common, expected, observed, reported } = executionEvidence(facts, assigned, assignment, baseline);
   if (observed !== expected.hash) return { ...common, phase: '⛔ blocked — requirements changed',
     reason: `MAIN requirements hash ${observed} differs from assigned/reconciled ${expected.hash}.`,
     next: `${assignment.owner} runs make task-reconcile PROJECT=<project> ROLE=${assignment.role} SESSION=<assigned-thread> ISSUE=${facts.issue.number}`,
@@ -89,40 +66,11 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
   const metadata = observation.metadata;
   const publicationPr = metadata?.requests.findLast(r => r.publication)?.publication?.pr;
   const pull = publicationPr ? observePull(publicationPr) : null;
-  const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
-    const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
-    return { scope: row.id, purpose, ...resolvedDecision(config, parent.requirementsCurrent ? metadata : null, purpose, row.id, pull?.head.sha ?? metadata?.progress?.sha ?? parent.progress?.revision ?? '', pull?.base?.sha) };
-  });
-  const publication = (metadata?.requests.filter(r => r.publication?.status === 'superseded') ?? []).concat(pendingPublications(metadata)).map(r => ({ requestId: r.id, owner: publicationOwner(metadata!, r.id), ...r.publication }));
-  const failed = publication.filter(r => r.status === 'pending');
-  const screen = parent.nativeState !== 'closed' && parent.requirementsCurrent && failed.length ? { ...parent, phase: '⏳ pending — result recorded; publication incomplete',
-    reason: 'Canonical result retained; publication failed or uncertain.', next: `${failed[0].owner.owner} may retry now: ${failed[0].requestId}; retry the same command`,
-    trigger: 'Observe current SHA/cycle/requirements, then retry the existing operation; do not create another verdict' } : parent;
-  const execution = metadata?.assignment?.active && metadata.execution?.assignmentId === metadata.assignment.id && metadata.execution.workCycle === metadata.assignment.workCycle ? metadata.execution : null;
-  const advisory = evaluateAdvisory({ reference: observation.issue.html_url, assignmentId: metadata?.assignment?.active ? metadata.assignment.id : null, owner: metadata?.assignment?.active ? metadata.assignment.owner : null,
-    execution, progressLimitMs: config.progressLimitMs ?? null, dependencies, active: null }, now);
-  // Header admission is known independently of runtime resource/capacity advice.
-  if (dependencies.complete && dependencies.items.every(item => item.satisfied)) advisory.admission = { state: 'yes', reason: 'header_dependencies_closed', references: dependencies.items.map(item => item.reference), next: 'Header dependencies satisfied; verify ownership, resource conflicts and runtime capacity before assignment' };
-  let diagnostic: string | null = null;
-  // Existing canonical assignments retain their historical requirements contract.
-  if (!observation.records.some(item => item.record.kind === 'assignment')) {
-    try {
-      const source = issueRequirements(observation.issue.body ?? '');
-      const locale = source.startsWith('| Поле |') ? translations.ru : english;
-      const input = taskInput(source, locale);
-      if (!input.links) throw new Error('Missing task header table: Parent, Depends on, Blocks');
-      taskText(input.text.trim(), locale);
-    } catch (error) {
-      diagnostic = `not a factory task: ${(error as Error).message}; coordinator: task-edit to the template or relabel`;
-    }
-  }
-  if (!diagnostic && taskPriority([], parent.labels) === 'conflict') diagnostic = 'Priority label conflict; coordinator: task-edit PRIORITY=<configured-name>';
-  const refusal = admissionRefusal(parent.labels, config.policy);
-  if (diagnostic) advisory.admission = { state: 'no', reason: 'invalid_factory_task', references: [observation.issue.html_url], next: diagnostic };
-  else if (refusal) {
-    diagnostic = refusal.startsWith('backlog') ? 'backlog — root moves to ready with task-edit STATE=auto' : refusal.startsWith('ready') ? 'triage: label ready or backlog; coordinator verifies admission' : refusal;
-    advisory.admission = { state: 'no', reason: 'state_label_blocks_assignment', references: [observation.issue.html_url], next: diagnostic };
-  }
+  const decisions = decisionRows(config, parent, metadata, pull);
+  const { publication, screen } = publicationScreen(metadata, parent);
+  const execution = taskExecution(metadata);
+  const advisory = taskAdvisory(config, metadata, observation, dependencies, now, execution);
+  const diagnostic = taskDiagnostic(config, observation, parent, advisory);
 
   return { ...screen, ...(diagnostic && parent.nativeState === 'open' ? { reason: diagnostic, next: diagnostic } : {}), ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory,
     commands: (metadata?.requests ?? []).flatMap(receipt => {
@@ -131,7 +79,7 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
       const who = `${command.alias} ${command.verb} since ${command.startedAt.slice(11, 16)}`;
       return [{ requestId: receipt.id, ...commandStorage.storedCommand(metadata!, receipt), summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
     }),
-    delivery: metadata?.delivery, executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? [], decisions, publication,
+    ...canonicalTaskState(metadata), decisions, publication,
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery })) };
 }
 
@@ -154,4 +102,108 @@ export function taskStatusMarkdown(status: ReturnType<typeof projectTaskStatus>)
     '<details><summary>Full details and timestamped historical owner reports</summary>', '',
     '```json', JSON.stringify(status, null, 2), '```', '</details>');
   return lines.join('\n');
+}
+
+type TaskRecord = TaskObservation['records'][number];
+type AssignmentRecord = Extract<TaskRecord['record'], { kind: 'assignment' }>;
+
+function executionBaseline(facts: TaskObservation) {
+  return  { version: 1, kind: 'task-status', issue: facts.issue.number, title: facts.issue.title, url: facts.issue.html_url,
+    source: facts.source, labels: facts.issue.labels.map(l => l.name), phase: '❔ unknown — execution unverified', owner: 'Unassigned', cycle: null as number | null,
+    ownerRole: null as string | null, threadId: null as string | null, thread: '❔ unknown — no binding receipt', reason: 'No canonical assignment; labels and header prose do not prove execution.',
+    next: 'Coordinator verifies admission and existing parent scope before assigning; do not duplicate an existing assignment.',
+    trigger: 'Canonical assignment with reconciled requirements and actual worker receipt',
+    sourceTimestamp: null as string | null, sourceRefs: [facts.issue.html_url],
+    requirementsCurrent: false, requirements: 'Unknown — no assigned snapshot', progress: null as null | { revision: string; timestamp: string; refs: string[] },
+    reported: null as null | { reason: string; next: string; trigger: string; at: string; reference: string; revision: string; requirementsHash: string | null; requirementsCurrent: boolean | null },
+    slices: [] as Extract<TaskObservation['records'][number]['record'], { kind: 'worker-progress' }>['slices'] };
+}
+
+function executionEvidence(facts: TaskObservation, assigned: TaskRecord, assignment: AssignmentRecord, baseline: ReturnType<typeof executionBaseline>) {
+  const related = facts.records.filter(item => 'assignmentRequestId' in item.record
+    && item.record.assignmentRequestId === assignment.requestId && item.record.owner === assignment.owner
+    && item.record.workCycle === assignment.workCycle && item.id > assigned.id);
+  const reconciled = related.findLast(item => item.record.kind === 'requirements-reconcile');
+  const expected = reconciled?.record.kind === 'requirements-reconcile' ? reconciled.record.requirements : assignment.requirements;
+  const observed = createHash('sha256').update(issueRequirements(facts.issue.body ?? '')).digest('hex');
+  const binding = related.findLast(item => item.record.kind === 'binding-receipt');
+  const reported = related.findLast(item => item.record.kind === 'worker-progress');
+  const requirementSource = reconciled ?? assigned;
+  const common = { ...baseline, owner: assignment.owner, ownerRole: assignment.role, threadId: binding?.record.kind === 'binding-receipt' ? binding.record.threadId : null, cycle: assignment.workCycle,
+    thread: binding?.record.kind === 'binding-receipt' ? binding.record.link : baseline.thread,
+    reported: executionReport(reported, observed, expected),
+    sourceTimestamp: requirementSource.timestamp,
+    sourceRefs: [facts.issue.html_url, assigned.url, requirementSource.url, ...(binding ? [binding.url] : [])] };
+  return { common, expected, observed, reported };
+}
+
+function executionReport(reported: TaskRecord | undefined, observed: string, expected: { hash: string }) {
+  return reported?.record.kind === 'worker-progress' ? { reason: reported.record.reason, next: reported.record.next,
+      trigger: reported.record.trigger, at: reported.timestamp, reference: reported.url, revision: reported.record.revision,
+      requirementsHash: reported.record.requirementsHash ?? null, requirementsCurrent: reported.record.requirementsHash ? reported.record.requirementsHash === observed && observed === expected.hash : null } : null;
+}
+
+type StatusConfig = ReturnType<typeof readinessForIssue>;
+type TaskParent = ReturnType<typeof taskStatus>;
+type TaskMetadata = TaskObservation['metadata'];
+type TaskPull = Pick<PrObservation['pull'], 'head' | 'base'> | null;
+
+function decisionRows(config: StatusConfig, parent: TaskParent, metadata: TaskMetadata, pull: TaskPull) {
+  const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
+    const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
+    return { scope: row.id, purpose, ...resolvedDecision(config, parent.requirementsCurrent ? metadata : null, purpose, row.id, pull?.head.sha ?? metadata?.progress?.sha ?? parent.progress?.revision ?? '', pull?.base?.sha) };
+  });
+  return decisions;
+}
+
+function publicationScreen(metadata: TaskMetadata, parent: TaskParent) {
+  const publication = (metadata?.requests.filter(r => r.publication?.status === 'superseded') ?? []).concat(pendingPublications(metadata)).map(r => ({ requestId: r.id, owner: publicationOwner(metadata!, r.id), ...r.publication }));
+  const failed = publication.filter(r => r.status === 'pending');
+  const screen = parent.nativeState !== 'closed' && parent.requirementsCurrent && failed.length ? { ...parent, phase: '⏳ pending — result recorded; publication incomplete',
+    reason: 'Canonical result retained; publication failed or uncertain.', next: `${failed[0].owner.owner} may retry now: ${failed[0].requestId}; retry the same command`,
+    trigger: 'Observe current SHA/cycle/requirements, then retry the existing operation; do not create another verdict' } : parent;
+  return { publication, screen };
+}
+
+function taskExecution(metadata: TaskMetadata) {
+  return  metadata?.assignment?.active && metadata.execution?.assignmentId === metadata.assignment.id && metadata.execution.workCycle === metadata.assignment.workCycle ? metadata.execution : null;
+}
+
+function taskAdvisory(config: StatusConfig, metadata: TaskMetadata, observation: TaskObservation, dependencies: ReturnType<typeof observeDependencies>, now: number, execution: ReturnType<typeof taskExecution>) {
+  const advisory = evaluateAdvisory({ reference: observation.issue.html_url, assignmentId: metadata?.assignment?.active ? metadata.assignment.id : null, owner: metadata?.assignment?.active ? metadata.assignment.owner : null,
+    execution, progressLimitMs: config.progressLimitMs ?? null, dependencies, active: null }, now);
+  // Header admission is known independently of runtime resource/capacity advice.
+  if (dependencies.complete && dependencies.items.every(item => item.satisfied)) advisory.admission = { state: 'yes', reason: 'header_dependencies_closed', references: dependencies.items.map(item => item.reference), next: 'Header dependencies satisfied; verify ownership, resource conflicts and runtime capacity before assignment' };
+  return advisory;
+}
+
+function taskDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>) {
+  let diagnostic: string | null = null;
+  // Existing canonical assignments retain their historical requirements contract.
+  if (!observation.records.some(item => item.record.kind === 'assignment')) {
+    try {
+      const source = issueRequirements(observation.issue.body ?? '');
+      const locale = source.startsWith('| Поле |') ? translations.ru : english;
+      const input = taskInput(source, locale);
+      if (!input.links) throw new Error('Missing task header table: Parent, Depends on, Blocks');
+      taskText(input.text.trim(), locale);
+    } catch (error) {
+      diagnostic = `not a factory task: ${(error as Error).message}; coordinator: task-edit to the template or relabel`;
+    }
+  }
+  if (!diagnostic && taskPriority([], parent.labels) === 'conflict') diagnostic = 'Priority label conflict; coordinator: task-edit PRIORITY=<configured-name>';
+  const refusal = admissionRefusal(parent.labels, config.policy);
+  if (diagnostic) advisory.admission = { state: 'no', reason: 'invalid_factory_task', references: [observation.issue.html_url], next: diagnostic };
+  else if (refusal) {
+    diagnostic = refusal.startsWith('backlog') ? 'backlog — root moves to ready with task-edit STATE=auto' : refusal.startsWith('ready') ? 'triage: label ready or backlog; coordinator verifies admission' : refusal;
+    advisory.admission = { state: 'no', reason: 'state_label_blocks_assignment', references: [observation.issue.html_url], next: diagnostic };
+  }
+
+  return diagnostic;
+}
+
+function canonicalTaskState(metadata: TaskMetadata) {
+  return {
+    delivery: metadata?.delivery, executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? []
+  };
 }

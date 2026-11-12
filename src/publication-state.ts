@@ -32,7 +32,7 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
   const pulls = new Map<number, PublicationPull>();
   for (const receipt of state.requests) {
     const publication = receipt.publication;
-    if (!publication || publication.status === 'superseded' || (publication.status !== 'pending' && receipt.command?.finishedAt !== null)) continue;
+    if (!publication || retiredOrCompleted(publication, receipt.command)) continue;
     if (state.requirements.hash !== requirementsHash || state.assignment?.workCycle !== publication.workCycle) {
       publication.status = 'superseded';
       continue;
@@ -76,4 +76,8 @@ export function retirePublications(settings: ReadinessConfig, number: number, re
   github(endpoint, { body });
   if (schema.parse(github(endpoint)).body !== body) throw new VerbRefusal('Retirement readback mismatch; retry the command');
   return true;
+}
+
+function retiredOrCompleted(publication: NonNullable<BodyState['requests'][number]['publication']>, command: BodyState['requests'][number]['command']) {
+  return publication.status === 'superseded' || (publication.status !== 'pending' && command?.finishedAt !== null);
 }

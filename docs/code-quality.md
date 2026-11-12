@@ -1,0 +1,63 @@
+# Code structure and reports
+
+`make check` enforces ESLint's built-in rules on source and tests:
+
+| Rule | Limit |
+| --- | --- |
+| `complexity` | 15 per function |
+| `max-lines-per-function` | 60 |
+| `max-depth` | 4 |
+| `max-lines` | 300 per file |
+
+The two length rules skip blank lines and comments. There are no suppressions or
+per-file overrides. Extract responsibilities into modules and move their tests
+with them. Shared test fixtures retain controlled filesystem, process and clock
+boundaries. The gate also requires 100% statements, branches, functions and lines
+coverage, zero duplicates, zero dead-code findings and a successful build.
+
+`make health` runs the existing jscpd dependency with `--health` and then
+`--complexity` on `src`. It prints the health score and complexity ranking and
+writes JSON/Markdown reports under `dist/code-quality/`. CI appends the console
+report to its summary and retains the report files with the check log. This is
+an informational report; its relative scores are not a delivery gate.
+
+## Why health and the dead-code gate differ
+
+Health's source-only analysis and the required dead-code scan have different
+inputs. Health scans `src`; `make deadcode` scans the repository with
+`.jscpd-deadcode.json`, including tests and entry exports, across unused files,
+exports, symbols, imports and members. Their dead-code percentages are therefore
+not interchangeable.
+
+A source-only probe during #167 reported 3.4% dead code while the repository gate
+reported zero on the same tree. Source-only findings included the CI runner,
+runtime installer and dependency installer entry modules and APIs. These are
+invoked outside a source import graph: `Makefile` calls `ci-runner-main.ts` and
+`harness-runtime-main.ts`; `scripts/install-dependencies.sh` calls
+`install-dependencies-main.ts`. Tests also exercise the owning functions. The
+repository scan has a wider usage graph and the configured entry-export policy;
+it reports zero findings for the same code.
+
+For delivery, the authoritative analysis is `make deadcode`, whose complete
+scope and five finding categories are explicit in the committed configuration.
+The source-only health score remains useful for exploration. Do not delete
+entry points or weaken the gate to make the two reports agree.
+
+## Responsibility boundaries
+
+The original command entry points retain their signatures. The principal splits
+in #167 are:
+
+| Entry point | Extracted responsibilities |
+| --- | --- |
+| `github-update.ts` | Input schemas, mutation preparation, ownership, progress, decisions and publication; body migration/write helpers retain persistence and readback |
+| `pr-status.ts` | Native evidence, outcome rows, readiness, Markdown and guarded publication |
+| `task-verbs.ts` | Assignment, worker and delivery families; shared context, receipt, operation and publication boundaries |
+| `cli.ts` | Input parsing, admission, read commands, execution, CI and delivery queue; GitHub command parsing/publication stay beside their owners |
+| `ci.ts` | API observations, run selection, verdicts and evidence |
+| `deliver-queue.ts` | Context, selection, candidate observation and readiness |
+| `bootstrap.ts` | Project context and role guidance |
+
+Tests follow these boundaries with common fixtures for shared transport and state.
+The task-header and priority algorithms retain their existing behavior pending
+replacement by native GitHub fields in #281.

@@ -1,0 +1,42 @@
+import { execFileSync } from 'node:child_process';
+import * as files from 'node:fs';
+import { afterEach, vi } from 'vitest';
+import * as cli from '../src/cli.js';
+import * as creation from '../src/task-new.js';
+import { configuration } from './fixture.js';
+import { bodyTime } from './github-fixture.js';
+import { temporaryDirectory } from './temp-directory.js';
+
+const cleanups: (() => void)[] = [];
+afterEach(() => { for (const cleanup of cleanups.splice(0)) cleanup(); vi.useRealTimers(); });
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+export const quality = '- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.';
+export const source = `## Problem / goal\n\nCreate bounded tasks.\n\n## In scope\n\n- Validation.\n\n## Out of scope\n\n- Migration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — Validates input.\n${quality}\n`;
+export function scenario() {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(bodyTime));
+  const temp = temporaryDirectory('task-new-');
+  cleanups.push(() => temp.remove());
+  const input = `${temp.path}/task.md`;
+  const configPath = `${temp.path}/config.json`;
+  const config = configuration();
+  files.writeFileSync(configPath, JSON.stringify(config));
+  files.writeFileSync(input, source);
+  const output: string[] = [];
+  const args = ['--config', configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--priority', 'high', '--format', 'json', '--input-file', input, 'task-new'];
+  const textArgs = args.map(arg => arg === 'json' ? 'text' : arg);
+  const run = (extra: string[] = [], base = args) => cli.runCli([...base, ...extra], text => output.push(text));
+  const own = (extra: Record<string, string | boolean | undefined> = {}) => creation.runTaskNew({ config: configPath, project: 'sample', role: 'coordinator', session: 'actual-thread', title: 'New task', priority: 'high', format: 'json', 'input-file': input, ...extra }, ['task-new'], text => output.push(text));
+  const gh = vi.mocked(execFileSync);
+  gh.mockReset();
+  let savedBody = '';
+  gh.mockImplementation((_cmd, args, options) => {
+    if (args!.includes('--paginate')) return '';
+    if (args!.includes('PATCH')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return '{}'; }
+    if (String(args![1]).endsWith('/issues/90')) return JSON.stringify({ body: savedBody });
+    if (args!.includes('POST')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: savedBody }); }
+    const number = Number(String(args![1]).split('/').at(-1));
+    return JSON.stringify({ number, state: 'closed' });
+  });
+  return { input, configPath, config, output, args, textArgs, run, own, gh };
+}

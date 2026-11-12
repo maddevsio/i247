@@ -54,13 +54,7 @@ export function githubExec(command: string, args: readonly string[], options: Ex
       if (viewer && counts) counts.viewer = result;
       return result;
     } catch (error) {
-      const stderr = (error as { stderr?: unknown }).stderr;
-      if (args[1] !== 'graphql') checkRateLimit(stderr);
-      const status = String(stderr).match(/HTTP (500|502|503|504)\b/)?.[1];
-      const timeout = /ETIMEDOUT|timed? out|timeout|TLS handshake/i.test(String(stderr) + String((error as Error).message));
-      if (!read || (!status && !timeout)) throw error;
-      if (attempt === 2) throw new VerbRefusal(`GitHub unavailable (${status ? `HTTP ${status}` : 'network timeout'}); retry the same command`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100 * (attempt + 1));
+      retryRead(error, read, attempt, args[1] === 'graphql');
     }
   }
 }
@@ -95,4 +89,14 @@ function countCall(command: string, args: readonly string[]) {
   counts.calls++;
   const writes = args[0] === 'api' ? args.includes('--method') && !args.includes('GET') : args[1] === 'merge' || args[1] === 'close';
   if (writes) counts.writes++;
+}
+
+function retryRead(error: unknown, read: boolean, attempt: number, graphql: boolean) {
+  const stderr = (error as { stderr?: unknown }).stderr;
+  if (!graphql) checkRateLimit(stderr);
+  const status = String(stderr).match(/HTTP (500|502|503|504)\b/)?.[1];
+  const timeout = /ETIMEDOUT|timed? out|timeout|TLS handshake/i.test(String(stderr) + String((error as Error).message));
+  if (!read || (!status && !timeout)) throw error;
+  if (attempt === 2) throw new VerbRefusal(`GitHub unavailable (${status ? `HTTP ${status}` : 'network timeout'}); retry the same command`);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100 * (attempt + 1));
 }

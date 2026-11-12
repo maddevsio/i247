@@ -52,11 +52,18 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   if (issue().state !== 'closed') githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   if (issue().state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
   syncIssueStateLabel(settings);
+  recordDelivery(settings, pr, after.head.sha, root);
+  refreshOtherPrStateLabels(settings, pr, after.base.ref);
+  const { promoted, deferred, discoveryError } = readyDependents(settings);
+  return { promoted, deferred, discoveryError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
+}
+
+function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, root: string) {
   const endpoint = `${root}/issues/${settings.issue}`;
   const beforeBody = z.object({ body: z.string() }).parse(github(endpoint)).body;
   const state = readBodyState(beforeBody, `https://github.com/${settings.repository}/issues/${settings.issue}`)!;
-  if (state.delivery?.pr !== pr || state.delivery.sha !== after.head.sha) {
-    state.delivery = { ...state.delivery, pr, sha: after.head.sha, at: new Date().toISOString() };
+  if (state.delivery?.pr !== pr || state.delivery.sha !== sha) {
+    state.delivery = { ...state.delivery, pr, sha: sha, at: new Date().toISOString() };
     state.version++;
     state.updatedAt = state.delivery.at;
     const body = replaceBodyState(beforeBody, state, settings.metadataBudgetBytes, undefined, historyProtection(settings, state));
@@ -65,7 +72,4 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
     github(endpoint, { body });
     if (z.object({ body: z.string() }).parse(github(endpoint)).body !== body) throw new VerbRefusal('Delivery record readback mismatch; retry deliver');
   }
-  refreshOtherPrStateLabels(settings, pr, after.base.ref);
-  const { promoted, deferred, discoveryError } = readyDependents(settings);
-  return { promoted, deferred, discoveryError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }

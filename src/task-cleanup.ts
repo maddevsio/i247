@@ -9,6 +9,18 @@ import { VerbRefusal } from './verb-refusal.js';
 
 /** Cleanup uses an ownership-bound checkout receipt and an explicitly retryable plan. */
 export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: string, issue: number, checkout?: string) {
+  const candidate = cleanupCandidate(config, actor, projectId, issue);
+  const owned = ownedCleanupCheckout(candidate, actor, issue, checkout);
+  const { record } = owned;
+  const nothing = () => ({ command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: actor.role, removed: [], next: 'nothing to remove; finish' });
+  if (record.plan?.done) return nothing();
+  const target = observeCleanupTarget(owned, candidate);
+  const local = verifyPreservedWork(owned, candidate, target);
+  const removed = removeOwnedCheckout(owned, candidate, local);
+  return { command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: actor.role, removed, next: `Removed ${removed.join(' and ')}; finish` };
+}
+
+function cleanupCandidate(config: FactoryConfig, actor: Actor, projectId: string, issue: number) {
   authorize(config, actor, actor.role === 'implementer' ? 'work.submit' : 'github.decision');
   const contract = Object.hasOwn(config.projects, projectId) ? config.projects[projectId].githubReadiness : undefined;
   if (!contract) throw new VerbRefusal('Project has no GitHub BODY contract');
@@ -21,15 +33,26 @@ export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: stri
   if (task.state !== 'closed' || !pr) throw new VerbRefusal('Cleanup requires merged PR and closed issue');
   const pull = z.object({ number: z.literal(pr), merged: z.boolean(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
   if (!pull.merged) throw new VerbRefusal('Cleanup requires merged PR and closed issue');
+  return { settings, assignment, pr, pull };
+}
+
+function ownedCleanupCheckout(candidate: ReturnType<typeof cleanupCandidate>, actor: Actor, issue: number, checkout?: string) {
+  const { settings, assignment } = candidate;
   const context = taskCheckout({ repository: settings.repository, issue, assignmentId: assignment.id, ...actor }, checkout);
-  const { record, git } = context;
+  const { record } = context;
   if (!record) throw new VerbRefusal('No owned checkout binding; record it through your own task-start, task-result or decision verb before delivery');
   const list = context.trees();
   const main = list[0].path;
   if (record.path === main || record.branch === list[0].branch) throw new VerbRefusal('Cleanup cannot remove the main checkout or branch');
   if (context.cwd !== record.path && !(record.plan && context.cwd === main)) throw new VerbRefusal('Caller checkout does not match the task/session binding');
-  const nothing = () => ({ command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: actor.role, removed: [], next: 'nothing to remove; finish' });
-  if (record.plan?.done) return nothing();
+  return { context, record, list, main };
+}
+type OwnedCleanup = ReturnType<typeof ownedCleanupCheckout>;
+type CleanupCandidate = ReturnType<typeof cleanupCandidate>;
+
+function observeCleanupTarget(owned: OwnedCleanup, candidate: CleanupCandidate) {
+  const { record, list, context } = owned;
+  const { pr, pull } = candidate;
   if (record.plan && (record.plan.pr !== pr || record.plan.head !== pull.head.sha)) throw new VerbRefusal('Delivered candidate differs from cleanup plan');
   const target = list.find(w => w.path === record.path);
   if (record.branch && list.some(w => w.path !== record.path && w.branch === record.branch)) throw new VerbRefusal('Branch is in use by another worktree');
@@ -38,6 +61,13 @@ export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: stri
     try { if (context.fingerprint(target.path) !== record.token) throw new Error('reused path'); }
     catch { throw new VerbRefusal('Bound worktree directory was replaced or is unavailable; cleanup refused'); }
   }
+  return target;
+}
+
+function verifyPreservedWork(owned: OwnedCleanup, candidate: CleanupCandidate, target: ReturnType<typeof observeCleanupTarget>) {
+  const { context, record } = owned;
+  const { git } = context;
+  const { pull } = candidate;
   const refs = () => record.branch ? git('for-each-ref', '--format=%(objectname)', record.branch) : '';
   const sha = record.plan?.sha ?? target!.sha;
   if ((target && ((target.branch ?? null) !== record.branch || target.sha !== sha)) || (refs() && refs() !== sha)) throw new VerbRefusal('Bound worktree or branch changed; cleanup refused');
@@ -45,6 +75,14 @@ export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: stri
   try {
     if (git('rev-list', '--count', `${pull.head.sha}..${sha}`) !== '0') throw new Error('unique commits');
   } catch { throw new VerbRefusal('Local commits are not proven preserved in the exact merged PR head; cleanup refused'); }
+  return { refs, sha, target };
+}
+
+function removeOwnedCheckout(owned: OwnedCleanup, candidate: CleanupCandidate, local: ReturnType<typeof verifyPreservedWork>) {
+  const { context, record, main } = owned;
+  const { git } = context;
+  const { pr, pull } = candidate;
+  const { refs, sha, target } = local;
   if (!record.plan) {
     record.plan = { sha, head: pull.head.sha, pr, done: false };
     context.save(record); // Durable intent precedes either destructive Git operation.
@@ -61,5 +99,5 @@ export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: stri
   }
   record.plan.done = true;
   context.save(record);
-  return { command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: actor.role, removed, next: `Removed ${removed.join(' and ')}; finish` };
+  return removed;
 }

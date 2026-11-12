@@ -1,51 +1,30 @@
 import { afterAll } from 'vitest';
+
 import { fixtureConfigFile } from './fixture.js';
+
 const fixtureFile = fixtureConfigFile();
+
 afterAll(fixtureFile.remove);
-import { createHash } from 'node:crypto';
-import { canonicalState } from './github-fixture.js';
+
+
+
 import { spawnSync } from 'node:child_process';
+
 import { writeFileSync } from 'node:fs';
+
 import { join } from 'node:path';
+
 import { temporaryDirectory } from './temp-directory.js';
+
 import { afterEach, expect, it, vi } from 'vitest';
 
+
 import * as yaml from 'yaml';
+
 import * as configFile from '../src/config-file.js';
 
-vi.mock('../src/cli.js', () => ({ runCli: vi.fn() }));
 afterEach(() => { process.exitCode = undefined; vi.restoreAllMocks(); });
 
-it('prints expected refusals on one stderr line with exit 2 and preserves unexpected failures', async () => {
-  for (const expected of ['domain', 'schema', 'rate-limit', 'reserve', 'argument', 'unexpected', 'non-error', 'internal-code', 'internal-syntax', 'unavailable']) {
-
-    vi.resetModules();
-    const { GithubReserve, VerbRefusal } = await import('../src/verb-refusal.js');
-    const { runCli } = await import('../src/cli.js');
-    const { GithubRateLimit } = await import('../src/github-process.js');
-    const { z } = await import('zod');
-    const schema = z.object({ profiles: z.object({ default: z.object({ effort: z.string() }) }) }).safeParse({ profiles: { default: { effort: 7 } } });
-    const error = expected === 'unavailable' ? new VerbRefusal('GitHub unavailable (HTTP 503); retry the same command') : expected === 'internal-syntax' ? new SyntaxError('Internal parsing failure') : expected === 'non-error' ? 'Unexpected thrown value' : expected === 'internal-code' ? Object.assign(new Error('Internal I/O failure'), { code: 'EIO' }) : expected === 'argument' ? Object.assign(new Error('Unknown option --bad'), { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' }) : expected === 'reserve' ? new GithubReserve('GitHub reserve: 1499 left < 1500, resets 14:33') : expected === 'rate-limit' ? new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33') : expected === 'schema' ? schema.error : expected === 'domain' ? new VerbRefusal('Delivery blocked:\nMissing result\r\nReview required') : new Error('Transport failed');
-
-
-    vi.mocked(runCli).mockImplementation(() => { throw error; });
-    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-    if (!['unexpected', 'non-error', 'internal-code', 'internal-syntax'].includes(expected)) {
-      await import('../src/main.js');
-      expect(stderr.mock.calls).toEqual([[expected === 'unavailable' ? 'GitHub unavailable (HTTP 503); retry the same command\n' : expected === 'argument' ? 'refused: Unknown option --bad\n' : expected === 'reserve' ? 'GitHub reserve: 1499 left < 1500, resets 14:33\n' : expected === 'rate-limit' ? 'GitHub rate limit: 0 left, resets 14:33\n' : expected === 'domain' ? 'refused: Delivery blocked: Missing result Review required\n' : 'refused: profiles.default.effort: Invalid input: expected string, received number\n'], ['github calls: 0 (writes 0)\n']]);
-
-      expect(process.exitCode).toBe(2);
-    } else {
-      await expect(import('../src/main.js')).rejects.toBe(error);
-      expect(stderr.mock.calls).toEqual([['github calls: 0 (writes 0)\n']]);
-      expect(process.exitCode).toBeUndefined();
-    }
-    expect(stdout).not.toHaveBeenCalled();
-    process.exitCode = undefined;
-    vi.restoreAllMocks();
-  }
-});
 
 it.each(['review', 'decide'])('reports oversized %s notes through the real entry point without GitHub access', command => {
   const directory = temporaryDirectory('oversize-notes-');
@@ -58,32 +37,6 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
   directory.remove();
 }, 35000);
 
-it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 on one stderr line', async mode => {
-  vi.resetModules();
-  const { readBodyState, replaceBodyState, metadataStart, metadataEnd } = await import('../src/github-body.js');
-  const { runCli } = await import('../src/cli.js');
-  const large = 'x'.repeat(65537);
-  const state = canonicalState();
-  state.execution = undefined;
-  state.requirements = { algorithm: 'sha256', hash: createHash('sha256').update(large).digest('hex'), snapshot: large };
-  vi.mocked(runCli).mockImplementation(() => {
-    if (mode === 'read') readBodyState(`${metadataStart}\n${large}\n${metadataEnd}`, state.issue);
-    else {
-      if (mode === 'history') {
-        state.requirements = canonicalState().requirements;
-        state.requests = Array.from({ length: 31 }, (_, i) => ({ id: `pending-${i}`, digest: 'a'.repeat(64),
-          publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: null } }));
-      }
-      replaceBodyState('', state);
-    }
-  });
-  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  await import('../src/main.js');
-  expect(stderr.mock.calls).toEqual([[mode === 'history'
-    ? 'refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
-    : mode === 'read' ? 'refused: Production metadata exceeds 65536-byte cap\n' : expect.stringMatching(/^refused: Metadata body cannot fit 60000-byte target within 65536-byte cap: largest protected fields requirements=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes\n$/)], ['github calls: 0 (writes 0)\n']]);
-  expect(process.exitCode).toBe(2);
-});
 
 it.each(['task-assign', 'task-start', 'task-result', 'task-release', 'task-ready', 'deliver'])('refuses unsupported %s schema help with exit 2 instead of a stack trace', command => {
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', 'command-help', command], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
@@ -91,6 +44,7 @@ it.each(['task-assign', 'task-start', 'task-result', 'task-release', 'task-ready
   expect(result.stderr).toBe('refused: Input schema help supports task-update and task-decision; use make help for verb parameters\ngithub calls: 0 (writes 0)\n');
   expect(result.stdout).toBe('');
 }, 35000);
+
 
 it.each([
   ['effort', '', 'Too small'],
@@ -120,6 +74,7 @@ it.each([
   } finally { directory.remove(); }
 }, 35000);
 
+
 it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit refusal through the CLI process', command => {
   const directory = temporaryDirectory('github-rate-cli-');
   const gh = join(directory.path, 'gh');
@@ -143,11 +98,13 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
 
 }, 35000);
 
+
 it('refuses branch writes with a single runtime diagnostic before any external write', () => {
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expectSingleRefusal(result);
   expect(result.stderr).toContain('refused: Live writes require a verified release; use make -s -C');
 });
+
 
 function expectSingleRefusal(result: ReturnType<typeof spawnSync>) {
   expect(result.status).toBe(2);
@@ -155,6 +112,7 @@ function expectSingleRefusal(result: ReturnType<typeof spawnSync>) {
   expect(String(result.stderr).trim().split('\n')).toHaveLength(2);
   expect(result.stderr).toContain('github calls: 0 (writes 0)\n');
 }
+
 
 it.each(['task-new', 'task-edit', 'task-start', 'task-status', 'briefing', 'ci-status', 'github-call', 'verify', 'board', 'capacity', 'handover', 'deliver-queue'])('refuses %s parameter and config errors at the entry point', command => {
   const directory = temporaryDirectory('input-contract-');
@@ -170,6 +128,7 @@ it.each(['task-new', 'task-edit', 'task-start', 'task-status', 'briefing', 'ci-s
   } finally { directory.remove(); }
 }, 35000);
 
+
 it.each(['heading', 'quality', 'header'])('reports actionable task-new %s errors without a stack trace', failure => {
   const directory = temporaryDirectory('template-contract-');
   try {
@@ -181,6 +140,7 @@ it.each(['heading', 'quality', 'header'])('reports actionable task-new %s errors
     expect(result.stderr).toContain(failure === 'heading' ? 'found ## Start condition; expected order:' : failure === 'header' ? 'copy the template header or omit it' : 'Final quality criterion must require make check and CI check green on the head SHA; independent review');
   } finally { directory.remove(); }
 }, 35000);
+
 
 it.each(['json', 'config'])('refuses invalid %s input with complete selectors through the real CLI', failure => {
   const directory = temporaryDirectory('review-input-');

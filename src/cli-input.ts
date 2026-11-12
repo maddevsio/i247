@@ -1,0 +1,35 @@
+import { parseArgs } from 'node:util';
+import * as makeInput from './make-input.js';
+import { VerbRefusal } from './verb-refusal.js';
+
+export function cliInput(args: string[], write: (text: string) => void) {
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
+    'make-env': { type: 'boolean' }, 'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
+
+    row: { type: 'string' }, status: { type: 'string' }, problem: { type: 'string' },
+    class: { type: 'string' }, 'fixed-by': { type: 'string' }, 'found-in': { type: 'string' },
+    priority: { type: 'string' }, state: { type: 'string' }, max: { type: 'string' }, title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
+    'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, attachments: { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
+    wait: { type: 'boolean' }, sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
+    config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
+    task: { type: 'string' }, revision: { type: 'string' }, check: { type: 'string' }, checkout: { type: 'string' },
+  } });
+  const [command, name] = positionals;
+  if (values['make-env']) {
+    Object.assign(values, makeInput.makeTextValues(command, process.env));
+    delete values['make-env'];
+  }
+  if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new VerbRefusal('Output format must be text or json (brief/markdown alias text)');
+  const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
+  if (values.wait && command !== 'ci-status') throw new VerbRefusal('--wait requires ci-status');
+  return { values, positionals, command, name, write, output };
+}
+export type CliContext = ReturnType<typeof cliInput>;
+
+type CliValues = CliContext['values'];
+
+export function requireCliOptions<K extends keyof CliValues>(context: CliContext, required: K[], allowed: string[], message: string) {
+  const { values, positionals } = context;
+  if (required.some(key => !values[key]) || positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key))) throw new VerbRefusal(message);
+  return values as CliValues & { [P in K]-?: NonNullable<CliValues[P]> };
+}

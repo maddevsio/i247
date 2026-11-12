@@ -5,28 +5,8 @@ import { expect, it } from 'vitest';
 import { temporaryDirectory } from './temp-directory.js';
 
 it('checks declared tool minima and authentication through controlled processes without network', () => {
-  const temp = temporaryDirectory('prerequisites-');
-  const checker = join(process.cwd(), 'scripts/check-prerequisites.sh');
-  const declarations = readFileSync(checker, 'utf8').split("done <<'TOOLS'\n")[1]!.split('\nTOOLS')[0]!
-    .split('\n').map(line => line.split('|') as [string, string, string]);
-  const banners: Record<string, string> = { node: 'v', git: 'git version ', make: 'GNU Make ', gh: 'gh version ' };
-  const fake = (tool: string, version: string, exit = 0) => writeFileSync(join(temp.path, tool),
-    `#!/bin/sh\nif [ "$1" = auth ]; then echo auth >> '${temp.path}/calls'; echo secret-diagnostic >&2; exit "\${AUTH_EXIT:-0}"; fi\nprintf '%s\\n' '${banners[tool]}${version}'\nexit ${exit}\n`, { mode: 0o755 });
-  const run = (auth = '0') => spawnSync('/bin/sh', [checker], {
-    cwd: temp.path, encoding: 'utf8', env: { PATH: temp.path, AUTH_EXIT: auth },
-  });
-  const passes = () => {
-    const result = run();
-    expect(result.status).toBe(0);
-    expect(result.stdout + result.stderr).toBe('');
-  };
-  const refuses = (label: string, found: string, minimum: string) => {
-    const result = run();
-    expect(result.status).toBe(2);
-    expect(result.stdout).toBe('');
-    expect(result.stderr.split('\n')).toHaveLength(2);
-    expect(result.stderr).toContain(`${label}: found ${found}; required >= ${minimum}`);
-  };
+  const { temp, declarations, fake, run, passes, refuses } = prerequisiteScenario();
+
   try {
     for (const [tool, , minimum] of declarations) fake(tool, minimum);
     passes();
@@ -70,3 +50,37 @@ it('checks declared tool minima and authentication through controlled processes 
     expect(workflow.indexOf('sh scripts/check-prerequisites.sh')).toBeLessThan(workflow.indexOf('make ci-check PHASE=install'));
   } finally { temp.remove(); }
 });
+
+function prerequisiteScenario() {
+
+  const temp = temporaryDirectory('prerequisites-');
+
+  const checker = join(process.cwd(), 'scripts/check-prerequisites.sh');
+
+  const declarations = readFileSync(checker, 'utf8').split("done <<'TOOLS'\n")[1]!.split('\nTOOLS')[0]!
+    .split('\n').map(line => line.split('|') as [string, string, string]);
+
+  const banners: Record<string, string> = { node: 'v', git: 'git version ', make: 'GNU Make ', gh: 'gh version ' };
+
+  const fake = (tool: string, version: string, exit = 0) => writeFileSync(join(temp.path, tool),
+    `#!/bin/sh\nif [ "$1" = auth ]; then echo auth >> '${temp.path}/calls'; echo secret-diagnostic >&2; exit "\${AUTH_EXIT:-0}"; fi\nprintf '%s\\n' '${banners[tool]}${version}'\nexit ${exit}\n`, { mode: 0o755 });
+
+  const run = (auth = '0') => spawnSync('/bin/sh', [checker], {
+    cwd: temp.path, encoding: 'utf8', env: { PATH: temp.path, AUTH_EXIT: auth },
+  });
+
+  const passes = () => {
+    const result = run();
+    expect(result.status).toBe(0);
+    expect(result.stdout + result.stderr).toBe('');
+  };
+
+  const refuses = (label: string, found: string, minimum: string) => {
+    const result = run();
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr.split('\n')).toHaveLength(2);
+    expect(result.stderr).toContain(`${label}: found ${found}; required >= ${minimum}`);
+  };
+  return { temp, declarations, fake, run, passes, refuses };
+}

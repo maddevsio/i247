@@ -180,6 +180,12 @@ Every finished change must pass `make check`: typecheck, lint, tests with
 zero dead-code findings, and build. Do not weaken thresholds or add suppressions.
 GitHub Actions must pass `check` for the exact candidate SHA.
 
+ESLint limits complexity to 15, function length to 60, nesting depth to 4 and
+module length to 300 for source and tests; blank lines and comments do not count
+toward length. `make health` prints source health and complexity as a report,
+without gating its relative score. See [code structure and reports](docs/code-quality.md)
+for the rule boundaries and the dead-code analysis scope.
+
 Local Vitest runs, including `make check`, default to one
 quarter of the available CPUs, rounded down with a minimum of one worker. Set
 `VITEST_MAX_WORKERS` to override this cap; runs print the selected value in one

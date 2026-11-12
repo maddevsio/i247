@@ -14,7 +14,7 @@ const sha = z.string().regex(/^[a-f0-9]{40}$/);
 /** Prepare objects without a checkout, durably retain the candidate before its leased push. */
 export function prepareQueueMerge(candidate: Candidate, settings: Settings) {
   const { root, repository, pr, head, base, ref, owner } = candidate;
-  sha.parse(head); sha.parse(base);
+  sha.parse(head);  sha.parse(base);
   const git = (args: string[], input?: string) => execFileSync('git', args, { cwd: root, encoding: 'utf8', input,
     timeout: settings.gitTimeoutMs, env: { ...process.env, GIT_AUTHOR_NAME: settings.commitAuthorName, GIT_AUTHOR_EMAIL: settings.commitAuthorEmail,
       GIT_COMMITTER_NAME: settings.commitAuthorName, GIT_COMMITTER_EMAIL: settings.commitAuthorEmail }, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -33,6 +33,19 @@ export function prepareQueueMerge(candidate: Candidate, settings: Settings) {
   const load = () => schema.parse(JSON.parse(readFileSync(path, 'utf8')));
   const saved = retained ? load() : null;
   git(['fetch', '--no-tags', '--no-write-fetch-head', `https://github.com/${repository}.git`, live, base, ...saved ? [saved.base] : []]);
+  createAbsentPlan(candidate, git, live, directory, path, binding);
+  const plan = load();
+  if (live !== head && live !== plan.merge) throw new VerbRefusal(`${owner}: PR head changed; inspect the retained merge plan and rerun deliver-queue`);
+  if (git(['show', '-s', '--format=%P', plan.merge]).trim() !== `${head} ${plan.base}`
+    || git(['show', '--remerge-diff', '--format=', '--no-ext-diff', '--no-textconv', '--no-color', '--ignore-submodules=none', plan.merge]) !== '') throw new VerbRefusal(`${owner}: retained merge is not a proven clean base merge; inspect ${path}`);
+  if (live !== plan.merge) git(['push', `--force-with-lease=refs/heads/${ref}:${head}`, `https://github.com/${repository}.git`, `${plan.merge}:refs/heads/${ref}`]);
+  if (observe() !== plan.merge) throw new VerbRefusal(`${owner}: merge push readback uncertain; rerun deliver-queue to observe before retrying`);
+  return plan.merge;
+}
+
+function createAbsentPlan(candidate: Candidate, git: (args: string[], input?: string) => string, live: string, directory: string, path: string,
+  binding: { version: 1; repository: string; pr: number; head: string; base: string; ref: string }) {
+  const { head, base, ref, owner, pr } = candidate;
   if (!existsSync(path)) {
     if (live !== head) throw new VerbRefusal(`${owner}: PR head changed before merge preparation; rerun deliver-queue against the current candidate`);
     let tree: string;
@@ -51,11 +64,4 @@ export function prepareQueueMerge(candidate: Candidate, settings: Settings) {
       catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
     } finally { rmSync(temporary, { recursive: true, force: true }); }
   }
-  const plan = load();
-  if (live !== head && live !== plan.merge) throw new VerbRefusal(`${owner}: PR head changed; inspect the retained merge plan and rerun deliver-queue`);
-  if (git(['show', '-s', '--format=%P', plan.merge]).trim() !== `${head} ${plan.base}`
-    || git(['show', '--remerge-diff', '--format=', '--no-ext-diff', '--no-textconv', '--no-color', '--ignore-submodules=none', plan.merge]) !== '') throw new VerbRefusal(`${owner}: retained merge is not a proven clean base merge; inspect ${path}`);
-  if (live !== plan.merge) git(['push', `--force-with-lease=refs/heads/${ref}:${head}`, `https://github.com/${repository}.git`, `${plan.merge}:refs/heads/${ref}`]);
-  if (observe() !== plan.merge) throw new VerbRefusal(`${owner}: merge push readback uncertain; rerun deliver-queue to observe before retrying`);
-  return plan.merge;
 }

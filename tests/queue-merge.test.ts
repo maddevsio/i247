@@ -29,18 +29,7 @@ beforeEach(() => {
       const sha = problem === 'readback' && observeCount > 1 ? original : remote;
       return JSON.stringify({ number: 17, state: 'open', draft, merged: false, head: { sha, ref: 'feature', repo: { full_name: repository } } });
     }
-    const op = args?.[0];
-    if (problem === op) throw Object.assign(new Error('controlled failure'), { status: op === 'merge-tree' ? 1 : 2 });
-    if (op === 'merge-tree') return tree;
-    if (op === 'commit-tree') return merge;
-    if (op === 'show') return args?.includes('--remerge-diff') ? (problem === 'dirty' ? 'resolution' : '') : (problem === 'parents' ? base : `${original} ${base}`);
-    if (op === 'push') {
-      const persisted = plans().map(name => JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + name, 'utf8'))).find(plan => plan.pr === 17);
-      expect(persisted).toMatchObject({ merge });
-      remote = merge;
-      if (problem === 'uncertain') throw new Error('Push outcome unknown');
-    }
-    return '';
+    return gitResponse(args);
   });
 });
 afterEach(() => { vi.restoreAllMocks(); temp.remove(); });
@@ -122,3 +111,18 @@ it('discovers retained plans by identity despite base-keyed filenames and unrela
   expect(run('e'.repeat(40))).toBe(merge);
   expect(gitCalls('commit-tree')).toHaveLength(1);
 });
+
+function gitResponse(args: Parameters<typeof execFileSync>[1]) {
+  const op = args?.[0];
+  if (problem === op) throw Object.assign(new Error('controlled failure'), { status: op === 'merge-tree' ? 1 : 2 });
+  if (op === 'merge-tree') return tree;
+  if (op === 'commit-tree') return merge;
+  if (op === 'show') return args?.includes('--remerge-diff') ? (problem === 'dirty' ? 'resolution' : '') : (problem === 'parents' ? base : `${original} ${base}`);
+  if (op === 'push') {
+    const persisted = plans().map(name => JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + name, 'utf8'))).find(plan => plan.pr === 17);
+    expect(persisted).toMatchObject({ merge });
+    remote = merge;
+    if (problem === 'uncertain') throw new Error('Push outcome unknown');
+  }
+  return '';
+}

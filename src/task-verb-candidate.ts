@@ -1,0 +1,61 @@
+import { bindTaskCheckout } from './task-checkout.js';
+
+import { z } from 'zod';
+import { validateDecisionNotes } from './decisions.js';
+import { github } from './pr-observation.js';
+import { VerbRefusal } from './verb-refusal.js';
+
+import type { VerbContext } from './task-verb-context.js';
+import { hash, positive, type OwnedVerbInput } from './task-verb-input.js';
+
+export function prepareVerbCandidate(context: VerbContext, input: OwnedVerbInput, checkout?: string, progress?: (message: string) => void) {
+  const { decision, actor, settings, candidateFacts } = context;
+  const assignment = ownedAssignment(context, input);
+  if (['task-start', 'task-result', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor, checkout, candidateFacts?.pull.head.sha);
+  const pull = candidatePull(context, input);
+  if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
+  const candidate = { ...context, input, assignment, pull };
+  rejectChangedHead(candidate);
+  requireWorkerResult(candidate);
+  return candidate;
+}
+
+export type CandidateContext = ReturnType<typeof prepareVerbCandidate>;
+
+function rejectChangedHead(context: CandidateContext) {
+  const { pull, state, actor, input, decision, purpose, assignment } = context;
+  // Assignment receipts keep their derived target ID; find retries by the semantic fingerprint.
+  if (pull) {
+    for (const receipt of state!.requests) {
+      if (!receipt.publication) continue;
+      const originalHead = receipt.publication.sha;
+      const originalSemantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: originalHead, generation: assignment!.id });
+      if ((receipt.id.startsWith(`verb-${originalSemantic}-`) || receipt.id.startsWith(`comment-verb-${originalSemantic}-`)) && originalHead !== pull.head.sha) {
+        throw new VerbRefusal(`head changed since the original request (${originalHead} → ${pull.head.sha}); re-check the new head`);
+      }
+    }
+  }
+}
+
+function requireWorkerResult(context: CandidateContext) {
+  const { decision, state, pull } = context;
+  if (decision && (!state?.progress || state.progress.sha !== pull!.head.sha || state.progress.requirementsHash !== state.requirements.hash)) throw new VerbRefusal(`no task-result for ${pull!.head.sha}; wait for the implementer`);
+}
+
+function ownedAssignment(context: VerbContext, input: OwnedVerbInput) {
+  const { decision, state, actor, coordinator, policy, purpose } = context;
+  const assignment = decision ? state?.decisionAssignments.find(a => a.active && a.role === actor.role && a.sessionId === actor.sessionId) : state?.assignment;
+  if (!coordinator && (!assignment?.active || assignment.role !== actor.role || assignment.sessionId !== actor.sessionId)) throw new VerbRefusal('Current owned assignment required');
+  if (input.command === 'review' || input.command === 'decide') {
+    if (!policy || (input.command === 'review' && purpose !== 'review')) throw new VerbRefusal('Decision recorded no current-cycle review criterion or configured purpose for this role');
+    validateDecisionNotes(policy, input.verdict, input.notes);
+  }
+  return assignment;
+}
+
+function candidatePull(context: VerbContext, input: OwnedVerbInput) {
+  const { candidateFacts, settings } = context;
+  const pull = candidateFacts?.pull ?? ('pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null);
+  if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
+  return pull;
+}

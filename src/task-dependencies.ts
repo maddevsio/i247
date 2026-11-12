@@ -65,7 +65,7 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   if (labels.some(name => taskLabelEqual(name, policy.taskWaitingLabel))) mutate([`${endpoint}/labels/${encodeURIComponent(policy.taskWaitingLabel)}`, '--method', 'DELETE']);
   const after = observe();
   if (after.state !== 'open' || !after.labels.some(label => taskLabelEqual(label.name, policy.taskReadyLabel)) || after.labels.some(label => taskLabelEqual(label.name, policy.taskWaitingLabel))) throw new Error('Ready transition readback failed; retry task-ready');
-  return { issue: number, dependencies, changed: retired || !labels.some(name => taskLabelEqual(name, policy.taskReadyLabel)) || labels.some(name => taskLabelEqual(name, policy.taskWaitingLabel)) };
+  return { issue: number, dependencies, changed: readinessLabelsChanged(retired, labels, policy) };
 }
 
 const promotionError = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -91,4 +91,8 @@ export function readyDependents(settings: ReadinessConfig) {
     }
   }
   return { promoted, deferred, discoveryError: null };
+}
+
+function readinessLabelsChanged(retired: boolean, labels: string[], policy: { taskReadyLabel: string; taskWaitingLabel: string }) {
+  return retired || !labels.some(name => taskLabelEqual(name, policy.taskReadyLabel)) || labels.some(name => taskLabelEqual(name, policy.taskWaitingLabel));
 }
