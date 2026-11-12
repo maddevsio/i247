@@ -206,3 +206,8 @@ commands default to `~/.local/share/project-24-7/runtime`; override
 `HARNESS_RUNTIME` for another location. Invoke live commands with
 `make -s -C <runtime>/current CONFIG=/absolute/factory.yaml ...`.
 See [runtime updates](docs/harness-runtime.md).
+
+Generated references: [commands](docs/reference/commands.md),
+[configuration](docs/reference/configuration.md), [workflow](docs/reference/workflow.md)
+and [implementation imports](docs/reference/implementation.md). Regenerate with
+`make references`; lifecycle prose remains in the linked guides pending #287.

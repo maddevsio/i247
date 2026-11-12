@@ -87,6 +87,7 @@ projects:
       directory: docs
       product: README.md
       architecture: docs/architecture.md
+      reference: docs/reference/commands.md
 profiles:
   coordinator:
     provider: claude

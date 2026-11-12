@@ -41,25 +41,8 @@ contain commas or line breaks.
 values. Durations are milliseconds, NOTES limits count raw JavaScript string
 characters before trimming, and task input limits count UTF-8 bytes.
 
-```yaml
-policy:
-  ciWaitInitialMs: 15000
-  ciWaitMaxMs: 60000
-  ciWaitTimeoutMs: 1800000
-  capacityReuseMs: 60000
-  capacityFreshMs: 300000
-  capacityHistoryMs: 3600000
-  taskReadyLabel: ready
-  taskWaitingLabel: waiting
-  taskBacklogLabel: backlog
-  decisionNotesCharacters: 16000
-  taskInputBytes: 60000
-projects:
-  example:
-    # Existing project fields omitted here.
-    policy:
-      ciWaitTimeoutMs: 900000
-```
+See the generated [configuration schema and defaults](reference/configuration.md)
+for fields, local bounds and an executable configuration example.
 
 Capacity without `PROJECT` uses factory policy and retains its factory-wide quota
 observation and conservative GitHub reserve. Optional `PROJECT` selects that
@@ -77,52 +60,14 @@ repository facts fail closed. PR ancestry uses the observed PR base, which may
 intentionally differ from the default branch. Briefing describes this rule without
 adding a network request. No installation assumes the default is `main`.
 
-## Inventory and migration owners
+## Configuration owners
 
-Implemented keys and existing configuration owners are listed below. The
-[operating policy ADR](adr/active/0023-operating-policy-and-protocol.md)
-records the invariant boundary and deferred migration areas under
-[#174](https://github.com/maddevsio/project-24-7/issues/174).
-
-| Policy and source owner | Today's default | Config key | Slice / owner |
-| --- | --- | --- | --- |
-| CI polling, `ci-wait.ts` | 15 s initial, double to 60 s cap, 30 min deadline | `policy.ciWaitInitialMs`, `ciWaitMaxMs`, `ciWaitTimeoutMs` | #174 CI wait |
-| External capacity reuse and freshness, `capacity.ts` | 60 s reuse, 5 min freshness | `policy.capacityReuseMs`, `capacityFreshMs` | #174 capacity |
-| Successful quota fallback, `capacity-history.ts`, `capacity-native.ts`, provider collectors | 1 h inclusive | `policy.capacityHistoryMs` | #174 capacity |
-| Creation/edit labels, dependency promotion, assignment/status admission and board | `ready`, `waiting`, `backlog` | `policy.taskReadyLabel`, `taskWaitingLabel`, `taskBacklogLabel` | #174 task lifecycle |
-| Decision input, `decision-notes.ts`, `task-verbs.ts`, `github-update.ts`, briefing | 16000 characters | `policy.decisionNotesCharacters` | #174 decisions |
-| Task sections, `task-template.ts`, creation/edit | 60000 UTF-8 bytes | `policy.taskInputBytes` | #174 task inputs |
-| Default branch, `writer-release.ts`; PR base guidance | GitHub repository default / observed PR base | Repository fact, no policy override | #174 repository |
-
-| Already configured policy / source owner | Default | Existing key / task owner |
-| --- | --- | --- |
-| GitHub reserve, `capacity.ts`, assignment | 1500; factory config overrides 1000 | `projects.*.capacity.github.reserve`, #149 |
-| Task priorities, `task-priority.ts` | high, medium, low | `projects.*.priorities`, #164 |
-| Delivery queue priorities, `deliver-queue.ts` | urgent, high, medium, low | `deliveryQueue.priorityLabels`, #164 |
-| Queue state, Git timeout and CI wait, `queue-merge.ts`, `queue-ci.ts` | `.state/delivery-queue`, 30 s, 60 s, 30 min | `deliveryQueue.stateDirectory`, `gitTimeoutMs`, `ciPollIntervalMs`, `ciWaitTimeoutMs` |
-| Queue commit identity | Project 24-7 factory / factory@project-24-7.invalid | `deliveryQueue.commitAuthorName`, `commitAuthorEmail` |
-| Metadata publication target, `body-budget.ts` | 60000 bytes, permitted through 61440 | `githubReadiness.metadataBudgetBytes`, #158 |
-| Progress deadline, `advisory.ts` | unknown unless configured | `githubReadiness.progressLimitMs` |
-| Verification target/timeout, `verification.ts` | supplied by project | `verification.*.target`, `timeoutMs` |
-| CI repository, workflow, jobs and checks | supplied by project | `githubReadiness.ciSource`, `requiredChecks`; runner policy #173 |
-| PR state labels, `pr-state-label.ts` | optional six-state mapping | `githubReadiness.stateLabels` |
-| Task criteria, scope and decisions | configured criteria, any agent approval, carry-over enabled | `taskDefaults`, `decisions`, `decisionRoles`; #141 finding labels |
-| Locale and operating rules | en, optional rules | `language`, `operatingRules`, role/profile configuration |
-| External capacity source | builtin when absent | `capacitySource.command`, `cwd`, `cacheFile` |
+The generated [configuration reference](reference/configuration.md) owns field,
+default and example inventories. Use the [implementation import index](reference/implementation.md)
+for source relationships. The [operating-policy ADR](adr/active/0023-operating-policy-and-protocol.md)
+records the invariant boundary and deferred migration areas under #174.
 
 # Task priorities
 
-`projects.<id>.priorities` is an ordered, nonempty list of unique names (lowercase
-identifiers), defaulting to `[high, medium, low]`. Each maps to the existing
-`priority:<name>` GitHub label. The first entry is the default for `task-new`;
-pass `PRIORITY=<name>` to select another. `task-edit PRIORITY=<name>` replaces
-all priority labels with exactly the selected label, preserving unrelated labels.
-Omitting PRIORITY on edit preserves existing priority labels. Unknown values
-refuse before any write; `DRY_RUN=1` previews without writing.
-
-Board and coordinator briefing show ready tasks in configured priority order,
-then satisfied dependencies before blocked/unknown dependencies, then oldest
-issue number first. Missing or unrecognized priority labels show as
-`unprioritized` after configured priorities. Multiple legacy labels resolve to
-the first configured match until explicitly edited. Non-ready rows retain their
-existing positions. Delivery queue priorities remain separately configured.
+See [priority ranking and switches](task-verbs.md) for the current behavior and
+the [generated schema](reference/configuration.md) for accepted configuration.

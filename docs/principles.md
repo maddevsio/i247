@@ -9,24 +9,13 @@ Operational quality and authority instructions remain in [AGENTS](../AGENTS.md).
 
 ## Roles
 
-**Coordinator (Opus):** observes, assigns and advances approved work using the
-configured coordinator profile. Routes specialists, respects ownership and uses
-guarded delivery after evidence and independent decisions are complete.
-
-**Implementer:** starts an owned assignment, implements its bounded scope,
-validates the candidate and publishes a result tied to the current PR head.
-The implementer cannot supply their own independent review or acceptance.
-
-**Reviewer:** independently inspects the exact candidate and records findings
-and the assigned review decision through the supported command.
-
-**Acceptor:** performs product acceptance against every acceptance criterion,
-using the exact candidate as a user, and records observations and a verdict.
-A green quality gate alone does not establish product acceptance.
-
-**Root / product owner:** defines product intent, approves scope and resolves
-product decisions within delegated authority. GitHub issues and explicit manual
-reconciliation define work; the root does not fabricate specialist evidence.
+Configured profiles, roles and permissions are in the generated
+[configuration example](reference/configuration.md#factory-example).
+The [coordinator profile](adr/active/0002-coordinator-profile.md) and
+[supervisor decision](adr/active/0018-supervisor-role.md) record accepted intent;
+they do not imply every role migration has shipped. Follow the
+[coordinator entry](coordinator-entry.md) or [worker protocol](worker-protocol.md)
+for the role's working route.
 
 ## Inspiration and working references
 
