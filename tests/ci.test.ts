@@ -193,10 +193,10 @@ describe('direct authenticated CI observation', () => {
     }
     reply({ total_count: 0, workflow_runs: [] });
     const missing = ciSnapshot(config(), { project: 'sample', sha: head });
-    const suggestion = ciNext(missing, "feat/a'$(id)");
+    const suggestion = ciNext(missing, "feat/a'$(id)", '4');
     expect(suggestion).toMatchObject({ state: 'needs-ci', sha: head, ref: "feat/a'$(id)", inspect: null });
-    expect(suggestion.command).toContain(`--field expected_sha='${head}' --field candidate_short_sha='aaaaaaa'`);
-    expect(suggestion.command).toContain("--field candidate_pr=''");
+    expect(suggestion.command).toContain(`make ci-dispatch PROJECT='sample' PR='4' SHA='${head}'`);
+    expect(suggestion.command).toContain("REF='feat/a'\\''$(id)'");
     expect(suggestion.ref_url).toContain('feat%2Fa');
     expect(ciNext(missing, '')).toMatchObject({ state: 'unavailable', command: null, ref_url: null });
     reply({ ...run, head_sha: merge });
@@ -216,7 +216,7 @@ describe('direct authenticated CI observation', () => {
     runCli(['--format', 'json', '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
     const observed = JSON.parse(write.mock.calls[0][0]);
     expect(observed.brief.identity).toBe('PR #4 · aaaaaaa');
-    expect(observed.next.command).toContain("--field candidate_pr='4'");
+    expect(observed.next.command).toContain("PR='4'");
   });
 
   it('exposes a DB-free JSON CLI and rejects invalid invocation', () => {
@@ -251,7 +251,7 @@ describe('direct authenticated CI observation', () => {
       runCli(['--format', 'json', '--config', 'examples/two-target.yaml', '--project', project, 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
       const observed = JSON.parse(write.mock.calls.at(-1)![0]);
       expect(observed).toMatchObject({ repository: `example/${project}`, workflow: `${project}.yml`, candidate_sha: head, pr: '4', status: 'no-run' });
-      expect(observed.next.command).toContain(`--repo 'example/${project}'`);
+      expect(observed.next.command).toContain(`PROJECT='${project}'`);
       expect(vi.mocked(childProcess.spawnSync).mock.calls.every(call => call[1]?.some(value => value.includes(`repos/example/${project}/`)))).toBe(true);
     }
   });

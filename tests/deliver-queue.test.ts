@@ -1,3 +1,4 @@
+import * as configFile from '../src/config-file.js';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -118,6 +119,7 @@ beforeEach(() => {
 });
 
 it('delivers in configured priority, then oldest approval and issue order; reruns are empty', async () => {
+  config.projects.sample.priorities = ['urgent', 'high', 'medium', 'low'];
   add(1, [], '2026-11-01T00:00:00Z'); add(2, ['priority:high']); add(3, ['unrelated', 'priority:urgent', 'priority:low']); add(4, [], '2026-11-01T00:00:00Z');
   const result = await run();
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(4);
@@ -127,8 +129,8 @@ it('delivers in configured priority, then oldest approval and issue order; rerun
   expect((await run()).entries).toEqual([]);
 });
 it('bounds candidate attempts and reads configured priority names', async () => {
-  config.projects.sample.deliveryQueue.priorityLabels = ['first'];
-  add(1); add(2, ['first']);
+  config.projects.sample.priorities = ['first'];
+  add(1); add(2, ['priority:first']);
   expect(await run(1)).toMatchObject({ delivered: 1, remaining: 1 }); expect(merged).toEqual([2]);
   expect((await run()).delivered).toBe(1);
 });
@@ -316,4 +318,26 @@ it('resumes after carry-over publication without repeating merge preparation or 
     expect(merged).toEqual([1]); expect(dispatches).toEqual([]);
     expect(vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'git' && call[1]?.[0] === 'commit-tree')).toHaveLength(1);
   });
+});
+
+it('uses numeric rank before approval age, blocks ordinary delivery and lifts the gate after peers close', async () => {
+  config.projects.sample.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', rank: 90 }, { name: 'high', rank: 80 }];
+  add(1, ['priority:high']); add(2, ['priority:critical']); add(3, ['priority:critical']); add(4, ['priority:custom']);
+  expect((await run()).delivered).toBe(4);
+  expect(merged).toEqual([2, 3, 4, 1]);
+});
+
+it('reports a live blocking issue before merge preparation or CI', async () => {
+  config.projects.sample.priorities = [{ name: 'critical', blocksOtherDeliveries: true }, 'high'];
+  add(1, ['priority:high']); add(2, ['priority:critical']); edit(2, state => { state.progress = null; });
+  const result = await run();
+  expect(result.entries).toContainEqual(expect.objectContaining({ issue: 1, status: 'skipped', next: 'Delivery blocked by priority: #2' }));
+  expect(merged).toEqual([]); expect(dispatches).toEqual([]);
+  const loader = vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
+  const output: string[] = [];
+  try {
+    await runCli(['deliver-queue', '--config', 'fixture.yaml', '--project', 'sample', '--role', 'coordinator', '--session', 'bound', '--format', 'json'], text => output.push(text));
+    expect(process.exitCode).toBe(2);
+    expect(JSON.parse(output[0]).entries[0].next).toBe('Delivery blocked by priority: #2');
+  } finally { process.exitCode = 0; loader.mockRestore(); }
 });

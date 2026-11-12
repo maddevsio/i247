@@ -232,15 +232,28 @@ it('orders ready tasks by configured priority, dependency readiness and age in b
   issues = [labeled(1, ['ready']), labeled(2, ['ready', 'priority:low']), labeled(3, ['ready', 'priority:high'], dependencyHeader('#99')),
     labeled(4, ['ready', 'Priority:High']), labeled(5, ['ready', 'PRIORITY:HIGH']), labeled(6, ['ready', 'priority:alien']), labeled(7, ['backlog', 'priority:high'])];
   const board = projectBoard(config, 'sample');
-  expect(board.tasks.map(task => task.issue)).toEqual([4, 5, 3, 2, 1, 6, 7]);
-  expect(board.tasks.map(task => task.priority)).toEqual(['high', 'high', 'high', 'low', 'unprioritized', 'unprioritized', 'high']);
+  expect(board.tasks.map(task => task.issue)).toEqual([4, 5, 7, 3, 2, 1, 6]);
+  expect(board.tasks.map(task => task.priority)).toEqual(['high', 'high', 'high', 'high', 'low', 'unprioritized', 'unprioritized']);
   expect(renderBoard(board)).toContain('priority: unprioritized');
   config.projects.sample.priorities = ['low', 'high'];
   expect(projectBoard(config, 'sample').tasks[0].issue).toBe(2);
   for (const format of ['json', 'text']) {
     const output: string[] = [];
     runCli(['briefing', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'coordinator', '--format', format], value => output.push(value));
-    if (format === 'json') expect(JSON.parse(output[0]).board.tasks.map((task: { issue: number }) => task.issue)).toEqual([4, 5, 3, 2, 1, 6, 7]);
+    if (format === 'json') expect(JSON.parse(output[0]).board.tasks.map((task: { issue: number }) => task.issue)).toEqual([4, 5, 7, 3, 2, 1, 6]);
     else expect(output[0]).toContain(renderBoard(board));
   }
+});
+
+it('shows rank order and the priority delivery gate first in board and coordinator briefing', () => {
+  config.projects.sample.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', rank: 90 }, { name: 'high', rank: 80 }];
+  issues = [issue(1, owned(1, 1)), { ...issue(3), labels: [{ name: 'priority:critical' }] }, { ...issue(2), labels: [{ name: 'priority:custom' }] }];
+  pulls = [pull(1)];
+  const board = projectBoard(config, 'sample');
+  expect(board.tasks.map(task => task.issue)).toEqual([3, 2, 1]);
+  expect(board.tasks[2].next.action).toContain('Delivery blocked by priority: #3');
+  expect(board.tasks[2].readiness!.blockers[0].criterion).toBe('Priority delivery gate');
+  const output: string[] = [];
+  runCli(['briefing', '--config', 'examples/factory.yaml', '--project', 'sample', '--role', 'coordinator'], text => output.push(text));
+  expect(output[0]).toContain('Delivery blocked by priority: #3');
 });

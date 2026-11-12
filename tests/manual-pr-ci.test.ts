@@ -35,7 +35,7 @@ it('repeated missing-current-CI checks publish guidance but never submit duplica
     const result = observe();
     expect(result).toMatchObject({ ready: false, ci: { state: 'needs-ci', sha: candidateSha, ref: 'feature' } });
     expect(f.pull.body).toContain('Current-SHA native CI: needs-ci');
-    expect(result.ci?.command).toContain(`--ref 'feature' --field expected_sha='${candidateSha}'`);
+    expect(result.ci?.command).toContain(`SHA='${candidateSha}' REF='feature'`);
   }
   onlyCiReads();
 });

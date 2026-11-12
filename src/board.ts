@@ -9,7 +9,7 @@ import { observeCi, prStatus } from './pr-status.js';
 import { supersedePublications } from './publication-state.js';
 import { dependencyFacts } from './task-dependencies.js';
 import { issueSchema, taskFromIssue } from './task-observation.js';
-import { taskPriority } from './task-priority.js';
+import { taskPriority, rankedPriorities, deliveryBlocker } from './task-priority.js';
 import { projectTaskFacts } from './task-status.js';
 
 /** One bounded issue list and PR list plus one detail per linked PR; CI is shared for each candidate head. No writes. */
@@ -64,21 +64,25 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
       else if (!passed('decision')) { actor = 'coordinator'; next = 'Obtain independent acceptance'; }
       else { actor = 'coordinator'; next = pull!.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver'; }
     }
+    const gate = pull ? deliveryBlocker(project.priorities, task.labels, issues) : null;
+    if (gate) {
+      readiness!.wait = gate;
+      readiness!.next = gate;
+      readiness!.readiness = '⏳ incomplete — priority delivery gate';
+      readiness!.blockers.unshift({ criterion: 'Priority delivery gate', owner: 'coordinator', next: gate });
+      next = gate + '; implementation, review and acceptance may continue';
+    }
     return { issue: task.issue, title: task.title, priority: taskPriority(project.priorities, task.labels), labels: task.labels, owner: task.owner, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
       pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor, action: next }, actionable,
       dependencies: task.dependencies, readiness, source: task.source };
   });
-  // Keep non-ready rows stable; ready tasks use configured rank, dependency readiness, then creation order (issue number).
-  const ready = tasks.filter(task => task.labels.includes('ready')).sort((a, b) => {
-    const rank = (priority: string) => {
-      const index = project.priorities.indexOf(priority);
-      return index < 0 ? project.priorities.length : index;
-    };
-    const blocked = (task: typeof a) => !task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied);
-    return rank(a.priority) - rank(b.priority) || Number(blocked(a)) - Number(blocked(b)) || a.issue - b.issue;
-  });
-  let index = 0;
-  const ordered = tasks.map(task => task.labels.includes('ready') ? ready[index++] : task);
+  const priorities = rankedPriorities(project.priorities).map(priority => priority.name);
+  const rank = (task: typeof tasks[number]) => {
+    const index = priorities.indexOf(task.priority);
+    return index < 0 ? priorities.length : index;
+  };
+  const blocked = (task: typeof tasks[number]) => !task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied);
+  const ordered = tasks.sort((a, b) => rank(a) - rank(b) || Number(blocked(a)) - Number(blocked(b)) || a.issue - b.issue);
   return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks: ordered, findings: findingsProjection(now, issues),
     actionable: ordered.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
 }

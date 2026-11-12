@@ -1,3 +1,4 @@
+import { dispatchCi } from './queue-ci.js';
 import { runFinding } from './finding.js';
 import { checkoutCommands } from './task-checkout.js';
 import * as makeInput from './make-input.js';
@@ -50,7 +51,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     write(['project-24-7 commands', ...commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | build'].join('\n') + '\n');
     return;
   }
-  if ([...verbCommands, 'finding', 'deliver-queue', 'task-edit', 'task-new', 'github-call', 'pr-status-update', 'pr-check', 'task-deliver'].includes(command) && values.config && values.project) {
+  if ([...verbCommands, 'finding', 'ci-dispatch', 'deliver-queue', 'task-edit', 'task-new', 'github-call', 'pr-status-update', 'pr-check', 'task-deliver'].includes(command) && values.config && values.project) {
     const config = loadConfig(values.config);
     const settings = config.projects[values.project]?.githubReadiness;
     if (settings) requireReleasedWriter(settings.testFixture, values.config, values.project);
@@ -109,6 +110,14 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     output(board, () => renderBoard(board));
     return;
   }
+  if (command === 'ci-dispatch') {
+    if (!values.config || !values.project || !values.pr || !values.sha || !values.ref || positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'pr', 'sha', 'ref', 'format'].includes(key))) throw new VerbRefusal('ci-dispatch requires config, project, PR, SHA and REF only');
+    const config = loadConfig(values.config);
+    if (!Object.hasOwn(config.projects, values.project)) throw new VerbRefusal('Unknown project');
+    const result = dispatchCi(config, values.project, Number(values.pr), values.sha, values.ref);
+    output(result, () => `CI request observed: ${result.status}; next: make ci-status PROJECT=${values.project} PR=${values.pr} SHA=${values.sha} REF=${values.ref} WAIT=1\n`);
+    return;
+  }
   if (command === 'ci-status') {
     if (!values.config || !values.project || values.db !== undefined || positionals.length !== 1) throw new VerbRefusal('ci-status requires config and project; no database or extra arguments');
     const config = loadConfig(values.config);
@@ -138,7 +147,10 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     if (!values.config || !values.project || !values.role || !values.session || positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'role', 'session', 'format', 'max'].includes(key))) throw new VerbRefusal('deliver-queue requires config, project, coordinator role, session and optional max only');
     if (values.max !== undefined && !/^[1-9][0-9]*$/.test(values.max)) throw new VerbRefusal('MAX must be a positive integer');
     const result = deliverQueue(loadConfig(values.config), values.project, { role: values.role, sessionId: values.session }, values.max === undefined ? undefined : Number(values.max));
-    return result.then(snapshot => { output(snapshot, () => renderDeliveryQueue(snapshot)); });
+    return result.then(snapshot => {
+      output(snapshot, () => renderDeliveryQueue(snapshot));
+      if (snapshot.entries.some(entry => entry.next.startsWith('Delivery blocked by priority:'))) process.exitCode = 2;
+    });
   }
   if (command === 'handover') {
     if (!values.config || !values.project || !values.role || !values.session || positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'role', 'session', 'format'].includes(key))) throw new VerbRefusal('handover requires config, project, coordinator role and session only');

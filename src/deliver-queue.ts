@@ -1,3 +1,4 @@
+import { rankedPriorities, taskPriority, observeDeliveryBlocker } from './task-priority.js';
 import { queueCi } from './queue-ci.js';
 import { prepareQueueMerge } from './queue-merge.js';
 import { z } from 'zod';
@@ -13,7 +14,7 @@ import { GithubRateLimit } from './github-process.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 const positive = z.number().int().positive().safe();
-const issueSchema = z.object({ number: positive, body: z.string(), html_url: z.url(), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional() });
+const issueSchema = z.object({ number: positive, body: z.string(), html_url: z.url(), state: z.string().default('open'), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional() });
 type Entry = { issue: number; pr: number | null; status: 'delivered' | 'skipped'; next: string };
 
 function approval(config: ReadinessConfig, state: NonNullable<ReturnType<typeof readBodyState>>) {
@@ -59,15 +60,18 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
     const at = approval(contract, state);
     const pr = state.requests.findLast(receipt => receipt.publication?.sha === state.progress!.sha && receipt.publication.status === 'published')?.publication?.pr;
     if (!at || !pr) continue;
-    const priorities = project.deliveryQueue.priorityLabels;
-    const ranks = issue.labels.map(label => priorities.indexOf(label.name)).filter(rank => rank >= 0);
-    candidates.push({ issue: issue.number, pr, at, priority: ranks.length ? Math.min(...ranks) : priorities.length });
+    const priorities = rankedPriorities(project.priorities);
+    const rank = priorities.findIndex(value => value.name === taskPriority(project.priorities, issue.labels.map(label => label.name)));
+    candidates.push({ issue: issue.number, pr, at, priority: rank < 0 ? priorities.length : rank });
   }
   candidates.sort((a, b) => a.priority - b.priority || a.at.localeCompare(b.at) || a.issue - b.issue);
   return (async () => {
   for (const item of candidates.slice(0, limit)) {
     const contract = readinessForIssue(settings, item.issue);
     try {
+      const live = z.object({ labels: z.array(z.object({ name: z.string() })) }).parse(github(`${root}/issues/${item.issue}`));
+      const blocker = observeDeliveryBlocker(project, live.labels.map(label => label.name));
+      if (blocker) throw new VerbRefusal(blocker);
       let facts = observePr(contract, item.pr);
       const status = prStatus(contract, facts);
       if (!facts.pull.merged && (facts.pull.state !== 'open' || facts.pull.draft)) throw new VerbRefusal(`${status.owner}: reconcile closed or draft PR #${item.pr}`);

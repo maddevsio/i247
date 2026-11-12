@@ -30,6 +30,12 @@
     "permission": null
   },
   {
+    "name": "ci-dispatch",
+    "inputs": "PROJECT=id PR=number SHA=full-sha REF=branch",
+    "description": "Request exact-head CI through the shared recoverable dispatch",
+    "permission": null
+  },
+  {
     "name": "ci-check",
     "inputs": "PHASE=identity|install|gates|summary",
     "description": "Run hosted CI phase with Actions environment; emit structured check result (factory-wide)",

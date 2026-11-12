@@ -1,3 +1,4 @@
+import { observeDeliveryBlocker, priorityPolicy } from './task-priority.js';
 import { bindTaskCheckout } from './task-checkout.js';
 import * as taskCleanup from './task-cleanup.js';
 
@@ -71,6 +72,8 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   }
 
   if (input.command === 'deliver') {
+    const blocker = observeDeliveryBlocker(config.projects[input.projectId], labels.map(label => label.name));
+    if (blocker) throw new VerbRefusal(blocker);
     refusePendingPublication(state, undefined, actor);
     if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new VerbRefusal('Delivery requires a published candidate for this issue');
     const delivery = deliverCandidate(settings, input.pr, observations);
@@ -122,7 +125,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   } else if (input.command === 'task-assign') {
     const core = githubProcess.githubCore();
     const reserve = config.projects[input.projectId].capacity.github.reserve;
-    if (core && core.remaining < reserve) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
+    if (core && core.remaining < reserve && !priorityPolicy(config.projects[input.projectId].priorities, labels.map(label => label.name))?.useCapacityReserve) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
     const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
     if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
     operation = { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,

@@ -82,3 +82,23 @@ it('leaves missing branch identity for owner reconciliation without polling', as
   expect(await run('')).toEqual(missing);
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(1); expect(execFileSync).not.toHaveBeenCalled();
 });
+
+it('cancels only still-queued ordinary runs before dispatch and preserves intent on failure', async () => {
+  config.projects.sample.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
+  vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
+  const calls: string[] = [];
+  vi.mocked(execFileSync).mockImplementation((_command, args) => {
+    const endpoint = String(args![1]); calls.push(endpoint);
+    if (args![0] === 'workflow' || endpoint.endsWith('/cancel')) expect(intents()).toHaveLength(1);
+    if (args![0] === 'workflow') return '';
+    if (endpoint.includes('/issues?')) return JSON.stringify([{ number: 8, labels: [{ name: 'priority:high' }] }, { number: 9, labels: [{ name: 'priority:critical' }] }]);
+    if (endpoint.includes('/pulls?')) return JSON.stringify([{ number: 18, body: 'Closes #8', head: { ref: 'ordinary', sha: candidateSha } }, { number: 17, body: 'Closes #9', head: { ref: 'feature', sha: candidateSha } }]);
+    if (endpoint.includes('/runs?')) return JSON.stringify({ total_count: 2, workflow_runs: [1, 2].map(id => ({ id, head_branch: 'ordinary', head_sha: candidateSha, status: 'queued' })) });
+    if (endpoint.endsWith('/cancel')) return '';
+    return JSON.stringify({ status: endpoint.endsWith('/1') ? 'queued' : 'in_progress' });
+  });
+  const waiting = queueCi(config, 'sample', 17, candidateSha, 'feature');
+  await vi.advanceTimersByTimeAsync(100); expect(await waiting).toEqual(green);
+  expect(calls.filter(call => call.endsWith('/cancel'))).toEqual(['repos/maddevsio/project-24-7/actions/runs/1/cancel']);
+  expect(calls.at(-1)).toBe('run');
+});
