@@ -140,3 +140,12 @@ it('requires configured decision purposes even on optional rows and ignores opti
   c.config.decisions = { other: { ...policy, criterion: 'other' } };
   expect(c.project().phase).toContain('ready');
 });
+
+it.each([false, null, undefined])('does not report a fully approved candidate ready when mergeable is %s', mergeable => {
+  const c = candidate();
+  Object.assign(f.pull, { mergeable });
+  const result = c.project();
+  expect(result.phase).toContain(mergeable === false ? '⚠ conflicts with main' : 'mergeability unknown');
+  expect(result.next).toContain(c.status.owner);
+  expect(result.phase).not.toContain('ready');
+});
