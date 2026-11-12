@@ -12,13 +12,13 @@ superseded_by: null
 
 ## Context
 
-- Probe — t3 thread start creates top-level threads with parentThreadId null (owner, 2026-11-12).
-- Delegation — those threads are not delegates (owner, 2026-11-12).
+- Probe — t3 thread start creates top-level threads with parentThreadId null (supervisor probe, 2026-11-12).
+- Delegation — those threads are not delegates (supervisor probe, 2026-11-12).
 
 ## Decision
 
 - T3 CLI integration — defer.
-- Agent launch — retain MCP delegate_task (owner, 2026-11-12).
+- Agent launch — retain MCP delegate_task (supervisor probe, 2026-11-12).
 
 ## Why
 
