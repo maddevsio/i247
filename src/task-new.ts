@@ -7,10 +7,10 @@ import { readFileSync } from 'node:fs';
 import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
 import { renderTaskNew } from './output/task-new.js';
-import { english, translations, taskInput, taskText, references, renderTaskTemplate } from './task-template.js';
+import { type TaskCommand, english, translations, taskInput, taskText, references, renderTaskTemplate } from './task-template.js';
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
-export function runTaskNew(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {
+export const runTaskNew: TaskCommand = (values, positionals, write) => {
   const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'parent', 'depends', 'blocks', 'dry-run', 'format'];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
       !values.config || !values.project || !values.role || !values.session || !values.title || !values['input-file']) throw new VerbRefusal('task-new requires config, project, trusted role/session, title and input-file; no extra arguments');
@@ -59,4 +59,4 @@ export function runTaskNew(values: Record<string, string | boolean | undefined>,
   if (observed.body !== completedBody) throw new Error('Task creation receipt readback mismatch; inspect the created issue before retrying task-new');
   const receipt = { repository, label, issue: result };
   write(values.format === 'json' ? `${JSON.stringify(receipt)}\n` : renderTaskNew(receipt));
-}
+};

@@ -1,6 +1,6 @@
 import { historyProtection } from './history-protection.js';
 import { withIssueWriter } from './issue-writer.js';
-import { english, translations, taskInput, taskText, renderTaskTemplate } from './task-template.js';
+import { type TaskCommand, english, translations, taskInput, taskText, renderTaskTemplate } from './task-template.js';
 import { z } from 'zod';
 import { loadConfig } from './config-file.js';
 import { authorize } from './authorization.js';
@@ -14,7 +14,7 @@ import { supersedePublications } from './publication-state.js';
 
 
 /** Replace requirements with a durable command start; leave old evidence bound to its old hash. */
-export function runTaskEdit(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {
+export const runTaskEdit: TaskCommand = (values, positionals, write) => {
     const allowed = ['config', 'project', 'role', 'session', 'issue', 'input-file', 'dry-run', 'format'];
     if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
         !values.config || !values.project || !values.role || !values.session || !values['input-file']) throw new VerbRefusal('task-edit requires config, project, trusted role/session, issue and input-file; no extra arguments');
@@ -91,4 +91,4 @@ export function runTaskEdit(values: Record<string, string | boolean | undefined>
     const next = state.assignment ? `Owner must run make task-reconcile PROJECT=${values.project} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${number}` : `Coordinator may assign task #${number}`;
     write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);
     });
-}
+};

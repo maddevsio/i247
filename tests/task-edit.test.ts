@@ -298,8 +298,9 @@ it('refuses a mismatching input header and missing existing header without write
   writeFileSync(s.input, template.replace('| Parent | — |', '| Parent | #11 |'));
   expect(() => s.run()).toThrow('must match');
   s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace(template.replace('New requirements.', 'Original requirements.'), template.slice(template.indexOf('## ')));
+  const before = s.f.issues.get(8)!.body;
   expect(() => s.run()).toThrow('lacks header');
-  expect(s.f.calls.some(call => call.patch)).toBe(false);
+  expect(s.f.issues.get(8)!.body).toBe(before);
 });
 
 it('preserves unexpected failures rather than relabeling them as input refusals', () => {
