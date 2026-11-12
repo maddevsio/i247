@@ -32,27 +32,10 @@ export async function downloadAttachments(images: Attachment[], directory: strin
   const files: { path: string; source: string }[] = [];
   if (directory === undefined || images.length === 0) return { count: images.length, files };
   if (!directory.trim()) throw new VerbRefusal('ATTACHMENTS must name a directory');
-  let total = 0;
+  const budget = { total: 0 };
   for (const image of images) {
     try {
-      const url = new URL(image.url);
-      if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid image URL');
-      const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
-      const type = response.headers.get('content-type')?.split(';')[0];
-      if (!response.ok || !response.body || !type?.startsWith('image/')) throw new Error('Invalid image response');
-      const reader = response.body.getReader();
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          size += value.byteLength;
-          total += value.byteLength;
-          if (size > maxBytes || total > totalBytes) throw new Error('Size limit');
-          chunks.push(value);
-        }
-      } finally { await reader.cancel(); }
+      const { type, chunks } = await downloadImage(image, budget);
       const extension = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' } as Record<string, string>)[type] ?? 'img';
       const path = join(resolve(directory), `${randomUUID()}.${extension}`);
       mkdirSync(resolve(directory), { recursive: true });
@@ -63,4 +46,31 @@ export async function downloadAttachments(images: Attachment[], directory: strin
     }
   }
   return { count: images.length, files };
+}
+
+async function downloadImage(image: Attachment, budget: { total: number }) {
+  const url = new URL(image.url);
+  if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid image URL');
+  const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  const type = response.headers.get('content-type')?.split(';')[0];
+  if (!response.ok || !response.body || !type?.startsWith('image/')) throw new Error('Invalid image response');
+  const chunks = await readImage(response.body, budget);
+  return { type, chunks };
+}
+
+async function readImage(body: ReadableStream<Uint8Array>, budget: { total: number }) {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      budget.total += value.byteLength;
+      if (size > maxBytes || budget.total > totalBytes) throw new Error('Size limit');
+      chunks.push(value);
+    }
+  } finally { await reader.cancel(); }
+  return chunks;
 }

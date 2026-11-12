@@ -51,14 +51,6 @@
       "count": 1
     }
   },
-  "src/task-attachments.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 2
-    }
-  },
   "src/task-brief.ts": {
     "complexity": {
       "count": 1
