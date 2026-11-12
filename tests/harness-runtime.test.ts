@@ -31,7 +31,7 @@ it('installs isolated candidates, preserves current on failures and restores pre
   const temp = temporaryDirectory('runtime-');
   const root = join(temp.path, 'runtime');
   const config = join(temp.path, 'config.yaml');
-  const source = `version: 1\nprojects:\n  sample:\n    root: .\n    context: {}\nprofiles:\n  default: {provider: codex, model: test}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {coordinator: coordinator, observers: []}\n`;
+  const source = `version: 1\nprojects:\n  sample:\n    root: .\n    context: {}\nprofiles:\n  default: {provider: claude, model: claude-opus-5-5}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {coordinator: coordinator, observers: []}\n`;
   const manifest = '\nharnessSmoke:\n  - {project: sample, config: config.yaml, issue: 133, pr: 1}\n';
   const log = vi.fn();
   const calls: string[][] = [];
