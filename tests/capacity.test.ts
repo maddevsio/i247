@@ -49,10 +49,10 @@ describe('advisory command capacity port', () => {
   it('includes live GitHub core quota alongside external observations without caching it', async () => {
     vi.mocked(githubProcess.githubCore).mockReturnValue({ remaining: 123, limit: 5000, resets_at: '2026-11-10T14:33:00Z' });
     expect((await capacitySnapshot(config)).github).toEqual({ remaining: 123, limit: 5000, resets_at: '2026-11-10T14:33:00Z', reserve: 1000, status: 'low' });
-    config.projects.other = { ...config.projects.sample, capacity: { github: { reserve: 2000 } } };
+    config.projects.other = { ...config.projects['project-24-7'], capacity: { github: { reserve: 2000 } } };
     expect((await capacitySnapshot(config)).github).toMatchObject({ reserve: 2000, status: 'low' });
     config.projects.other.capacity.github.reserve = 0;
-    config.projects.sample.capacity.github.reserve = 123;
+    config.projects['project-24-7'].capacity.github.reserve = 123;
     expect((await capacitySnapshot(config)).github).toMatchObject({ reserve: 123, status: 'available' });
     vi.mocked(githubProcess.githubCore).mockReturnValue(null);
     expect(await capacitySnapshot(config)).toMatchObject({ cached: true, github: null });
@@ -208,7 +208,7 @@ describe('advisory command capacity port', () => {
 
   it('validates configured argv and relative source paths before command execution', () => {
     const configured = parseConfig({ ...config, capacitySource: { command: ['make', '-s', 'agent-capacity'], cwd: 'fleet', cacheFile: 'cache.json' } }, directory);
-    expect(JSON.parse(startupContext(configured, 'coordinator', 'sample')).capacity).toEqual({ source: 'command', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows current advisory provider observations' });
+    expect(JSON.parse(startupContext(configured, 'coordinator', 'project-24-7')).capacity).toEqual({ source: 'command', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows current advisory provider observations' });
     expect(execute).not.toHaveBeenCalled();
     expect(configured.capacitySource).toMatchObject({ cwd: join(directory, 'fleet'), cacheFile: join(directory, 'cache.json') });
     for (const bad of [{ command: [] }, { cwd: ' ' }, { cacheFile: '' }, { unknown: true }]) {
@@ -222,7 +222,7 @@ describe('advisory command capacity port', () => {
     const output: string[] = [];
     const args = ['--config', path, '--role', 'coordinator', '--session', 'capacity-operator'];
     await runCli(['--format', 'json', ...args, 'capacity'], value => { output.push(value); });
-    expect(() => runCli(['--format', 'json', ...args, '--project', 'sample', 'capacity'], () => {})).toThrow('factory-wide');
+    expect(() => runCli(['--format', 'json', ...args, '--project', 'project-24-7', 'capacity'], () => {})).toThrow('factory-wide');
     expect(JSON.parse(output[0])).toMatchObject({ source: 'command', products: [{ product: 'codex' }] });
     await runCli([...args, 'capacity'], value => output.push(value));
     expect(output.at(-1)).toContain('capacity available');

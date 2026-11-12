@@ -1,6 +1,6 @@
 # Project board
 
-`make board PROJECT=sample` prints a read-only project overview. Select another
+`make board PROJECT=project-24-7` prints a read-only project overview. Select another
 configuration with `CONFIG=path`; `FORMAT=json` includes full titles, candidate
 SHAs, dependencies and the existing PR readiness projection.
 

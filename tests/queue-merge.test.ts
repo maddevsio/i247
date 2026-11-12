@@ -22,7 +22,7 @@ const gitCalls = (operation: string) => vi.mocked(execFileSync).mock.calls.filte
 beforeEach(() => {
   vi.mocked(fs.linkSync).mockImplementation(actualFs.linkSync);
   temp = temporaryDirectory('queue-merge-'); remote = original; problem = ''; repository = 'maddevsio/project-24-7'; draft = false; observeCount = 0;
-  settings = configuration().projects.sample.deliveryQueue;
+  settings = configuration().projects['project-24-7'].deliveryQueue;
   vi.mocked(execFileSync).mockReset().mockImplementation((command, args) => {
     if (command === 'gh') {
       observeCount++;

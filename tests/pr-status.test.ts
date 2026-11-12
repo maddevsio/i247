@@ -14,7 +14,7 @@ import { prStatus, readinessMarkdown, replaceReadiness, publishReadiness } from 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
 const prUrl = 'https://github.com/maddevsio/project-24-7/pull/16';
-const sample = () => readinessForIssue(configuration().projects.sample.githubReadiness!, 8);
+const readiness = () => readinessForIssue(configuration().projects['project-24-7'].githubReadiness!, 8);
 function pull(body: string | null = 'Human introduction.\n\nClosing notes.\n') {
   return { base: { sha: other, ref: 'main' }, draft: true, state: 'open', merged: false, merge_commit_sha: null, number: 16, body, html_url: prUrl, head: { sha: head }, user: { login: 'writer' } };
 }
@@ -50,14 +50,14 @@ beforeEach(() => {
   vi.mocked(execFileSync).mockReset(); install();
 });
 
-function status(config: ReadinessConfig = sample()) {
+function status(config: ReadinessConfig = readiness()) {
   return prStatus(config, observePr(config, 16));
 }
 
 describe('GitHub PR outcome rendering and explicit publisher', () => {
   it('keeps all configured outcomes, unknown cycle/decisions, exact head and self-explanatory native statuses', () => {
     const result = status();
-    expect(result.rows.map(r => r.id)).toEqual(sample().outcomes.map(r => r.id));
+    expect(result.rows.map(r => r.id)).toEqual(readiness().outcomes.map(r => r.id));
     expect(result).toMatchObject({ head, cycle: 'unknown', readiness: expect.stringContaining('incomplete') });
     expect(result.rows[1]).toMatchObject({ status: '✅ passed — native CI at this SHA', sha: head });
     expect(result.rows[2].status).toContain('independent review missing');
@@ -67,7 +67,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     expect(markdown).toContain('❔ unknown — independent decision required');
     expect(markdown).not.toMatch(/legend|<details|Статусы/i);
     expect(writes).toEqual([]);
-    const hostile = sample();
+    const hostile = readiness();
     hostile.outcomes[0].meaning = '<script>|x\ny&z';
     expect(readinessMarkdown(status(hostile))).toContain('&lt;script&gt;&#124;x y&amp;z');
   });
@@ -88,7 +88,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     }
     checks = [{ ...check(), app: { slug: 'untrusted-provider' } }];
     expect(status().rows[1].status).toContain('unknown');
-    const configured = sample(); configured.requiredChecks.push('security');
+    const configured = readiness(); configured.requiredChecks.push('security');
     expect(status(configured).rows[1].status).toContain('unknown');
   });
 
@@ -99,21 +99,21 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     expect(status().rows[2]).toMatchObject({ status: '⛔ blocked — reviewer requests changes', owner: 'reviewer' });
     reviews.push(review(6, 'APPROVED'), review(5, 'CHANGES_REQUESTED'));
     expect(status().rows[2].status).toContain('cycle freshness unverified');
-    const unordered = observePr(sample(), 16);
+    const unordered = observePr(readiness(), 16);
     unordered.reviews.reverse();
-    expect(prStatus(sample(), unordered).rows[2].status).toContain('pending');
+    expect(prStatus(readiness(), unordered).rows[2].status).toContain('pending');
     reviews.push(review(7, 'DISMISSED'));
     expect(status().rows[2].status).toContain('pending');
   });
 
   it('preserves prose through update/readback and makes identical retries read-only, including empty bodies', () => {
     const original = current.body!;
-    expect(publishReadiness(sample(), 16)).toMatchObject({ changed: true, head });
+    expect(publishReadiness(readiness(), 16)).toMatchObject({ changed: true, head });
     expect(current.body).toMatch(/^Human introduction\.\n\nClosing notes\.\n/);
-    expect(publishReadiness(sample(), 16).changed).toBe(false);
+    expect(publishReadiness(readiness(), 16).changed).toBe(false);
     expect(writes).toHaveLength(1);
     current.body = null;
-    expect(publishReadiness(sample(), 16).changed).toBe(true);
+    expect(publishReadiness(readiness(), 16).changed).toBe(true);
     const section = readinessMarkdown(status());
     const split = section.split('\n');
     expect(replaceReadiness('prefix\n'+section+'\nsuffix', section)).toBe('prefix\n'+section+'\nsuffix');
@@ -124,7 +124,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
   });
 
   it('guards sole account writer and changed preflight facts before any write', () => {
-    const config = sample(); config.bodyWriter = 'someone-else';
+    const config = readiness(); config.bodyWriter = 'someone-else';
     expect(() => verifyBodyWriter(config)).toThrow('sole body writer');
     expect(writes).toHaveLength(0);
     const implementation = vi.mocked(execFileSync).getMockImplementation()!;
@@ -133,7 +133,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
       if (args[1]![1].endsWith('/pulls/16') && !args[1]!.includes('PATCH') && ++pulls === 2) current.body = 'Concurrent human edit';
       return implementation(...args);
     });
-    expect(() => publishReadiness(sample(), 16)).toThrow('Publication readback mismatch');
+    expect(() => publishReadiness(readiness(), 16)).toThrow('Publication readback mismatch');
     expect(writes).toHaveLength(1);
   });
 
@@ -144,7 +144,7 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
       if (args[1]!.includes('PATCH')) current.head.sha = other;
       return value;
     });
-    expect(() => publishReadiness(sample(), 16)).toThrow('outcome uncertain');
+    expect(() => publishReadiness(readiness(), 16)).toThrow('outcome uncertain');
     expect(writes).toHaveLength(1);
     install(); current = pull();
     vi.mocked(execFileSync).mockImplementation((...args) => {
@@ -152,10 +152,10 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
       if (args[1]!.includes('PATCH')) current.body = 'Concurrent edit after write';
       return value;
     });
-    expect(() => publishReadiness(sample(), 16)).toThrow('readback mismatch');
+    expect(() => publishReadiness(readiness(), 16)).toThrow('readback mismatch');
     expect(writes).toHaveLength(2);
     vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw new Error('API unavailable; explicitly retry after reconciliation'); });
-    expect(() => publishReadiness(sample(), 16)).toThrow('API unavailable');
+    expect(() => publishReadiness(readiness(), 16)).toThrow('API unavailable');
     expect(writes).toHaveLength(2);
   });
 
@@ -163,20 +163,20 @@ describe('GitHub PR outcome rendering and explicit publisher', () => {
     vi.mocked(execFileSync).mockReturnValue('not JSON');
     expect(() => github('user')).toThrow();
     vi.mocked(execFileSync).mockReturnValue('{}');
-    expect(() => observePr(sample(), 16)).toThrow();
+    expect(() => observePr(readiness(), 16)).toThrow();
     install(); current.number = 99;
-    expect(() => observePr(sample(), 16)).toThrow('different PR');
+    expect(() => observePr(readiness(), 16)).toThrow('different PR');
     current = pull();
     const implementation = vi.mocked(execFileSync).getMockImplementation()!;
     vi.mocked(execFileSync).mockImplementation((...args) => args[1]![1].includes('/check-runs') ? JSON.stringify({ total_count: 101, check_runs: checks }) : implementation(...args));
-    expect(() => observePr(sample(), 16)).toThrow('Incomplete CI');
+    expect(() => observePr(readiness(), 16)).toThrow('Incomplete CI');
     install(); reviews = Array.from({ length: 100 }, (_, i) => review(i, 'COMMENTED'));
-    expect(() => observePr(sample(), 16)).toThrow('exceeds 1000 records');
+    expect(() => observePr(readiness(), 16)).toThrow('exceeds 1000 records');
     expect(vi.mocked(execFileSync).mock.calls.at(-1)![1]![1]).toContain('page=10');
   });
 
   it('delivers CLI markdown/json read-only and explicit publication while rejecting all unsafe selectors', () => {
-    const args = ['--config', fixtureFile.path, '--project', 'sample', '--pr', '16', '--issue', '8', '--format', 'markdown'];
+    const args = ['--config', fixtureFile.path, '--project', 'project-24-7', '--pr', '16', '--issue', '8', '--format', 'markdown'];
     const output: string[] = [];
     const write = (text: string) => { output.push(text); };
     runCli([...args, 'pr-status'], write);

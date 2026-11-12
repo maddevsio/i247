@@ -56,7 +56,7 @@ it('repairs a 71 KB live-shaped issue on its very next write and preserves prote
   expect(f.state().requests.length).toBeLessThan(30);
   expect(f.state().requests.at(-1)!.command).toMatchObject({ assignmentId: 'owned-work', finishedAt: expect.any(String), exit: 0 });
   expect(f.state().requests.at(-1)!.command).not.toHaveProperty('sessionId');
-  expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).commands.at(-1)!.sessionId).toBe(actors.implementer.sessionId);
+  expect(projectTaskStatus(f.config.projects['project-24-7'].githubReadiness!, 8).commands.at(-1)!.sessionId).toBe(actors.implementer.sessionId);
 });
 
 it('refuses an impossible protected body before any GitHub mutation', () => {
@@ -69,7 +69,7 @@ it('refuses an impossible protected body before any GitHub mutation', () => {
 
 it('uses an overridden project byte target on the next metadata write', () => {
   issue154Shape();
-  f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 40000;
+  f.config.projects['project-24-7'].githubReadiness!.metadataBudgetBytes = 40000;
   updateGithubTask(f.config, actors.implementer, checkpoint());
   expect(Buffer.byteLength(f.issues.get(8)!.body)).toBeLessThanOrEqual(40000);
 });
@@ -85,7 +85,7 @@ it('refuses oversized unmanaged bodies and transport payloads without a GitHub c
 it('compacts a live-shaped body before a non-receipt publisher proceeds', () => {
   issue154Shape();
   const original = f.issues.get(8)!.body;
-  const prepared = publication.retiredPublicationBody({ ...f.config.projects.sample.githubReadiness!, metadataBudgetBytes: 45000 }, original, fixtures.taskUrl());
+  const prepared = publication.retiredPublicationBody({ ...f.config.projects['project-24-7'].githubReadiness!, metadataBudgetBytes: 45000 }, original, fixtures.taskUrl());
   expect(Buffer.byteLength(prepared)).toBeLessThanOrEqual(45000);
   const saved = body.readBodyState(prepared, fixtures.taskUrl())!;
   expect(saved.version).toBe(f.state().version + 1);
@@ -97,5 +97,5 @@ it('keeps missing historical command identity unknown instead of inventing a ses
   state.assignment = null; state.binding = null;
   state.requests = [{ id: 'historical', digest: 'a'.repeat(64), publication: null, command: { verb: 'task-start', issue: 8, alias: 'implementer-8', role: 'implementer', assignmentId: 'missing-history', startedAt: fixtures.bodyTime, finishedAt: fixtures.bodyTime, exit: 0 } }];
   f.setState(state);
-  expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).commands[0]).toMatchObject({ sessionId: null, pr: null, head: null, exit: 0 });
+  expect(projectTaskStatus(f.config.projects['project-24-7'].githubReadiness!, 8).commands[0]).toMatchObject({ sessionId: null, pr: null, head: null, exit: 0 });
 });

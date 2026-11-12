@@ -28,7 +28,7 @@ function scenario() {
   files.writeFileSync(configPath, JSON.stringify(config));
   files.writeFileSync(input, source);
   const output: string[] = [];
-  const args = ['--config', configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--format', 'json', '--input-file', input, 'task-new'];
+  const args = ['--config', configPath, '--project', 'project-24-7', '--role', 'coordinator', '--session', 'actual-thread', '--title', 'New task', '--format', 'json', '--input-file', input, 'task-new'];
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
   const gh = vi.mocked(execFileSync);
   gh.mockReset();
@@ -111,7 +111,7 @@ it('rejects bad selectors, identity, project, title and references before writes
     ] as [string[], string][]) expect(() => s.run([], args)).toThrow(error);
     for (const extra of [['extra'], ['--db', 'state']]) expect(() => s.run(extra)).toThrow('requires');
     for (const [flag, value] of [['parent', '#1,#2'], ['depends', '#1,#1'], ['blocks', '1'], ['depends', '#9007199254740992']]) expect(() => s.run([`--${flag}`, value])).toThrow(/references|parents/);
-    delete s.config.projects.sample.githubReadiness;
+    delete s.config.projects['project-24-7'].githubReadiness;
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     expect(() => s.run()).toThrow('repository');
     expect(s.gh).not.toHaveBeenCalled();
@@ -140,7 +140,7 @@ it('normalizes CRLF and leaves fenced examples outside structural validation', (
 
 it('localizes Russian fields and headings, accepts English fallback, and falls back for unknown locales', () => {
   const s = scenario();
-    s.config.projects.sample.language = 'ru';
+    s.config.projects['project-24-7'].language = 'ru';
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     s.run(['--dry-run']);
     const body: string = JSON.parse(s.output[0]).body;
@@ -151,7 +151,7 @@ it('localizes Russian fields and headings, accepts English fallback, and falls b
     files.writeFileSync(s.input, body.slice(body.indexOf('## ')).replace(quality, '- [ ] **AC-02** — make check и CI check зелёные на head SHA; независимое ревью.'));
     s.run(['--dry-run']);
     expect(JSON.parse(s.output[1]).body).toContain('независимое ревью');
-    s.config.projects.sample.language = 'fr';
+    s.config.projects['project-24-7'].language = 'fr';
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     files.writeFileSync(s.input, source);
     s.run(['--dry-run']);
@@ -160,13 +160,13 @@ it('localizes Russian fields and headings, accepts English fallback, and falls b
 
 it.each(['en', 'ru'])('assigns a generated %s task through the owning harness and retains requirements on retry', language => {
   const s = scenario();
-  s.config.projects.sample.language = language;
+  s.config.projects['project-24-7'].language = language;
   files.writeFileSync(s.configPath, JSON.stringify(s.config));
   s.run(['--dry-run']);
   const body: string = JSON.parse(s.output[0]).body;
   const fixture = githubFixture();
   fixture.issues.get(18)!.body = body;
-  const operation = { action: 'assign', projectId: 'sample', issue: 18, expectedVersion: 0, requestId: 'new-task-assignment',
+  const operation = { action: 'assign', projectId: 'project-24-7', issue: 18, expectedVersion: 0, requestId: 'new-task-assignment',
     targetId: 'new-owner', targetOwner: 'new-worker', targetRole: 'implementer', targetSession: 'new-task-thread',
     targetReference: 't3-thread://v2/test/new-task-thread', scope: ['SCOPE'] };
   const clock = () => new Date(bodyTime);
@@ -268,7 +268,7 @@ it.each([false, true])('edits a task-new creation before its first assignment wi
   files.writeFileSync(s.configPath, JSON.stringify(fixture.config));
   files.writeFileSync(s.input, header ? markdown.requirementsText(created) : source);
   const output: string[] = [];
-  runCli(['task-edit', '--config', s.configPath, '--project', 'sample', '--role', 'coordinator', '--session', 'actual-thread', '--issue', '8', '--input-file', s.input, '--format', 'json'], text => output.push(text));
+  runCli(['task-edit', '--config', s.configPath, '--project', 'project-24-7', '--role', 'coordinator', '--session', 'actual-thread', '--issue', '8', '--input-file', s.input, '--format', 'json'], text => output.push(text));
   expect(fixture.state().assignment).toBeNull();
   expect(fixture.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', exit: 0 });
   expect(markdown.requirementsText(JSON.parse(output[0]).body)).toBe(markdown.requirementsText(created));

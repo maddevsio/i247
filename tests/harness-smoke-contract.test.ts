@@ -27,7 +27,7 @@ it('passes generated smoke argv through the owning CLI parser and real capacity 
   try {
     const config = configuration();
     const path = paths.join(temp.path, 'config.yaml');
-    config.harnessSmoke = [{ project: 'sample', config: 'config.yaml', issue: 8, pr: 17 }];
+    config.harnessSmoke = [{ project: 'project-24-7', config: 'config.yaml', issue: 8, pr: 17 }];
     files.writeFileSync(path, stringify(config));
     const output = vi.fn();
     runtimeInstaller.updateRuntime('harness-install', paths.join(temp.path, 'runtime'), path, 'HEAD', (command, args) => {
@@ -65,7 +65,7 @@ it('runs the real Make/runtime entry in a temporary root and refuses an absent m
     const config = paths.join(temp.path, 'config.yaml');
     files.writeFileSync(config, stringify(configuration()));
     const runtime = paths.join(temp.path, 'runtime');
-    const result = actual.spawnSync('make', ['-s', 'harness-install', 'PROJECT=sample', `CONFIG=${config}`, `HARNESS_RUNTIME=${runtime}`, 'REF=HEAD'], {
+    const result = actual.spawnSync('make', ['-s', 'harness-install', 'PROJECT=project-24-7', `CONFIG=${config}`, `HARNESS_RUNTIME=${runtime}`, 'REF=HEAD'], {
       cwd: temp.path, encoding: 'utf8', env: { ...process.env, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '' },
     });
     expect(result).toMatchObject({ status: 2, stdout: '' });

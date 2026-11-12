@@ -18,7 +18,7 @@ function scenario() {
   const config = fixtures.configuration();
   const path = `${temp.path}/config.json`, input = `${temp.path}/input.md`;
   fs.writeFileSync(path, JSON.stringify(config)); fs.writeFileSync(input, text);
-  const args = ['finding', '--config', path, '--project', 'sample', '--role', 'coordinator', '--session', 'thread', '--class', 'race', '--title', 'Race', '--input-file', input];
+  const args = ['finding', '--config', path, '--project', 'project-24-7', '--role', 'coordinator', '--session', 'thread', '--class', 'race', '--title', 'Race', '--input-file', input];
   let body = rows.newFindingTable('Race', '2026-11-09T00:00:00.000Z', '#1');
   let state = 'open', exists = false;
   const output: string[] = [];
@@ -30,7 +30,7 @@ function scenario() {
       const payload = JSON.parse(String((options as {input: string}).input));
       body = payload.body; state = payload.state ?? 'open'; exists = true; return JSON.stringify(issue());
     }
-    if (endpoint === 'user') return JSON.stringify({login: config.projects.sample.githubReadiness!.bodyWriter});
+    if (endpoint === 'user') return JSON.stringify({login: config.projects['project-24-7'].githubReadiness!.bodyWriter});
     if (endpoint.includes('labels=finding')) return JSON.stringify(exists ? [issue()] : []);
     if (endpoint.endsWith('/142')) return JSON.stringify(issue());
     return JSON.stringify({number: Number(endpoint.split('/').at(-1)), state: 'closed'});
@@ -101,10 +101,10 @@ it('guards ambiguous matches, writer identity, concurrent changes and readback f
 it('permits configured root and custom classes, rejects missing repository and ignores unrelated issues', () => {
   const s = scenario();
   s.config.roles.root={profile:s.config.roles.coordinator.profile,permissions:['github.update']};
-  s.config.projects.sample.findingClasses=['custom']; fs.writeFileSync(s.path,JSON.stringify(s.config));
+  s.config.projects['project-24-7'].findingClasses=['custom']; fs.writeFileSync(s.path,JSON.stringify(s.config));
   const args=s.args.map((arg,i) => i===s.args.indexOf('--role')+1?'root':i===s.args.indexOf('--class')+1?'custom':arg);
   s.run([],args); expect(s.output[0]).toContain('created');
-  delete s.config.projects.sample.githubReadiness; fs.writeFileSync(s.path,JSON.stringify(s.config)); expect(() => s.run()).toThrow('repository');
+  delete s.config.projects['project-24-7'].githubReadiness; fs.writeFileSync(s.path,JSON.stringify(s.config)); expect(() => s.run()).toThrow('repository');
   const other=scenario();
   other.gh.mockImplementation((cmd,args,opts) => String(args![1]).includes('labels=finding') ? JSON.stringify([{...other.issue(),title:'Other'},{...other.issue(),pull_request:{}},{...other.issue(),body:other.issue().body,title:'Race'}]) : other.original(cmd,args,opts));
   expect(() => other.run()).toThrow('title requires class');

@@ -7,9 +7,9 @@ Missing identity refuses before any GitHub observation or write, with exit 2 and
 one stderr diagnostic containing the command to run:
 
 ```sh
-make pr-status-update PROJECT=sample ROLE=implementer SESSION=actual-thread-id PR=17 ISSUE=8
-make pr-check PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
-make task-deliver PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
+make pr-status-update PROJECT=project-24-7 ROLE=implementer SESSION=actual-thread-id PR=17 ISSUE=8
+make pr-check PROJECT=project-24-7 ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
+make task-deliver PROJECT=project-24-7 ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
 ```
 
 Use the configured project and the actual bound thread as trusted startup
@@ -17,12 +17,12 @@ Use the configured project and the actual bound thread as trusted startup
 `TARGET_SESSION`; those arguments never change the caller's identity.
 
 ```sh
-make task-assign PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 TARGET_ROLE=implementer TARGET_SESSION=worker-thread
-make task-start PROJECT=sample ROLE=implementer SESSION=worker-thread ISSUE=8
-make task-result PROJECT=sample ROLE=implementer SESSION=worker-thread ISSUE=8 PR=17 SUMMARY='Implemented and verified the assigned criteria'
-make task-assign PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 TARGET_ROLE=reviewer TARGET_SESSION=review-thread
-make review PROJECT=sample ROLE=reviewer SESSION=review-thread ISSUE=8 PR=17 VERDICT=approve NOTES=review.txt
-make deliver PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 PR=17
+make task-assign PROJECT=project-24-7 ROLE=coordinator SESSION=coordinator-thread ISSUE=8 TARGET_ROLE=implementer TARGET_SESSION=worker-thread
+make task-start PROJECT=project-24-7 ROLE=implementer SESSION=worker-thread ISSUE=8
+make task-result PROJECT=project-24-7 ROLE=implementer SESSION=worker-thread ISSUE=8 PR=17 SUMMARY='Implemented and verified the assigned criteria'
+make task-assign PROJECT=project-24-7 ROLE=coordinator SESSION=coordinator-thread ISSUE=8 TARGET_ROLE=reviewer TARGET_SESSION=review-thread
+make review PROJECT=project-24-7 ROLE=reviewer SESSION=review-thread ISSUE=8 PR=17 VERDICT=approve NOTES=review.txt
+make deliver PROJECT=project-24-7 ROLE=coordinator SESSION=coordinator-thread ISSUE=8 PR=17
 ```
 
 `task-status` and `handover` share a result/CI/decision summary and derive the next
@@ -32,7 +32,7 @@ Historical worker instructions remain in JSON as `reported`; they do not overrid
 current evidence. A ready phase does not bypass the delivery gate.
 
 After push, read `ci-status` and dispatch its suggested command once if needed,
-then run `make ci-status PROJECT=sample SHA=<full-head-sha> REF=<branch> PR=N WAIT=1`.
+then run `make ci-status PROJECT=project-24-7 SHA=<full-head-sha> REF=<branch> PR=N WAIT=1`.
 On success publish `task-result` immediately; on failure read the brief, fix and
 repeat the validation chain. WAIT polls read-only for up to 30 minutes, shows
 queued duration on stderr, and prints the normal result (including JSON when
@@ -46,7 +46,7 @@ records an owner declaration for owned result criteria; CI evidence comes from
 Independent decisions use one configured verb:
 
 ```sh
-make decide PROJECT=sample ROLE=acceptor SESSION=acceptor-thread ISSUE=8 PR=17 VERDICT=accept NOTES=acceptance.txt
+make decide PROJECT=project-24-7 ROLE=acceptor SESSION=acceptor-thread ISSUE=8 PR=17 VERDICT=accept NOTES=acceptance.txt
 ```
 
 `githubReadiness.decisions.<purpose>` selects roles, criterion, comment marker,
@@ -110,7 +110,7 @@ t3:
 To release the current assignment of a role, use:
 
 ```sh
-make task-release PROJECT=sample ROLE=coordinator SESSION=coordinator-thread ISSUE=8 TARGET_ROLE=reviewer
+make task-release PROJECT=project-24-7 ROLE=coordinator SESSION=coordinator-thread ISSUE=8 TARGET_ROLE=reviewer
 ```
 
 Release requires exactly one active assignment of the selected role. Reassign
@@ -156,7 +156,7 @@ runtime capacity remain separate checks before assignment.
 After verified delivery, implementers, reviewers and acceptors run:
 
 ```sh
-make task-cleanup PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=8
+make task-cleanup PROJECT=project-24-7 ROLE=implementer SESSION=actual-thread-id ISSUE=8
 ```
 
 The owner's `task-start` or `task-result` records an ownership-bound checkout;
@@ -169,8 +169,8 @@ The selected path is checked against Git’s linked worktree list and must have 
 own branch; selecting a path never changes assignment ownership. For example:
 
 ```sh
-make -s -C <verified-runtime>/current CONFIG=/absolute/factory.yaml task-start PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=8 CHECKOUT=/absolute/worker-worktree
-make -s -C <clean-main-checkout> CONFIG=/absolute/factory.yaml decide PROJECT=sample ROLE=acceptor SESSION=actual-thread-id ISSUE=8 PR=17 VERDICT=accept NOTES=/absolute/acceptance.txt CHECKOUT=/absolute/worker-worktree
+make -s -C <verified-runtime>/current CONFIG=/absolute/factory.yaml task-start PROJECT=project-24-7 ROLE=implementer SESSION=actual-thread-id ISSUE=8 CHECKOUT=/absolute/worker-worktree
+make -s -C <clean-main-checkout> CONFIG=/absolute/factory.yaml decide PROJECT=project-24-7 ROLE=acceptor SESSION=actual-thread-id ISSUE=8 PR=17 VERDICT=accept NOTES=/absolute/acceptance.txt CHECKOUT=/absolute/worker-worktree
 ```
 
 The main checkout must have clean tracked files and HEAD equal to origin/main. The binding includes repository, issue,
@@ -205,9 +205,9 @@ one-line note; an unexpected failure or changed remote head stops delivery.
 
 Coordinator launch settings come from the coordinator briefing’s launch table (JSON: `launch`). Use each role’s configured provider, model, optional effort and options when starting its T3 dialogue, including the coordinator’s own profile. Preserve absent effort and pass options through unchanged; do not invent launch settings. The harness provides guidance and does not launch agents.
 
-The sample configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.
+The factory configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.
 After requirements change, the current owner acknowledges them with
-`make task-reconcile PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
+`make task-reconcile PROJECT=project-24-7 ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
 Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
 
 Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
@@ -219,7 +219,7 @@ Backlog is never promoted by `task-ready` or delivery of a dependency.
 Only the configured `root` role with `github.update` permission may leave backlog:
 
 ```sh
-make task-edit PROJECT=sample ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto
+make task-edit PROJECT=project-24-7 ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto
 ```
 
 For state-only edits omit INPUT to keep the existing requirements. Requirements
@@ -290,7 +290,7 @@ CI progress goes to stderr.
 Root and the configured coordinator can record factory defects:
 
 ```sh
-make -s finding PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
+make -s finding PROJECT=project-24-7 ROLE=coordinator SESSION=actual-thread-id \
   CLASS=race TITLE='Concurrent publication' INPUT=finding.md FIXED_BY='#123'
 ```
 

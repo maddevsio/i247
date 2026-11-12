@@ -17,12 +17,12 @@ let dir: string;
 let removeDirectory: () => void;
 beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixture(); const temp = temporaryDirectory('github-cli-'); dir = temp.path; removeDirectory = temp.remove; fs.writeFileSync(join(dir, 'config.yaml'), stringify(fixture.configuration())); });
 afterEach(() => { removeDirectory(); });
-const startup = () => ['--config', join(dir, 'config.yaml'), '--role', 'implementer', '--session', 'builder', '--project', 'sample'];
+const startup = () => ['--config', join(dir, 'config.yaml'), '--role', 'implementer', '--session', 'builder', '--project', 'project-24-7'];
 function request(value: unknown) { const path = join(dir, 'request.json'); fs.writeFileSync(path, JSON.stringify(value)); return path; }
 
 it('runs a GitHub-only immutable-role tool command without a Store or actor fields in tool input', () => {
   const output = vi.fn<(value: string) => void>();
-  const file = request({ projectId: 'sample', issue: 8, requestId: 'cli-reconcile', expectedVersion: 1, action: 'reconcile' });
+  const file = request({ projectId: 'project-24-7', issue: 8, requestId: 'cli-reconcile', expectedVersion: 1, action: 'reconcile' });
   runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ status: 'recorded' });
   expect(fs.readdirSync(dir)).toEqual(['config.yaml', 'request.json']);
@@ -47,7 +47,7 @@ it('rejects unknown and mismatched startup projects before GitHub calls', () => 
   expect(() => runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('must match');
   const unknown = startup(); unknown[unknown.indexOf('--project') + 1] = 'other';
   expect(() => runCli(['--format', 'json', ...unknown, '--input-file', file, 'github-call', 'github.update'], output)).toThrow('Unknown project');
-  for (const value of [null, {}, 'sample']) {
+  for (const value of [null, {}, 'project-24-7']) {
     fs.writeFileSync(file, JSON.stringify(value));
     expect(() => runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('must match');
   }
@@ -55,24 +55,24 @@ it('rejects unknown and mismatched startup projects before GitHub calls', () => 
 });
 
 it('uses the selected repository for issue and PR observations with overlapping numbers', () => {
-  f.config.projects.other = structuredClone(f.config.projects.sample);
+  f.config.projects.other = structuredClone(f.config.projects['project-24-7']);
   f.config.projects.other.githubReadiness!.repository = 'other/repo';
   f.config.projects.other.githubReadiness!.ciSource!.repository = 'other/repo';
   const configPath = join(dir, 'two.yaml'); fs.writeFileSync(configPath, stringify(f.config));
-  const args = ['--config', configPath, '--project', 'sample', '--issue', '8', '--format', 'json'];
+  const args = ['--config', configPath, '--project', 'project-24-7', '--issue', '8', '--format', 'json'];
   runCli(['--format', 'json', ...args, 'task-status'], () => {});
   runCli(['--format', 'json', ...args, '--pr', '17', 'pr-status'], () => {});
   expect(f.calls.length).toBeGreaterThan(0);
   expect(f.calls.every(call => call.endpoint.includes('maddevsio/project-24-7'))).toBe(true);
   f.calls.length = 0;
   const file = request({ projectId: 'other', issue: 8, requestId: 'cross-project', expectedVersion: 1, action: 'reconcile' });
-  expect(() => runCli(['--format', 'json', '--config', configPath, '--role', 'implementer', '--session', 'builder', '--project', 'sample', '--input-file', file, 'github-call', 'github.update'], () => {})).toThrow('must match');
+  expect(() => runCli(['--format', 'json', '--config', configPath, '--role', 'implementer', '--session', 'builder', '--project', 'project-24-7', '--input-file', file, 'github-call', 'github.update'], () => {})).toThrow('must match');
   expect(f.calls).toEqual([]);
 });
 
 it('returns success with published result and independent review next while preserving its canonical record', () => {
   const output: string[] = [];
-  const file = request({ projectId: 'sample', issue: 8, expectedVersion: 1, requestId: 'cli-own-result', action: 'progress', pr: 17, workCycle: 1,
+  const file = request({ projectId: 'project-24-7', issue: 8, expectedVersion: 1, requestId: 'cli-own-result', action: 'progress', pr: 17, workCycle: 1,
     progress: { sha: fixture.candidateSha, reason: 'Own result, independent decisions pending', next: 'Reviewer handoff', trigger: 'Review event', evidence: [taskUrl()], slices: [] } });
   runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], text => output.push(text));
   expect(JSON.parse(output[0])).toMatchObject({ status: 'published', ready: false, complete: false });
@@ -83,9 +83,9 @@ it('returns success with published result and independent review next while pres
 });
 
 it('delivers through mandatory current-table gate, with exact candidate and explicit configured scope', () => {
-  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes[0].source = 'ci';
+  f.config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes[0].source = 'ci';
   const configPath = join(dir, 'factory.yaml'); fs.writeFileSync(configPath, stringify(f.config));
-  const args = ['--config', configPath, '--project', 'sample', '--pr', '17', '--issue', '8', '--format', 'json'];
+  const args = ['--config', configPath, '--project', 'project-24-7', '--pr', '17', '--issue', '8', '--format', 'json'];
   const output: string[] = [];
   const write = (value: string) => { output.push(value); };
   expect(() => runCli(['--format', 'json', ...args, '--role', 'implementer', '--session', 'builder', 'pr-check'], write)).toThrow('Delivery blocked');
@@ -102,7 +102,7 @@ it('uses issue 12 facts for task status and the explicitly selected PR contract'
   const state = canonicalState(12); state.assignment!.scope = ['TASK-RESULT']; f.setState(state);
   const output: string[] = [];
   const write = (value: string) => { output.push(value); };
-  const args = ['--config', join(dir, 'config.yaml'), '--project', 'sample', '--format', 'json'];
+  const args = ['--config', join(dir, 'config.yaml'), '--project', 'project-24-7', '--format', 'json'];
   runCli(['--format', 'json', ...args, '--issue', '12', 'task-status'], write);
   expect(JSON.parse(output.at(-1)!).decisions.map((item: { scope: string }) => item.scope)).toContain('TASK-REVIEW');
   expect(() => runCli(['--format', 'json', ...args, '--pr', '17', '--sha', fixture.candidateSha, '--issue', '12', '--role', 'implementer', '--session', 'builder', 'pr-check'], write)).toThrow('Delivery blocked');
@@ -112,10 +112,10 @@ it('uses issue 12 facts for task status and the explicitly selected PR contract'
 });
 
 it('supports guarded prose input through the publisher CLI and rejects incomplete/invalid guards', () => {
-  const args = ['--config', join(dir, 'config.yaml'), '--project', 'sample', '--pr', '17', '--issue', '8', '--format', 'json'];
+  const args = ['--config', join(dir, 'config.yaml'), '--project', 'project-24-7', '--pr', '17', '--issue', '8', '--format', 'json'];
   const write = vi.fn<(value: string) => void>();
   const prose = join(dir, 'prose.md'); fs.writeFileSync(prose, 'Concise owner/stop/next. Evidence: '+taskUrl());
-  const hash = prStatus(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), observePr(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 17)).bodyHash;
+  const hash = prStatus(readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8), observePr(readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8), 17)).bodyHash;
   expect(() => runCli(['--format', 'json', ...args, '--prose-file', prose, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('both');
   expect(() => runCli(['--format', 'json', ...args, '--expected-body-hash', hash, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('both');
   expect(() => runCli(['--format', 'json', ...args, '--prose-file', prose, '--expected-body-hash', 'bad', '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('SHA-256');
@@ -126,7 +126,7 @@ it('supports guarded prose input through the publisher CLI and rejects incomplet
 it('scopes ordinary PR render, publication and delivery to ISSUE without a new contract or pilot fallback', () => {
   const issue = { ...f.issues.get(18)!, number: 29, html_url: taskUrl(29), body: '## Outcome and problem\n\nOrdinary task requirements.\n' };
   f.issues.set(29, issue);
-  const args = ['--config', join(dir, 'config.yaml'), '--project', 'sample', '--pr', '17', '--issue', '29', '--format', 'json'];
+  const args = ['--config', join(dir, 'config.yaml'), '--project', 'project-24-7', '--pr', '17', '--issue', '29', '--format', 'json'];
   const output: string[] = [];
   const write = (text: string) => { output.push(text); };
   runCli(['--format', 'json', ...args, 'pr-status'], write);
@@ -155,24 +155,24 @@ it('scopes ordinary PR render, publication and delivery to ISSUE without a new c
 
 it('rejects failed publication with a retry instruction and retains the result', () => {
   f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('gh: Bad Gateway (HTTP 502) secret-token'); });
-  const file = request({ projectId: 'sample', issue: 8, expectedVersion: 1, requestId: 'cli-publication-failure', action: 'progress', pr: 17, workCycle: 1,
+  const file = request({ projectId: 'project-24-7', issue: 8, expectedVersion: 1, requestId: 'cli-publication-failure', action: 'progress', pr: 17, workCycle: 1,
     progress: { sha: fixture.candidateSha, reason: 'Result', next: 'Review', trigger: 'Reply', evidence: [taskUrl()], slices: [] } });
   expect(() => runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], vi.fn())).toThrow('Retry the same command with requestId=cli-publication-failure');
   expect(() => runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], vi.fn())).toThrow('GitHub API error (HTTP 502)');
   const write = vi.fn();
-  runCli(['--format', 'json', '--config', join(dir, 'config.yaml'), '--project', 'sample', '--issue', '8', '--format', 'json', 'task-status'], write);
+  runCli(['--format', 'json', '--config', join(dir, 'config.yaml'), '--project', 'project-24-7', '--issue', '8', '--format', 'json', 'task-status'], write);
   expect(JSON.parse(write.mock.calls[0][0]).publication[0].error).toBe('GitHub API error (HTTP 502)');
   expect(write.mock.calls[0][0]).not.toContain('secret-token');
   expect(f.state().progress?.sha).toBe(fixture.candidateSha);
 });
 
 it('renders write and guarded gate results in text using synthetic owned GitHub state', () => {
-  const file = request({ projectId: 'sample', issue: 8, requestId: 'text-reconcile', expectedVersion: 1, action: 'reconcile' });
+  const file = request({ projectId: 'project-24-7', issue: 8, requestId: 'text-reconcile', expectedVersion: 1, action: 'reconcile' });
   const outputs: string[] = [];
   const write = (value: string) => outputs.push(value);
   runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], write);
   expect(outputs.pop()).toContain('task-update recorded');
-  const args = ['--config', join(dir, 'config.yaml'), '--project', 'sample', '--pr', '17', '--issue', '8'];
+  const args = ['--config', join(dir, 'config.yaml'), '--project', 'project-24-7', '--pr', '17', '--issue', '8'];
   for (const command of ['pr-check', 'task-deliver']) {
     expect(() => runCli([...args, '--sha', fixture.candidateSha, '--role', 'implementer', '--session', 'builder', command], write)).toThrow('Delivery blocked');
     expect(outputs.pop()).toContain(`${command} ❔ blocked`);
@@ -182,15 +182,15 @@ it('renders write and guarded gate results in text using synthetic owned GitHub 
   const state = f.state();
   state.decisionAssignments.push({ id: 'text-review', role: 'reviewer', owner: 'independent', sessionId: 'reviewer', reference: taskUrl(), scope: ['SCOPE'], workCycle: 1, at: state.updatedAt, active: true });
   f.setState(state);
-  const decision = request({ projectId: 'sample', issue: 8, requestId: 'text-verdict', expectedVersion: state.version, action: 'record', assignmentId: 'text-review', purpose: 'review', pr: 17, sha: fixture.candidateSha, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [taskUrl()], reason: 'Independent synthetic proof' });
-  runCli(['--config', join(dir, 'config.yaml'), '--project', 'sample', '--role', 'reviewer', '--session', 'reviewer', '--input-file', decision, 'github-call', 'github.decision'], write);
+  const decision = request({ projectId: 'project-24-7', issue: 8, requestId: 'text-verdict', expectedVersion: state.version, action: 'record', assignmentId: 'text-review', purpose: 'review', pr: 17, sha: fixture.candidateSha, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [taskUrl()], reason: 'Independent synthetic proof' });
+  runCli(['--config', join(dir, 'config.yaml'), '--project', 'project-24-7', '--role', 'reviewer', '--session', 'reviewer', '--input-file', decision, 'github-call', 'github.decision'], write);
   expect(outputs.pop()).toContain('task-decision');
 });
 
 it.each(['pr-status-update', 'pr-check', 'task-deliver'])('requires trusted startup identity before %s reads or writes', command => {
-  const args = ['--config', join(dir, 'config.yaml'), '--project', 'sample', '--pr', '17', '--issue', '8'];
+  const args = ['--config', join(dir, 'config.yaml'), '--project', 'project-24-7', '--pr', '17', '--issue', '8'];
   for (const identity of [[], ['--role', 'implementer'], ['--session', 'builder'], ['--role', ' ', '--session', 'builder'], ['--role', 'implementer', '--session', ' ']]) {
-    expect(() => runCli([...args, ...identity, command], vi.fn())).toThrow(`make ${command} PROJECT=sample ROLE=<role> SESSION=<thread> PR=17 ISSUE=8`);
+    expect(() => runCli([...args, ...identity, command], vi.fn())).toThrow(`make ${command} PROJECT=project-24-7 ROLE=<role> SESSION=<thread> PR=17 ISSUE=8`);
   }
   expect(() => runCli([command], vi.fn())).toThrow(`make ${command} PROJECT=<project> ROLE=<role> SESSION=<thread> PR=<pr> ISSUE=<issue>`);
   expect(() => runCli([...args, ...(command === 'task-deliver' ? ['--sha', fixture.candidateSha] : []), '--role', 'observer', '--session', 'observer', command], vi.fn())).toThrow('Forbidden: github.update');
@@ -222,7 +222,7 @@ it.each(['pr-status-update', 'pr-check', 'task-deliver'])('refuses %s when a wri
 });
 
 it('preserves unexpected failures inside the JSON parser', () => {
-  const input = request({ projectId: 'sample' });
+  const input = request({ projectId: 'project-24-7' });
   const source = fs.readFileSync(input, 'utf8');
   const failure = new TypeError('Unexpected parser failure');
   const parse = JSON.parse;

@@ -31,7 +31,7 @@ it('uses one native PR observation for multiple pending receipts on the same PR'
   state.requests = ['decision', 'comment-decision'].map(id => ({ id, digest: 'a'.repeat(64),
     publication: { pr: 17, sha: candidateSha, workCycle: 1, status: 'pending', error: null } }));
   f.pull.state = 'closed';
-  supersedePublications(f.config.projects.sample.githubReadiness!, state);
+  supersedePublications(f.config.projects['project-24-7'].githubReadiness!, state);
   expect(state.requests.map(r => r.publication!.status)).toEqual(['superseded', 'superseded']);
   expect(f.calls.filter(c => c.endpoint.endsWith('/pulls/17'))).toHaveLength(1);
 });
@@ -46,7 +46,7 @@ it.each(['preflight', 'readback'])('refuses uncertain retirement at %s and prese
       if (!patch && endpoint.endsWith('/issues/8') && ++reads === 2) f.issues.get(8)!.body += 'Concurrent edit';
     });
   } else f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.issues.get(8)!.body += 'Uncertain edit'; });
-  expect(() => retirePublications(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 8)).toThrow(failure === 'preflight' ? 'Issue changed before retirement' : 'Retirement readback mismatch');
+  expect(() => retirePublications(readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8), 8)).toThrow(failure === 'preflight' ? 'Issue changed before retirement' : 'Retirement readback mismatch');
 });
 
 it('uses trusted actor identity for unfinished commands and permits finished or superseded history', () => {

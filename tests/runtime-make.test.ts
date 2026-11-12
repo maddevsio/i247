@@ -24,28 +24,28 @@ process.exitCode = 97;
     config.capacitySource = { command: [process.execPath, '-e', "process.stdout.write('{}')"], cwd: root, cacheFile: join(root, 'capacity-cache') };
     writeFileSync(join(root, 'examples/factory.yaml'), JSON.stringify(config));
     symlinkSync(join(process.cwd(), 'node_modules'), join(root, 'node_modules'));
-    const args = ['briefing', 'FORMAT=json', 'ROLE=implementer', 'PROJECT=sample'];
-    for (const selectors of [[], ['ROLE=', 'PROJECT=sample'], ['ROLE=reviewer', 'PROJECT=']]) {
+    const args = ['briefing', 'FORMAT=json', 'ROLE=implementer', 'PROJECT=project-24-7'];
+    for (const selectors of [[], ['ROLE=', 'PROJECT=project-24-7'], ['ROLE=reviewer', 'PROJECT=']]) {
       const rejected = make(['briefing', 'FORMAT=json', ...selectors]);
       expect(rejected.status).not.toBe(0);
       expect(rejected.stdout).toBe('');
     }
-    const editRefusal = make(['task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=sample', 'ISSUE=8', 'STATE=invalid']);
+    const editRefusal = make(['task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=project-24-7', 'ISSUE=8', 'STATE=invalid']);
     expect(editRefusal.status).toBe(2);
     expect(editRefusal.stdout).toBe('');
     expect(editRefusal.stderr.match(/^refused: .*$/gm)).toHaveLength(1);
     expect(editRefusal.stderr).not.toContain('at runTaskEdit');
     expect(existsSync(join(root, 'github-access'))).toBe(false);
     for (const command of ['pr-status-update', 'pr-check', 'task-deliver']) {
-      const refused = make([command, 'PROJECT=sample', 'PR=17', 'ISSUE=8']);
+      const refused = make([command, 'PROJECT=project-24-7', 'PR=17', 'ISSUE=8']);
       expect(refused.status, refused.stderr).toBe(2);
       expect(refused.stdout).toBe('');
       expect(refused.stderr.match(/^refused: .*$/gm)).toEqual([
-        expect.stringContaining(`make ${command} PROJECT=sample ROLE=<role> SESSION=<thread> PR=17 ISSUE=8`),
+        expect.stringContaining(`make ${command} PROJECT=project-24-7 ROLE=<role> SESSION=<thread> PR=17 ISSUE=8`),
       ]);
       expect(refused.stderr).not.toContain('at runGithubCommand');
     }
-    const forwarded = make(['--just-print', 'task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=sample', 'ISSUE=8', 'INPUT=updated.md', 'DRY_RUN=1']).stdout;
+    const forwarded = make(['--just-print', 'task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=project-24-7', 'ISSUE=8', 'INPUT=updated.md', 'DRY_RUN=1']).stdout;
     expect(forwarded).toContain('task-edit --state "$STATE" --format "$FORMAT" --issue "$ISSUE" --input-file "$INPUT" --dry-run');
     const started = performance.now();
     const cold = make(args);
@@ -69,7 +69,7 @@ process.exitCode = 97;
     // CLI scenarios own behavior; this wrapper smoke verifies selector forwarding.
     const wiring = make(['--just-print', 'pr-status', 'pr-status-update', 'pr-check', 'task-deliver', 'PR=29', 'ISSUE=25']).stdout;
     expect(wiring.match(/--issue "\$ISSUE"/g)).toHaveLength(4);
-    const cleanup = make(['--just-print', 'task-cleanup', 'ROLE=reviewer', 'SESSION=bound-thread', 'PROJECT=sample', 'ISSUE=25']).stdout;
+    const cleanup = make(['--just-print', 'task-cleanup', 'ROLE=reviewer', 'SESSION=bound-thread', 'PROJECT=project-24-7', 'ISSUE=25']).stdout;
     expect(cleanup).toContain('--role "$ROLE" --session "$SESSION"');
     expect(cleanup).toContain('--issue "$ISSUE"');
     expect(cleanup).toContain('task-cleanup');

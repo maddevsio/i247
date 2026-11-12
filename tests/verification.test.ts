@@ -7,8 +7,8 @@ import { actors, candidateSha, configuration } from './fixture.js';
 
 vi.mock('node:child_process', () => ({ spawnSync:vi.fn() }));
 vi.mock('node:fs', async original => ({...await original<object>(),realpathSync:vi.fn()}));
-const input=()=>({projectId:'sample',revision:candidateSha,check:'quality',checkout:'/checkout'});
-const config=()=>{const c=configuration();c.projects.sample.root='/checkout';return c;};
+const input=()=>({projectId:'project-24-7',revision:candidateSha,check:'quality',checkout:'/checkout'});
+const config=()=>{const c=configuration();c.projects['project-24-7'].root='/checkout';return c;};
 beforeEach(()=>{
  vi.mocked(realpathSync).mockImplementation(p=>String(p));
  vi.mocked(spawnSync).mockImplementation((command,args)=>({pid:1,output:[],signal:null,status:0,stderr:'',stdout:command==='git'?(args!.includes('--porcelain')?'':args!.includes('HEAD')?candidateSha:'/checkout'): 'passed'}));
@@ -27,12 +27,12 @@ it('rejects unknown targets, foreign identity and nonexact selectors before exec
 });
 it('isolates verification to the selected project root and target',()=>{
  const settings=config();
- settings.projects.other=structuredClone(settings.projects.sample);
+ settings.projects.other=structuredClone(settings.projects['project-24-7']);
  settings.projects.other.root='/other';
  settings.projects.other.verification!.quality.target='other-check';
  vi.mocked(spawnSync).mockClear();
  vi.mocked(spawnSync).mockImplementation((command,args)=>({pid:1,output:[],signal:null,status:0,stderr:'',stdout:command==='git'?(args!.includes('--porcelain')?'':args!.includes('HEAD')?candidateSha:String(args![1])):'passed'}));
- for(const [projectId,checkout,target] of [['sample','/checkout','check'],['other','/other','other-check']]){
+ for(const [projectId,checkout,target] of [['project-24-7','/checkout','check'],['other','/other','other-check']]){
   vi.mocked(spawnSync).mockClear();
   const result=runVerification(settings,actors.implementer,{...input(),projectId,checkout});
   expect(result).toMatchObject({passed:true,checkout,command:['make','--no-print-directory',target]});
@@ -68,7 +68,7 @@ it('preserves failed exits, signals and spawn errors, including absent output',(
  }
 });
 it('CLI verify returns JSON result and fails clearly without SQLite persistence',()=>{
- const args=['--config','examples/factory.yaml','--role','implementer','--session','builder','--project','sample','--revision',candidateSha,'--check','quality','--checkout',process.cwd(),'verify'];
+ const args=['--config','examples/factory.yaml','--role','implementer','--session','builder','--project','project-24-7','--revision',candidateSha,'--check','quality','--checkout',process.cwd(),'verify'];
  vi.mocked(realpathSync).mockReturnValue('/checkout');
  const output=vi.fn();runCli(['--format','json',...args],output);expect(JSON.parse(output.mock.calls[0][0]).passed).toBe(true);
  runCli(args,output);expect(output.mock.calls.at(-1)![0]).toContain('verify ✅ passed');

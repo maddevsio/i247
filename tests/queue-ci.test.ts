@@ -13,12 +13,12 @@ let temp: ReturnType<typeof temporaryDirectory>;
 let config: ReturnType<typeof configuration>;
 const green = nativeCiEvidence();
 const missing = { ...green, status: 'no-run' as const, run: null };
-const run = (ref = 'feature') => queueCi(config, 'sample', 17, candidateSha, ref);
+const run = (ref = 'feature') => queueCi(config, 'project-24-7', 17, candidateSha, ref);
 const intents = () => fs.readdirSync(temp.path + '/.state/delivery-queue');
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(new Date(green.observed_at));
-  temp = temporaryDirectory('queue-ci-'); config = configuration(); config.projects.sample.root = temp.path;
-  Object.assign(config.projects.sample.deliveryQueue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 250 });
+  temp = temporaryDirectory('queue-ci-'); config = configuration(); config.projects['project-24-7'].root = temp.path;
+  Object.assign(config.projects['project-24-7'].deliveryQueue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 250 });
   vi.mocked(fs.writeFileSync).mockImplementation(actualFs.writeFileSync);
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(green);

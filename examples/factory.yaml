@@ -1,6 +1,6 @@
 version: 1
 projects:
-  sample:
+  project-24-7:
     root: ..
     language: en
     capacity:

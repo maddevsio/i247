@@ -221,6 +221,7 @@ function retryGithub(config: FactoryConfig, actor: Actor, input: z.infer<typeof 
   if (!receipt?.operation || receipt.tool !== tool) throw new Error('Unknown/legacy retry receipt; provide the original request without inventing a new ID');
   const original = JSON.parse(receipt.operation);
   if (original.action === 'retry') throw new Error('Invalid recursive retry receipt');
+  if (original.projectId === 'sample' && input.projectId === 'project-24-7') original.projectId = input.projectId;
   return tool === 'github.update' ? updateGithubTask(config, actor, original, clock, observations) : recordGithubDecision(config, actor, original, observations, complete);
 }
 
@@ -288,7 +289,9 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const previous = current?.requests.find(r => r.id === input.requestId);
   if (previous) {
     if (previous.publication?.status === 'superseded') throw new VerbRefusal('Publication superseded; never retry this request');
-    if (previous.digest !== hash) throw new Error('Request ID already has a different actor or payload');
+    const legacyHash = input.projectId === 'project-24-7' && previous.operation && JSON.parse(previous.operation).projectId === 'sample'
+      ? digest({ actor, input: { ...input, projectId: 'sample' } }) : hash;
+    if (previous.digest !== hash && previous.digest !== legacyHash) throw new Error('Request ID already has a different actor or payload');
     if (input.action === 'assign-decision') requireDecisionAssignment(settings, current!, input.purpose);
     const tool = ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update';
     const upgrade = previous.operation === undefined;

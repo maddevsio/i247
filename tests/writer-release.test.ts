@@ -31,10 +31,10 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     const stdout = command === 'rev-parse HEAD' ? 'a' : command.startsWith('status') ? dirty : command.startsWith('symbolic-ref') ? branch : command === 'rev-parse origin/main' ? remote : common;
     return { status: 0, stdout } as ReturnType<typeof processes.spawnSync>;
   });
-  const check = () => requireReleasedWriter(false, 'examples/factory.yaml', 'sample');
+  const check = () => requireReleasedWriter(false, 'examples/factory.yaml', 'project-24-7');
   const refused = () => expect(check).toThrow('Live writes require a verified release; use make');
   try {
-    requireReleasedWriter(true, '', 'sample'); expect(spawn).not.toHaveBeenCalled();
+    requireReleasedWriter(true, '', 'project-24-7'); expect(spawn).not.toHaveBeenCalled();
     refused(); branch = 'main'; check();
     remote = 'b'; refused(); remote = 'a'; common = '/another/.git'; refused(); common = '.git';
     dirty = ' M src/cli.ts'; refused(); dirty = '';
@@ -50,20 +50,20 @@ it('admits only clean primary main at origin/main or activated verified runtime 
 
 it('blocks every publishing CLI route before GitHub access and leaves reads available', () => {
   const temp = temporaryDirectory('writer-cli-');
-  const config = configuration(); config.projects.sample.githubReadiness!.testFixture = false;
+  const config = configuration(); config.projects['project-24-7'].githubReadiness!.testFixture = false;
   const path = paths.join(temp.path, 'config.json'); fs.writeFileSync(path, JSON.stringify(config));
   vi.mocked(processes.spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof processes.spawnSync>);
-  const delivery = vi.spyOn(queue, 'deliverQueue').mockResolvedValue({ kind: 'deliver-queue', project: 'sample', entries: [], delivered: 0, skipped: 0, remaining: 0 });
+  const delivery = vi.spyOn(queue, 'deliverQueue').mockResolvedValue({ kind: 'deliver-queue', project: 'project-24-7', entries: [], delivered: 0, skipped: 0, remaining: 0 });
   try {
     for (const command of ['deliver-queue', 'task-assign', 'task-reconcile', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'deliver', 'task-edit', 'task-new', 'github-call', 'pr-status-update', 'pr-check', 'task-deliver']) {
-      expect(() => runCli([command, '--config', path, '--project', 'sample', '--role', 'coordinator', '--session', 'probe'], () => {})).toThrow('Live writes require');
+      expect(() => runCli([command, '--config', path, '--project', 'project-24-7', '--role', 'coordinator', '--session', 'probe'], () => {})).toThrow('Live writes require');
     }
     expect(delivery).not.toHaveBeenCalled();
     const write = vi.fn();
-    runCli(['briefing', '--config', path, '--project', 'sample', '--role', 'implementer'], write);
+    runCli(['briefing', '--config', path, '--project', 'project-24-7', '--role', 'implementer'], write);
     expect(write).toHaveBeenCalled();
-    config.projects.sample.githubReadiness = undefined;
+    config.projects['project-24-7'].githubReadiness = undefined;
     fs.writeFileSync(path, JSON.stringify(config));
-    expect(() => runCli(['task-start', '--config', path, '--project', 'sample'], write)).toThrow('Verb requires');
+    expect(() => runCli(['task-start', '--config', path, '--project', 'project-24-7'], write)).toThrow('Verb requires');
   } finally { temp.remove(); }
 });

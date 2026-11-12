@@ -12,14 +12,14 @@ function reply(...values: unknown[]) {
 }
 function observe(runChanges = {}, jobs: unknown[] = [job], count = jobs.length) {
   reply({ ...run, ...runChanges }, { total_count: count, jobs });
-  return ciSnapshot(config(), { project: 'sample', sha: head, run: '42' });
+  return ciSnapshot(config(), { project: 'project-24-7', sha: head, run: '42' });
 }
 afterEach(() => vi.resetAllMocks());
 
 describe('direct authenticated CI observation', () => {
   it('observes only the selected project CI contract, without falling back to global CI', () => {
     const settings = config();
-    settings.projects.other = structuredClone(settings.projects.sample);
+    settings.projects.other = structuredClone(settings.projects['project-24-7']);
     settings.projects.other.githubReadiness!.repository = 'other/repo';
     settings.projects.other.githubReadiness!.ciSource = { repository: 'other/repo', workflow: 'other.yml', requiredJobs: ['other-check'] };
     reply({ ...run, path: '.github/workflows/other.yml' }, { total_count: 1, jobs: [{ ...job, name: 'other-check' }] });
@@ -46,27 +46,27 @@ describe('direct authenticated CI observation', () => {
 
   it('discovers only the latest run for the explicit full SHA and configured workflow', () => {
     reply({ total_count: 1, workflow_runs: [run] }, run, { total_count: 1, jobs: [job] });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head }).status).toBe('success');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head }).status).toBe('success');
     expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain(`repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=${head}&per_page=100`);
   });
 
   it('reuses only terminal, identity-validated jobs within the supplied operation and rechecks the run', () => {
     const jobs = new Map<string, (typeof job)[]>();
     reply(run, { total_count: 1, jobs: [job] }, run);
-    expect(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' }, jobs).status).toBe('success');
-    expect(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' }, jobs).status).toBe('success');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head, run: '42' }, jobs).status).toBe('success');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head, run: '42' }, jobs).status).toBe('success');
     expect(childProcess.spawnSync).toHaveBeenCalledTimes(3);
     reply({ ...run, run_attempt: 2 }, { total_count: 1, jobs: [{ ...job, run_attempt: 2 }] });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' }, jobs).run?.run_attempt).toBe(2);
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head, run: '42' }, jobs).run?.run_attempt).toBe(2);
     reply({ ...run, status: 'in_progress', conclusion: null }, { total_count: 1, jobs: [{ ...job, status: 'in_progress' }] });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' }, jobs).status).toBe('pending');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head, run: '42' }, jobs).status).toBe('pending');
     reply({ ...run, head_sha: merge });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' }, jobs).status).toBe('stale');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head, run: '42' }, jobs).status).toBe('stale');
   });
 
   it('never treats empty discovery, empty jobs or missing required jobs as success', () => {
     reply({ total_count: 0, workflow_runs: [] });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head })).toMatchObject({ status: 'no-run', run: null });
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head })).toMatchObject({ status: 'no-run', run: null });
     expect(observe({}, [])).toMatchObject({ status: 'unavailable', reason: 'missing_required_jobs' });
     expect(observe({}, [{ ...job, name: 'other' }]).status).toBe('unavailable');
   });
@@ -93,7 +93,7 @@ describe('direct authenticated CI observation', () => {
   it('rejects wrong run, workflow, SHA, attempt and truncated job lists', () => {
     for (const change of [{ id: 43 }, { head_sha: merge }, { path: '.github/workflows/other.yml' }]) {
       reply({ ...run, ...change });
-      expect(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' }).status).toBe('stale');
+      expect(ciSnapshot(config(), { project: 'project-24-7', sha: head, run: '42' }).status).toBe('stale');
     }
     for (const change of [{ run_id: 43 }, { run_attempt: 2 }, { head_sha: merge }]) {
       expect(observe({}, [{ ...job, ...change }]).status).toBe('stale');
@@ -103,42 +103,42 @@ describe('direct authenticated CI observation', () => {
 
   it('requires explicit current PR merge identity and refuses PR runs as exact-head evidence', () => {
     reply({ ...run, event: 'pull_request' });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' }).reason).toBe('pr_merge_is_not_exact_head');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head, run: '42' }).reason).toBe('pr_merge_is_not_exact_head');
     const request = { sha: head, run: '42', pr: '4', mode: 'pr-merge' };
     for (const change of [{ head: { sha: merge } }, { state: 'closed' }, { merge_commit_sha: null }]) {
       reply({ head: { sha: head }, merge_commit_sha: merge, state: 'open', ...change });
-      expect(ciSnapshot(config(), { ...request, project: 'sample' })).toMatchObject({ status: 'stale', reason: 'pr_identity_changed' });
+      expect(ciSnapshot(config(), { ...request, project: 'project-24-7' })).toMatchObject({ status: 'stale', reason: 'pr_identity_changed' });
     }
     const pr = { head: { sha: head }, merge_commit_sha: merge, state: 'open' };
     reply(pr, { ...run, head_sha: merge });
-    expect(ciSnapshot(config(), { ...request, project: 'sample' }).reason).toBe('not_pr_merge_run');
+    expect(ciSnapshot(config(), { ...request, project: 'project-24-7' }).reason).toBe('not_pr_merge_run');
     reply(pr, { ...run, event: 'pull_request' });
-    expect(ciSnapshot(config(), { ...request, project: 'sample' }).reason).toBe('run_identity_mismatch');
+    expect(ciSnapshot(config(), { ...request, project: 'project-24-7' }).reason).toBe('run_identity_mismatch');
     reply(pr, { ...run, head_sha: merge, event: 'pull_request' }, { total_count: 1, jobs: [{ ...job, head_sha: merge }] });
-    expect(ciSnapshot(config(), { ...request, project: 'sample' })).toMatchObject({ status: 'success', identity: 'pr-merge', candidate_sha: head, tested_sha: merge });
+    expect(ciSnapshot(config(), { ...request, project: 'project-24-7' })).toMatchObject({ status: 'success', identity: 'pr-merge', candidate_sha: head, tested_sha: merge });
   });
 
   it('returns unavailable for absent config, authentication/API/JSON/schema/timeout/output errors without leaking stderr', () => {
     const absent = config();
-    delete absent.projects.sample.githubReadiness!.ciSource;
-    expect(ciSnapshot(absent, { project: 'sample', sha: head }).reason).toBe('unconfigured');
+    delete absent.projects['project-24-7'].githubReadiness!.ciSource;
+    expect(ciSnapshot(absent, { project: 'project-24-7', sha: head }).reason).toBe('unconfigured');
     expect(childProcess.spawnSync).not.toHaveBeenCalled();
     for (const result of [{ status: 1, stderr: 'secret' }, { status: 0, error: new Error('timeout') }, { status: 0, stdout: 'invalid' }, { status: 0, stdout: '{}' }]) {
       vi.mocked(childProcess.spawnSync).mockReturnValueOnce(result as unknown as ReturnType<typeof childProcess.spawnSync>);
-      expect(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' })).toMatchObject({ status: 'unavailable', reason: 'github_or_payload_unavailable' });
+      expect(ciSnapshot(config(), { project: 'project-24-7', sha: head, run: '42' })).toMatchObject({ status: 'unavailable', reason: 'github_or_payload_unavailable' });
     }
     vi.mocked(childProcess.spawnSync).mockImplementationOnce(() => { throw new Error('spawn unavailable'); });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head }).status).toBe('unavailable');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head }).status).toBe('unavailable');
     reply(run, {});
-    expect(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' }).status).toBe('unavailable');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head, run: '42' }).status).toBe('unavailable');
   });
 
   it('validates trusted configuration and command selectors before contacting GitHub', () => {
     const unbound = config();
-    delete unbound.projects.sample.githubReadiness!.ciSource;
-    expect(parseConfig(unbound).projects.sample.githubReadiness!.ciSource).toBeUndefined();
+    delete unbound.projects['project-24-7'].githubReadiness!.ciSource;
+    expect(parseConfig(unbound).projects['project-24-7'].githubReadiness!.ciSource).toBeUndefined();
     const foreign = config();
-    foreign.projects.sample.githubReadiness!.ciSource!.repository = 'other/repo';
+    foreign.projects['project-24-7'].githubReadiness!.ciSource!.repository = 'other/repo';
     expect(() => parseConfig(foreign)).toThrow('Readiness CI repository must match');
     for (const source of [{ repository: 'bad', workflow: 'check.yml', requiredJobs: ['check'] },
       { repository: 'owner/repo', workflow: '../check.yml', requiredJobs: ['check'] },
@@ -148,7 +148,7 @@ describe('direct authenticated CI observation', () => {
     }
     for (const request of [{}, { sha: 'short' }, { sha: head, run: '-1' },
       { sha: head, mode: 'pr-merge' }, { sha: head, mode: 'pr-merge', run: '42' }, { sha: head, mode: 'other' }]) {
-      expect(() => ciSnapshot(config(), { ...request, project: 'sample' })).toThrow();
+      expect(() => ciSnapshot(config(), { ...request, project: 'project-24-7' })).toThrow();
     }
     expect(childProcess.spawnSync).not.toHaveBeenCalled();
   });
@@ -156,17 +156,17 @@ describe('direct authenticated CI observation', () => {
   it('accepts dispatch identity and the current attempt, never an unsupported event or older successful attempt', () => {
     expect(observe({ event: 'workflow_dispatch', run_attempt: 2 }, [{ ...job, run_attempt: 2 }]).status).toBe('success');
     reply({ ...run, event: 'schedule' });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' }).reason).toBe('unsupported_head_event');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head, run: '42' }).reason).toBe('unsupported_head_event');
     reply({ total_count: 1, workflow_runs: [run] }, { ...run, run_attempt: 2, conclusion: 'cancelled' },
       { total_count: 1, jobs: [{ ...job, run_attempt: 2, conclusion: 'cancelled' }] });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head }).status).toBe('cancelled');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head }).status).toBe('cancelled');
   });
 
   it('reuses verified current-SHA green despite separate cancellations or pending runs and repeated observations', () => {
     for (const status of ['completed', 'queued']) {
       reply({ total_count: 2, workflow_runs: [{ ...run, id: 44, status, conclusion: 'cancelled' }, run] }, run,
         { total_count: 1, jobs: [job] });
-      const result = ciSnapshot(config(), { project: 'sample', sha: head });
+      const result = ciSnapshot(config(), { project: 'project-24-7', sha: head });
       expect(result.status).toBe('success');
       expect(ciNext(result, 'feature')).toMatchObject({ state: 'verified-green', command: null, run: run.html_url });
     }
@@ -175,14 +175,14 @@ describe('direct authenticated CI observation', () => {
 
   it('does not accept incomplete discovery, PR-only discovery or a green run with invalid required jobs', () => {
     reply({ total_count: 101, workflow_runs: [run] });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head }).reason).toBe('incomplete_runs');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head }).reason).toBe('incomplete_runs');
     reply({ total_count: 1, workflow_runs: [{ ...run, event: 'pull_request' }] });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head }).status).toBe('no-run');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head }).status).toBe('no-run');
     reply({ total_count: 1, workflow_runs: [run] }, run, { total_count: 0, jobs: [] });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head }).reason).toBe('missing_required_jobs');
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head }).reason).toBe('missing_required_jobs');
     const pending = { ...run, id: 44, status: 'in_progress', conclusion: null };
     reply({ total_count: 2, workflow_runs: [pending, run] }, run, { total_count: 0, jobs: [] }, pending, { total_count: 0, jobs: [] });
-    const result = ciSnapshot(config(), { project: 'sample', sha: head });
+    const result = ciSnapshot(config(), { project: 'project-24-7', sha: head });
     expect(ciNext(result, 'feature')).toMatchObject({ state: 'wait', command: null, run: pending.html_url });
   });
 
@@ -192,7 +192,7 @@ describe('direct authenticated CI observation', () => {
       expect(ciNext(result, 'feature')).toMatchObject({ state: 'manual-retry', command: "gh run rerun 42 --repo 'maddevsio/project-24-7'", inspect: expect.stringContaining('--log-failed') });
     }
     reply({ total_count: 0, workflow_runs: [] });
-    const missing = ciSnapshot(config(), { project: 'sample', sha: head });
+    const missing = ciSnapshot(config(), { project: 'project-24-7', sha: head });
     const suggestion = ciNext(missing, "feat/a'$(id)");
     expect(suggestion).toMatchObject({ state: 'needs-ci', sha: head, ref: "feat/a'$(id)", inspect: null });
     expect(suggestion.command).toContain(`--field expected_sha='${head}' --field candidate_short_sha='aaaaaaa'`);
@@ -200,20 +200,20 @@ describe('direct authenticated CI observation', () => {
     expect(suggestion.ref_url).toContain('feat%2Fa');
     expect(ciNext(missing, '')).toMatchObject({ state: 'unavailable', command: null, ref_url: null });
     reply({ ...run, head_sha: merge });
-    expect(ciNext(ciSnapshot(config(), { project: 'sample', sha: head, run: '42' }), 'feature').state).toBe('needs-ci');
+    expect(ciNext(ciSnapshot(config(), { project: 'project-24-7', sha: head, run: '42' }), 'feature').state).toBe('needs-ci');
     vi.mocked(childProcess.spawnSync).mockReturnValueOnce({ status: 1 } as ReturnType<typeof childProcess.spawnSync>);
-    expect(ciNext(ciSnapshot(config(), { project: 'sample', sha: head }), 'feature')).toMatchObject({ state: 'unavailable', command: null });
+    expect(ciNext(ciSnapshot(config(), { project: 'project-24-7', sha: head }), 'feature')).toMatchObject({ state: 'unavailable', command: null });
   });
 
   it('binds optional PR context to exact HEAD and generates its dispatch identity through the CLI', () => {
     const pull = { head: { sha: head }, merge_commit_sha: null, state: 'closed' };
     reply(pull, run, { total_count: 1, jobs: [job] });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head, pr: '4', run: '42' })).toMatchObject({ status: 'success', identity: 'head', pr: '4', tested_sha: head });
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head, pr: '4', run: '42' })).toMatchObject({ status: 'success', identity: 'head', pr: '4', tested_sha: head });
     reply({ ...pull, head: { sha: merge } });
-    expect(ciSnapshot(config(), { project: 'sample', sha: head, pr: '4' })).toMatchObject({ status: 'stale', reason: 'pr_identity_changed' });
+    expect(ciSnapshot(config(), { project: 'project-24-7', sha: head, pr: '4' })).toMatchObject({ status: 'stale', reason: 'pr_identity_changed' });
     const write = vi.fn();
     reply({ ...pull, state: 'open' }, { total_count: 0, workflow_runs: [] });
-    runCli(['--format', 'json', '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
+    runCli(['--format', 'json', '--config', 'examples/factory.yaml', '--project', 'project-24-7', 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
     const observed = JSON.parse(write.mock.calls[0][0]);
     expect(observed.brief.identity).toBe('PR #4 · aaaaaaa');
     expect(observed.next.command).toContain("--field candidate_pr='4'");
@@ -222,13 +222,13 @@ describe('direct authenticated CI observation', () => {
   it('exposes a DB-free JSON CLI and rejects invalid invocation', () => {
     const write = vi.fn();
     reply(run, { total_count: 1, jobs: [job] });
-    runCli(['--format', 'json', '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42'], write);
+    runCli(['--format', 'json', '--config', 'examples/factory.yaml', '--project', 'project-24-7', 'ci-status', '--sha', head, '--run', '42'], write);
     expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'success' });
     reply({ total_count: 0, workflow_runs: [] });
-    runCli(['--format', 'json', '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--ref', 'feature'], write);
+    runCli(['--format', 'json', '--config', 'examples/factory.yaml', '--project', 'project-24-7', 'ci-status', '--sha', head, '--ref', 'feature'], write);
     expect(JSON.parse(write.mock.calls.at(-1)![0]).next).toMatchObject({ state: 'needs-ci', ref: 'feature', sha: head });
     for (const args of [['ci-status'], ['--config', 'examples/factory.yaml', '--db', 'unused', 'ci-status'],
-      ['--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', 'extra']]) {
+      ['--config', 'examples/factory.yaml', '--project', 'project-24-7', 'ci-status', 'extra']]) {
       expect(() => runCli(args, write)).toThrow('ci-status requires');
     }
   });
@@ -266,7 +266,7 @@ it('reports native run and job timeouts using existing failure and exact-run ret
   const write = vi.fn();
   for (const format of ['json', 'text']) {
     reply({ ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [job] });
-    runCli(['--format', format, '--config', 'examples/factory.yaml', '--project', 'sample', 'ci-status', '--sha', head, '--run', '42'], write);
+    runCli(['--format', format, '--config', 'examples/factory.yaml', '--project', 'project-24-7', 'ci-status', '--sha', head, '--run', '42'], write);
     expect(write.mock.calls.at(-1)![0]).toContain('timed_out');
     expect(write.mock.calls.at(-1)![0]).toContain('gh run rerun 42');
   }

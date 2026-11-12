@@ -31,7 +31,7 @@ let uncertain = '';
 let readback = true;
 let branchExists = true;
 function run(command: string, fields = {}, actor = actors.implementer) {
-  return runTaskVerb(f.config, actor, { command, projectId: 'sample', issue: 8, ...fields });
+  return runTaskVerb(f.config, actor, { command, projectId: 'project-24-7', issue: 8, ...fields });
 }
 const assign = (role = 'reviewer', session = role) => run('task-assign', { targetRole: role, targetSession: session }, actors.coordinator);
 const review = (verdict = 'approve') => run('review', { pr: 17, verdict, notes: 'Independent evidence' }, actors.reviewer);
@@ -46,7 +46,7 @@ beforeEach(() => {
   vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
   vi.mocked(child.execFileSync).mockReset();
   f = githubFixture();
-  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
+  f.config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes.push(
     { id: 'REVIEW', meaning: 'Independent review', source: 'review', next: 'Review candidate', requiredForDelivery: false },
     { id: 'ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Accept candidate', requiredForDelivery: false },
   );
@@ -91,7 +91,7 @@ it.each(['pending', 'published'])('refuses the second writer during the result %
     expect(() => review()).toThrow(`wait for implementer-8 task-result ${receipt.id} to finish since`);
     expect(f.calls.filter(c => c.patch)).toHaveLength(before);
     expect(comments).toHaveLength(0);
-    expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).commands.find(r => r.requestId === receipt.id)).toMatchObject({ finishedAt: null });
+    expect(projectTaskStatus(f.config.projects['project-24-7'].githubReadiness!, 8).commands.find(r => r.requestId === receipt.id)).toMatchObject({ finishedAt: null });
   });
   run('task-result', { pr: 17, summary: 'Done' });
   expect(observed).toBe(true);
@@ -101,9 +101,9 @@ it.each(['pending', 'published'])('refuses the second writer during the result %
 });
 
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
-  f.config.projects.sample.githubReadiness!.taskDefaults = configuration().projects.sample.githubReadiness!.taskDefaults;
-  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes = f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'decision');
-  expect(f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.map(row => row.source)).toEqual(['result', 'ci', 'review']);
+  f.config.projects['project-24-7'].githubReadiness!.taskDefaults = configuration().projects['project-24-7'].githubReadiness!.taskDefaults;
+  f.config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes = f.config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'decision');
+  expect(f.config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes.map(row => row.source)).toEqual(['result', 'ci', 'review']);
   const state = canonicalState(); state.assignment = null; state.binding = null; f.setState(state);
   const assignment = assign('implementer', actors.implementer.sessionId);
   expect(assign('implementer', actors.implementer.sessionId).requestId).toBe(assignment.requestId);
@@ -196,7 +196,7 @@ it('enforces roles, ownership, configured contracts, response identity and unamb
   expect(() => run('task-result', { pr: 17, summary: 'Done' })).toThrow('another PR');
   f.issues.get(8)!.number = 99;
   expect(() => run('task-start')).toThrow('another issue');
-  delete f.config.projects.sample.githubReadiness;
+  delete f.config.projects['project-24-7'].githubReadiness;
   expect(() => run('task-start')).toThrow('BODY contract');
 });
 
@@ -216,7 +216,7 @@ it('blocks delivery before readiness and recovers merge/closure failures without
   run('task-result', { pr: 17, summary: 'Done' });
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('open, ready');
   f.pull.draft = false;
-  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Fix CI', requiredForDelivery: true });
+  f.config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Fix CI', requiredForDelivery: true });
   f.checks[0].conclusion = 'failure';
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow(VerbRefusal);
   f.checks[0].conclusion = 'success';
@@ -232,11 +232,11 @@ it('derives stable aliases, advances aliases with the cycle and derives configur
   expect(f.state().binding?.link).toBe('t3-thread://v2/test-env/builder');
   expect(run('task-start')).toMatchObject({ alias: 'implementer-8-c2' });
   expect(assign()).toMatchObject({ alias: 'reviewer-8-c2' });
-  delete f.config.projects.sample.githubReadiness!.decisionRoles;
+  delete f.config.projects['project-24-7'].githubReadiness!.decisionRoles;
   expect(() => assign('unknown-role')).toThrow('no duplicate ownership');
 });
 
-const args = ['--config', fixtureFile.path, '--project', 'sample', '--role', 'implementer', '--session', 'builder', '--issue', '8'];
+const args = ['--config', fixtureFile.path, '--project', 'project-24-7', '--role', 'implementer', '--session', 'builder', '--issue', '8'];
 
 it('dispatches meaning-only CLI verbs with one next line and machine JSON', () => {
   const output: string[] = [];
@@ -294,7 +294,7 @@ it('rejects unknown projects and absent assignments without manufacturing identi
 });
 
 it('rejects stale review publication and verifies each external delivery readback', () => {
-  const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  const settings = readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8);
   expect(() => publishReviewComment(settings, 17, previousSha, 'approve', 'Notes', 'receipt')).toThrow('candidate changed');
   run('task-result', { pr: 17, summary: 'Done' });
   f.pull.draft = false;
@@ -310,18 +310,18 @@ it('rejects stale review publication and verifies each external delivery readbac
 
 it('enforces coordinator identity and exposes task-ready CLI JSON and text', () => {
   f.issues.get(8)!.body = header('—');
-  const input = { command: 'task-ready', projectId: 'sample', issue: 8 };
+  const input = { command: 'task-ready', projectId: 'project-24-7', issue: 8 };
   expect(() => runTaskVerb(configuration(), actors.implementer, input)).toThrow(VerbRefusal);
   expect(runTaskVerb(configuration(), actors.coordinator, input)).toMatchObject({ command: 'task-ready', result: { issue: 8 } });
   for (const format of ['json', 'text']) {
     const write = vi.fn();
-    runCli(['task-ready', '--config', fixtureFile.path, '--project', 'sample', '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
+    runCli(['task-ready', '--config', fixtureFile.path, '--project', 'project-24-7', '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
     expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"changed":false' : 'Ready: #8');
   }
 });
 
 it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary scope and exposes a failed review in task and PR status', protocol => {
-  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
+  f.config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes.push(
     { id: 'CI', meaning: 'Candidate CI', source: 'ci', next: 'Observe checks', requiredForDelivery: true },
   );
   if (protocol === 'verb') {
@@ -335,7 +335,7 @@ it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary 
   review(); assign('acceptor');
   expect(f.state().decisionAssignments[1].scope).toEqual(['ACCEPTANCE']);
   review('changes');
-  const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  const settings = readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8);
   expect(projectTaskStatus(settings, 8).decisions).toContainEqual(expect.objectContaining({ scope: 'REVIEW', decision: expect.objectContaining({ verdict: 'failed' }) }));
   expect(prStatus(settings, observePr(settings, 17)).rows).toContainEqual(expect.objectContaining({ id: 'REVIEW', status: expect.stringContaining('failed') }));
 });
@@ -356,7 +356,7 @@ it('rejects a wrongly scoped review and recovers through release and reassign, i
 it('refuses review success on retry when the configured review criterion or decision role is removed', () => {
   run('task-result', { pr: 17, summary: 'Done' });
   assign(); review();
-  const settings = f.config.projects.sample.githubReadiness!;
+  const settings = f.config.projects['project-24-7'].githubReadiness!;
   delete settings.decisionRoles;
   expect(() => review()).toThrow('no current-cycle review criterion');
   settings.taskDefaults!.outcomes = settings.taskDefaults!.outcomes.filter(row => row.source !== 'review');
@@ -365,7 +365,7 @@ it('refuses review success on retry when the configured review criterion or deci
 });
 
 function configured(withResult = true) {
-  const settings = f.config.projects.sample.githubReadiness!;
+  const settings = f.config.projects['project-24-7'].githubReadiness!;
   settings.decisions = {
     review: { roles: ['reviewer'], criterion: 'REVIEW', marker: 'Inspection', verdicts: { positive: 'approve', negative: 'changes' }, required: 'all', kind: 'agent', guidance: 'code-review', humanHandoff: false },
     acceptance: { roles: ['acceptor', 'business'], criterion: 'ACCEPTANCE', marker: 'Product', verdicts: { positive: 'accept', negative: 'reject' }, required: 'all', kind: 'agent', guidance: 'product', humanHandoff: false },
@@ -451,7 +451,7 @@ it('shares review-alias retry receipts and supports purpose and verdict words be
   const settings = configured(); assign();
   const original = review();
   const progress = vi.fn();
-  const alias = runTaskVerb(f.config, actors.reviewer, { command: 'decide', projectId: 'sample', issue: 8, pr: 17, verdict: 'approve', notes: 'Independent evidence' }, progress);
+  const alias = runTaskVerb(f.config, actors.reviewer, { command: 'decide', projectId: 'project-24-7', issue: 8, pr: 17, verdict: 'approve', notes: 'Independent evidence' }, progress);
   expect(progress).toHaveBeenCalledWith('decide: recording decision and observing candidate readiness...\n');
   expect(alias.requestId).toBe(original.requestId);
   expect(comments).toHaveLength(1);
@@ -470,7 +470,7 @@ it('publishes product decisions through the CLI with JSON receipts and recovers 
   const notes = path.join(directory.path, 'notes.md');
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(notes, checked); fs.writeFileSync(config, JSON.stringify(f.config));
-  const argv = ['--config', config, '--project', 'sample', '--role', 'acceptor', '--session', 'acceptor', '--issue', '8', '--pr', '17', '--verdict', 'accept', '--notes', notes, '--format', 'json', 'decide'];
+  const argv = ['--config', config, '--project', 'project-24-7', '--role', 'acceptor', '--session', 'acceptor', '--issue', '8', '--pr', '17', '--verdict', 'accept', '--notes', notes, '--format', 'json', 'decide'];
   uncertain = 'comment';
   expect(() => runCli(argv, () => {})).toThrow('uncertain');
   uncertain = '';
@@ -493,7 +493,7 @@ it('keeps the compatibility decision interface from impersonating reserved human
   settings.decisions!.acceptance.kind = 'human';
   const state = f.state();
   expect(() => recordGithubDecision(f.config, actors.acceptor, {
-    projectId: 'sample', issue: 8, action: 'record', requestId: 'human-attempt', expectedVersion: state.version,
+    projectId: 'project-24-7', issue: 8, action: 'record', requestId: 'human-attempt', expectedVersion: state.version,
     assignmentId: state.decisionAssignments.find(a => a.role === 'acceptor')!.id, purpose: 'acceptance', pr: 17, sha: candidateSha, workCycle: 1,
     scope: ['ACCEPTANCE'], verdict: 'passed', evidence: [f.pull.html_url], reason: checked,
   })).toThrow('reserved');
@@ -505,8 +505,8 @@ it('supports legacy acceptance roles and reports unknown after their policy is r
   assign(); review(); comments = []; assign('acceptor'); decide();
 
   expect(comments[0].body).toContain(`Acceptance: ACCEPT @ ${candidateSha}`);
-  delete f.config.projects.sample.githubReadiness!.decisionRoles;
-  const contract = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  delete f.config.projects['project-24-7'].githubReadiness!.decisionRoles;
+  const contract = readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8);
   expect(projectTaskStatus(contract, 8).decisions.at(-1)!.decision).toBeNull();
   expect(prStatus(contract, observePr(contract, 17)).rows.find(row => row.id === 'ACCEPTANCE')!.verdict).toBe('unknown');
 });
@@ -574,7 +574,7 @@ it('refuses metadata overflow before a decision or comment is saved and names th
 it('requires the same actor and a current independent decision before linking comment evidence', () => {
   configured(); assign(); const result = review();
   const baseline = f.state();
-  const link = (actor = actors.reviewer) => recordGithubDecision(f.config, actor, { projectId: 'sample', issue: 8, requestId: 'evidence-check', expectedVersion: f.state().version, action: 'link-comment', decisionId: result.requestId, reference: comments[0].html_url });
+  const link = (actor = actors.reviewer) => recordGithubDecision(f.config, actor, { projectId: 'project-24-7', issue: 8, requestId: 'evidence-check', expectedVersion: f.state().version, action: 'link-comment', decisionId: result.requestId, reference: comments[0].html_url });
   expect(() => link(actors.acceptor)).toThrow('Own decision');
   const mutations = [
     (state: typeof baseline) => { state.decisionAssignments = []; },
@@ -589,15 +589,15 @@ it('requires the same actor and a current independent decision before linking co
     expect(() => link()).toThrow('Current owned decision');
   }
   f.pull.head.sha = candidateSha; f.setState(baseline);
-  delete f.config.projects.sample.githubReadiness!.decisions!.review;
+  delete f.config.projects['project-24-7'].githubReadiness!.decisions!.review;
   expect(() => link()).toThrow('Current owned decision');
 });
 
 it('preserves exact-SHA CI readiness when the observed PR has no branch name', () => {
-  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Native candidate CI', source: 'ci', next: 'Observe configured checks', requiredForDelivery: true });
+  f.config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Native candidate CI', source: 'ci', next: 'Observe configured checks', requiredForDelivery: true });
   run('task-result', { pr: 17, summary: 'Verified candidate' });
   Reflect.deleteProperty(f.pull.head, 'ref');
-  const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  const settings = readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8);
   expect(prCheck(settings, 17).ci).toMatchObject({ state: 'verified-green', sha: candidateSha, ref: '', ref_url: null, command: null });
 });
 
@@ -635,7 +635,7 @@ it.each(['clean', 'resolution', 'unavailable', 'missing base', 'disabled'])('gat
     return base;
   });
   run('task-result', { pr: 17, summary: 'Merged candidate verified' });
-  const status = prStatus(readinessForIssue({ ...settings, root: f.config.projects.sample.root }, 8), observePr(readinessForIssue(settings, 8), 17));
+  const status = prStatus(readinessForIssue({ ...settings, root: f.config.projects['project-24-7'].root }, 8), observePr(readinessForIssue(settings, 8), 17));
   expect(status.rows.find(row => row.id === 'REVIEW')!.verdict).toBe(mode === 'clean' ? 'passed' : 'unknown');
   if (mode === 'clean') {
     expect(assign('acceptor').alias).toBe('acceptor-8');
@@ -674,7 +674,7 @@ it.each(['review', 'decide', 'task-result'])('keeps a failed %s invocation bound
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(notes, 'Reviewed original head');
   fs.writeFileSync(config, JSON.stringify(f.config));
-  const argv = ['--config', config, '--project', 'sample', '--role', command === 'task-result' ? 'implementer' : 'reviewer',
+  const argv = ['--config', config, '--project', 'project-24-7', '--role', command === 'task-result' ? 'implementer' : 'reviewer',
     '--session', command === 'task-result' ? actors.implementer.sessionId : actors.reviewer.sessionId,
     '--issue', '8', '--pr', '17', '--format', 'json',
     ...(command === 'task-result' ? ['--summary', 'Verified original head'] : ['--verdict', 'approve', '--notes', notes]), command];
@@ -729,16 +729,16 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   if (disposition === 'moved') f.pull.head.sha = previousSha;
   if (disposition === 'closed') f.pull.state = 'closed';
   if (disposition === 'merged') f.pull.merged = true;
-  const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  const settings = readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8);
   const task = projectTaskStatus(settings, 8);
   expect(task.publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: pending.id, status: 'superseded' })]));
   expect(prStatus(settings, observePr(settings, 17)).publication).toContain('superseded');
-  expect(() => recordGithubDecision(f.config, actors.reviewer, { projectId: 'sample', issue: 8, requestId: pending.id, action: 'retry' })).toThrow(VerbRefusal);
+  expect(() => recordGithubDecision(f.config, actors.reviewer, { projectId: 'project-24-7', issue: 8, requestId: pending.id, action: 'retry' })).toThrow(VerbRefusal);
   expect(() => review()).toThrow(VerbRefusal);
   expect(f.state().decisions[0]).toEqual(recorded);
   run('task-result', { pr: 17, summary: 'Fresh result after supersession' });
   f.config.roles.replacement = { ...f.config.roles.reviewer };
-  f.config.projects.sample.githubReadiness!.decisions!.review.roles.push('replacement');
+  f.config.projects['project-24-7'].githubReadiness!.decisions!.review.roles.push('replacement');
   assign('replacement');
   run('task-release', { targetRole: 'replacement' }, actors.coordinator);
   expect(f.state().requests.find(r => r.id === pending.id)!.publication!.status).toBe('superseded');
@@ -749,13 +749,13 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   for (const command of ['task-status', 'pr-status']) {
     for (const format of ['json', 'text']) {
       const output: string[] = [];
-      runCli(['--config', config, '--project', 'sample', '--issue', '8', ...(command === 'pr-status' ? ['--pr', '17'] : []), '--format', format, command], value => output.push(value));
+      runCli(['--config', config, '--project', 'project-24-7', '--issue', '8', ...(command === 'pr-status' ? ['--pr', '17'] : []), '--format', format, command], value => output.push(value));
       expect(output.join('')).toContain('superseded');
     }
   }
   directory.remove();
   f.pull.head.sha = candidateSha; f.pull.state = 'open'; f.pull.merged = false;
-  expect(() => recordGithubDecision(f.config, actors.reviewer, { projectId: 'sample', issue: 8, requestId: pending.id, action: 'retry' })).toThrow('Publication superseded');
+  expect(() => recordGithubDecision(f.config, actors.reviewer, { projectId: 'project-24-7', issue: 8, requestId: pending.id, action: 'retry' })).toThrow('Publication superseded');
   run('task-result', { pr: 17, summary: 'Restored candidate verified again' });
   expect(() => review()).toThrow('Publication superseded');
 });
@@ -771,12 +771,12 @@ it.each(['task-ready', 'deliver', 'pr-status-update'])('persists retirement befo
     f.pull.draft = false;
     expect(() => run(command, { pr: 17 }, actors.coordinator)).toThrow('Delivery blocked');
   } else {
-    const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+    const settings = readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8);
     prCheck(settings, 17);
   }
   expect(f.state().requests.find(r => r.id === 'abandoned')!.publication!.status).toBe('superseded');
   f.pull.head.sha = previousSha;
-  expect(projectTaskStatus(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 8).publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: 'abandoned', status: 'superseded' })]));
+  expect(projectTaskStatus(readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8), 8).publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: 'abandoned', status: 'superseded' })]));
 });
 
 it('returns JSON only after the current-head review permits acceptor assignment', () => {
@@ -784,7 +784,7 @@ it('returns JSON only after the current-head review permits acceptor assignment'
   const directory = temporaryDirectory('ordered-assignment-');
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(config, JSON.stringify(f.config));
-  const argv = ['--config', config, '--project', 'sample', '--role', 'coordinator', '--session', actors.coordinator.sessionId,
+  const argv = ['--config', config, '--project', 'project-24-7', '--role', 'coordinator', '--session', actors.coordinator.sessionId,
     '--issue', '8', '--target-role', 'acceptor', '--target-session', 'acceptor', '--format', 'json', 'task-assign'];
   const output: string[] = [];
   let refusal: unknown;
@@ -816,7 +816,7 @@ it('reconciles changed requirements only for the owner and retains explicit retr
   expect(f.calls.filter(call => call.patch)).toHaveLength(0);
   const result = run('task-reconcile');
   expect(run('task-reconcile').requestId).toBe(result.requestId);
-  expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).requirementsCurrent).toBe(true);
+  expect(projectTaskStatus(f.config.projects['project-24-7'].githubReadiness!, 8).requirementsCurrent).toBe(true);
   f.issues.get(8)!.body += '\nAnother requirement.\n';
   expect(run('task-reconcile').requestId).not.toBe(result.requestId);
 });
@@ -826,7 +826,7 @@ it('enforces only the assigning project reserve and permits equality and unknown
   vi.mocked(githubProcess.githubCore).mockReturnValue(core);
   expect(() => assign()).toThrow('GitHub reserve: 999 left < 1000, resets 14:33');
   expect(() => run('task-start')).not.toThrow();
-  f.config.projects.sample.capacity.github.reserve = 999;
+  f.config.projects['project-24-7'].capacity.github.reserve = 999;
   expect(() => assign()).not.toThrow();
 });
 
@@ -834,7 +834,7 @@ it('blocks primary assignment before writes for backlog, waiting and missing rea
   for (const labels of [['backlog', 'ready'], ['waiting', 'ready'], []]) {
     f.issues.get(8)!.labels = labels.map(name => ({ name }));
     expect(() => assign('implementer', 'new-worker')).toThrow(/backlog|waiting|ready label required/);
-    expect(projectTaskStatus(f.config.projects.sample.githubReadiness!, 8).advisory.admission).toMatchObject({ state: 'no', next: expect.stringMatching(/root|coordinator/) });
+    expect(projectTaskStatus(f.config.projects['project-24-7'].githubReadiness!, 8).advisory.admission).toMatchObject({ state: 'no', next: expect.stringMatching(/root|coordinator/) });
   }
   expect(f.calls.some(c => c.patch)).toBe(false);
   f.issues.get(8)!.labels = [{ name: 'backlog' }];
@@ -849,7 +849,7 @@ it('publishes literal environment summaries and file notes through the owning CL
     fs.writeFileSync(config, JSON.stringify(f.config));
     const checked = `## Checked\n${literalText}`;
     fs.writeFileSync(notes, checked);
-    const argv = ['--config', config, '--project', 'sample', '--issue', '8', '--pr', '17', '--checkout', '/worker/selected'];
+    const argv = ['--config', config, '--project', 'project-24-7', '--issue', '8', '--pr', '17', '--checkout', '/worker/selected'];
     vi.stubEnv('SUMMARY', literalText);
     runCli([...argv, '--role', 'implementer', '--session', actors.implementer.sessionId, '--make-env', 'task-result'], () => {});
     expect(f.state().progress!.reason).toBe(literalText);
@@ -917,7 +917,7 @@ it('records delivery before deferring a pending dependent and recovers on explic
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => String(args?.[1]).endsWith('/pulls/19')
     ? JSON.stringify({ head: { sha: candidateSha }, state: 'open', merged: false }) : transport(command, args, options));
   const result = run('deliver', { pr: 17 }, actors.coordinator);
-  expect(result).toMatchObject({ merged: true, closed: true, promoted: [], deferred: [{ issue: 11, reason: 'pending pending-decide', command: 'make task-ready PROJECT=sample ROLE=coordinator SESSION=director ISSUE=11' }] });
+  expect(result).toMatchObject({ merged: true, closed: true, promoted: [], deferred: [{ issue: 11, reason: 'pending pending-decide', command: 'make task-ready PROJECT=project-24-7 ROLE=coordinator SESSION=director ISSUE=11' }] });
   expect(result.next).toContain('promotion deferred: #11 (pending pending-decide)');
   expect(f.state().delivery).toMatchObject({ pr: 17, sha: candidateSha });
   const version = f.state().version;
@@ -934,12 +934,12 @@ it('recovers missing delivery records after merge and uncertain record writes', 
   f.pull.draft = false; f.pull.merged = true; f.issues.get(8)!.state = 'closed';
   const status = () => {
     const output: string[] = [];
-    runCli(['task-status', '--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', '--format', 'json'], value => output.push(value));
+    runCli(['task-status', '--config', 'examples/factory.yaml', '--project', 'project-24-7', '--issue', '8', '--format', 'json'], value => output.push(value));
     return JSON.parse(output[0]);
   };
   expect(status().phase).toBe('Delivered (record pending)');
   expect(status().next).toContain('ISSUE=8 PR=17');
-  expect(status().next).toContain('make deliver PROJECT=sample ROLE=coordinator SESSION=<coordinator-thread> ISSUE=8 PR=17');
+  expect(status().next).toContain('make deliver PROJECT=project-24-7 ROLE=coordinator SESSION=<coordinator-thread> ISSUE=8 PR=17');
   f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/issues/8')) throw new Error('Record outage'); });
   expect(() => run('deliver', { pr: 17 }, actors.coordinator)).toThrow('Record outage');
   f.hook();
@@ -975,14 +975,14 @@ it('keeps delivery successful when dependent discovery is unavailable', () => {
   const result = run('deliver', { pr: 17 }, actors.coordinator);
   expect(f.state().delivery?.sha).toBe(candidateSha);
   expect(result.next).toContain('dependent promotion discovery deferred: Discovery unavailable');
-  expect(result.next).toContain('make deliver PROJECT=sample ROLE=coordinator SESSION=director ISSUE=8 PR=17');
+  expect(result.next).toContain('make deliver PROJECT=project-24-7 ROLE=coordinator SESSION=director ISSUE=8 PR=17');
   f.hook();
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ discoveryError: null });
 });
 
 it('bounds GitHub transport calls for result, review, decide and delivery', () => {
   f.ciSpy.mockRestore();
-  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
+  f.config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
   const evidence = nativeCiEvidence();
   vi.mocked(child.spawnSync).mockReset().mockImplementation((_command, args) => {
     const endpoint = String(args!.at(-1));
@@ -1025,7 +1025,7 @@ it('bounds GitHub transport calls for result, review, decide and delivery', () =
 });
 
 it('reads back a standalone decision comment without a command observation', () => {
-  publishReviewComment(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 17, candidateSha, 'approve', 'Independent evidence', 'standalone');
+  publishReviewComment(readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8), 17, candidateSha, 'approve', 'Independent evidence', 'standalone');
   expect(comments).toHaveLength(1);
 });
 
@@ -1048,9 +1048,9 @@ it('retires receipts for another PR while reusing the current candidate observat
   review();
   expect(f.state().requests.find(r => r.id.startsWith('other-pr-'))!.publication!.status).toBe('superseded');
   seed();
-  const settings = readinessForIssue(f.config.projects.sample.githubReadiness!, 8);
+  const settings = readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8);
   const state = f.state();
-  recordGithubDecision(f.config, actors.reviewer, { projectId: 'sample', issue: 8, requestId: 'other-decision', expectedVersion: state.version,
+  recordGithubDecision(f.config, actors.reviewer, { projectId: 'project-24-7', issue: 8, requestId: 'other-decision', expectedVersion: state.version,
     action: 'record', assignmentId: state.decisionAssignments[0].id, purpose: 'review', pr: 18, sha: candidateSha, workCycle: 1, scope: state.decisionAssignments[0].scope,
     verdict: 'passed', evidence: [f.pull.html_url], reason: 'Independent other candidate' },
   { ci: new Map(), briefs: new Map(), candidate: observePr(settings, 17) });
@@ -1083,7 +1083,7 @@ it('refuses assignment during another actor command, shows stale recovery and pe
 
 it('preserves a refusal before the first receipt without manufacturing completion metadata', () => {
   f.issues.get(8)!.body = '## New task\n';
-  f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 1;
+  f.config.projects['project-24-7'].githubReadiness!.metadataBudgetBytes = 1;
   expect(() => assign('implementer', 'new-owner')).toThrow(VerbRefusal);
   expect(f.issues.get(8)!.body).toBe('## New task\n');
 });

@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.mocked(spawnSync).mockReset();
   f = githubFixture();
   f.ciSpy.mockRestore();
-  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes[0].source = 'ci';
+  f.config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes[0].source = 'ci';
   Object.assign(f.pull.head, { ref: 'feature' });
   wire = nativeCiEvidence(); runs = [wire.run];
   vi.mocked(spawnSync).mockImplementation((_command, args) => {
@@ -26,7 +26,7 @@ beforeEach(() => {
     return { status: 0, stdout: JSON.stringify(payload) } as ReturnType<typeof spawnSync>;
   });
 });
-const observe = () => prCheck(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 17, candidateSha);
+const observe = () => prCheck(readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8), 17, candidateSha);
 const onlyCiReads = () => expect(vi.mocked(spawnSync).mock.calls.every(call => call[0] === 'gh' && call[1]?.[0] === 'api' && !call[1]?.includes('--method'))).toBe(true);
 
 it('repeated missing-current-CI checks publish guidance but never submit duplicate CI', () => {
@@ -77,10 +77,10 @@ it('does not accept a green named check as proof of another workflow, SHA, attem
 });
 
 it('blocks unconfigured or unavailable observation without dispatch guidance, and stops before CI on stale candidate input', () => {
-  delete f.config.projects.sample.githubReadiness!.ciSource;
+  delete f.config.projects['project-24-7'].githubReadiness!.ciSource;
   expect(observe()).toMatchObject({ ready: false, ci: { state: 'unavailable', command: null } });
   expect(spawnSync).not.toHaveBeenCalled();
-  expect(prCheck(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 17, previousSha)).toMatchObject({ ready: false, published: false });
+  expect(prCheck(readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8), 17, previousSha)).toMatchObject({ ready: false, published: false });
   expect(spawnSync).not.toHaveBeenCalled();
 });
 
@@ -101,7 +101,7 @@ it('reports new pending evidence after publication and reuses the completed atte
 
 it('direct publication uses verified workflow evidence even when a named check claims green', () => {
   runs = [];
-  expect(publishReadiness(readinessForIssue(f.config.projects.sample.githubReadiness!, 8), 17, candidateSha).changed).toBe(true);
+  expect(publishReadiness(readinessForIssue(f.config.projects['project-24-7'].githubReadiness!, 8), 17, candidateSha).changed).toBe(true);
   expect(f.pull.body).toContain('configured workflow: no-run');
   expect(f.pull.body).not.toContain('✅ passed');
   onlyCiReads();
@@ -112,7 +112,7 @@ it.each(['markdown', 'json'])('read-only %s status rejects foreign workflow gree
   const render = () => {
     const write = vi.fn();
     vi.spyOn(configFile, 'loadConfig').mockReturnValueOnce(f.config);
-    runGithubCommand('pr-status', { config: 'fixture.yaml', project: 'sample', pr: '17', issue: '8', format }, ['pr-status'], write);
+    runGithubCommand('pr-status', { config: 'fixture.yaml', project: 'project-24-7', pr: '17', issue: '8', format }, ['pr-status'], write);
     return String(write.mock.calls[0][0]);
   };
   wire.run.path = '.github/workflows/another.yml';

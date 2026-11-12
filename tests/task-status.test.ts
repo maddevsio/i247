@@ -34,7 +34,7 @@ const progress = () => ({ ...relation, kind: 'worker-progress', requestId: 'own-
   evidence: ['https://github.com/maddevsio/project-24-7/pull/16'],
   slices: [{ issue: 11, phase: 'reported-complete', reason: 'Renderer shipped; review pending.', next: 'Await independent review reply.', trigger: 'Reviewer event' },
     { issue: 12, phase: 'implementing', reason: 'Read-only status under development; lifecycle not delivered.', next: 'Deliver read-only candidate.', trigger: 'Exact candidate gate' }] });
-const settings = () => readinessForIssue(loadConfig('examples/factory.yaml').projects.sample.githubReadiness!, 8);
+const settings = () => readinessForIssue(loadConfig('examples/factory.yaml').projects['project-24-7'].githubReadiness!, 8);
 let currentBody: string | null;
 let nativeState: 'open' | 'closed';
 let records: ReturnType<typeof comment>[];
@@ -61,7 +61,7 @@ describe('bounded actionable GitHub task status', () => {
     for (const hash of [undefined, requirements.hash, digest(changed)]) {
       records = [comment(1, assignment), comment(2, { ...progress(), requirementsHash: hash }), comment(3, reconciled)];
       const projected = projectTaskStatus(settings(), 8);
-      const brief = taskBrief(projected, { project: 'sample', config: 'examples/factory.yaml' });
+      const brief = taskBrief(projected, { project: 'project-24-7', config: 'examples/factory.yaml' });
       if (hash === digest(changed)) {
         expect(projected.progress?.revision).toBe('a'.repeat(40));
         expect(brief.reason).toContain('Waiting for independent reviewer');
@@ -81,7 +81,7 @@ describe('bounded actionable GitHub task status', () => {
     currentBody = replaceBodyState(githubFixtures.canonicalText, state);
     const config = settings();
     const result = projectTaskStatus(config, 8);
-    const brief = taskBrief(result, { project: 'sample', config: 'examples/factory.yaml' });
+    const brief = taskBrief(result, { project: 'project-24-7', config: 'examples/factory.yaml' });
     expect(brief.reason).toContain('publication failed or uncertain');
     expect(brief.next).toContain('result-request');
     expect(brief.reported).toMatchObject({ reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply' });
@@ -89,7 +89,7 @@ describe('bounded actionable GitHub task status', () => {
   it('retains attributed worker facts when requirements have changed', () => {
     records.push(comment(3, { ...progress(), reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply' }));
     currentBody = body + 'Changed requirements.\n';
-    const brief = taskBrief(projectTaskStatus(settings(), 8), { project: 'sample', config: 'examples/factory.yaml' });
+    const brief = taskBrief(projectTaskStatus(settings(), 8), { project: 'project-24-7', config: 'examples/factory.yaml' });
     expect(brief.reason).toContain('requirements hash');
     expect(brief.reported).toMatchObject({ reason: 'Blocked on security review', next: 'Request review', trigger: 'Review reply', requirementsCurrent: false });
   });
@@ -106,7 +106,7 @@ describe('bounded actionable GitHub task status', () => {
         state.requests = failed ? [{ id: 'failed-result', digest: 'b'.repeat(64), publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: 'Uncertain' } }] : [];
         currentBody = replaceBodyState(newText, state);
         const result = projectTaskStatus(config, 8);
-        const brief = taskBrief(result, { project: 'sample', config: 'examples/factory.yaml' });
+        const brief = taskBrief(result, { project: 'project-24-7', config: 'examples/factory.yaml' });
         expect(brief.reported).toMatchObject({ reason: 'Blocked on dependency', next: 'Ask owner', trigger: 'Owner reply', requirementsHash: oldHash, requirementsCurrent: false });
         expect(result.progress).toBeNull();
         if (failed && !closed) expect(brief.next).toContain('failed-result');
@@ -132,7 +132,7 @@ describe('bounded actionable GitHub task status', () => {
     nativeState = 'closed';
     records.push(comment(3, { ...progress(), reason: 'Blocked: waiting for security review', next: 'Request security review', trigger: 'Security review reply' }));
     const projected = projectTaskStatus(settings(), 8);
-    const brief = taskBrief(projected, { project: 'sample', config: 'examples/factory.yaml' });
+    const brief = taskBrief(projected, { project: 'project-24-7', config: 'examples/factory.yaml' });
     expect(brief).toMatchObject({ state: 'closed', phase: 'Closed — native GitHub issue' });
     expect(brief.reason).toContain('Blocked: waiting for security review');
     expect(brief.next).toContain('Request security review');
@@ -314,7 +314,7 @@ describe('bounded actionable GitHub task status', () => {
   });
 
   it('renders task CLI formats and rejects cross-command selectors', () => {
-    const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', '--format', 'json', 'task-status'];
+    const args = ['--config', 'examples/factory.yaml', '--project', 'project-24-7', '--issue', '8', '--format', 'json', 'task-status'];
     const writer = vi.fn<(value: string) => void>();
     runCli(args, writer);
     expect(JSON.parse(writer.mock.calls[0][0])).not.toHaveProperty('children');
@@ -336,7 +336,7 @@ it('renders the reviewer regression: valid 3565-character managed result without
   state.progress = { sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, at: now,
     reason, next: 'Independent review', trigger: 'Reviewer reply', evidence: [root], slices: [] };
   currentBody = replaceBodyState(githubFixtures.canonicalText, state);
-  const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', 'task-status'];
+  const args = ['--config', 'examples/factory.yaml', '--project', 'project-24-7', '--issue', '8', 'task-status'];
   const output: string[] = [];
   for (const format of [[], ['--format', 'brief'], ['--format', 'markdown'], ['--format', 'json']]) runCli([...args, ...format], value => output.push(value));
   for (const value of output.slice(0, 3)) {
@@ -361,12 +361,12 @@ it('projects English and Russian dependency states in status JSON, text and mark
     const status = projectTaskStatus(settings(), 8);
     expect(status.dependencies.items.map(item => item.state)).toEqual(['closed', 'open']);
     expect(status.advisory.admission.state).toBe('no');
-    expect(taskOutput.renderTask(status, { project: 'sample', config: 'examples/factory.yaml' })).toContain('depends: #11 ✅ closed · #12 ❌ open');
+    expect(taskOutput.renderTask(status, { project: 'project-24-7', config: 'examples/factory.yaml' })).toContain('depends: #11 ✅ closed · #12 ❌ open');
     expect(taskStatusMarkdown(status)).toContain('#11 ✅ closed');
     f.issues.get(12)!.state = 'closed';
     expect(projectTaskStatus(settings(), 8).advisory.admission).toMatchObject({ state: 'yes', reason: 'header_dependencies_closed' });
     f.issues.get(8)!.body = header('—');
-    expect(taskOutput.renderTask(projectTaskStatus(settings(), 8), { project: 'sample', config: 'x' })).toContain('depends: —');
+    expect(taskOutput.renderTask(projectTaskStatus(settings(), 8), { project: 'project-24-7', config: 'x' })).toContain('depends: —');
     expect(taskStatusMarkdown(projectTaskStatus(settings(), 8))).toContain('**Depends:** —');
   }
 });
@@ -379,15 +379,15 @@ it('projects command starts and completion in task-status JSON, text and markdow
     { verb: 'task-result', issue: 8, pr: 17, head: 'a'.repeat(40), alias: 'implementer-8', recovery: 'Repeat original task-result' }, { requestId: 'original' }, '2026-11-11T14:12:00.000Z');
   state.requests.push(receipt, { id: 'legacy', digest: 'a'.repeat(64), publication: null });
   f.setState(state);
-  const project = f.config.projects.sample.githubReadiness!;
+  const project = f.config.projects['project-24-7'].githubReadiness!;
   const running = projectTaskStatus(project, 8);
   expect(running.commands).toEqual([expect.objectContaining({ requestId: receipt.id, summary: 'in flight: implementer-8 task-result since 14:12', finishedAt: null, exit: null })]);
-  expect(taskOutput.renderTask(running, { project: 'sample', config: 'examples/factory.yaml' })).toContain('in flight: implementer-8 task-result since 14:12');
+  expect(taskOutput.renderTask(running, { project: 'project-24-7', config: 'examples/factory.yaml' })).toContain('in flight: implementer-8 task-result since 14:12');
   expect(taskStatusMarkdown(running)).toContain('in flight: implementer-8 task-result since 14:12');
   finishCommand(receipt, '2026-11-11T14:13:02.000Z', 2);
   f.setState(state);
   const finished = projectTaskStatus(project, 8);
   expect(finished.commands[0]).toMatchObject({ startedAt: receipt.command!.startedAt, finishedAt: '2026-11-11T14:13:02.000Z', exit: 2 });
-  expect(taskOutput.renderTask(finished, { project: 'sample', config: 'examples/factory.yaml' })).toContain('finished: implementer-8 task-result since 14:12; end 2026-11-11T14:13:02.000Z; exit 2');
+  expect(taskOutput.renderTask(finished, { project: 'project-24-7', config: 'examples/factory.yaml' })).toContain('finished: implementer-8 task-result since 14:12; end 2026-11-11T14:13:02.000Z; exit 2');
   expect(taskStatusMarkdown(finished)).not.toContain('in flight:');
 });

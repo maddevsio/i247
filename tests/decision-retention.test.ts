@@ -30,12 +30,12 @@ beforeEach(() => {
     return args![1] === oldHeads[4] ? 'd'.repeat(40) : base;
   });
   Object.assign(f.pull, { base: { sha: base } });
-  f.config.projects.sample.githubReadiness!.taskDefaults!.outcomes.push(
+  f.config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes.push(
     { id: 'REVIEW', source: 'review', meaning: 'Independent review', next: 'Review', requiredForDelivery: true },
     { id: 'ACCEPTANCE', source: 'decision', meaning: 'Product acceptance', next: 'Accept', requiredForDelivery: true });
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
-const settings = () => ({ ...f.config.projects.sample.githubReadiness!, root: '/controlled/repository' });
+const settings = () => ({ ...f.config.projects['project-24-7'].githubReadiness!, root: '/controlled/repository' });
 const actor = (role: string) => ({ role, sessionId: f.state().decisionAssignments.find(a => a.role === role)!.sessionId });
 
 function historyBody(state: metadata.BodyState) {
@@ -63,7 +63,7 @@ function live111Shape() {
   f.issues.get(8)!.body = github.sizedHistoryBody(state.requests.slice(0, 20), () => historyBody(state), 58185);
   return state;
 }
-const publish = (command: string, role: string, verdict: string) => runTaskVerb(f.config, actor(role), { command, projectId: 'sample', issue: 8, pr: 17, verdict, notes: '## Checked\n\n' + 'Verified candidate behavior. '.repeat(20) });
+const publish = (command: string, role: string, verdict: string) => runTaskVerb(f.config, actor(role), { command, projectId: 'project-24-7', issue: 8, pr: 17, verdict, notes: '## Checked\n\n' + 'Verified candidate behavior. '.repeat(20) });
 const checkpoint = () => updateGithubTask(f.config, actors.implementer, github.checkpointRequest(f.state(), 'new-checkpoint'));
 
 function holdDecision(state: metadata.BodyState, decisionId: string) {
@@ -116,7 +116,7 @@ it('does not protect opted-out or unconfigured old roles', () => {
 });
 
 it('names the largest protected fields on one line before any review mutation', () => {
-  live111Shape(); f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 1000;
+  live111Shape(); f.config.projects['project-24-7'].githubReadiness!.metadataBudgetBytes = 1000;
   let failure: unknown;
   try { publish('review', 'reviewer', 'approve'); } catch (error) { failure = error; }
   expect(failure).toBeInstanceOf(VerbRefusal);
@@ -136,7 +136,7 @@ it('keeps current-head decisions and unfinished superseded receipts with referen
   state.decisions.push(current);
   state.requests.push({ id: current.id, digest: 'a'.repeat(64), publication: { pr: 17, sha: candidateSha, workCycle: 1, status: 'published', error: null } });
   f.issues.get(8)!.body = historyBody(state);
-  f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 40000;
+  f.config.projects['project-24-7'].githubReadiness!.metadataBudgetBytes = 40000;
   checkpoint();
   expect(f.state().decisions.map(d => d.id)).toEqual(expect.arrayContaining(['current-review', 'acceptor-0', 'acceptor-4']));
   expect(f.state().requests.map(r => r.id)).toEqual(expect.arrayContaining(['current-review', 'acceptor-4', 'other-completed']));
@@ -163,7 +163,7 @@ it.each(['failed', 'revoked'])('does not revive an older approval when pruning a
   else { latest.sha = 'e'.repeat(40); latest.revokedAt = github.bodyTime; }
   holdDecision(state, earlier.id);
   f.issues.get(8)!.body = historyBody(state);
-  f.config.projects.sample.githubReadiness!.metadataBudgetBytes = 30000;
+  f.config.projects['project-24-7'].githubReadiness!.metadataBudgetBytes = 30000;
   expect(resolvedDecision(settings(), f.state(), 'review', 'REVIEW', candidateSha, base).decision).toBeNull();
   checkpoint();
   expect(f.state().decisions.map(d => d.id)).toEqual(expect.arrayContaining([earlier.id, latest.id]));
@@ -190,7 +190,7 @@ it.each(['checkpoint', 'retirement'].flatMap(writer => [27000, 33000].map(budget
   holdDecision(state, earlier.id);
   expect(resolvedDecision(settings(), state, 'review', 'REVIEW', candidateSha, base).decision).toBeNull();
   f.issues.get(8)!.body = historyBody(state);
-  f.config.projects.sample.githubReadiness!.metadataBudgetBytes = budget;
+  f.config.projects['project-24-7'].githubReadiness!.metadataBudgetBytes = budget;
   const write = () => writer === 'checkpoint' ? checkpoint() : publication.retirePublications(readinessForIssue(settings(), 8), 8);
   if (budget === 27000) {
     expect(write).toThrow('cannot fit 27000-byte target');

@@ -30,7 +30,7 @@ function editing() {
   const setState = f.setState;
   f.setState = (state, body = f.issues.get(8)!.body) => setState(state, body);
   const output: string[] = [];
-  const args = ['task-edit', '--config', path, '--project', 'sample', '--role', 'coordinator', '--session', 'root', '--issue', '8', '--input-file', input];
+  const args = ['task-edit', '--config', path, '--project', 'project-24-7', '--role', 'coordinator', '--session', 'root', '--issue', '8', '--input-file', input];
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
   return { f, path, input, output, args, run };
 }
@@ -73,7 +73,7 @@ it('preserves existing receipts and evidence while recording task-edit across re
   expect(edit.command!.recovery).toBeUndefined();
   expect(body).toBe(`${execution}\n\n${body.slice(managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.start, managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.end)}\n\n${template}`);
   expect({ ...completed, version: state.version, updatedAt: state.updatedAt, requests: completed.requests.slice(0, -1) }).toEqual(state);
-  expect(projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8)).toMatchObject({ requirementsCurrent: false });
+  expect(projectTaskStatus(s.f.config.projects['project-24-7'].githubReadiness!, 8)).toMatchObject({ requirementsCurrent: false });
   s.run();
   expect(s.f.issues.get(8)!.body).toBe(body);
   expect(s.output[1]).toContain('task-edit updated #8');
@@ -85,7 +85,7 @@ it('dry runs validate references without writes and print the entire resulting b
   s.run(['--dry-run']);
   s.run(['--dry-run', '--format', 'json']);
   expect(s.output[0]).toContain('validated (dry run) #8');
-  expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true, next: expect.stringContaining('make task-reconcile PROJECT=sample ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=8') });
+  expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true, next: expect.stringContaining('make task-reconcile PROJECT=project-24-7 ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=8') });
   expect(s.output[0]).toContain(JSON.parse(s.output[1]).body);
   expect(s.f.calls.every(call => !call.patch)).toBe(true);
 });
@@ -104,7 +104,7 @@ it('rejects malformed selectors, identities and headers before any write', () =>
     files.writeFileSync(s.input, source);
     expect(() => s.run()).toThrow();
   }
-  delete s.f.config.projects.sample.githubReadiness;
+  delete s.f.config.projects['project-24-7'].githubReadiness;
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('repository');
   expect(s.f.calls.some(call => call.patch)).toBe(false);
@@ -123,7 +123,7 @@ it('refuses absent, corrupt, duplicate and overlapping managed sections', () => 
 it('supports metadata without execution and language fallback', () => {
   const s = editing();
   s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace(execution, '');
-  s.f.config.projects.sample.language = 'fr';
+  s.f.config.projects['project-24-7'].language = 'fr';
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   s.run(['--dry-run']);
   expect(s.output[0]).toContain(template);
@@ -137,7 +137,7 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   s.f.afterWrite(() => { s.f.issues.get(8)!.body += '\nExternal change'; });
   expect(() => s.run()).toThrow('start readback mismatch');
   expect(s.f.calls.filter(call => call.patch)).toHaveLength(1);
-  s.f.config.projects.sample.githubReadiness!.bodyWriter = 'another-writer';
+  s.f.config.projects['project-24-7'].githubReadiness!.bodyWriter = 'another-writer';
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('sole body writer');
   vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw new Error('Network unavailable'); });
@@ -283,7 +283,7 @@ it('starts a new A to B to A transition and resumes an interrupted restoring PAT
   files.writeFileSync(s.input, template);
   vi.setSystemTime('2026-11-11T14:03:00Z');
   const restoring = interruptRequirementsPatch(s, () => {
-    const status = projectTaskStatus(s.f.config.projects.sample.githubReadiness!, 8);
+    const status = projectTaskStatus(s.f.config.projects['project-24-7'].githubReadiness!, 8);
     expect(status.commands.at(-1)).toMatchObject({ summary: 'in flight: coordinator task-edit since 14:03', finishedAt: null, exit: null });
     expect(s.f.issues.get(8)!.body).toContain('Requirements B.');
   });

@@ -9,7 +9,7 @@ import type { FactoryConfig } from '../src/config.js';
 
 function configuration(): FactoryConfig {
   const config = loadConfig('examples/factory.yaml');
-  delete config.projects.sample.operatingRules;
+  delete config.projects['project-24-7'].operatingRules;
   return config;
 }
 
@@ -31,7 +31,7 @@ describe('configuration', () => {
       writeFileSync(path, stringify({ ...configuration(), unexpected: true }));
       expect(() => loadConfig(path)).toThrow();
       const config = configuration();
-      config.projects.sample.root = '';
+      config.projects['project-24-7'].root = '';
       expect(() => parseConfig(config)).toThrow();
     } finally {
       rmSync(directory, { recursive: true });
@@ -40,36 +40,36 @@ describe('configuration', () => {
 
   it('resolves project roots against the YAML location or an explicit base directory', () => {
     const config = configuration();
-    expect(config.projects.sample.root).toBe(process.cwd());
-    config.projects.sample.root = 'target';
-    expect(parseConfig(config, '/tmp/factory').projects.sample.root).toBe('/tmp/factory/target');
+    expect(config.projects['project-24-7'].root).toBe(process.cwd());
+    config.projects['project-24-7'].root = 'target';
+    expect(parseConfig(config, '/tmp/factory').projects['project-24-7'].root).toBe('/tmp/factory/target');
   });
 
   it('validates optional delegated owner identity and scope as trusted configuration, not tool authority', () => {
     const config = configuration();
-    const owner = config.projects.sample.deliveryAuthority!;
-    expect(parseConfig(config).projects.sample.deliveryAuthority).toEqual(owner);
-    config.projects.sample.deliveryAuthority = { ...owner, threadId: ` \t${owner.threadId}\n`, scope: `\n${owner.scope}  ` };
-    expect(parseConfig(config).projects.sample.deliveryAuthority).toEqual(owner);
+    const owner = config.projects['project-24-7'].deliveryAuthority!;
+    expect(parseConfig(config).projects['project-24-7'].deliveryAuthority).toEqual(owner);
+    config.projects['project-24-7'].deliveryAuthority = { ...owner, threadId: ` \t${owner.threadId}\n`, scope: `\n${owner.scope}  ` };
+    expect(parseConfig(config).projects['project-24-7'].deliveryAuthority).toEqual(owner);
     for (const invalid of [{ ...owner, threadId: '' }, { ...owner, scope: '' },
       { ...owner, threadId: ' \t\n ' }, { ...owner, scope: ' \t\n ' },
       { ...owner, kind: 'human' }, { ...owner, bypass: true }]) {
-      expect(() => parseConfig({ ...config, projects: { sample: { ...config.projects.sample, deliveryAuthority: invalid } } })).toThrow();
+      expect(() => parseConfig({ ...config, projects: { 'project-24-7': { ...config.projects['project-24-7'], deliveryAuthority: invalid } } })).toThrow();
     }
-    delete config.projects.sample.deliveryAuthority;
-    expect(parseConfig(config).projects.sample.deliveryAuthority).toBeUndefined();
+    delete config.projects['project-24-7'].deliveryAuthority;
+    expect(parseConfig(config).projects['project-24-7'].deliveryAuthority).toBeUndefined();
   });
 
   it('defaults omitted project language to English and validates explicit language tags', () => {
     const config = configuration();
-    expect(config.projects.sample.language).toBe('en');
-    const project = { ...config.projects.sample, language: undefined };
-    expect(parseConfig({ ...config, projects: { sample: project } }).projects.sample.language).toBe('en');
+    expect(config.projects['project-24-7'].language).toBe('en');
+    const project = { ...config.projects['project-24-7'], language: undefined };
+    expect(parseConfig({ ...config, projects: { 'project-24-7': project } }).projects['project-24-7'].language).toBe('en');
     for (const language of ['en', 'ru', 'pt-BR', 'zh-Hant']) {
-      expect(parseConfig({ ...config, projects: { sample: { ...project, language } } }).projects.sample.language).toBe(language);
+      expect(parseConfig({ ...config, projects: { 'project-24-7': { ...project, language } } }).projects['project-24-7'].language).toBe(language);
     }
     for (const language of ['', ' ', 'english', 'en_US', 'en-', 'en; echo secret', 'a'.repeat(65), 42, null]) {
-      expect(() => parseConfig({ ...config, projects: { sample: { ...project, language } } })).toThrow();
+      expect(() => parseConfig({ ...config, projects: { 'project-24-7': { ...project, language } } })).toThrow();
     }
   });
 
@@ -115,13 +115,13 @@ describe('configuration', () => {
 
   it.each(['check;touch', '--eval', '../outside', 'check other'])('rejects non-identifier verification target %s', target => {
     const config = configuration();
-    config.projects.sample.verification!.quality.target = target;
+    config.projects['project-24-7'].verification!.quality.target = target;
     expect(() => parseConfig(config)).toThrow();
   });
 
   it.each([0, 1200001])('rejects unbounded verification timeout %s', timeoutMs => {
     const config = configuration();
-    config.projects.sample.verification!.quality.timeoutMs = timeoutMs;
+    config.projects['project-24-7'].verification!.quality.timeoutMs = timeoutMs;
     expect(() => parseConfig(config)).toThrow();
   });
 
@@ -135,21 +135,21 @@ describe('configuration', () => {
 
 it('loads configurable decision defaults, reserves human kind and rejects ambiguous roles or verdicts', () => {
   const config = configuration();
-  const readiness = config.projects.sample.githubReadiness!;
+  const readiness = config.projects['project-24-7'].githubReadiness!;
   const decision = { roles: ['reviewer'], criterion: 'TASK-REVIEW' };
-  const raw = { ...config, projects: { sample: { ...config.projects.sample, githubReadiness: { ...readiness, decisions: { review: decision } } } } };
-  expect(parseConfig(raw).projects.sample.githubReadiness!.decisions!.review).toMatchObject({ marker: 'Review', verdicts: { positive: 'approve', negative: 'changes' }, required: 'any', kind: 'agent', guidance: 'code-review', humanHandoff: false });
-  expect(() => parseConfig({ ...raw, projects: { sample: { ...raw.projects.sample, githubReadiness: { ...raw.projects.sample.githubReadiness, decisions: { review: { ...decision, kind: 'human' } } } } } })).not.toThrow();
+  const raw = { ...config, projects: { 'project-24-7': { ...config.projects['project-24-7'], githubReadiness: { ...readiness, decisions: { review: decision } } } } };
+  expect(parseConfig(raw).projects['project-24-7'].githubReadiness!.decisions!.review).toMatchObject({ marker: 'Review', verdicts: { positive: 'approve', negative: 'changes' }, required: 'any', kind: 'agent', guidance: 'code-review', humanHandoff: false });
+  expect(() => parseConfig({ ...raw, projects: { 'project-24-7': { ...raw.projects['project-24-7'], githubReadiness: { ...raw.projects['project-24-7'].githubReadiness, decisions: { review: { ...decision, kind: 'human' } } } } } })).not.toThrow();
   for (const decisions of [
     { review: { ...decision, verdicts: { positive: 'yes', negative: 'yes' } } },
     { review: decision, acceptance: decision },
     { review: { ...decision, roles: ['reviewer', 'reviewer'] } },
-  ]) expect(() => parseConfig({ ...raw, projects: { sample: { ...raw.projects.sample, githubReadiness: { ...readiness, decisions } } } })).toThrow();
+  ]) expect(() => parseConfig({ ...raw, projects: { 'project-24-7': { ...raw.projects['project-24-7'], githubReadiness: { ...readiness, decisions } } } })).toThrow();
 });
 
 it('rejects dangling, duplicate and non-decision configured criteria', () => {
   const config = configuration();
-  const settings = config.projects.sample.githubReadiness!;
+  const settings = config.projects['project-24-7'].githubReadiness!;
   for (const criterion of ['ABSENT', 'TASK-RESULT']) {
     settings.decisions!.acceptance.criterion = criterion;
     expect(() => parseConfig(config)).toThrow('Decision criterion');
@@ -160,7 +160,7 @@ it('rejects dangling, duplicate and non-decision configured criteria', () => {
 
 it('requires configured decision outcomes before execution', () => {
   const config = configuration();
-  delete config.projects.sample.githubReadiness!.taskDefaults;
+  delete config.projects['project-24-7'].githubReadiness!.taskDefaults;
   expect(() => parseConfig(config)).toThrow('Decision criterion');
 });
 
@@ -178,21 +178,21 @@ it('validates profile launch settings without defaulting effort or filtering opt
 
 it('validates the metadata body target and retains an explicit project override', () => {
   const config = configuration();
-  config.projects.sample.githubReadiness!.metadataBudgetBytes = 40000;
-  expect(parseConfig(config).projects.sample.githubReadiness!.metadataBudgetBytes).toBe(40000);
+  config.projects['project-24-7'].githubReadiness!.metadataBudgetBytes = 40000;
+  expect(parseConfig(config).projects['project-24-7'].githubReadiness!.metadataBudgetBytes).toBe(40000);
   for (const metadataBudgetBytes of [0, -1, 61441, 65536, 1.5, '60000']) {
-    expect(() => parseConfig({ ...config, projects: { ...config.projects, sample: { ...config.projects.sample, githubReadiness: { ...config.projects.sample.githubReadiness, metadataBudgetBytes } } } })).toThrow();
+    expect(() => parseConfig({ ...config, projects: { ...config.projects, 'project-24-7': { ...config.projects['project-24-7'], githubReadiness: { ...config.projects['project-24-7'].githubReadiness, metadataBudgetBytes } } } })).toThrow();
   }
 });
 
 it('defaults and validates the per-project GitHub reserve', () => {
   const config = configuration();
-  expect(config.projects.sample.capacity.github.reserve).toBe(1000);
-  expect(parseConfig({ ...config, projects: { sample: { ...config.projects.sample, capacity: undefined } } }).projects.sample.capacity.github.reserve).toBe(1500);
+  expect(config.projects['project-24-7'].capacity.github.reserve).toBe(1000);
+  expect(parseConfig({ ...config, projects: { 'project-24-7': { ...config.projects['project-24-7'], capacity: undefined } } }).projects['project-24-7'].capacity.github.reserve).toBe(1500);
   for (const reserve of [-1, 0.5, '1500']) {
-    expect(() => parseConfig({ ...config, projects: { sample: { ...config.projects.sample, capacity: { github: { reserve } } } } })).toThrow();
+    expect(() => parseConfig({ ...config, projects: { 'project-24-7': { ...config.projects['project-24-7'], capacity: { github: { reserve } } } } })).toThrow();
   }
-  config.projects.sample.capacity.github.reserve = 0;
-  expect(parseConfig(config).projects.sample.capacity.github.reserve).toBe(0);
+  config.projects['project-24-7'].capacity.github.reserve = 0;
+  expect(parseConfig(config).projects['project-24-7'].capacity.github.reserve).toBe(0);
 
 });

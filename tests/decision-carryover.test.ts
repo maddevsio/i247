@@ -56,10 +56,10 @@ describe('decision carry-over', () => {
 
 it('defaults carry-over per decision and permits an explicit opt-out', () => {
   const config = loadConfig('examples/factory.yaml');
-  const readiness = config.projects.sample.githubReadiness!;
+  const readiness = config.projects['project-24-7'].githubReadiness!;
   for (const enabled of [undefined, true, false]) {
     const decisions = { review: { roles: ['reviewer'], criterion: 'TASK-REVIEW', carryOverOnBaseMerge: enabled } };
-    const parsed = parseConfig({ ...config, projects: { sample: { ...config.projects.sample, githubReadiness: { ...readiness, decisions } } } });
-    expect(parsed.projects.sample.githubReadiness!.decisions!.review!.carryOverOnBaseMerge).toBe(enabled ?? true);
+    const parsed = parseConfig({ ...config, projects: { 'project-24-7': { ...config.projects['project-24-7'], githubReadiness: { ...readiness, decisions } } } });
+    expect(parsed.projects['project-24-7'].githubReadiness!.decisions!.review!.carryOverOnBaseMerge).toBe(enabled ?? true);
   }
 });

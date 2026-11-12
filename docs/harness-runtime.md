@@ -10,7 +10,7 @@ Configure smoke targets in the factory YAML passed as CONFIG:
 
 ```yaml
 harnessSmoke:
-  - project: sample
+  - project: project-24-7
     config: factory.yaml
     issue: 133
     pr: 120

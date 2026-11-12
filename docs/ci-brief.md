@@ -1,6 +1,6 @@
 # Generated check results
 
-`make ci-status PROJECT=sample SHA=<full-sha> REF=<branch>` adds a `brief` to native
+`make ci-status PROJECT=project-24-7 SHA=<full-sha> REF=<branch>` adds a `brief` to native
 CI observations; `pr-check` returns `ciBrief`. Neither command starts or retries CI.
 The required Actions job is `check`. Text shows `queued <duration>` (seconds since
 run creation) while the exact-SHA run is queued. Run the full `make check` locally

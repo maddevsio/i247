@@ -6,8 +6,8 @@ Write issues, PRs, review comments, commits and docs in the project's configured
 `language` (default `en`), as shown by `briefing`. Chat with the root follows the
 conversation's language.
 
-1. Run `make briefing ROLE=implementer PROJECT=sample`, then
-   `make task-status PROJECT=sample ISSUE=N FORMAT=json`. Read the issue and current
+1. Run `make briefing ROLE=implementer PROJECT=project-24-7`, then
+   `make task-status PROJECT=project-24-7 ISSUE=N FORMAT=json`. Read the issue and current
    assignment. Use the same PROJECT/CONFIG and actual assigned SESSION throughout.
    Missing ownership or required facts go to the coordinator; never guess them.
 2. Create a feature branch. Keep one writer per conflicting checkout, file set or
@@ -72,7 +72,7 @@ Managed metadata preserves unknown fields when reading and rewriting records. A 
 than removing unknown data or retrying with branch code.
 
 Projects may configure `githubReadiness.stateLabels` with the six PR states and
-label names/colors (see the sample config). Existing PR observations supply label
+label names/colors (see the factory config). Existing PR observations supply label
 membership; publishers use resolved current-head outcome rows, including decision
 carry-over, and preserve unrelated labels. A label write has no extra observation
 or readback. Missing labels are created on first-use validation failure, then the

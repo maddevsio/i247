@@ -7,9 +7,9 @@ Missing identity refuses before any GitHub observation or write, with exit 2 and
 one stderr diagnostic containing the command to run:
 
 ```sh
-make pr-status-update PROJECT=sample ROLE=implementer SESSION=actual-thread-id PR=17 ISSUE=8
-make pr-check PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
-make task-deliver PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
+make pr-status-update PROJECT=project-24-7 ROLE=implementer SESSION=actual-thread-id PR=17 ISSUE=8
+make pr-check PROJECT=project-24-7 ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
+make task-deliver PROJECT=project-24-7 ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
 ```
 
 `make help` lists supported commands and required inputs. `briefing` reads
@@ -52,7 +52,7 @@ See [worker protocol](worker-protocol.md), [manual CI](manual-ci.md) and
 The configured coordinator creates tasks only through `task-new`:
 
 ```sh
-make task-new PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
+make task-new PROJECT=project-24-7 ROLE=coordinator SESSION=actual-thread-id \
   TITLE="Bounded task" INPUT=task.md DEPENDS='#12,#14' DRY_RUN=1
 ```
 
@@ -92,7 +92,7 @@ repeats the POST automatically. Requirement edits preserve these receipt bytes.
 The coordinator can replace an existing managed task's requirements:
 
 ```sh
-make task-edit PROJECT=sample ROLE=coordinator SESSION=actual-thread-id \
+make task-edit PROJECT=project-24-7 ROLE=coordinator SESSION=actual-thread-id \
   ISSUE=117 INPUT=updated-task.md DRY_RUN=1
 ```
 
@@ -126,7 +126,7 @@ Task creation and editing accept `STATE=auto|backlog`, default `auto`. Auto
 computes ready/waiting from header dependencies; backlog ignores readiness.
 Other values are refused before writes. Editing sets one state label and keeps
 unrelated labels. Only `ROLE=root` may move an existing backlog task to auto:
-`make task-edit PROJECT=sample ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto`.
+`make task-edit PROJECT=project-24-7 ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto`.
 Omit INPUT for a state-only edit retaining the current requirements.
 
 Make transports factory parameters as literal environment data. SUMMARY and TITLE

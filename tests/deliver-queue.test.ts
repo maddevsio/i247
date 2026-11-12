@@ -31,7 +31,7 @@ let dispatches: string[];
 const root = 'repos/maddevsio/project-24-7';
 function add(number: number, labels: string[] = [], at = bodyTime) {
   const state = canonicalState(number);
-  const outcomes = config.projects.sample.githubReadiness!.taskDefaults!.outcomes;
+  const outcomes = config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes;
   state.assignment!.scope = outcomes.map(row => row.id);
   state.progress = { sha: candidateSha, reason: 'Done', next: 'Decide', trigger: 'Review', evidence: [taskUrl(number)], slices: [], at,
     requirementsHash: state.requirements.hash, role: 'implementer', sessionId: 'builder', assignmentId: state.assignment!.id, operationId: 'result', workCycle: 1,
@@ -50,10 +50,10 @@ function edit(number: number, change: (state: BodyState) => void) {
   const state = readBodyState(issue.body, issue.html_url)!; change(state);
   issue.body = replaceBodyState(canonicalText, state);
 }
-const run = (max?: number) => deliverQueue(config, 'sample', actors.coordinator, max);
+const run = (max?: number) => deliverQueue(config, 'project-24-7', actors.coordinator, max);
 async function withQueueRoot(action: () => Promise<void>) {
   const temp = temporaryDirectory('queue-state-');
-  try { config.projects.sample.root = temp.path; await action(); }
+  try { config.projects['project-24-7'].root = temp.path; await action(); }
   finally { temp.remove(); }
 }
 
@@ -127,7 +127,7 @@ it('delivers in configured priority, then oldest approval and issue order; rerun
   expect((await run()).entries).toEqual([]);
 });
 it('bounds candidate attempts and reads configured priority names', async () => {
-  config.projects.sample.deliveryQueue.priorityLabels = ['first'];
+  config.projects['project-24-7'].deliveryQueue.priorityLabels = ['first'];
   add(1); add(2, ['first']);
   expect(await run(1)).toMatchObject({ delivered: 1, remaining: 1 }); expect(merged).toEqual([2]);
   expect((await run()).delivered).toBe(1);
@@ -137,8 +137,8 @@ it('reports pending publications with exact owner retry JSON and continues', asy
   edit(1, state => { state.requests[0].publication!.status = 'pending'; });
   edit(2, state => { state.requests[1].publication!.status = 'pending'; state.requests[1].tool = 'github.decision'; });
   expect(await run()).toMatchObject({ delivered: 1, entries: [
-    { next: expect.stringContaining('task-update PROJECT=sample ROLE=implementer SESSION=builder') },
-    { next: expect.stringMatching(/task-decision PROJECT=sample ROLE=reviewer SESSION=reviewer.*"requestId":"reviewer","action":"retry"/) },
+    { next: expect.stringContaining('task-update PROJECT=project-24-7 ROLE=implementer SESSION=builder') },
+    { next: expect.stringMatching(/task-decision PROJECT=project-24-7 ROLE=reviewer SESSION=reviewer.*"requestId":"reviewer","action":"retry"/) },
     { status: 'delivered' },
   ] });
 });
@@ -152,7 +152,7 @@ it('ignores unmanaged, inactive, unapproved and resultless issues and PR list en
   expect((await run()).entries).toEqual([]);
 });
 it('requires configured decision purposes rather than selecting unreviewed scopes', async () => {
-  add(1); config.projects.sample.githubReadiness!.taskDefaults!.outcomes = config.projects.sample.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source === 'result');
+  add(1); config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes = config.projects['project-24-7'].githubReadiness!.taskDefaults!.outcomes.filter(row => row.source === 'result');
   expect((await run()).entries).toEqual([]);
 });
 it('skips behind-main and stale decisions with named owners without stalling', async () => {
@@ -185,17 +185,17 @@ it('reports uncertain observation and keeps later items moving', async () => {
   add(1); add(2); failure = root + '/pulls/1'; expect(await run()).toMatchObject({ delivered: 1, skipped: 1 });
 });
 it('enforces trusted coordinator identity, project contract and positive bounds', async () => {
-  expect(() => deliverQueue(config, 'sample', actors.implementer)).toThrow('coordinator');
+  expect(() => deliverQueue(config, 'project-24-7', actors.implementer)).toThrow('coordinator');
   expect(() => deliverQueue(config, 'missing', actors.coordinator)).toThrow('readiness');
   expect(() => run(0)).toThrow();
-  delete config.projects.sample.githubReadiness;
+  delete config.projects['project-24-7'].githubReadiness;
   expect(() => run()).toThrow('readiness');
 });
 it('routes CLI text and JSON and refuses extraneous selectors', async () => {
   const temp = temporaryDirectory('queue-');
   try {
     const path = temp.path + '/config.yaml'; writeFileSync(path, stringify(config));
-    const args = ['deliver-queue', '--config', path, '--project', 'sample', '--role', 'coordinator', '--session', 'bound'];
+    const args = ['deliver-queue', '--config', path, '--project', 'project-24-7', '--role', 'coordinator', '--session', 'bound'];
     const write = vi.fn();
     await runCli(args, write); expect(write.mock.calls[0][0]).toContain('delivered 0; skipped 0');
     await runCli([...args, '--max', '2', '--format', 'json'], write); expect(JSON.parse(write.mock.calls[1][0]).entries).toEqual([]);
@@ -203,7 +203,7 @@ it('routes CLI text and JSON and refuses extraneous selectors', async () => {
       ...['--config', '--project', '--role', '--session'].map(flag => args.filter((_, index) => ![args.indexOf(flag), args.indexOf(flag) + 1].includes(index)))];
     invalid.forEach(selectors => expect(() => runCli(selectors, write)).toThrow('requires'));
     expect(() => runCli([...args, '--max', '0'], write)).toThrow('positive');
-    expect(renderDeliveryQueue({ kind: 'deliver-queue', project: 'sample', entries: [{ issue: 1, pr: null, status: 'skipped', next: 'a\nb' }], delivered: 0, skipped: 1, remaining: 0 })).toContain('PR unknown skipped: a b');
+    expect(renderDeliveryQueue({ kind: 'deliver-queue', project: 'project-24-7', entries: [{ issue: 1, pr: null, status: 'skipped', next: 'a\nb' }], delivered: 0, skipped: 1, remaining: 0 })).toContain('PR unknown skipped: a b');
   } finally { temp.remove(); }
 });
 
@@ -215,7 +215,7 @@ it('preserves rate-limit refusals and validates priority configuration', async (
     return transport(command, args, options);
   });
   await expect(run()).rejects.toThrow('rate limited');
-  config.projects.sample.deliveryQueue.priorityLabels = ['same', 'same'];
+  config.projects['project-24-7'].deliveryQueue.priorityLabels = ['same', 'same'];
   expect(() => parseConfig(config)).toThrow('Priority labels must be unique');
 });
 it('refuses stale requirements even when old approvals remain published', async () => {
@@ -247,7 +247,7 @@ it.each([false, true])('retains earlier approvals after a new task-result and re
   } else {
     const next = result.entries[0].next;
     for (const [role, verdict] of [['reviewer', 'approve'], ['acceptor', 'accept']]) {
-      expect(next).toContain(`${role}: re-check ${head}; make decide PROJECT=sample ROLE=${role} SESSION=${role} ISSUE=1 PR=1 VERDICT=${verdict} NOTES=decision.txt`);
+      expect(next).toContain(`${role}: re-check ${head}; make decide PROJECT=project-24-7 ROLE=${role} SESSION=${role} ISSUE=1 PR=1 VERDICT=${verdict} NOTES=decision.txt`);
     }
     expect(result).toMatchObject({ skipped: 1, delivered: 1 });
     expect(merged).toEqual([2]);
@@ -280,7 +280,7 @@ it('reports the assigned owner and exact task-status command on lease rejection 
     expect(result).toMatchObject({ skipped: 1, delivered: 1 });
     expect(result.entries[0].next).toContain('worker:');
     expect(result.entries[0].next).toContain('PR #1');
-    expect(result.entries[0].next).toContain('make -s task-status PROJECT=sample ISSUE=1');
+    expect(result.entries[0].next).toContain('make -s task-status PROJECT=project-24-7 ISSUE=1');
     expect(merged).toEqual([2]);
   });
 });
@@ -288,7 +288,7 @@ it('reports the assigned owner and exact task-status command on lease rejection 
 it('drains approved behind-base PRs in priority order with one dispatch each and fresh main before the next merge', async () => {
   vi.useFakeTimers();
   await withQueueRoot(async () => {
-    Object.assign(config.projects.sample.deliveryQueue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 1000 });
+    Object.assign(config.projects['project-24-7'].deliveryQueue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 1000 });
     add(1); add(2, ['priority:high']); behind.add(1); behind.add(2); prepareMerge = true; cleanBaseMerge = true; advanceBase = true;
     const polls = new Map<string, number>();
     vi.mocked(ci.ciSnapshot).mockImplementation((_config, request) => {

@@ -15,7 +15,7 @@ const base = 'c'.repeat(40), oldBase = 'd'.repeat(40);
 let changed = false;
 beforeEach(() => {
   f = githubFixture(); changed = false;
-  const settings = f.config.projects.sample.githubReadiness!;
+  const settings = f.config.projects['project-24-7'].githubReadiness!;
   settings.taskDefaults!.outcomes.push({ id: 'REVIEW', meaning: 'Review', source: 'review', requiredForDelivery: true, next: 'Review' }, { id: 'ACCEPTANCE', meaning: 'Accept', source: 'decision', requiredForDelivery: true, next: 'Accept' }, { id: 'CI', meaning: 'CI', source: 'ci', requiredForDelivery: true, next: 'CI' });
   Object.assign(f.pull, { base: { sha: base }, draft: false });
   const state = f.state();
@@ -41,7 +41,7 @@ beforeEach(() => {
     return transport(command, args, options);
   });
 });
-const settings = () => ({ ...f.config.projects.sample.githubReadiness!, root: '/target/notetaker' });
+const settings = () => ({ ...f.config.projects['project-24-7'].githubReadiness!, root: '/target/notetaker' });
 const resolution = (purpose = 'review', scope = 'REVIEW', sha = candidateSha, baseSha: string | undefined = base) => resolvedDecision(settings(), f.state(), purpose, scope, sha, baseSha);
 it('carries review and acceptance into status and delivery only with new-head CI', () => {
   const config = readinessForIssue(settings(), 8);
@@ -49,7 +49,7 @@ it('carries review and acceptance into status and delivery only with new-head CI
   expect(status.blockers).toEqual([]);
   expect(status.rows.find(r => r.id === 'REVIEW')!.status).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
   const task = projectTaskStatus(settings(), 8);
-  expect(renderTask(task, { project: 'sample', config: 'examples/factory.yaml' })).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
+  expect(renderTask(task, { project: 'project-24-7', config: 'examples/factory.yaml' })).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
   expect(taskStatusMarkdown(task)).toContain('carried from');
   f.checks[0].conclusion = 'failure';
   expect(() => deliverCandidate(config, 17)).toThrow('CI');
@@ -61,7 +61,7 @@ it('offers a narrow re-check after changed resolution in both status formats', (
   changed = true;
   const task = projectTaskStatus(settings(), 8);
   expect(task.decisions.every(d => d.decision === null)).toBe(true);
-  expect(renderTask(task, { project: 'sample', config: 'examples/factory.yaml' })).toContain('git range-diff');
+  expect(renderTask(task, { project: 'project-24-7', config: 'examples/factory.yaml' })).toContain('git range-diff');
   expect(taskStatusMarkdown(task)).toContain('git range-diff');
   const config = readinessForIssue(settings(), 8);
   expect(prStatus(config, observePr(config, 17)).rows.find(r => r.id === 'REVIEW')!.next).toContain('git range-diff');
@@ -85,7 +85,7 @@ it('retains exact decisions and refuses unavailable or invalid independent recei
 });
 it('honors opt-out and all-role aggregation without borrowing unassigned or absent decisions', () => {
   const policy = { roles: ['reviewer', 'other'], criterion: 'REVIEW', marker: 'Review', verdicts: { positive: 'approve', negative: 'changes' }, required: 'all' as const, kind: 'agent' as const, guidance: 'code-review' as const, humanHandoff: false, carryOverOnBaseMerge: false };
-  f.config.projects.sample.githubReadiness!.decisions = { review: policy };
+  f.config.projects['project-24-7'].githubReadiness!.decisions = { review: policy };
   expect(resolution().decision).toBeNull();
   policy.carryOverOnBaseMerge = true;
   expect(resolution().decision?.verdict).toBe('passed');
@@ -110,7 +110,7 @@ it('shows current-head review and acceptance from the factory cwd even when carr
   const { runGithubCommand } = await import('../src/github-cli.js');
   const root = '/media/blitz/hdd/development/notetaker';
   expect(root).not.toBe(process.cwd());
-  f.config.projects.notetaker = { ...f.config.projects.sample, root };
+  f.config.projects.notetaker = { ...f.config.projects['project-24-7'], root };
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
   const state = f.state();
   for (const decision of state.decisions) decision.sha = candidateSha;
@@ -148,7 +148,7 @@ it('retains carry-over and narrow re-check guidance in the current-candidate pro
   changed = true;
   const recheck = current();
   expect(recheck.decisions.every(d => d.recheck?.includes('git range-diff'))).toBe(true);
-  expect(renderTask(recheck, { project: 'sample', config: 'examples/factory.yaml' }, recheck.ci)).toContain('git range-diff');
+  expect(renderTask(recheck, { project: 'project-24-7', config: 'examples/factory.yaml' }, recheck.ci)).toContain('git range-diff');
   const state = f.state(); state.progress!.sha = candidateSha; f.setState(state);
   expect(current().next).toContain('git range-diff');
 });

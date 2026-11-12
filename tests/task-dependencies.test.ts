@@ -6,7 +6,7 @@ import { configuration } from './fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-const settings = () => readinessForIssue(configuration().projects.sample.githubReadiness!, 8);
+const settings = () => readinessForIssue(configuration().projects['project-24-7'].githubReadiness!, 8);
 type Issue = { number: number; body: string | null; state: string; labels: { name: string }[] };
 let issues: Map<number, Issue>;
 let failure: string;

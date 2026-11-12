@@ -16,7 +16,7 @@ it('renders compact read-only task Markdown through the CLI using controlled Git
     });
   });
   const output: string[] = [];
-  runCli(['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8', '--format', 'markdown', 'task-status'], value => output.push(value));
+  runCli(['--config', 'examples/factory.yaml', '--project', 'project-24-7', '--issue', '8', '--format', 'markdown', 'task-status'], value => output.push(value));
   expect(output).toHaveLength(1);
   expect(output[0].startsWith('#8 open · owner Unassigned')).toBe(true);
   expect(output[0]).toContain('phase: ❔ unknown');
@@ -25,7 +25,7 @@ it('renders compact read-only task Markdown through the CLI using controlled Git
 
 it('exposes brief as text through the public task command and retains full JSON', () => {
   const output: string[] = [];
-  const args = ['--config', 'examples/factory.yaml', '--project', 'sample', '--issue', '8'];
+  const args = ['--config', 'examples/factory.yaml', '--project', 'project-24-7', '--issue', '8'];
   runCli([...args, '--format', 'brief', 'task-status'], value => output.push(value));
   expect(output[0]).toContain('next: Coordinator');
   expect(output[0]).not.toContain('null');

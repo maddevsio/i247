@@ -23,21 +23,21 @@ From the repository checkout:
 ```sh
 make -s setup
 gh auth status
-make -s briefing ROLE=implementer PROJECT=sample
+make -s briefing ROLE=implementer PROJECT=project-24-7
 make -s help
 ```
 
-The sample config targets this repository. For your own target, copy
+The factory config targets this repository. For your own target, copy
 `examples/factory.yaml`, set its project root, GitHub repository, body writer,
 CI workflow/checks and agent profiles, then pass `CONFIG=path/to/config.yaml`
 and its project key as `PROJECT` to each command. Roots resolve relative to
 the config file; see the [two-target example](examples/two-target.yaml).
 
 Open the target repository's GitHub Issues list as the work board:
-[ sample issues ](https://github.com/maddevsio/project-24-7/issues).
-`make -s board PROJECT=sample` provides the read-only CLI overview; use
+[ project-24-7 issues ](https://github.com/maddevsio/project-24-7/issues).
+`make -s board PROJECT=project-24-7` provides the read-only CLI overview; use
 `FORMAT=json` for full facts. Read an assigned issue with
-`make -s task-status PROJECT=sample ISSUE=140` (replace 140 with your issue).
+`make -s task-status PROJECT=project-24-7 ISSUE=140` (replace 140 with your issue).
 Follow the [worker protocol](docs/worker-protocol.md) before starting work.
 
 Make targets install pinned dependencies automatically when `node_modules` is missing
@@ -66,20 +66,20 @@ Main commands (replace example IDs with your assigned issue, PR and full SHA):
 
 | Command | Purpose |
 | --- | --- |
-| `make briefing ROLE=implementer PROJECT=sample` | Read role and project context |
-| `make finding PROJECT=sample ROLE=coordinator SESSION=actual-thread-id CLASS=race TITLE="Defect" INPUT=finding.md` | Record a factory finding or append an occurrence |
-| `make task-new PROJECT=sample ROLE=coordinator SESSION=actual-thread-id TITLE="Bounded task" INPUT=task.md` | Create a task through the validated template |
-| `make task-status PROJECT=sample ISSUE=65` | Read owner, blockers and next action |
+| `make briefing ROLE=implementer PROJECT=project-24-7` | Read role and project context |
+| `make finding PROJECT=project-24-7 ROLE=coordinator SESSION=actual-thread-id CLASS=race TITLE="Defect" INPUT=finding.md` | Record a factory finding or append an occurrence |
+| `make task-new PROJECT=project-24-7 ROLE=coordinator SESSION=actual-thread-id TITLE="Bounded task" INPUT=task.md` | Create a task through the validated template |
+| `make task-status PROJECT=project-24-7 ISSUE=65` | Read owner, blockers and next action |
 | [Meaning-only write commands](docs/task-verbs.md) | Assign, start, report, review, release and deliver |
-| `make decide PROJECT=sample ROLE=acceptor SESSION=thread ISSUE=65 PR=123 VERDICT=accept NOTES=notes.md` | Publish the role’s configured independent decision |
-| `make pr-status PROJECT=sample PR=123 ISSUE=65` | Read PR readiness |
-| `make ci-status PROJECT=sample SHA=full-sha PR=123 REF=feature-branch` | Observe candidate CI and suggested action |
-| `make pr-check PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=123 ISSUE=65 SHA=full-sha` | Check delivery prerequisites |
-| `make task-deliver PROJECT=sample ROLE=coordinator SESSION=actual-thread-id PR=123 ISSUE=65 SHA=full-sha` | Evaluate the delivery gate |
+| `make decide PROJECT=project-24-7 ROLE=acceptor SESSION=thread ISSUE=65 PR=123 VERDICT=accept NOTES=notes.md` | Publish the role’s configured independent decision |
+| `make pr-status PROJECT=project-24-7 PR=123 ISSUE=65` | Read PR readiness |
+| `make ci-status PROJECT=project-24-7 SHA=full-sha PR=123 REF=feature-branch` | Observe candidate CI and suggested action |
+| `make pr-check PROJECT=project-24-7 ROLE=coordinator SESSION=actual-thread-id PR=123 ISSUE=65 SHA=full-sha` | Check delivery prerequisites |
+| `make task-deliver PROJECT=project-24-7 ROLE=coordinator SESSION=actual-thread-id PR=123 ISSUE=65 SHA=full-sha` | Evaluate the delivery gate |
 | `make check` | Run all quality gates |
 
 For example, after bootstrap, read issue 65 and its assignment with
-`make task-status PROJECT=sample ISSUE=65 FORMAT=json`. Create a feature branch,
+`make task-status PROJECT=project-24-7 ISSUE=65 FORMAT=json`. Create a feature branch,
 make the change, run `make check`, push and open a PR to main with `Closes #65`.
 Use the [write command reference](docs/task-verbs.md) to publish your result under the current assignment, then observe CI for the full
 pushed SHA. Run the suggested CI command once if no run exists; reuse green CI

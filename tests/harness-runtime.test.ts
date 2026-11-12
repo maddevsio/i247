@@ -31,8 +31,8 @@ it('installs isolated candidates, preserves current on failures and restores pre
   const temp = temporaryDirectory('runtime-');
   const root = join(temp.path, 'runtime');
   const config = join(temp.path, 'config.yaml');
-  const source = `version: 1\nprojects:\n  sample:\n    root: .\n    context: {}\nprofiles:\n  default: {provider: codex, model: test}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {coordinator: coordinator, observers: []}\n`;
-  const manifest = '\nharnessSmoke:\n  - {project: sample, config: config.yaml, issue: 133, pr: 1}\n';
+  const source = `version: 1\nprojects:\n  'project-24-7':\n    root: .\n    context: {}\nprofiles:\n  default: {provider: codex, model: test}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {coordinator: coordinator, observers: []}\n`;
+  const manifest = '\nharnessSmoke:\n  - {project: project-24-7, config: config.yaml, issue: 133, pr: 1}\n';
   const log = vi.fn();
   const calls: string[][] = [];
   let board = false;
@@ -81,7 +81,7 @@ it('installs isolated candidates, preserves current on failures and restores pre
       { ...passed, owner: 'another implementer' },
     ]) {
       candidate = changed;
-      expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow(/Smoke regression: sample issue #133 (task-status|pr-status)\./);
+      expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow(/Smoke regression: project-24-7 issue #133 (task-status|pr-status)\./);
       expect(readlinkSync(join(root, 'current'))).toBe(first);
       expect(existsSync(join(root, 'previous'))).toBe(false);
       expect(actualFs.readdirSync(root)).toEqual(['current', first.split('/').at(-1)]);
@@ -120,7 +120,7 @@ it('installs isolated candidates, preserves current on failures and restores pre
     symlinkSync(first, join(root, 'current'));
     const invalidSha = () => 'invalid';
     expect(() => updateRuntime('harness-update', root, config, 'HEAD', invalidSha, log)).toThrow('full commit SHA');
-    writeFileSync(config, source + manifest.replace('project: sample', 'project: absent'));
+    writeFileSync(config, source + manifest.replace('project: project-24-7', 'project: absent'));
     expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow('configured project');
     writeFileSync(config, source + manifest + '\ncapacitySource: {command: [no], cwd: ., cacheFile: cache}\n');
     expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow('built-in');

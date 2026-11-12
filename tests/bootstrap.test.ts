@@ -19,9 +19,9 @@ describe('CLI bootstrap contract', () => {
     delete config.roles.coordinator;
     config.topology.coordinator = 'dispatcher';
     for (const language of ['en', 'ru']) {
-      config.projects.sample.language = language;
+      config.projects['project-24-7'].language = language;
       for (const role of Object.keys(config.roles)) {
-        const source = startupContext(config, role, 'sample');
+        const source = startupContext(config, role, 'project-24-7');
         const context = JSON.parse(source);
         const instruction = `Write issues, PRs, review comments, commits and docs in ${language}.`;
         expect(context.runtime).toContain('/current');
@@ -32,7 +32,7 @@ describe('CLI bootstrap contract', () => {
         expect(text).toContain(`language: ${language}`);
         expect(text).toContain(instruction);
         if (role === 'dispatcher') {
-          expect(context.taskCreation).toContain("Create tasks only with make task-new PROJECT='sample' CONFIG='examples/factory.yaml' ROLE=dispatcher");
+          expect(context.taskCreation).toContain("Create tasks only with make task-new PROJECT='project-24-7' CONFIG='examples/factory.yaml' ROLE=dispatcher");
           expect(text).toContain('taskCreation: Create tasks only with make task-new');
           expect(context.commands).toContainEqual(expect.objectContaining({ command: 'make task-new' }));
           expect(context.taskTemplate).toBe('.github/ISSUE_TEMPLATE/task.md');
@@ -47,25 +47,25 @@ describe('CLI bootstrap contract', () => {
       }
     }
     config.roles.dispatcher.permissions = [];
-    expect(JSON.parse(startupContext(config, 'dispatcher', 'sample')).taskCreation).toBeNull();
+    expect(JSON.parse(startupContext(config, 'dispatcher', 'project-24-7')).taskCreation).toBeNull();
     const defaults = loadConfig('examples/two-target.yaml');
     expect(JSON.parse(startupContext(defaults, 'implementer', 'alpha')).artifactGuidance)
       .toBe('Write issues, PRs, review comments, commits and docs in en.');
   });
   it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
     const config = configuration();
-    const context = JSON.parse(startupContext(config, 'coordinator', 'sample'));
-    expect(context.queue.command).toBe("make board PROJECT='sample' CONFIG='examples/factory.yaml'");
+    const context = JSON.parse(startupContext(config, 'coordinator', 'project-24-7'));
+    expect(context.queue.command).toBe("make board PROJECT='project-24-7' CONFIG='examples/factory.yaml'");
     expect(context.next).toContain('make board');
     expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
-    expect(JSON.parse(startupContext(config, 'implementer', 'sample')).queue).toBeNull();
-    delete config.projects.sample.githubReadiness;
-    expect(JSON.parse(startupContext(config, 'coordinator', 'sample')).queue).toBeNull();
+    expect(JSON.parse(startupContext(config, 'implementer', 'project-24-7')).queue).toBeNull();
+    delete config.projects['project-24-7'].githubReadiness;
+    expect(JSON.parse(startupContext(config, 'coordinator', 'project-24-7')).queue).toBeNull();
   });
   it('publishes supported role commands and scoped authority without ghost endpoints', () => {
     const config = configuration();
     for (const role of Object.keys(config.roles)) {
-      const context = JSON.parse(startupContext(config, role, 'sample'));
+      const context = JSON.parse(startupContext(config, role, 'project-24-7'));
       expect(JSON.stringify(context)).not.toContain('CONTRACT');
       expect(context.commands).toEqual(roleCommands(config, role));
       expect(context).not.toHaveProperty('tools');
@@ -73,32 +73,32 @@ describe('CLI bootstrap contract', () => {
       expect(context.project.root).toBe(process.cwd());
       expect(context.next).toContain('task-status');
     }
-    const coordinator = JSON.parse(startupContext(config, 'coordinator', 'sample'));
+    const coordinator = JSON.parse(startupContext(config, 'coordinator', 'project-24-7'));
     expect(coordinator.commands.some((c: {command:string}) => c.command==='make task-update')).toBe(false);
     expect(coordinator.commands.some((c: {command:string}) => c.command==='make task-decision')).toBe(false);
     expect(coordinator.deliveryAuthority.scope).toContain('GitHub');
     expect(coordinator.coordinationPolicy.events.join(' ')).not.toContain('production.overview');
     expect(coordinator.profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
-    expect(JSON.parse(startupContext(config, 'implementer', 'sample')).profile.provider).toBe('codex');
-    delete config.projects.sample.deliveryAuthority;
-    delete config.projects.sample.githubReadiness;
-    expect(JSON.parse(startupContext(config, 'reviewer', 'sample'))).toMatchObject({deliveryAuthority:{kind:'user'},prReadiness:null,coordinationPolicy:null});
+    expect(JSON.parse(startupContext(config, 'implementer', 'project-24-7')).profile.provider).toBe('codex');
+    delete config.projects['project-24-7'].deliveryAuthority;
+    delete config.projects['project-24-7'].githubReadiness;
+    expect(JSON.parse(startupContext(config, 'reviewer', 'project-24-7'))).toMatchObject({deliveryAuthority:{kind:'user'},prReadiness:null,coordinationPolicy:null});
     config.capacitySource={command:['capacity'],cwd:'/tmp',cacheFile:'/tmp/capacity'};
-    expect(JSON.parse(startupContext(config,'observer','sample')).capacity.source).toBe('command');
+    expect(JSON.parse(startupContext(config,'observer','project-24-7')).capacity.source).toBe('command');
   });
   it('shares execution schemas, rejects forbidden/inherited identities and keeps complete context in JSON', () => {
     const config = configuration();
     for (const role of ['missing','constructor']) {
       expect(()=>roleCommands(config,role)).toThrow('Unknown role');
-      expect(()=>startupContext(config,role,'sample')).toThrow('Unknown role');
+      expect(()=>startupContext(config,role,'project-24-7')).toThrow('Unknown role');
       expect(()=>startupContext(config,'reviewer',role)).toThrow('Unknown project');
     }
-    expect(commandHelp(config,'coordinator','task-update','sample','examples/factory.yaml').schema).toHaveProperty('oneOf');
-    expect(commandHelp(config,'reviewer','task-decision','sample','examples/factory.yaml').command).toContain('SESSION=<actual-T3-thread-id>');
-    expect(()=>commandHelp(config,'reviewer','task-update','sample','examples/factory.yaml')).toThrow('unavailable');
-    expect(()=>commandHelp(config,'reviewer','pr-status','sample','examples/factory.yaml')).toThrow('supports');
-    config.projects.sample.context.product='я'.repeat(10000);
-    expect(JSON.parse(startupContext(config,'reviewer','sample')).project.context.product).toBe(config.projects.sample.context.product);
+    expect(commandHelp(config,'coordinator','task-update','project-24-7','examples/factory.yaml').schema).toHaveProperty('oneOf');
+    expect(commandHelp(config,'reviewer','task-decision','project-24-7','examples/factory.yaml').command).toContain('SESSION=<actual-T3-thread-id>');
+    expect(()=>commandHelp(config,'reviewer','task-update','project-24-7','examples/factory.yaml')).toThrow('unavailable');
+    expect(()=>commandHelp(config,'reviewer','pr-status','project-24-7','examples/factory.yaml')).toThrow('supports');
+    config.projects['project-24-7'].context.product='я'.repeat(10000);
+    expect(JSON.parse(startupContext(config,'reviewer','project-24-7')).project.context.product).toBe(config.projects['project-24-7'].context.product);
     expect(()=>authorize(config,{role:'constructor',sessionId:'x'},'github.update')).toThrow('Forbidden');
     expect(()=>authorize(config,{role:'coordinator',sessionId:' '},'github.update')).toThrow('Forbidden');
     expect(()=>authorize(config,actors.reviewer,'github.update')).toThrow('Forbidden');
@@ -109,15 +109,15 @@ describe('CLI bootstrap contract', () => {
   it('exposes CLI help/schema and rejects retired runtime or malformed startup', () => {
     const output:string[]=[];const write=(value:string)=>output.push(value);
     runCli(['--format', 'json', 'help'],write);const help=output.pop();expect(help).toContain('make task-decision');expect(help).toContain('make ci-check PHASE=identity|install|gates|summary');
-    const args=['--config','examples/factory.yaml','--role','reviewer','--project','sample'];
+    const args=['--config','examples/factory.yaml','--role','reviewer','--project','project-24-7'];
     runCli(['--format', 'json', ...args,'briefing'],write);expect(JSON.parse(output.pop()!).role).toBe('reviewer');
     runCli(['--format', 'json', ...args,'command-help','task-decision'],write);expect(JSON.parse(output.pop()!).schema).toBeDefined();
     expect(()=>runCli(['--format', 'json', '--config','examples/factory.yaml','--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow('Unknown project');
     expect(()=>commandHelp(configuration(),'reviewer','task-decision','missing','config.yaml')).toThrow('Unknown project');
-    const handoff=JSON.parse(startupContext(configuration(),'reviewer','sample','alternate config.yaml'));
-    expect(handoff.next).toContain("PROJECT='sample' CONFIG='alternate config.yaml'");
-    expect(handoff.prReadiness.start).toContain("PROJECT='sample' CONFIG='alternate config.yaml'");
-    expect(commandHelp(configuration(),'reviewer','task-decision','sample','alternate config.yaml').command).toContain("PROJECT='sample' CONFIG='alternate config.yaml'");
+    const handoff=JSON.parse(startupContext(configuration(),'reviewer','project-24-7','alternate config.yaml'));
+    expect(handoff.next).toContain("PROJECT='project-24-7' CONFIG='alternate config.yaml'");
+    expect(handoff.prReadiness.start).toContain("PROJECT='project-24-7' CONFIG='alternate config.yaml'");
+    expect(commandHelp(configuration(),'reviewer','task-decision','project-24-7','alternate config.yaml').command).toContain("PROJECT='project-24-7' CONFIG='alternate config.yaml'");
     for (const flag of ['--config','--role','--project']) {
       const missing=args.slice();missing.splice(missing.indexOf(flag),2);
       expect(()=>runCli(['--format', 'json', ...missing,'briefing'],write)).toThrow('requires');
@@ -130,9 +130,9 @@ describe('CLI bootstrap contract', () => {
     for(const command of ['serve','call','tools','github-serve'])expect(()=>runCli(['--format', 'json', command],write)).toThrow('Unknown command');
   });
   it('executes the public Make bootstrap from source', () => {
-    const text=execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=coordinator','PROJECT=sample'],{encoding:'utf8', timeout: 30000});
+    const text=execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=coordinator','PROJECT=project-24-7'],{encoding:'utf8', timeout: 30000});
     expect(JSON.parse(text).commands).toContainEqual(expect.objectContaining({command:'make task-assign'}));
-    expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=','PROJECT=sample'],{stdio:'pipe', timeout: 30000})).toThrow();
+    expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=','PROJECT=project-24-7'],{stdio:'pipe', timeout: 30000})).toThrow();
     expect(()=>execFileSync('make',['--no-print-directory','briefing','FORMAT=json','ROLE=reviewer','PROJECT='],{stdio:'pipe', timeout: 30000})).toThrow();
   }, 60000);
   it('keeps each selected target in executable bootstrap and command-help handoffs', () => {
@@ -173,7 +173,7 @@ describe('CLI bootstrap contract', () => {
 it('main executes the same CLI entry and writes one bootstrap document', async () => {
   const { vi } = await import('vitest');
   const previous = process.argv;
-  process.argv = ['node','src/main.ts','--format','json','--config','examples/factory.yaml','--role','observer','--project','sample','briefing'];
+  process.argv = ['node','src/main.ts','--format','json','--config','examples/factory.yaml','--role','observer','--project','project-24-7','briefing'];
   const write = vi.spyOn(process.stdout,'write').mockReturnValue(true);
   try { await import('../src/main.js'); expect(JSON.parse(String(write.mock.calls[0][0])).role).toBe('observer'); }
   finally { process.argv=previous;write.mockRestore(); }
@@ -184,21 +184,21 @@ it('renders briefing with large context pointers without inheriting the JSON boo
   const temp = temporaryDirectory('long-briefing-');
   try {
     const config = configuration();
-    config.projects.sample.context.product = 'Context pointer '.repeat(2000);
+    config.projects['project-24-7'].context.product = 'Context pointer '.repeat(2000);
     const path = join(temp.path, 'config.yaml');
     writeFileSync(path, (await import('yaml')).stringify(config));
     const output: string[] = [];
-    runCli(['--config', path, '--role', 'implementer', '--project', 'sample', 'briefing'], value => output.push(value));
-    expect(output[0]).toContain('context.product: ' + config.projects.sample.context.product.slice(0, 300) + '… (full: FORMAT=json)');
+    runCli(['--config', path, '--role', 'implementer', '--project', 'project-24-7', 'briefing'], value => output.push(value));
+    expect(output[0]).toContain('context.product: ' + config.projects['project-24-7'].context.product.slice(0, 300) + '… (full: FORMAT=json)');
     expect(output[0]).toContain('commands: make task-result');
     expect(output[0].trim().split('\n').at(-1)).toMatch(/^next:/);
-    runCli(['--config', path, '--role', 'implementer', '--project', 'sample', '--format', 'json', 'briefing'], value => output.push(value));
-    expect(JSON.parse(output[1]).project.context.product).toBe(config.projects.sample.context.product);
+    runCli(['--config', path, '--role', 'implementer', '--project', 'project-24-7', '--format', 'json', 'briefing'], value => output.push(value));
+    expect(JSON.parse(output[1]).project.context.product).toBe(config.projects['project-24-7'].context.product);
   } finally { temp.remove(); }
 });
 
 it('briefs implementers on fast local feedback and one exact-SHA CI dispatch', () => {
-  const context = startupContext(loadConfig('examples/factory.yaml'), 'implementer', 'sample');
+  const context = startupContext(loadConfig('examples/factory.yaml'), 'implementer', 'project-24-7');
   expect(context).toContain('make check-fast');
   expect(context).toContain('dispatch once per ci-status hint');
   expect(context).toContain('Exact-SHA CI must pass make check');
@@ -207,7 +207,7 @@ it('briefs implementers on fast local feedback and one exact-SHA CI dispatch', (
 
 it('shows every configured launch profile only to the coordinator in text and JSON', () => {
   const config = loadConfig('examples/factory.yaml');
-  const source = startupContext(config, 'coordinator', 'sample');
+  const source = startupContext(config, 'coordinator', 'project-24-7');
   const launch = JSON.parse(source).launch;
   const rendered = renderBriefing(source);
   expect(launch).toHaveLength(Object.keys(config.roles).length);
@@ -221,7 +221,7 @@ it('shows every configured launch profile only to the coordinator in text and JS
     expect(launch).toContainEqual({ role, profile, provider: 'codex', model: 'gpt-6.1-sol', effort });
     expect(rendered).toContain(`launch: role: ${role} · profile: ${profile} · provider: codex · model: gpt-6.1-sol · effort: ${effort}`);
   }
-  expect(JSON.parse(startupContext(config, 'implementer', 'sample')).launch).toBeNull();
+  expect(JSON.parse(startupContext(config, 'implementer', 'project-24-7')).launch).toBeNull();
 });
 
 it('preserves literal Make commands in nested profile and launch options', () => {
@@ -229,11 +229,17 @@ it('preserves literal Make commands in nested profile and launch options', () =>
   const options = { prompt: 'make review', nested: { args: ['make task-status', 'make decide'] } };
   for (const profile of Object.values(config.profiles)) profile.options = options;
   for (const role of ['coordinator', 'implementer']) {
-    const context = JSON.parse(startupContext(config, role, 'sample'));
+    const context = JSON.parse(startupContext(config, role, 'project-24-7'));
     expect(context.profile.options).toEqual(options);
     if (role === 'coordinator') {
       for (const launch of context.launch) expect(launch.options).toEqual(options);
     }
-    expect(context.next).toContain("PROJECT='sample'");
+    expect(context.next).toContain("PROJECT='project-24-7'");
   }
+});
+
+
+it('refuses the retired project selector with the new id before reading config', () => {
+  expect(() => runCli(['briefing', '--project', 'sample', '--role', 'coordinator'], () => {}))
+    .toThrow('PROJECT=sample was renamed; use PROJECT=project-24-7');
 });

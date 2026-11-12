@@ -17,8 +17,8 @@ afterEach(() => vi.restoreAllMocks());
 
 function labeled() {
   const f = githubFixture();
-  const sample = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname).projects.sample.githubReadiness!;
-  const config = observation.readinessForIssue(sample, 8);
+  const factory = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname).projects['project-24-7'].githubReadiness!;
+  const config = observation.readinessForIssue(factory, 8);
   const facts = observation.observePr(config, 17);
   facts.pull.draft = false;
   const rows = config.outcomes.map(row => ({ id: row.id, verdict: 'passed', requiredForDelivery: true }));
@@ -92,20 +92,20 @@ it('reuses readiness publication facts for labels and reports later drift withou
 it('prints a project-specific existing publisher as the drift repair command in text and JSON', () => {
   const { f, config } = labeled();
   const file = fixtureConfigFile();
-  f.config.projects.sample.githubReadiness!.stateLabels = config.stateLabels;
+  f.config.projects['project-24-7'].githubReadiness!.stateLabels = config.stateLabels;
   writeFileSync(file.path, JSON.stringify(f.config));
   try {
     for (const format of ['text', 'json']) {
       const lines: string[] = [];
-      expect(runCli(['pr-status', '--config', file.path, '--project', 'sample', '--pr', '17', '--issue', '8', '--format', format], value => lines.push(value))).toBeUndefined();
-      expect(lines.join('')).toContain('make pr-status-update PROJECT=sample ROLE=coordinator SESSION=<bound-session> PR=17 ISSUE=8');
+      expect(runCli(['pr-status', '--config', file.path, '--project', 'project-24-7', '--pr', '17', '--issue', '8', '--format', format], value => lines.push(value))).toBeUndefined();
+      expect(lines.join('')).toContain('make pr-status-update PROJECT=project-24-7 ROLE=coordinator SESSION=<bound-session> PR=17 ISSUE=8');
     }
   } finally { file.remove(); }
 });
 
 it('retains canonical results through label failure and recovers with the original publication retry', () => {
   const { f, config } = labeled();
-  f.config.projects.sample.githubReadiness!.stateLabels = config.stateLabels;
+  f.config.projects['project-24-7'].githubReadiness!.stateLabels = config.stateLabels;
   f.pull.draft = false;
   const real = execute.getMockImplementation()!;
   let fail = true;
@@ -117,7 +117,7 @@ it('retains canonical results through label failure and recovers with the origin
     }
     return real(...args);
   });
-  const input = { command: 'task-result', projectId: 'sample', issue: 8, pr: 17, summary: 'Implemented scoped outcome' };
+  const input = { command: 'task-result', projectId: 'project-24-7', issue: 8, pr: 17, summary: 'Implemented scoped outcome' };
   const publish = () => runTaskVerb(f.config, actors.implementer, input);
   expect(publish).toThrow('Publication pending');
   expect(f.state().progress?.outcomes?.[0].verdict).toBe('passed');

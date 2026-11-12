@@ -18,7 +18,7 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     const run = (args: string[], fail = false) => spawnSync('make', ['-s', '--no-print-directory', ...args], {
       cwd: temp.path, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, INSTALL_FAIL: fail ? '1' : '0' },
     });
-    const args = ['briefing', 'ROLE=implementer', 'PROJECT=sample'];
+    const args = ['briefing', 'ROLE=implementer', 'PROJECT=project-24-7'];
     const cold = run(args);
     expect(cold.status).toBe(0);
     expect(cold.stdout).toBe('harness-output\n');
