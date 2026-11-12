@@ -50,6 +50,9 @@ describe('CLI bootstrap contract', () => {
     config.roles.dispatcher.permissions = [];
     expect(JSON.parse(startupContext(config, 'dispatcher', 'sample')).taskCreation).toBeNull();
     const defaults = loadConfig('examples/two-target.yaml');
+    const coordinatorSource = startupContext(defaults, 'coordinator', 'alpha');
+    expect(JSON.parse(coordinatorSource).profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
+    expect(renderBriefing(coordinatorSource)).toContain('provider: claude · model: claude-opus-5-5');
     expect(JSON.parse(startupContext(defaults, 'implementer', 'alpha')).artifactGuidance)
       .toBe('Write issues, PRs, review comments, commits and docs in en.');
   });
