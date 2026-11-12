@@ -5,7 +5,7 @@ import { admissionRefusal } from './task-state.js';
 import type { PublicationObservations } from './pr-status.js';
 import { issueRequirements } from './task-observation.js';
 import { currentDecision, readBodyState, refusePendingPublication } from './github-body.js';
-import { supersedePublications } from './publication-state.js';
+import { retirePublications, supersedePublications } from './publication-state.js';
 import { validateNotesLength } from './decision-notes.js';
 import { decisionsFor, validateDecisionNotes } from './decisions.js';
 import * as githubProcess from './github-process.js';
@@ -63,7 +63,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   }
   const state = readBodyState(issue.body, issue.html_url);
   const candidateFacts = decision && 'pr' in input ? observePr(settings, input.pr, issue) : undefined;
-  supersedePublications(settings, state, candidateFacts ? number => number === candidateFacts.pull.number ? candidateFacts.pull : observePull(settings, number) : undefined);
+  supersedePublications(settings, state, candidateFacts ? number => number === candidateFacts.pull.number ? candidateFacts.pull : observePull(settings, number) : undefined, issue.body);
   if (input.command === 'task-ready') {
     refusePendingPublication(state, undefined, actor);
     const result = readyTask(settings, input.issue);
@@ -104,7 +104,10 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   const candidate = state?.requests.findLast(r => r.id.startsWith(prefix));
   const target = 'targetRole' in input ? [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.active && a.role === input.targetRole) : null;
   const retained = input.command === 'task-assign' && (!target || target.id !== candidate?.id) ? undefined : input.command === 'task-release' && target ? undefined : candidate;
-  if (retained && (retained.publication?.status === 'superseded' || state!.requests.some(r => r.id === `comment-${retained.id}` && r.publication?.status === 'superseded'))) throw new VerbRefusal('Publication superseded; never retry this request');
+  if (retained && (retained.publication?.status === 'superseded' || state!.requests.some(r => r.id === `comment-${retained.id}` && r.publication?.status === 'superseded'))) {
+    retirePublications(settings, input.issue);
+    throw new VerbRefusal(`Publication superseded; re-check current requirements and run make task-reconcile PROJECT=${input.projectId} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${input.issue}`);
+  }
   const requestId = retained?.id ?? prefix + hash(state?.version ?? 0).slice(0, 12);
   const common = { projectId: input.projectId, issue: input.issue, requestId, expectedVersion: state?.version ?? 0 };
   if (candidateFacts) Object.assign(observations, { candidate: candidateFacts, issue });
@@ -171,7 +174,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
     const alias = input.command === 'task-assign' ? assignmentAlias(input.issue, [assignedState.assignment, ...assignedState.decisionAssignments].find(a => a?.active && a.role === input.targetRole)!) : coordinator ? agentAlias(actor.role, input.issue, state!.assignment!.workCycle) : assignmentAlias(input.issue, assignment!);
     return { command: input.command, requestId, alias, result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : (input.command === 'review' || input.command === 'decide') ? (result as { next: string }).next : 'Read task-status for the current owner and next action' };
   } catch (error) {
-    if (error instanceof VerbRefusal) {
+    if (error instanceof VerbRefusal && !/^(Publication pending:|Canonical write failed or uncertain:)/.test(error.message)) {
       const latest = readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url);
       for (const receipt of latest?.requests ?? []) {
         if ((receipt.id === requestId || receipt.id === `comment-${requestId}`) && receipt.command?.finishedAt === null) finishGithubCommand(settings, receipt.id, 2);
