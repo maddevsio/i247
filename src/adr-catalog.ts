@@ -41,7 +41,7 @@ export function validateAdrCatalog(root: string, writeIndex = false) {
   const tags = z.array(z.string().min(1)).min(1).parse(JSON.parse(readFileSync(join(root, 'tags.json'), 'utf8')));
   const records = ['active', 'archived'].flatMap(catalog => readCatalog(root, catalog, tags));
   validateLinks(records);
-  const index = adrIndex(records, tags);
+  const index = adrIndex(records);
   const path = join(root, 'README.md');
   if (writeIndex) writeFileSync(path, index);
   if (readFileSync(path, 'utf8') !== index) throw new Error(`${path}:1: stale index list`);
