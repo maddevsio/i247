@@ -86,6 +86,13 @@ posting again. A pending publication is superseded when its PR head changes or t
 
 A write waits for another actor whose command receipt has started but not finished, including the interval after canonical persistence and before confirmed publication. The refusal names the actor alias, verb and request. Superseded publications do not retain admission. Pending publications retry in persisted request order: only the oldest may retry now, as named by task-status. Younger requests wait for it to finish. While a publication is pending, new requests on that issue are refused; the named owner must retry the original command. Review, decision and result retries retain the original candidate SHA. If the head changed, re-check the new head and provide a new scoped report instead of replaying the original evidence. Later configured decision purposes require earlier purposes to have published passing decisions for the same head.
 
+Repeating an unfinished `task-new` recovers the open issue with the same title
+and existing command digest before creating another issue. A matching finished
+receipt returns the existing issue without another creation write. Unfinished commands
+older than the 30-minute CI wait deadline retain admission and show their original
+recovery instructions as stale. A verb refusal after a persisted start finishes
+its command receipt with exit 2.
+
 GitHub writes are not transactional; this is explicit recovery,
 not an exactly-once execution guarantee.
 
@@ -190,6 +197,21 @@ After requirements change, the current owner acknowledges them with
 `make task-reconcile PROJECT=sample ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
 Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
 
+Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
+`ready` before any write. Decision assignments retain their existing rules.
+`task-new` and `task-edit` accept `STATE=auto|backlog` (default `auto`, an
+enumeration, not a flag). Auto computes ready/waiting from dependencies; backlog
+sets only backlog. Edits preserve unrelated labels and set exactly one state label.
+Backlog is never promoted by `task-ready` or delivery of a dependency.
+Only the configured `root` role with `github.update` permission may leave backlog:
+
+```sh
+make task-edit PROJECT=sample ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto
+```
+
+For state-only edits omit INPUT to keep the existing requirements. Requirements
+edits still use INPUT. A coordinator editing backlog must pass STATE=backlog.
+
 Canonical BODY persistence and compatibility publication hold a nonblocking kernel
 lock per repository and issue, shared across checkouts through the account cache.
 The lock covers final observation, admission, PATCH and readback. A competing
@@ -228,10 +250,26 @@ The default branch is observed anew for each item, since every delivery can adva
 commit its files. Git credentials and the working tree stay outside the plans.
 
 After preparation the queue re-observes the live head and existing scoped readiness.
-Missing carry-over reports the same specialists and their re-check commands. Missing
-CI reports the exact merged-head dispatch or wait guidance. CI automation, bounded
-wait configuration and dispatch recovery remain in #197; this slice does not dispatch
-CI. Existing current-base green candidates still use guarded delivery. Durable plans
-and observed readback support explicit retries; they do not promise exactly-once
+Missing carry-over reports the same specialists and their re-check commands. Exact-head
+CI is observed once: green is reused, an existing run is pinned and waited on, and
+only a confirmed no-run observation permits a dispatch. A `.dispatch` intent file in
+the existing state directory is created exclusively and flushed before that call.
+Reruns with an intent only observe CI; even a failed or uncertain dispatch call is
+never automatically repeated. Keep these files across restarts. An interrupted call
+can leave an intent without a run; its absence is uncertain execution, not permission
+to dispatch again. Reconcile manually with the CI operator if discovery times out.
+
+Queue waits use `ciPollIntervalMs` (default 60000) and `ciWaitTimeoutMs` (1800000)
+under `projects.<id>.deliveryQueue`. The existing `gitTimeoutMs` also bounds the
+workflow dispatch process. Each subsequent CI observation waits the configured
+interval; polling pins the discovered run and never dispatches. Failed, stale,
+unavailable or timed-out CI is listed with the owner and exact next command while
+later items continue. Successful CI is passed through the existing readiness and
+delivery publishers without repeated CI discovery in the same operation. Readiness
+publication records carried decisions with their original SHA and evidence owners.
+Reruns observe existing merge and closure results before repeating delivery effects.
+
+Durable intent and observed readback support recovery without promising exactly-once
 external execution. Keep one writer per conflicting resource as required by the
-worker protocol.
+worker protocol. `FORMAT=json` retains the same per-item outcomes and summary; queued
+CI progress goes to stderr.

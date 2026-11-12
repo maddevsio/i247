@@ -12,7 +12,7 @@ export const commandCatalog = z.array(z.strictObject({
 
 function availableCommands(config: FactoryConfig, role: string) {
   if (!Object.hasOwn(config.roles, role)) throw new Error(`Unknown role: ${role}`);
-  return commandCatalog.filter(command => (!['handover', 'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue'].includes(command.name) || role === config.topology.coordinator) && (command.permission === null || config.roles[role].permissions.includes(command.permission)));
+  return commandCatalog.filter(command => (!['handover', 'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue'].includes(command.name) || role === config.topology.coordinator || (command.name === 'task-edit' && role === 'root')) && (command.permission === null || config.roles[role].permissions.includes(command.permission)));
 }
 
 /** Briefing advertises read commands and role verbs; compatibility stays callable. */

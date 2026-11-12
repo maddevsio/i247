@@ -1,3 +1,4 @@
+import { queueCi } from './queue-ci.js';
 import { prepareQueueMerge } from './queue-merge.js';
 import { z } from 'zod';
 import { authorize, type Actor } from './authorization.js';
@@ -63,6 +64,7 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
     candidates.push({ issue: issue.number, pr, at, priority: ranks.length ? Math.min(...ranks) : priorities.length });
   }
   candidates.sort((a, b) => a.priority - b.priority || a.at.localeCompare(b.at) || a.issue - b.issue);
+  return (async () => {
   for (const item of candidates.slice(0, limit)) {
     const contract = readinessForIssue(settings, item.issue);
     try {
@@ -95,12 +97,13 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
           requireEvidence();
         }
       }
-      const ci = ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha, pr: String(item.pr) });
+      const ci = facts.pull.merged ? ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha, pr: String(item.pr) })
+        : await queueCi(config, projectId, item.pr, facts.pull.head.sha, facts.pull.head.ref ?? '');
       if (ci.status !== 'success') {
         const next = ciNext(ci, facts.pull.head.ref ?? '', String(item.pr));
-        throw new VerbRefusal(next.command ?? next.next);
+        throw new VerbRefusal(`${status.owner}: ${next.command ?? next.next}; make -s ci-status PROJECT=${projectId} SHA=${facts.pull.head.sha} PR=${item.pr} REF=${facts.pull.head.ref ?? ""} WAIT=1`);
       }
-      runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr });
+      runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr }, undefined, { ci: new Map([[facts.pull.head.sha, ci]]), briefs: new Map() });
       entries.push({ issue: item.issue, pr: item.pr, status: 'delivered', next: `Verified merge and issue closure at ${facts.pull.head.sha}` });
     } catch (error) {
       if (error instanceof GithubRateLimit) throw error;
@@ -109,9 +112,10 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
   }
   return { kind: 'deliver-queue', project: projectId, entries, delivered: entries.filter(entry => entry.status === 'delivered').length,
     skipped: entries.filter(entry => entry.status === 'skipped').length, remaining: Math.max(0, candidates.length - limit) };
+  })();
 }
 
-export function renderDeliveryQueue(result: ReturnType<typeof deliverQueue>) {
+export function renderDeliveryQueue(result: Awaited<ReturnType<typeof deliverQueue>>) {
   return [...result.entries.map(entry => `#${entry.issue} PR ${entry.pr ?? 'unknown'} ${entry.status}: ${entry.next.replace(/[\r\n]+/g, ' ')}`),
     `deliver-queue: delivered ${result.delivered}; skipped ${result.skipped}; remaining ${result.remaining}`, ''].join('\n');
 }

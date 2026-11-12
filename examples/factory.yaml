@@ -85,6 +85,10 @@ profiles:
     model: gpt-6.1-sol
     effort: medium
 roles:
+  root:
+    profile: coordinator
+    permissions:
+      - github.update
   coordinator:
     profile: coordinator
     permissions:

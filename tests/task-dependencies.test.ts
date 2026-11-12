@@ -97,6 +97,13 @@ it('rejects failed readbacks and handles no waiting label and missing body safel
 });
 
 
+it('never automatically promotes backlog even with closed dependencies and a waiting label', () => {
+  issues.get(9)!.labels.push({ name: 'backlog' });
+  expect(() => readyTask(settings(), 9)).toThrow('Only root may leave backlog');
+  expect(readyDependents(settings())).toEqual({ promoted: [], deferred: [], discoveryError: null });
+  expect(writes).toEqual([]);
+});
+
 it.each([new Error('Promotion unavailable'), 'Transport interrupted'])('defers a failed promotion and continues other dependents: %s', error => {
   issues.get(11)!.state = 'closed';
   const transport = vi.mocked(execFileSync).getMockImplementation()!;

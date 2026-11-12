@@ -10,9 +10,15 @@ it('runs Make directly from source without dist or compiler calls and preserves 
   const root = temp.path;
   const make = (args: string[]) => spawnSync('make', ['--no-print-directory', ...args], {
     cwd: root, encoding: 'utf8', timeout: 30000,
-    env: { ...process.env, ROLE: undefined, SESSION: undefined, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '' },
+    env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, ROLE: undefined, SESSION: undefined, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '' },
   });
   try {
+    mkdirSync(join(root, 'bin'));
+    writeFileSync(join(root, 'bin/gh'), `#!${process.execPath}
+require('node:fs').writeFileSync(${JSON.stringify(join(root, 'github-access'))}, 'called');
+process.stderr.write('Unexpected GitHub access in runtime smoke');
+process.exitCode = 97;
+`, { mode: 0o755 });
     for (const file of ['src', 'scripts', 'examples', 'Makefile', 'package.json', 'package-lock.json', 'tsconfig.json']) cpSync(file, join(root, file), { recursive: true, preserveTimestamps: true });
     const config = configuration();
     config.capacitySource = { command: [process.execPath, '-e', "process.stdout.write('{}')"], cwd: root, cacheFile: join(root, 'capacity-cache') };
@@ -24,22 +30,23 @@ it('runs Make directly from source without dist or compiler calls and preserves 
       expect(rejected.status).not.toBe(0);
       expect(rejected.stdout).toBe('');
     }
-    const editRefusal = make(['task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=sample', 'ISSUE=8']);
+    const editRefusal = make(['task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=sample', 'ISSUE=8', 'STATE=invalid']);
     expect(editRefusal.status).toBe(2);
     expect(editRefusal.stdout).toBe('');
-    expect(editRefusal.stderr.match(/^Refused: .*$/gm)).toHaveLength(1);
+    expect(editRefusal.stderr.match(/^refused: .*$/gm)).toHaveLength(1);
     expect(editRefusal.stderr).not.toContain('at runTaskEdit');
+    expect(existsSync(join(root, 'github-access'))).toBe(false);
     for (const command of ['pr-status-update', 'pr-check', 'task-deliver']) {
       const refused = make([command, 'PROJECT=sample', 'PR=17', 'ISSUE=8']);
       expect(refused.status, refused.stderr).toBe(2);
       expect(refused.stdout).toBe('');
-      expect(refused.stderr.match(/^Refused: .*$/gm), refused.stderr).toEqual([
+      expect(refused.stderr.match(/^refused: .*$/gm)).toEqual([
         expect.stringContaining(`make ${command} PROJECT=sample ROLE=<role> SESSION=<thread> PR=17 ISSUE=8`),
       ]);
       expect(refused.stderr).not.toContain('at runGithubCommand');
     }
     const forwarded = make(['--just-print', 'task-edit', 'ROLE=coordinator', 'SESSION=actual-thread', 'PROJECT=sample', 'ISSUE=8', 'INPUT=updated.md', 'DRY_RUN=1']).stdout;
-    expect(forwarded).toContain('task-edit --format "$FORMAT" --issue "$ISSUE" --input-file "$INPUT" --dry-run');
+    expect(forwarded).toContain('task-edit --state "$STATE" --format "$FORMAT" --issue "$ISSUE" --input-file "$INPUT" --dry-run');
     const started = performance.now();
     const cold = make(args);
     const coldMs = performance.now() - started;

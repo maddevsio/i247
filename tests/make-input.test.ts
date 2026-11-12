@@ -19,7 +19,7 @@ it('reads only text for the selected command and rejects unrelated commands', ()
   expect(() => runCli(['--make-env', 'task-result'], () => {})).toThrow('Verb requires');
 });
 
-it('transports literal Make input without Make expansion or shell execution for every text verb', () => {
+it.each([undefined, literalText])('transports literal Make input without Make expansion or shell execution with STATE %s', state => {
   const temp = temporaryDirectory('literal-make-');
   try {
     files.copyFileSync('Makefile', join(temp.path, 'Makefile'));
@@ -30,7 +30,7 @@ it('transports literal Make input without Make expansion or shell execution for 
     files.writeFileSync(join(temp.path, 'bin/node'), `#!${process.execPath}
 process.stdout.write(JSON.stringify({args:process.argv.slice(2), summary:process.env.SUMMARY, title:process.env.TITLE, role:process.env.ROLE, session:process.env.SESSION})+'\\n');
 `, { mode: 0o755 });
-    const result = spawnSync('make', ['-s', '--no-print-directory', 'task-result', 'task-new', 'task-edit', 'review', 'decide', 'board', 'task-cleanup', 'ROLE=coordinator', 'SESSION=worker', `PROJECT=${text}`, 'ISSUE=8', 'PR=17', `SUMMARY=${text}`, `TITLE=${text}`, `INPUT=${text}`, `NOTES=${text}`], {
+    const result = spawnSync('make', ['-s', '--no-print-directory', 'task-result', 'task-new', 'task-edit', 'review', 'decide', 'board', 'task-cleanup', 'ROLE=coordinator', 'SESSION=worker', `PROJECT=${text}`, 'ISSUE=8', 'PR=17', `SUMMARY=${text}`, `TITLE=${text}`, `INPUT=${text}`, `NOTES=${text}`, ...(state === undefined ? [] : [`STATE=${state}`])], {
       cwd: temp.path, encoding: 'utf8', env: { ...process.env, CONFIG: undefined, FORMAT: undefined, PATH: `${temp.path}/bin:${process.env.PATH}` },
     });
     expect(result.status, result.stderr).toBe(0);
@@ -42,6 +42,7 @@ process.stdout.write(JSON.stringify({args:process.argv.slice(2), summary:process
       const args = row.args as string[];
       expect(args[args.indexOf('--config') + 1]).toBe('examples/factory.yaml');
       expect(args[args.indexOf('--format') + 1]).toBe('text');
+      if (args.includes('--state')) expect(args[args.indexOf('--state') + 1]).toBe(state ?? 'auto');
       for (const flag of ['--input-file', '--notes', '--project']) if (args.includes(flag)) expect(args[args.indexOf(flag) + 1]).toBe(text);
     }
     const cleanup = rows[6].args as string[];

@@ -155,7 +155,9 @@ it('refuses an oversized response clearly and preserves unrelated process failur
     throw Object.assign(new Error('spawnSync gh ENOBUFS'), { code: 'ENOBUFS', stdout: oversized });
   });
   expect(() => projectBoard(config, 'sample')).toThrow('GitHub response exceeds the 16 MiB request limit; observation incomplete');
-  for (const failure of [new Error('Denied'), Object.assign(new Error('Timed out'), { code: 'ETIMEDOUT' }), 'process failed']) {
+  vi.mocked(execFileSync).mockImplementation(() => { throw Object.assign(new Error('Timed out'), { code: 'ETIMEDOUT' }); });
+  expect(() => projectBoard(config, 'sample')).toThrow('GitHub unavailable (network timeout); retry the same command');
+  for (const failure of [new Error('Denied'), 'process failed']) {
     vi.mocked(execFileSync).mockImplementation(() => { throw failure; });
     try { projectBoard(config, 'sample'); expect.fail('Expected transport failure'); }
     catch (error) { expect(error).toBe(failure); }
