@@ -1,4 +1,4 @@
-import { markdownLines } from './markdown-source.js';
+import { markdownLines } from '../cli/markdown-source.js';
 
 export const rowStates = ['open', 'fixing', 'verifying', 'closed'] as const;
 const columns = '| # | Problem | Seen | Fix | Status |';

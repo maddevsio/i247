@@ -1,10 +1,10 @@
 import { failedStepTail } from './ci-step-failure.js';
-import { githubSpawn as spawnSync, rethrowGithubRateLimit } from './github-process.js';
+import { githubSpawn as spawnSync, rethrowGithubRateLimit } from '../github/github-process.js';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkBrief, parseCheckResult } from './check-result.js';
-import type { CheckBrief, CheckResult } from './check-result.js';
+import { checkBrief, parseCheckResult } from '../quality/check-result.js';
+import type { CheckBrief, CheckResult } from '../quality/check-result.js';
 import type { ciSnapshot, ciNext } from './ci.js';
 
 /** Optional, bounded diagnostic artifact. Native identity/conclusions remain the gate authority. */

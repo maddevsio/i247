@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, symlinkSync, writeFileSync, readFileSync, rmSync, utimesSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
-import { temporaryDirectory } from './temp-directory.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 it('launches current source from another cwd and npm-style symlinks, preserving literal arguments', () => {
   const temp = launcherScenario();
@@ -23,7 +23,7 @@ it('launches current source from another cwd and npm-style symlinks, preserving 
 it('installs missing and stale dependencies before CLI startup and refuses startup after failed installation', () => {
   const temp = launcherScenario();
   try {
-    for (const name of ['command-progress-context', 'command-progress-wait', 'command-progress', 'progress-process', 'progress-process-main', 'install-dependencies', 'install-dependencies-main', 'node-lock']) copyFileSync(`src/${name}.ts`, join(temp.path, `src/${name}.ts`));
+    for (const name of ['cli/command-progress-context', 'cli/command-progress-wait', 'cli/command-progress', 'runtime/progress-process', 'runtime/progress-process-main', 'runtime/install-dependencies', 'runtime/install-dependencies-main', 'runtime/node-lock']) copyFileSync(`src/${name}.ts`, join(temp.path, `src/${name}.ts`));
     copyFileSync('scripts/install-dependencies.sh', join(temp.path, 'scripts/install-dependencies.sh'));
     for (const name of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, name), '{"type":"module"}');
     writeFileSync(join(temp.path, 'src/main.ts'), "process.stdout.write('started\\n');");
@@ -54,6 +54,7 @@ ln -s '${resolve('node_modules/tsx')}' node_modules/tsx
 function launcherScenario() {
   const temp = temporaryDirectory('cli-launcher-');
   for (const dir of ['bin', 'scripts', 'src']) mkdirSync(join(temp.path, dir));
+  for (const directory of ['cli', 'runtime', 'github', 'ci', 'quality']) mkdirSync(join(temp.path, 'src', directory), { recursive: true });
   copyFileSync('bin/i247', join(temp.path, 'bin/i247'));
   return temp;
 }

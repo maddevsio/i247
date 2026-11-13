@@ -1,14 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { githubFixture, bodyTime } from './github-fixture.js';
-import { candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
-import { taskCandidate } from '../src/task-candidate.js';
-import { resolvedDecision } from '../src/decisions.js';
-import { observePr, readinessForIssue } from '../src/pr-observation.js';
-import { prStatus } from '../src/pr-status.js';
-import { projectTaskStatus, taskStatusMarkdown } from '../src/task-status.js';
-import { renderTask } from '../src/output/task-status.js';
-import { deliverCandidate } from '../src/verb-publication.js';
+import { githubFixture, bodyTime } from '../fixtures/github-fixture.js';
+import { candidateSha, previousSha, nativeCiEvidence } from '../fixtures/fixture.js';
+import { taskCandidate } from '../../src/task/task-candidate.js';
+import { resolvedDecision } from '../../src/config/decisions.js';
+import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { prStatus } from '../../src/pr/pr-status.js';
+import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
+import { renderTask } from '../../src/output/task-status.js';
+import { deliverCandidate } from '../../src/cli/verb-publication.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
 const base = 'c'.repeat(40), oldBase = 'd'.repeat(40);
@@ -106,8 +106,8 @@ function failGit() {
   });
 }
 it('shows current-head review and acceptance from the factory cwd even when carry-over Git fails', async () => {
-  const configFile = await import('../src/config-file.js');
-  const { runGithubCommand } = await import('../src/github-cli.js');
+  const configFile = await import('../../src/config/config-file.js');
+  const { runGithubCommand } = await import('../../src/github/github-cli.js');
   const root = '/media/blitz/hdd/development/notetaker';
   expect(root).not.toBe(process.cwd());
   f.config.projects.notetaker = { ...f.config.projects.example, root };

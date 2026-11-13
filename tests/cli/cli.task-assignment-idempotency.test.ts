@@ -1,12 +1,12 @@
-import { assign, configured, data, review, run, verbState } from './task-verb-fixture.js';
+import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { runCli } from '../src/cli.js';
-import { temporaryDirectory } from './temp-directory.js';
-import * as githubProcess from '../src/github-process.js';
-import { VerbRefusal } from '../src/verb-refusal.js';
+import { runCli } from '../../src/cli/cli.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import * as githubProcess from '../../src/github/github-process.js';
+import { VerbRefusal } from '../../src/cli/verb-refusal.js';
 
 it('returns the existing primary and decision assignments without any write or reserve admission', () => {
   const snapshot = verbState.f.state();

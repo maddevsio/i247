@@ -1,22 +1,22 @@
 import * as nativeTasks from './task-native.js';
-import { taskLabelEqual } from './policy.js';
+import { taskLabelEqual } from '../config/policy.js';
 import { z } from 'zod';
 import * as fs from 'node:fs';
-import { historyProtection } from './history-protection.js';
-import { withIssueWriter } from './issue-writer.js';
+import { historyProtection } from '../runtime/history-protection.js';
+import { withIssueWriter } from '../github/issue-writer.js';
 import { newTaskState } from './task-metadata.js';
-import { github, readinessForIssue, verifyBodyWriter } from './pr-observation.js';
-import * as commandLifecycle from './command-receipt.js';
+import { github, readinessForIssue, verifyBodyWriter } from '../pr/pr-observation.js';
+import * as commandLifecycle from '../cli/command-receipt.js';
 import { issueRequirements } from './task-observation.js';
-import * as bodyState from './github-body.js';
+import * as bodyState from '../github/github-body.js';
 import { requestedPriority } from './task-priority.js';
 import { taskState } from './task-state.js';
-import { loadConfig } from './config-file.js';
-import { supersedePublications } from './publication-state.js';
+import { loadConfig } from '../config/config-file.js';
+import { supersedePublications } from '../publication/publication-state.js';
 import * as template from './task-template.js';
-import { VerbRefusal } from './verb-refusal.js';
-import { authorize } from './authorization.js';
-import { managedSection, requirementsText } from './markdown-source.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { authorize } from '../config/authorization.js';
+import { managedSection, requirementsText } from '../cli/markdown-source.js';
 
 /** Edit requirements and admission labels; retain managed evidence bound to its original hash. */
 export const runTaskEdit: template.TaskCommand = (values, positionals, write) => {

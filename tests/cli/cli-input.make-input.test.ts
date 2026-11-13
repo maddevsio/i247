@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { cliInput } from '../src/cli-input.js';
-import { literalText } from './literal-text.js';
+import { cliInput } from '../../src/cli/cli-input.js';
+import { literalText } from '../fixtures/literal-text.js';
 
 it('parses literal flag text without environment interpolation or Make expansion', () => {
   for (const command of ['task-result', 'task-new', 'finding']) {

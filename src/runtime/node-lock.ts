@@ -1,4 +1,4 @@
-import { commandHeartbeat, commandWaiting } from './command-progress.ts';
+import { commandHeartbeat, commandWaiting } from '../cli/command-progress.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';

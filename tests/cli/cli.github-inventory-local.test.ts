@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { it, vi } from 'vitest';
-import { assertBudget } from './github-budget.js';
-import { runCli } from '../src/cli.js';
-import { scopedConfigFile } from './fixture.js';
-import { githubNativeSpawn } from '../src/github-native.js';
+import { assertBudget } from '../fixtures/github-budget.js';
+import { runCli } from '../../src/cli/cli.js';
+import { scopedConfigFile } from '../fixtures/fixture.js';
+import { githubNativeSpawn } from '../../src/github/github-native.js';
 const file = scopedConfigFile();
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));

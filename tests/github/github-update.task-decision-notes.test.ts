@@ -1,7 +1,7 @@
-import { assign, configured, data, review, run, verbState } from './task-verb-fixture.js';
+import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it } from 'vitest';
-import * as ownerGithubUpdate from '../src/github-update.js';
-import * as ownerVerbRefusal from '../src/verb-refusal.js';
+import * as ownerGithubUpdate from '../../src/github/github-update.js';
+import * as ownerVerbRefusal from '../../src/cli/verb-refusal.js';
 
 
 it.each([['review', 'x'], ['decide', 'x'], ['review', '"'], ['decide', '"'], ['review', 'я'], ['decide', 'я']])('supports 16000-character %s notes (%s) and refuses larger notes before side effects', (command, character) => {

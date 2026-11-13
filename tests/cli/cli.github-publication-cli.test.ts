@@ -1,14 +1,14 @@
-import { githubCliState, request, startup } from './github-cli-fixture.js';
+import { githubCliState, request, startup } from '../fixtures/github-cli-fixture.js';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
-import * as cli from '../src/cli.js';
-import * as commandReceipts from '../src/command-receipt.js';
-import { observePr, readinessForIssue } from '../src/pr-observation.js';
-import { prStatus } from '../src/pr-status.js';
-import * as fixture from './fixture.js';
-import { taskUrl } from './github-fixture.js';
+import * as cli from '../../src/cli/cli.js';
+import * as commandReceipts from '../../src/cli/command-receipt.js';
+import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { prStatus } from '../../src/pr/pr-status.js';
+import * as fixture from '../fixtures/fixture.js';
+import { taskUrl } from '../fixtures/github-fixture.js';
 
 
 it('delivers through mandatory current-table gate, with exact candidate and explicit configured scope', () => {

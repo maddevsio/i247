@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { commandPhase, progressOwner, withPhaseProgress } from '../src/command-progress.js';
+import { commandPhase, progressOwner, withPhaseProgress } from '../../src/cli/command-progress.js';
 
 it('reports live phase boundaries, elapsed times and counter deltas without changing the result', () => {
   let now = 0;

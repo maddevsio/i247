@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { agentAlias, assignmentAlias } from './agent-alias.js';
-import { currentDecision, readBodyState } from './github-body.js';
-import { finishGithubCommand, recordGithubDecision, updateGithubTask } from './github-update.js';
-import { github, verifyBodyWriter } from './pr-observation.js';
-import type { PublicationObservations } from './pr-status.js';
-import { publishReviewComment } from './verb-publication.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { agentAlias, assignmentAlias } from '../bootstrap/agent-alias.js';
+import { currentDecision, readBodyState } from '../github/github-body.js';
+import { finishGithubCommand, recordGithubDecision, updateGithubTask } from '../github/github-update.js';
+import { github, verifyBodyWriter } from '../pr/pr-observation.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
+import { publishReviewComment } from '../cli/verb-publication.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 import type { OwnedVerbInput } from './task-verb-input.js';
 import type { ReceiptContext } from './task-verb-receipt.js';

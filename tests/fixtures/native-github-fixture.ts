@@ -1,6 +1,6 @@
 import { parse, Kind, valueFromASTUntyped } from 'graphql';
 import { nativeTaskFixture, catalogFixture, nativePage, nativeRate } from './native-fixture.js';
-import type { NativeIssue, NativeReference } from '../src/native-schema.js';
+import type { NativeIssue, NativeReference } from '../../src/native/native-schema.js';
 
 /** Explicit fake server facts. Bodies and labels never define native metadata. */
 export function nativeGithubFixture(repository: string, state: (number: number) => string | undefined = () => undefined) {

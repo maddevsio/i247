@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { readNativePriorities, readNativePriorityIssue } from '../src/native-priority-read.js';
-import { nativeFixture, nativePage, nativeProcess, nativeRate } from './native-fixture.js';
+import { readNativePriorities, readNativePriorityIssue } from '../../src/native/native-priority-read.js';
+import { nativeFixture, nativePage, nativeProcess, nativeRate } from '../fixtures/native-fixture.js';
 
 it('reads bounded priority-only pages and follows field overflow without unrelated relation queries', () => {
   const first = nativeFixture();

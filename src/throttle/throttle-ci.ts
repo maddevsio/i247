@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { ciSnapshot } from './ci.js';
-import type { FactoryConfig } from './config.js';
-import { github } from './pr-observation.js';
+import { ciSnapshot } from '../ci/ci.js';
+import type { FactoryConfig } from '../config/config.js';
+import { github } from '../pr/pr-observation.js';
 import { readThrottleLedger, saveThrottleLedger } from './throttle-ledger.js';
 import { requireThrottle, throttleKey } from './throttle-runtime.js';
 import { withThrottleStore } from './throttle-store.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 const runs = z.object({ total_count: z.number(), workflow_runs: z.array(z.object({ id: z.number(), head_sha: z.string(), status: z.string() })) });
 

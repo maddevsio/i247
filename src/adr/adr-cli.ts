@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { loadConfig } from './config-file.js';
+import { loadConfig } from '../config/config-file.js';
 import * as catalog from './adr-catalog.js';
 import { projectAdrRoot } from './adr-project.js';
 import { newAdr, supersedeAdr } from './adr-write.js';
-import { facts } from './output/text.js';
-import type { CliContext } from './cli-input.js';
+import { facts } from '../output/text.js';
+import type { CliContext } from '../cli/cli-input.js';
 
 export function runAdrCli(context: CliContext) {
   const { values, positionals, output } = context;

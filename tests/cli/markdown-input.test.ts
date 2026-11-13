@@ -1,9 +1,9 @@
 import * as fs from 'node:fs';
-import * as markdown from '../src/markdown-input.js';
-import { requestValues } from '../src/cli-request.js';
-import { cliHelp } from '../src/cli-help.js';
-import { schemaDocument } from '../src/command-schema.js';
-import { temporaryDirectory } from './temp-directory.js';
+import * as markdown from '../../src/cli/markdown-input.js';
+import { requestValues } from '../../src/cli/cli-request.js';
+import { cliHelp } from '../../src/cli/cli-help.js';
+import { schemaDocument } from '../../src/cli/command-schema.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 import { expect, it, vi } from 'vitest';
 

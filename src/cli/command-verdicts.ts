@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { loadConfig } from './config-file.js';
-import { decisionsFor } from './decisions.js';
-import type { FactoryConfig } from './config.js';
+import { loadConfig } from '../config/config-file.js';
+import { decisionsFor } from '../config/decisions.js';
+import type { FactoryConfig } from '../config/config.js';
 
 /** Startup selectors specialize configured decisions; payloads never select identity. */
 export function verdictSchema(command: string, selectors: Record<string, unknown>, factory?: FactoryConfig) {

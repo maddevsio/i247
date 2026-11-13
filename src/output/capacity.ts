@@ -1,8 +1,8 @@
-import type { capacitySnapshot } from '../capacity.js';
+import type { capacitySnapshot } from '../capacity/capacity.js';
 import { text } from './text.js';
-import { throttleLines } from '../throttle-output.js';
-import type { CapacitySnapshot } from '../capacity-schema.js';
-import type { ThrottleStatus } from '../throttle-schema.js';
+import { throttleLines } from '../throttle/throttle-output.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import type { ThrottleStatus } from '../throttle/throttle-schema.js';
 export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapshot>> & { throttling?: Record<string, ThrottleStatus | undefined> }): string {
   const providers = status.products.map(({ product, quota }) => {
     const windows = quota.pools.flatMap(pool => {

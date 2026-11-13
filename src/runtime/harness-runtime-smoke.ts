@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { z } from 'zod';
-import { loadConfig } from './config-file.js';
+import { loadConfig } from '../config/config-file.js';
 import type { runtimeCommand } from './harness-runtime.js';
 
 const task = z.object({ owner: z.string(), decisions: z.array(z.object({
@@ -32,7 +32,7 @@ export function runtimeSmoke(manifest: { project: string; config: string; issue:
   const smokeEnv = { ...env, HOME: sandbox, CODEX_HOME: join(sandbox, 'codex'), CLAUDE_CONFIG_DIR: join(sandbox, 'claude'), XDG_CONFIG_HOME: sandbox, XDG_CACHE_HOME: sandbox, XDG_STATE_HOME: sandbox, TMPDIR: sandbox,
     GH_CONFIG_DIR: process.env.GH_CONFIG_DIR ?? join(homedir(), '.config/gh') };
   const revisions = current ? [current, release] : [release];
-  const catalogs = revisions.map(path => JSON.parse(readFileSync(join(path, 'src/commands.json'), 'utf8')) as { name: string }[]);
+  const catalogs = revisions.map(path => JSON.parse(readFileSync(join(path, 'src/commands/commands.json'), 'utf8')) as { name: string }[]);
   for (const entry of manifest) {
     const selectors = smokeSelectors(entry);
     for (const name of Object.keys(selectors)) {

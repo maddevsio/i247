@@ -1,8 +1,8 @@
-import { authorize } from './authorization.js';
-import { loadConfig } from './config-file.js';
-import { readinessForIssue } from './pr-observation.js';
-import { admitPublicationWriter } from './publication-state.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { authorize } from '../config/authorization.js';
+import { loadConfig } from '../config/config-file.js';
+import { readinessForIssue } from '../pr/pr-observation.js';
+import { admitPublicationWriter } from '../publication/publication-state.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 export function githubCommandContext(values: Record<string, string | undefined>, publishing: boolean) {
   const config = loadConfig(values.config!);

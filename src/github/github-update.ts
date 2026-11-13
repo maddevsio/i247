@@ -1,11 +1,11 @@
-import { type Actor } from './authorization.js';
-import type { FactoryConfig } from './config.js';
+import { type Actor } from '../config/authorization.js';
+import type { FactoryConfig } from '../config/config.js';
 import { runMutation } from './github-mutation.js';
 import { decisionOperation } from './github-update-decision.js';
 import { githubDecisionInput, githubUpdateInput } from './github-update-input.js';
 import { applyOwnership } from './github-update-ownership.js';
 import { applyWorkerUpdate } from './github-update-progress.js';
-import type { PublicationObservations } from './pr-status.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
 
 export function recordGithubDecision(config: FactoryConfig, actor: Actor, raw: unknown, observations?: PublicationObservations, complete = true): unknown {
   return runMutation(config, actor, raw, 'github.decision', githubDecisionInput, decisionOperation(config, actor, observations), undefined, observations, complete);

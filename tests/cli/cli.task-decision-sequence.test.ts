@@ -1,13 +1,13 @@
-import { assign, configured, data, decide, review, run, verbState } from './task-verb-fixture.js';
+import { assign, configured, data, decide, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as child from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it, vi } from 'vitest';
-import * as ownerCli from '../src/cli.js';
-import { observePr, readinessForIssue } from '../src/pr-observation.js';
-import { prCheck, prStatus } from '../src/pr-status.js';
-import * as ownerVerbRefusal from '../src/verb-refusal.js';
-import { temporaryDirectory } from './temp-directory.js';
+import * as ownerCli from '../../src/cli/cli.js';
+import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { prCheck, prStatus } from '../../src/pr/pr-status.js';
+import * as ownerVerbRefusal from '../../src/cli/verb-refusal.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 
 it('preserves exact-SHA CI readiness when the observed PR has no branch name', () => {

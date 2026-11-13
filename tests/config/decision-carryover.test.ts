@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { decisionCarryover } from '../src/decision-carryover.js';
-import { readTrackedConfig as loadConfig } from '../src/tracked-config.js';
-import { parseConfig } from '../src/config.js';
+import { decisionCarryover } from '../../src/config/decision-carryover.js';
+import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
+import { parseConfig } from '../../src/config/config.js';
 const approved = 'a'.repeat(40), head = 'b'.repeat(40), base = 'c'.repeat(40), oldBase = 'd'.repeat(40);
 const candidate = { approved, head, base, root: '/target/notetaker' };
 function boundary(options: { parents?: string; ancestor?: string; mergeBase?: string; resolution?: string } = {}) {

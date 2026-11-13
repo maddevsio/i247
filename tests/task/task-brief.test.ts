@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateAdvisory } from '../src/advisory.js';
-import { taskBrief } from '../src/task-brief.js';
+import { evaluateAdvisory } from '../../src/bootstrap/advisory.js';
+import { taskBrief } from '../../src/task/task-brief.js';
 type Status = Parameters<typeof taskBrief>[0];
 const context = { project: 'second-target', config: 'examples/two targets.yaml' };
 const brief = (value: Status) => taskBrief(value, context);

@@ -1,16 +1,16 @@
-import { setNativePriority } from './native-fixture.js';
-import { assign, configured, data, mergeCalls, review, run, verbState } from './task-verb-fixture.js';
-import { assertBudget } from './github-budget.js';
-import * as graphql from '../src/github-graphql.js';
-import { bulkLabels, labelSettings } from './pr-label-fixture.js';
+import { setNativePriority } from '../fixtures/native-fixture.js';
+import { assign, configured, data, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { assertBudget } from '../fixtures/github-budget.js';
+import * as graphql from '../../src/github/github-graphql.js';
+import { bulkLabels, labelSettings } from '../fixtures/pr-label-fixture.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import * as ownerCommandReceipt from '../src/command-receipt.js';
-import { githubCore, withGithubCommand } from '../src/github-process.js';
-import * as ownerGithubUpdate from '../src/github-update.js';
-import { observePr, readinessForIssue } from '../src/pr-observation.js';
-import * as ownerVerbPublication from '../src/verb-publication.js';
-import * as ownerVerbRefusal from '../src/verb-refusal.js';
+import * as ownerCommandReceipt from '../../src/cli/command-receipt.js';
+import { githubCore, withGithubCommand } from '../../src/github/github-process.js';
+import * as ownerGithubUpdate from '../../src/github/github-update.js';
+import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import * as ownerVerbPublication from '../../src/cli/verb-publication.js';
+import * as ownerVerbRefusal from '../../src/cli/verb-refusal.js';
 
 
 it.each([[0, 'deliver with 0 peer PRs'], [1, 'deliver with 1 peer PRs'], [3, 'deliver with 3 peer PRs']] as const)('bounds GitHub transport calls for result, review, decide and delivery (%s other PRs)', (count, scenario) => {

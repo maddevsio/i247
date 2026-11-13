@@ -1,7 +1,7 @@
-import * as ownerNativeQuotaFixture from './native-quota-fixture.js';
+import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
 import * as processes from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import * as ownerCapacityCodex from '../src/capacity-codex.js';
+import * as ownerCapacityCodex from '../../src/capacity/capacity-codex.js';
 
 it.each(['EACCES', 'ENOENT'])('bounds Codex startup failures %s', async code => {
   ownerNativeQuotaFixture.nativeState.reply = () => ownerNativeQuotaFixture.nativeState.child.emit('error', Object.assign(new Error('PRIVATE'), { code }));

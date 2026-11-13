@@ -1,7 +1,7 @@
-import { add, edit, queueState, root, run } from './delivery-queue-fixture.js';
+import { add, edit, queueState, root, run } from '../fixtures/delivery-queue-fixture.js';
 import { expect, it, vi } from 'vitest';
-import * as ci from '../src/ci.js';
-import { nativeCiEvidence } from './fixture.js';
+import * as ci from '../../src/ci/ci.js';
+import { nativeCiEvidence } from '../fixtures/fixture.js';
 
 it('skips behind-main and stale decisions with named owners without stalling', async () => {
   add(1); queueState.behind.add(1); expect((await run()).entries[0].next).toContain('worker: merge conflict; git fetch origin; git switch feature-1; git merge '); queueState.behind.clear();

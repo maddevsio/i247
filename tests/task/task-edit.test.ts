@@ -1,14 +1,14 @@
-import { editing, execution, template } from './task-edit-fixture.js';
-import { assertBudget } from './github-budget.js';
+import { editing, execution, template } from '../fixtures/task-edit-fixture.js';
+import { assertBudget } from '../fixtures/github-budget.js';
 import { execFileSync } from 'node:child_process';
 import * as files from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import * as commandLifecycle from '../src/command-receipt.js';
-import * as bodyState from '../src/github-body.js';
-import { GithubRateLimit } from '../src/github-process.js';
-import { managedSection } from '../src/markdown-source.js';
-import { projectTaskStatus } from '../src/task-status.js';
-import * as taskFixtures from './github-fixture.js';
+import * as commandLifecycle from '../../src/cli/command-receipt.js';
+import * as bodyState from '../../src/github/github-body.js';
+import { GithubRateLimit } from '../../src/github/github-process.js';
+import { managedSection } from '../../src/cli/markdown-source.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
+import * as taskFixtures from '../fixtures/github-fixture.js';
 
 
 it('preserves existing receipts and evidence while recording task-edit across repeat edits and status reads', () => {

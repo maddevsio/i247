@@ -1,11 +1,11 @@
 import { observeBoard } from './board-observation.js';
 import { boardRow } from './board-row.js';
 
-import type { FactoryConfig } from './config.js';
-import { findingsProjection } from './findings-projection.js';
-import { rankedPriorities } from './task-priority.js';
-import { nativeCatalog } from './native-catalog.js';
-import { validatePriorityCatalog } from './native-policy.js';
+import type { FactoryConfig } from '../config/config.js';
+import { findingsProjection } from '../findings/findings-projection.js';
+import { rankedPriorities } from '../task/task-priority.js';
+import { nativeCatalog } from '../native/native-catalog.js';
+import { validatePriorityCatalog } from '../native/native-policy.js';
 
 /** One bounded issue list and PR list plus one detail per linked PR; CI is shared for each candidate head. No writes. */
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {

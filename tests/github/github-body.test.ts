@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
-import * as ownerGithubBody from '../src/github-body.js';
-import * as ownerMarkdownSource from '../src/markdown-source.js';
-import { candidateSha } from './fixture.js';
-import { decided } from './github-body-fixture.js';
-import { bodyTime, canonicalState, canonicalText, taskUrl } from './github-fixture.js';
+import * as ownerGithubBody from '../../src/github/github-body.js';
+import * as ownerMarkdownSource from '../../src/cli/markdown-source.js';
+import { candidateSha } from '../fixtures/fixture.js';
+import { decided } from '../fixtures/github-body-fixture.js';
+import { bodyTime, canonicalState, canonicalText, taskUrl } from '../fixtures/github-fixture.js';
 
 it('preserves exact human requirements and prose through metadata updates and ignores quoted/fenced marker examples', () => {
   const state = canonicalState();

@@ -1,12 +1,12 @@
-import { setNativePriority } from './native-fixture.js';
-import { add, edit, queueState, run } from './delivery-queue-fixture.js';
+import { setNativePriority } from '../fixtures/native-fixture.js';
+import { add, edit, queueState, run } from '../fixtures/delivery-queue-fixture.js';
 import { expect, it, vi } from 'vitest';
-import * as ci from '../src/ci.js';
-import { runCli } from '../src/cli.js';
-import * as configFile from '../src/config-file.js';
-import { deliverQueue, renderDeliveryQueue } from '../src/deliver-queue.js';
-import { actors } from './fixture.js';
-import { canonicalText } from './github-fixture.js';
+import * as ci from '../../src/ci/ci.js';
+import { runCli } from '../../src/cli/cli.js';
+import * as configFile from '../../src/config/config-file.js';
+import { deliverQueue, renderDeliveryQueue } from '../../src/delivery/deliver-queue.js';
+import { actors } from '../fixtures/fixture.js';
+import { canonicalText } from '../fixtures/github-fixture.js';
 
 
 it('delivers by priority and approval age with conflicting labels unprioritized; reruns are empty', async () => {

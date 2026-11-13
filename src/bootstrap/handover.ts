@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import type { FactoryConfig } from './config.js';
-import { githubPages } from './pr-observation.js';
-import { taskCandidate } from './task-candidate.js';
-import { readinessForIssue } from './pr-observation.js';
-import { projectTaskStatus } from './task-status.js';
-import { operatingRules } from './operating-rules.js';
+import type { FactoryConfig } from '../config/config.js';
+import { githubPages } from '../pr/pr-observation.js';
+import { taskCandidate } from '../task/task-candidate.js';
+import { readinessForIssue } from '../pr/pr-observation.js';
+import { projectTaskStatus } from '../task/task-status.js';
+import { operatingRules } from '../config/operating-rules.js';
 
 /** Rebuild the inventory from recorded facts, without private conversational state. */
 export function handover(config: FactoryConfig, projectId: string, role: string, session: string) {

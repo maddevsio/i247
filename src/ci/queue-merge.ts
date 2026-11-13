@@ -1,12 +1,12 @@
-import { repositoryAlias, repositoryStorageKey } from './repository-alias.js';
+import { repositoryAlias, repositoryStorageKey } from '../github/repository-alias.js';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
-import type { FactoryConfig } from './config.js';
-import { github } from './pr-observation.js';
-import { VerbRefusal } from './verb-refusal.js';
+import type { FactoryConfig } from '../config/config.js';
+import { github } from '../pr/pr-observation.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 type Settings = FactoryConfig['projects'][string]['deliveryQueue'];
 type Candidate = { root: string; repository: string; pr: number; head: string; base: string; ref: string; owner: string };

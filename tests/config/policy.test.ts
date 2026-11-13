@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
-import { parseConfig } from '../src/config.js';
-import { defaultPolicy } from '../src/policy.js';
-import { startupContext } from '../src/bootstrap.js';
-import { renderBriefing } from '../src/output/briefing.js';
-import { validateNotesLength } from '../src/decision-notes.js';
-import { configuration } from './fixture.js';
+import { parseConfig } from '../../src/config/config.js';
+import { defaultPolicy } from '../../src/config/policy.js';
+import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { renderBriefing } from '../../src/output/briefing.js';
+import { validateNotesLength } from '../../src/config/decision-notes.js';
+import { configuration } from '../fixtures/fixture.js';
 
 it('resolves defaults, factory policy and partial project overrides without cross-project leakage', () => {
   const config = configuration();

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { commandHeartbeat, commandPhase, commandPhaseEnd, commandWaiting, withPhaseProgress } from '../src/command-progress.js';
+import { commandHeartbeat, commandPhase, commandPhaseEnd, commandWaiting, withPhaseProgress } from '../../src/cli/command-progress.js';
 
 afterEach(() => { vi.useRealTimers(); });
 

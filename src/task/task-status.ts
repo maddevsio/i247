@@ -1,17 +1,17 @@
-import { unmanagedIssueText } from './markdown-source.js';
-import { repositoryAlias } from './repository-alias.js';
-import type { NativeIssue } from './native-schema.js';
-import { readNativeIssue, nativeDependencies, nativePriority } from './native-read.js';
+import { unmanagedIssueText } from '../cli/markdown-source.js';
+import { repositoryAlias } from '../github/repository-alias.js';
+import type { NativeIssue } from '../native/native-schema.js';
+import { readNativeIssue, nativeDependencies, nativePriority } from '../native/native-read.js';
 import { english, translations, taskText } from './task-template.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { admissionRefusal } from './task-state.js';
-import * as commandStorage from './command-storage.js';
-import { evaluateAdvisory } from './advisory.js';
-import { resolvedDecision, decisionsFor } from './decisions.js';
-import { publicationOwner, pendingPublications } from './github-body.js';
-import { github, readinessForIssue, type PrObservation } from './pr-observation.js';
-import { supersedePublications } from './publication-state.js';
+import * as commandStorage from '../cli/command-storage.js';
+import { evaluateAdvisory } from '../bootstrap/advisory.js';
+import { resolvedDecision, decisionsFor } from '../config/decisions.js';
+import { publicationOwner, pendingPublications } from '../github/github-body.js';
+import { github, readinessForIssue, type PrObservation } from '../pr/pr-observation.js';
+import { supersedePublications } from '../publication/publication-state.js';
 import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
 
 /** Project canonical ownership and worker declarations; never infer acceptance or running from labels. */

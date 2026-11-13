@@ -1,10 +1,10 @@
-import { githubCliState, request, startup } from './github-cli-fixture.js';
+import { githubCliState, request, startup } from '../fixtures/github-cli-fixture.js';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import * as cli from '../src/cli.js';
-import * as fixture from './fixture.js';
-import { taskUrl } from './github-fixture.js';
+import * as cli from '../../src/cli/cli.js';
+import * as fixture from '../fixtures/fixture.js';
+import { taskUrl } from '../fixtures/github-fixture.js';
 
 
 it('runs a GitHub-only immutable-role tool command without a Store or actor fields in tool input', () => {

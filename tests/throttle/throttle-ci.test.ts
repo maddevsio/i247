@@ -1,14 +1,14 @@
-import { nativeGithubFixture } from './native-github-fixture.js';
-import { setNativePriority } from './native-fixture.js';
+import { nativeGithubFixture } from '../fixtures/native-github-fixture.js';
+import { setNativePriority } from '../fixtures/native-fixture.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import * as ci from '../src/ci.js';
-import * as observation from '../src/pr-observation.js';
-import * as processOwner from '../src/github-process.js';
-import { admitThrottleCi } from '../src/throttle-ci.js';
-import { dispatchCi } from '../src/queue-ci.js';
-import { withThrottle } from '../src/throttle-runtime.js';
-import { candidateSha, configuration, nativeCiEvidence } from './fixture.js';
-import { throttleScenario, throttleSnapshot } from './throttle-fixture.js';
+import * as ci from '../../src/ci/ci.js';
+import * as observation from '../../src/pr/pr-observation.js';
+import * as processOwner from '../../src/github/github-process.js';
+import { admitThrottleCi } from '../../src/throttle/throttle-ci.js';
+import { dispatchCi } from '../../src/ci/queue-ci.js';
+import { withThrottle } from '../../src/throttle/throttle-runtime.js';
+import { candidateSha, configuration, nativeCiEvidence } from '../fixtures/fixture.js';
+import { throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 let config: ReturnType<typeof configuration>;
 let initial: ReturnType<typeof ci.ciSnapshot>;

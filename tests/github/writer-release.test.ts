@@ -1,13 +1,13 @@
-import * as queue from '../src/deliver-queue.js';
+import * as queue from '../../src/delivery/deliver-queue.js';
 import * as processes from 'node:child_process';
 import * as fs from 'node:fs';
 import * as paths from 'node:path';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
-import { requireReleasedWriter } from '../src/writer-release.js';
-import { temporaryDirectory } from './temp-directory.js';
-import { schemaDocument } from '../src/command-schema.js';
-import { runCli } from '../src/cli.js';
-import { configuration } from './fixture.js';
+import { requireReleasedWriter } from '../../src/github/writer-release.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { schemaDocument } from '../../src/cli/command-schema.js';
+import { runCli } from '../../src/cli/cli.js';
+import { configuration } from '../fixtures/fixture.js';
 
 vi.mock('node:fs', { spy: true });
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
@@ -47,7 +47,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     }
     repositoryResult = undefined; check();
     remote = 'b'; refused(); remote = 'a'; common = '/another/.git'; refused(); common = '.git';
-    dirty = ' M src/cli.ts'; refused(); dirty = '';
+    dirty = ' M src/cli/cli.ts'; refused(); dirty = '';
     branch = 'HEAD'; marker = true; refused(); activated = true; check();
     saved = 'b'; refused(); saved = 'a';
     vi.mocked(fs.realpathSync).mockReturnValue('/another'); refused();

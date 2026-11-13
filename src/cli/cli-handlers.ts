@@ -1,8 +1,8 @@
-import { runConfigCli } from './config-cli.js';
-import { showOwnerReport } from './owner-report.js';
-import { runAdrCli } from './adr-cli.js';
+import { runConfigCli } from '../config/config-cli.js';
+import { showOwnerReport } from '../bootstrap/owner-report.js';
+import { runAdrCli } from '../adr/adr-cli.js';
 import type { CliContext } from './cli-input.js';
-import { showGithubInventory } from './github-inventory.js';
+import { showGithubInventory } from '../github/github-inventory.js';
 import { dispatchCliCi, showCliCi } from './cli-ci.js';
 import { deliverCliQueue } from './cli-delivery-queue.js';
 import { showCliCapacity, verifyCliRevision } from './cli-execution.js';

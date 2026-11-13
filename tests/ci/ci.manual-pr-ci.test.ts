@@ -1,12 +1,12 @@
-import type { ciSnapshot } from '../src/ci.js';
-import { readinessForIssue } from '../src/pr-observation.js';
+import type { ciSnapshot } from '../../src/ci/ci.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { runGithubCommand } from '../src/github-cli.js';
-import * as configFile from '../src/config-file.js';
-import { prCheck, publishReadiness } from '../src/pr-status.js';
-import { githubFixture } from './github-fixture.js';
-import { candidateSha, previousSha, nativeCiEvidence } from './fixture.js';
+import { runGithubCommand } from '../../src/github/github-cli.js';
+import * as configFile from '../../src/config/config-file.js';
+import { prCheck, publishReadiness } from '../../src/pr/pr-status.js';
+import { githubFixture } from '../fixtures/github-fixture.js';
+import { candidateSha, previousSha, nativeCiEvidence } from '../fixtures/fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;

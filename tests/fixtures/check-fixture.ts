@@ -1,4 +1,4 @@
-import type { CheckResult, CheckStage } from '../src/check-result.js';
+import type { CheckResult, CheckStage } from '../../src/quality/check-result.js';
 import { candidateSha } from './fixture.js';
 
 export function checkFixture(): CheckResult {

@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { commandPhase, withPhaseProgress } from './command-progress.ts';
+import { commandPhase, withPhaseProgress } from '../cli/command-progress.ts';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { waitForLock } from './node-lock.ts';

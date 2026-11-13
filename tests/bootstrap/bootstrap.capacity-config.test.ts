@@ -1,8 +1,8 @@
-import { config, directory, execute } from './capacity-command-fixture.js';
+import { config, directory, execute } from '../fixtures/capacity-command-fixture.js';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import * as bootstrapApi from '../src/bootstrap.js';
-import * as configApi from '../src/config.js';
+import * as bootstrapApi from '../../src/bootstrap/bootstrap.js';
+import * as configApi from '../../src/config/config.js';
 
 it('validates configured argv and relative source paths before command execution', () => {
   const configured = configApi.parseConfig({ ...config, capacitySource: { command: ['make', '-s', 'agent-capacity'], cwd: 'fleet', cacheFile: 'cache.json' } }, directory);

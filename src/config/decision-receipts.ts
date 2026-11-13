@@ -1,5 +1,5 @@
 import { decisionsFor } from './decision-policy.js';
-import { currentDecision, type BodyState } from './github-body.js';
+import { currentDecision, type BodyState } from '../github/github-body.js';
 import { decisionCarryover } from './decision-carryover.js';
 import type { FactoryConfig } from './config.js';
 type Contract = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string };

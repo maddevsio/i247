@@ -1,8 +1,8 @@
-import { config, directory, execute, external, observed } from './capacity-command-fixture.js';
+import { config, directory, execute, external, observed } from '../fixtures/capacity-command-fixture.js';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import * as capacity from '../src/capacity.js';
+import * as capacity from '../../src/capacity/capacity.js';
 
 it.each([
   ['snapshot', 300000], ['snapshot', 300001], ['provider', 300000], ['provider', 300001],

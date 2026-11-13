@@ -1,6 +1,6 @@
 import { availableParallelism } from 'node:os';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import configure from '../vitest.config.js';
+import configure from '../../vitest.config.js';
 
 vi.mock('node:os', () => ({ availableParallelism: vi.fn() }));
 beforeEach(() => {

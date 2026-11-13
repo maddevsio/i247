@@ -1,9 +1,9 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import recorded from './fixtures/attachments-full.json' with { type: 'json' };
-import { imageAttachments, downloadAttachments } from '../src/task-attachments.js';
-import { temporaryDirectory } from './temp-directory.js';
+import recorded from '../fixtures/attachments-full.json' with { type: 'json' };
+import { imageAttachments, downloadAttachments } from '../../src/task/task-attachments.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const url = 'https://images.example/a.png?one=1&two=2';

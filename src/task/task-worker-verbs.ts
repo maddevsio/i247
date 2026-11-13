@@ -1,5 +1,5 @@
-import { ciSnapshot } from './ci.js';
-import type { PublicationObservations } from './pr-status.js';
+import { ciSnapshot } from '../ci/ci.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
 
 import type { OwnedVerbInput } from './task-verb-input.js';
 import type { ReceiptContext } from './task-verb-receipt.js';

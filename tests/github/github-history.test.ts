@@ -1,16 +1,16 @@
-import { commandReceipt, finishCommand } from '../src/command-receipt.js';
+import { commandReceipt, finishCommand } from '../../src/cli/command-receipt.js';
 
 import { describe, expect, it } from 'vitest';
 
-import { boundHistory } from '../src/github-history.js';
+import { boundHistory } from '../../src/github/github-history.js';
 
-import { currentDecision, replaceBodyState, readBodyState, type BodyState } from '../src/github-body.js';
+import { currentDecision, replaceBodyState, readBodyState, type BodyState } from '../../src/github/github-body.js';
 
-import { canonicalState, canonicalText, bodyTime, taskUrl } from './github-fixture.js';
+import { canonicalState, canonicalText, bodyTime, taskUrl } from '../fixtures/github-fixture.js';
 
-import { candidateSha, previousSha } from './fixture.js';
+import { candidateSha, previousSha } from '../fixtures/fixture.js';
 
-import { VerbRefusal } from '../src/verb-refusal.js';
+import { VerbRefusal } from '../../src/cli/verb-refusal.js';
 
 const request = (id: string, status?: 'pending' | 'published' | 'superseded'): BodyState['requests'][number] => ({ id, digest: 'a'.repeat(64),
   publication: status ? { pr: 17, sha: candidateSha, workCycle: 1, status, error: null } : null });

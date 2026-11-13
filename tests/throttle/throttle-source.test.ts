@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
-import { throttleSource } from '../src/throttle-source.js';
-import { throttlePolicy, throttleSnapshot } from './throttle-fixture.js';
+import { throttleSource } from '../../src/throttle/throttle-source.js';
+import { throttlePolicy, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 vi.mock('node:fs', async original => ({ ...await original<object>() }));
 

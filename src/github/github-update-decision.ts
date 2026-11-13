@@ -1,13 +1,13 @@
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import { sha } from './github-update-input.js';
 import { z } from 'zod';
-import { authorize, type Actor } from './authorization.js';
-import type { FactoryConfig } from './config.js';
-import { decisionPermission, decisionsFor, requireEarlierDecisions } from './decisions.js';
+import { authorize, type Actor } from '../config/authorization.js';
+import type { FactoryConfig } from '../config/config.js';
+import { decisionPermission, decisionsFor, requireEarlierDecisions } from '../config/decisions.js';
 import { currentDecision, type BodyState } from './github-body.js';
 import type { Decision } from './github-update-input.js';
-import { github, type ReadinessConfig } from './pr-observation.js';
-import type { PublicationObservations } from './pr-status.js';
+import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
 
 export function decisionOperation(config: FactoryConfig, actor: Actor, observations?: PublicationObservations) {
   return (input: Decision, state: BodyState, settings: ReadinessConfig, now: string) => {

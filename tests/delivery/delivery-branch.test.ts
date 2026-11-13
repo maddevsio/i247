@@ -1,4 +1,4 @@
-import { deleteDeliveredBranch } from '../src/delivery-branch.js';
+import { deleteDeliveredBranch } from '../../src/delivery/delivery-branch.js';
 import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 

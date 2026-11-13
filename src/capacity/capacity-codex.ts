@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { readCodexLimits } from './capacity-codex-session.js';
 import { quotaHistory } from './capacity-history.js';
 import { failedQuota, observedQuota, QuotaFailure, quotaReason, quotaWindow, type ProductQuota } from './capacity-quota.js';
-import { defaultPolicy } from './policy.js';
+import { defaultPolicy } from '../config/policy.js';
 
 const windowSchema = z.object({ usedPercent: z.number().int().min(0).max(1000), windowDurationMins: z.number().int().positive().max(5259600).nullish(), resetsAt: z.number().int().positive().max(253402300799).nullish() });
 const balanceSchema = z.union([z.number(), z.string().max(64).regex(/^\d+(?:\.\d+)?$/).transform(Number)]).pipe(z.number().finite().nonnegative());

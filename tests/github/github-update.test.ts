@@ -1,11 +1,11 @@
-import * as ownerGithubUpdateFixture from './github-update-fixture.js';
+import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { inspect } from 'node:util';
 import { expect, it } from 'vitest';
-import * as ownerGithubUpdate from '../src/github-update.js';
-import * as ownerPrObservation from '../src/pr-observation.js';
-import { prCheck, prStatus, readinessMarkdown } from '../src/pr-status.js';
-import { projectTaskStatus, taskStatusMarkdown } from '../src/task-status.js';
-import { callTool, createGithubTools } from '../src/tools.js';
+import * as ownerGithubUpdate from '../../src/github/github-update.js';
+import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import { prCheck, prStatus, readinessMarkdown } from '../../src/pr/pr-status.js';
+import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
+import { callTool, createGithubTools } from '../../src/tools/tools.js';
 
 it('accepts the next result with thirty completed requests and retains the current receipt', () => {
   const state = ownerGithubUpdateFixture.updateState.f.state();

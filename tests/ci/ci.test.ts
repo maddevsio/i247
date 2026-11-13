@@ -1,9 +1,9 @@
-import { job, reply, run } from './ci-fixture.js';
+import { job, reply, run } from '../fixtures/ci-fixture.js';
 import * as childProcess from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { ciNext, ciSnapshot } from '../src/ci.js';
-import { parseConfig } from '../src/config.js';
-import { configuration as config, candidateSha as head } from './fixture.js';
+import { ciNext, ciSnapshot } from '../../src/ci/ci.js';
+import { parseConfig } from '../../src/config/config.js';
+import { configuration as config, candidateSha as head } from '../fixtures/fixture.js';
 
 it('observes only the selected project CI contract, without falling back to global CI', () => {
   const settings = config();

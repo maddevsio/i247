@@ -1,10 +1,10 @@
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import { z } from 'zod';
-import { type Actor } from './authorization.js';
-import type { FactoryConfig } from './config.js';
+import { type Actor } from '../config/authorization.js';
+import type { FactoryConfig } from '../config/config.js';
 import { type BodyState } from './github-body.js';
-import { github, type ReadinessConfig } from './pr-observation.js';
-import { observeTask } from './task-observation.js';
+import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { observeTask } from '../task/task-observation.js';
 
 function owned(state: BodyState, actor: Actor) {
   if (!state.assignment?.active || state.assignment.role !== actor.role || state.assignment.sessionId !== actor.sessionId) throw new VerbRefusal('Active GitHub assignment ownership required; next: Read task-status and reconcile the current assignment and PR head before retrying');

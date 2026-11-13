@@ -1,7 +1,7 @@
-import { progressWait } from './progress-wait.ts';
+import { progressWait } from '../runtime/progress-wait.ts';
 import * as paths from 'node:path';
 import * as files from 'node:fs';
-import { waitForLock } from './node-lock.ts';
+import { waitForLock } from '../runtime/node-lock.ts';
 import * as limitsState from './github-limits-state.ts';
 import { requestAdmission } from './github-limits-policy.ts';
 import * as responses from './github-limit-response.ts';

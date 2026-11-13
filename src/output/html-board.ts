@@ -1,4 +1,4 @@
-import type { projectBoard } from '../board.js';
+import type { projectBoard } from '../board/board.js';
 import { escapeHtml, htmlBars, htmlFacts, htmlTable } from './html.js';
 
 type Board = ReturnType<typeof projectBoard>;

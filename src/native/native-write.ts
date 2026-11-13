@@ -1,12 +1,12 @@
-import { repositoryAlias } from './repository-alias.js';
+import { repositoryAlias } from '../github/repository-alias.js';
 import { z } from 'zod';
-import { githubGraphqlRequest } from './github-graphql.js';
+import { githubGraphqlRequest } from '../github/github-graphql.js';
 import { readNativeIssue } from './native-read.js';
 import type { NativeOperation, NativePlan } from './native-plan.js';
 import { nativeTarget } from './native-plan.js';
 import { nativeCost } from './native-schema.js';
 import type { NativeIssue } from './native-schema.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** Every operation is independently observable; acknowledgements alone never mark completion. */
 export function nativeOperationState(issue: NativeIssue, operation: NativeOperation) {

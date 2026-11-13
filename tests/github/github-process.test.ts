@@ -1,6 +1,6 @@
 import * as child from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
-import { githubCore, githubExec, githubSpawn, GithubRateLimit, rethrowGithubRateLimit } from '../src/github-process.js';
+import { githubCore, githubExec, githubSpawn, GithubRateLimit, rethrowGithubRateLimit } from '../../src/github/github-process.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 afterEach(() => vi.resetAllMocks());
@@ -48,7 +48,7 @@ it('preserves rate-limit identity across domain recovery boundaries', () => {
 });
 
 it('counts all GitHub boundaries, reuses only the viewer and resets on the next command', async () => {
-  const { withGithubCommand } = await import('../src/github-process.js');
+  const { withGithubCommand } = await import('../../src/github/github-process.js');
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.mocked(child.execFileSync).mockReturnValue('{}');
   vi.mocked(child.spawnSync).mockReturnValue({ status: 0 } as ReturnType<typeof child.spawnSync>);

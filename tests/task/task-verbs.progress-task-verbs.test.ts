@@ -1,15 +1,15 @@
 import { performance } from 'node:perf_hooks';
 import { afterEach, expect, it, vi } from 'vitest';
-import { runTaskVerb } from '../src/task-verbs.ts';
-import { commandWaiting } from '../src/command-progress.ts';
-import * as context from '../src/task-verb-context.ts';
-import { configuration } from './fixture.ts';
+import { runTaskVerb } from '../../src/task/task-verbs.ts';
+import { commandWaiting } from '../../src/cli/command-progress.ts';
+import * as context from '../../src/task/task-verb-context.ts';
+import { configuration } from '../fixtures/fixture.ts';
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
-vi.mock('../src/task-verb-context.ts', () => ({ observeVerb: vi.fn() }));
+vi.mock('../../src/task/task-verb-context.ts', () => ({ observeVerb: vi.fn() }));
 
 it.each([
   ['deliver', { pr: 17 }], ['task-result', { pr: 17, summary: 'Result' }],

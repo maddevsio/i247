@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { taskPriority, priorityPolicy, deliveryBlocker, observeDeliveryBlocker, validatePriorityCatalog } from '../src/native-policy.js';
-import { configuration } from './fixture.js';
-import { nativeFixture, nativePage, nativeProcess, nativeRate, catalogFixture } from './native-fixture.js';
+import { taskPriority, priorityPolicy, deliveryBlocker, observeDeliveryBlocker, validatePriorityCatalog } from '../../src/native/native-policy.js';
+import { configuration } from '../fixtures/fixture.js';
+import { nativeFixture, nativePage, nativeProcess, nativeRate, catalogFixture } from '../fixtures/native-fixture.js';
 
 it('keeps ranks and switches configured while native options alone select policy', () => {
   const priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', option: 'Custom', rank: 80 }];

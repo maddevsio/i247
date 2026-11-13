@@ -1,6 +1,6 @@
-import { githubSpawn } from './github-process.js';
+import { githubSpawn } from '../github/github-process.js';
 import type { ciSnapshot } from './ci.js';
-import { boundedDiagnostic } from './check-execution.js';
+import { boundedDiagnostic } from '../quality/check-execution.js';
 
 /** Native job steps are visible before the workflow finishes; logs become available after the job. */
 export function failedCiStep(evidence: ReturnType<typeof ciSnapshot>) {

@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import * as board from '../src/board.js';
-import { runCli } from '../src/cli.js';
-import { throttleScenario, throttleSnapshot } from './throttle-fixture.js';
+import * as board from '../../src/board/board.js';
+import { runCli } from '../../src/cli/cli.js';
+import { throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 let scenario: ReturnType<typeof throttleScenario>;
 let path: string;

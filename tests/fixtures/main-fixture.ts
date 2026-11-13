@@ -1,5 +1,5 @@
 import { afterAll, expect, vi } from 'vitest';
-import { runMain } from '../src/main-entry.js';
+import { runMain } from '../../src/cli/main-entry.js';
 import { fixtureConfigFile } from './fixture.js';
 
 export const fixtureFile = fixtureConfigFile();
@@ -13,7 +13,7 @@ export async function invokeMain(args: string[]) {
   process.exitCode = undefined;
   process.env.PATH = '';
   try {
-    await runMain(['--quiet', ...args], new URL('../src/main.ts', import.meta.url).href);
+    await runMain(['--quiet', ...args], new URL('../../src/main.ts', import.meta.url).href);
     return { status: process.exitCode ?? 0, stdout: stdout.mock.calls.map(call => String(call[0])).join(''), stderr: stderr.mock.calls.map(call => String(call[0])).join('') };
   } finally {
     process.exitCode = previous;

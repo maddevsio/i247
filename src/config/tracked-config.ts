@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parse, YAMLParseError } from 'yaml';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import { parseConfig, type FactoryConfig } from './config.js';
 
 /** Read a YAML configuration with project roots resolved against its location. */

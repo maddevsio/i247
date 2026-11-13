@@ -1,4 +1,4 @@
-import { runtimeRoot, updateRuntime } from './harness-runtime.js';
+import { runtimeRoot, updateRuntime } from '../runtime/harness-runtime.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
 import { VerbRefusal } from './verb-refusal.js';
 

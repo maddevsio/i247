@@ -1,9 +1,9 @@
 import { readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { validateAdrCatalog } from '../src/adr-catalog.ts';
-import { parseAdr } from '../src/adr-document.ts';
-import { adrDirectory, adrRecord, adrSource, saveAdr } from './adr-fixtures.ts';
+import { validateAdrCatalog } from '../../src/adr/adr-catalog.ts';
+import { parseAdr } from '../../src/adr/adr-document.ts';
+import { adrDirectory, adrRecord, adrSource, saveAdr } from '../fixtures/adr-fixtures.ts';
 
 const catalog = adrDirectory;
 

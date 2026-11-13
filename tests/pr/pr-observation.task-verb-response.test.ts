@@ -1,9 +1,9 @@
-import { assign, data, recoverDelivery, review, run, verbState } from './task-verb-fixture.js';
+import { assign, data, recoverDelivery, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it } from 'vitest';
-import * as ownerPrObservation from '../src/pr-observation.js';
-import * as ownerTaskVerbs from '../src/task-verbs.js';
-import * as ownerVerbPublication from '../src/verb-publication.js';
-import * as ownerVerbRefusal from '../src/verb-refusal.js';
+import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import * as ownerTaskVerbs from '../../src/task/task-verbs.js';
+import * as ownerVerbPublication from '../../src/cli/verb-publication.js';
+import * as ownerVerbRefusal from '../../src/cli/verb-refusal.js';
 
 
 

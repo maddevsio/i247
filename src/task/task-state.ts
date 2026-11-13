@@ -1,5 +1,5 @@
-import { defaultPolicy, taskLabelEqual } from './policy.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { defaultPolicy, taskLabelEqual } from '../config/policy.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** State is an enumeration; omitted requests retain dependency-derived admission. */
 export function taskState(value: string | boolean | undefined): 'auto' | 'backlog' {

@@ -1,4 +1,4 @@
-import { defaultPolicy } from './policy.js';
+import { defaultPolicy } from '../config/policy.js';
 import { collectCodex } from './capacity-codex.js';
 import { collectClaude } from './capacity-claude.js';
 import { collectOpenCode } from './capacity-opencode.js';

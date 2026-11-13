@@ -1,4 +1,4 @@
-import { english, translations } from '../src/task-template.js';
+import { english, translations } from '../../src/task/task-template.js';
 
 /** Localized, complete task source shared by dependency and integration scenarios. */
 export const dependencyHeader = (value: string, label = 'Depends on') => {

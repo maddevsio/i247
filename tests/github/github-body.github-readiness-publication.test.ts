@@ -1,9 +1,9 @@
-import * as ownerGithubUpdateFixture from './github-update-fixture.js';
+import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { expect, it } from 'vitest';
-import { metadataEnd, metadataStart, replaceBodyState } from '../src/github-body.js';
-import * as ownerPrObservation from '../src/pr-observation.js';
-import { confirmPrCheck, prCheck, prStatus, publishReadiness, readinessMarkdown } from '../src/pr-status.js';
-import * as ownerTaskStatus from '../src/task-status.js';
+import { metadataEnd, metadataStart, replaceBodyState } from '../../src/github/github-body.js';
+import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import { confirmPrCheck, prCheck, prStatus, publishReadiness, readinessMarkdown } from '../../src/pr/pr-status.js';
+import * as ownerTaskStatus from '../../src/task/task-status.js';
 
 it('publishes the issue 12 result and independent review from its own configured facts', () => {
   ownerGithubUpdateFixture.updateState.f.config.projects.example.githubReadiness!.taskDefaults = ownerGithubUpdateFixture.configuration().projects.example.githubReadiness!.taskDefaults;

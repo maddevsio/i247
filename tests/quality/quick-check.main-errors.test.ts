@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
-import { canonicalState } from './github-fixture.js';
+import { canonicalState } from '../fixtures/github-fixture.js';
 
-vi.mock('../src/cli.js', () => ({ runCli: vi.fn() }));
+vi.mock('../../src/cli/cli.js', () => ({ runCli: vi.fn() }));
 afterEach(() => { process.exitCode = undefined; vi.restoreAllMocks(); });
 
 it('prints expected refusals on one stderr line with exit 2 and preserves unexpected failures', async () => {
@@ -15,12 +15,12 @@ it('prints expected refusals on one stderr line with exit 2 and preserves unexpe
     const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     if (!['unexpected', 'non-error', 'internal-code', 'internal-syntax'].includes(expected)) {
-      await import('../src/main.js');
+      await import('../../src/main.js');
       expect(stderr.mock.calls).toEqual([[entryStderr(expected)], ['github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n']]);
 
       expect(process.exitCode).toBe(2);
     } else {
-      await expect(import('../src/main.js')).rejects.toBe(error);
+      await expect(import('../../src/main.js')).rejects.toBe(error);
       expect(stderr.mock.calls).toEqual([['github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n']]);
       expect(process.exitCode).toBeUndefined();
     }
@@ -32,8 +32,8 @@ it('prints expected refusals on one stderr line with exit 2 and preserves unexpe
 
 it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 on one stderr line', async mode => {
   vi.resetModules();
-  const { readBodyState, replaceBodyState, metadataStart, metadataEnd } = await import('../src/github-body.js');
-  const { runCli } = await import('../src/cli.js');
+  const { readBodyState, replaceBodyState, metadataStart, metadataEnd } = await import('../../src/github/github-body.js');
+  const { runCli } = await import('../../src/cli/cli.js');
   const large = 'x'.repeat(65537);
   const state = canonicalState();
   state.execution = undefined;
@@ -50,16 +50,16 @@ it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 o
     }
   });
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  await import('../src/main.js');
+  await import('../../src/main.js');
   expect(stderr.mock.calls).toEqual([[mode === 'history'
     ? 'refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
     : mode === 'read' ? 'refused: Production metadata exceeds 65536-byte cap\n' : expect.stringMatching(/^refused: Metadata body cannot fit 60000-byte target within 65536-byte cap: largest protected fields requirements=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes\n$/)], ['github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n']]);
   expect(process.exitCode).toBe(2);
 });
 async function entryFailure(expected: string) {
-  const { GithubReserve, VerbRefusal } = await import('../src/verb-refusal.js');
-  const { runCli } = await import('../src/cli.js');
-  const { GithubRateLimit } = await import('../src/github-process.js');
+  const { GithubReserve, VerbRefusal } = await import('../../src/cli/verb-refusal.js');
+  const { runCli } = await import('../../src/cli/cli.js');
+  const { GithubRateLimit } = await import('../../src/github/github-process.js');
   const { z } = await import('zod');
   const schema = z.object({ profiles: z.object({ default: z.object({ effort: z.string() }) }) }).safeParse({ profiles: { default: { effort: 7 } } });
   const chooseError = () => {
@@ -88,14 +88,14 @@ function entryStderr(expected: string) {
 
 it('renders transient refusal with a shell-quoted retry command and exit 2', async () => {
   vi.resetModules();
-  const { runCli } = await import('../src/cli.js');
-  const { GithubTransient } = await import('../src/github-limit-error.js');
+  const { runCli } = await import('../../src/cli/cli.js');
+  const { GithubTransient } = await import('../../src/github/github-limit-error.js');
   vi.mocked(runCli).mockImplementation(() => { throw new GithubTransient('GitHub temporarily unavailable'); });
   const argv = process.argv;
   process.argv = ['node', 'main', 'deliver', '--session', "owner's"];
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   try {
-    await import('../src/main.js');
+    await import('../../src/main.js');
     expect(stderr.mock.calls[0][0]).toContain("refused: GitHub temporarily unavailable; retry: ");
     expect(stderr.mock.calls[0][0]).toContain("'deliver' '--session'");
     expect(process.exitCode).toBe(2);

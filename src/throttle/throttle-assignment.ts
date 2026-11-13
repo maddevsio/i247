@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import type { FactoryConfig } from './config.js';
-import type { Update } from './github-update-input.js';
-import { currentResult, pendingPublications, readBodyState } from './github-body.js';
-import { requirements } from './github-requirements.js';
-import { githubPages } from './pr-observation.js';
+import type { FactoryConfig } from '../config/config.js';
+import type { Update } from '../github/github-update-input.js';
+import { currentResult, pendingPublications, readBodyState } from '../github/github-body.js';
+import { requirements } from '../github/github-requirements.js';
+import { githubPages } from '../pr/pr-observation.js';
 import { readThrottleLedger, saveThrottleLedger, type ThrottleLedger } from './throttle-ledger.js';
 import { requireThrottle, throttleKey } from './throttle-runtime.js';
 import { withThrottleStore } from './throttle-store.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 const issueSchema = z.object({ number: z.number(), state: z.string(), body: z.string().nullable(), html_url: z.url(), pull_request: z.unknown().optional() });
 

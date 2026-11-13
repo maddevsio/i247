@@ -1,13 +1,13 @@
-import { assertBudget } from './github-budget.js';
+import { assertBudget } from '../fixtures/github-budget.js';
 import * as fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
-import * as template from '../src/finding-template.js';
-import * as rows from '../src/finding-rows.js';
-import { findingsProjection } from '../src/findings-projection.js';
-import { runCli } from '../src/cli.js';
-import * as fixtures from './fixture.js';
-import * as temporary from './temp-directory.js';
+import * as template from '../../src/findings/finding-template.js';
+import * as rows from '../../src/findings/finding-rows.js';
+import { findingsProjection } from '../../src/findings/findings-projection.js';
+import { runCli } from '../../src/cli/cli.js';
+import * as fixtures from '../fixtures/fixture.js';
+import * as temporary from '../fixtures/temp-directory.js';
 
 vi.mock('node:child_process', () => ({execFileSync: vi.fn()}));
 const text = '## Evidence\nLive path verified in every runtime.\n## Impact\nLost work.\n## Immediate correction\nSerialize.\n## Permanent fix\nGuard writes.';

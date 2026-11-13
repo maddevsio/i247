@@ -1,10 +1,10 @@
 import { expect, it, vi } from 'vitest';
-import { boardCi } from '../src/board-ci.js';
-import * as api from '../src/ci-api.js';
-import { candidateSha, configuration, nativeCiEvidence } from './fixture.js';
-import { graphqlHead } from './board-graphql-fixture.js';
+import { boardCi } from '../../src/board/board-ci.js';
+import * as api from '../../src/ci/ci-api.js';
+import { candidateSha, configuration, nativeCiEvidence } from '../fixtures/fixture.js';
+import { graphqlHead } from '../fixtures/board-graphql-fixture.js';
 
-vi.mock('../src/ci-api.js', () => ({ ciApi: vi.fn() }));
+vi.mock('../../src/ci/ci-api.js', () => ({ ciApi: vi.fn() }));
 function scenario() {
   const settings = configuration().projects.example.githubReadiness!;
   const native = nativeCiEvidence();

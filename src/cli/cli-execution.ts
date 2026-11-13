@@ -1,9 +1,9 @@
-import { authorize } from './authorization.js';
-import { throttleCapacity } from './throttle-runtime.js';
-import { loadConfig } from './config-file.js';
-import * as cliOutput from './output/cli.js';
+import { authorize } from '../config/authorization.js';
+import { throttleCapacity } from '../throttle/throttle-runtime.js';
+import { loadConfig } from '../config/config-file.js';
+import * as cliOutput from '../output/cli.js';
 import { VerbRefusal } from './verb-refusal.js';
-import { runVerification } from './verification.js';
+import { runVerification } from '../quality/verification.js';
 
 import type { CliContext } from './cli-input.js';
 

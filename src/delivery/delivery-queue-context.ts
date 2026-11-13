@@ -1,10 +1,10 @@
-import { observePriorityPolicies } from './native-policy.js';
+import { observePriorityPolicies } from '../native/native-policy.js';
 import { z } from 'zod';
-import { throttleQueueLimit } from './throttle-runtime.js';
-import { authorize, type Actor } from './authorization.js';
-import type { FactoryConfig } from './config.js';
-import { githubPages } from './pr-observation.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { throttleQueueLimit } from '../throttle/throttle-runtime.js';
+import { authorize, type Actor } from '../config/authorization.js';
+import type { FactoryConfig } from '../config/config.js';
+import { githubPages } from '../pr/pr-observation.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 const positive = z.number().int().positive().safe();
 const issueSchema = z.object({ number: positive, body: z.string(), html_url: z.url(), state: z.string().default('open'), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional() });

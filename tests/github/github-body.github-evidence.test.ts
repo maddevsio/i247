@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import * as ownerGithubBody from '../src/github-body.js';
-import { actors, candidateSha, previousSha } from './fixture.js';
-import { decided } from './github-body-fixture.js';
-import { bodyTime, taskUrl } from './github-fixture.js';
+import * as ownerGithubBody from '../../src/github/github-body.js';
+import { actors, candidateSha, previousSha } from '../fixtures/fixture.js';
+import { decided } from '../fixtures/github-body-fixture.js';
+import { bodyTime, taskUrl } from '../fixtures/github-fixture.js';
 
 
 it('requires current active independent assignment, role, exact SHA/cycle/scope and publication for decisions', () => {

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { throttleSchema } from '../src/throttle-schema.js';
-import { throttlePolicy } from './throttle-fixture.js';
+import { throttleSchema } from '../../src/throttle/throttle-schema.js';
+import { throttlePolicy } from '../fixtures/throttle-fixture.js';
 
 it('has no built-in levels, defaults spendCredits false and accepts explicitly configured buckets', () => {
   expect(throttleSchema.parse({})).toEqual({ providers: {}, github: {} });

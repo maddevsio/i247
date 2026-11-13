@@ -1,8 +1,8 @@
 import * as fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { withIssueWriter } from '../src/issue-writer.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { withIssueWriter } from '../../src/github/issue-writer.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 vi.mock('node:fs', async original => ({ ...await original<object>() }));
 
@@ -36,7 +36,7 @@ it('uses the account cache when no cache override is configured', () => {
 });
 
 it('excludes a separate process and recovers after abrupt holder exit', () => {
-  const script = `import { withIssueWriter } from ${JSON.stringify(new URL('../src/issue-writer.ts', import.meta.url).href)}; try { withIssueWriter('owner/repo', 8, () => process.exit(0)); } catch (error) { process.stderr.write(error.message); process.exit(2); }`;
+  const script = `import { withIssueWriter } from ${JSON.stringify(new URL('../../src/github/issue-writer.ts', import.meta.url).href)}; try { withIssueWriter('owner/repo', 8, () => process.exit(0)); } catch (error) { process.stderr.write(error.message); process.exit(2); }`;
   const child = () => spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { encoding: 'utf8' });
   withIssueWriter('owner/repo', 8, () => {
     const blocked = child();
@@ -48,7 +48,7 @@ it('excludes a separate process and recovers after abrupt holder exit', () => {
 });
 
 it('names the trusted writer identity and age on contention, keeping refusal immediate', async () => {
-  const { commandWaiting, withPhaseProgress } = await import('../src/command-progress.ts');
+  const { commandWaiting, withPhaseProgress } = await import('../../src/cli/command-progress.ts');
   const output = vi.fn();
   vi.spyOn(process.stderr, 'write').mockImplementation(line => { output(line); return true; });
   withPhaseProgress('task-result', () => withIssueWriter('owner/repo', 8, () => {
@@ -59,7 +59,7 @@ it('names the trusted writer identity and age on contention, keeping refusal imm
 });
 
 it.each(['{}', '{"owner":3,"startedAt":0}', '{"owner":"worker","startedAt":"bad"}', 'invalid'])('keeps unavailable writer identity unknown for %s', async record => {
-  const { withPhaseProgress } = await import('../src/command-progress.ts');
+  const { withPhaseProgress } = await import('../../src/cli/command-progress.ts');
   const output = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   withPhaseProgress('writer', () => withIssueWriter('owner/repo', 8, () => {
     vi.spyOn(fs, 'readFileSync').mockReturnValue(record);

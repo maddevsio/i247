@@ -1,5 +1,5 @@
 import { Kind, parse, visit, type SelectionSetNode } from 'graphql';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 // Owned queries deliberately avoid these deprecated spellings on every type.
 // Reviewed against GitHub breaking-changes 2026-11-13; fullDatabaseId or opaque id replaces databaseId.

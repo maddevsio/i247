@@ -1,9 +1,9 @@
-import { data, run, verbState } from './task-verb-fixture.js';
-import { assertBudget } from './github-budget.js';
+import { data, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { assertBudget } from '../fixtures/github-budget.js';
 import * as child from 'node:child_process';
 import { it, vi } from 'vitest';
-import * as configFile from '../src/config-file.js';
-import { runCli } from '../src/cli.js';
+import * as configFile from '../../src/config/config-file.js';
+import { runCli } from '../../src/cli/cli.js';
 
 it('binds exact-head PR observation, publication and compatibility gates to native CI reads', () => {
   const f = verbState.f;

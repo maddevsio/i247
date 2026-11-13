@@ -1,5 +1,5 @@
 import type { FactoryConfig } from './config.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 type Contract = NonNullable<FactoryConfig['projects'][string]['githubReadiness']>;
 
 /** Normalize legacy role selectors without changing their configured scope. */

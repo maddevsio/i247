@@ -1,15 +1,15 @@
-import * as decisionAssignment from './github-decision-assignment.js';
+import * as decisionAssignment from '../github/github-decision-assignment.js';
 import type { VerbContext } from './task-verb-context.js';
-import { githubGraphqlQuota } from './github-graphql.js';
-import * as nativePolicy from './native-policy.js';
-import { nativePriority, readNativeIssue } from './native-read.js';
-import { nativeCatalog } from './native-catalog.js';
-import { requireNativeDependencies } from './native-admission.js';
+import { githubGraphqlQuota } from '../github/github-graphql.js';
+import * as nativePolicy from '../native/native-policy.js';
+import { nativePriority, readNativeIssue } from '../native/native-read.js';
+import { nativeCatalog } from '../native/native-catalog.js';
+import { requireNativeDependencies } from '../native/native-admission.js';
 
-import { agentAlias, assignmentAlias } from './agent-alias.js';
-import type { FactoryConfig } from './config.js';
-import * as githubProcess from './github-process.js';
-import { GithubReserve, VerbRefusal } from './verb-refusal.js';
+import { agentAlias, assignmentAlias } from '../bootstrap/agent-alias.js';
+import type { FactoryConfig } from '../config/config.js';
+import * as githubProcess from '../github/github-process.js';
+import { GithubReserve, VerbRefusal } from '../cli/verb-refusal.js';
 
 import type { OwnedVerbInput } from './task-verb-input.js';
 import type { ReceiptContext } from './task-verb-receipt.js';

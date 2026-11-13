@@ -1,4 +1,4 @@
-import { defaultPolicy } from './policy.js';
+import { defaultPolicy } from '../config/policy.js';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { quotaHistory } from './capacity-history.js';

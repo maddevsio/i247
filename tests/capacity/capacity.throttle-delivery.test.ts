@@ -1,10 +1,10 @@
-import { add, run, queueState } from './delivery-queue-fixture.js';
+import { add, run, queueState } from '../fixtures/delivery-queue-fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
-import * as capacity from '../src/capacity.js';
-import { runTaskVerb } from '../src/task-verbs.js';
-import { withThrottle } from '../src/throttle-runtime.js';
-import { actors } from './fixture.js';
-import { throttleNow, throttlePolicy, throttleSnapshot } from './throttle-fixture.js';
+import * as capacity from '../../src/capacity/capacity.js';
+import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { withThrottle } from '../../src/throttle/throttle-runtime.js';
+import { actors } from '../fixtures/fixture.js';
+import { throttleNow, throttlePolicy, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 beforeEach(() => {
   queueState.config.projects.example.capacity.throttle = throttlePolicy();

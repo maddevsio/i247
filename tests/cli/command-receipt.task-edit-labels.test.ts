@@ -1,8 +1,8 @@
-import { setNativePriority } from './native-fixture.js';
-import { editing, template } from './task-edit-fixture.js';
+import { setNativePriority } from '../fixtures/native-fixture.js';
+import { editing, template } from '../fixtures/task-edit-fixture.js';
 import * as files from 'node:fs';
 import { expect, it } from 'vitest';
-import * as commandLifecycle from '../src/command-receipt.js';
+import * as commandLifecycle from '../../src/cli/command-receipt.js';
 
 
 it('keeps state transitions distinct and retries an interrupted backlog request with its original state', () => {

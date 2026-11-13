@@ -1,8 +1,8 @@
-import { nativeGithubFixture } from './native-github-fixture.js';
-import { scopedConfigFile } from './fixture.js';
+import { nativeGithubFixture } from '../fixtures/native-github-fixture.js';
+import { scopedConfigFile } from '../fixtures/fixture.js';
 import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { runCli } from '../src/cli.js';
+import { runCli } from '../../src/cli/cli.js';
 
 const fixtureFile = scopedConfigFile();
 

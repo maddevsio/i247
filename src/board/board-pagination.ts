@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import * as graphql from './github-graphql.js';
-import * as connections from './github-graphql-pagination.js';
+import * as graphql from '../github/github-graphql.js';
+import * as connections from '../github/github-graphql-pagination.js';
 import { boardLabels } from './board-graphql-schema.js';
 
 /** Board query shapes use the same traversal as native metadata observations. */

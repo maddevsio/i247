@@ -1,8 +1,8 @@
-import { assign, data, review, run, verbState } from './task-verb-fixture.js';
+import { assign, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it } from 'vitest';
-import { observePr, readinessForIssue } from '../src/pr-observation.js';
-import * as ownerPrStatus from '../src/pr-status.js';
-import * as ownerTaskStatus from '../src/task-status.js';
+import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import * as ownerPrStatus from '../../src/pr/pr-status.js';
+import * as ownerTaskStatus from '../../src/task/task-status.js';
 
 
 it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary scope and exposes a failed review in task and PR status', protocol => {

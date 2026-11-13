@@ -3,11 +3,11 @@ import { issueBody } from './github-execution-view.js';
 import { boundHistory } from './github-history.js';
 import type { IssueResponse } from './github-update-input.js';
 import { issueResponse } from './github-update-input.js';
-import { historyProtection } from './history-protection.js';
+import { historyProtection } from '../runtime/history-protection.js';
 import { withIssueWriter } from './issue-writer.js';
-import { github, observePull, type ReadinessConfig } from './pr-observation.js';
-import type { PublicationObservations } from './pr-status.js';
-import { supersedePublications } from './publication-state.js';
+import { github, observePull, type ReadinessConfig } from '../pr/pr-observation.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
+import { supersedePublications } from '../publication/publication-state.js';
 
 export function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig, observations?: PublicationObservations) {
   const pull = observations?.candidate?.pull;

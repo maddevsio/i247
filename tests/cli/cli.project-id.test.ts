@@ -1,10 +1,10 @@
-import { actors, updateState } from './github-update-fixture.js';
+import { actors, updateState } from '../fixtures/github-update-fixture.js';
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
-import * as cli from '../src/cli.js';
-import * as mutation from '../src/github-update.js';
-import * as projection from '../src/task-status.js';
-import { checkpointRequest } from './github-fixture.js';
+import * as cli from '../../src/cli/cli.js';
+import * as mutation from '../../src/github/github-update.js';
+import * as projection from '../../src/task/task-status.js';
+import { checkpointRequest } from '../fixtures/github-fixture.js';
 
 
 it('refuses the retired CLI selector before config or GitHub access, including Make environment input', () => {

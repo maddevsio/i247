@@ -1,9 +1,9 @@
-import { setNativePriority } from './native-fixture.js';
-import { add, queueState, run, withQueueRoot } from './delivery-queue-fixture.js';
+import { setNativePriority } from '../fixtures/native-fixture.js';
+import { add, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import * as ci from '../src/ci.js';
-import { candidateSha, nativeCiEvidence } from './fixture.js';
+import * as ci from '../../src/ci/ci.js';
+import { candidateSha, nativeCiEvidence } from '../fixtures/fixture.js';
 
 
 it('prepares a behind head once and delivers the verified merged candidate without repeating on rerun', async () => {

@@ -1,12 +1,12 @@
 import { repositoryStorageKey } from './repository-alias.js';
-import { storagePath } from './storage-path.js';
+import { storagePath } from '../runtime/storage-path.js';
 import { createHash } from 'node:crypto';
-import { commandWaiting, progressOwner } from './command-progress.js';
+import { commandWaiting, progressOwner } from '../cli/command-progress.js';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { acquireLock } from './node-lock.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { acquireLock } from '../runtime/node-lock.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** Cooperating writers on one host share a directory lock across checkouts and processes. */
 export function withIssueWriter<T>(repository: string, issue: number, operation: () => T): T {

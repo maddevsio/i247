@@ -1,8 +1,8 @@
-import * as ownerPrStatusFixture from './pr-status-fixture.js';
+import * as ownerPrStatusFixture from '../fixtures/pr-status-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import * as ownerCli from '../src/cli.js';
-import * as ownerPrObservation from '../src/pr-observation.js';
+import * as ownerCli from '../../src/cli/cli.js';
+import * as ownerPrObservation from '../../src/pr/pr-observation.js';
 
 
 it('rejects malformed/truncated native responses and bounds review pagination', () => {

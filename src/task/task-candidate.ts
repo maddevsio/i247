@@ -1,11 +1,11 @@
-import { repositoryAlias } from './repository-alias.js';
-import { integrationFields, prIntegration } from './pr-integration.js';
+import { repositoryAlias } from '../github/repository-alias.js';
+import { integrationFields, prIntegration } from '../pr/pr-integration.js';
 import { z } from 'zod';
-import { ciSnapshot } from './ci.js';
-import { baseBehind, github, type ReadinessConfig } from './pr-observation.js';
+import { ciSnapshot } from '../ci/ci.js';
+import { baseBehind, github, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { projectTaskStatus } from './task-status.js';
-import { decisionsFor } from './decisions.js';
-import { verdictText } from './output/status-summary.js';
+import { decisionsFor } from '../config/decisions.js';
+import { verdictText } from '../output/status-summary.js';
 
 type Status = ReturnType<typeof projectTaskStatus>;
 

@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
-import { transientRetryCommand } from '../src/retry-command.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { transientRetryCommand } from '../../src/runtime/retry-command.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -34,7 +34,7 @@ it('replays a direct Node entry with an absolute entry and loader from another c
 });
 
 function replayFrom(cwd: string) {
-  const command = transientRetryCommand(new URL('../src/main.ts', import.meta.url).href);
+  const command = transientRetryCommand(new URL('../../src/main.ts', import.meta.url).href);
   const result = spawnSync('/bin/sh', ['-c', command], { encoding: 'utf8', cwd });
   expect(result.status, result.stderr).toBe(0);
   return { command, stdout: result.stdout };

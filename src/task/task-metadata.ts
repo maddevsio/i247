@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { BodyState } from './github-body.js';
+import type { BodyState } from '../github/github-body.js';
 
 /** Unassigned task metadata supports durable creation and state-only edit receipts. */
 export function newTaskState(issue: string, body: string, now: string): BodyState {

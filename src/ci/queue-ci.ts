@@ -1,16 +1,16 @@
-import { progressQuiet } from './command-progress.js';
-import { repositoryStorageKey } from './repository-alias.js';
-import { withIssueWriter } from './issue-writer.js';
-import { admitThrottleCi } from './throttle-ci.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { progressQuiet } from '../cli/command-progress.js';
+import { repositoryStorageKey } from '../github/repository-alias.js';
+import { withIssueWriter } from '../github/issue-writer.js';
+import { admitThrottleCi } from '../throttle/throttle-ci.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { FactoryConfig } from './config.js';
+import type { FactoryConfig } from '../config/config.js';
 import { ciSnapshot } from './ci.js';
 import { candidateTitle } from './ci-identity.js';
 import { waitForCi } from './ci-wait.js';
-import { githubExec, rethrowGithubRateLimit } from './github-process.js';
+import { githubExec, rethrowGithubRateLimit } from '../github/github-process.js';
 
 import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
 

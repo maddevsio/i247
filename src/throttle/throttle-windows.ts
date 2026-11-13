@@ -1,4 +1,4 @@
-import type { CapacitySnapshot } from './capacity-schema.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 
 type Window = CapacitySnapshot['products'][number]['quota']['pools'][number]['windows'][number];
 

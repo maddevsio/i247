@@ -1,6 +1,6 @@
-import type { BodyState } from '../github-body.js';
+import type { BodyState } from '../github/github-body.js';
 import { aliasText } from './agent-identity.js';
-import type { prStatus } from '../pr-status.js';
+import type { prStatus } from '../pr/pr-status.js';
 import { text } from './text.js';
 import { verdictText } from './status-summary.js';
 export function renderPr(status: ReturnType<typeof prStatus>, metadata: BodyState | null): string {

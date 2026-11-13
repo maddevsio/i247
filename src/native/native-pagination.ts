@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { githubGraphqlRequest } from './github-graphql.js';
+import { githubGraphqlRequest } from '../github/github-graphql.js';
 import { nativeConnection, nativeCost } from './native-schema.js';
-import { githubGraphqlPages } from './github-graphql-pagination.js';
+import { githubGraphqlPages } from '../github/github-graphql-pagination.js';
 
 /** Bounded issue inventory for native priority observation. */
 export function nativeIssuePages<T extends z.ZodType>(repository: string, fields: string, schema: T) {

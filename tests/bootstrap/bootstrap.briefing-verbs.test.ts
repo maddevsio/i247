@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
-import { startupContext } from '../src/bootstrap.js';
-import { renderBriefing } from '../src/output/briefing.js';
-import { configuration, nativeCiEvidence } from './fixture.js';
-import { ciNext } from '../src/ci.js';
-import { ciActionableBrief } from '../src/ci-brief.js';
-import { renderCi } from '../src/output/ci-status.js';
+import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { renderBriefing } from '../../src/output/briefing.js';
+import { configuration, nativeCiEvidence } from '../fixtures/fixture.js';
+import { ciNext } from '../../src/ci/ci.js';
+import { ciActionableBrief } from '../../src/ci/ci-brief.js';
+import { renderCi } from '../../src/output/ci-status.js';
 
 it('advertises read commands and only permitted role verbs in both briefing formats', () => {
   const config = configuration();

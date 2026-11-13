@@ -1,8 +1,8 @@
-import { job, observe, reply, run } from './ci-fixture.js';
+import { job, observe, reply, run } from '../fixtures/ci-fixture.js';
 import * as childProcess from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { ciNext, ciSnapshot } from '../src/ci.js';
-import { configuration as config, candidateSha as head } from './fixture.js';
+import { ciNext, ciSnapshot } from '../../src/ci/ci.js';
+import { configuration as config, candidateSha as head } from '../fixtures/fixture.js';
 
 
 it('discovers only the latest run for the explicit full SHA and configured workflow', () => {

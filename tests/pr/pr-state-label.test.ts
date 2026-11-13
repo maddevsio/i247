@@ -1,15 +1,15 @@
-import { runTaskVerb } from '../src/task-verbs.js';
-import { actors } from './fixture.js';
+import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { actors } from '../fixtures/fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import * as readiness from '../src/pr-status.js';
-import { runCli } from '../src/cli.js';
+import * as readiness from '../../src/pr/pr-status.js';
+import { runCli } from '../../src/cli/cli.js';
 import type { execFileSync } from 'node:child_process';
-import * as stateLabels from '../src/pr-state-label.js';
-import { fixtureConfigFile } from './fixture.js';
-import * as observation from '../src/pr-observation.js';
+import * as stateLabels from '../../src/pr/pr-state-label.js';
+import { fixtureConfigFile } from '../fixtures/fixture.js';
+import * as observation from '../../src/pr/pr-observation.js';
 import { writeFileSync } from 'node:fs';
-import { canonicalText, githubFixture } from './github-fixture.js';
-import { readTrackedConfig as loadConfig } from '../src/tracked-config.js';
+import { canonicalText, githubFixture } from '../fixtures/github-fixture.js';
+import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
 
 const execute = vi.hoisted(() => vi.fn<typeof execFileSync>());
 vi.mock('node:child_process', () => ({ execFileSync: execute }));
@@ -17,7 +17,7 @@ afterEach(() => vi.restoreAllMocks());
 
 function labeled() {
   const f = githubFixture();
-  const example = loadConfig(new URL('../config/i247.yaml', import.meta.url).pathname).projects.i247.githubReadiness!;
+  const example = loadConfig(new URL('../../config/i247.yaml', import.meta.url).pathname).projects.i247.githubReadiness!;
   const config = observation.readinessForIssue(example, 8);
   const facts = observation.observePr(config, 17);
   facts.pull.draft = false;

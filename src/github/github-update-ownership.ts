@@ -1,12 +1,12 @@
-import { VerbRefusal } from './verb-refusal.js';
-import { authorize, type Actor } from './authorization.js';
-import { withOwnershipThrottle } from './throttle-assignment.js';
-import type { FactoryConfig } from './config.js';
-import { decisionPermission, decisionsFor } from './decisions.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { authorize, type Actor } from '../config/authorization.js';
+import { withOwnershipThrottle } from '../throttle/throttle-assignment.js';
+import type { FactoryConfig } from '../config/config.js';
+import { decisionPermission, decisionsFor } from '../config/decisions.js';
 import { type BodyState } from './github-body.js';
 import { requireDecisionAssignment } from './github-decision-assignment.js';
 import type { Update } from './github-update-input.js';
-import { type ReadinessConfig } from './pr-observation.js';
+import { type ReadinessConfig } from '../pr/pr-observation.js';
 
 export function applyOwnership(config: FactoryConfig, actor: Actor, input: Update, state: BodyState, settings: ReadinessConfig, now: string): boolean {
   return withOwnershipThrottle(config, input, () => ownershipOperation(config, actor, input, state, settings, now));

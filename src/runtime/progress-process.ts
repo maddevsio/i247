@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { commandWaiting, withPhaseProgress } from './command-progress.ts';
+import { commandWaiting, withPhaseProgress } from '../cli/command-progress.ts';
 
 /** Async child ownership keeps heartbeats alive even when the invoking process is synchronous. */
 export function progressProcess(command: string, args: string[]): Promise<number> {

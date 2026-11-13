@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
-import type { QueueContext } from '../src/delivery-queue-context.js';
-import { queueCandidates } from '../src/delivery-queue-selection.js';
-import { add, queueState } from './delivery-queue-fixture.js';
-import { actors } from './fixture.js';
-import { nativeFixture } from './native-fixture.js';
+import type { QueueContext } from '../../src/delivery/delivery-queue-context.js';
+import { queueCandidates } from '../../src/delivery/delivery-queue-selection.js';
+import { add, queueState } from '../fixtures/delivery-queue-fixture.js';
+import { actors } from '../fixtures/fixture.js';
+import { nativeFixture } from '../fixtures/native-fixture.js';
 
 it('orders approved queue candidates by native priority and refuses missing native inventory', () => {
   queueState.config.projects.example.priorities = ['high', 'low'];

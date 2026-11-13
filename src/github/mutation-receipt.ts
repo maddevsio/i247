@@ -1,11 +1,11 @@
 import { sha } from './github-update-input.js';
-import { agentAlias, assignmentAlias } from './agent-alias.js';
-import { commandReceipt } from './command-receipt.js';
+import { agentAlias, assignmentAlias } from '../bootstrap/agent-alias.js';
+import { commandReceipt } from '../cli/command-receipt.js';
 import { z } from 'zod';
-import type { Actor } from './authorization.js';
+import type { Actor } from '../config/authorization.js';
 import type { BodyState } from './github-body.js';
 import type { Update, Decision } from './github-update-input.js';
-import { github, type ReadinessConfig } from './pr-observation.js';
+import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 
 export function mutationPublication(input: Update | Decision, state: BodyState, settings: ReadinessConfig): BodyState['requests'][number]['publication'] {
   let publication: BodyState['requests'][number]['publication'] = null;

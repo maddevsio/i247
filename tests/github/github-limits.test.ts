@@ -2,11 +2,11 @@ import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { afterEach, expect, it, vi } from 'vitest';
-import { githubLimitsDirectory, changeGithubLimits } from '../src/github-limits-state.js';
-import { requestAdmission } from '../src/github-limits-policy.js';
-import { withGithubRequest } from '../src/github-limits.js';
-import { githubRequest } from '../src/github-request.js';
-import { githubRefusal, refusalDelay } from '../src/github-limit-response.js';
+import { githubLimitsDirectory, changeGithubLimits } from '../../src/github/github-limits-state.js';
+import { requestAdmission } from '../../src/github/github-limits-policy.js';
+import { withGithubRequest } from '../../src/github/github-limits.js';
+import { githubRequest } from '../../src/github/github-request.js';
+import { githubRefusal, refusalDelay } from '../../src/github/github-limit-response.js';
 
 const read = githubRequest(['api', 'graphql']);
 const write = githubRequest(['api', 'graphql'], JSON.stringify({ query: 'mutation{write}' }));
@@ -125,5 +125,5 @@ it('interprets envelope errors and retry/reset headers without matching issue bo
 
 async function reloadLimits() {
   vi.resetModules();
-  return (await import('../src/github-limits.js')).withGithubRequest;
+  return (await import('../../src/github/github-limits.js')).withGithubRequest;
 }

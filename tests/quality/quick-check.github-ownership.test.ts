@@ -1,4 +1,4 @@
-import * as ownerGithubUpdateFixture from './github-update-fixture.js';
+import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { expect, it } from 'vitest';
 
 

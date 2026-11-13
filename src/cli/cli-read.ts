@@ -1,14 +1,14 @@
-import * as adrOwner from './adr-project.js';
-import * as githubContext from './github-cli-context.js';
-import * as taskStatus from './task-status.js';
-import * as boardOwner from './board.js';
-import { throttleBoard } from './throttle-board.js';
-import { startupContext } from './bootstrap.js';
+import * as adrOwner from '../adr/adr-project.js';
+import * as githubContext from '../github/github-cli-context.js';
+import * as taskStatus from '../task/task-status.js';
+import * as boardOwner from '../board/board.js';
+import { throttleBoard } from '../throttle/throttle-board.js';
+import { startupContext } from '../bootstrap/bootstrap.js';
 import * as commands from './command-catalog.js';
-import { loadConfig } from './config-file.js';
-import * as handoverOwner from './handover.js';
-import { renderBoard } from './output/board.js';
-import * as cliOutput from './output/cli.js';
+import { loadConfig } from '../config/config-file.js';
+import * as handoverOwner from '../bootstrap/handover.js';
+import { renderBoard } from '../output/board.js';
+import * as cliOutput from '../output/cli.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 import { requireCliOptions, type CliContext } from './cli-input.js';

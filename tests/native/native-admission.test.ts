@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { requireNativeDependencies, observeDeliveryAdmission } from '../src/native-admission.js';
-import { configuration } from './fixture.js';
-import { nativeFixture, nativeProcess, nativeRate } from './native-fixture.js';
+import { requireNativeDependencies, observeDeliveryAdmission } from '../../src/native/native-admission.js';
+import { configuration } from '../fixtures/fixture.js';
+import { nativeFixture, nativeProcess, nativeRate } from '../fixtures/native-fixture.js';
 
 it('blocks new open prerequisites independently of the unchanged body requirements hash', () => {
   const issue = nativeFixture();

@@ -1,16 +1,16 @@
-import { commandPhase, commandWaiting } from './command-progress.js';
-import { repositoryStorageKey } from './repository-alias.js';
+import { commandPhase, commandWaiting } from '../cli/command-progress.js';
+import { repositoryStorageKey } from '../github/repository-alias.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
-import { capacitySnapshot } from './capacity.js';
-import type { CapacitySnapshot } from './capacity-schema.js';
-import type { FactoryConfig } from './config.js';
+import { capacitySnapshot } from '../capacity/capacity.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import type { FactoryConfig } from '../config/config.js';
 import { evaluateThrottle } from './throttle-evaluate.js';
 import { throttleBuckets } from './throttle-observation.js';
 import { throttleLines } from './throttle-output.js';
 import type { ThrottleStatus } from './throttle-schema.js';
 import { readThrottleState, saveThrottleState, withThrottleStore } from './throttle-store.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import { throttleSource } from './throttle-source.js';
 
 type Prepared = { snapshot: CapacitySnapshot; observedAt: number; identity: string };

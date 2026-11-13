@@ -2,11 +2,11 @@ import { afterEach, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { writeReferences } from '../src/reference-write.ts';
-import { commandReference } from '../src/reference-commands.ts';
-import { configurationReference } from '../src/reference-config.ts';
-import { workflowReference } from '../src/reference-workflow.ts';
-import { moduleReference } from '../src/reference-modules.ts';
+import { writeReferences } from '../../src/reference/reference-write.ts';
+import { commandReference } from '../../src/reference/reference-commands.ts';
+import { configurationReference } from '../../src/reference/reference-config.ts';
+import { workflowReference } from '../../src/reference/reference-workflow.ts';
+import { moduleReference } from '../../src/reference/reference-modules.ts';
 
 const scratch: string[] = [];
 afterEach(() => { for (const root of scratch.splice(0)) rmSync(root, { recursive: true, force: true }); });
@@ -20,16 +20,16 @@ function temporaryRoot() {
 function sourceFixture() {
   const root = temporaryRoot();
   const inputs: Record<string, string> = {
-    'src/commands.json': '{}',
-    'src/command-catalog.ts': 'export const commandCatalog = [];\n',
-    'src/command-schema.ts': 'schema source',
-    'src/command-output-schema.ts': 'output schema source',
-    'src/markdown-input.ts': 'markdown encoding source',
-    'src/github-update-input.ts': 'export const input = {};\n',
-    'src/config.ts': 'export const config = {};\n',
-    'src/policy.ts': 'export const policy = {};\n',
-    'src/reference-main.ts': "import { writeReferences } from './reference-write.js';\nwriteReferences('.');\n",
-    'src/reference-write.ts': 'export function writeReferences(root: string) {}\n',
+    'src/commands/commands.json': '{}',
+    'src/cli/command-catalog.ts': 'export const commandCatalog = [];\n',
+    'src/cli/command-schema.ts': 'schema source',
+    'src/cli/command-output-schema.ts': 'output schema source',
+    'src/cli/markdown-input.ts': 'markdown encoding source',
+    'src/github/github-update-input.ts': 'export const input = {};\n',
+    'src/config/config.ts': 'export const config = {};\n',
+    'src/config/policy.ts': 'export const policy = {};\n',
+    'src/reference/reference-main.ts': "import { writeReferences } from './reference-write.js';\nwriteReferences('.');\n",
+    'src/reference/reference-write.ts': 'export function writeReferences(root: string) {}\n',
     'examples/factory.yaml': 'projects:\n  i247: {}\n',
     '.github/workflows/check.yml': 'name: Check\non:\n  workflow_dispatch:\n',
     'package.json': JSON.stringify({ scripts: { check: 'npm run adr && npm test' } }),
@@ -72,7 +72,7 @@ it('publishes source-owned fields, existing operation schemas, workflow and modu
   expect(page('workflow')).toContain('"check": "npm run adr');
   expect(page('workflow')).toContain('workflow_dispatch:');
   const modules = page('implementation');
-  expect(modules).toContain('[src/reference-main.ts](../../src/reference-main.ts)');
+  expect(modules).toContain('[src/reference/reference-main.ts](../../src/reference/reference-main.ts)');
   expect(modules).toContain("'./reference-write.js'");
   expect(configuration).toMatch(/Source\/content revision \(SHA-256\): `[a-f0-9]{64}`/);
   writeReferences(root);
@@ -91,7 +91,7 @@ it('regenerates changed source evidence and leaves existing references intact on
   expect(readFileSync(target, 'utf8')).toContain('name: Revised workflow');
   expect(readFileSync(join(root, 'docs/reference/implementation.md'), 'utf8')).toContain('src/standalone.ts');
   const stable = readFileSync(target, 'utf8');
-  rmSync(join(root, 'src/commands.json'));
+  rmSync(join(root, 'src/commands/commands.json'));
   expect(() => writeReferences(root)).toThrow('ENOENT');
   expect(readFileSync(target, 'utf8')).toBe(stable);
   const empty = mkdtempSync(join(tmpdir(), 'reference-empty-'));

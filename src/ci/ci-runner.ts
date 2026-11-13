@@ -1,10 +1,10 @@
 import { appendFileSync, readFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { checkBrief, checkMarkdown, parseCheckResult } from './check-result.ts';
-import type { CheckResult } from './check-result.ts';
-import { executeStages, collectMetrics, persistCheck, boundedDiagnostic } from './check-execution.ts';
-import { markdownCodeBlock } from './check-markdown.ts';
+import { checkBrief, checkMarkdown, parseCheckResult } from '../quality/check-result.ts';
+import type { CheckResult } from '../quality/check-result.ts';
+import { executeStages, collectMetrics, persistCheck, boundedDiagnostic } from '../quality/check-execution.ts';
+import { markdownCodeBlock } from '../quality/check-markdown.ts';
 import { verifyCandidate } from './ci-identity.ts';
 
 /** Phase adapter keeps cache/install policy in the workflow; all phases share one report. */

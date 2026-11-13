@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import * as configApi from '../src/config.js';
-import { configuration } from './fixture.js';
+import * as configApi from '../../src/config/config.js';
+import { configuration } from '../fixtures/fixture.js';
 
 it('validates declared candidates without projecting or selecting a runtime', () => {
   const config = configuration();

@@ -1,5 +1,5 @@
-import type { projectBoard } from './board.js';
-import type { FactoryConfig } from './config.js';
+import type { projectBoard } from '../board/board.js';
+import type { FactoryConfig } from '../config/config.js';
 import { currentThrottle } from './throttle-runtime.js';
 
 /** Projection only; the transport reader and task ordering remain owned by board. */

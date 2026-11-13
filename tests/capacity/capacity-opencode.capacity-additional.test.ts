@@ -3,9 +3,9 @@ import { DatabaseSync } from 'node:sqlite';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { collectOpenCode } from '../src/capacity-opencode.js';
-import { collectKimi } from '../src/capacity-kimi.js';
-import { mockQuotaHttp, quotaSandbox, resetQuotaSandbox } from './quota-fixture.js';
+import { collectOpenCode } from '../../src/capacity/capacity-opencode.js';
+import { collectKimi } from '../../src/capacity/capacity-kimi.js';
+import { mockQuotaHttp, quotaSandbox, resetQuotaSandbox } from '../fixtures/quota-fixture.js';
 
 vi.mock('node:https', { spy: true });
 let directory: string;

@@ -1,9 +1,9 @@
-import { withConfigSnapshot } from './config-file.js';
+import { withConfigSnapshot } from '../config/config-file.js';
 import { runContext } from './cli-dispatch.js';
 import { cliHelp } from './cli-help.js';
 import { schemaDocument } from './command-schema.js';
 import { cliInput } from './cli-input.js';
-import { withThrottleCommand } from './throttle-command.js';
+import { withThrottleCommand } from '../throttle/throttle-command.js';
 import * as cliProgress from './cli-progress.js';
 
 /** CLI commands use the same schemas, identity binding and domain authorization. */

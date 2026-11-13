@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { FactoryConfig } from './config.js';
+import type { FactoryConfig } from '../config/config.js';
 
 export const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const id = z.number().int().positive();

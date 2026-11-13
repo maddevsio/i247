@@ -1,7 +1,7 @@
-import { assign, configured, data, review, run, verbState } from './task-verb-fixture.js';
+import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it, vi } from 'vitest';
-import * as githubProcess from '../src/github-process.js';
-import * as ownerTaskStatus from '../src/task-status.js';
+import * as githubProcess from '../../src/github/github-process.js';
+import * as ownerTaskStatus from '../../src/task/task-status.js';
 
 
 

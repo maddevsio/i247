@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { writeThrottleRecord } from './throttle-store.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 const ledgerSchema = z.object({
   assignments: z.array(z.object({ issue: z.number(), request: z.string(), assignment: z.string().nullable() })),

@@ -1,13 +1,13 @@
-import { readTrackedConfig as loadConfig } from '../src/tracked-config.js';
-import { scopedConfigFile } from './fixture.js';
-import { deliveryCandidate, assign, data, mergeCalls, review, run, verbState } from './task-verb-fixture.js';
+import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
+import { scopedConfigFile } from '../fixtures/fixture.js';
+import { deliveryCandidate, assign, data, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as child from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import * as ownerCli from '../src/cli.js';
-import * as ownerCommandReceipt from '../src/command-receipt.js';
-import * as ownerTaskObservation from '../src/task-observation.js';
-import * as ownerVerbRefusal from '../src/verb-refusal.js';
+import * as ownerCli from '../../src/cli/cli.js';
+import * as ownerCommandReceipt from '../../src/cli/command-receipt.js';
+import * as ownerTaskObservation from '../../src/task/task-observation.js';
+import * as ownerVerbRefusal from '../../src/cli/verb-refusal.js';
 
 const fixtureFile = scopedConfigFile();
 
@@ -151,7 +151,7 @@ it.each(['pr', 'issue'])('observes applied %s writes after a transient 503 befor
 it.each([true, false])('handles post-delivery label failure with transient=%s', transient => {
   deliveryCandidate();
   const settings = verbState.f.config.projects.example.githubReadiness!;
-  settings.stateLabels = loadConfig(new URL('../config/i247.yaml', import.meta.url).pathname).projects.i247.githubReadiness!.stateLabels;
+  settings.stateLabels = loadConfig(new URL('../../config/i247.yaml', import.meta.url).pathname).projects.i247.githubReadiness!.stateLabels;
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (args?.includes('graphql') && verbState.f.pull.merged) throw Object.assign(new Error('private'), { stderr: transient ? 'HTTP 502' : 'invalid request' });
@@ -192,8 +192,8 @@ function failAfterApplied(matches: (args: readonly string[]) => boolean) {
 
 it('repairs a transient closed-issue label failure through the warned deliver command', async () => {
   deliveryCandidate();
-  const labels = await import('../src/pr-state-label.js');
-  const { GithubTransient } = await import('../src/github-limit-error.js');
+  const labels = await import('../../src/pr/pr-state-label.js');
+  const { GithubTransient } = await import('../../src/github/github-limit-error.js');
   verbState.f.config.projects.example.githubReadiness!.issueStateLabels = {
     'in-progress': { name: 'in-progress', color: 'ededed' },
   };

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { scopedConfigFile } from './fixture.js';
+import { scopedConfigFile } from '../fixtures/fixture.js';
 
 const fixtureFile = scopedConfigFile();
 
@@ -8,6 +8,6 @@ it('main executes the same CLI entry and writes one bootstrap document', async (
   const previous = process.argv;
   process.argv = ['node','src/main.ts','--format','json','--config', fixtureFile.path,'--role','observer','--project','example','briefing'];
   const write = vi.spyOn(process.stdout,'write').mockReturnValue(true);
-  try { await import('../src/main.js'); expect(JSON.parse(String(write.mock.calls[0][0])).role).toBe('observer'); }
+  try { await import('../../src/main.js'); expect(JSON.parse(String(write.mock.calls[0][0])).role).toBe('observer'); }
   finally { process.argv=previous;write.mockRestore(); }
 });

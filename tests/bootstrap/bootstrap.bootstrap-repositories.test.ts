@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { expect, it } from 'vitest';
-import * as bootstrapOwner from '../src/bootstrap.js';
-import * as configOwner from '../src/config-file.js';
-import { targetExample, handoffTransport } from './bootstrap-fixture.js';
+import * as bootstrapOwner from '../../src/bootstrap/bootstrap.js';
+import * as configOwner from '../../src/config/config-file.js';
+import { targetExample, handoffTransport } from '../fixtures/bootstrap-fixture.js';
 
 it('routes generated status and delivery handoffs to each selected repository', () => {
   const transport = handoffTransport();

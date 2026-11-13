@@ -1,9 +1,9 @@
-import { githubGraphqlPages } from './github-graphql-pagination.js';
+import { githubGraphqlPages } from '../github/github-graphql-pagination.js';
 import { z } from 'zod';
 import { nativeConnection, nativeCost, nativeFieldValue, nativeReference, nativeValueSelection } from './native-schema.js';
 import { nativeIssueNode, nativeIssuePages } from './native-pagination.js';
-import { githubGraphqlRequest } from './github-graphql.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { githubGraphqlRequest } from '../github/github-graphql.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import { assertNativeIdentity } from './native-read.js';
 
 const schema = nativeReference.extend({ issueFieldValues: nativeConnection(nativeFieldValue) });

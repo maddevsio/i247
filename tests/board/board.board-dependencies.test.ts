@@ -1,7 +1,7 @@
-import { nativeTaskFixture } from './native-fixture.js';
-import * as ownerBoardFixture from './board-fixture.js';
+import { nativeTaskFixture } from '../fixtures/native-fixture.js';
+import * as ownerBoardFixture from '../fixtures/board-fixture.js';
 import { expect, it } from 'vitest';
-import * as ownerBoard from '../src/board.js';
+import * as ownerBoard from '../../src/board/board.js';
 
 
 it('reads native dependency state independently of prose for an existing canonical assignment', () => {

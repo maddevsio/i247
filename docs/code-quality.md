@@ -92,3 +92,11 @@ in #167 are:
 Tests follow these boundaries with common fixtures for shared transport and state.
 The task-header and priority algorithms retain their existing behavior pending
 replacement by native GitHub fields in #281.
+
+The organisation gate runs in both `make quick` and `make check`. Source domains
+live below `src/`; `.organisation.json` lists permitted top-level entry points and
+sets the maximum immediate file count per directory (64). Tests mirror source
+paths: `tests/task/task-status.test.ts` owns `src/task/task-status.ts`, and
+`task-status.requirements.test.ts` is a named variant of that same owner. Shared
+helpers and data live in `tests/fixtures/`. Every test must name an existing source
+owner; fixture helpers are counted toward their directory's file limit too.

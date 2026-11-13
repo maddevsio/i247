@@ -3,7 +3,7 @@ export const githubBodyByteLimit = 65536;
 export const defaultMetadataBudgetBytes = 60000;
 export const maximumMetadataBudgetBytes = 61440;
 
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** A final boundary also rejects oversized unmanaged bodies before transport. */
 export function assertBodyBudget(body: string, budget = defaultMetadataBudgetBytes) {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { expect, it } from 'vitest';
-import * as schemas from '../src/command-schema.js';
+import * as schemas from '../../src/cli/command-schema.js';
 
 it('preserves the safe-integer boundary in emitted JSON Schema and runtime validation', () => {
   const emitted = z.fromJSONSchema(schemas.schemaDocument('task-status').input);

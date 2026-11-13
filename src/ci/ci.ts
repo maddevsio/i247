@@ -1,7 +1,7 @@
 import { ciEvidence, ciResult, requestSchema, type CiConfig, type CiJob, type CiRequest } from './ci-evidence.js';
 import { inspectRun, testedCandidateSha } from './ci-run-observation.js';
 import { discoverRun } from './ci-run-selection.js';
-import { rethrowGithubRateLimit } from './github-process.js';
+import { rethrowGithubRateLimit } from '../github/github-process.js';
 
 /** One explicit authenticated observation; no watcher, cache, polling or production writes. */
 export function ciSnapshot(config: CiConfig, request: CiRequest, completedJobs = new Map<string, CiJob[]>()) {

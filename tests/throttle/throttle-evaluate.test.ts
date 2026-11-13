@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { evaluateThrottle } from '../src/throttle-evaluate.js';
-import { throttleBucket, throttleNow, throttleReset } from './throttle-fixture.js';
+import { evaluateThrottle } from '../../src/throttle/throttle-evaluate.js';
+import { throttleBucket, throttleNow, throttleReset } from '../fixtures/throttle-fixture.js';
 
 it('enters strictly below arbitrary levels, composes narrow caps and makes stop dominant', () => {
   const evaluate = (remaining: number) => evaluateThrottle([throttleBucket(remaining)], [], throttleNow);

@@ -2,8 +2,8 @@ import { afterAll } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from './temp-directory.js';
-import { readTrackedConfig as loadConfig } from '../src/tracked-config.js';
-import type { FactoryConfig } from '../src/config.js';
+import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
+import type { FactoryConfig } from '../../src/config/config.js';
 
 export const actors = {
   coordinator: { role: 'coordinator', sessionId: 'director' },
@@ -14,7 +14,7 @@ export const actors = {
 };
 
 export function configuration(): FactoryConfig {
-  const config = loadConfig(new URL('../config/i247.yaml', import.meta.url).pathname);
+  const config = loadConfig(new URL('../../config/i247.yaml', import.meta.url).pathname);
   config.projects = { example: config.projects.i247 ?? config.projects.example };
   config.projects.example.ci = { runners: 1, precedence: 'always', localCheck: 'full' };
   config.projects.example.priorities = ['high', 'medium', 'low'];

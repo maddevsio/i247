@@ -1,6 +1,6 @@
-import { loadConfig } from './config-file.js';
+import { loadConfig } from '../config/config-file.js';
 import { verbCommands } from './verb-cli.js';
-import { requireReleasedWriter } from './writer-release.js';
+import { requireReleasedWriter } from '../github/writer-release.js';
 
 import type { CliContext } from './cli-input.js';
 

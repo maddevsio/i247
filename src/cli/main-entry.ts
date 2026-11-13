@@ -1,7 +1,7 @@
-import { transientRetryCommand } from './retry-command.js';
-import { GithubTransient } from './github-limit-error.js';
+import { transientRetryCommand } from '../runtime/retry-command.js';
+import { GithubTransient } from '../github/github-limit-error.js';
 import { ZodError } from 'zod';
-import { withGithubCommand, GithubRateLimit } from './github-process.js';
+import { withGithubCommand, GithubRateLimit } from '../github/github-process.js';
 import { runCli } from './cli.js';
 import { GithubReserve, VerbRefusal } from './verb-refusal.js';
 

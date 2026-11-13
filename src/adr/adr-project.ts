@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { FactoryConfig } from './config.js';
+import type { FactoryConfig } from '../config/config.js';
 import { readAdrCatalog } from './adr-catalog.js';
 
 export function projectAdrRoot(project: FactoryConfig['projects'][string]) {

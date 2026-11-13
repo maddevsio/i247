@@ -2,13 +2,13 @@ import type { FactoryConfig } from './config.js';
 import * as filesystem from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { stringify } from 'yaml';
-import { githubExec } from './github-process.js';
+import { githubExec } from '../github/github-process.js';
 import { dirname, resolve, relative } from 'node:path';
 
 type Project = FactoryConfig['projects'][string];
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import { operationalValues, parseOperationalValue } from './operational-values.js';
 
 function variableName(key: string) { return `I247_${key.replace(/[^a-z0-9]/gi, '_').toUpperCase()}`; }

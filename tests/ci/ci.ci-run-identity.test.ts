@@ -1,8 +1,8 @@
-import { job, observe, reply, run } from './ci-fixture.js';
+import { job, observe, reply, run } from '../fixtures/ci-fixture.js';
 import * as childProcess from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { ciSnapshot } from '../src/ci.js';
-import { configuration as config, candidateSha as head, previousSha as merge } from './fixture.js';
+import { ciSnapshot } from '../../src/ci/ci.js';
+import { configuration as config, candidateSha as head, previousSha as merge } from '../fixtures/fixture.js';
 
 
 it('preserves run/job/source identity and terminal evidence', () => {

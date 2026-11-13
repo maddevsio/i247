@@ -1,10 +1,10 @@
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
-import { VerbRefusal } from './verb-refusal.js';
-import { maximumMetadataBudgetBytes } from './body-budget.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { maximumMetadataBudgetBytes } from '../github/body-budget.js';
 import { resolve } from 'node:path';
 import { statSync } from 'node:fs';
 import { z } from 'zod';
-import { throttleSchema } from './throttle-schema.js';
+import { throttleSchema } from '../throttle/throttle-schema.js';
 
 export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record']);
 const identifier = z.string().regex(/^[a-z][a-z0-9_-]*$/);

@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import * as observation from '../src/pr-observation.js';
-import { applyOwnership } from '../src/github-update-ownership.js';
-import { withOwnershipThrottle } from '../src/throttle-assignment.js';
-import type { Update } from '../src/github-update-input.js';
-import { replaceBodyState } from '../src/github-body.js';
-import { withThrottle } from '../src/throttle-runtime.js';
-import { canonicalState, canonicalText, taskUrl } from './github-fixture.js';
-import { actors, candidateSha, configuration } from './fixture.js';
-import { throttleNow, throttleScenario, throttleSnapshot } from './throttle-fixture.js';
+import * as observation from '../../src/pr/pr-observation.js';
+import { applyOwnership } from '../../src/github/github-update-ownership.js';
+import { withOwnershipThrottle } from '../../src/throttle/throttle-assignment.js';
+import type { Update } from '../../src/github/github-update-input.js';
+import { replaceBodyState } from '../../src/github/github-body.js';
+import { withThrottle } from '../../src/throttle/throttle-runtime.js';
+import { canonicalState, canonicalText, taskUrl } from '../fixtures/github-fixture.js';
+import { actors, candidateSha, configuration } from '../fixtures/fixture.js';
+import { throttleNow, throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 let config: ReturnType<typeof configuration>;
 let rows: { number: number; body: string | null; html_url: string; state: string }[];

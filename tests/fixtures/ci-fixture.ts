@@ -1,6 +1,6 @@
 import * as childProcess from 'node:child_process';
 import { afterAll, afterEach, vi } from 'vitest';
-import { ciSnapshot } from '../src/ci.js';
+import { ciSnapshot } from '../../src/ci/ci.js';
 import { configuration as config, candidateSha as head, nativeCiEvidence, twoTargetConfigFile } from './fixture.js';
 
 

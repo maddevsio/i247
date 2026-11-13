@@ -1,7 +1,7 @@
 import type { CliContext } from './cli-input.js';
 import { runInputCommand } from './cli-input-command.js';
 import { cliHandlers } from './cli-handlers.js';
-import { runGithubCommand } from './github-cli.js';
+import { runGithubCommand } from '../github/github-cli.js';
 import { runVerbCommand, verbCommands } from './verb-cli.js';
 import { runCliRuntime } from './cli-runtime.js';
 import { admitCliWriter } from './cli-admission.js';

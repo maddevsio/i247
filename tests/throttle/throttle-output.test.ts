@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { evaluateThrottle } from '../src/throttle-evaluate.js';
-import { throttleLines } from '../src/throttle-output.js';
-import { throttleBucket, throttleNow, throttleReset } from './throttle-fixture.js';
+import { evaluateThrottle } from '../../src/throttle/throttle-evaluate.js';
+import { throttleLines } from '../../src/throttle/throttle-output.js';
+import { throttleBucket, throttleNow, throttleReset } from '../fixtures/throttle-fixture.js';
 
 it('renders common state with every cause, reset and provider visibility override', () => {
   expect(throttleLines(undefined)).toEqual([]);

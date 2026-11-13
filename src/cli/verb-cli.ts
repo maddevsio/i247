@@ -1,9 +1,9 @@
 import { progressQuiet } from './command-progress.js';
-import { checkoutCommands } from './task-checkout.js';
+import { checkoutCommands } from '../task/task-checkout.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { readFileSync } from 'node:fs';
-import { loadConfig } from './config-file.js';
-import { runTaskVerb } from './task-verbs.js';
+import { loadConfig } from '../config/config-file.js';
+import { runTaskVerb } from '../task/task-verbs.js';
 
 export const verbCommands = ['task-assign', 'task-reconcile', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'task-cleanup', 'deliver'];
 

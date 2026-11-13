@@ -1,13 +1,13 @@
-import { assertBudget } from './github-budget.js';
+import { assertBudget } from '../fixtures/github-budget.js';
 import { vi } from 'vitest';
-import * as github from '../src/github-process.js';
-import * as graphql from '../src/github-graphql.js';
-import { config, directory, execute, external } from './capacity-command-fixture.js';
+import * as github from '../../src/github/github-process.js';
+import * as graphql from '../../src/github/github-graphql.js';
+import { config, directory, execute, external } from '../fixtures/capacity-command-fixture.js';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
 import { stringify } from 'yaml';
-import * as cli from '../src/cli.js';
+import * as cli from '../../src/cli/cli.js';
 
 it('provides a concise authorized CLI command with JSON only and no database', async () => {
   const path = join(directory, 'factory.yaml');

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { throttleBuckets } from '../src/throttle-observation.js';
-import { throttleNow, throttlePolicy, throttleReset, throttleSnapshot } from './throttle-fixture.js';
+import { throttleBuckets } from '../../src/throttle/throttle-observation.js';
+import { throttleNow, throttlePolicy, throttleReset, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 it('uses the least matching pool, without guessing account/model identities', () => {
   const snapshot = throttleSnapshot();

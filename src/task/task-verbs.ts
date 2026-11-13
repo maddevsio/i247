@@ -1,13 +1,13 @@
 import { alreadyAssigned } from './task-assignment-verbs.js';
-import type { Actor } from './authorization.js';
-import type { FactoryConfig } from './config.js';
-import type { PublicationObservations } from './pr-status.js';
+import type { Actor } from '../config/authorization.js';
+import type { FactoryConfig } from '../config/config.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
 import * as taskCleanup from './task-cleanup.js';
 import { deliverTask, markTaskReady } from './task-delivery-verbs.js';
 import { prepareVerbCandidate } from './task-verb-candidate.js';
 import { observeVerb } from './task-verb-context.js';
-import { githubProgressCounters } from './github-progress.js';
-import * as progressReporter from './command-progress.js';
+import { githubProgressCounters } from '../github/github-progress.js';
+import * as progressReporter from '../cli/command-progress.js';
 import { verbInput, type ActiveVerbInput } from './task-verb-input.js';
 import { verbOperation } from './task-verb-operation.js';
 import { prepareVerbPublication, publishVerb } from './task-verb-publication.js';

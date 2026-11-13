@@ -1,8 +1,8 @@
-import type { FactoryConfig } from './config.js';
+import type { FactoryConfig } from '../config/config.js';
 import { nativeDependencies, readNativeIssue } from './native-read.js';
 import { observeDeliveryBlocker } from './native-policy.js';
 import type { NativeIssue } from './native-schema.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** Relations are native readiness input even when task body requirements are unchanged. */
 export function requireNativeDependencies(issue: NativeIssue) {

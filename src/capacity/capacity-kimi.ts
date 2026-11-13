@@ -1,4 +1,4 @@
-import { defaultPolicy } from './policy.js';
+import { defaultPolicy } from '../config/policy.js';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';

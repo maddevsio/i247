@@ -1,10 +1,10 @@
 import * as crypto from 'node:crypto';
 import { z } from 'zod';
-import { boardPull } from './board-graphql-schema.js';
+import { boardPull } from '../board/board-graphql-schema.js';
 import { readBodyState } from './github-body.js';
 import { githubCompleteConnection as connection } from './github-graphql-pagination.js';
-import { requirementsText } from './markdown-source.js';
-import type { PrObservation, ReadinessConfig } from './pr-observation.js';
+import { requirementsText } from '../cli/markdown-source.js';
+import type { PrObservation, ReadinessConfig } from '../pr/pr-observation.js';
 const review = z.object({ url: z.string(), state: z.string(), author: z.object({ login: z.string() }), commit: z.object({ oid: z.string() }) });
 const check = z.object({ url: z.string(), name: z.string(), status: z.string(), conclusion: z.string().nullable() }).passthrough();
 const suite = z.object({ app: z.object({ slug: z.string() }), checkRuns: connection(check) }).passthrough();

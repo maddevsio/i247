@@ -1,14 +1,14 @@
-import { assertBudget } from './github-budget.js';
-import * as checkout from '../src/task-checkout.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { assertBudget } from '../fixtures/github-budget.js';
+import * as checkout from '../../src/task/task-checkout.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { runTaskVerb } from '../src/task-verbs.js';
-import { runCli } from '../src/cli.js';
-import { githubFixture } from './github-fixture.js';
-import { actors, candidateSha, fixtureConfigFile } from './fixture.js';
+import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { runCli } from '../../src/cli/cli.js';
+import { githubFixture } from '../fixtures/github-fixture.js';
+import { actors, candidateSha, fixtureConfigFile } from '../fixtures/fixture.js';
 
 const fixtureFile = fixtureConfigFile();
 afterAll(fixtureFile.remove);

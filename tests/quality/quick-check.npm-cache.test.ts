@@ -88,12 +88,13 @@ async function seedCacheProject(scratch: string) {
 
   // Execute the shipped dependency-free install adapter inside the isolated consumer.
   await files.mkdir(paths.join(project, 'src'));
+  for (const directory of ['cli', 'runtime', 'github', 'ci', 'quality']) await files.mkdir(paths.join(project, 'src', directory));
 
-  for (const name of ['ci-runner-main', 'ci-runner', 'ci-identity', 'check-result', 'check-result-parse', 'check-markdown', 'check-execution']) {
+  for (const name of ['ci/ci-runner-main', 'ci/ci-runner', 'ci/ci-identity', 'quality/check-result', 'quality/check-result-parse', 'quality/check-markdown', 'quality/check-execution']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
 
-  for (const name of ['command-progress-context', 'command-progress-wait', 'command-progress', 'progress-wait', 'github-auth-main', 'github-native', 'github-accounting', 'github-request', 'github-limits', 'github-limits-state', 'storage-path', 'github-limits-policy', 'github-limit-response', 'github-limit-error', 'verb-refusal', 'node-lock']) {
+  for (const name of ['cli/command-progress-context', 'cli/command-progress-wait', 'cli/command-progress', 'runtime/progress-wait', 'github/github-auth-main', 'github/github-native', 'github/github-accounting', 'github/github-request', 'github/github-limits', 'github/github-limits-state', 'runtime/storage-path', 'github/github-limits-policy', 'github/github-limit-response', 'github/github-limit-error', 'cli/verb-refusal', 'runtime/node-lock']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
   await files.copyFile('Makefile', paths.join(project, 'Makefile'));

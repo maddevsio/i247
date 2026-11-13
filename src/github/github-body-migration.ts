@@ -1,11 +1,11 @@
 import { repositoryAlias } from './repository-alias.js';
 import { z } from 'zod';
-import { type Actor } from './authorization.js';
+import { type Actor } from '../config/authorization.js';
 import { type BodyState } from './github-body.js';
 import { requirements } from './github-requirements.js';
 import { text } from './github-update-input.js';
-import { type ReadinessConfig } from './pr-observation.js';
-import { observeTask } from './task-observation.js';
+import { type ReadinessConfig } from '../pr/pr-observation.js';
+import { observeTask } from '../task/task-observation.js';
 
 export function initialState(config: ReadinessConfig, actor: Actor, issue: number, body: string, url: string, now: string, allowAssign: boolean, allowRelease: boolean): BodyState {
   const observed = observeTask(config, issue);

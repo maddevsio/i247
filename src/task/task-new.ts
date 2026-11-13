@@ -1,15 +1,15 @@
 import * as nativeTasks from './task-native.js';
-import { readNativeIssue } from './native-read.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { readNativeIssue } from '../native/native-read.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import { newTaskState } from './task-metadata.js';
 import { requestedPriority } from './task-priority.js';
 import { taskState } from './task-state.js';
-import { readBodyState, replaceBodyState } from './github-body.js';
-import { commandReceipt, finishCommand } from './command-receipt.js';
-import { githubExec as execFileSync } from './github-process.js';
+import { readBodyState, replaceBodyState } from '../github/github-body.js';
+import { commandReceipt, finishCommand } from '../cli/command-receipt.js';
+import { githubExec as execFileSync } from '../github/github-process.js';
 import { readFileSync } from 'node:fs';
-import { issueWriter } from './finding-authority.js';
-import { renderTaskNew } from './output/task-new.js';
+import { issueWriter } from '../findings/finding-authority.js';
+import { renderTaskNew } from '../output/task-new.js';
 import { type TaskCommand, english, translations, taskText, references } from './task-template.js';
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */

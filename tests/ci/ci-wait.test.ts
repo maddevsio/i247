@@ -1,11 +1,11 @@
-import * as ci from '../src/ci.js';
+import * as ci from '../../src/ci/ci.js';
 import * as childProcess from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
-import { waitForCi } from '../src/ci-wait.js';
-import { runCli } from '../src/cli.js';
-import { scopedConfigFile, configuration, nativeCiEvidence, candidateSha } from './fixture.js';
-import { startupContext } from '../src/bootstrap.js';
-import { renderBriefing } from '../src/output/briefing.js';
+import { waitForCi } from '../../src/ci/ci-wait.js';
+import { runCli } from '../../src/cli/cli.js';
+import { scopedConfigFile, configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
+import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { renderBriefing } from '../../src/output/briefing.js';
 
 const fixtureFile = scopedConfigFile();
 

@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { failedCiStep, failedStepTail, reportCiFailure } from '../src/ci-step-failure.js';
-import * as ci from '../src/ci.js';
+import { failedCiStep, failedStepTail, reportCiFailure } from '../../src/ci/ci-step-failure.js';
+import * as ci from '../../src/ci/ci.js';
 import { spawnSync } from 'node:child_process';
-import * as briefs from '../src/ci-brief.js';
-import { nativeCiEvidence } from './fixture.js';
+import * as briefs from '../../src/ci/ci-brief.js';
+import { nativeCiEvidence } from '../fixtures/fixture.js';
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
 afterEach(() => vi.resetAllMocks());
 function failing() {

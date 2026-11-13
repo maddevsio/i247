@@ -1,10 +1,10 @@
-import type { FactoryConfig } from './config.js';
-import { rankedPriorities } from './task-priority.js';
+import type { FactoryConfig } from '../config/config.js';
+import { rankedPriorities } from '../task/task-priority.js';
 import { nativePriority } from './native-read.js';
 import { nativeCatalog, nativeOption } from './native-catalog.js';
 import { priorityOptions } from './native-priority.js';
 import { readNativePriorityIssue, readNativePriorities, type NativePriorityIssue } from './native-priority-read.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 type Priorities = FactoryConfig['projects'][string]['priorities'];
 

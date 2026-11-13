@@ -1,6 +1,6 @@
-import { defaultPolicy } from './policy.js';
-import { VerbRefusal } from './verb-refusal.js';
-import { markdownLines } from './markdown-source.js';
+import { defaultPolicy } from '../config/policy.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { markdownLines } from '../cli/markdown-source.js';
 
 export type TaskCommand = (values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void) => void;
 

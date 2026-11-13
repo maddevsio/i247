@@ -1,10 +1,10 @@
-import { assertBudget } from './github-budget.js';
+import { assertBudget } from '../fixtures/github-budget.js';
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { beforeEach, expect, it, vi } from 'vitest';
-import * as verificationOwner from '../src/verification.js';
-import { runCli } from '../src/cli.js';
-import { scopedConfigFile, actors, candidateSha, configuration } from './fixture.js';
+import * as verificationOwner from '../../src/quality/verification.js';
+import { runCli } from '../../src/cli/cli.js';
+import { scopedConfigFile, actors, candidateSha, configuration } from '../fixtures/fixture.js';
 
 const fixtureFile = scopedConfigFile();
 

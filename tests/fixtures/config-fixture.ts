@@ -1,5 +1,5 @@
-import * as ownerConfigFile from '../src/tracked-config.js';
-import type { FactoryConfig } from '../src/config.js';
+import * as ownerConfigFile from '../../src/config/tracked-config.js';
+import type { FactoryConfig } from '../../src/config/config.js';
 
 
 export function configuration(): FactoryConfig {

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { checkBrief, checkMarkdown, parseCheckResult } from '../src/check-result.js';
-import { checkFixture, checkStage } from './check-fixture.js';
+import { checkBrief, checkMarkdown, parseCheckResult } from '../../src/quality/check-result.js';
+import { checkFixture, checkStage } from '../fixtures/check-fixture.js';
 
 it('renders one coherent result for agents and humans including stats and fenced diagnostics', () => {
   const report = checkFixture();

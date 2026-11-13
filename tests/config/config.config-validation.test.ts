@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import type { FactoryConfig } from '../src/config.js';
-import * as ownerConfig from '../src/config.js';
-import { configuration } from './config-fixture.js';
+import type { FactoryConfig } from '../../src/config/config.js';
+import * as ownerConfig from '../../src/config/config.js';
+import { configuration } from '../fixtures/config-fixture.js';
 
 
 it.each([

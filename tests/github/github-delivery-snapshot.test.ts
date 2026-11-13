@@ -1,18 +1,18 @@
-import * as nativeCi from '../src/ci.js';
-import { assertBudget } from './github-budget.js';
+import * as nativeCi from '../../src/ci/ci.js';
+import { assertBudget } from '../fixtures/github-budget.js';
 import * as child from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { githubFixture } from './github-fixture.js';
-import { snapshotFixture } from './delivery-snapshot-fixture.js';
-import { nativeCiEvidence, previousSha } from './fixture.js';
-import { githubDelivery } from '../src/github-delivery.js';
-import * as bulkCi from '../src/board-ci.js';
-import { VerbRefusal } from '../src/verb-refusal.js';
-import { deliverySnapshotQuery, githubDeliverySnapshot } from '../src/github-delivery-snapshot.js';
-import { observePr, readinessForIssue } from '../src/pr-observation.js';
-import { prStatus } from '../src/pr-readiness.js';
-import { graphqlBudget } from '../src/github-query-budget.js';
-import { commandAccounting, withGithubCommand } from '../src/github-accounting.js';
+import { githubFixture } from '../fixtures/github-fixture.js';
+import { snapshotFixture } from '../fixtures/delivery-snapshot-fixture.js';
+import { nativeCiEvidence, previousSha } from '../fixtures/fixture.js';
+import { githubDelivery } from '../../src/github/github-delivery.js';
+import * as bulkCi from '../../src/board/board-ci.js';
+import { VerbRefusal } from '../../src/cli/verb-refusal.js';
+import { deliverySnapshotQuery, githubDeliverySnapshot } from '../../src/github/github-delivery-snapshot.js';
+import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { prStatus } from '../../src/pr/pr-readiness.js';
+import { graphqlBudget } from '../../src/github/github-query-budget.js';
+import { commandAccounting, withGithubCommand } from '../../src/github/github-accounting.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
@@ -143,7 +143,7 @@ it('rethrows unexpected bulk CI errors without invoking the fallback', () => {
 
 it.each(['validation', 'transport', 'json'])('falls back for expected %s observation errors', async kind => {
   const { z } = await import('zod');
-  const { CiApiError } = await import('../src/ci-api.js');
+  const { CiApiError } = await import('../../src/ci/ci-api.js');
   const errors = { validation: new z.ZodError([]), transport: new CiApiError('github_unavailable'), json: new SyntaxError('Invalid JSON') };
   vi.mocked(bulkCi.boardCi).mockImplementation(() => { throw errors[kind as keyof typeof errors]; });
   f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });

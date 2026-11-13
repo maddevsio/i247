@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { beforeEach, vi } from 'vitest';
-import * as ownerPrObservation from '../src/pr-observation.js';
-import * as ownerTools from '../src/tools.js';
+import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import * as ownerTools from '../../src/tools/tools.js';
 import * as ownerFixture from './fixture.js';
 import * as ownerGithubFixture from './github-fixture.js';
 export const updateState = {} as { f: ReturnType<typeof ownerGithubFixture.githubFixture> };

@@ -1,9 +1,9 @@
 import { deliveryCi, incompleteDeliverySnapshot, legacyDeliverySnapshot } from './github-delivery-fallback.js';
-import type { PublicationObservations } from './pr-publication-types.js';
-import * as fields from './board-query.js';
+import type { PublicationObservations } from '../pr/pr-publication-types.js';
+import * as fields from '../board/board-query.js';
 import * as graphql from './github-graphql.js';
 import { decodeDeliverySnapshot } from './github-delivery-schema.js';
-import type { ReadinessConfig } from './pr-observation.js';
+import type { ReadinessConfig } from '../pr/pr-observation.js';
 
 /** One owned candidate query; large collections use the legacy complete readers. */
 export function deliverySnapshotQuery(pr: number, number: number) {

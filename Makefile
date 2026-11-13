@@ -28,4 +28,4 @@ check:
 PHASE ?= gates
 ci-check: export PHASE := $(PHASE)
 ci-check:
-	@node --experimental-strip-types src/ci-runner-main.ts "$$PHASE"
+	@node --experimental-strip-types src/ci/ci-runner-main.ts "$$PHASE"

@@ -3,13 +3,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runtimeRoot } from './harness-runtime.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { runtimeRoot } from '../runtime/harness-runtime.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** Check the executing source, not the target checkout or caller supplied identity. */
 export function requireReleasedWriter(testFixture: boolean, config: string, project: string): void {
   if (testFixture) return;
-  const source = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const source = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
   const git = (...args: string[]) => {
     const result = spawnSync('git', args, { cwd: source, encoding: 'utf8' });
     if (result.error || result.status !== 0) throw new Error('Writer revision unavailable');

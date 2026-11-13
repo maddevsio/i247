@@ -1,12 +1,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { storagePath } from '../src/storage-path.js';
-import * as aliases from '../src/repository-alias.js';
-import { runtimeRoot } from '../src/harness-runtime.js';
-import * as bodies from '../src/github-body.js';
-import { canonicalState, canonicalText, taskUrl } from './github-fixture.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { storagePath } from '../../src/runtime/storage-path.js';
+import * as aliases from '../../src/github/repository-alias.js';
+import { runtimeRoot } from '../../src/runtime/harness-runtime.js';
+import * as bodies from '../../src/github/github-body.js';
+import { canonicalState, canonicalText, taskUrl } from '../fixtures/github-fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 afterEach(() => vi.unstubAllEnvs());
 

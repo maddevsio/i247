@@ -1,7 +1,7 @@
 import { VerbRefusal } from './verb-refusal.js';
-import commandMetadata from './commands.json' with { type: 'json' };
+import commandMetadata from '../commands/commands.json' with { type: 'json' };
 import { z } from 'zod';
-import { capabilitySchema, type FactoryConfig } from './config.js';
+import { capabilitySchema, type FactoryConfig } from '../config/config.js';
 import { commandFields, schemaDocument, schemaFlags } from './command-schema.js';
 
 export const decisionNotesGuidance = 'The command writes the header <marker>: <VERDICT> @ <sha> and the request marker. Write only the body in NOTES: findings / Checked / For a human, as required; do not repeat the header or request marker.';

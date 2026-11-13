@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { expect, it } from 'vitest';
-import { scopedConfigFile } from './fixture.js';
+import { scopedConfigFile } from '../fixtures/fixture.js';
 
 const fixture = scopedConfigFile();
 

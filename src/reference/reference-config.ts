@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { configSchema } from './config.js';
-import { defaultPolicy } from './policy.js';
+import { configSchema } from '../config/config.js';
+import { defaultPolicy } from '../config/policy.js';
 import { jsonBlock, referencePage } from './reference-format.js';
 
 export function configurationReference(root: string): string {
@@ -13,5 +13,5 @@ export function configurationReference(root: string): string {
     '', '## Operating defaults', '', jsonBlock(defaultPolicy),
     '', '## Factory example', '', '```yaml', readFileSync(join(root, 'examples/factory.yaml'), 'utf8').trimEnd(), '```'];
   return referencePage(root, 'Configuration fields and examples',
-    ['src/config.ts', 'src/policy.ts', 'examples/factory.yaml'], content.join('\n'));
+    ['src/config/config.ts', 'src/config/policy.ts', 'examples/factory.yaml'], content.join('\n'));
 }

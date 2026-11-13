@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { rankedPriorities, requestedPriority } from '../src/task-priority.js';
-import { configuration } from './fixture.js';
-import { parseConfig } from '../src/config.js';
+import { rankedPriorities, requestedPriority } from '../../src/task/task-priority.js';
+import { configuration } from '../fixtures/fixture.js';
+import { parseConfig } from '../../src/config/config.js';
 
 it('orders rank descending with stable ties and derives missing ranks from position', () => {
   const config = configuration();

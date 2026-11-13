@@ -1,6 +1,6 @@
-import * as githubProcess from './github-process.js';
+import * as githubProcess from '../github/github-process.js';
 import { z } from 'zod';
-import { github } from './pr-observation.js';
+import { github } from '../pr/pr-observation.js';
 
 /** Absence is accepted only for GitHub's explicit HTTP 404 response. */
 function branch(repository: string, ref: string) {

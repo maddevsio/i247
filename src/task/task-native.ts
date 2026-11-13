@@ -1,20 +1,20 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import * as nativePlans from './native-plan.js';
-import * as nativeRelations from './native-graph.js';
-import * as nativePlanStore from './native-plan-store.js';
-import * as nativeAdmission from './native-admission.js';
-import * as catalogs from './native-catalog.js';
-import { readNativeIssue } from './native-read.js';
-import * as requirements from './github-requirements.js';
-import type { FactoryConfig } from './config.js';
-import * as nativeWrites from './native-write.js';
-import { acquireLock } from './node-lock.js';
-import { priorityOptions } from './native-priority.js';
+import * as nativePlans from '../native/native-plan.js';
+import * as nativeRelations from '../native/native-graph.js';
+import * as nativePlanStore from '../native/native-plan-store.js';
+import * as nativeAdmission from '../native/native-admission.js';
+import * as catalogs from '../native/native-catalog.js';
+import { readNativeIssue } from '../native/native-read.js';
+import * as requirements from '../github/github-requirements.js';
+import type { FactoryConfig } from '../config/config.js';
+import * as nativeWrites from '../native/native-write.js';
+import { acquireLock } from '../runtime/node-lock.js';
+import { priorityOptions } from '../native/native-priority.js';
 import * as taskTemplate from './task-template.js';
-import { VerbRefusal } from './verb-refusal.js';
-import * as aliases from './repository-alias.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import * as aliases from '../github/repository-alias.js';
 
 /** Explicit switches are the only relationship input; omission preserves existing native values. */
 export function taskNativeIntent(repository: string, values: Record<string, string | boolean | undefined>, priorities: FactoryConfig['projects'][string]['priorities'], creating: boolean): nativePlans.NativeIntent {

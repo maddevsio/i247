@@ -1,10 +1,10 @@
 import { progressQuiet } from './command-progress.js';
-import * as ciBrief from './ci-brief.js';
-import * as ciWait from './ci-wait.js';
-import * as ci from './ci.js';
-import { loadConfig } from './config-file.js';
-import * as cliOutput from './output/cli.js';
-import { dispatchCi } from './queue-ci.js';
+import * as ciBrief from '../ci/ci-brief.js';
+import * as ciWait from '../ci/ci-wait.js';
+import * as ci from '../ci/ci.js';
+import { loadConfig } from '../config/config-file.js';
+import * as cliOutput from '../output/cli.js';
+import { dispatchCi } from '../ci/queue-ci.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 import { requireCliOptions, type CliContext } from './cli-input.js';

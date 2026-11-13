@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { type BodyState } from './github-body.js';
-import { requirementsText as issueRequirements } from './markdown-source.js';
+import { requirementsText as issueRequirements } from '../cli/markdown-source.js';
 
 export const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 

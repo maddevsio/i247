@@ -1,11 +1,11 @@
-import { commandPhase, commandWaiting, progressQuiet } from './command-progress.js';
+import { commandPhase, commandWaiting, progressQuiet } from '../cli/command-progress.js';
 import { fileURLToPath } from 'node:url';
 import { storagePath } from './storage-path.js';
 import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { loadConfig } from './config-file.js';
+import { loadConfig } from '../config/config-file.js';
 import { runtimeSmoke } from './harness-runtime-smoke.js';
 
 /** All external execution is bounded here; callers may replace the process boundary. */

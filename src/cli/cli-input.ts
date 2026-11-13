@@ -1,4 +1,4 @@
-import { htmlOutput } from './output/html-output.js';
+import { htmlOutput } from '../output/html-output.js';
 import { validateCliFormat } from './cli-formats.js';
 import { cliOptions } from './command-schema.js';
 import { parseArgs, type ParseArgsConfig } from 'node:util';

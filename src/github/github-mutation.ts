@@ -1,9 +1,9 @@
 import { retainedOperation, retainedDigest } from './mutation-retry.js';
 import { mutationPublication, mutationReceipt } from './mutation-receipt.js';
 import { z } from 'zod';
-import { authorize, type Actor } from './authorization.js';
-import type { FactoryConfig } from './config.js';
-import * as decisionNotes from './decision-notes.js';
+import { authorize, type Actor } from '../config/authorization.js';
+import type { FactoryConfig } from '../config/config.js';
+import * as decisionNotes from '../config/decision-notes.js';
 import { initialState } from './github-body-migration.js';
 import { writeIssue } from './github-body-write.js';
 import { readBodyState, refusePendingPublication, type BodyState } from './github-body.js';
@@ -13,10 +13,10 @@ import { finishMutation, publicationError } from './github-publication.js';
 import { digest, refreshRequirements, requirements } from './github-requirements.js';
 import type { Decision, IssueResponse, Update } from './github-update-input.js';
 import { issueResponse, retryInput } from './github-update-input.js';
-import { github, observePull, readinessForIssue, verifyBodyWriter, type ReadinessConfig } from './pr-observation.js';
-import type { PublicationObservations } from './pr-status.js';
-import { retirePublications, supersedePublications } from './publication-state.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { github, observePull, readinessForIssue, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
+import { retirePublications, supersedePublications } from '../publication/publication-state.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 export function runMutation<T extends Update | Decision>(config: FactoryConfig, actor: Actor, raw: unknown,
   tool: 'github.update' | 'github.decision', schema: z.ZodType<T | z.infer<typeof retryInput>>,

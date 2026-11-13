@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { requirementsText } from '../src/markdown-source.js';
-import { requirements } from '../src/github-requirements.js';
+import { requirementsText } from '../../src/cli/markdown-source.js';
+import { requirements } from '../../src/github/github-requirements.js';
 
 const template = readFileSync('.github/ISSUE_TEMPLATE/task.md', 'utf8');
 const canonical = template.slice(template.indexOf('## Problem / goal')).trim();

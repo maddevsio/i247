@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
-import { github } from './pr-observation.js';
+import { github } from '../pr/pr-observation.js';
 
 /** Expiry is observed from GitHub; failed observations never imply expiration. */
 export function operatingRules(project: FactoryConfig['projects'][string], role: string) {

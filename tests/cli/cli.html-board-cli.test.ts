@@ -1,6 +1,6 @@
-import { boardState, issue, owned, pull } from './board-fixture.js';
-import { fixtureConfigFile } from './fixture.js';
-import { runCli } from '../src/cli.js';
+import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
+import { fixtureConfigFile } from '../fixtures/fixture.js';
+import { runCli } from '../../src/cli/cli.js';
 import { readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { expect, it } from 'vitest';

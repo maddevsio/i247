@@ -1,11 +1,11 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { writeFileSync, readFileSync, readdirSync } from 'node:fs';
-import { taskNativeIntent, taskNativeKey, publishTaskNative, prepareTaskNative, taskAdmissionLabels } from '../src/task-native.js';
-import { configuration } from './fixture.js';
-import { catalogFixture, nativeFixture, nativePage, nativeProcess, nativeRate, nativeProjectFixture } from './native-fixture.js';
-import { temporaryDirectory } from './temp-directory.js';
-import { acquireLock } from '../src/node-lock.js';
+import { taskNativeIntent, taskNativeKey, publishTaskNative, prepareTaskNative, taskAdmissionLabels } from '../../src/task/task-native.js';
+import { configuration } from '../fixtures/fixture.js';
+import { catalogFixture, nativeFixture, nativePage, nativeProcess, nativeRate, nativeProjectFixture } from '../fixtures/native-fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { acquireLock } from '../../src/runtime/node-lock.js';
 
 it('resolves only explicit native switches, including clear versus preserve, with stable retry keys', () => {
   const process = nativeProcess(query => ({ repository: { issue: nativeFixture(Number(/issue\(number:(\d+)\)/.exec(query)![1])) }, rateLimit: nativeRate }));

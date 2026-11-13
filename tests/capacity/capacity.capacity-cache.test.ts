@@ -1,7 +1,7 @@
-import { config, execute, external, observed } from './capacity-command-fixture.js';
+import { config, execute, external, observed } from '../fixtures/capacity-command-fixture.js';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import * as capacity from '../src/capacity.js';
+import * as capacity from '../../src/capacity/capacity.js';
 
 it.each(['ETIMEDOUT', 'ENOBUFS', 'ENOENT'])('bounds source failures and retries repeated %s', async (code) => {
   execute.mockReturnValue({ status: null, stdout: '', stderr: 'PRIVATE_SECRET', error: Object.assign(new Error('PRIVATE_SECRET'), { code }), pid: 1, output: [], signal: null });

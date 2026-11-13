@@ -1,14 +1,14 @@
-import { assign, configured, data, review, run, verbState } from './task-verb-fixture.js';
+import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it } from 'vitest';
-import * as ownerCli from '../src/cli.js';
-import * as ownerGithubUpdate from '../src/github-update.js';
-import { observePr, readinessForIssue } from '../src/pr-observation.js';
-import { prCheck, prStatus } from '../src/pr-status.js';
-import * as ownerTaskStatus from '../src/task-status.js';
-import * as ownerVerbRefusal from '../src/verb-refusal.js';
-import { temporaryDirectory } from './temp-directory.js';
+import * as ownerCli from '../../src/cli/cli.js';
+import * as ownerGithubUpdate from '../../src/github/github-update.js';
+import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { prCheck, prStatus } from '../../src/pr/pr-status.js';
+import * as ownerTaskStatus from '../../src/task/task-status.js';
+import * as ownerVerbRefusal from '../../src/cli/verb-refusal.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 
 it('assigns replacement ordinals within a cycle, keeps retries stable and projects distinct thread identities', () => {

@@ -1,10 +1,10 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { writeFileSync } from 'node:fs';
-import { runTaskNew } from '../src/task-new.js';
-import { runTaskEdit } from '../src/task-edit.js';
-import { readBodyState } from '../src/github-body.js';
-import { nativeTaskCase, taskSource } from './task-native-command-fixture.js';
+import { runTaskNew } from '../../src/task/task-new.js';
+import { runTaskEdit } from '../../src/task/task-edit.js';
+import { readBodyState } from '../../src/github/github-body.js';
+import { nativeTaskCase, taskSource } from '../fixtures/task-native-command-fixture.js';
 
 it('creates native tasks with a safe pending label, completes native readback then admits and retries without duplicate creation', () => nativeTaskCase(s => {
     const write = (text: string) => s.output.push(text);

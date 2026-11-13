@@ -1,10 +1,10 @@
 import { readTrackedConfig } from './tracked-config.js';
 import { readOperational, writeOperational } from './operational-store.js';
-import { VerbRefusal } from './verb-refusal.js';
-import type { CliContext } from './cli-input.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import type { CliContext } from '../cli/cli-input.js';
 import { applyOperational, operationalValues, parseOperationalValue } from './operational-values.js';
 import { authorize } from './authorization.js';
-import { requireReleasedWriter } from './writer-release.js';
+import { requireReleasedWriter } from '../github/writer-release.js';
 
 export function runConfigCli({ values, positionals, output }: CliContext) {
   if (!values.config) throw new VerbRefusal('config requires --config');

@@ -1,10 +1,10 @@
-import type { Actor } from './authorization.js';
+import type { Actor } from '../config/authorization.js';
 import { digest } from './github-requirements.js';
-import type { FactoryConfig } from './config.js';
+import type { FactoryConfig } from '../config/config.js';
 import { z } from 'zod';
 import { retryInput, issueResponse, type Update, type Decision } from './github-update-input.js';
 import { readBodyState } from './github-body.js';
-import { github } from './pr-observation.js';
+import { github } from '../pr/pr-observation.js';
 
 export function retainedOperation(config: FactoryConfig, input: z.infer<typeof retryInput>, tool: 'github.update' | 'github.decision'): unknown {
   const settings = config.projects[input.projectId]?.githubReadiness;

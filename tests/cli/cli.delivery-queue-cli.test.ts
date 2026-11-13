@@ -1,13 +1,13 @@
-import { add, queueState, root, run } from './delivery-queue-fixture.js';
+import { add, queueState, root, run } from '../fixtures/delivery-queue-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
-import * as cliOwner from '../src/cli.js';
-import { parseConfig } from '../src/config.js';
-import { renderDeliveryQueue } from '../src/deliver-queue.js';
-import { GithubRateLimit } from '../src/github-process.js';
-import { temporaryDirectory } from './temp-directory.js';
+import * as cliOwner from '../../src/cli/cli.js';
+import { parseConfig } from '../../src/config/config.js';
+import { renderDeliveryQueue } from '../../src/delivery/deliver-queue.js';
+import { GithubRateLimit } from '../../src/github/github-process.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 it('routes CLI text and JSON and refuses extraneous selectors', async () => {
   const temp = temporaryDirectory('queue-');

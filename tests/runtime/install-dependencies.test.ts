@@ -2,9 +2,9 @@ import * as child from 'node:child_process';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { installDependencies } from '../src/install-dependencies.js';
-import { acquireLock } from '../src/node-lock.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { installDependencies } from '../../src/runtime/install-dependencies.js';
+import { acquireLock } from '../../src/runtime/node-lock.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 vi.mock('node:child_process');
 

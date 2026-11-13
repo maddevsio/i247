@@ -1,7 +1,7 @@
 import type { CliContext } from './cli-input.js';
-import * as findingOwner from './finding.js';
-import * as taskEditOwner from './task-edit.js';
-import * as taskNewOwner from './task-new.js';
+import * as findingOwner from '../findings/finding.js';
+import * as taskEditOwner from '../task/task-edit.js';
+import * as taskNewOwner from '../task/task-new.js';
 
 export function runInputCommand(context: CliContext) {
   const { command, values, positionals, write } = context;

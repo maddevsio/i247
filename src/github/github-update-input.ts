@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import * as decisionNotes from './decision-notes.js';
+import * as decisionNotes from '../config/decision-notes.js';
 import { checkpointFactsSchema, progressSchema } from './github-body.js';
 
 export const text = z.string().trim().min(1).max(4096);

@@ -1,12 +1,12 @@
-import { setNativePriority, nativeTaskFixture } from './native-fixture.js';
-import { scopedConfigFile } from './fixture.js';
+import { setNativePriority, nativeTaskFixture } from '../fixtures/native-fixture.js';
+import { scopedConfigFile } from '../fixtures/fixture.js';
 import { writeFileSync } from 'node:fs';
-import * as ownerBoardFixture from './board-fixture.js';
+import * as ownerBoardFixture from '../fixtures/board-fixture.js';
 import { expect, it } from 'vitest';
-import * as ownerBoard from '../src/board.js';
-import * as ownerCli from '../src/cli.js';
-import * as ownerOutputBoard from '../src/output/board.js';
-import * as ownerGithubFixture from './github-fixture.js';
+import * as ownerBoard from '../../src/board/board.js';
+import * as ownerCli from '../../src/cli/cli.js';
+import * as ownerOutputBoard from '../../src/output/board.js';
+import * as ownerGithubFixture from '../fixtures/github-fixture.js';
 
 const fixtureFile = scopedConfigFile();
 

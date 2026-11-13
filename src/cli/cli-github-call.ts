@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
-import { loadConfig } from './config-file.js';
-import { renderDecision, renderUpdate } from './output/cli.js';
-import { callTool, createGithubTools } from './tools.js';
+import { loadConfig } from '../config/config-file.js';
+import { renderDecision, renderUpdate } from '../output/cli.js';
+import { callTool, createGithubTools } from '../tools/tools.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 import type { CliContext } from './cli-input.js';

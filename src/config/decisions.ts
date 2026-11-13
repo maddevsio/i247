@@ -2,10 +2,10 @@ import { configuredDecision, roleDecision } from './decision-receipts.js';
 export { configuredDecision, roleDecision } from './decision-receipts.js';
 import { decisionsFor } from './decision-policy.js';
 export { decisionsFor, validateDecisionNotes, decisionPermission } from './decision-policy.js';
-import type { ReadinessConfig } from './pr-observation.js';
-import { VerbRefusal } from './verb-refusal.js';
+import type { ReadinessConfig } from '../pr/pr-observation.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import type { FactoryConfig } from './config.js';
-import type { BodyState } from './github-body.js';
+import type { BodyState } from '../github/github-body.js';
 type Contract = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string };
 
 /** Later purposes use the same prerequisites for assignment and recording. */

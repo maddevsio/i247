@@ -1,11 +1,11 @@
-import type { Actor } from './authorization.js';
-import { ciSnapshot } from './ci.js';
-import type { FactoryConfig } from './config.js';
-import { GithubRateLimit } from './github-process.js';
-import { readinessForIssue } from './pr-observation.js';
-import * as queueCiOwner from './queue-ci.js';
-import { runTaskVerb } from './task-verbs.js';
-import { VerbRefusal } from './verb-refusal.js';
+import type { Actor } from '../config/authorization.js';
+import { ciSnapshot } from '../ci/ci.js';
+import type { FactoryConfig } from '../config/config.js';
+import { GithubRateLimit } from '../github/github-process.js';
+import { readinessForIssue } from '../pr/pr-observation.js';
+import * as queueCiOwner from '../ci/queue-ci.js';
+import { runTaskVerb } from '../task/task-verbs.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 import * as queuePreparation from './delivery-queue-candidate.js';
 import { queueContext } from './delivery-queue-context.js';

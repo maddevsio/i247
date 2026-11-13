@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { nativeGraph, resolveNativeReference } from '../src/native-graph.js';
-import { nativeFixture, nativeProcess, nativeRate } from './native-fixture.js';
-import { priorityOptions } from '../src/native-priority.js';
+import { nativeGraph, resolveNativeReference } from '../../src/native/native-graph.js';
+import { nativeFixture, nativeProcess, nativeRate } from '../fixtures/native-fixture.js';
+import { priorityOptions } from '../../src/native/native-priority.js';
 
 it('follows native cross-repository prerequisite ancestry before validating a new edge', () => {
   const first = nativeFixture();

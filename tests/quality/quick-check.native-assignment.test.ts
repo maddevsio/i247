@@ -1,6 +1,6 @@
-import { assign, verbState } from './task-verb-fixture.js';
+import { assign, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it } from 'vitest';
-import { setNativePriority } from './native-fixture.js';
+import { setNativePriority } from '../fixtures/native-fixture.js';
 
 it('rechecks native prerequisites before primary assignment even when labels and body are unchanged', () => {
   const native = verbState.f.native.issues.get(8)!;

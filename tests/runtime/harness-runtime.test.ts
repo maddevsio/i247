@@ -1,4 +1,4 @@
-import { assertBudget } from './github-budget.js';
+import { assertBudget } from '../fixtures/github-budget.js';
 import { mkdirSync, writeFileSync, readlinkSync, existsSync, rmSync, symlinkSync } from 'node:fs';
 
 import * as fs from 'node:fs';
@@ -7,11 +7,11 @@ import { join } from 'node:path';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { runtimeCommand, runtimeRoot, updateRuntime } from '../src/harness-runtime.js';
+import { runtimeCommand, runtimeRoot, updateRuntime } from '../../src/runtime/harness-runtime.js';
 
 import { spawnSync } from 'node:child_process';
 
-import { temporaryDirectory } from './temp-directory.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 vi.mock('node:fs', async importOriginal => {
   const actual = await importOriginal<typeof fs>();
@@ -78,8 +78,8 @@ function runtimeScenario(actualFs: typeof fs) {
     if (args.includes(scenarioState.fail)) throw new Error('controlled failure');
     if (args[0] === 'rev-parse') return 'a'.repeat(40);
     if (args[0] === 'clone') {
-      mkdirSync(join(cwd === process.cwd() ? args.at(-1)! : cwd, 'src'));
-      writeFileSync(join(args.at(-1)!, 'src/commands.json'), JSON.stringify(['briefing', 'task-status', 'pr-status', 'capacity', ...(scenarioState.board ? ['board'] : [])].map(name => ({ name }))));
+      mkdirSync(join(cwd === process.cwd() ? args.at(-1)! : cwd, 'src/commands'), { recursive: true });
+      writeFileSync(join(args.at(-1)!, 'src/commands/commands.json'), JSON.stringify(['briefing', 'task-status', 'pr-status', 'capacity', ...(scenarioState.board ? ['board'] : [])].map(name => ({ name }))));
     }
     if (command === 'node') {
       expect(env.XDG_CACHE_HOME).toMatch(/release-.*\/\.smoke$/);
@@ -222,7 +222,7 @@ function checkRuntimeConfiguration(context: RuntimeScenario) {
 
   const missing = (command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) => {
     const output = run(command, args, cwd, env);
-    if (args[0] === 'clone') writeFileSync(join(args.at(-1)!, 'src/commands.json'), '[]');
+    if (args[0] === 'clone') writeFileSync(join(args.at(-1)!, 'src/commands/commands.json'), '[]');
     return output;
   };
 

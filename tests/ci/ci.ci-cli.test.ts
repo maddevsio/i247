@@ -1,9 +1,9 @@
-import { job, observe, reply, run, targets } from './ci-fixture.js';
+import { job, observe, reply, run, targets } from '../fixtures/ci-fixture.js';
 import * as childProcess from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { ciNext, ciSnapshot } from '../src/ci.js';
-import * as cli from '../src/cli.js';
-import { scopedConfigFile, configuration as config, candidateSha as head, previousSha as merge } from './fixture.js';
+import { ciNext, ciSnapshot } from '../../src/ci/ci.js';
+import * as cli from '../../src/cli/cli.js';
+import { scopedConfigFile, configuration as config, candidateSha as head, previousSha as merge } from '../fixtures/fixture.js';
 
 const fixtureFile = scopedConfigFile();
 

@@ -1,5 +1,5 @@
 import type { BodyState } from './github-body.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 export type HistoryProtection = { heads: ReadonlyMap<number, string>; carried: ReadonlySet<string> };
 

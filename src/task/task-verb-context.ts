@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import { authorize, type Actor } from './authorization.js';
-import type { FactoryConfig } from './config.js';
-import { validateNotesLength } from './decision-notes.js';
-import * as decisionPolicy from './decisions.js';
-import * as bodyState from './github-body.js';
-import * as githubObservation from './pr-observation.js';
-import * as publicationState from './publication-state.js';
+import { authorize, type Actor } from '../config/authorization.js';
+import type { FactoryConfig } from '../config/config.js';
+import { validateNotesLength } from '../config/decision-notes.js';
+import * as decisionPolicy from '../config/decisions.js';
+import * as bodyState from '../github/github-body.js';
+import * as githubObservation from '../pr/pr-observation.js';
+import * as publicationState from '../publication/publication-state.js';
 import { admissionRefusal } from './task-state.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 import { positive, type ActiveVerbInput } from './task-verb-input.js';
 

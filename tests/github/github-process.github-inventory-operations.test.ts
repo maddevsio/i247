@@ -1,11 +1,11 @@
-import { assign, data, run, verbState } from './task-verb-fixture.js';
-import { assertBudget } from './github-budget.js';
+import { assign, data, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { assertBudget } from '../fixtures/github-budget.js';
 import * as child from 'node:child_process';
-import * as github from '../src/github-process.js';
+import * as github from '../../src/github/github-process.js';
 import { it, vi } from 'vitest';
-import { handover } from '../src/handover.js';
-import { runCli } from '../src/cli.js';
-import * as configFile from '../src/config-file.js';
+import { handover } from '../../src/bootstrap/handover.js';
+import { runCli } from '../../src/cli/cli.js';
+import * as configFile from '../../src/config/config-file.js';
 
 it('binds task status and handover to owned assigned issue reads without a candidate', () => {
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(verbState.f.config);

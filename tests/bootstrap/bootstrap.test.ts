@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
-import { authorize } from '../src/authorization.js';
-import { startupContext } from '../src/bootstrap.js';
-import { commandHelp, roleCommands } from '../src/command-catalog.js';
-import { readTrackedConfig as loadConfig } from '../src/tracked-config.js';
-import { renderBriefing } from '../src/output/briefing.js';
-import { callTool, createGithubTools } from '../src/tools.js';
-import { targetExample } from './bootstrap-fixture.js';
-import { actors, configuration } from './fixture.js';
+import { authorize } from '../../src/config/authorization.js';
+import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { commandHelp, roleCommands } from '../../src/cli/command-catalog.js';
+import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
+import { renderBriefing } from '../../src/output/briefing.js';
+import { callTool, createGithubTools } from '../../src/tools/tools.js';
+import { targetExample } from '../fixtures/bootstrap-fixture.js';
+import { actors, configuration } from '../fixtures/fixture.js';
 
 it('shows configured artifact language to every role in JSON and text, and routes the configured coordinator to the template', () => {
   const config = configuration();

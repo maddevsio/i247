@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { issueSchema } from './task-observation.js';
-import { pullSchema } from './pr-observation.js';
-import { githubConnection } from './github-graphql-pagination.js';
-import { nativeIssueSchema } from './native-schema.js';
+import { issueSchema } from '../task/task-observation.js';
+import { pullSchema } from '../pr/pr-observation.js';
+import { githubConnection } from '../github/github-graphql-pagination.js';
+import { nativeIssueSchema } from '../native/native-schema.js';
 
 export const boardLabels = githubConnection(z.object({ name: z.string() }));
 export const boardIssueSource = nativeIssueSchema.extend({ title: z.string(), body: z.string().nullable(), updatedAt: z.string(), labels: boardLabels });

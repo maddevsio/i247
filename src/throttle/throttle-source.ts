@@ -1,8 +1,8 @@
-import { storagePath } from './storage-path.js';
+import { storagePath } from '../runtime/storage-path.js';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import type { CapacitySnapshot } from './capacity-schema.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { ThrottleConfig } from './throttle-schema.js';
 
 /** Existing collectors own credential identity; reuse only their one-way binding, never credentials. */

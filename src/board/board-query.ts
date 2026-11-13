@@ -1,4 +1,4 @@
-import { nativeIssueSelection } from './native-read.js';
+import { nativeIssueSelection } from '../native/native-read.js';
 
 export const boardIssueFields = `${nativeIssueSelection} title body updatedAt labels(first:20){pageInfo{hasNextPage endCursor} nodes{name}}`;
 export const boardPullFields = `id number body url state isDraft merged mergeCommit{oid}

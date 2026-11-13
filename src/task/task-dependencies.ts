@@ -1,12 +1,12 @@
-import { defaultPolicy, taskLabelEqual } from './policy.js';
-import { retirePublications, supersedePublications } from './publication-state.js';
-import { readBodyState, refusePendingPublication } from './github-body.js';
-import { VerbRefusal } from './verb-refusal.js';
-import { githubExec as execFileSync } from './github-process.js';
+import { defaultPolicy, taskLabelEqual } from '../config/policy.js';
+import { retirePublications, supersedePublications } from '../publication/publication-state.js';
+import { readBodyState, refusePendingPublication } from '../github/github-body.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { githubExec as execFileSync } from '../github/github-process.js';
 import { z } from 'zod';
-import { github, type ReadinessConfig } from './pr-observation.js';
-import { nativeDependencies, readNativeIssue, nativeInRepository } from './native-read.js';
-import { requireNativeDependencies } from './native-admission.js';
+import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { nativeDependencies, readNativeIssue, nativeInRepository } from '../native/native-read.js';
+import { requireNativeDependencies } from '../native/native-admission.js';
 
 const issueSchema = z.object({ number: z.number().int().positive(), body: z.string().nullable(), state: z.enum(['open', 'closed']), labels: z.array(z.object({ name: z.string() })) });
 

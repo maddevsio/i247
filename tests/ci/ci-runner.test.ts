@@ -1,11 +1,11 @@
-import * as budgetFixtures from './github-budget.js';
+import * as budgetFixtures from '../fixtures/github-budget.js';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { runCiPhase } from '../src/ci-runner.js';
-import { temporaryDirectory } from './temp-directory.js';
-import { candidateSha } from './fixture.js';
+import { runCiPhase } from '../../src/ci/ci-runner.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { candidateSha } from '../fixtures/fixture.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
 const temporary = temporaryDirectory('ci-runner-');

@@ -1,17 +1,17 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import * as metadata from '../src/github-body.js';
-import { runTaskVerb } from '../src/task-verbs.js';
-import { updateGithubTask } from '../src/github-update.js';
-import { resolvedDecision, decisionsFor } from '../src/decisions.js';
-import { historyProtection } from '../src/history-protection.js';
-import { boundHistory } from '../src/github-history.js';
-import * as publication from '../src/publication-state.js';
-import { readinessForIssue } from '../src/pr-observation.js';
-import * as github from './github-fixture.js';
-import { actors, candidateSha } from './fixture.js';
-import { VerbRefusal } from '../src/verb-refusal.js';
+import * as metadata from '../../src/github/github-body.js';
+import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { updateGithubTask } from '../../src/github/github-update.js';
+import { resolvedDecision, decisionsFor } from '../../src/config/decisions.js';
+import { historyProtection } from '../../src/runtime/history-protection.js';
+import { boundHistory } from '../../src/github/github-history.js';
+import * as publication from '../../src/publication/publication-state.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import * as github from '../fixtures/github-fixture.js';
+import { actors, candidateSha } from '../fixtures/fixture.js';
+import { VerbRefusal } from '../../src/cli/verb-refusal.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof github.githubFixture>;

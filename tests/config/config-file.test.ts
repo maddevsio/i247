@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import { loadConfig } from '../src/config-file.js';
+import { loadConfig } from '../../src/config/config-file.js';
 
 vi.mock('node:fs', () => ({ readFileSync: vi.fn() }));
 

@@ -1,9 +1,9 @@
-import * as ownerNativeQuotaFixture from './native-quota-fixture.js';
+import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
 import * as processes from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import * as ownerCapacityNative from '../src/capacity-native.js';
-import * as ownerCapacitySchema from '../src/capacity-schema.js';
+import * as ownerCapacityNative from '../../src/capacity/capacity-native.js';
+import * as ownerCapacitySchema from '../../src/capacity/capacity-schema.js';
 
 it('collects both subscriptions without Fleet, retaining credits and separate windows but no secrets', async () => {
   for (const key of ['MAKEFLAGS', 'MFLAGS', 'MAKELEVEL']) vi.stubEnv(key, 'inherited');

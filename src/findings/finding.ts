@@ -1,11 +1,11 @@
 import * as findingRows from './finding-rows.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import { issueWriter } from './finding-authority.js';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { githubExec } from './github-process.js';
-import * as githubApi from './pr-observation.js';
-import { references } from './task-template.js';
+import { githubExec } from '../github/github-process.js';
+import * as githubApi from '../pr/pr-observation.js';
+import { references } from '../task/task-template.js';
 import * as findingTemplate from './finding-template.js';
 
 export function runFinding(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {

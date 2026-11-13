@@ -1,11 +1,11 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { temporaryDirectory } from './temp-directory.js';
-import { fixtureFile, expectSingleRefusal, invokeMain } from './main-fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { fixtureFile, expectSingleRefusal, invokeMain } from '../fixtures/main-fixture.js';
 
 import * as yaml from 'yaml';
-import * as configFile from '../src/tracked-config.js';
+import * as configFile from '../../src/config/tracked-config.js';
 
 it.each(['task-assign', 'task-start', 'task-result', 'task-release', 'task-ready', 'deliver'])('exposes %s schema help or refuses unavailable role without a stack trace', async command => {
   const result = await invokeMain(['--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', 'command-help', command]);

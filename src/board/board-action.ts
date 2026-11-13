@@ -1,9 +1,9 @@
-import type { FactoryConfig } from './config.js';
+import type { FactoryConfig } from '../config/config.js';
 import type { Task, BoardFacts } from './board-row.js';
-import type { prIntegration } from './pr-integration.js';
-import type { readinessForIssue, observePull as readPull } from './pr-observation.js';
-import type { prStatus } from './pr-status.js';
-import { taskLabelEqual } from './policy.js';
+import type { prIntegration } from '../pr/pr-integration.js';
+import type { readinessForIssue, observePull as readPull } from '../pr/pr-observation.js';
+import type { prStatus } from '../pr/pr-status.js';
+import { taskLabelEqual } from '../config/policy.js';
 
 function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, integration: ReturnType<typeof prIntegration>, marks: Record<string, string>, contract: ReturnType<typeof readinessForIssue>) {
   const passed = (source: string) => contract.outcomes.filter(row => row.source === source && readiness!.rows.find(mark => mark.id === row.id)!.requiredForDelivery).every(row => marks[row.id] === 'passed');

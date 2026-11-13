@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { runHealthCheck } from '../src/health-check.ts';
+import { runHealthCheck } from '../../src/quality/health-check.ts';
 vi.mock('node:fs', () => ({ readFileSync: vi.fn() }));
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 const floor = { clones: 0, clonedLines: 0, deadCodeFindings: 1, deadCodeLines: 3 };
@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); process.exitCode = 0; });
 it('entry point reports without Git or enforcement; check mode compares the main ancestor', async () => {
-  await import('../src/health-main.ts');
+  await import('../../src/quality/health-main.ts');
   expect(execFileSync).not.toHaveBeenCalled();
   runHealthCheck(true);
   expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Health 81; complexity 77'));

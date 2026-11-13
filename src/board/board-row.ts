@@ -1,19 +1,19 @@
-import { repositoryAlias, closesIssue } from './repository-alias.js';
+import { repositoryAlias, closesIssue } from '../github/repository-alias.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
-import type { FactoryConfig } from './config.js';
+import type { FactoryConfig } from '../config/config.js';
 import { rowAction } from './board-action.js';
-import { prIntegration } from './pr-integration.js';
-import { pullSchema, readinessForIssue, observePull as readPull } from './pr-observation.js';
-import { observeCi, prStatus } from './pr-status.js';
-import { supersedePublications } from './publication-state.js';
-import * as nativeRead from './native-read.js';
+import { prIntegration } from '../pr/pr-integration.js';
+import { pullSchema, readinessForIssue, observePull as readPull } from '../pr/pr-observation.js';
+import { observeCi, prStatus } from '../pr/pr-status.js';
+import { supersedePublications } from '../publication/publication-state.js';
+import * as nativeRead from '../native/native-read.js';
 import { epicAction } from './board-epic.js';
 import { boardIssue } from './board-graphql-schema.js';
-import { issueSchema, taskFromIssue } from './task-observation.js';
-import * as nativePolicy from './native-policy.js';
-import { projectTaskFacts } from './task-status.js';
+import { issueSchema, taskFromIssue } from '../task/task-observation.js';
+import * as nativePolicy from '../native/native-policy.js';
+import { projectTaskFacts } from '../task/task-status.js';
 
 export type Task = ReturnType<typeof projectTaskFacts>;
 type BoardContext = {

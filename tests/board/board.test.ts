@@ -1,11 +1,11 @@
 import { expect, it, vi } from 'vitest';
-import { boardState, body, header, issue, native, owned, pull, receipt } from './board-fixture.js';
-import { projectBoard } from '../src/board.js';
-import * as ci from '../src/ci.js';
-import * as output from '../src/output/board.js';
-import { nativeCiEvidence } from './fixture.js';
-import { bodyTime } from './github-fixture.js';
-import { nativeTaskFixture } from './native-fixture.js';
+import { boardState, body, header, issue, native, owned, pull, receipt } from '../fixtures/board-fixture.js';
+import { projectBoard } from '../../src/board/board.js';
+import * as ci from '../../src/ci/ci.js';
+import * as output from '../../src/output/board.js';
+import { nativeCiEvidence } from '../fixtures/fixture.js';
+import { bodyTime } from '../fixtures/github-fixture.js';
+import { nativeTaskFixture } from '../fixtures/native-fixture.js';
 
 it('aggregates the complete workflow with one read per collection and unique CI head', () => {
   const started = owned(2);

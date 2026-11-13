@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
-import type { FactoryConfig } from './config.js';
-import { authorize, type Actor } from './authorization.js';
+import type { FactoryConfig } from '../config/config.js';
+import { authorize, type Actor } from '../config/authorization.js';
 
 interface VerificationResult {
   passed: boolean;

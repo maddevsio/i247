@@ -1,9 +1,9 @@
 import { sha } from './github-update-input.js';
 import { z } from 'zod';
-import { earlierDecisionScopes, requireEarlierDecisions } from './decisions.js';
+import { earlierDecisionScopes, requireEarlierDecisions } from '../config/decisions.js';
 import { type BodyState } from './github-body.js';
-import { github, type ReadinessConfig } from './pr-observation.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 export function requireDecisionAssignment(settings: ReadinessConfig, state: BodyState, purpose: string) {
   if (!earlierDecisionScopes(settings, purpose).length) return;

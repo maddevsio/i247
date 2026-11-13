@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { refreshOtherPrStateLabels } from '../src/pr-base-labels.js';
-import { bulkLabels, labelSettings } from './pr-label-fixture.js';
+import { refreshOtherPrStateLabels } from '../../src/pr/pr-base-labels.js';
+import { bulkLabels, labelSettings } from '../fixtures/pr-label-fixture.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 afterEach(() => vi.restoreAllMocks());
 function fixture(count = 5) {

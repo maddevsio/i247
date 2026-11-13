@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import type { Actor } from './authorization.js';
-import { ciSnapshot } from './ci.js';
-import { refusePendingPublication } from './github-body.js';
-import * as issueWriter from './issue-writer.js';
-import * as markdownSource from './markdown-source.js';
+import type { Actor } from '../config/authorization.js';
+import { ciSnapshot } from '../ci/ci.js';
+import { refusePendingPublication } from '../github/github-body.js';
+import * as issueWriter from '../github/issue-writer.js';
+import * as markdownSource from '../cli/markdown-source.js';
 import { observePublication } from './pr-candidate-observation.js';
 import { observeCi } from './pr-ci-observation.js';
 import * as prObservation from './pr-observation.js';
@@ -12,7 +12,7 @@ import { readbackFacts } from './pr-publication-types.js';
 import { end, readinessMarkdown, replaceReadiness, start } from './pr-readiness-markdown.js';
 import { prStatus } from './pr-readiness.js';
 import { writePrStateLabel } from './pr-state-label.js';
-import { supersedePublications } from './publication-state.js';
+import { supersedePublications } from '../publication/publication-state.js';
 
 /** Compare candidate identity and body; GitHub recomputes integration facts asynchronously. */
 export function samePull(actual: prObservation.PrObservation['pull'], expected: prObservation.PrObservation['pull']) {

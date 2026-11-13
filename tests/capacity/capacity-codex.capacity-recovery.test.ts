@@ -1,8 +1,8 @@
-import * as fixture from './native-quota-fixture.js';
+import * as fixture from '../fixtures/native-quota-fixture.js';
 import { expect, it } from 'vitest';
-import { collectCodex } from '../src/capacity-codex.js';
-import { externalCapacitySchema } from '../src/capacity-schema.js';
-import { renderCapacity } from '../src/output/capacity.js';
+import { collectCodex } from '../../src/capacity/capacity-codex.js';
+import { externalCapacitySchema } from '../../src/capacity/capacity-schema.js';
+import { renderCapacity } from '../../src/output/capacity.js';
 
 function reply(extra: Record<string, unknown>) {
   fixture.nativeState.reply = value => value.method === 'account/rateLimits/read'

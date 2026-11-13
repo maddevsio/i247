@@ -1,8 +1,8 @@
-import { config, directory, execute, external } from './capacity-command-fixture.js';
+import { config, directory, execute, external } from '../fixtures/capacity-command-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import * as capacity from '../src/capacity.js';
+import * as capacity from '../../src/capacity/capacity.js';
 
 it('enforces the real subprocess output limit without returning emitted secrets', async () => {
   execute.mockRestore();

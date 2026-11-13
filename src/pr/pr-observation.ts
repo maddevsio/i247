@@ -1,13 +1,13 @@
-import type { Policy } from './policy.js';
+import type { Policy } from '../config/policy.js';
 import { integrationFields } from './pr-integration.js';
-import { VerbRefusal } from './verb-refusal.js';
-import { assertBodyBudget, githubBodyByteLimit } from './body-budget.js';
-import { readBodyState, type BodyState } from './github-body.js';
-import { requirementsText } from './markdown-source.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { assertBodyBudget, githubBodyByteLimit } from '../github/body-budget.js';
+import { readBodyState, type BodyState } from '../github/github-body.js';
+import { requirementsText } from '../cli/markdown-source.js';
 import { createHash } from 'node:crypto';
-import { githubExec as execFileSync } from './github-process.js';
+import { githubExec as execFileSync } from '../github/github-process.js';
 import { z } from 'zod';
-import type { FactoryConfig } from './config.js';
+import type { FactoryConfig } from '../config/config.js';
 
 type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string; policy?: Policy };
 export type ReadinessConfig = ProjectReadiness & NonNullable<ProjectReadiness['taskDefaults']> & { issue: number };

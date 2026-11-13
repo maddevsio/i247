@@ -1,4 +1,4 @@
-import { ciSnapshot } from './ci.js';
+import { ciSnapshot } from '../ci/ci.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
 import type { PublicationObservations } from './pr-publication-types.js';
 

@@ -1,6 +1,6 @@
 import { publicationFacts, publicationSummary, pullDisposition } from './pr-publication-facts.js';
 import { createHash } from 'node:crypto';
-import { ciNext, ciSnapshot } from './ci.js';
+import { ciNext, ciSnapshot } from '../ci/ci.js';
 import { prIntegration } from './pr-integration.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
 import { outcomeRow } from './pr-outcome-row.js';

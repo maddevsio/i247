@@ -8,7 +8,7 @@ async function client() {
   vi.spyOn(Date, 'now').mockImplementation(() => now);
   const wait = vi.spyOn(Atomics, 'wait').mockImplementation((_array, _index, _value, delay) => { now += delay!; return 'timed-out'; });
   const execute = vi.mocked(execFileSync).mockReset().mockReturnValue('{"data":{}}');
-  return { ...await import('../src/github-graphql.js'), wait, execute };
+  return { ...await import('../../src/github/github-graphql.js'), wait, execute };
 }
 it('observes the independent GraphQL bucket and leaves unavailable quota unknown', async () => {
   const { githubGraphqlQuota } = await client();

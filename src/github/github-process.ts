@@ -1,10 +1,10 @@
-import { progressWait } from './progress-wait.js';
+import { progressWait } from '../runtime/progress-wait.js';
 import { commandAccounting } from './github-accounting.js';
 export { withGithubCommand } from './github-accounting.js';
 import { githubRequest } from './github-request.js';
 import { githubRefusal, refusalDelay } from './github-limit-response.js';
 import { GithubTransient } from './github-limit-error.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import type { ExecFileSyncOptionsWithStringEncoding, SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { githubNativeExec as execFileSync, githubNativeSpawn as spawnSync, githubNativeDownload } from './github-native.js';
 import { z } from 'zod';

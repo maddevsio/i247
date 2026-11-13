@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import type { BodyState } from './github-body.js';
-import { decisionsFor, roleDecision } from './decisions.js';
-import { github, type ReadinessConfig } from './pr-observation.js';
-import type { HistoryProtection } from './github-history.js';
+import type { BodyState } from '../github/github-body.js';
+import { decisionsFor, roleDecision } from '../config/decisions.js';
+import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import type { HistoryProtection } from '../github/github-history.js';
 
 export type HistorySettings = Pick<ReadinessConfig, 'repository' | 'metadataBudgetBytes' | 'decisions' | 'decisionRoles' | 'root'>;
 

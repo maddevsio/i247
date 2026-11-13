@@ -1,7 +1,7 @@
-import { data, prepareDeliveryCandidate, run } from './task-verb-fixture.js';
+import { data, prepareDeliveryCandidate, run } from '../fixtures/task-verb-fixture.js';
 import * as child from 'node:child_process';
 import { performance } from 'node:perf_hooks';
-import { withGithubCommand } from '../src/github-accounting.js';
+import { withGithubCommand } from '../../src/github/github-accounting.js';
 import { expect, it, vi } from 'vitest';
 
 it('profiles delivery phases at the controlled gh process boundary', () => {

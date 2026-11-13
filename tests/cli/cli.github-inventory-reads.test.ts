@@ -1,12 +1,12 @@
-import { boardState, issue, owned, pull } from './board-fixture.js';
-import { assertBudget } from './github-budget.js';
+import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
+import { assertBudget } from '../fixtures/github-budget.js';
 import { expect, it, vi } from 'vitest';
-import { runCli } from '../src/cli.js';
-import { fixtureConfigFile, candidateSha, nativeCiEvidence } from './fixture.js';
+import { runCli } from '../../src/cli/cli.js';
+import { fixtureConfigFile, candidateSha, nativeCiEvidence } from '../fixtures/fixture.js';
 import * as child from 'node:child_process';
-import * as boardCi from '../src/board-ci.js';
-import { graphqlHead } from './board-graphql-fixture.js';
-import { projectBoard } from '../src/board.js';
+import * as boardCi from '../../src/board/board-ci.js';
+import { graphqlHead } from '../fixtures/board-graphql-fixture.js';
+import { projectBoard } from '../../src/board/board.js';
 
 it('binds board and coordinator/worker briefings to actual GraphQL transport and query cost', () => {
   const file = fixtureConfigFile();

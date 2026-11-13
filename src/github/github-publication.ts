@@ -5,11 +5,11 @@ import { rethrowGithubRateLimit } from './github-process.js';
 import { requirements } from './github-requirements.js';
 import type { IssueResponse } from './github-update-input.js';
 import { issueResponse } from './github-update-input.js';
-import { github, type ReadinessConfig } from './pr-observation.js';
-import { syncIssueStateLabel, writePrStateLabel } from './pr-state-label.js';
-import type { PublicationObservations } from './pr-status.js';
-import { confirmPrCheck, prCheck, readbackFacts } from './pr-status.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { syncIssueStateLabel, writePrStateLabel } from '../pr/pr-state-label.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
+import { confirmPrCheck, prCheck, readbackFacts } from '../pr/pr-status.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** Only fixed diagnostic facts escape; process messages can contain request bodies or credentials. */
 export function publicationError(error: unknown): Error {

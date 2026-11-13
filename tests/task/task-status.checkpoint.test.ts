@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { githubFixture } from './github-fixture.js';
+import { githubFixture } from '../fixtures/github-fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { projectTaskStatus, taskStatusMarkdown } from '../src/task-status.js';
-import { actors, candidateSha } from './fixture.js';
-import { updateGithubTask } from '../src/github-update.js';
+import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
+import { actors, candidateSha } from '../fixtures/fixture.js';
+import { updateGithubTask } from '../../src/github/github-update.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;

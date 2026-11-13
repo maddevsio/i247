@@ -1,8 +1,8 @@
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { acquireLock, waitForLock } from '../src/node-lock.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { acquireLock, waitForLock } from '../../src/runtime/node-lock.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 vi.mock('node:fs', async original => ({ ...await original<object>() }));
 

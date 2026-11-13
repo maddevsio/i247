@@ -1,8 +1,8 @@
-import { assignment, body, comment, digest, now, observations, progress, relation, requirements, root, settings, status } from './task-status-fixture.js';
+import { assignment, body, comment, digest, now, observations, progress, relation, requirements, root, settings, status } from '../fixtures/task-status-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { issueRequirements } from '../src/task-observation.js';
-import * as projection from '../src/task-status.js';
+import { issueRequirements } from '../../src/task/task-observation.js';
+import * as projection from '../../src/task/task-status.js';
 
   it('distinguishes assignment from execution and does not treat a ready label or header as proof', () => {
     expect(status()).toMatchObject({ phase: '⏳ pending — assigned; execution unverified', owner: 'github-pilot-worker', cycle: 1,

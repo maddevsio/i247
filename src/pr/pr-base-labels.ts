@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { githubGraphqlRequest } from './github-graphql.js';
+import { githubGraphqlRequest } from '../github/github-graphql.js';
 import type { ReadinessConfig } from './pr-observation.js';
 
 const page = { pageInfo: z.object({ hasNextPage: z.boolean().refine(value => !value, 'GraphQL label refresh exceeds the PR or label page limit; narrow the repository before retrying') }) };

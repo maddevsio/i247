@@ -1,10 +1,10 @@
-import { admissionRefusal } from '../src/task-state.js';
-import { dependencyHeader as header } from './dependency-fixture.js';
-import { readinessForIssue } from '../src/pr-observation.js';
-import { readyDependents, readyTask } from '../src/task-dependencies.js';
+import { admissionRefusal } from '../../src/task/task-state.js';
+import { dependencyHeader as header } from '../fixtures/dependency-fixture.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readyDependents, readyTask } from '../../src/task/task-dependencies.js';
 import { execFileSync } from 'node:child_process';
-import { configuration } from './fixture.js';
-import { nativeFixture, nativeRate } from './native-fixture.js';
+import { configuration } from '../fixtures/fixture.js';
+import { nativeFixture, nativeRate } from '../fixtures/native-fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));

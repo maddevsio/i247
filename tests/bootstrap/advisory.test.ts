@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateAdvisory } from '../src/advisory.js';
+import { evaluateAdvisory } from '../../src/bootstrap/advisory.js';
 
 const now = Date.parse('2026-01-01T01:00:00Z');
 const task = () => ({ reference: 'issue:1', assignmentId: 'a1', owner: 'alice', progressLimitMs: 3600000,

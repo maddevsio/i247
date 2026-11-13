@@ -1,11 +1,11 @@
-import { repositoryAlias, repositoryStorageKey } from './repository-alias.js';
+import { repositoryAlias, repositoryStorageKey } from '../github/repository-alias.js';
 import * as fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
-import type { Actor } from './authorization.js';
-import { VerbRefusal } from './verb-refusal.js';
+import type { Actor } from '../config/authorization.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 export const checkoutCommands = ['task-start', 'task-result', 'review', 'decide', 'task-cleanup'];
 

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { expect, it } from 'vitest';
-import { targetExample } from './bootstrap-fixture.js';
+import { targetExample } from '../fixtures/bootstrap-fixture.js';
 
 it('keeps each selected target in executable bootstrap and command-help handoffs', () => {
   for (const project of ['alpha', 'beta']) {

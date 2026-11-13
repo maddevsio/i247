@@ -1,6 +1,6 @@
-import * as boardCi from '../src/board-ci.js';
-import * as ci from '../src/ci.js';
-import * as ownerGithubBody from '../src/github-body.js';
+import * as boardCi from '../../src/board/board-ci.js';
+import * as ci from '../../src/ci/ci.js';
+import * as ownerGithubBody from '../../src/github/github-body.js';
 import * as ownerDependencyFixture from './dependency-fixture.js';
 import * as ownerFixture from './fixture.js';
 import * as ownerGithubFixture from './github-fixture.js';

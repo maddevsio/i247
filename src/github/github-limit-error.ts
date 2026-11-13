@@ -1,4 +1,4 @@
-import { VerbRefusal } from './verb-refusal.ts';
+import { VerbRefusal } from '../cli/verb-refusal.ts';
 
 export class GithubRateLimit extends VerbRefusal {}
 

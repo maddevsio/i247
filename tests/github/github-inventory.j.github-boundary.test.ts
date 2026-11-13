@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
 import ts from 'typescript';
-import { temporaryDirectory } from './temp-directory.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { expect, it } from 'vitest';
-import rows from '../src/github-inventory.json' with { type: 'json' };
-import commands from '../src/commands.json' with { type: 'json' };
+import rows from '../../src/github/github-inventory.json' with { type: 'json' };
+import commands from '../../src/commands/commands.json' with { type: 'json' };
 
 function bypasses(source: string) {
   const file = ts.createSourceFile('module.ts', source, ts.ScriptTarget.Latest, true);
@@ -43,7 +43,7 @@ function sources(directory: string): string[] {
   });
 }
 it('routes every production GitHub process/HTTP call through the shared boundary', () => {
-  for (const name of sources('src').filter(name => name !== 'src/github-native.ts')) {
+  for (const name of sources('src').filter(name => name !== 'src/github/github-native.ts')) {
     expect(bypasses(readFileSync(name, 'utf8')), name).toEqual([]);
   }
   expect(bypasses("import { spawnSync as run } from 'node:child_process'; run('gh', []);")).toEqual(['run']);

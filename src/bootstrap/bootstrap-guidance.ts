@@ -1,7 +1,7 @@
 import type { StartupInputs } from './bootstrap-project.js';
-import { decisionNotesGuidance, roleCommands } from './command-catalog.js';
-import { supervisorGuidance } from './supervisor-guidance.js';
-import { coordinatorPolicy } from './coordinator-policy.js';
+import { decisionNotesGuidance, roleCommands } from '../cli/command-catalog.js';
+import { supervisorGuidance } from '../config/supervisor-guidance.js';
+import { coordinatorPolicy } from '../config/coordinator-policy.js';
 
 const structureGuidance = 'Structure limits: complexity 15; function 60 lines; depth 4; module 300 lines (blank lines and comments excluded). Extract a module rather than grow a function.';
 

@@ -1,9 +1,9 @@
 import { expect, it, vi, afterEach } from 'vitest';
-import { runCli } from '../src/cli.js';
-import { commandCatalog } from '../src/command-catalog.js';
-import * as runtime from '../src/harness-runtime.js';
-import { schemaFlags } from '../src/command-schema.js';
-import { cliInput } from '../src/cli-input.js';
+import { runCli } from '../../src/cli/cli.js';
+import { commandCatalog } from '../../src/cli/command-catalog.js';
+import * as runtime from '../../src/runtime/harness-runtime.js';
+import { schemaFlags } from '../../src/cli/command-schema.js';
+import { cliInput } from '../../src/cli/cli-input.js';
 
 afterEach(() => vi.restoreAllMocks());
 it('shows every catalog verb and its flags without loading configuration or admitting writes', () => {

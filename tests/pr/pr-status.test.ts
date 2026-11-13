@@ -1,7 +1,7 @@
-import * as ownerPrStatusFixture from './pr-status-fixture.js';
+import * as ownerPrStatusFixture from '../fixtures/pr-status-fixture.js';
 import { expect, it } from 'vitest';
-import * as ownerPrObservation from '../src/pr-observation.js';
-import * as ownerPrStatus from '../src/pr-status.js';
+import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import * as ownerPrStatus from '../../src/pr/pr-status.js';
 
 it('keeps all configured outcomes, unknown cycle/decisions, exact head and self-explanatory native statuses', () => {
   const result = ownerPrStatusFixture.status();

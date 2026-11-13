@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { updateGithubTask } from '../src/github-update.js';
-import { observePr, readinessForIssue } from '../src/pr-observation.js';
-import { prStatus } from '../src/pr-status.js';
-import { currentResult } from '../src/github-body.js';
-import { projectTaskStatus } from '../src/task-status.js';
-import { githubFixture, canonicalState, bodyTime, taskUrl } from './github-fixture.js';
-import { actors, candidateSha } from './fixture.js';
+import { updateGithubTask } from '../../src/github/github-update.js';
+import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { prStatus } from '../../src/pr/pr-status.js';
+import { currentResult } from '../../src/github/github-body.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
+import { githubFixture, canonicalState, bodyTime, taskUrl } from '../fixtures/github-fixture.js';
+import { actors, candidateSha } from '../fixtures/fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;

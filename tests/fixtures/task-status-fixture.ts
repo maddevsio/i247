@@ -2,10 +2,10 @@ import { nativeGithubFixture } from './native-github-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, vi } from 'vitest';
-import { readTrackedConfig as loadConfig } from '../src/tracked-config.js';
-import { readinessForIssue } from '../src/pr-observation.js';
-import { observeTask } from '../src/task-observation.js';
-import { taskStatus } from '../src/task-status.js';
+import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { observeTask } from '../../src/task/task-observation.js';
+import { taskStatus } from '../../src/task/task-status.js';
 
 export const observations: { currentBody: string | null; nativeState: 'open' | 'closed'; records: ReturnType<typeof comment>[]; childRecords: Map<number, ReturnType<typeof comment>[]>; childBodies: Map<number, string> } = { currentBody: undefined!, nativeState: undefined!, records: undefined!, childRecords: undefined!, childBodies: undefined! };
 

@@ -1,8 +1,8 @@
-import * as ownerNativeQuotaFixture from './native-quota-fixture.js';
+import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import * as ownerCapacityClaude from '../src/capacity-claude.js';
+import * as ownerCapacityClaude from '../../src/capacity/capacity-claude.js';
 
 it.each([401, 403, 429, 302, undefined])('keeps Claude HTTP status %s unknown without following redirects', async status => {
   ownerNativeQuotaFixture.nativeState.httpReply.status = status;

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { github } from '../src/pr-observation.js';
+import { github } from '../../src/pr/pr-observation.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 it('refuses oversized REST observations and preserves other failures at the owning boundary', () => {

@@ -1,9 +1,9 @@
 import { resolve } from 'node:path';
-import type { FactoryConfig } from './config.js';
-import * as decisionPolicy from './decisions.js';
-import { runtimeRoot } from './harness-runtime.js';
-import { operatingRules } from './operating-rules.js';
-import * as policy from './policy.js';
+import type { FactoryConfig } from '../config/config.js';
+import * as decisionPolicy from '../config/decisions.js';
+import { runtimeRoot } from '../runtime/harness-runtime.js';
+import { operatingRules } from '../config/operating-rules.js';
+import * as policy from '../config/policy.js';
 
 export function startupInputs(config: FactoryConfig, roleId: string, projectId: string, configPath: string) {
 

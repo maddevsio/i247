@@ -1,13 +1,13 @@
-import * as aliases from './repository-alias.js';
+import * as aliases from '../github/repository-alias.js';
 import { z } from 'zod';
-import { githubGraphqlRequest } from './github-graphql.js';
-import { githubConnection } from './github-graphql-pagination.js';
+import { githubGraphqlRequest } from '../github/github-graphql.js';
+import { githubConnection } from '../github/github-graphql-pagination.js';
 import * as query from './board-query.js';
 import * as schema from './board-graphql-schema.js';
 import { boardPages, completeBoardLabels } from './board-pagination.js';
-import { completeNativeIssue, assertNativeIdentity } from './native-read.js';
+import { completeNativeIssue, assertNativeIdentity } from '../native/native-read.js';
 import { boardCi } from './board-ci.js';
-import type { FactoryConfig } from './config.js';
+import type { FactoryConfig } from '../config/config.js';
 
 const repositorySchema = z.object({ repository: z.object({ issues: githubConnection(schema.boardIssueSource), findings: githubConnection(schema.boardIssueSource), pullRequests: githubConnection(schema.boardPullSource) }) });
 

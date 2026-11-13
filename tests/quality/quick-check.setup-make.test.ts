@@ -2,21 +2,22 @@ import { spawnSync, type spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { temporaryDirectory } from './temp-directory.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 it('installs once for missing or stale dependencies, keeps stdout clean and retries failed installs', () => {
   const temp = temporaryDirectory('setup-make-');
   try {
+    for (const directory of ['cli', 'runtime', 'github', 'ci', 'quality']) mkdirSync(join(temp.path, 'src', directory), { recursive: true });
     copyFileSync('Makefile', join(temp.path, 'Makefile'));
     mkdirSync(join(temp.path, 'scripts'));
-    mkdirSync(join(temp.path, 'src'));
-    for (const name of ['progress-wait', 'command-progress-context', 'command-progress-wait', 'command-progress', 'progress-process', 'progress-process-main', 'install-dependencies', 'install-dependencies-main', 'github-auth-main', 'github-native', 'github-accounting', 'github-request', 'github-limits', 'github-limits-state', 'storage-path', 'github-limits-policy', 'github-limit-response', 'github-limit-error', 'verb-refusal', 'node-lock']) copyFileSync('src/' + name + '.ts', join(temp.path, 'src', name + '.ts'));
+    mkdirSync(join(temp.path, 'src'), { recursive: true });
+    for (const name of ['runtime/progress-wait', 'cli/command-progress-context', 'cli/command-progress-wait', 'cli/command-progress', 'runtime/progress-process', 'runtime/progress-process-main', 'runtime/install-dependencies', 'runtime/install-dependencies-main', 'github/github-auth-main', 'github/github-native', 'github/github-accounting', 'github/github-request', 'github/github-limits', 'github/github-limits-state', 'runtime/storage-path', 'github/github-limits-policy', 'github/github-limit-response', 'github/github-limit-error', 'cli/verb-refusal', 'runtime/node-lock']) copyFileSync('src/' + name + '.ts', join(temp.path, 'src', name + '.ts'));
     for (const script of ['install-dependencies', 'check-prerequisites']) copyFileSync(`scripts/${script}.sh`, join(temp.path, `scripts/${script}.sh`));
     for (const file of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, file), '{"type":"module"}');
     const bin = join(temp.path, 'bin');
     mkdirSync(bin);
     writeFileSync(join(bin, 'npm'), '#!/bin/sh\nif [ "$1" != ci ]; then echo npm-output; exit 0; fi\necho "$*" >> installs\necho npm-output\nif [ "$INSTALL_FAIL" = 1 ]; then exit 1; fi\nmkdir -p node_modules\n', { mode: 0o755 });
-    writeFileSync(join(bin, 'node'), `#!/bin/sh\nif [ "$1" = --version ]; then echo v22.13.0; exit 0; fi\nif [ "$1" = --experimental-strip-types ] && [ "$2" != src/ci-runner-main.ts ]; then exec '${process.execPath}' "$@"; fi\necho harness-output\n`, { mode: 0o755 });
+    writeFileSync(join(bin, 'node'), `#!/bin/sh\nif [ "$1" = --version ]; then echo v22.13.0; exit 0; fi\nif [ "$1" = --experimental-strip-types ] && [ "$2" != src/ci/ci-runner-main.ts ]; then exec '${process.execPath}' "$@"; fi\necho harness-output\n`, { mode: 0o755 });
     for (const [tool, banner] of [['git', 'git version 2.36.0'], ['gh', 'gh version 2.45.0']]) {
       writeFileSync(join(bin, tool!), `#!/bin/sh\necho '${banner}'\n`, { mode: 0o755 });
     }
@@ -164,7 +165,7 @@ process.stdin.once('data', complete);
   const run = (cwd: string, mode: string) => {
     const child = spawn(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning',
       '--import', 'data:text/javascript,' + encodeURIComponent("const wait = Atomics.wait; Atomics.wait = (...args) => { process.stderr.write('waiting\\n'); return wait(...args); };"),
-      join(process.cwd(), 'src/install-dependencies-main.ts'), mode], {
+      join(process.cwd(), 'src/runtime/install-dependencies-main.ts'), mode], {
       cwd, detached: true, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
     });
     children.push(child);

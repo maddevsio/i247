@@ -2,9 +2,9 @@ import { performance } from 'node:perf_hooks';
 import { EventEmitter } from 'node:events';
 import * as childProcess from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
-import { progressProcess } from '../src/progress-process.ts';
-import { progressWait } from '../src/progress-wait.ts';
-import { commandWaiting, withPhaseProgress, withQuietProgress } from '../src/command-progress.ts';
+import { progressProcess } from '../../src/runtime/progress-process.ts';
+import { progressWait } from '../../src/runtime/progress-wait.ts';
+import { commandWaiting, withPhaseProgress, withQuietProgress } from '../../src/cli/command-progress.ts';
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }));
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs(); process.exitCode = 0; });
@@ -35,7 +35,7 @@ it('forwards the subprocess entry arguments and exit status', async () => {
   vi.mocked(childProcess.spawn).mockReturnValue(child as ReturnType<typeof childProcess.spawn>);
   try {
     process.argv = ['node', 'main', 'npm', 'ci'];
-    const pending = import('../src/progress-process-main.ts');
+    const pending = import('../../src/runtime/progress-process-main.ts');
     await vi.waitFor(() => { expect(child.listenerCount('exit')).toBe(1); });
     child.emit('exit', 1);
     await pending;

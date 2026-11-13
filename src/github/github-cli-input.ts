@@ -1,4 +1,4 @@
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 type Values = Record<string, string | undefined>;
 

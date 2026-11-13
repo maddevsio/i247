@@ -1,7 +1,7 @@
 import * as files from 'node:fs';
 import { afterEach, expect, vi } from 'vitest';
-import { runCli } from '../src/cli.js';
-import * as bodyState from '../src/github-body.js';
+import { runCli } from '../../src/cli/cli.js';
+import * as bodyState from '../../src/github/github-body.js';
 import * as taskFixtures from './github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 

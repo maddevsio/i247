@@ -1,9 +1,9 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
-import { prepareQueueMerge } from '../src/queue-merge.js';
-import { configuration } from './fixture.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { prepareQueueMerge } from '../../src/ci/queue-merge.js';
+import { configuration } from '../fixtures/fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 vi.mock('node:fs', async original => ({ ...await original<typeof fs>(), linkSync: vi.fn() }));
 const actualFs = await vi.importActual<typeof fs>('node:fs');

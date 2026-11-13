@@ -2,8 +2,8 @@ import { commandWaiting } from './command-progress.js';
 import { storedCommand } from './command-storage.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { createHash } from 'node:crypto';
-import type { Actor } from './authorization.js';
-import type { BodyState } from './github-body.js';
+import type { Actor } from '../config/authorization.js';
+import type { BodyState } from '../github/github-body.js';
 
 type Receipt = BodyState['requests'][number];
 

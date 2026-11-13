@@ -1,20 +1,20 @@
 import { githubDeliverySnapshot } from './github-delivery-snapshot.js';
-import * as progress from './command-progress.js';
-import { refreshOtherPrStateLabels } from './pr-base-labels.js';
-import { syncIssueStateLabel, writePrStateLabel } from './pr-state-label.js';
-import { deleteDeliveredBranch } from './delivery-branch.js';
+import * as progress from '../cli/command-progress.js';
+import { refreshOtherPrStateLabels } from '../pr/pr-base-labels.js';
+import { syncIssueStateLabel, writePrStateLabel } from '../pr/pr-state-label.js';
+import { deleteDeliveredBranch } from '../delivery/delivery-branch.js';
 import { readBodyState, replaceBodyState } from './github-body.js';
-import { historyProtection } from './history-protection.js';
-import { retirePublications } from './publication-state.js';
-import { readyDependents } from './task-dependencies.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { historyProtection } from '../runtime/history-protection.js';
+import { retirePublications } from '../publication/publication-state.js';
+import { readyDependents } from '../task/task-dependencies.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import * as githubProcess from './github-process.js';
 import { z } from 'zod';
-import { github, liveBaseComparison, verifyBodyWriter, type ReadinessConfig } from './pr-observation.js';
-import type { PublicationObservations } from './pr-status.js';
-import { confirmPrCheck, prCheck } from './pr-status.js';
+import { github, liveBaseComparison, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
+import { confirmPrCheck, prCheck } from '../pr/pr-status.js';
 
-import type { DeliveryForge } from './delivery-forge.js';
+import type { DeliveryForge } from '../delivery/delivery-forge.js';
 
 /** GitHub operations retain their independent observation/write/readback boundaries. */
 export function githubDelivery(settings: ReadinessConfig, pr: number, observations?: PublicationObservations): DeliveryForge {

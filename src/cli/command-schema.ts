@@ -1,10 +1,10 @@
 import { outputFormats } from './cli-formats.js';
 import { verdictSchema } from './command-verdicts.js';
-import type { FactoryConfig } from './config.js';
+import type { FactoryConfig } from '../config/config.js';
 import { constrainCommand, positiveSelector } from './command-constraints.js';
 import { commandOutputSchema } from './command-output-schema.js';
 import { z } from 'zod';
-import metadata from './commands.json' with { type: 'json' };
+import metadata from '../commands/commands.json' with { type: 'json' };
 import { VerbRefusal } from './verb-refusal.js';
 
 import { markdownEncoding } from './markdown-input.js';

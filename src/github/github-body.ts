@@ -1,15 +1,15 @@
 import { upgradeRequirements } from './github-requirements.js';
 import { repositoryAlias } from './repository-alias.js';
-import type { Actor } from './authorization.js';
-import { refuseUnfinishedCommand } from './command-receipt.js';
+import type { Actor } from '../config/authorization.js';
+import { refuseUnfinishedCommand } from '../cli/command-receipt.js';
 import * as bodyBudget from './body-budget.js';
-import * as commandStorage from './command-storage.js';
+import * as commandStorage from '../cli/command-storage.js';
 import { boundHistory, type HistoryProtection } from './github-history.js';
-import { VerbRefusal } from './verb-refusal.js';
-import { decisionNotesSchema } from './decision-notes.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { decisionNotesSchema } from '../config/decision-notes.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { managedSection } from './markdown-source.js';
+import { managedSection } from '../cli/markdown-source.js';
 
 export const metadataStart = '<!-- project-24-7:metadata:start -->';
 export const metadataEnd = '<!-- project-24-7:metadata:end -->';

@@ -1,8 +1,8 @@
-import { job, observe, reply, run } from './ci-fixture.js';
+import { job, observe, reply, run } from '../fixtures/ci-fixture.js';
 import { expect, it, vi } from 'vitest';
-import { ciNext } from '../src/ci.js';
-import { runCli } from '../src/cli.js';
-import { scopedConfigFile, candidateSha as head } from './fixture.js';
+import { ciNext } from '../../src/ci/ci.js';
+import { runCli } from '../../src/cli/cli.js';
+import { scopedConfigFile, candidateSha as head } from '../fixtures/fixture.js';
 
 const fixtureFile = scopedConfigFile();
 

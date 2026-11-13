@@ -1,9 +1,9 @@
-import { boardState, issue, pull, native } from './board-fixture.js';
+import { boardState, issue, pull, native } from '../fixtures/board-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { projectBoard } from '../src/board.js';
-import { graphqlIssue, completePage } from './board-graphql-fixture.js';
-import { nativeTaskFixture, nativePage } from './native-fixture.js';
+import { projectBoard } from '../../src/board/board.js';
+import { graphqlIssue, completePage } from '../fixtures/board-graphql-fixture.js';
+import { nativeTaskFixture, nativePage } from '../fixtures/native-fixture.js';
 
 it('traverses board pages, native relation pages and PR labels through the same shared client', () => {
   boardState.issues = [issue(1), issue(2)]; boardState.pulls = [pull(1)];

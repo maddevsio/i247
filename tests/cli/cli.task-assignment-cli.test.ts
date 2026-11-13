@@ -1,12 +1,12 @@
-import { assign, configured, data, review, verbState } from './task-verb-fixture.js';
+import { assign, configured, data, review, verbState } from '../fixtures/task-verb-fixture.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { runCli } from '../src/cli.js';
-import { bindTaskCheckout } from '../src/task-checkout.js';
-import { VerbRefusal } from '../src/verb-refusal.js';
-import { literalText } from './literal-text.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { runCli } from '../../src/cli/cli.js';
+import { bindTaskCheckout } from '../../src/task/task-checkout.js';
+import { VerbRefusal } from '../../src/cli/verb-refusal.js';
+import { literalText } from '../fixtures/literal-text.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 
 

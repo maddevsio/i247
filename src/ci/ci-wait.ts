@@ -1,6 +1,6 @@
-import { commandWaiting } from './command-progress.js';
+import { commandWaiting } from '../cli/command-progress.js';
 import { reportCiFailure } from './ci-step-failure.js';
-import { defaultPolicy, type Policy } from './policy.js';
+import { defaultPolicy, type Policy } from '../config/policy.js';
 import { ciSnapshot } from './ci.js';
 
 /** Read-only bounded polling; no dispatches or retries of external writes. */

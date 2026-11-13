@@ -1,11 +1,11 @@
-import { actors, base, bodyTime, candidateSha, canonicalState, decision, previousSha, result, settings, updateState } from './github-update-fixture.js';
+import { actors, base, bodyTime, candidateSha, canonicalState, decision, previousSha, result, settings, updateState } from '../fixtures/github-update-fixture.js';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import * as ownership from '../src/github-update-ownership.js';
-import * as worker from '../src/github-update-progress.js';
-import { decisionOperation } from '../src/github-update-decision.js';
-import type { Decision, Update } from '../src/github-update-input.js';
-import { VerbRefusal } from '../src/verb-refusal.js';
+import * as ownership from '../../src/github/github-update-ownership.js';
+import * as worker from '../../src/github/github-update-progress.js';
+import { decisionOperation } from '../../src/github/github-update-decision.js';
+import type { Decision, Update } from '../../src/github/github-update-input.js';
+import { VerbRefusal } from '../../src/cli/verb-refusal.js';
 
 function refusal(run: () => unknown, message: string) {
   expect(run).toThrow(VerbRefusal);
@@ -14,7 +14,7 @@ function refusal(run: () => unknown, message: string) {
 }
 
 it('keeps all 23 publication domain rules on the refusal path', () => {
-  const files = ['ownership', 'progress', 'decision'].map(name => readFileSync(new URL(`../src/github-update-${name}.ts`, import.meta.url), 'utf8'));
+  const files = ['ownership', 'progress', 'decision'].map(name => readFileSync(new URL(`../../src/github/github-update-${name}.ts`, import.meta.url), 'utf8'));
   expect(files.join('\n')).not.toMatch(/throw new Error/);
   expect(files.join('\n').match(/throw new VerbRefusal/g)).toHaveLength(23);
 });

@@ -1,10 +1,10 @@
-import { decisionsFor } from './decisions.js';
+import { decisionsFor } from '../config/decisions.js';
 import { currentDecision, pendingPublications, replaceBodyState, type BodyState } from './github-body.js';
 import type { HistoryProtection } from './github-history.js';
 import { requirements } from './github-requirements.js';
 import type { IssueResponse } from './github-update-input.js';
-import { managedSection } from './markdown-source.js';
-import { type ReadinessConfig } from './pr-observation.js';
+import { managedSection } from '../cli/markdown-source.js';
+import { type ReadinessConfig } from '../pr/pr-observation.js';
 
 const cell = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
 

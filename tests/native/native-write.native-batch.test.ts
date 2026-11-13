@@ -1,10 +1,10 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { publishNativeBatch } from '../src/native-write.js';
-import * as planStore from '../src/native-plan-store.js';
-import { nativePlanSchema } from '../src/native-plan.js';
-import { nativeFixture, nativeProcess, nativeRate, nativePlanFixture } from './native-fixture.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { publishNativeBatch } from '../../src/native/native-write.js';
+import * as planStore from '../../src/native/native-plan-store.js';
+import { nativePlanSchema } from '../../src/native/native-plan.js';
+import { nativeFixture, nativeProcess, nativeRate, nativePlanFixture } from '../fixtures/native-fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 it.each(['parent', 'dependency'] as const)('verifies %s replacement as one final state after an interrupted write', kind => {
   const temp = temporaryDirectory('native-parent-replace-');

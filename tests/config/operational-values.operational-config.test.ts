@@ -1,16 +1,16 @@
 import { afterEach, expect, it, vi } from 'vitest';
-vi.mock('../src/github-process.js', () => ({ githubExec: vi.fn() }));
-vi.mock('../src/writer-release.js', () => ({ requireReleasedWriter: vi.fn() }));
+vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
+vi.mock('../../src/github/writer-release.js', () => ({ requireReleasedWriter: vi.fn() }));
 import { join } from 'node:path';
-import { configuration } from './config-fixture.js';
-import * as temporary from './temp-directory.js';
-import * as policy from '../src/operational-values.js';
-import * as configFile from '../src/config-file.js';
-import { githubExec } from '../src/github-process.js';
+import { configuration } from '../fixtures/config-fixture.js';
+import * as temporary from '../fixtures/temp-directory.js';
+import * as policy from '../../src/config/operational-values.js';
+import * as configFile from '../../src/config/config-file.js';
+import { githubExec } from '../../src/github/github-process.js';
 import * as fs from 'node:fs';
 import * as yaml from 'yaml';
-import * as store from '../src/operational-store.js';
-import { runCli } from '../src/cli.js';
+import * as store from '../../src/config/operational-store.js';
+import { runCli } from '../../src/cli/cli.js';
 
 const cleanup: (() => void)[] = [];
 afterEach(() => { vi.restoreAllMocks(); cleanup.splice(0).forEach(remove => remove()); });
@@ -107,7 +107,7 @@ it('handles missing stores, no store, unsafe paths and write failures', () => {
 });
 
 it('validates the illustrative example and discovers configured throttle keys', async () => {
-  const { readTrackedConfig } = await import('../src/tracked-config.js');
+  const { readTrackedConfig } = await import('../../src/config/tracked-config.js');
   const config = readTrackedConfig('examples/factory.yaml');
   const values = policy.operationalValues(config, 'example');
   expect(values['capacity.throttle.providers.codex.spendCredits']).toBe(false);
@@ -151,7 +151,7 @@ it('keeps one policy snapshot within an invocation and refreshes on the next inv
 
 it('retains shared transport refusals without repeating uncertain GitHub writes', async () => {
   const s = scenario('github-variables');
-  const { VerbRefusal } = await import('../src/verb-refusal.js');
+  const { VerbRefusal } = await import('../../src/cli/verb-refusal.js');
   const failure = new VerbRefusal('retry the same command');
   vi.mocked(githubExec).mockClear().mockImplementation(() => { throw failure; });
   expect(() => store.writeOperational(s.config, 'example', s.file, 'ci.runners', 2, {})).toThrow(failure);
@@ -182,9 +182,9 @@ it('supports a file-only project without GitHub readiness', () => {
 
 it.each(['file', 'github-variables'] as const)('refreshes actual throttle admission decisions after a %s update', async driver => {
   const s = scenario(driver);
-  const fixture = await import('./throttle-fixture.js');
-  const { throttleBuckets } = await import('../src/throttle-observation.js');
-  const { evaluateThrottle } = await import('../src/throttle-evaluate.js');
+  const fixture = await import('../fixtures/throttle-fixture.js');
+  const { throttleBuckets } = await import('../../src/throttle/throttle-observation.js');
+  const { evaluateThrottle } = await import('../../src/throttle/throttle-evaluate.js');
   s.config.projects.example.capacity.throttle = fixture.throttlePolicy();
   fs.writeFileSync(s.file, yaml.stringify(s.config));
   vi.mocked(githubExec).mockReturnValue('');

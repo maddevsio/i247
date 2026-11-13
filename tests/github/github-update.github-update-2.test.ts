@@ -1,6 +1,6 @@
-import * as ownerGithubUpdateFixture from './github-update-fixture.js';
+import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { expect, it } from 'vitest';
-import * as ownerGithubUpdate from '../src/github-update.js';
+import * as ownerGithubUpdate from '../../src/github/github-update.js';
 
 it('preserves result and stable operation when source preflight/readback is uncertain', () => {
   let reads = 0;

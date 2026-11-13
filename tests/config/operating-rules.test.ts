@@ -1,9 +1,9 @@
 import { expect, it, vi } from 'vitest';
-import { operatingRules } from '../src/operating-rules.js';
-import { parseConfig } from '../src/config.js';
-import { configuration } from './fixture.js';
-import * as observation from '../src/pr-observation.js';
-vi.mock('../src/pr-observation.js', async importOriginal => ({ ...await importOriginal<typeof observation>(), github: vi.fn() }));
+import { operatingRules } from '../../src/config/operating-rules.js';
+import { parseConfig } from '../../src/config/config.js';
+import { configuration } from '../fixtures/fixture.js';
+import * as observation from '../../src/pr/pr-observation.js';
+vi.mock('../../src/pr/pr-observation.js', async importOriginal => ({ ...await importOriginal<typeof observation>(), github: vi.fn() }));
 const rule = { id: 'temporary', text: 'Follow the recorded protocol', appliesTo: ['coordinator'], until: '#123', source: 'root' };
 it('validates rule boundaries, uniqueness and known roles', () => {
   const config = configuration();
@@ -33,8 +33,8 @@ it('observes local and cross-repository expiry without assuming failed reads exp
   expect(operatingRules(project, 'coordinator')[0].state).toBe('unknown');
 });
 it('shows role rules in both briefing formats including specialist guidance', async () => {
-  const { startupContext } = await import('../src/bootstrap.js');
-  const { renderBriefing } = await import('../src/output/briefing.js');
+  const { startupContext } = await import('../../src/bootstrap/bootstrap.js');
+  const { renderBriefing } = await import('../../src/output/briefing.js');
   const config = configuration();
   config.projects.example.operatingRules = [{ ...rule, appliesTo: ['coordinator', 'reviewer'] }];
   vi.mocked(observation.github).mockReturnValue({ state: 'closed' });

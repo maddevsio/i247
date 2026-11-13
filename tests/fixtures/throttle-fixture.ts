@@ -1,9 +1,9 @@
-import type * as capacityTypes from '../src/capacity-schema.js';
-import { throttleSchema } from '../src/throttle-schema.js';
-import type * as evaluation from '../src/throttle-evaluate.js';
+import type * as capacityTypes from '../../src/capacity/capacity-schema.js';
+import { throttleSchema } from '../../src/throttle/throttle-schema.js';
+import type * as evaluation from '../../src/throttle/throttle-evaluate.js';
 import { configuration } from './fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
-import * as capacity from '../src/capacity.js';
+import * as capacity from '../../src/capacity/capacity.js';
 import { vi } from 'vitest';
 
 export const throttleNow = Date.parse('2026-11-13T00:00:00Z');

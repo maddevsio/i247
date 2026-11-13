@@ -1,10 +1,10 @@
-import * as fixture from './github-update-fixture.js';
+import * as fixture from '../fixtures/github-update-fixture.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { currentDecision, currentResult, readBodyState } from '../src/github-body.js';
-import { requirements, upgradeRequirements } from '../src/github-requirements.js';
-import { checkpointRequest } from './github-fixture.js';
+import { currentDecision, currentResult, readBodyState } from '../../src/github/github-body.js';
+import { requirements, upgradeRequirements } from '../../src/github/github-requirements.js';
+import { checkpointRequest } from '../fixtures/github-fixture.js';
 
 const text = readFileSync('.github/ISSUE_TEMPLATE/task.md', 'utf8').split('## Problem / goal')[1];
 const body = `## Problem / goal${text}`.trim();

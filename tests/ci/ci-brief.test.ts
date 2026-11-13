@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { expect, it, vi, afterEach, beforeEach } from 'vitest';
-import * as ci from '../src/ci.js';
-import * as fixtures from './check-fixture.js';
+import * as ci from '../../src/ci/ci.js';
+import * as fixtures from '../fixtures/check-fixture.js';
 import { writeFileSync, existsSync } from 'node:fs';
-import { ciActionableBrief, readCheckArtifact } from '../src/ci-brief.js';
-import * as native from './fixture.js';
+import { ciActionableBrief, readCheckArtifact } from '../../src/ci/ci-brief.js';
+import * as native from '../fixtures/fixture.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
 afterEach(() => vi.resetAllMocks());
@@ -32,7 +32,7 @@ it('reads only the selected run/attempt artifact and always removes temporary ev
 
 it('adds an immediate brief without changing native evidence or trusting stale/absent diagnostics', () => {
   const base = native.nativeCiEvidence();
-  const evidence = { ...base, status: 'success' as ReturnType<typeof import('../src/ci.js').ciSnapshot>['status'],
+  const evidence = { ...base, status: 'success' as ReturnType<typeof import('../../src/ci/ci.js').ciSnapshot>['status'],
     jobs: [{ ...base.jobs[0], steps: [{ name: 'Required gate', status: 'completed', conclusion: 'failure' }] }] };
   const report = fixtures.checkFixture();
   const read = vi.fn(() => report);

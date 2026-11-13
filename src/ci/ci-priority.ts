@@ -1,11 +1,11 @@
-import * as aliases from './repository-alias.js';
-import { VerbRefusal } from './verb-refusal.js';
-import { githubExec } from './github-process.js';
+import * as aliases from '../github/repository-alias.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { githubExec } from '../github/github-process.js';
 import { z } from 'zod';
-import type { FactoryConfig } from './config.js';
-import { rankedPriorities } from './task-priority.js';
-import { observePriorityPolicies } from './native-policy.js';
-import { github, githubPages } from './pr-observation.js';
+import type { FactoryConfig } from '../config/config.js';
+import { rankedPriorities } from '../task/task-priority.js';
+import { observePriorityPolicies } from '../native/native-policy.js';
+import { github, githubPages } from '../pr/pr-observation.js';
 import { ciSnapshot } from './ci.js';
 
 function candidates(config: FactoryConfig, projectId: string) {

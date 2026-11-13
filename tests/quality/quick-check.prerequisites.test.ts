@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { temporaryDirectory } from './temp-directory.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 it('checks declared tool minima and authentication through controlled shell processes without network', () => {
   const { temp, declarations, fake, run, passes, refuses } = prerequisiteScenario();
@@ -65,7 +65,7 @@ function prerequisiteScenario() {
   // The Node auth wrapper has its own boundary test in github-auth.test.ts.
   // Keep this shell checker matrix cheap by routing its controlled auth call directly.
   const fake = (tool: string, version: string, exit = 0) => writeFileSync(join(temp.path, tool),
-    `#!/bin/sh\n${tool === 'node' ? `if [ "$1" != --version ]; then [ "$1" = --experimental-strip-types ] && [ "$2" = '${process.cwd()}/scripts/../src/github-auth-main.ts' ] || exit 99; exec '${temp.path}/gh' auth status; fi\n` : ''}if [ "$1" = auth ]; then echo auth >> '${temp.path}/calls'; echo secret-diagnostic >&2; exit "\${AUTH_EXIT:-0}"; fi\nprintf '%s\\n' '${banners[tool]}${version}'\nexit ${exit}\n`, { mode: 0o755 });
+    `#!/bin/sh\n${tool === 'node' ? `if [ "$1" != --version ]; then [ "$1" = --experimental-strip-types ] && [ "$2" = '${process.cwd()}/scripts/../src/github/github-auth-main.ts' ] || exit 99; exec '${temp.path}/gh' auth status; fi\n` : ''}if [ "$1" = auth ]; then echo auth >> '${temp.path}/calls'; echo secret-diagnostic >&2; exit "\${AUTH_EXIT:-0}"; fi\nprintf '%s\\n' '${banners[tool]}${version}'\nexit ${exit}\n`, { mode: 0o755 });
 
   const run = (auth = '0') => spawnSync('/bin/sh', [checker], {
     cwd: temp.path, encoding: 'utf8', env: { PATH: temp.path, AUTH_EXIT: auth },

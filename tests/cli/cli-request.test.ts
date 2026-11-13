@@ -1,14 +1,14 @@
-import { scopedConfigFile, configuration } from './fixture.js';
+import { scopedConfigFile, configuration } from '../fixtures/fixture.js';
 import { z } from 'zod';
 import * as fs from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { dirname, join } from 'node:path';
-import { commandCatalog } from '../src/command-catalog.js';
-import { requestValues, validatedRequest } from '../src/cli-request.js';
-import { commandFields, commandSchema, schemaDocument } from '../src/command-schema.js';
-import { commandOutputSchema } from '../src/command-output-schema.js';
-import { runCli } from '../src/cli.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { commandCatalog } from '../../src/cli/command-catalog.js';
+import { requestValues, validatedRequest } from '../../src/cli/cli-request.js';
+import { commandFields, commandSchema, schemaDocument } from '../../src/cli/command-schema.js';
+import { commandOutputSchema } from '../../src/cli/command-output-schema.js';
+import { runCli } from '../../src/cli/cli.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 vi.mock('node:fs', { spy: true });
 const fixtureFile = scopedConfigFile();

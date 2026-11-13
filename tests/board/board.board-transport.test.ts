@@ -1,9 +1,9 @@
-import * as ownerBoardFixture from './board-fixture.js';
-import { scopedConfigFile } from './fixture.js';
+import * as ownerBoardFixture from '../fixtures/board-fixture.js';
+import { scopedConfigFile } from '../fixtures/fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import * as ownerBoard from '../src/board.js';
-import * as ownerCli from '../src/cli.js';
+import * as ownerBoard from '../../src/board/board.js';
+import * as ownerCli from '../../src/cli/cli.js';
 
 const fixtureFile = scopedConfigFile();
 

@@ -3,8 +3,8 @@ import { configuration } from './fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 import { execFileSync } from 'node:child_process';
 import { afterEach, vi } from 'vitest';
-import type { NativeIssue } from '../src/native-schema.js';
-import type { NativeOperation, NativePlan } from '../src/native-plan.js';
+import type { NativeIssue } from '../../src/native/native-schema.js';
+import type { NativeOperation, NativePlan } from '../../src/native/native-plan.js';
 afterEach(() => vi.restoreAllMocks());
 
 export const nativeRate = { cost: 1, remaining: 4999, resetAt: '2026-11-13T01:00:00Z' };

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { candidateTitle, verifyCandidate } from '../src/ci-identity.js';
-import { candidateSha } from './fixture.js';
+import { candidateTitle, verifyCandidate } from '../../src/ci/ci-identity.js';
+import { candidateSha } from '../fixtures/fixture.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
 

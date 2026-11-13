@@ -1,11 +1,11 @@
-import { scenario, source } from './task-new-fixture.js';
+import { scenario, source } from '../fixtures/task-new-fixture.js';
 import * as files from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import { runCli } from '../src/cli.js';
-import { readBodyState } from '../src/github-body.js';
-import * as markdown from '../src/markdown-source.js';
-import { githubFixture } from './github-fixture.js';
-import { literalText } from './literal-text.js';
+import { runCli } from '../../src/cli/cli.js';
+import { readBodyState } from '../../src/github/github-body.js';
+import * as markdown from '../../src/cli/markdown-source.js';
+import { githubFixture } from '../fixtures/github-fixture.js';
+import { literalText } from '../fixtures/literal-text.js';
 
 
 it('defaults to compact text for creation and includes the complete body in dry-run text', () => {

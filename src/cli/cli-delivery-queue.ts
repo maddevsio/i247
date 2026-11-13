@@ -1,5 +1,5 @@
-import { loadConfig } from './config-file.js';
-import * as deliveryQueue from './deliver-queue.js';
+import { loadConfig } from '../config/config-file.js';
+import * as deliveryQueue from '../delivery/deliver-queue.js';
 
 import { requireCliOptions, type CliContext } from './cli-input.js';
 

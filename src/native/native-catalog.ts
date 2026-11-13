@@ -1,8 +1,8 @@
-import { githubGraphqlPages } from './github-graphql-pagination.js';
+import { githubGraphqlPages } from '../github/github-graphql-pagination.js';
 import { z } from 'zod';
-import { githubGraphqlRequest } from './github-graphql.js';
+import { githubGraphqlRequest } from '../github/github-graphql.js';
 import { nativeConnection, nativeCost } from './native-schema.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 const named = z.object({ id: z.string().min(1), name: z.string().min(1) });
 const field = z.object({ __typename: z.string(), id: z.string().optional(), name: z.string().optional(), options: z.array(named).optional() });

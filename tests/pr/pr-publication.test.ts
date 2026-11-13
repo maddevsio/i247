@@ -1,8 +1,8 @@
-import * as ownerPrStatusFixture from './pr-status-fixture.js';
+import * as ownerPrStatusFixture from '../fixtures/pr-status-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import * as ownerPrObservation from '../src/pr-observation.js';
-import * as ownerPrStatus from '../src/pr-status.js';
+import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import * as ownerPrStatus from '../../src/pr/pr-status.js';
 
 
 it('preserves prose through update/readback and makes identical retries read-only, including empty bodies', () => {

@@ -1,14 +1,14 @@
-import { scopedConfigFile } from './fixture.js';
-import { assignment, body, comment, install, now, observations, progress, requirements, root, settings, status } from './task-status-fixture.js';
+import { scopedConfigFile } from '../fixtures/fixture.js';
+import { assignment, body, comment, install, now, observations, progress, requirements, root, settings, status } from '../fixtures/task-status-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { runCli } from '../src/cli.js';
-import { commandReceipt, finishCommand } from '../src/command-receipt.js';
-import { replaceBodyState } from '../src/github-body.js';
-import * as taskOutput from '../src/output/task-status.js';
-import * as projection from '../src/task-status.js';
-import { dependencyHeader as header } from './dependency-fixture.js';
-import * as githubFixtures from './github-fixture.js';
+import { runCli } from '../../src/cli/cli.js';
+import { commandReceipt, finishCommand } from '../../src/cli/command-receipt.js';
+import { replaceBodyState } from '../../src/github/github-body.js';
+import * as taskOutput from '../../src/output/task-status.js';
+import * as projection from '../../src/task/task-status.js';
+import { dependencyHeader as header } from '../fixtures/dependency-fixture.js';
+import * as githubFixtures from '../fixtures/github-fixture.js';
 
 const fixtureFile = scopedConfigFile();
 

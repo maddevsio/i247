@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
-import { countGithubCall, recordGraphqlCost, withGithubCommand } from '../src/github-accounting.js';
-import { githubProgressCounters } from '../src/github-progress.js';
-import { commandPhase, withPhaseProgress } from '../src/command-progress.js';
+import { countGithubCall, recordGraphqlCost, withGithubCommand } from '../../src/github/github-accounting.js';
+import { githubProgressCounters } from '../../src/github/github-progress.js';
+import { commandPhase, withPhaseProgress } from '../../src/cli/command-progress.js';
 
 it('wires actual command counters into phase summaries and preserves unknown points', () => {
   expect(githubProgressCounters()).toEqual({ calls: null, writes: null, points: null });

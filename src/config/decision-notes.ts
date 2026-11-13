@@ -1,6 +1,6 @@
 import { defaultPolicy } from './policy.js';
 import { z } from 'zod';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 export const decisionNotesSchema = z.string().trim().min(1);
 

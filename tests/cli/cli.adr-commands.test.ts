@@ -1,14 +1,14 @@
-import { assertBudget } from './github-budget.js';
+import { assertBudget } from '../fixtures/github-budget.js';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { stringify } from 'yaml';
-import { runCli } from '../src/cli.js';
-import { matchedAdrs } from '../src/adr-project.js';
-import * as adrWriter from '../src/adr-write.js';
-import { validateAdrCatalog } from '../src/adr-catalog.js';
-import { adrDirectory, adrRecord, saveAdr } from './adr-fixtures.js';
-import { configuration } from './config-fixture.js';
+import { runCli } from '../../src/cli/cli.js';
+import { matchedAdrs } from '../../src/adr/adr-project.js';
+import * as adrWriter from '../../src/adr/adr-write.js';
+import { validateAdrCatalog } from '../../src/adr/adr-catalog.js';
+import { adrDirectory, adrRecord, saveAdr } from '../fixtures/adr-fixtures.js';
+import { configuration } from '../fixtures/config-fixture.js';
 
 function fixture() {
   const root = adrDirectory();

@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { boardIssue } from './board-graphql-schema.js';
-import { taskLabelEqual } from './policy.js';
+import { taskLabelEqual } from '../config/policy.js';
 
 export function epicAction(issue: z.infer<typeof boardIssue>, issues: z.infer<typeof boardIssue>[]) {
   const related = issues.filter(child => child.native.parent?.id === issue.native.id).map(child => child.native);

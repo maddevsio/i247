@@ -1,9 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { saveNativePlan, loadNativePlan } from '../src/native-plan-store.js';
-import { nativePlanSchema } from '../src/native-plan.js';
-import { nativePlanFixture } from './native-fixture.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { saveNativePlan, loadNativePlan } from '../../src/native/native-plan-store.js';
+import { nativePlanSchema } from '../../src/native/native-plan.js';
+import { nativePlanFixture } from '../fixtures/native-fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 it('pins immutable native plans, preserves identical retries and rejects tampered content or invalid paths', () => {
   const temp = temporaryDirectory('native-store-');

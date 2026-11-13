@@ -1,10 +1,10 @@
-import { assign, checked, configured, data, decide, review, run, verbState } from './task-verb-fixture.js';
+import { assign, checked, configured, data, decide, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it } from 'vitest';
-import { runCli } from '../src/cli.js';
-import { recordGithubDecision } from '../src/github-update.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { runCli } from '../../src/cli/cli.js';
+import { recordGithubDecision } from '../../src/github/github-update.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 
 

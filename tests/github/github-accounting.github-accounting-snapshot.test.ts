@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { countGithubCall, githubAccountingSnapshot, recordGraphqlCost, withGithubCommand } from '../src/github-accounting.js';
+import { countGithubCall, githubAccountingSnapshot, recordGraphqlCost, withGithubCommand } from '../../src/github/github-accounting.js';
 
 it('returns a deeply frozen unknown snapshot outside a command without exposing counters', () => {
   const snapshot = githubAccountingSnapshot();

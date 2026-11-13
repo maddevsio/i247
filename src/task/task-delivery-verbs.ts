@@ -1,12 +1,12 @@
-import { observeDeliveryAdmission } from './native-admission.js';
-import { requireThrottle } from './throttle-runtime.js';
+import { observeDeliveryAdmission } from '../native/native-admission.js';
+import { requireThrottle } from '../throttle/throttle-runtime.js';
 
-import { agentAlias } from './agent-alias.js';
-import { refusePendingPublication } from './github-body.js';
-import type { PublicationObservations } from './pr-status.js';
+import { agentAlias } from '../bootstrap/agent-alias.js';
+import { refusePendingPublication } from '../github/github-body.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
 import { readyTask } from './task-dependencies.js';
-import { deliverCandidate } from './verb-publication.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { deliverCandidate } from '../cli/verb-publication.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 import type { VerbContext } from './task-verb-context.js';
 import type { ActiveVerbInput } from './task-verb-input.js';

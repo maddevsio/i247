@@ -1,11 +1,11 @@
-import { job, reply, run } from './ci-fixture.js';
-import { assertBudget } from './github-budget.js';
+import { job, reply, run } from '../fixtures/ci-fixture.js';
+import { assertBudget } from '../fixtures/github-budget.js';
 import * as child from 'node:child_process';
 import { it, vi } from 'vitest';
-import { temporaryDirectory } from './temp-directory.js';
-import { runCli } from '../src/cli.js';
-import * as loader from '../src/config-file.js';
-import { configuration, candidateSha } from './fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { runCli } from '../../src/cli/cli.js';
+import * as loader from '../../src/config/config-file.js';
+import { configuration, candidateSha } from '../fixtures/fixture.js';
 
 it('binds exact-head pinned CI and explicit dispatch with no existing run', () => {
   const temp = temporaryDirectory('inventory-ci-');

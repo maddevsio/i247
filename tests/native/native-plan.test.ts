@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { planNative, requireCatalogPlan, type NativeOperation } from '../src/native-plan.js';
-import { applyNativeOperation, nativeOperationState } from '../src/native-write.js';
-import { catalogFixture, nativeFixture, nativeProcess, nativeRate } from './native-fixture.js';
+import { planNative, requireCatalogPlan, type NativeOperation } from '../../src/native/native-plan.js';
+import { applyNativeOperation, nativeOperationState } from '../../src/native/native-write.js';
+import { catalogFixture, nativeFixture, nativeProcess, nativeRate } from '../fixtures/native-fixture.js';
 
 it('plans scalar and directed native relations, preserves omission and skips equal values', () => {
   const issue = nativeFixture();

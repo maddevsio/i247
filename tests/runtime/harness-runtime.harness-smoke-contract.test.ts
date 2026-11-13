@@ -3,11 +3,11 @@ import * as files from 'node:fs';
 import * as paths from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
-import * as runtimeInstaller from '../src/harness-runtime.js';
-import { runCli } from '../src/cli.js';
-import * as catalog from '../src/command-catalog.js';
-import { configuration } from './fixture.js';
-import { temporaryDirectory } from './temp-directory.js';
+import * as runtimeInstaller from '../../src/runtime/harness-runtime.js';
+import { runCli } from '../../src/cli/cli.js';
+import * as catalog from '../../src/cli/command-catalog.js';
+import { configuration } from '../fixtures/fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 vi.mock('node:child_process', async importOriginal => {
   const actual = await importOriginal<typeof import('node:child_process')>();
@@ -33,8 +33,8 @@ it('passes generated smoke argv through the owning CLI parser and real capacity 
     runtimeInstaller.updateRuntime('harness-install', paths.join(temp.path, 'runtime'), path, 'HEAD', (command, args) => {
       if (args[0] === 'rev-parse') return 'a'.repeat(40);
       if (args[0] === 'clone') {
-        const source = paths.join(args.at(-1)!, 'src');
-        files.mkdirSync(source);
+        const source = paths.join(args.at(-1)!, 'src/commands');
+        files.mkdirSync(source, { recursive: true });
         files.writeFileSync(paths.join(source, 'commands.json'), JSON.stringify(catalog.commandCatalog));
       }
       if (command === 'node') {

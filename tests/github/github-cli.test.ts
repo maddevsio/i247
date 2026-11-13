@@ -1,13 +1,13 @@
-import { githubCliState, request } from './github-cli-fixture.js';
+import { githubCliState, request } from '../fixtures/github-cli-fixture.js';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
-import { runCli } from '../src/cli.js';
-import * as fixture from './fixture.js';
-import recorded from './fixtures/attachments-full.json' with { type: 'json' };
-import { canonicalState, taskUrl } from './github-fixture.js';
+import { runCli } from '../../src/cli/cli.js';
+import * as fixture from '../fixtures/fixture.js';
+import recorded from '../fixtures/attachments-full.json' with { type: 'json' };
+import { canonicalState, taskUrl } from '../fixtures/github-fixture.js';
 
 
 it('uses the selected repository for issue and PR observations with overlapping numbers', () => {

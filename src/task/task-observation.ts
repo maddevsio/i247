@@ -1,8 +1,8 @@
 import { imageAttachments } from './task-attachments.js';
 import { z } from 'zod';
-import { requirementsText } from './markdown-source.js';
-import { readBodyState, requirementsSchema, type BodyState } from './github-body.js';
-import { github, githubPages, type ReadinessConfig } from './pr-observation.js';
+import { requirementsText } from '../cli/markdown-source.js';
+import { readBodyState, requirementsSchema, type BodyState } from '../github/github-body.js';
+import { github, githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
 
 const reference = z.string().url();
 const base = { schemaVersion: z.literal(1), requestId: z.string().min(1), owner: z.string().min(1), workCycle: z.number().int().positive() };

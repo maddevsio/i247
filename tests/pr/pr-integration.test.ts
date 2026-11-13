@@ -1,7 +1,7 @@
-import * as ownerPrStatusFixture from './pr-status-fixture.js';
+import * as ownerPrStatusFixture from '../fixtures/pr-status-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import * as ownerPrStatus from '../src/pr-status.js';
+import * as ownerPrStatus from '../../src/pr/pr-status.js';
 
 
 it('prioritizes live default-base instructions and keeps absent ancestry unknown', () => {

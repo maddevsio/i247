@@ -1,10 +1,10 @@
-import { repositoryAlias } from './repository-alias.js';
+import { repositoryAlias } from '../github/repository-alias.js';
 import { nativeIssueNode } from './native-pagination.js';
 import { z } from 'zod';
-import { githubGraphqlRequest } from './github-graphql.js';
+import { githubGraphqlRequest } from '../github/github-graphql.js';
 import { nativeValueSelection, nativeConnection, nativeCost, nativeIssueSchema, nativeReference, nativeFieldValue, type NativeIssue } from './native-schema.js';
-import { VerbRefusal } from './verb-refusal.js';
-import { githubGraphqlPages } from './github-graphql-pagination.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { githubGraphqlPages } from '../github/github-graphql-pagination.js';
 
 const reference = 'id number url state';
 const value = nativeValueSelection;

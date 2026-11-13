@@ -1,11 +1,11 @@
-import { quality, scenario, source } from './task-new-fixture.js';
+import { quality, scenario, source } from '../fixtures/task-new-fixture.js';
 import * as files from 'node:fs';
 import { expect, it } from 'vitest';
-import { readBodyState } from '../src/github-body.js';
-import * as mutations from '../src/github-update.js';
-import * as markdown from '../src/markdown-source.js';
-import { actors } from './fixture.js';
-import { bodyTime, githubFixture } from './github-fixture.js';
+import { readBodyState } from '../../src/github/github-body.js';
+import * as mutations from '../../src/github/github-update.js';
+import * as markdown from '../../src/cli/markdown-source.js';
+import { actors } from '../fixtures/fixture.js';
+import { bodyTime, githubFixture } from '../fixtures/github-fixture.js';
 
 
 it('renders the exact template, resolves all links once, creates a ready issue and emits JSON', () => {

@@ -1,9 +1,9 @@
-import { githubCliState } from './github-cli-fixture.js';
+import { githubCliState } from '../fixtures/github-cli-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { stringify } from 'yaml';
-import { runCli } from '../src/cli.js';
+import { runCli } from '../../src/cli/cli.js';
 
 it('task status and specialist briefing show matching active IDs/titles only', () => {
   const { f, dir } = githubCliState;

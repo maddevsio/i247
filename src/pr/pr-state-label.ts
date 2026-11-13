@@ -1,8 +1,8 @@
 import { prIntegration } from './pr-integration.js';
 import { z } from 'zod';
-import { readBodyState } from './github-body.js';
+import { readBodyState } from '../github/github-body.js';
 import { github } from './pr-observation.js';
-import { githubExec } from './github-process.js';
+import { githubExec } from '../github/github-process.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
 
 type Row = { id: string; verdict: string; requiredForDelivery: boolean };

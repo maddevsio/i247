@@ -1,4 +1,4 @@
-import type { markdownLines } from './markdown-source.js';
+import type { markdownLines } from '../cli/markdown-source.js';
 
 /** Select template sections by structural headings, retaining their original text. */
 export function templateRequirements(body: string, lines: ReturnType<typeof markdownLines>): string | null {

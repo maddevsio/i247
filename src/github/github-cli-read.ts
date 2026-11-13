@@ -1,11 +1,11 @@
-import { matchedAdrs } from './adr-project.js';
-import * as prOutput from './output/pr-status.js';
-import * as taskOutput from './output/task-status.js';
-import { observePr } from './pr-observation.js';
-import { observeCi, prStatus } from './pr-status.js';
-import { downloadAttachments } from './task-attachments.js';
-import { taskCandidate } from './task-candidate.js';
-import { projectTaskStatus } from './task-status.js';
+import { matchedAdrs } from '../adr/adr-project.js';
+import * as prOutput from '../output/pr-status.js';
+import * as taskOutput from '../output/task-status.js';
+import { observePr } from '../pr/pr-observation.js';
+import { observeCi, prStatus } from '../pr/pr-status.js';
+import { downloadAttachments } from '../task/task-attachments.js';
+import { taskCandidate } from '../task/task-candidate.js';
+import { projectTaskStatus } from '../task/task-status.js';
 
 import type { GithubCliContext } from './github-cli-context.js';
 

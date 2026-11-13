@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { graphqlBudget, prepareGraphqlQuery } from '../src/github-query-budget.js';
-import { boardQuery, boardSuiteFields } from '../src/board-query.js';
+import { graphqlBudget, prepareGraphqlQuery } from '../../src/github/github-query-budget.js';
+import { boardQuery, boardSuiteFields } from '../../src/board/board-query.js';
 
 it('bounds a 100-candidate query by connections and nodes, rather than HTTP request count', () => {
   const query = `query{repository{pullRequests(first:100){nodes{commit{${boardSuiteFields}}}}}}`;

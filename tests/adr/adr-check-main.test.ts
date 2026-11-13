@@ -1,13 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { validateAdrCatalog } from '../src/adr-catalog.ts';
-import { runAdrCheck } from '../src/adr-check.ts';
-vi.mock('../src/adr-catalog.ts', () => ({ validateAdrCatalog: vi.fn() }));
+import { validateAdrCatalog } from '../../src/adr/adr-catalog.ts';
+import { runAdrCheck } from '../../src/adr/adr-check.ts';
+vi.mock('../../src/adr/adr-catalog.ts', () => ({ validateAdrCatalog: vi.fn() }));
 afterEach(() => { vi.restoreAllMocks(); process.exitCode = 0; });
 
 it('runs the gate from the entry point and prints the validated count', async () => {
   vi.mocked(validateAdrCatalog).mockReturnValue(16);
   const output = vi.spyOn(console, 'log').mockImplementation(() => {});
-  await import('../src/adr-check-main.ts');
+  await import('../../src/adr/adr-check-main.ts');
   expect(output).toHaveBeenCalledWith('ADR catalog: 16 records valid');
   expect(validateAdrCatalog).toHaveBeenCalledWith('docs/adr', false);
 });

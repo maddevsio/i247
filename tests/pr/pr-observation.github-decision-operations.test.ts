@@ -1,8 +1,8 @@
-import * as ownerGithubUpdateFixture from './github-update-fixture.js';
+import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { expect, it } from 'vitest';
-import * as ownerPrObservation from '../src/pr-observation.js';
-import * as ownerPrStatus from '../src/pr-status.js';
-import { projectTaskStatus, taskStatusMarkdown } from '../src/task-status.js';
+import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import * as ownerPrStatus from '../../src/pr/pr-status.js';
+import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
 
 
 it('records own scoped decision, shares it with task/PR views, revokes without duplication and rejects actor/owner/scope errors', () => {

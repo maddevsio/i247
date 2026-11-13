@@ -1,9 +1,9 @@
-import * as ownerGithubUpdateFixture from './github-update-fixture.js';
+import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { requirementsText } from '../src/markdown-source.js';
-import * as ownerGithubBody from '../src/github-body.js';
+import { requirementsText } from '../../src/cli/markdown-source.js';
+import * as ownerGithubBody from '../../src/github/github-body.js';
 
 
 

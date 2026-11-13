@@ -1,9 +1,9 @@
 import { bindTaskCheckout } from './task-checkout.js';
 
 import { z } from 'zod';
-import { validateDecisionNotes } from './decisions.js';
-import { github } from './pr-observation.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { validateDecisionNotes } from '../config/decisions.js';
+import { github } from '../pr/pr-observation.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 import type { VerbContext } from './task-verb-context.js';
 import { hash, positive, type OwnedVerbInput } from './task-verb-input.js';

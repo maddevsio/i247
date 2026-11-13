@@ -1,8 +1,8 @@
-import { args, data, prepareDeliveryCandidate, verbState } from './task-verb-fixture.js';
+import { args, data, prepareDeliveryCandidate, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it, vi } from 'vitest';
-import * as configFile from '../src/config-file.js';
-import { withGithubCommand } from '../src/github-accounting.js';
-import { runCli } from '../src/cli.js';
+import * as configFile from '../../src/config/config-file.js';
+import { withGithubCommand } from '../../src/github/github-accounting.js';
+import { runCli } from '../../src/cli/cli.js';
 
 it.each(['json', 'text'])('streams i247 deliver phases with unchanged %s stdout', format => {
   prepareDeliveryCandidate();

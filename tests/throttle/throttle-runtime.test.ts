@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as files from 'node:fs';
-import * as runtime from '../src/throttle-runtime.js';
-import * as boardProjection from '../src/throttle-board.js';
-import * as boardOutput from '../src/output/board.js';
-import * as capacityOutput from '../src/output/capacity.js';
-import { configuration } from './fixture.js';
-import { throttleNow, throttleScenario, throttlePolicy, throttleReset, throttleSnapshot } from './throttle-fixture.js';
+import * as runtime from '../../src/throttle/throttle-runtime.js';
+import * as boardProjection from '../../src/throttle/throttle-board.js';
+import * as boardOutput from '../../src/output/board.js';
+import * as capacityOutput from '../../src/output/capacity.js';
+import { configuration } from '../fixtures/fixture.js';
+import { throttleNow, throttleScenario, throttlePolicy, throttleReset, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 let scenario: ReturnType<typeof throttleScenario>;
 beforeEach(() => { scenario = throttleScenario(); });

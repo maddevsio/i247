@@ -1,11 +1,11 @@
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
-import * as boardCi from '../src/board-ci.js';
+import * as boardCi from '../../src/board/board-ci.js';
 import { nativeGithubFixture } from './native-github-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, vi } from 'vitest';
-import * as ci from '../src/ci.js';
-import { deliverQueue } from '../src/deliver-queue.js';
-import { readBodyState, replaceBodyState, type BodyState } from '../src/github-body.js';
+import * as ci from '../../src/ci/ci.js';
+import { deliverQueue } from '../../src/delivery/deliver-queue.js';
+import { readBodyState, replaceBodyState, type BodyState } from '../../src/github/github-body.js';
 import { actors, candidateSha, configuration, nativeCiEvidence } from './fixture.js';
 import { bodyTime, canonicalState, canonicalText, taskUrl } from './github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';

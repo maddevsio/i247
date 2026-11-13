@@ -1,5 +1,5 @@
 import { findingRows } from './finding-rows.js';
-import { markdownLines } from './markdown-source.js';
+import { markdownLines } from '../cli/markdown-source.js';
 
 const sections = ['Evidence', 'Impact', 'Immediate correction', 'Permanent fix'];
 

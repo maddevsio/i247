@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto';
-import { issueRequirements } from './task-observation.js';
-import { historyProtection, type HistorySettings } from './history-protection.js';
-import { withIssueWriter } from './issue-writer.js';
-import type { Actor } from './authorization.js';
-import { refuseUnfinishedCommand } from './command-receipt.js';
-import { assertBodyBudget } from './body-budget.js';
+import { issueRequirements } from '../task/task-observation.js';
+import { historyProtection, type HistorySettings } from '../runtime/history-protection.js';
+import { withIssueWriter } from '../github/issue-writer.js';
+import type { Actor } from '../config/authorization.js';
+import { refuseUnfinishedCommand } from '../cli/command-receipt.js';
+import { assertBodyBudget } from '../github/body-budget.js';
 import { z } from 'zod';
-import { VerbRefusal } from './verb-refusal.js';
-import { readBodyState, replaceBodyState, type BodyState } from './github-body.js';
-import { github, verifyBodyWriter, type ReadinessConfig } from './pr-observation.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { readBodyState, replaceBodyState, type BodyState } from '../github/github-body.js';
+import { github, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
 
 type PublicationPull = { head: { sha: string }; state: string; merged: boolean };
 

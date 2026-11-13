@@ -1,8 +1,8 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { z } from 'zod';
-import { digest } from './github-requirements.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { digest } from '../github/github-requirements.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** Immutable, schema-validated intent is persisted before any native mutation. */
 export function saveNativePlan<T extends z.ZodType>(path: string, manifest: z.input<T>, schema: T) {

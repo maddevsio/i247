@@ -2,12 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { startupContext } from '../src/bootstrap.js';
-import { runCli } from '../src/cli.js';
-import * as configOwner from '../src/config.js';
-import * as briefingOutput from '../src/output/briefing.js';
-import { configuration } from './fixture.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { runCli } from '../../src/cli/cli.js';
+import * as configOwner from '../../src/config/config.js';
+import * as briefingOutput from '../../src/output/briefing.js';
+import { configuration } from '../fixtures/fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 it('renders briefing with large context pointers without inheriting the JSON bootstrap budget', async () => {
   const temp = temporaryDirectory('long-briefing-');

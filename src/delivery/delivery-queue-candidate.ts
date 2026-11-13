@@ -1,8 +1,8 @@
-import { liveBaseComparison, observePr, type ReadinessConfig } from './pr-observation.js';
-import { prStatus } from './pr-status.js';
-import { prepareQueueMerge } from './queue-merge.js';
-import { observeDeliveryAdmission } from './native-admission.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { liveBaseComparison, observePr, type ReadinessConfig } from '../pr/pr-observation.js';
+import { prStatus } from '../pr/pr-status.js';
+import { prepareQueueMerge } from '../ci/queue-merge.js';
+import { observeDeliveryAdmission } from '../native/native-admission.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
 
 import type { QueueContext } from './delivery-queue-context.js';
 import { requireQueueEvidence } from './delivery-queue-readiness.js';

@@ -1,6 +1,6 @@
-import { VerbRefusal } from './verb-refusal.js';
-import { authorize } from './authorization.js';
-import { loadConfig } from './config-file.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { authorize } from '../config/authorization.js';
+import { loadConfig } from '../config/config-file.js';
 
 /** Bind issue creation to trusted startup identity and the selected repository. */
 export function issueWriter(values: Record<string, string | boolean | undefined>, allowSupervisor = true) {

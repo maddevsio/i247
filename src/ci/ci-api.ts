@@ -1,4 +1,4 @@
-import { githubSpawn as spawnSync } from './github-process.js';
+import { githubSpawn as spawnSync } from '../github/github-process.js';
 
 export class CiApiError extends Error {}
 

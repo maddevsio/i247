@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { enforceHealth, healthAssessment, healthText } from '../src/health.ts';
+import { enforceHealth, healthAssessment, healthText } from '../../src/quality/health.ts';
 
 const baseline = { clones: 1, clonedLines: 5, deadCodeFindings: 1, deadCodeLines: 3 };
 const report = (health = 81, complexity = 77) => ({ health: { score: health, dimensions: [{ id: 'complexity', score: complexity }] } });

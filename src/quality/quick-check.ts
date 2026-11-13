@@ -8,7 +8,7 @@ export function quickCheck(execute = (command: string, args: string[]) => spawnS
   const untracked = execute('git', ['ls-files', '--others', '--exclude-standard', '-z']);
   if (changes.status !== 0 || untracked.status !== 0) return false;
   const files = [...new Set((changes.stdout + untracked.stdout).split('\0').filter(Boolean))];
-  const commands = ['adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate'].map(name => ['run', name]);
+  const commands = ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate'].map(name => ['run', name]);
   if (files.length) commands.push(['run', 'build'], ['exec', '--', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', ...files]);
   for (const args of commands) {
     const result = execute('npm', args);

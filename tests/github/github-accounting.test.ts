@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { countGithubCall, recordGraphqlCost, withGithubCommand } from '../src/github-accounting.js';
+import { countGithubCall, recordGraphqlCost, withGithubCommand } from '../../src/github/github-accounting.js';
 
 it('counts primary GraphQL cost independently of HTTP POST and secondary mutation points', () => {
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);

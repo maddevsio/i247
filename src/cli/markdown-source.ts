@@ -1,4 +1,4 @@
-import { templateRequirements } from './template-requirements.js';
+import { templateRequirements } from '../task/template-requirements.js';
 import { maskComments } from './markdown-comments.js';
 export { maskComments } from './markdown-comments.js';
 

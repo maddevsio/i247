@@ -1,10 +1,10 @@
-import { assertBudget } from './github-budget.js';
-import { configuration } from './fixture.js';
-import { temporaryDirectory } from './temp-directory.js';
+import { assertBudget } from '../fixtures/github-budget.js';
+import { configuration } from '../fixtures/fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { it, vi } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import * as child from 'node:child_process';
-import { runCli } from '../src/cli.js';
+import { runCli } from '../../src/cli/cli.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
