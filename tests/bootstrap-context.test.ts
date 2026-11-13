@@ -22,8 +22,8 @@ it('renders briefing with large context pointers without inheriting the JSON boo
     writeFileSync(path, (await import('yaml')).stringify(config));
     const output: string[] = [];
     runCli(['--config', path, '--role', 'implementer', '--project', 'example', 'briefing'], value => output.push(value));
-    expect(output[0]).toContain('context.product: ' + config.projects.example.context.product.slice(0, 300) + '… (full: FORMAT=json)');
-    expect(output[0]).toContain('commands: make task-result');
+    expect(output[0]).toContain('context.product: ' + config.projects.example.context.product.slice(0, 300) + '… (full: --format json)');
+    expect(output[0]).toContain('commands: i247 task-result');
     expect(output[0].trim().split('\n').at(-1)).toMatch(/^next:/);
     runCli(['--config', path, '--role', 'implementer', '--project', 'example', '--format', 'json', 'briefing'], value => output.push(value));
     expect(JSON.parse(output[1]).project.context.product).toBe(config.projects.example.context.product);

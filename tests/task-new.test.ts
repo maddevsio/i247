@@ -32,11 +32,11 @@ it('dry run never writes; dependencies alone determine waiting, no dependencies 
   const s = scenario();
     s.gh.mockReturnValue(JSON.stringify({ number: 2, state: 'open' }));
     s.own({ 'dry-run': true, depends: '#2' });
-    expect(JSON.parse(s.output[0])).toEqual({ dryRun: true, label: 'waiting', repository: 'maddevsio/project-24-7', next: 'Inspect the body below; run without DRY_RUN=1 to create the issue.' });
+    expect(JSON.parse(s.output[0])).toEqual({ dryRun: true, label: 'waiting', repository: 'maddevsio/project-24-7', next: 'Inspect the body below; run without --dry-run to create the issue.' });
     s.own({ 'dry-run': true, blocks: '#2' });
     expect(JSON.parse(s.output[1]).label).toBe('ready');
     s.own({ 'dry-run': true });
-    expect(JSON.parse(s.output[2])).toEqual({ dryRun: true, label: 'ready', repository: 'maddevsio/project-24-7', next: 'Inspect the body below; run without DRY_RUN=1 to create the issue.' });
+    expect(JSON.parse(s.output[2])).toEqual({ dryRun: true, label: 'ready', repository: 'maddevsio/project-24-7', next: 'Inspect the body below; run without --dry-run to create the issue.' });
     expect(s.gh).toHaveBeenCalledTimes(2);
     expect(s.gh.mock.calls.every(call => !call[1]!.includes('POST'))).toBe(true);
 });

@@ -2,7 +2,7 @@
 
 Follow the [live-runtime decision](adr/active/0021-verified-live-runtime.md).
 Each explicit `harness-install`
-or `harness-update REF=origin/main` resolves a commit, clones it into a unique
+or `harness-update --ref origin/main` resolves a commit, clones it into a unique
 release directory, installs its locked dependencies and runs read-only smoke
 commands before atomically renaming the `current` symlink. Releases have their
 own node_modules.
@@ -46,7 +46,7 @@ has no baseline and retains command-success smoke behavior. Both releases use th
 candidate's isolated smoke environment; the current release is never modified.
 
 A failed clone, dependency install or smoke removes the candidate and leaves
-current unchanged. `make -s harness-rollback HARNESS_RUNTIME=/path` restores the
+current unchanged. `i247 harness-rollback --runtime /path` restores the
 previous release without reinstalling or rerunning commands. Keep release
 folders while referenced by current or previous. Updates serialize using an
 exclusive .update-lock directory. After a crash, inspect current, previous and

@@ -75,7 +75,7 @@ it('refuses waiting for unrelated commands and advertises the worker chain and c
   for (const role of ['implementer', 'coordinator']) {
     const source = startupContext(configuration(), role, 'example');
     for (const output of [source, renderBriefing(source)]) {
-      expect(output).toContain('WAIT=1');
+      expect(output).toContain('--wait');
       expect(output).toContain('on success publish task-result immediately');
       if (role === 'coordinator') {
         expect(output).toContain('Act immediately on start and every event/tick');

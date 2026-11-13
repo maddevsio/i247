@@ -9,9 +9,9 @@ import type { CliContext } from './cli-input.js';
 
 export function showCliCapacity(context: CliContext) {
   const { values, positionals, output } = context;
-  if (!values.config || !values.role || !values.session || values.db !== undefined || positionals.length !== 1) throw new VerbRefusal('capacity requires config, role and session; no database or extra arguments');
+  if (!values.config || values.db !== undefined || positionals.length !== 1) throw new VerbRefusal('capacity requires config; no database or extra arguments');
   const config = loadConfig(values.config);
-  authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
+  authorize(config, { role: values.role ?? config.topology.coordinator, sessionId: values.session ?? 'operator' }, 'capacity.snapshot');
   return throttleCapacity(config, values.project).then(snapshot => { output(snapshot, () => cliOutput.renderCapacity(snapshot)); });
 
 }
