@@ -4,7 +4,7 @@ import { taskSummary } from '../task-candidate.js';
 import { aliasText } from './agent-identity.js';
 import type { projectTaskStatus } from '../task-status.js';
 import { text } from './text.js';
-export function renderTask(status: ReturnType<typeof projectTaskStatus>, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
+export function renderTask(status: ReturnType<typeof projectTaskStatus> & { adrs?: { id: string; title: string }[] }, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
   const threadId = status.threadId;
   const identities: Parameters<typeof aliasText>[1] = [...status.assignmentHistory.map(entry => entry.assignment), ...status.decisionAssignments, ...(status.assignment ? [status.assignment] : [])];
   if (status.ownerRole && status.cycle) identities.push({ role: status.ownerRole, workCycle: status.cycle, owner: status.owner, sessionId: status.threadId ?? '' });
@@ -19,6 +19,7 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus>, context
   }
   const brief = taskBrief(status, context);
   const rendered = text(`#${status.issue} ${status.nativeState} · owner ${status.owner}`, {
+    adrs: status.adrs?.map(adr => `${adr.id} — ${adr.title}`),
     commands: status.commands.map(command => command.summary),
     summary, depends: status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—', cycle: brief.cycle, version: brief.version, phase: brief.phase, reason: brief.reason,
     wait: brief.wait, trigger: brief.trigger,

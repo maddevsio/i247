@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import * as nativePlans from './native-plan.js';
 import * as nativeRelations from './native-graph.js';
 import * as nativePlanStore from './native-plan-store.js';
-import type { FactoryConfig } from './config.js';
 import * as nativeAdmission from './native-admission.js';
-import { nativeCatalog, nativeType, nativeOption } from './native-catalog.js';
+import * as catalogs from './native-catalog.js';
 import { readNativeIssue } from './native-read.js';
 import * as requirements from './github-requirements.js';
+import type { FactoryConfig } from './config.js';
 import * as nativeWrites from './native-write.js';
 import { acquireLock } from './node-lock.js';
 import { priorityOptions } from './native-priority.js';
@@ -48,7 +48,7 @@ export function publishTaskNative(project: FactoryConfig['projects'][string], nu
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     const current = readNativeIssue(repository, number);
-    const catalog = nativeCatalog(repository);
+    const catalog = catalogs.nativeCatalog(repository);
     const operations = nativePlans.planNative(current, intent, catalog);
     const refs = [intent.parent, ...intent.blockedBy ?? [], ...intent.blocking ?? []].filter(ref => ref !== null && ref !== undefined);
     const graph = nativeRelations.nativeGraph([current, ...refs.map(nativeRelations.resolveNativeReference)], operations);
@@ -57,7 +57,7 @@ export function publishTaskNative(project: FactoryConfig['projects'][string], nu
     nativePlanStore.saveNativePlan(path, manifest, nativePlans.nativePlanSchema);
   }
   if (manifest.repository !== repository || manifest.configDigest !== requirements.digest({ issue: number, intent: taskNativeKey(intent), session })) throw new VerbRefusal('Task native intent changed; reconcile before retry');
-  const catalog = nativeCatalog(repository);
+  const catalog = catalogs.nativeCatalog(repository);
   if (manifest.catalogDigest !== requirements.digest(catalog)) throw new VerbRefusal('Native field/type definitions changed since planning; reconcile before retry');
   nativePlans.requireCatalogPlan(manifest.operations, catalog);
   const release = acquireLock(path + '.lock.d');
@@ -77,9 +77,9 @@ export function taskNativeKey(intent: nativePlans.NativeIntent) {
 export function prepareTaskNative(project: FactoryConfig['projects'][string], values: Record<string, string | boolean | undefined>, number?: number) {
   const repository = project.githubReadiness!.repository;
   const intent = taskNativeIntent(repository, values, project.priorities, number === undefined);
-  const catalog = nativeCatalog(repository);
-  if (intent.type) nativeType(catalog, intent.type);
-  if (intent.priority) nativeOption(catalog, intent.priority);
+  const catalog = catalogs.nativeCatalog(repository);
+  if (intent.type) catalogs.nativeType(catalog, intent.type);
+  if (intent.priority) catalogs.nativeOption(catalog, intent.priority);
   const current = number === undefined ? null : readNativeIssue(repository, number);
   if (current && intent.type === undefined) nativeAdmission.requireNativeIssueType(current);
   if (!current) assertCreationDependencies(intent);

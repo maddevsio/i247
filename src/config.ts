@@ -31,6 +31,7 @@ export const configSchema = z.strictObject({
   t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/) }).optional(),
   projects: dictionary(z.strictObject({
     root: text,
+    decisions: text.default('docs/adr'),
     policy: policySchema.partial().prefault({}),
 
     priorities: z.array(z.union([identifier, z.strictObject({ name: identifier, option: text.optional(), rank: z.number().finite().optional(),

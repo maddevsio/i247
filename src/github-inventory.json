@@ -586,5 +586,19 @@
     "estimatedGraphqlCost": 0,
     "secondaryCost": 0,
     "writes": 0
+  },
+  {
+    "verb": "adr",
+    "fixture": "tests/adr-commands.test.ts",
+    "scenario": "local ADR catalog validation",
+    "REST": 0,
+    "GraphQL": 0,
+    "coreCost": 0,
+    "coreUnknown": false,
+    "graphqlCost": 0,
+    "graphqlUnknown": false,
+    "estimatedGraphqlCost": 0,
+    "secondaryCost": 0,
+    "writes": 0
   }
 ]

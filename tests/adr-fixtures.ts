@@ -1,4 +1,5 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { afterEach } from 'vitest';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Adr } from '../src/adr-schema.ts';
@@ -17,8 +18,12 @@ export function adrSource(record: unknown) {
     ['Context', 'Decision', 'Why', 'Consequences'].map(h => `## ${h}\n\n- Evidence — ${h}.\n`).join('\n');
 }
 
+const roots: string[] = [];
+afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true }); });
+
 export function adrDirectory() {
   const root = mkdtempSync(join(tmpdir(), 'adr-'));
+  roots.push(root);
   for (const name of ['active', 'archived']) mkdirSync(join(root, name));
   writeFileSync(join(root, 'tags.json'), '["cli"]');
   writeFileSync(join(root, 'archived', '.gitkeep'), '');
