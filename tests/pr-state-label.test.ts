@@ -121,15 +121,15 @@ it('retains canonical results through label failure and recovers with the origin
   execute.mockImplementation((...args) => {
     if (args[1]?.includes('PUT')) {
       writes++;
-      if (fail) throw new Error('transport unavailable');
+      if (fail) throw Object.assign(new Error('private'), { stderr: 'HTTP 503' });
     }
     return real(...args);
   });
   const input = { command: 'task-result', projectId: 'example', issue: 8, pr: 17, summary: 'Implemented scoped outcome' };
   const publish = () => runTaskVerb(f.config, actors.implementer, input);
-  expect(publish).toThrow('Publication pending');
+  expect(publish).toThrow('GitHub temporarily unavailable');
   expect(f.state().progress?.outcomes?.[0].verdict).toBe('passed');
-  expect(f.state().requests.at(-1)?.publication?.status).toBe('pending');
+  expect(f.state().requests.at(-1)?.publication?.status).toBe('published');
   fail = false; publish();
   expect(f.state().requests.at(-1)?.publication?.status).toBe('published');
   expect(f.pull.labels).toEqual([{ name: 'state:ready-to-deliver' }]);

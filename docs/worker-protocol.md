@@ -98,5 +98,7 @@ labels only where needed, preserving unrelated labels. The new base commit is
 absent from other PR heads immediately after delivery, including PRs with unknown
 mergeability. Their next own publication recomputes exact readiness. No checks,
 decisions, comparisons or PR bodies are observed or published by this refresh.
-Partial GraphQL failures require an explicit delivery retry, which reobserves
-labels and repairs drift after the durable delivery record.
+Transient refresh failures after merge and closure preserve successful delivery and
+its durable record, and print a one-line warning with the pr-status-update recovery
+command for affected open PRs. Explicit delivery retries also reobserve labels
+and repair drift. Other partial GraphQL failures retain their diagnostic.

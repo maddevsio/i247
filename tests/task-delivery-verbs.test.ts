@@ -1,3 +1,4 @@
+import { loadConfig } from '../src/config-file.js';
 import { scopedConfigFile } from './fixture.js';
 import { deliveryCandidate, assign, data, mergeCalls, review, run, verbState } from './task-verb-fixture.js';
 import * as child from 'node:child_process';
@@ -131,3 +132,54 @@ it('keeps delivery successful when dependent discovery is unavailable', () => {
   verbState.f.hook();
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ discoveryError: null });
 });
+
+it.each(['pr', 'issue'])('observes applied %s writes after a transient 503 before explicit retry', operation => {
+  deliveryCandidate();
+  failAfterApplied(args => args[0] === operation);
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('retry the same command');
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+  expect(mergeCalls()).toHaveLength(1);
+  expect(vi.mocked(child.execFileSync).mock.calls.filter(c => c[1]?.[0] === 'issue')).toHaveLength(1);
+});
+
+it.each([true, false])('handles post-delivery label failure with transient=%s', transient => {
+  deliveryCandidate();
+  const settings = verbState.f.config.projects.example.githubReadiness!;
+  settings.stateLabels = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname).projects.i247.githubReadiness!.stateLabels;
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (args?.includes('graphql')) throw Object.assign(new Error('private'), { stderr: transient ? 'HTTP 502' : 'invalid request' });
+    return transport(command, args, options);
+  });
+  const warning = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  if (!transient) {
+    expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('private');
+    return;
+  }
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+  expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
+  expect(warning).toHaveBeenCalledWith(expect.stringContaining('make pr-status-update PROJECT=example ROLE=coordinator SESSION=director'));
+  expect(warning.mock.calls.filter(call => String(call[0]).startsWith('warning:'))).toHaveLength(1);
+});
+
+it('does not duplicate a review comment applied before a transient response', () => {
+  run('task-result', { pr: 17, summary: 'Verified' });
+  assign();
+  failAfterApplied(args => args.includes('POST') && String(args[1]).includes('/comments'));
+  expect(() => review()).toThrow('retry the same command');
+  review();
+  expect(verbState.comments).toHaveLength(1);
+});
+
+function failAfterApplied(matches: (args: readonly string[]) => boolean) {
+  const execute = vi.mocked(child.execFileSync);
+  const transport = execute.getMockImplementation()!;
+  execute.mockImplementation((command, args, options) => {
+    const result = transport(command, args, options);
+    if (matches(args!)) {
+      execute.mockImplementation(transport);
+      throw Object.assign(new Error('private'), { stderr: 'HTTP 503' });
+    }
+    return result;
+  });
+}
