@@ -25,6 +25,10 @@ afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 it('bounds process failures and resolves configurable runtime paths', () => {
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'ok' } as ReturnType<typeof spawnSync>);
   expect(runtimeCommand('git', [], '/tmp', {})).toBe('ok');
+  expect(runtimeCommand('npm', ['ci'], '/tmp', {})).toBe('ok');
+  vi.stubEnv('I247_QUIET_PROGRESS', '1');
+  expect(runtimeCommand('npm', ['ci'], '/tmp', {})).toBe('ok');
+  vi.unstubAllEnvs();
   for (const result of [{ status: 1 }, { error: new Error('spawn') }]) {
     vi.mocked(spawnSync).mockReturnValue(result as ReturnType<typeof spawnSync>);
     expect(() => runtimeCommand('git', ['clone'], '/tmp', {})).toThrow('Runtime command failed');

@@ -1,3 +1,4 @@
+import { progressQuiet } from './command-progress.js';
 import * as ciBrief from './ci-brief.js';
 import * as ciWait from './ci-wait.js';
 import * as ci from './ci.js';
@@ -29,9 +30,7 @@ export function showCliCi(context: CliContext) {
     const result = { brief: ciBrief.ciActionableBrief(snapshot, next), ...snapshot, next };
     output(result, () => cliOutput.renderCi(result));
   };
-  let progress = '';
-  if (values.wait) return ciWait.waitForCi(config, request, message => { progress += message; }).then(snapshot => {
-    if (progress) process.stderr.write(progress);
+  if (values.wait) return ciWait.waitForCi(config, request, message => { if (!progressQuiet()) process.stderr.write(message); }).then(snapshot => {
     finish(snapshot);
     if (snapshot.status !== 'success') process.exitCode = 2;
   });

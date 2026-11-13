@@ -12,7 +12,7 @@ it('profiles delivery phases at the controlled gh process boundary', () => {
   withGithubCommand(() => {
     expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
   });
-  const phases = stderr.mock.calls.map(call => String(call[0])).filter(line => line.startsWith('deliver:') && !line.includes('started'));
+  const phases = stderr.mock.calls.map(call => String(call[0])).filter(line => line.startsWith('deliver:') && !line.includes('started') && !line.includes('waiting on'));
   expect(phases).toMatchInlineSnapshot(`
     [
       "deliver: observe 1.0s; calls 1, writes 0, points 0

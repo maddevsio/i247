@@ -102,6 +102,10 @@ unconfigured channel explicitly; delivery authority remains configured separatel
 A cancelled or denied tool call is not an owner STOP instruction: retry once,
 then ask the supervisor through that channel. Explicit owner pause/stop still applies.
 
+Long commands report phases, elapsed time and wait heartbeats on stderr. Use
+`--quiet` to suppress progress, including dependency installation; for Make setup
+use `I247_QUIET_PROGRESS=1 make setup`. Stdout and JSON results stay unchanged.
+
 Commands print compact text by default; use `--format json` for complete machine-readable facts.
 `--format brief` and `--format markdown` are text aliases. `briefing` replaces the former bootstrap command.
 

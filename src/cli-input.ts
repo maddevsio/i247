@@ -3,7 +3,7 @@ import { VerbRefusal } from './verb-refusal.js';
 
 export function cliInput(args: string[], write: (text: string) => void) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
-    help: { type: 'boolean' }, runtime: { type: 'string' }, 'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
+    quiet: { type: 'boolean' }, help: { type: 'boolean' }, runtime: { type: 'string' }, 'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
 
     tag: { type: 'string' }, tags: { type: 'string' }, row: { type: 'string' }, status: { type: 'string' }, problem: { type: 'string' },
     class: { type: 'string' }, 'fixed-by': { type: 'string' }, 'found-in': { type: 'string' },

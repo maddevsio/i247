@@ -1,3 +1,5 @@
+import { commandPhase, commandWaiting, progressQuiet } from './command-progress.js';
+import { fileURLToPath } from 'node:url';
 import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { homedir } from 'node:os';
@@ -7,7 +9,10 @@ import { runtimeSmoke } from './harness-runtime-smoke.js';
 
 /** All external execution is bounded here; callers may replace the process boundary. */
 export function runtimeCommand(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): string {
-  const result = spawnSync(command, args, { cwd, env, encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024 });
+  const npm = command === 'npm';
+  const executable = npm ? process.execPath : command;
+  const parameters = npm ? ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', fileURLToPath(new URL('./progress-process-main.ts', import.meta.url)), command, ...args] : args;
+  const result = spawnSync(executable, parameters, { cwd, env: { ...env, I247_QUIET_PROGRESS: progressQuiet() ? '1' : '0' }, ...(npm ? { stdio: ['ignore', 'pipe', 'inherit'] as const } : {}), encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024 });
   if (result.error || result.status !== 0) throw new Error(`Runtime command failed: ${command} ${args[0]}`);
   return result.stdout;
 }
@@ -65,12 +70,18 @@ export function updateRuntime(action: string, root: string, configPath: string, 
     const release = mkdtempSync(join(root, 'release-'));
     const env = { ...process.env, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '', npm_config_cache: join(release, '.npm-cache') };
     try {
+      commandPhase('resolve revision');
       const sha = run('git', ['rev-parse', '--verify', `${ref}^{commit}`], process.cwd(), env).trim();
       if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Runtime ref did not resolve to a full commit SHA');
+      commandPhase('clone');
       run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', process.cwd(), release], process.cwd(), env);
       run('git', ['checkout', '--detach', sha], release, env);
+      commandPhase('npm install');
+      commandWaiting({ what: 'npm ci' });
       run('npm', ['ci'], release, env);
+      commandPhase('smoke verification');
       runtimeSmoke(manifest, release, action === 'harness-update' && current ? resolve(root, current) : null, env, run, log);
+      commandPhase('activate');
       writeFileSync(join(release, '.verified-runtime.json'), JSON.stringify({ sha }));
       writeFileSync(journal, JSON.stringify({ from: current, to: release }));
       switchLink(root, 'current', release);

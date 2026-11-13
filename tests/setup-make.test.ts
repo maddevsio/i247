@@ -10,7 +10,7 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     copyFileSync('Makefile', join(temp.path, 'Makefile'));
     mkdirSync(join(temp.path, 'scripts'));
     mkdirSync(join(temp.path, 'src'));
-    for (const name of ['install-dependencies', 'install-dependencies-main', 'github-auth-main', 'github-native', 'github-accounting', 'github-request', 'github-limits', 'github-limits-state', 'github-limits-policy', 'github-limit-response', 'github-limit-error', 'verb-refusal', 'node-lock']) copyFileSync('src/' + name + '.ts', join(temp.path, 'src', name + '.ts'));
+    for (const name of ['progress-wait', 'command-progress', 'progress-process', 'progress-process-main', 'install-dependencies', 'install-dependencies-main', 'github-auth-main', 'github-native', 'github-accounting', 'github-request', 'github-limits', 'github-limits-state', 'github-limits-policy', 'github-limit-response', 'github-limit-error', 'verb-refusal', 'node-lock']) copyFileSync('src/' + name + '.ts', join(temp.path, 'src', name + '.ts'));
     for (const script of ['install-dependencies', 'check-prerequisites']) copyFileSync(`scripts/${script}.sh`, join(temp.path, `scripts/${script}.sh`));
     for (const file of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, file), '{"type":"module"}');
     const bin = join(temp.path, 'bin');
@@ -27,8 +27,9 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     const cold = run(args);
     expect(cold.status).toBe(0);
     expect(cold.stdout).toContain('npm-output\n');
-    expect(cold.stderr).toBe('Installing locked dependencies (missing or stale node_modules).\nnpm-output\n');
-    expect(run(['build', 'typecheck']).stderr).toBe('');
+    expect(cold.stderr).toContain('npm-output\n');
+    expect(cold.stderr).toContain('waiting on npm ci');
+    expect(run(['build', 'typecheck']).stderr).toContain('setup: total');
     expect(readFileSync(join(temp.path, 'installs'), 'utf8')).toBe('ci\n');
     const marker = join(temp.path, 'node_modules/.package-lock.json');
     for (const file of ['package-lock.json', 'package.json']) {
@@ -45,7 +46,7 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     expect(run(args, true).status).not.toBe(0);
     expect(existsSync(marker)).toBe(false);
     expect(run(args).status).toBe(0);
-    expect(run(['setup']).stderr).toBe('npm-output\n');
+    expect(run(['setup']).stderr).toContain('npm-output\n');
     expect(readFileSync(join(temp.path, 'installs'), 'utf8')).toBe('ci\n'.repeat(6));
     writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho gh version 2.44.0\n', { mode: 0o755 });
     const unsupported = run(['setup']);
@@ -72,7 +73,7 @@ it('coordinates waiting setup, independent checkouts and killed-holder recovery 
 
     const installing = run(first, 'auto');
 
-    await installing.signal('started');
+    await installing.signal('npm-barrier-started');
 
     const waiting = run(first, 'setup');
 
@@ -80,7 +81,7 @@ it('coordinates waiting setup, independent checkouts and killed-holder recovery 
 
     const other = run(checkout('other'), 'auto');
 
-    await other.signal('started');
+    await other.signal('npm-barrier-started');
 
     other.child.stdin.end('release\n');
 
@@ -101,7 +102,7 @@ it('coordinates waiting setup, independent checkouts and killed-holder recovery 
     for (const keepNpmAlive of [false, true]) {
       const cwd = checkout(keepNpmAlive ? 'orphan' : 'killed');
       const owner = run(cwd, 'setup');
-      await owner.signal('started');
+      await owner.signal('npm-barrier-started');
       const holder = readFileSync(join(cwd, '.state/dependencies.holder'), 'utf8').trim();
       const npmPid = Number(readFileSync(join(cwd, 'npm-pids'), 'utf8').trim());
       // Review reproduction leaves npm alive by killing only the installer.
@@ -111,7 +112,7 @@ it('coordinates waiting setup, independent checkouts and killed-holder recovery 
       if (keepNpmAlive) {
         const observed = await Promise.race([
           contender.signal('waiting').then(() => 'backoff'),
-          contender.signal('started').then(() => 'overlapping npm'),
+          contender.signal('npm-barrier-started').then(() => 'overlapping npm'),
         ]);
         expect(observed).toBe('backoff');
         expect(process.kill(npmPid, 0)).toBe(true);
@@ -120,7 +121,7 @@ it('coordinates waiting setup, independent checkouts and killed-holder recovery 
         expect(existsSync(join(cwd, '.state/dependencies.lock.d'))).toBe(true);
         writeFileSync(join(cwd, 'release'), 'finish surviving npm');
       }
-      await contender.signal('started');
+      await contender.signal('npm-barrier-started');
       expect(contender.stderr()).toContain(`holder ${holder} stopped; recovering stale install`);
       contender.child.stdin.end('release\n');
       expect(await contender.done).toBe(0);
@@ -149,7 +150,7 @@ const complete = () => { watcher.close(); fs.mkdirSync('node_modules', { recursi
 const watcher = fs.watch('.', (_event, file) => { if (file === 'release') complete(); });
 fs.appendFileSync('npm-pids', String(process.pid) + '\\n');
 fs.appendFileSync('installs', 'install\\n');
-process.stderr.write('started\\n');
+process.stderr.write('npm-barrier-started\\n');
 process.stdin.once('data', complete);
 `, { mode: 0o755 });
 

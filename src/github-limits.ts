@@ -1,3 +1,4 @@
+import { progressWait } from './progress-wait.ts';
 import * as paths from 'node:path';
 import * as files from 'node:fs';
 import { waitForLock } from './node-lock.ts';
@@ -15,7 +16,7 @@ export function withGithubRequest<T>(request: GithubRequest, timeout: number, ac
   try {
     const deadline = limitsState.changeGithubLimits(state => Math.max(request.quotaFree ? 0 : state.retryAfter, request.mutation ? state.nextMutationAt : 0));
     const delay = deadline - Date.now();
-    if (delay > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
+    if (delay > 0) progressWait(delay, `GitHub cooldown/retry-after ${delay / 1000}s`);
     const started = Math.max(Date.now(), deadline);
     const slot = limitsState.changeGithubLimits(state => requestAdmission(state, request, started, timeout));
     try {

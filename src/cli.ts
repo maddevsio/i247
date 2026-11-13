@@ -1,3 +1,5 @@
+import { withPhaseProgress, withQuietProgress } from './command-progress.js';
+import { githubProgressCounters } from './github-progress.js';
 import { runAdrCli } from './adr-cli.js';
 import { showGithubInventory } from './github-inventory.js';
 import * as findingOwner from './finding.js';
@@ -45,7 +47,13 @@ function runInputCommand(context: CliContext) {
 export function runCli(args: string[], write: (text: string) => void): void | Promise<void> {
   const context = cliInput(args, write);
   if (context.values.help || context.command === 'help' || context.command === undefined) { context.write(cliHelp(context.command)); return; }
-  return withThrottleCommand(context, () => runContext(context));
+  const quiet = context.values.quiet ?? false;
+  delete context.values.quiet;
+  return withQuietProgress(quiet, () => {
+    const execute = () => withThrottleCommand(context, () => runContext(context));
+    return ['deliver-queue', 'ci-status', 'ci-dispatch', 'handover', 'board', 'harness-update', 'harness-install'].includes(context.command)
+      ? withPhaseProgress(context.command, execute, { counters: githubProgressCounters }) : execute();
+  });
 }
 
 function runContext(context: CliContext): void | Promise<void> {

@@ -1,3 +1,4 @@
+import { progressQuiet } from './command-progress.js';
 import { checkoutCommands } from './task-checkout.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { readFileSync } from 'node:fs';
@@ -8,9 +9,7 @@ export const verbCommands = ['task-assign', 'task-reconcile', 'task-start', 'tas
 
 export function runVerbCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void) {
   const input = meaningInput(command, values, positionals);
-  let progress = '';
-  const result = runTaskVerb(loadConfig(values.config!), { role: values.role!, sessionId: values.session! }, input, message => { progress += message; }, undefined, values.checkout);
-  if (progress) process.stderr.write(progress);
+  const result = runTaskVerb(loadConfig(values.config!), { role: values.role!, sessionId: values.session! }, input, message => { if (!progressQuiet()) process.stderr.write(message); }, undefined, values.checkout);
   write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${command === 'task-assign' ? '' : result.alias + ': '}${result.next.replace(/[\r\n]+/g, ' ')}\n`);
 }
 

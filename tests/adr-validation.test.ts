@@ -8,7 +8,7 @@ import { adrDirectory, adrRecord, adrSource, saveAdr } from './adr-fixtures.ts';
 const catalog = adrDirectory;
 
 it('validates real seeds, an empty catalog and archival with and without replacement', () => {
-  expect(validateAdrCatalog('docs/adr')).toBe(24);
+  expect(validateAdrCatalog('docs/adr')).toBe(25);
   const root = catalog();
   expect(validateAdrCatalog(root, true)).toBe(0);
   saveAdr(root, adrRecord({ supersedes: ['0041'] }));

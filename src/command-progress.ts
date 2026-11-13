@@ -6,12 +6,25 @@ export type DeliveryCounters = { calls: Count; writes: Count; points: Count };
 type Phase = { name: string; started: number; counters: DeliveryCounters };
 type Wait = { what: string; owner?: string; ageMs?: number };
 type Waiting = Wait & { started: number; timer: ReturnType<typeof setInterval> };
+const silenced = new AsyncLocalStorage<boolean>();
+
+/** Quiet is invocation scoped, including nested command reporters. */
+export function withQuietProgress<T>(quiet: boolean, action: () => T): T {
+  return silenced.run(quiet, action);
+}
+
 type Reporter = {
-  command: string; clock: () => number; counters: () => DeliveryCounters; write: (line: string) => void;
+  owner?: string; command: string; clock: () => number; counters: () => DeliveryCounters; write: (line: string) => void;
   started: number; initial: DeliveryCounters; phase?: Phase; waiting?: Waiting;
 };
 const reporters = new AsyncLocalStorage<Reporter>();
 const unknown = (): DeliveryCounters => ({ calls: null, writes: null, points: null });
+
+/** Public trusted startup identity, when known. */
+export function progressOwner() { return reporters.getStore()?.owner ?? 'unknown'; }
+
+/** Child processes inherit quiet explicitly because invocation storage is process local. */
+export function progressQuiet() { return silenced.getStore() || process.env.I247_QUIET_PROGRESS === '1'; }
 
 function difference(after: Count, before: Count) {
   return after === null || before === null ? 'unknown' : String(after - before);
@@ -83,10 +96,10 @@ function finish(reporter: Reporter, failed: boolean) {
 }
 
 /** A command retains its reporter through asynchronous waits and always releases heartbeat timers. */
-export function withPhaseProgress<T>(command: string, action: () => T, options: Partial<Pick<Reporter, 'clock' | 'counters' | 'write'>> = {}): T {
+export function withPhaseProgress<T>(command: string, action: () => T, options: Partial<Pick<Reporter, 'clock' | 'counters' | 'write' | 'owner'>> = {}): T {
   const clock = options.clock ?? (() => performance.now());
   const counters = options.counters ?? unknown;
-  const reporter: Reporter = { command, clock, counters, write: options.write ?? (line => { process.stderr.write(line); }), started: clock(), initial: counters() };
+  const reporter: Reporter = { owner: options.owner, command, clock, counters, write: progressQuiet() ? () => undefined : options.write ?? (line => { process.stderr.write(line); }), started: clock(), initial: counters() };
   return reporters.run(reporter, () => {
     let failed = true;
     let asynchronous = false;

@@ -23,7 +23,7 @@ it('launches current source from another cwd and npm-style symlinks, preserving 
 it('installs missing and stale dependencies before CLI startup and refuses startup after failed installation', () => {
   const temp = launcherScenario();
   try {
-    for (const name of ['install-dependencies', 'install-dependencies-main', 'node-lock']) copyFileSync(`src/${name}.ts`, join(temp.path, `src/${name}.ts`));
+    for (const name of ['command-progress', 'progress-process', 'progress-process-main', 'install-dependencies', 'install-dependencies-main', 'node-lock']) copyFileSync(`src/${name}.ts`, join(temp.path, `src/${name}.ts`));
     copyFileSync('scripts/install-dependencies.sh', join(temp.path, 'scripts/install-dependencies.sh'));
     for (const name of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, name), '{"type":"module"}');
     writeFileSync(join(temp.path, 'src/main.ts'), "process.stdout.write('started\\n');");
@@ -38,7 +38,7 @@ ln -s '${resolve('node_modules/tsx')}' node_modules/tsx
       encoding: 'utf8', env: { ...process.env, PATH: `${temp.path}/bin:${process.env.PATH}`, FAIL_INSTALL: fail ? '1' : '0' },
     });
     expect(run().stdout).toBe('started\n');
-    expect(run().stderr).toBe('');
+    expect(run().stderr).toContain('setup: total');
     expect(readFileSync(join(temp.path, 'installs'), 'utf8')).toBe('install\n');
     utimesSync(join(temp.path, 'node_modules/.package-lock.json'), 1, 1);
     expect(run().stdout).toBe('started\n');

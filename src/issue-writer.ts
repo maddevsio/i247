@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { commandWaiting, progressOwner } from './command-progress.js';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { acquireLock } from './node-lock.js';
@@ -9,6 +10,7 @@ import { VerbRefusal } from './verb-refusal.js';
 export function withIssueWriter<T>(repository: string, issue: number, operation: () => T): T {
   const key = createHash('sha256').update(`${repository.toLowerCase()}/${issue}`).digest('hex');
   const directory = join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'project-24-7', 'writers');
+  const ownerFile = join(directory, key + '.owner.json');
   let release: (() => void) | undefined;
   try {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -16,6 +18,26 @@ export function withIssueWriter<T>(repository: string, issue: number, operation:
   } catch {
     throw new VerbRefusal('Writer lock unavailable; check cache directory permissions and retry the same command');
   }
-  if (!release) throw new VerbRefusal(`Writer busy for ${repository}#${issue}; retry the same command`);
-  try { return operation(); } finally { release(); }
+  if (!release) {
+    reportWriter(ownerFile, repository, issue);
+    throw new VerbRefusal(`Writer busy for ${repository}#${issue}; retry the same command`);
+  }
+  try {
+    writeFileSync(ownerFile, JSON.stringify({ owner: progressOwner(), startedAt: Date.now() }), { mode: 0o600 });
+    return operation();
+  } finally {
+    try { rmSync(ownerFile, { force: true }); } finally { release(); }
+  }
+}
+
+function reportWriter(file: string, repository: string, issue: number) {
+  let owner = 'unknown';
+  let ageMs: number | undefined;
+  try {
+    const record = JSON.parse(readFileSync(file, 'utf8'));
+    if (typeof record.owner === 'string' && typeof record.startedAt === 'number') {
+      owner = record.owner; ageMs = Math.max(0, Date.now() - record.startedAt);
+    }
+  } catch { /* An older or initializing writer has no identity observation. */ }
+  commandWaiting({ what: `writer lock ${repository}#${issue}`, owner, ageMs });
 }
