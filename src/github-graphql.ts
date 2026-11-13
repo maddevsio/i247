@@ -26,9 +26,7 @@ function executeGraphql(query: string, variables: Record<string, string>) {
   } catch (error) {
     recordGraphqlCost(undefined);
     const failure = error as { stdout?: string; stderr?: string; code?: string };
-    const details = `${failure.stdout ?? ''}\n${failure.stderr ?? ''}`;
     if (failure.code === 'ENOBUFS') throw new VerbRefusal('GitHub response exceeds the 16 MiB request limit; observation incomplete');
-    if (/timeout|timed out|HTTP 50[234]/i.test(details + String(error))) throw new VerbRefusal('GitHub unavailable (network timeout); retry the same command');
     throw error;
   }
 }

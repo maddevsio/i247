@@ -39,7 +39,7 @@ it('refuses an oversized response clearly and preserves unrelated process failur
   });
   expect(() => ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example')).toThrow('GitHub response exceeds the 16 MiB request limit; observation incomplete');
   vi.mocked(execFileSync).mockImplementation(() => { throw Object.assign(new Error('Timed out'), { code: 'ETIMEDOUT' }); });
-  expect(() => ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example')).toThrow('GitHub unavailable (network timeout); retry the same command');
+  expect(() => ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example')).toThrow('GitHub temporarily unavailable');
   for (const failure of [new Error('Denied'), 'process failed']) {
     vi.mocked(execFileSync).mockImplementation(() => { throw failure; });
     try { ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example'); expect.fail('Expected transport failure'); }
