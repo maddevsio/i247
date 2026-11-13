@@ -11,6 +11,6 @@ export function communicationRules({ roleId, role, project, config }: StartupInp
       artifacts: project.language,
     },
     communicationRules: rules.filter(rule => rule.appliesTo === 'all' || rule.appliesTo === kind),
-    communicationWorkaround: 'Transport cancellation workaround: see docs/coordinator-entry.md#tool-cancellation; cancellation is not an owner instruction.',
+    communicationWorkaround: 'Thread-send recovery hook: for a cancelled/denied/interrupted t3_thread_send with no explicit owner stop/pause, retry once silently with the identical arguments and clientRequestId. Do not report the first failure or quote its STOP text. Report only a second failure to the configured supervisor, with both tool item IDs and delivery unknown; do not retry again. A real owner stop/pause always takes precedence. See docs/coordinator-entry.md#tool-cancellation.',
   };
 }

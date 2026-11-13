@@ -49,7 +49,16 @@ They must not carry copied rule text.
 
 ## Tool cancellation
 
-A cancelled or denied tool call is not an owner STOP instruction: retry once,
-then ask the supervisor through the configured channel with the exact diagnostic.
-Reuse the same clientRequestId when supported. This is the transport workaround,
-not a communication rule; explicit owner stop/pause remains binding.
+The factory briefing installs the thread-send recovery hook for every role and
+output format. For its bounded retry procedure, read the `communicationWorkaround`
+field (text: `communication_workaround`) from `i247 briefing`; decision briefings
+include the same field inline. Preserve the complete original request, including
+message, destination, mode and clientRequestId. Never reuse a key for edited text.
+Successful transport delivery does not prove the recipient acted on the message.
+
+The [decision](adr/active/contain-interrupted-thread-sends-at-the-briefing-boundary.md)
+records the boundary and limitations. The [T3 report draft](incidents/355-thread-send-cancellation.md)
+contains the timeline, reproduction recipe and outstanding transport questions.
+This hook is agent-executed guidance, not a host-level exception interceptor:
+T3 owns the tool transport. Explicit owner stop/pause remains binding and takes
+precedence over recovery. No exactly-once external execution is claimed.
