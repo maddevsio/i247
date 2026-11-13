@@ -38,3 +38,4 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0035 — Supervisor briefing owns startup and supervision guidance — roles, configuration
 - 0036 — Available credits precede resets in configured remedy order — capacity
 - 0037 — Validate delivery freshness on the merge result — github, ci, verification
+- 0038 — Compiled launcher with revision-bound build freshness — cli
