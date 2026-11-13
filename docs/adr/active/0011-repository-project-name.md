@@ -5,7 +5,7 @@ status: "accepted"
 date: "2026-11-11"
 tags: ["configuration"]
 decided_by: "product owner"
-issues: ["https://github.com/maddevsio/project-24-7/issues/210"]
+issues: ["https://github.com/maddevsio/i247/issues/210"]
 supersedes: []
 superseded_by: null
 ---

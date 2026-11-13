@@ -42,7 +42,7 @@ export const previousSha = 'b'.repeat(40);
 /** Native Actions wire evidence shared by observer and delivery-gate tests. */
 export function nativeCiEvidence() {
   const at = '2026-11-10T18:59:36Z';
-  return { source: 'github-actions/gh-api', observed_at: at, repository: 'maddevsio/project-24-7', workflow: 'check.yml', required_jobs: ['check'],
+  return { source: 'github-actions/gh-api', observed_at: at, repository: 'maddevsio/i247', workflow: 'check.yml', required_jobs: ['check'],
     project: 'example', candidate_sha: candidateSha, identity: 'head' as const, pr: '', requested_run: '', tested_sha: candidateSha,
     run: { id: 42, head_sha: candidateSha, head_branch: 'feature', path: '.github/workflows/check.yml', event: 'push', run_attempt: 1,
       status: 'completed', conclusion: 'success', created_at: at, updated_at: at, html_url: 'https://github.com/run/42' },

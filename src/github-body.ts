@@ -1,3 +1,4 @@
+import { repositoryAlias } from './repository-alias.js';
 import type { Actor } from './authorization.js';
 import { refuseUnfinishedCommand } from './command-receipt.js';
 import * as bodyBudget from './body-budget.js';
@@ -62,8 +63,8 @@ export function readBodyState(body: string, issue: string): BodyState | null {
   const match = /```json\n([\s\S]*?)\n```/.exec(section);
   if (!match) throw new Error('Missing production metadata JSON');
   const state = bodyStateSchema.parse(JSON.parse(match[1]));
-  const creating = state.issue === issue.replace(/\/[1-9]\d*$/, '/0') && state.requests.some(r => r.command?.verb === 'task-new' && r.command.issue === 0 && r.command.finishedAt === null);
-  if (state.issue !== issue && !creating) throw new Error('Production metadata names a different issue');
+  const creating = repositoryAlias(state.issue) === repositoryAlias(issue).replace(/\/[1-9]\d*$/, '/0') && state.requests.some(r => r.command?.verb === 'task-new' && r.command.issue === 0 && r.command.finishedAt === null);
+  if (repositoryAlias(state.issue) !== repositoryAlias(issue) && !creating) throw new Error('Production metadata names a different issue');
   return state;
 }
 

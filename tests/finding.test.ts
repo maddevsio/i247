@@ -24,7 +24,7 @@ function scenario() {
   let state = 'open', exists = false;
   const output: string[] = [];
   const gh = vi.mocked(execFileSync); gh.mockReset();
-  const issue = () => ({number: 142, title: 'Finding [race]: Race', body, state, html_url: 'https://github.com/maddevsio/project-24-7/issues/142'});
+  const issue = () => ({number: 142, title: 'Finding [race]: Race', body, state, html_url: 'https://github.com/maddevsio/i247/issues/142'});
   gh.mockImplementation((_cmd, argv, options) => {
     const endpoint = String(argv![1]);
     if (argv!.includes('POST') || argv!.includes('PATCH')) {

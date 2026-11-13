@@ -14,6 +14,7 @@ import { acquireLock } from './node-lock.js';
 import { priorityOptions } from './native-priority.js';
 import * as taskTemplate from './task-template.js';
 import { VerbRefusal } from './verb-refusal.js';
+import * as aliases from './repository-alias.js';
 
 /** Explicit switches are the only relationship input; omission preserves existing native values. */
 export function taskNativeIntent(repository: string, values: Record<string, string | boolean | undefined>, priorities: FactoryConfig['projects'][string]['priorities'], creating: boolean): nativePlans.NativeIntent {
@@ -40,7 +41,7 @@ export function taskNativeIntent(repository: string, values: Record<string, stri
 /** Reuse the durable native journal for task publication; never re-plan an uncertain write. */
 export function publishTaskNative(project: FactoryConfig['projects'][string], number: number, intent: nativePlans.NativeIntent, requestId: string, session: string) {
   const repository = project.githubReadiness!.repository;
-  const path = join(project.root, '.state', 'native-metadata', requirements.digest({ repository, requestId }) + '.json');
+  const path = join(project.root, '.state', 'native-metadata', requirements.digest({ repository: aliases.repositoryStorageKey(repository), requestId }) + '.json');
   let manifest;
   try {
     const saved = JSON.parse(readFileSync(path, 'utf8'));
@@ -56,7 +57,7 @@ export function publishTaskNative(project: FactoryConfig['projects'][string], nu
     manifest = nativePlans.nativePlanSchema.parse({ version: 1, repository, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: project.root, encoding: 'utf8' }).trim(), configDigest: requirements.digest({ issue: number, intent: taskNativeKey(intent), session }), catalogDigest: requirements.digest(catalog), operations, targets });
     nativePlanStore.saveNativePlan(path, manifest, nativePlans.nativePlanSchema);
   }
-  if (manifest.repository !== repository || manifest.configDigest !== requirements.digest({ issue: number, intent: taskNativeKey(intent), session })) throw new VerbRefusal('Task native intent changed; reconcile before retry');
+  if (aliases.repositoryAlias(manifest.repository) !== aliases.repositoryAlias(repository) || manifest.configDigest !== requirements.digest({ issue: number, intent: taskNativeKey(intent), session })) throw new VerbRefusal('Task native intent changed; reconcile before retry');
   const catalog = catalogs.nativeCatalog(repository);
   if (manifest.catalogDigest !== requirements.digest(catalog)) throw new VerbRefusal('Native field/type definitions changed since planning; reconcile before retry');
   nativePlans.requireCatalogPlan(manifest.operations, catalog);
