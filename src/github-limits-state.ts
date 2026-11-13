@@ -36,9 +36,12 @@ export function changeGithubLimits<T>(change: (state: GithubLimits) => T): T {
   try {
     const path = join(directory, 'state.json');
     const state = readLimits(path);
+    const previous = JSON.stringify(state);
     const result = change(state);
+    const serialized = JSON.stringify(state);
+    if (previous === serialized) return result;
     const temporary = join(directory, `${process.pid}-${randomUUID()}.tmp`);
-    writeFileSync(temporary, JSON.stringify(state), { mode: 0o600, flush: true });
+    writeFileSync(temporary, serialized, { mode: 0o600, flush: true });
     renameSync(temporary, path);
     return result;
   } finally { release(); }

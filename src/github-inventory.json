@@ -395,14 +395,14 @@
     "verb": "task-edit",
     "fixture": "tests/task-edit.test.ts",
     "scenario": "edit assigned requirements",
-    "REST": 10,
+    "REST": 11,
     "GraphQL": 0,
-    "coreCost": 10,
+    "coreCost": 11,
     "coreUnknown": false,
     "graphqlCost": 0,
     "graphqlUnknown": false,
     "estimatedGraphqlCost": 0,
-    "secondaryCost": 22,
+    "secondaryCost": 23,
     "writes": 3
   },
   {

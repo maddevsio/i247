@@ -96,7 +96,7 @@ it('uses a credential-free default cache path and refuses corrupt or inaccessibl
   delete process.env.XDG_CACHE_HOME;
   expect(githubLimitsDirectory()).toBe(join(homedir(), '.cache/project-24-7/github-requests'));
   process.env.XDG_CACHE_HOME = original;
-  changeGithubLimits(() => {});
+  changeGithubLimits(state => { state.nextMutationAt = 1; });
   const valid = JSON.parse(fs.readFileSync(statePath(), 'utf8'));
   const invalid = [null, { ...valid, version: 2 }, { ...valid, backoff: -1 }, { ...valid, retryAfter: 'later' }, { ...valid, slots: null },
     ...[{ id: 1 }, { pid: -1 }, { until: -1 }, { mutation: 'yes' }].map(changes => ({ ...valid, slots: [{ id: 'id', pid: 1, until: 0, mutation: false, ...changes }] })),
