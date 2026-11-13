@@ -28,7 +28,11 @@ it('counts manual resolutions, excludes clean merges and respects the duration',
     git('checkout', '-qb', 'clean'); writeFileSync(join(directory.path, 'clean.txt'), 'clean');
     git('add', '.'); git('commit', '-qm', 'clean');
     git('checkout', '-q', 'main'); git('merge', '--no-ff', 'clean', '-m', 'clean merge');
-    expect(conflictHotspots('1d', directory.path)).toEqual({ since: '1d', files: [{ file: 'shared.txt', count: 2 }, { file: 'alpha.txt', count: 1 }, { file: 'zeta.txt', count: 1 }] });
+    const previous = process.cwd();
+    process.chdir(directory.path);
+    let report;
+    try { report = conflictHotspots('1d'); } finally { process.chdir(previous); }
+    expect(report).toEqual({ since: '1d', files: [{ file: 'shared.txt', count: 2 }, { file: 'alpha.txt', count: 1 }, { file: 'zeta.txt', count: 1 }] });
     expect(conflictHotspots('1h', directory.path, Date.now() + 86400000).files).toEqual([]);
   } finally { directory.remove(); }
 });

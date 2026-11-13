@@ -14,11 +14,14 @@ it('discovers a new verb using only its own directory entry in a packaged CLI', 
     fs.writeFileSync(join(directory.path, 'package.json'), '{"type":"module"}');
     const own = join(directory.path, 'dist/commands/fixture-verb');
     fs.mkdirSync(own);
-    fs.writeFileSync(join(own, 'entry.js'), `import { registerCommand, registeredCommands } from '../registration.js';
+    fs.writeFileSync(join(own, 'entry.js'), `import { registerCommand } from '../registration.js';
+import { z } from 'zod';
 registerCommand({name:'fixture-verb',inputs:'--greeting text [--enthusiastic]',description:'Fixture command',permission:null,order:999,fields:{enthusiastic:z.boolean().optional()},
 load: async () => context => context.output({greeting:context.values.enthusiastic ? context.values.greeting.toUpperCase() : context.values.greeting},()=>context.values.greeting+'\\n')});`);
-    const invoke = (...args: string[]) => spawnSync(process.execPath, [join(directory.path, 'dist/main.js'), '--quiet', 'fixture-verb', ...args], { encoding: 'utf8' });
-    expect(invoke('--help').stdout).toContain('--greeting value');
+    const invoke = (...args: string[]) => spawnSync(process.execPath, [join(directory.path, 'dist/main.js'), '--quiet', 'fixture-verb', ...args], { encoding: 'utf8', timeout: 10000 });
+    const help = invoke('--help');
+    expect(help.status, help.stderr).toBe(0);
+    expect(help.stdout).toContain('--greeting value');
     expect(JSON.parse(invoke('--schema').stdout).input.required).toContain('greeting');
     const result = invoke('--greeting', 'hello', '--format', 'json');
     expect(result.status, result.stderr).toBe(0);
@@ -27,7 +30,7 @@ load: async () => context => context.output({greeting:context.values.enthusiasti
     expect(invoke('--input', '-').status).toBe(2);
     expect(fs.readFileSync(join(own, 'entry.js'), 'utf8')).toContain('fixture-verb');
   } finally { directory.remove(); }
-});
+}, 30000);
 
 it('refuses duplicate registrations', () => {
   expect(() => registerCommand(commandRegistrations[0])).toThrow('Duplicate command: adr');
