@@ -15,7 +15,10 @@ export type CheckBrief = {
 
 export function checkBrief(result: CheckResult): CheckBrief {
   const failed = result.stages.find(stage => stage.status === 'failed');
-  const status = failed ? 'failure' : result.expected_stages.length > 0 && result.stages.every(stage => stage.status === 'passed') && result.expected_stages.every(name => result.stages.some(stage => stage.name === name && stage.status === 'passed')) ? 'success' : 'unknown';
+  const complete = (stage: CheckStage) => stage.status === 'passed' || stage.status === 'skipped'
+    && stage.diagnostic?.startsWith('skipped: ') && result.stages.some(item => item.name === 'plan' && item.status === 'passed');
+  const status = failed ? 'failure' : result.expected_stages.length > 0 && result.stages.every(complete)
+    && result.expected_stages.every(name => result.stages.some(stage => stage.name === name && complete(stage))) ? 'success' : 'unknown';
   return { status, sha: result.sha, run: result.run, attempt: result.attempt,
     identity: `${result.pr ? `PR #${result.pr}` : result.ref} · ${result.sha.slice(0, 7)}`,
     failed_stage: failed?.name ?? null, diagnostic: failed ? failed.diagnostic ?? 'Diagnostic unavailable' : 'No failure observed',
