@@ -9,7 +9,7 @@ import { fixtureConfigFile } from './fixture.js';
 import * as observation from '../src/pr-observation.js';
 import { writeFileSync } from 'node:fs';
 import { canonicalText, githubFixture } from './github-fixture.js';
-import { loadConfig } from '../src/config-file.js';
+import { readTrackedConfig as loadConfig } from '../src/tracked-config.js';
 
 const execute = vi.hoisted(() => vi.fn<typeof execFileSync>());
 vi.mock('node:child_process', () => ({ execFileSync: execute }));
@@ -17,7 +17,7 @@ afterEach(() => vi.restoreAllMocks());
 
 function labeled() {
   const f = githubFixture();
-  const example = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname).projects.i247.githubReadiness!;
+  const example = loadConfig(new URL('../config/i247.yaml', import.meta.url).pathname).projects.i247.githubReadiness!;
   const config = observation.readinessForIssue(example, 8);
   const facts = observation.observePr(config, 17);
   facts.pull.draft = false;

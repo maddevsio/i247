@@ -43,7 +43,8 @@ i247 briefing --role implementer --project i247
 i247 help
 ```
 
-The factory config targets this repository. For your own target, copy
+The live config at `config/i247.yaml` targets this repository. See
+[operational stores and config commands](docs/operational-config.md). For your own target, copy
 `examples/factory.yaml`, set its project root, GitHub repository, body writer,
 CI workflow/checks and agent profiles, then pass `--config path/to/config.yaml`
 and its project key as `PROJECT` to each command. Roots resolve relative to
@@ -73,7 +74,7 @@ invoke `gmake` if the installed `make` is not GNU Make). Locking, timestamps and
 path handling use Node built-ins without GNU-only shell flags.
 CI keeps its explicit installation flow.
 
-The default config is [examples/factory.yaml](examples/factory.yaml). For another
+The live default config is [config/i247.yaml](config/i247.yaml). For another
 repository, copy it and set the project root, repository, body writer, CI workflow,
 roles and profiles. Roots are relative to the config file. Pass `--config path`
 and the same `PROJECT` to each project command. The

@@ -1,4 +1,4 @@
-import { loadConfig } from '../src/config-file.js';
+import { readTrackedConfig as loadConfig } from '../src/tracked-config.js';
 import { scopedConfigFile } from './fixture.js';
 import { deliveryCandidate, assign, data, mergeCalls, review, run, verbState } from './task-verb-fixture.js';
 import * as child from 'node:child_process';
@@ -151,7 +151,7 @@ it.each(['pr', 'issue'])('observes applied %s writes after a transient 503 befor
 it.each([true, false])('handles post-delivery label failure with transient=%s', transient => {
   deliveryCandidate();
   const settings = verbState.f.config.projects.example.githubReadiness!;
-  settings.stateLabels = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname).projects.i247.githubReadiness!.stateLabels;
+  settings.stateLabels = loadConfig(new URL('../config/i247.yaml', import.meta.url).pathname).projects.i247.githubReadiness!.stateLabels;
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (args?.includes('graphql') && verbState.f.pull.merged) throw Object.assign(new Error('private'), { stderr: transient ? 'HTTP 502' : 'invalid request' });
