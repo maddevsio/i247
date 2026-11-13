@@ -18,3 +18,8 @@ it('bounds plain prose and abbreviates revisions', () => {
   expect(() => conciseProse('## Heading', 40, 'Summary')).toThrow('plain prose');
   expect(() => conciseProse('<!-- hidden -->', 40, 'Summary')).toThrow('plain prose');
 });
+
+it.each(['  ## Extra section', 'Done.\n  ## Extra section', 'Done. ## Extra section', '<!-- unclosed', 'Done. <!-- unclosed', '##', 'Done.\n---', 'Done.\n  ==='])('rejects prose structure injection: %s', value => {
+  expect(() => conciseProse(value, 600, 'Summary')).toThrow('plain prose without headings or HTML comments');
+  expect(() => conciseProse(value, 400, 'Notes')).toThrow('plain prose without headings or HTML comments');
+});

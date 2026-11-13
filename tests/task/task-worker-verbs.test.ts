@@ -20,7 +20,7 @@ it('renders current AC evidence and clears verification when the candidate chang
   state.requirements = { algorithm: 'sha256', hash: createHash('sha256').update(snapshot).digest('hex'), snapshot };
   verbState.f.setState(state, snapshot);
   run('task-impl', { pr: 17, summary: 'Fixed.', acEvidence: [
-    { id: 'AC-01', status: 'verified', evidence: ['https://github.com/org/repo/commit/' + data.candidateSha], remaining: '' },
+    { id: 'AC-01', status: 'verified', evidence: ['https://github.com/org/repo/commit/' + data.candidateSha, 'https://github.com/org/repo/issues/1?x=a|b'], remaining: '' },
     { id: 'AC-02', status: 'failed', evidence: [], remaining: 'Owner: <script>|x\ny&z ' + data.candidateSha },
     { id: 'AC-03', status: 'in-progress', evidence: [], remaining: 'Review pending' },
   ] });
@@ -28,6 +28,8 @@ it('renders current AC evidence and clears verification when the candidate chang
   expect(body.match(/^## /gm)).toHaveLength(4);
   expect(body.match(/^\| AC-/gm)).toHaveLength(4);
   expect(body).toContain('🟢 Verified');
+  expect(body).toContain('?x=a%7Cb');
+  expect(body.split('\n').filter(line => line.startsWith('| ')).every(line => line.split('|').length === 6)).toBe(true);
   expect(body).toContain('🔴 Failed');
   expect(body).toContain('&lt;script&gt;&#124;x y&amp;z');
   expect(body).not.toMatch(/[a-f0-9]{40}|<!--|Scope:|Publication:/);

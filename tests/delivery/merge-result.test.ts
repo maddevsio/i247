@@ -26,7 +26,7 @@ it('prepares a deterministic clean tuple and persists full evidence before publi
     expect(() => prepareMergeResult(pair, options, publish)).toThrow('uncertain push');
     for (const error of [Object.assign(new Error('conflict'), { status: 1 }), new Error('failed fetch')]) {
       vi.mocked(execFileSync).mockImplementation((_command, args) => { if (args?.[0] === 'merge-tree') throw error; return merge; });
-      expect(() => prepareMergeResult(pair, options, publish)).toThrow(error.message === 'conflict' ? 'implementer merges base' : 'failed fetch');
+      expect(() => prepareMergeResult(pair, options, publish)).toThrow(error.message === 'conflict' ? 'Merge conflict: implementer merges base, resolves conflicts and republishes task-impl' : 'failed fetch');
     }
   } finally { temp.remove(); }
 });

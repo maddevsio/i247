@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { displayTerminology } from '../output/text.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
@@ -20,7 +21,7 @@ export function prepareMergeResult(pair: MergePair, options: { root: string; rem
   let tree: string;
   try { tree = sha.parse(git(['merge-tree', '--write-tree', '--no-messages', pair.base, pair.head]).trim()); }
   catch (error) {
-    if ((error as { status?: number }).status === 1) throw new VerbRefusal('Merge conflict: implementer merges base, resolves conflicts and republishes task-result');
+    if ((error as { status?: number }).status === 1) throw new VerbRefusal(displayTerminology('Merge conflict: implementer merges base, resolves conflicts and republishes task-result'));
     throw error;
   }
   const merge = sha.parse(git(['commit-tree', tree, '-p', pair.base, '-p', pair.head], `i247 merge-result PR #${pair.pr}\n`).trim());

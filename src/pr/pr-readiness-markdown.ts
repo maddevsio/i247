@@ -4,7 +4,7 @@ export const start = '<!-- project-24-7:readiness:start -->';
 export const end = '<!-- project-24-7:readiness:end -->';
 
 const cell = (value: string) => value.replace(/\b[a-f0-9]{40}\b/g, sha => sha.slice(0, 7)).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
-const references = (refs: string[]) => refs.map(ref => `[evidence](${ref.replace(/\b[a-f0-9]{40}\b/g, sha => sha.slice(0, 7))})`).join(', ');
+const references = (refs: string[]) => refs.map(ref => `[evidence](${ref.replaceAll('|', '%7C').replaceAll('(', '%28').replaceAll(')', '%29').replaceAll('<', '%3C').replaceAll('>', '%3E').replace(/\b[a-f0-9]{40}\b/g, sha => sha.slice(0, 7))})`).join(', ');
 
 export function readinessMarkdown(status: ReturnType<typeof prStatus>): string {
   const labels = { verified: '🟢 Verified', 'in-progress': '🟡 In progress', failed: '🔴 Failed' };
