@@ -1,3 +1,4 @@
+import { upgradeRequirements } from './github-requirements.js';
 import { repositoryAlias } from './repository-alias.js';
 import type { Actor } from './authorization.js';
 import { refuseUnfinishedCommand } from './command-receipt.js';
@@ -65,6 +66,7 @@ export function readBodyState(body: string, issue: string): BodyState | null {
   const state = bodyStateSchema.parse(JSON.parse(match[1]));
   const creating = repositoryAlias(state.issue) === repositoryAlias(issue).replace(/\/[1-9]\d*$/, '/0') && state.requests.some(r => r.command?.verb === 'task-new' && r.command.issue === 0 && r.command.finishedAt === null);
   if (repositoryAlias(state.issue) !== repositoryAlias(issue) && !creating) throw new Error('Production metadata names a different issue');
+  if (state.schemaVersion === 1) upgradeRequirements(state, body);
   return state;
 }
 
