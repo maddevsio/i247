@@ -16,5 +16,5 @@ export function renderBriefing(source: ReturnType<typeof startupContext>): strin
     policy: status.policy, operating_rules: rules, communication: status.communication, validation: status.validation, decisionSequence: status.decisionSequence,
     input_modes: status.inputModes, launch: status.launch, supervision: status.supervision,
     commands: status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`), cleanup: status.cleanup,
-  }, status.next) + `communication_workaround: ${status.communicationWorkaround}\n` + (status.board ? renderBoard(status.board) : '');
+  }, status.next, [`communication_workaround: ${status.communicationWorkaround}`]) + (status.board ? renderBoard(status.board) : '');
 }

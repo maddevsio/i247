@@ -16,8 +16,8 @@ export function facts(value: object): string[] {
     return [`${key}: ${clean(String(item))}`];
   });
 }
-export function text(summary: string, value: object, next: string): string {
-  return [...new Set([clean(summary), ...facts(value)]), `next: ${clean(next)}`].join('\n') + '\n';
+export function text(summary: string, value: object, next: string, unabridged: string[] = []): string {
+  return [...new Set([clean(summary), ...facts(value), ...unabridged]), `next: ${clean(next)}`].join('\n') + '\n';
 }
 
 export function operation(command: string, result: unknown): string {
