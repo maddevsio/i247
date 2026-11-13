@@ -22,9 +22,9 @@ superseded_by: null
 ## Decision
 
 - Default — project `delivery.freshness` selects `merge-result`.
-- Identity — evidence binds `refs/pull/N/merge` to its exact SHA and ordered base/head parents.
-- Dispatch — target the head branch, since GitHub dispatch requires a branch or tag.
-- Checkout — fetch the merge ref and refuse identity drift before installation.
+- Identity — evidence binds a native or factory merge result to its exact SHA and ordered base/head parents.
+- Dispatch — target the current base branch workflow, with separate head/base/merge inputs.
+- Checkout — fetch the exact merge SHA and refuse identity drift before installation.
 - Evidence — the run title binds merge, head and base; all gates and final conformance run on the merge result.
 - Decisions — task result, review and acceptance stay bound to the unchanged PR head.
 - Base movement — request only new merge-result CI; never change the head automatically.
@@ -57,3 +57,17 @@ superseded_by: null
 - Follow-up — a parent mismatch records the untested-base outcome and tells the operator to inspect that main-push CI.
 - Truth — post-merge detection does not retroactively turn the merge into a tested or prevented operation.
 - Scope — this is neither a batched merge queue nor a new scheduler.
+
+- Stale native ref (#405) — the approved no-op base PATCH on #397 refreshed PR metadata, but merge parents stayed stale after ten minutes.
+- Probe evidence — https://github.com/maddevsio/i247/issues/405#issuecomment-6865057613.
+- Factory preparation — explicit dispatch uses merge-tree and commit-tree with ordered parents [current base, unchanged task head].
+- Factory ref — refs/i247/merge-result/pr-N/<base12>/<head12>; validate full parents and tree despite shortened names.
+- Push recovery — persist the plan before a leased immutable push; observe uncertain outcomes before explicit retry.
+- Workflow isolation — custom ref pushes trigger no workflow; dispatch CI explicitly from the current base branch workflow.
+- Checkout proof — verify exact merge SHA, live base, ordered full parents and recomputed tree before installation.
+- Evidence binding — inputs/title bind head, base and merge separately; preserve run/job attempt membership verification.
+- Native recomputation — prefer an existing factory tuple when GitHub later regenerates a different valid native merge.
+- Post-merge tree — compare delivered main tree with the tested tree; warn loudly for the #148 safety owner, with no automatic revert.
+- Artifact cleanup — delivery removes its artifact; dispatch/delivery retire closed PRs and old pairs with exact observed leases.
+- Writer authority — all writes use the release-verified gate; real conflicts return to the implementer to merge base and resolve them.
+- Forge portability — adapters own transport/ref observations; Git preparation and freshness rules remain forge-neutral.

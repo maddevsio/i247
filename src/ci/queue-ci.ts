@@ -1,13 +1,14 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import * as mergeArtifacts from '../github/github-merge-result.js';
 import { progressQuiet } from '../cli/command-progress.js';
 import { repositoryStorageKey } from '../github/repository-alias.js';
 import { withIssueWriter } from '../github/issue-writer.js';
 import { admitThrottleCi } from '../throttle/throttle-ci.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
-import { ciSnapshot } from './ci.js';
+import * as ci from './ci.js';
 import { candidateTitle } from './ci-identity.js';
 import { waitForCi } from './ci-wait.js';
 import { githubExec, rethrowGithubRateLimit } from '../github/github-process.js';
@@ -15,7 +16,14 @@ import { githubExec, rethrowGithubRateLimit } from '../github/github-process.js'
 import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
 
 /** One durable intent per exact CI candidate; uncertain external execution is observed, never repeated. */
-export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ciSnapshot(config, { project: projectId, sha, pr: String(pr) })) {
+export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) })) {
+  if (initial.reason === 'merge_result_base_stale' && ref) {
+    admitCiDispatch(config, projectId, pr);
+    admitThrottleCi(config, projectId, pr, sha, initial);
+    const pair = { pr, head: sha, base: initial.base_sha! };
+    withIssueWriter(initial.repository!, pr, () => { mergeArtifacts.publishGithubMerge(config, projectId, pair); mergeArtifacts.cleanupGithubMerges(initial.repository!, pair); });
+    initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) });
+  }
   if (['head_behind_main', 'pr_conflicts', 'pr_identity_changed'].includes(initial.reason)) throw new VerbRefusal(`CI dispatch refused: ${initial.reason}; ${initial.reason === 'head_behind_main' || initial.reason === 'pr_conflicts' ? 'git fetch origin && git merge origin/main; push and dispatch the new head' : 'observe the live PR head and newer run'}`);
   const project = config.projects[projectId];
   const settings = project.deliveryQueue;
@@ -46,7 +54,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
         writeFileSync(pending, JSON.stringify({ ...binding, phase: 'workflow-request-uncertain' }), { mode: 0o600, flush: true });
         renameSync(pending, path);
         try {
-          githubExec('gh', ['workflow', 'run', binding.workflow, '--repo', initial.repository!, '--ref', ref,
+          githubExec('gh', ['workflow', 'run', binding.workflow, '--repo', initial.repository!, '--ref', initial.base_ref ?? ref,
             ...Object.entries(fields).flatMap(([key, value]) => ['--field', `${key}=${value}`])],
           { encoding: 'utf8', timeout: settings.gitTimeoutMs, stdio: ['ignore', 'pipe', 'pipe'] });
         } catch (error) { rethrowGithubRateLimit(error); }
@@ -59,7 +67,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
 
 /** Queue polling remains read-only after the shared recoverable dispatch. */
 export async function queueCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string) {
-  const observed = ciSnapshot(config, { project: projectId, sha, pr: String(pr) });
+  const observed = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) });
   if (observed.status === 'failure') return observed;
   const initial = dispatchCi(config, projectId, pr, sha, ref, observed);
   if (!ref && ['no-run', 'cancelled', 'failure'].includes(initial.status)) return initial;

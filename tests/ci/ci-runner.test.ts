@@ -115,8 +115,11 @@ it('runs final conformance on the merge candidate and records its tested SHA', (
     CANDIDATE_REF: 'feature', CANDIDATE_SHORT_SHA: 'aaaaaaa' };
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: merge } as ReturnType<typeof spawnSync>)
-    .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ number: 39, state: 'open', base: { sha: dispatch.EXPECTED_BASE },
-      merge_commit_sha: merge, head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'owner/repo' } } }) } as ReturnType<typeof spawnSync>);
+    .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ number: 39, state: 'open', base: { sha: dispatch.EXPECTED_BASE, ref: 'main' },
+      merge_commit_sha: merge, head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'owner/repo' } } }) } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ commit: { sha: dispatch.EXPECTED_BASE } }) } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: `${dispatch.EXPECTED_BASE} ${candidateSha}\n${merge}` } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: merge } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('identity', dispatch)).toBe(true);
   expect(report()).toMatchObject({ sha: merge, expected_stages: expect.arrayContaining(['conformance']) });
   expect(runCiPlan(dispatch)).toBe(true);

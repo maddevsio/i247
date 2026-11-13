@@ -48,7 +48,7 @@ export const bodyStateSchema = z.looseObject({ schemaVersion: z.number().int().p
   binding: z.looseObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(), progress: progressSchema.loose().nullable(),
   execution: executionSchema.nullable().optional(), triage: triageSchema.optional(),
   deliveryVerification: z.looseObject({ pr: z.number().int().positive(), head: sha, expectedBase: sha.nullable(), testedMerge: sha.nullable(),
-    mergeCommit: sha.nullable(), actualParent: sha.nullable(), status: z.enum(['pending', 'matched', 'mismatch', 'unknown']), warning: text.nullable(), at: z.iso.datetime() }).optional(),
+    testedTree: sha.nullable().optional(), actualTree: sha.nullable().optional(), mergeCommit: sha.nullable(), actualParent: sha.nullable(), status: z.enum(['pending', 'matched', 'mismatch', 'unknown']), warning: text.nullable(), at: z.iso.datetime() }).optional(),
   delivery: z.looseObject({ pr: z.number().int().positive(), sha, at: z.iso.datetime() }).optional(),
   executionHistory: z.array(executionSchema).max(30).optional(),
   decisions: z.array(decisionSchema).max(30), requirementsHistory: z.array(z.looseObject({ requirements: requirementsSchema, reference, at: z.iso.datetime() })).max(8),
