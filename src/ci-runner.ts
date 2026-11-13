@@ -4,12 +4,20 @@ import { spawnSync } from 'node:child_process';
 import { checkBrief, checkMarkdown, parseCheckResult } from './check-result.ts';
 import type { CheckResult } from './check-result.ts';
 import { executeStages, collectMetrics, persistCheck, boundedDiagnostic } from './check-execution.ts';
+import { markdownCodeBlock } from './check-markdown.ts';
 import { verifyCandidate } from './ci-identity.ts';
 
 /** Phase adapter keeps cache/install policy in the workflow; all phases share one report. */
 export function runCiPhase(phase: string, env = process.env, script = () => JSON.parse(readFileSync('package.json', 'utf8')).scripts.check as string): boolean {
   const directory = env.RUNNER_TEMP!;
   mkdirSync(directory, { recursive: true });
+  if (phase === 'health-summary') {
+    const output = readFileSync(join(directory, 'health.log'), 'utf8');
+    appendFileSync(env.GITHUB_STEP_SUMMARY!, ['\n## Source health and complexity (report only)', '',
+      'The required dead-code gate scans the repository; this report scans src. See docs/code-quality.md.', '',
+      '<details><summary>jscpd report</summary>', '', markdownCodeBlock(output), '</details>', ''].join('\n'));
+    return true;
+  }
   const reportPath = join(directory, 'ci-result.json');
   const base: CheckResult = { version: 1, sha: env.GITHUB_SHA!, run: env.GITHUB_RUN_ID!, attempt: env.GITHUB_RUN_ATTEMPT!,
     expected_stages: ['identity', 'install', ...gateCommands(script())], ref: env.GITHUB_REF_NAME!, pr: '', stages: [],

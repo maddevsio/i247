@@ -77,3 +77,15 @@ function passingCommand() {
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: candidateSha } as ReturnType<typeof spawnSync>);
 }
+
+it('appends health output through the same safe fence renderer without interpreting tool text', () => {
+  const output = '- Expected\n+ Received\n  <source> | & `name`\n```\n`````\n  aligned ^\n';
+  writeFileSync(join(temporary.path, 'health.log'), output);
+  writeFileSync(env.GITHUB_STEP_SUMMARY, 'Existing summary\n');
+  expect(runCiPhase('health-summary', env)).toBe(true);
+  const summary = readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8');
+  expect(summary).toBe(['Existing summary\n', '## Source health and complexity (report only)', '',
+    'The required dead-code gate scans the repository; this report scans src. See docs/code-quality.md.', '',
+    '<details><summary>jscpd report</summary>', '', '``````', output, '``````', '</details>', ''].join('\n'));
+  expect(spawnSync).not.toHaveBeenCalled();
+});
