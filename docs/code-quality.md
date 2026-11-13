@@ -27,8 +27,8 @@ The gate enforces exactly four absolute raw counts in
 `contracts/health-baseline.json`: clone count, cloned lines, dead-code finding
 count and dead-code lines. Each ceiling may only decrease or stay equal relative
 to the candidate's main ancestor; missing history refuses the gate. Scores,
-shares and percentages are informational. Main `a503830` seeds the counts at
-0 / 0 / 19 / 391 respectively. Historical overall/complexity contracts contain
+shares and percentages are informational. Main `40172ec` seeds the counts at
+0 / 0 / 24 / 362 respectively. Historical overall/complexity contracts contain
 no raw-count ceilings; the new contract is introduced once, then ratchets.
 
 The health script collects source-only raw JSON reports without applying a
