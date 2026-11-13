@@ -37,4 +37,4 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0034 — Queue and urgent steer preserve role communication guidance — cli, roles
 - 0035 — Supervisor briefing owns startup and supervision guidance — roles, configuration
 - 0036 — Available credits precede resets in configured remedy order — capacity
-- 0037 — Compiled launcher with revision-bound build freshness — cli
+- 0037 — Validate delivery freshness on the merge result — github, ci, verification

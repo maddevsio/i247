@@ -19,7 +19,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     return true;
   }
   const reportPath = join(directory, 'ci-result.json');
-  const base: CheckResult = { version: 1, sha: env.GITHUB_SHA!, run: env.GITHUB_RUN_ID!, attempt: env.GITHUB_RUN_ATTEMPT!,
+  const base: CheckResult = { version: 1, sha: env.EXPECTED_MERGE || env.GITHUB_SHA!, run: env.GITHUB_RUN_ID!, attempt: env.GITHUB_RUN_ATTEMPT!,
     expected_stages: expectedStages(script(), env), ref: env.GITHUB_REF_NAME!, pr: '', stages: [],
     links: [`https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/attempts/${env.GITHUB_RUN_ATTEMPT}`] };
   let result = base;
@@ -52,7 +52,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
 
 function expectedStages(script: string, env: NodeJS.ProcessEnv): string[] {
   const stages = ['identity', 'install', ...gateCommands(script)];
-  if (env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF_NAME === 'main') stages.push('conformance');
+  if (env.EXPECTED_MERGE || env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF_NAME === 'main') stages.push('conformance');
   return stages;
 }
 

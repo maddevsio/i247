@@ -10,9 +10,10 @@ function fixture() {
   let closed = false;
   const forge: DeliveryForge = {
     readiness: () => { calls.push('readiness'); return { ...pull }; },
-    compareBase: () => { calls.push('compare'); return { ref: 'main', behind: 0 }; },
+    freshness: () => { calls.push('compare'); },
     merge: sha => { expect(sha).toBe(candidateSha); calls.push('merge'); pull.merged = true; },
     pull: () => { calls.push('readback'); return pull; },
+    verification: () => ({ pr: 17, head: candidateSha, expectedBase: null, testedMerge: null, mergeCommit: null, actualParent: null, status: 'unknown', warning: 'WARNING: verification unknown; full main-push CI runs' }),
     cleanup: head => { expect(head).toEqual(pull.head); calls.push('cleanup'); return 'deleted'; },
     issue: () => { calls.push('issue'); return { state: closed ? 'closed' : 'open', body: 'closed body' }; },
     close: () => { calls.push('close'); closed = true; },
@@ -35,7 +36,7 @@ it('delivers through a test forge with guarded ordering and retry observations',
 
 it('refuses a newly behind base before merge', () => {
   const f = fixture();
-  f.forge.compareBase = () => ({ ref: 'main', behind: 1 });
+  f.forge.freshness = () => { throw new Error('Delivery blocked: behind main'); };
   expect(f.run).toThrow('Delivery blocked: behind main');
   expect(f.calls).toEqual(['readiness']);
 });

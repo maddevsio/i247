@@ -1,0 +1,68 @@
+import { z } from 'zod';
+import { readBodyState, type BodyState } from './github-body.js';
+import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { writeDeliveryState } from './github-delivery-record.js';
+import { verifyDeliveryFreshness } from '../delivery/delivery-freshness.js';
+import type { DeliveryPull, DeliveryVerification } from '../delivery/delivery-forge.js';
+
+const sha = z.string().regex(/^[a-f0-9]{40}$/);
+const issueBody = (settings: ReadinessConfig) => z.object({ body: z.string() }).parse(github(`repos/${settings.repository}/issues/${settings.issue}`)).body;
+
+/** The saved observed base survives uncertain merge execution and later base movement. */
+export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head: string) {
+  const candidate = verifyDeliveryFreshness(settings, pr, head);
+  if (!candidate) return;
+  writeDeliveryState(settings, issueBody(settings), (state, at) => {
+    const saved = state.deliveryVerification;
+    if (saved?.pr === pr && saved.head === head && saved.expectedBase === candidate.base && saved.testedMerge === candidate.merge && saved.status === 'pending') return false;
+    state.deliveryVerification = { ...saved, pr, head, expectedBase: candidate.base, testedMerge: candidate.merge,
+      mergeCommit: null, actualParent: null, status: 'pending', warning: null, at };
+    return true;
+  });
+}
+
+/** Detection after the irreversible merge is not a base-SHA compare-and-swap guard. */
+export function verifyDeliveryMerge(settings: ReadinessConfig, pr: number, pull: DeliveryPull): DeliveryVerification {
+  const body = issueBody(settings);
+  const saved = readBodyState(body, `https://github.com/${settings.repository}/issues/${settings.issue}`)?.deliveryVerification;
+  const current = saved?.pr === pr && saved.head === pull.head.sha ? saved : null;
+  const commit = pull.mergeCommit ?? null;
+  const cached = cachedEvidence(current, commit);
+  const evidence = cached ?? observeVerification(settings, pr, pull, current);
+  if (evidence.warning) process.stderr.write(evidence.warning + '\n');
+  writeDeliveryState(settings, body, (state, at) => {
+    if (cached) return false;
+    state.deliveryVerification = { ...state.deliveryVerification, ...evidence, at };
+    return true;
+  });
+  return evidence;
+}
+
+function cachedEvidence(saved: BodyState['deliveryVerification'] | null, commit: string | null): DeliveryVerification | null {
+  if (!saved || saved.mergeCommit !== commit || saved.status === 'pending' || saved.status === 'unknown' && saved.expectedBase !== null) return null;
+  const { pr, head, expectedBase, testedMerge, mergeCommit, actualParent, status, warning } = saved;
+  return { pr, head, expectedBase, testedMerge, mergeCommit, actualParent, status, warning };
+}
+
+function observeVerification(settings: ReadinessConfig, pr: number, pull: DeliveryPull, saved: BodyState['deliveryVerification'] | null): DeliveryVerification {
+  const mergeCommit = pull.mergeCommit ?? null;
+  const actualParent = observeParent(settings, mergeCommit);
+  const expectedBase = saved?.expectedBase ?? null;
+  const status = expectedBase && actualParent ? expectedBase === actualParent ? 'matched' : 'mismatch' : 'unknown';
+  const evidence: DeliveryVerification = { pr, head: pull.head.sha, expectedBase, testedMerge: saved?.testedMerge ?? null, mergeCommit, actualParent, status, warning: null };
+  evidence.warning = status === 'matched' ? null : verificationWarning(evidence);
+  return evidence;
+}
+
+function verificationWarning(evidence: DeliveryVerification) {
+  return `WARNING: merged PR #${evidence.pr}: merge-parent verification ${evidence.status}; expected base ${evidence.expectedBase ?? 'unknown'}, actual parent ${evidence.actualParent ?? 'unknown'}, commit ${evidence.mergeCommit ?? 'unknown'}. Full main-push CI runs; inspect that run before further delivery.`;
+}
+
+function observeParent(settings: ReadinessConfig, commit: string | null) {
+  if (!commit) return null;
+  try {
+    const observed = z.object({ sha: z.literal(commit), parents: z.array(z.object({ sha })).min(1) })
+      .parse(github(`repos/${settings.repository}/commits/${commit}`));
+    return observed.parents[0].sha;
+  } catch { return null; }
+}

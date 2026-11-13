@@ -1,11 +1,19 @@
 name: Check
 # Push events have no generated short-SHA input; retain their honest full SHA.
-run-name: "${{ inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name }} · ${{ inputs.candidate_short_sha || github.sha }} · Checks"
+run-name: "${{ inputs.expected_merge && format('PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base) || format('{0} · {1} · Checks', inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name, inputs.candidate_short_sha || github.sha) }}"
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
+      expected_merge:
+        description: Exact generated merge SHA, when using merge-result
+        type: string
+        required: false
+      expected_base:
+        description: Exact base used to generate the merge
+        type: string
+        required: false
       expected_sha:
         description: Exact locally checked candidate SHA
         required: true
@@ -36,6 +44,8 @@ jobs:
     # Bound shared-runner occupancy when a step hangs.
     timeout-minutes: 20
     env:
+      EXPECTED_MERGE: ${{ inputs.expected_merge }}
+      EXPECTED_BASE: ${{ inputs.expected_base }}
       EXPECTED_SHA: ${{ inputs.expected_sha }}
       CANDIDATE_SHORT_SHA: ${{ inputs.candidate_short_sha }}
       CANDIDATE_REF: ${{ inputs.candidate_ref }}
@@ -47,7 +57,7 @@ jobs:
       - uses: actions/checkout@v4
         timeout-minutes: 5
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         timeout-minutes: 5

@@ -11,7 +11,7 @@ against both the recorded schemas and the executable's current `--schema` output
 Equivalent schema declarations need not have identical JSON structure. Both Make
 entry points build `dist/main.js` first. Tests execute only the compiled CLI and
 never load application modules. Automation runs the full matrix as a separate CI
-phase only on pushes to main and before harness install/update. A failed matrix
+phase on merge-result candidates, pushes to main and before harness install/update. A failed matrix
 prevents runtime activation; the last delivered owner fixes a failure on main.
 The unit suite still enforces 100% source coverage on every mandatory check.
 

@@ -29,8 +29,7 @@ i247 deliver --project example --role coordinator --session coordinator-thread -
 ```
 
 `task-status` and `handover` share a result/CI/decision summary and derive the next
-action from the live candidate: merge its current base when behind, obtain
-exact-head CI, record missing required decision purposes, then guarded delivery.
+action from the live candidate: resolve conflicts, obtain strategy-selected CI, record missing required decision purposes, then guarded delivery.
 Historical worker instructions remain in JSON as `reported`; they do not override
 current evidence. A ready phase does not bypass the delivery gate.
 
@@ -129,9 +128,12 @@ independent assignments use the current primary cycle.
 `--match-head-commit`, verifies the merged head, then closes and reads back the
 issue. Missing criteria, independent decisions or configured CI block delivery.
 On an uncertain merge or closure, repeat `deliver`; it observes the external
-state before attempting another side effect. An open PR behind its live base is refused even with green head CI and decisions.
-The implementer must merge the base, rerun CI and publish task-result; status
-prioritizes this action. Missing base ancestry stays unknown and blocks delivery.
+state before attempting another side effect. By default, `delivery.freshness: merge-result` requires green CI on the generated
+merge with the current base; task-result and independent decisions remain valid
+for the unchanged head. Base movement requests only CI. Textual conflicts require
+the implementer. With `head-contains-base`, an open PR behind its live base is
+refused even with green head CI and decisions; the implementer merges the base,
+reruns CI and publishes task-result. Missing ancestry stays unknown in that mode.
 It never bypasses GitHub guards.
 
 Successful verbs exit zero with one `next:` line. Pass `--format json` for their
@@ -253,7 +255,7 @@ issue number. `MAX` limits candidate attempts, including skipped candidates; pen
 publications are always reported separately with their owner and exact retry input.
 The command prints one line per item and a summary; `--format json` exposes the same facts.
 
-The queue prepares behind-base candidates with Git object commands, without changing
+With `head-contains-base`, the queue prepares behind-base candidates with Git object commands, without changing
 the working tree or index. It fetches the observed head and default-branch revision,
 uses `merge-tree` and `commit-tree` for a clean two-parent factory commit, and refuses
 conflicts with the assigned owner and manual merge commands. Immutable plan files
@@ -272,6 +274,9 @@ The default branch is observed anew for each item, since every delivery can adva
 `commitAuthorName` (`Project 24-7 factory`) and `commitAuthorEmail`
 (`factory@i247.invalid`). Keep the state directory across restarts and do not
 commit its files. Git credentials and the working tree stay outside the plans.
+
+Under the default `merge-result` strategy the queue leaves the branch unchanged
+and obtains CI on the exact current merge result.
 
 After preparation the queue re-observes the live head and existing scoped readiness.
 Missing carry-over reports the same specialists and their re-check commands. Exact-head

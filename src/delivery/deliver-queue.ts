@@ -22,11 +22,15 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
       const contract = readinessForIssue(settings, item.issue);
       try {
         const { facts, status } = queuePreparation.prepareQueueCandidate(context, item, contract);
-        const ci = facts.pull.merged ? ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha, pr: String(item.pr) })
-          : await queueCiOwner.queueCi(config, projectId, item.pr, facts.pull.head.sha, facts.pull.head.ref ?? '');
-        requireQueueCi(context, item, ci, facts, status);
-        runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr }, undefined, { ci: new Map([[facts.pull.head.sha, ci]]), briefs: new Map() });
-        entries.push({ issue: item.issue, pr: item.pr, status: 'delivered', next: `Verified merge and issue closure at ${facts.pull.head.sha}` });
+        const verified = new Map<string, ReturnType<typeof ciSnapshot>>();
+        if (!facts.pull.merged || contract.delivery.freshness === 'head-contains-base') {
+          const ci = facts.pull.merged ? ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha, pr: String(item.pr) })
+            : await queueCiOwner.queueCi(config, projectId, item.pr, facts.pull.head.sha, facts.pull.head.ref ?? '');
+          requireQueueCi(context, item, ci, facts, status);
+          verified.set(facts.pull.head.sha, ci);
+        }
+        const delivered = runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr }, undefined, { ci: verified, briefs: new Map() });
+        entries.push({ issue: item.issue, pr: item.pr, status: 'delivered', next: `Verified merge and issue closure at ${facts.pull.head.sha}${delivered.verification?.warning ? '; ' + delivered.verification.warning : ''}` });
       } catch (error) {
         if (error instanceof GithubRateLimit) throw error;
         entries.push({ issue: item.issue, pr: item.pr, status: 'skipped', next: error instanceof VerbRefusal ? error.message : 'Observation or delivery outcome uncertain; inspect task-status and rerun deliver-queue explicitly' });

@@ -63,6 +63,7 @@ export const configSchema = z.strictObject({
       timeoutMs: z.number().int().min(1).max(1200000).describe("Verification timeout in milliseconds."),
     })).optional().describe("Allowed verification commands, keyed by check name."),
     capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500).describe("REST core reserve for ordinary assignment."), graphqlReserve: z.number().int().nonnegative().default(1500).describe("Independent GraphQL primary-point reserve.") }).prefault({}).describe("GitHub capacity policy."), throttle: throttleSchema.optional().describe("Optional quota admission and recovery policy.") }).prefault({}).describe("GitHub reserves and optional throttle policy."),
+    delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']).default('merge-result') }).optional().describe("Delivery freshness strategy; defaults to merge-result."),
     deliveryQueue: z.strictObject({
       stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.number().int().positive().default(30000).describe("Git subprocess timeout in milliseconds."),
       ciPollIntervalMs: z.number().int().positive().default(60000).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.number().int().positive().default(1800000).describe("Read-only CI wait deadline in milliseconds."),
@@ -92,6 +93,7 @@ export const configSchema = z.strictObject({
         guidance: z.enum(['code-review', 'product']).default('code-review').describe("Role decision guidance."), humanHandoff: z.boolean().default(false).describe("Require a For a human section in acceptance notes."),
       })).refine(values => unique(Object.values(values).flatMap(v => v.roles)), 'Each decision role must select one purpose').optional().describe("Independent decision policies or ADR directory."),
       taskDefaults: z.strictObject({ scopeLabel: text.describe("Task scope label."), outcomes: outcomeRows.describe("Shared exact-revision delivery outcome rows.") }).optional().describe("Shared issue outcomes and scope label."),
+      delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']) }).optional().describe("Inherited project delivery strategy."),
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional().describe("GitHub publication and delivery contract."),
     supervision: z.strictObject({
       maxActiveImplementers: z.number().int().positive().safe().optional().meta({ operational: true }).describe("Owner-approved active implementer ceiling; absent means unknown."),
@@ -103,7 +105,7 @@ export const configSchema = z.strictObject({
       threadId: z.string().trim().min(1).meta({ operational: true }).describe("Actual T3 thread identity."),
       scope: z.string().trim().min(1).describe("Delegated authority scope."),
     }).optional().describe("Delegated owner authority for delivery."),
-  })).refine(nonempty, 'At least one project is required'),
+  }).transform(project => ({ ...project, githubReadiness: project.githubReadiness ? { ...project.githubReadiness, delivery: project.delivery ?? { freshness: 'merge-result' as const } } : undefined }))).refine(nonempty, 'At least one project is required'),
   capacitySource: z.strictObject({
     command: z.array(z.string().min(1)).min(1).max(32).describe("External observer executable and arguments."),
     cwd: z.string().trim().min(1).describe("External observer working directory."),

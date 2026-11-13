@@ -121,3 +121,13 @@ it('rejects unrelated repository evidence and closing URLs without associating o
   expect(board.tasks[0].pr).toBeNull();
   expect(ci.ciSnapshot).not.toHaveBeenCalled();
 });
+
+it('shows merge-result strategy and directs only missing freshness CI to its operator', () => {
+  boardState.config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
+  boardState.issues = [issue(1, owned(1, 3))];
+  boardState.pulls = [pull(1)];
+  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), identity: 'merge-result', status: 'no-run', run: null });
+  const board = projectBoard(boardState.config, 'example');
+  expect(board.tasks[0].readiness?.strategy).toBe('merge-result');
+  expect(board.tasks[0].next).toMatchObject({ actor: 'CI operator', action: expect.stringContaining('ci-dispatch') });
+});

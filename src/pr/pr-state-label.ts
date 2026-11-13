@@ -12,7 +12,7 @@ export function prStateLabel(config: ReadinessConfig, facts: PrObservation, rows
   if (!config.stateLabels) return undefined;
   const sources = (source: string) => rows.filter(row => config.outcomes.some(outcome => outcome.id === row.id && outcome.source === source));
   const passed = (items: Row[]) => items.every(row => row.verdict === 'passed');
-  const integration = prIntegration(facts.pull, facts.behind);
+  const integration = prIntegration(facts.pull, facts.behind, undefined, config.delivery.freshness);
   const decisions = [...sources('review'), ...sources('decision')];
   let state: keyof typeof config.stateLabels = 'in-progress';
   if (!facts.pull.draft) {
@@ -21,7 +21,7 @@ export function prStateLabel(config: ReadinessConfig, facts: PrObservation, rows
     else if (passed(sources('result'))) {
       if (passed(sources('ci'))) {
         state = !passed(sources('review')) ? 'in-review' : !passed(sources('decision')) ? 'in-acceptance'
-          : passed(rows.filter(row => row.requiredForDelivery)) && !integration && facts.behind !== null ? 'ready-to-deliver' : 'in-progress';
+          : passed(rows.filter(row => row.requiredForDelivery)) && !integration && knownBase(config, facts) ? 'ready-to-deliver' : 'in-progress';
       }
     }
   }
@@ -69,4 +69,8 @@ export function syncIssueStateLabel(settings: ReadinessConfig) {
   if (drift && schema.parse(github(endpoint)).labels.some(item => item.name === label.name) !== active) {
     throw new Error('Issue state label readback mismatch; retry the same command');
   }
+}
+
+function knownBase(config: ReadinessConfig, facts: PrObservation) {
+  return config.delivery.freshness !== 'head-contains-base' || facts.behind !== null;
 }

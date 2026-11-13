@@ -16,6 +16,8 @@ export const actors = {
 export function configuration(): FactoryConfig {
   const config = loadConfig(new URL('../../config/i247.yaml', import.meta.url).pathname);
   config.projects = { example: config.projects.i247 ?? config.projects.example };
+  config.projects.example.delivery = { freshness: 'head-contains-base' };
+  config.projects.example.githubReadiness!.delivery = config.projects.example.delivery;
   config.projects.example.ci = { runners: 1, precedence: 'always', localCheck: 'full' };
   config.projects.example.priorities = ['high', 'medium', 'low'];
   config.projects.example.githubReadiness!.testFixture = true;
@@ -45,7 +47,7 @@ export const previousSha = 'b'.repeat(40);
 export function nativeCiEvidence() {
   const at = '2026-11-10T18:59:36Z';
   return { source: 'github-actions/gh-api', observed_at: at, repository: 'maddevsio/i247', workflow: 'check.yml', required_jobs: ['check'],
-    project: 'example', candidate_sha: candidateSha, identity: 'head' as const, pr: '', requested_run: '', tested_sha: candidateSha,
+    strategy: 'head-contains-base' as const, base_sha: null, project: 'example', candidate_sha: candidateSha, identity: 'head' as const, pr: '', requested_run: '', tested_sha: candidateSha,
     run: { id: 42, head_sha: candidateSha, head_branch: 'feature', path: '.github/workflows/check.yml', event: 'push', run_attempt: 1,
       status: 'completed', conclusion: 'success', created_at: at, updated_at: at, html_url: 'https://github.com/run/42' },
     jobs: [{ id: 100, run_id: 42, run_attempt: 1, head_sha: candidateSha, name: 'check', status: 'completed', conclusion: 'success',
@@ -66,7 +68,7 @@ export function twoTargetConfigFile() {
   const temp = temporaryDirectory('example-targets-');
   const path = join(temp.path, 'examples', 'two-target.yaml');
   mkdirSync(join(temp.path, 'examples'));
-  writeFileSync(path, readFileSync('examples/two-target.yaml'));
+  writeFileSync(path, readFileSync('examples/two-target.yaml', 'utf8').replaceAll('    root:', '    delivery: { freshness: head-contains-base }\n    root:'));
   for (const target of ['alpha', 'beta']) {
     const root = join(temp.path, 'targets', target);
     mkdirSync(join(root, 'docs'), { recursive: true });

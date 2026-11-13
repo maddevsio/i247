@@ -45,6 +45,18 @@ is never interrupted. i247 uses two dedicated ARM64 runners with saturation
 precedence and quick local verification. Repository runner variables are managed
 separately by administrators.
 
+Project `delivery.freshness` defaults to `merge-result`. With a PR selector,
+`ci-status` discovers the exact generated merge, head and base tuple. A dispatch
+runs the branch workflow with `expected_merge` and `expected_base`, checks out
+`refs/pull/N/merge`, and verifies identity before installation. The run title and
+readiness evidence name all three revisions. Final conformance runs on that
+candidate. A moved base needs only another CI run; the PR head and its task result,
+review and acceptance stay unchanged. Conflicts still require an implementer.
+
+Choose `delivery: { freshness: head-contains-base }` to retain head CI and the
+requirement to merge the base into the branch. `--mode head` can inspect head CI
+explicitly; it does not satisfy merge-result delivery policy.
+
 ## Selective phases
 
 The required `check` job always runs. Its dependency-free `plan` phase diffs HEAD
@@ -73,3 +85,10 @@ validation. They skip typecheck, lint, duplicates, deadcode, healthgate, coverag
 tests, build, dist smoke and full conformance. Each omitted phase is recorded as
 `skipped: documentation` or `skipped: adr` in the structured exact-head result and
 CI summary. `ci-status` preserves those statuses; they are never called passed.
+
+Merge-result freshness retains an observation-to-merge race: GitHub's merge call
+compares the PR head, without a base-SHA compare-and-swap. The adapter persists
+the checked base before merge and compares it with the actual squash commit's
+first parent afterward. A mismatch or unavailable proof is warned about and
+recorded; the merge has already happened. Full main-push CI runs on that actual
+commit. See the [delivery freshness decision](adr/active/0037-validate-delivery-freshness-on-the-merge-result.md).

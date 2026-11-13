@@ -1,0 +1,125 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import * as child from 'node:child_process';
+import { githubFixture } from '../fixtures/github-fixture.js';
+import { candidateSha as head, nativeCiEvidence } from '../fixtures/fixture.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import * as verification from '../../src/github/github-delivery-verification.js';
+
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
+let f: ReturnType<typeof githubFixture>;
+const merge = 'c'.repeat(40), commit = 'e'.repeat(40);
+let parent: string;
+let unavailable: boolean;
+const settings = () => readinessForIssue(f.config.projects.example.githubReadiness!, 8);
+const pull = () => ({ ...f.pull, merged: true, mergeCommit: commit });
+const prepare = () => verification.prepareDeliveryMerge(settings(), 17, head);
+const verify = () => verification.verifyDeliveryMerge(settings(), 17, pull());
+const writes = () => f.calls.filter(call => call.patch).length;
+beforeEach(() => {
+  f = githubFixture(); parent = head; unavailable = false;
+  f.config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
+  f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), identity: 'merge-result', pr: '17', tested_sha: merge, base_sha: head });
+  vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (String(args?.[1]).includes('/commits/')) {
+      if (unavailable) throw new Error('parent read unavailable');
+      return JSON.stringify({ sha: String(args![1]).split('/').at(-1), parents: [{ sha: parent }] });
+    }
+    return transport(command, args, options);
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+it('saves the exact observed tuple before merge and retains matched evidence on retry', () => {
+  prepare();
+  expect(f.state().delivery).toBeUndefined();
+  expect(f.state().deliveryVerification).toMatchObject({ pr: 17, head, expectedBase: head, testedMerge: merge, status: 'pending' });
+  const future = f.state();
+  future.deliveryVerification!['extension'] = { retained: true };
+  f.setState(future);
+  const pendingWrites = writes();
+  prepare(); expect(writes()).toBe(pendingWrites);
+  expect(verify()).toMatchObject({ status: 'matched', expectedBase: head, actualParent: head, mergeCommit: commit, warning: null });
+  const saved = f.state().deliveryVerification;
+  expect(saved!['extension']).toEqual({ retained: true });
+  const doneWrites = writes();
+  parent = 'd'.repeat(40);
+  expect(verify()).toMatchObject({ status: 'matched', expectedBase: head });
+  expect(f.state().deliveryVerification).toEqual(saved);
+  expect(writes()).toBe(doneWrites);
+  expect(process.stderr.write).not.toHaveBeenCalled();
+});
+
+it('warns and records a raced parent without replacing the original observed base on retry', () => {
+  prepare(); parent = 'd'.repeat(40);
+  const result = verify();
+  expect(result).toMatchObject({ status: 'mismatch', expectedBase: head, actualParent: parent });
+  expect(result.warning).toContain('Full main-push CI runs');
+  expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('WARNING: merged PR #17'));
+  expect(f.state().deliveryVerification).toMatchObject(result);
+  expect(verify()).toEqual(result);
+});
+
+it.each(['pr', 'head', 'base', 'merge', 'status'])('replaces an older pending %s binding only after a fresh observation', field => {
+  prepare(); const state = f.state(); const saved = state.deliveryVerification!;
+  if (field === 'pr') saved.pr = 18;
+  if (field === 'head') saved.head = 'd'.repeat(40);
+  if (field === 'base') saved.expectedBase = 'd'.repeat(40);
+  if (field === 'merge') saved.testedMerge = 'd'.repeat(40);
+  if (field === 'status') saved.status = 'matched';
+  f.setState(state); prepare();
+  expect(f.state().deliveryVerification).toMatchObject({ pr: 17, head, expectedBase: head, testedMerge: merge, status: 'pending' });
+});
+
+it.each(['pr', 'head', 'absent'])('never borrows observed base evidence from a different %s', field => {
+  prepare(); const state = f.state();
+  if (field === 'pr') state.deliveryVerification!.pr = 18;
+  if (field === 'head') state.deliveryVerification!.head = 'd'.repeat(40);
+  if (field === 'absent') delete state.deliveryVerification;
+  f.setState(state);
+  expect(verify()).toMatchObject({ status: 'unknown', expectedBase: null, actualParent: head, testedMerge: null });
+});
+
+it('reports unavailable/missing commit parents and preserves uncertainty across retries', () => {
+  prepare(); unavailable = true;
+  expect(verify()).toMatchObject({ status: 'unknown', expectedBase: head, actualParent: null });
+  const different = { ...pull(), mergeCommit: 'f'.repeat(40) };
+  unavailable = false;
+  expect(verify().status).toBe('matched');
+  expect(verification.verifyDeliveryMerge(settings(), 17, different).status).toBe('matched');
+  expect(verification.verifyDeliveryMerge(settings(), 17, { ...pull(), mergeCommit: undefined })).toMatchObject({ status: 'unknown', mergeCommit: null, actualParent: null });
+  expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('commit unknown'));
+});
+
+it('keeps legacy freshness free of new delivery evidence writes', () => {
+  f.config.projects.example.githubReadiness!.delivery = { freshness: 'head-contains-base' };
+  prepare();
+  expect(f.state().deliveryVerification).toBeUndefined();
+  expect(writes()).toBe(0);
+});
+
+it('makes uncertain post-merge persistence explicitly retryable without changing the saved base', () => {
+  prepare(); parent = 'd'.repeat(40);
+  let fail = true;
+  f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8') && fail) { fail = false; throw new Error('write outcome uncertain'); } });
+  expect(verify).toThrow('write outcome uncertain');
+  expect(f.state().deliveryVerification?.status).toBe('mismatch');
+  const saved = f.state().deliveryVerification;
+  expect(verify()).toMatchObject({ status: 'mismatch', expectedBase: head });
+  expect(f.state().deliveryVerification).toEqual(saved);
+});
+
+it('keeps missing commit readback uncertain and verifies it on an explicit complete retry', () => {
+  prepare();
+  expect(verification.verifyDeliveryMerge(settings(), 17, { ...pull(), mergeCommit: null })).toMatchObject({ status: 'unknown', expectedBase: head, actualParent: null });
+  expect(verify()).toMatchObject({ status: 'matched', expectedBase: head, actualParent: head });
+});
+
+it('rejects malformed parent evidence and unmanaged recovery state', () => {
+  prepare(); parent = 'not-a-sha';
+  expect(verify()).toMatchObject({ status: 'unknown', actualParent: null });
+  f.issues.get(8)!.body = 'Unmanaged issue';
+  expect(verify).toThrow('managed issue metadata');
+  expect(f.issues.get(8)!.body).toBe('Unmanaged issue');
+});

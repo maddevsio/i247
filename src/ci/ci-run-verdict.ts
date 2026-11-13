@@ -1,8 +1,10 @@
+import { mergeResultTitle } from './ci-merge-result.js';
 import type { CiEvidence, CiInput, CiJob, CiRun } from './ci-evidence.js';
 import { ciResult } from './ci-evidence.js';
 
-export function runIdentityRefusal(run: CiRun, runId: string, testedSha: string, workflow: string, input: CiInput) {
-  if (String(run.id) !== runId || run.head_sha !== testedSha || run.path !== `.github/workflows/${workflow}`) return 'run_identity_mismatch';
+export function runIdentityRefusal(run: CiRun, runId: string, testedSha: string, workflow: string, input: CiInput, base: string | null = null) {
+  if (String(run.id) !== runId || run.head_sha !== (input.mode === 'merge-result' ? input.sha : testedSha) || run.path !== `.github/workflows/${workflow}`) return 'run_identity_mismatch';
+  if (input.mode === 'merge-result' && !matchesMergeRun(run, input, testedSha, base)) return 'merge_result_identity_mismatch';
   if (input.mode === 'head' && run.event === 'pull_request') return 'pr_merge_is_not_exact_head';
   if (input.mode === 'head' && !['push', 'workflow_dispatch'].includes(run.event)) return 'unsupported_head_event';
   if (input.mode === 'pr-merge' && run.event !== 'pull_request') return 'not_pr_merge_run';
@@ -20,3 +22,7 @@ export function requiredJobResult(evidence: CiEvidence, run: CiRun, collection: 
   if (jobs.some(job => job.conclusion !== 'success' || job.completed_at === null)) return finish('failure', 'unsuccessful_conclusion');
   return finish('success', 'all_jobs_succeeded');
  }
+
+function matchesMergeRun(run: CiRun, input: CiInput, tested: string, base: string | null) {
+  return base !== null && run.event === 'workflow_dispatch' && run.display_title === mergeResultTitle(input.pr, tested, input.sha, base);
+}
