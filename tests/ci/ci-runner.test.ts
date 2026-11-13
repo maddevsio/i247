@@ -102,3 +102,37 @@ it('appends health output through the same safe fence renderer without interpret
     '<details><summary>jscpd report</summary>', '', '``````', output, '``````', '</details>', ''].join('\n'));
   expect(spawnSync).not.toHaveBeenCalled();
 });
+
+it('plans selective documentation runs with visible skips and preserves exact report identity', () => {
+  passingCommand();
+  runCiPhase('identity', env);
+  const base = 'a'.repeat(40);
+  const output = join(temporary.path, 'outputs');
+  const plannedEnv = { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_OUTPUT: output };
+  vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: base } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: 'README.md\0' } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ workflow_runs: [{ head_sha: base, conclusion: 'success', event: 'push', head_branch: 'main' }] }) } as ReturnType<typeof spawnSync>);
+  expect(runCiPhase('plan', plannedEnv)).toBe(true);
+  expect(readFileSync(output, 'utf8')).toContain('selective=true');
+  const planned = report();
+  expect(planned).toMatchObject({ sha: candidateSha, run: '42', attempt: '1' });
+  for (const name of ['tests', 'build', 'smoke', 'healthgate', 'duplicates', 'deadcode']) {
+    expect(planned.stages.find((stage: { name: string }) => stage.name === name)).toMatchObject({ status: 'skipped', diagnostic: 'skipped: documentation' });
+    vi.mocked(spawnSync).mockClear();
+    expect(runCiPhase(name, plannedEnv)).toBe(true);
+    expect(spawnSync).not.toHaveBeenCalled();
+  }
+  runCiPhase('install', plannedEnv);
+  runCiPhase('gates', plannedEnv);
+  runCiPhase('summary', plannedEnv);
+  expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain('skipped: documentation');
+});
+
+it('plans full on main and executes the built-verb smoke', () => {
+  passingCommand();
+  runCiPhase('identity', env);
+  expect(runCiPhase('plan', env)).toBe(true);
+  expect(report().stages.at(-1)).toMatchObject({ name: 'plan', diagnostic: 'push to main' });
+  expect(runCiPhase('smoke', env)).toBe(true);
+  expect(spawnSync).toHaveBeenLastCalledWith('npm', ['exec', '--', 'vitest', 'run', 'tests/main.black-box-smoke.test.ts', '--coverage=false'], expect.anything());
+});

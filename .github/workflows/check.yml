@@ -55,6 +55,9 @@ jobs:
       - name: Verify candidate identity
         timeout-minutes: 5
         run: make ci-check PHASE=identity
+      - name: plan
+        id: plan
+        run: make ci-check PHASE=plan
       - name: Select untrusted local npm content
         id: local
         shell: bash
@@ -133,6 +136,8 @@ jobs:
         run: make ci-check PHASE=tests
       - name: build
         run: make ci-check PHASE=build
+      - name: smoke
+        run: make ci-check PHASE=smoke
       - name: conformance
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: make ci-check PHASE=conformance
@@ -156,7 +161,7 @@ jobs:
         if: always()
         run: make ci-check PHASE=summary
       - name: Report source health and complexity
-        if: always() && steps.install.outcome == 'success'
+        if: always() && steps.install.outcome == 'success' && steps.plan.outputs.selective != 'true'
         continue-on-error: true
         shell: bash
         run: |

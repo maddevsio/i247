@@ -5,6 +5,8 @@ import { checkBrief, checkMarkdown, parseCheckResult } from '../quality/check-re
 import type { CheckResult } from '../quality/check-result.ts';
 import { executeStages, collectMetrics, persistCheck, boundedDiagnostic } from '../quality/check-execution.ts';
 import { markdownCodeBlock } from '../quality/check-markdown.ts';
+import { checkDocumentation } from './ci-documentation.ts';
+import { computeCiPlan, selectedPhase } from './ci-plan.ts';
 import { verifyCandidate } from './ci-identity.ts';
 
 /** Phase adapter keeps cache/install policy in the workflow; all phases share one report. */
@@ -28,6 +30,8 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
   }
   const persist = (value: CheckResult) => persistCheck(reportPath, value);
   if (phase === 'identity') return verifyCiIdentity(result, env, persist);
+  if (phase === 'plan') return recordPlan(result, env, persist);
+  if (result.stages.some(stage => stage.name === phase && stage.status === 'skipped')) return true;
   if (phase === 'summary') {
     for (const name of result.expected_stages) {
       if (!result.stages.some(stage => stage.name === name)) result.stages.push({ name, status: 'unknown', duration_ms: null, diagnostic: null, metrics: {} });
@@ -37,7 +41,8 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     appendFileSync(env.GITHUB_STEP_SUMMARY!, checkMarkdown(checkBrief(result)));
     return true;
   }
-  const commands = phaseCommands(phase, script(), directory, base.expected_stages.includes('conformance'));
+  const commands = phaseCommands(phase, script(), directory, base.expected_stages.includes('conformance'))
+    .filter(command => !result.stages.some(stage => stage.name === command.name && stage.status === 'skipped'));
   return executeStages(result, commands, persist, (command, args) => {
     const observed = spawnSync(command, args, { encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024,
       env: { ...env, GITHUB_STEP_SUMMARY: '' } });
@@ -78,7 +83,8 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
 
 function phaseCommands(phase: string, script: string, directory: string, conformance: boolean) {
   const gates = gateCommands(script);
-  if (!['install', 'gates', ...gates, ...(conformance ? ['conformance'] : [])].includes(phase)) throw new Error('Unknown CI phase');
+  if (!['install', 'gates', 'smoke', ...gates, ...(conformance ? ['conformance'] : [])].includes(phase)) throw new Error('Unknown CI phase');
+  if (phase === 'smoke') return [{ name: phase, command: 'npm', args: ['exec', '--', 'vitest', 'run', 'tests/main.black-box-smoke.test.ts', '--coverage=false'] }];
   if (phase === 'conformance') return [{ name: phase, command: 'npm', args: ['run', 'conformance'] }];
   if (phase === 'gates' || phase === gates[0]) {
     for (const path of ['coverage/coverage-summary.json', join(directory, 'tests.json'), 'dist/code-quality/duplicates/jscpd-report.json', 'dist/code-quality/deadcode/basta-report.json']) rmSync(path, { force: true });
@@ -86,4 +92,17 @@ function phaseCommands(phase: string, script: string, directory: string, conform
   return phase === 'install' ? [{ name: 'install', command: 'npm', args: ['ci'] }] : gates.filter(name => phase === 'gates' || name === phase).map(name => ({
     name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],
   }));
+}
+
+function recordPlan(result: CheckResult, env: NodeJS.ProcessEnv, persist: (value: CheckResult) => void): boolean {
+  const plan = computeCiPlan(env);
+  result.expected_stages.push('plan', 'smoke');
+  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `selective=${plan.selective}\n`);
+  result.stages.push({ name: 'plan', status: 'passed', duration_ms: 0, diagnostic: plan.reason, metrics: { reason: plan.reason, phases: result.expected_stages.filter(name => selectedPhase(plan, name)).join(', ') } });
+  for (const name of result.expected_stages.filter(name => !selectedPhase(plan, name))) {
+    result.stages.push({ name, status: 'skipped', duration_ms: null, diagnostic: `skipped: ${plan.reason}`, metrics: { reason: plan.reason } });
+  }
+  if (plan.selective) checkDocumentation(plan.files);
+  persist(result);
+  return true;
 }

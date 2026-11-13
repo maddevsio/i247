@@ -62,3 +62,19 @@ it.each([
   expect(markdown).toContain(expected);
   expect(markdown.slice(markdown.indexOf(expected) + expected.length)).toMatch(/^\| Stage \|/);
 });
+
+it('accepts explicitly planned skips without calling them passed; unexplained or unplanned skips stay unknown', () => {
+  const report = checkFixture();
+  report.stages[4] = { ...checkStage('tests', 'skipped'), duration_ms: null, diagnostic: 'skipped: documentation' };
+  expect(checkBrief(report).status).toBe('unknown');
+  report.stages.push(checkStage('plan', 'failed'));
+  expect(checkBrief(report).status).toBe('failure');
+  report.stages.at(-1)!.status = 'passed';
+  report.expected_stages.push('plan');
+  expect(checkBrief(report).status).toBe('success');
+  expect(checkMarkdown(checkBrief(report))).toContain('skipped: documentation');
+  report.stages[4].diagnostic = 'unexplained';
+  expect(checkBrief(report).status).toBe('unknown');
+  report.stages[4].diagnostic = null;
+  expect(checkBrief(report).status).toBe('unknown');
+});

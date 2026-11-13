@@ -44,3 +44,23 @@ precedence. Only identified queued ordinary runs can be cancelled; running work
 is never interrupted. i247 uses two dedicated ARM64 runners with saturation
 precedence and quick local verification. Repository runner variables are managed
 separately by administrators.
+
+## Selective phases
+
+The required `check` job always runs. Its dependency-free `plan` phase diffs HEAD
+against the merge base with `origin/main`. The repository's project policy lives
+in `.ci-plan.json`: documentation and ADR entries are exact paths or directory
+prefixes ending in `/`. Only Markdown paths qualify. Configuration, examples,
+source, tests, workflow and unclassified paths select all gates.
+
+Selection requires a successful `check.yml` main-push run for that exact base.
+Missing or failed observations select all gates. Pushes to main always run all
+phases, including the full conformance matrix. `make quick` shares this plan and
+includes uncommitted and untracked paths; its code path uses related tests without
+coverage, while hosted code runs retain full coverage and all quality gates.
+
+Verified docs/ADR changes run organisation, ADR and changed local Markdown link
+validation. They skip typecheck, lint, duplicates, deadcode, healthgate, coverage
+tests, build and dist smoke. Each omitted phase is recorded as
+`skipped: documentation` or `skipped: adr` in the structured exact-head result and
+CI summary. `ci-status` preserves those statuses; they are never called passed.
