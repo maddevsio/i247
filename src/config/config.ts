@@ -95,6 +95,10 @@ export const configSchema = z.strictObject({
       taskDefaults: z.strictObject({ scopeLabel: text.describe("Task scope label."), outcomes: outcomeRows.describe("Shared exact-revision delivery outcome rows.") }).optional().describe("Shared issue outcomes and scope label."),
       delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']) }).optional().describe("Inherited project delivery strategy."),
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional().describe("GitHub publication and delivery contract."),
+    supervision: z.strictObject({
+      maxActiveImplementers: z.number().int().positive().safe().optional().meta({ operational: true }).describe("Owner-approved active implementer ceiling; absent means unknown."),
+      featureFreeze: z.boolean().optional().meta({ operational: true }).describe("Owner-approved freeze on new feature tickets; absent means unknown."),
+    }).optional().describe("Supervisor briefing policy; guidance only, not assignment admission."),
     supervisor: z.strictObject({ threadId: z.string().trim().min(1).meta({ operational: true }).describe("Actual T3 thread identity.") }).optional().describe("Supervisor communication channel."),
     deliveryAuthority: z.strictObject({
       kind: z.literal('delegated-product-owner').describe("Agent or reserved human decision kind."),

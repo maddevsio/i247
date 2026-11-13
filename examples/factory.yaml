@@ -118,6 +118,8 @@ projects:
         until: "#1"
         source: Product owner decision
     # T3 destination for coordinator questions.
+    # Optional owner-approved briefing policy; omission stays unknown.
+    supervision: { maxActiveImplementers: 2, featureFreeze: false }
     supervisor:
       threadId: example-supervisor-thread
     # Explicit owner delegation; never inferred from the supervisor channel.
