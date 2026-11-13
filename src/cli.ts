@@ -13,6 +13,7 @@ import { showCliCapacity, verifyCliRevision } from './cli-execution.js';
 import { callGithubTool } from './cli-github-call.js';
 import { cliInput, type CliContext } from './cli-input.js';
 import { showBoard, showBriefing, showCommandHelp, showHandover, showHelp } from './cli-read.js';
+import { withThrottleCommand } from './throttle-command.js';
 
 const handlers: Record<string, (context: CliContext) => void | Promise<void>> = {
   'command-help': showCommandHelp,
@@ -39,6 +40,11 @@ function runInputCommand(context: CliContext) {
 /** CLI commands use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void | Promise<void> {
   const context = cliInput(args, write);
+  return withThrottleCommand(context, () => runContext(context));
+}
+
+function runContext(context: CliContext): void | Promise<void> {
+  const { write } = context;
   const { command, values, positionals } = context;
   if (command === 'help') return showHelp(context);
   admitCliWriter(context);
