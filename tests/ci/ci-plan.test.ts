@@ -44,8 +44,19 @@ it('observes merge base and exact green main push; includes uncommitted and untr
   expect(computeCiPlan({ GITHUB_REPOSITORY: 'o/r' }, false, execute, () => rules).selective).toBe(false);
 });
 
-it('runs full on main pushes, malformed config, invalid git, API failures and missing evidence', () => {
-  expect(computeCiPlan({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'main' }).reason).toBe('push to main');
+it('selects the full plan on main pushes before any Git, green-base or policy observation', () => {
+  const execute = vi.fn();
+  const policy = vi.fn();
+  const plan = computeCiPlan({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'main', GITHUB_REPOSITORY: 'o/r' }, false, execute, policy);
+  expect(plan).toEqual({ reason: 'push to main', selective: false, files: [] });
+  for (const phase of ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build', 'smoke', 'conformance']) {
+    expect(selectedPhase(plan, phase)).toBe(true);
+  }
+  expect(execute).not.toHaveBeenCalled();
+  expect(policy).not.toHaveBeenCalled();
+});
+
+it('runs full on malformed config, invalid git, API failures and missing evidence', () => {
   const execute = vi.fn().mockReturnValue({ status: 1, stdout: '' });
   expect(computeCiPlan({}, true, execute).reason).toBe('plan unavailable');
   execute.mockReturnValue({ status: 0, stdout: 'bad' });
