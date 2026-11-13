@@ -36,6 +36,9 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(steps.indexOf(install)).toBeLessThan(steps.findIndex(step => step.name === 'adr'));
   expect(steps.find(step => step.uses === 'actions/setup-node@v4')?.with).toEqual({ 'node-version': '22' });
   expect(steps.find(step => step.name === 'Generated check summary')).toMatchObject({ if: 'always()', run: 'make ci-check PHASE=summary' });
+  const health = steps.find(step => step.name === 'Report source health and complexity')!;
+  expect(health.run).toContain('make ci-check PHASE=health-summary');
+  expect(health.run).not.toContain('```');
   expect(steps.filter(step => step.name?.startsWith('Retain'))).toHaveLength(2);
 });
 
