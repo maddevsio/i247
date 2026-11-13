@@ -28,8 +28,15 @@ The gate enforces exactly four absolute raw counts in
 count and dead-code lines. Each ceiling may only decrease or stay equal relative
 to the candidate's main ancestor; missing history refuses the gate. Scores,
 shares and percentages are informational. Main `40172ec` seeds the counts at
-0 / 0 / 24 / 362 respectively. Historical overall/complexity contracts contain
+0 / 0 / 0 / 0 respectively with the same declared entry points. Historical overall/complexity contracts contain
 no raw-count ceilings; the new contract is introduced once, then ratchets.
+
+The dead-code configuration declares the actual external launchers in
+`deadCode.entry`: ADR checking, CI phases, GitHub authentication preflight,
+health reports, dependency installation, quick checks and reference generation.
+Their callers live in package scripts, Make or shell launchers. Transitive
+imports remain analyzed; no finding category, export check or source path is
+excluded. Main archives and candidates use the same entry declarations.
 
 The health script collects source-only raw JSON reports without applying a
 percentage threshold; `healthgate` validates and enforces all four raw counts.

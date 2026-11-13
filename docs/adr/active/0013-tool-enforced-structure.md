@@ -24,7 +24,8 @@ superseded_by: null
 - Scores, shares and percentages — informational only; never enforce them.
 - Complexity — keep reporting its score and files with CX > 50; do not require `denseFiles` reasons.
 - First PR breaking a defect gate — fixes it in that PR; no exceptions, debt or relaxed ceilings.
-- Initial ceilings from main `40172ec` — 0 clones, 0 cloned lines, 24 dead-code findings, 362 dead-code lines.
+- Initial ceilings from main `40172ec` — 0 clones, 0 cloned lines, 0 dead-code findings, 0 dead-code lines.
+- Entry roots — declare only actual Make/npm/CI launcher files; preserve all finding categories and entry-export checks.
 - Structure — retain ESLint limits and the separate zero-duplicate and zero-dead-code repository gates.
 - Prose SOLID/DRY/KISS instructions — do not treat as enforcement.
 
