@@ -8,8 +8,10 @@ import { countGithubCall } from './github-accounting.ts';
 function request<T>(command: string, args: readonly string[], options: { input?: unknown; timeout?: number }, action: (args: readonly string[]) => T) {
   if (command !== 'gh') return action(args);
   return withGithubRequest(githubRequest(args, String(options.input ?? '')), options.timeout ?? 30000, () => {
-    countGithubCall(command, args, String(options.input ?? ''));
-    return action(args);
+    const entry = countGithubCall(command, args, String(options.input ?? ''));
+    const result = action(args);
+    if (entry) entry.outcome = 'completed';
+    return result;
   });
 }
 

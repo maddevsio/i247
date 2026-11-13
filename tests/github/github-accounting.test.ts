@@ -14,7 +14,7 @@ it('counts primary GraphQL cost independently of HTTP POST and secondary mutatio
 });
 it('tags a GraphQL request even when its process input is absent', () => {
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  withGithubCommand(() => countGithubCall('gh', ['api', 'graphql']));
+  withGithubCommand(() => { countGithubCall('gh', ['api', 'graphql']); });
   expect(stderr).toHaveBeenCalledWith('github calls: 1 (writes 0) · REST 0 · GraphQL 1 · graphql points: 0\n');
   stderr.mockRestore();
 });

@@ -94,6 +94,7 @@ function installFixtureTransport(context: FixtureTransport) {
       const request = JSON.parse(String((options as { input: string }).input));
       return JSON.stringify({ data: request.query.includes('defaultBranchRef{compare') ? snapshotFixture(context) : context.native.respond(request.query, request.variables) });
     }
+    if (String(args?.[1]).includes('/files?')) return '[]';
     return fixtureResponse(context, args!, options);
   });
 }
