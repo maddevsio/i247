@@ -49,6 +49,31 @@ it('installs isolated candidates, preserves current on failures and restores pre
   } finally { context.temp.remove(); }
 });
 
+it.each(['flat-current', 'flat-release'])('updates across catalog layouts: %s', async layout => {
+  const actualFs = await vi.importActual<typeof fs>('node:fs');
+  const context = runtimeScenario(actualFs);
+  const flatten = (revision: string) => actualFs.renameSync(join(revision, 'src/commands/commands.json'), join(revision, 'src/commands.json'));
+  try {
+    const first = installRuntimeScenario(context);
+    if (layout === 'flat-current') flatten(first);
+    context.scenarioState.candidate = context.passed;
+    const observed: string[] = [];
+    const run: typeof runtimeCommand = (command, args, cwd, env) => {
+      const result = context.run(command, args, cwd, env);
+      if (args[0] === 'clone' && layout === 'flat-release') flatten(args.at(-1)!);
+      if (command === 'node') observed.push(cwd);
+      return result;
+    };
+    updateRuntime('harness-update', context.root, context.config, 'HEAD', run, context.log);
+    const release = runtimePointer(context.root, 'current');
+    expect(release).not.toBe(first);
+    expect(runtimePointer(context.root, 'previous')).toBe(first);
+    expect(observed).toEqual(Array.from({ length: 4 }, () => [first, release]).flat());
+    expect(existsSync(join(first, 'src/commands.json'))).toBe(layout === 'flat-current');
+    expect(existsSync(join(release, 'src/commands/commands.json'))).toBe(layout === 'flat-current');
+  } finally { context.temp.remove(); }
+});
+
 function runtimeScenario(actualFs: typeof fs) {
   const scenarioState = {} as { board: boolean; fail: string; baseline: Omit<typeof passed, 'decisions'> & { decisions: { scope: string; purpose: string; decision: { verdict: string } | null }[] }; candidate: unknown };
 

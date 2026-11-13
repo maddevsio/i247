@@ -69,3 +69,25 @@ parser in tests; only provider and GitHub process boundaries are controlled.
 
 Existing legacy storage is reused in place; new installations use i247. See
 [rename compatibility](adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.
+
+## Migrating across the domain-directory cutover (#302)
+
+The new updater discovers each revision's catalog independently, accepting either
+`src/commands/commands.json` or the previous `src/commands.json`. Both layouts can
+participate in the same smoke comparison; existing releases are never rewritten.
+The pre-cutover updater only understands the flat catalog and cannot install the
+new layout. For this one-time migration, first update the clean primary checkout
+to the merged `origin/main`, then invoke its **new primary CLI**, rather than the
+old runtime launcher. For this installation the exact invocation is:
+
+```sh
+cd /media/blitz/hdd/development/project-24-7
+/media/blitz/hdd/development/project-24-7/bin/i247 harness-update \
+  --config /media/blitz/hdd/development/project-24-7/config/i247.yaml \
+  --runtime /home/blitz/.local/share/project-24-7/runtime \
+  --ref origin/main
+```
+
+This is an operator migration step after merge, not a development verification
+command. Regression tests exercise flat-current/grouped-release and the reverse
+with isolated filesystem fixtures and controlled process boundaries.
