@@ -3,7 +3,6 @@ import type { DeliveryForge } from './delivery-forge.js';
 import { githubDelivery } from '../github/github-delivery.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** Published exact-head readiness precedes merge; retries observe external outcomes first. */
 export function deliverCandidate(settings: ReadinessConfig, pr: number, observations?: PublicationObservations, forge: DeliveryForge = githubDelivery(settings, pr, observations)) {
@@ -11,12 +10,12 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   const before = forge.readiness();
   progress.commandPhase('merge');
   if (!before.merged) {
-    const base = forge.compareBase(before.head.sha);
-    if (base.behind) throw new VerbRefusal(`Delivery blocked: behind ${base.ref}: merge origin/${base.ref} and resolve conflicts; rerun CI, task-result`);
+    forge.freshness(before.head.sha);
     forge.merge(before.head.sha);
   }
   const after = forge.pull();
   if (!after.merged || after.head.sha !== before.head.sha) throw new Error('Merge readback failed or candidate changed; inspect and retry deliver');
+  const verification = settings.delivery.freshness === 'merge-result' ? forge.verification(after) : null;
   progress.commandPhase('branch-cleanup');
   const branchCleanup = forge.cleanup(after.head);
   progress.commandPhase('issue-close');
@@ -28,5 +27,5 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   const refreshError = forge.labels(after.base.ref);
   progress.commandPhase('dependents');
   const { promoted, deferred, discoveryError } = forge.dependents();
-  return { promoted, deferred, discoveryError, refreshError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
+  return { verification, promoted, deferred, discoveryError, refreshError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}${verification?.warning ? '; ' + verification.warning : ''}` };
 }

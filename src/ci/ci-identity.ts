@@ -11,6 +11,7 @@ export function verifyCandidate(env: NodeJS.ProcessEnv, gitSha: string, readPr =
   if (response.status !== 0 || response.error) throw new Error('PR identity observation unavailable');
   return JSON.parse(response.stdout);
 }): void {
+  if (env.EXPECTED_MERGE) return verifyMergeCandidate(env, gitSha, readPr);
   if (!/^[a-f0-9]{40}$/.test(gitSha) || gitSha !== env.GITHUB_SHA) throw new Error('Checkout and run SHA mismatch');
   if (env.GITHUB_EVENT_NAME !== 'workflow_dispatch') return;
   if (env.EXPECTED_SHA !== gitSha) throw new Error('Expected SHA mismatch');
@@ -20,4 +21,13 @@ export function verifyCandidate(env: NodeJS.ProcessEnv, gitSha: string, readPr =
     const pull = readPr(env.GITHUB_REPOSITORY!, generated.candidate_pr);
     if (String(pull.number) !== generated.candidate_pr || pull.state !== 'open' || pull.head.sha !== gitSha || pull.head.ref !== generated.candidate_ref || pull.head.repo.full_name !== env.GITHUB_REPOSITORY) throw new Error('Generated title PR mismatch');
   }
+}
+
+function verifyMergeCandidate(env: NodeJS.ProcessEnv, gitSha: string, readPr: (repository: string, pr: string) => { number: number; state: string; head: { sha: string; ref: string; repo: { full_name: string } }; base: { sha: string }; merge_commit_sha: string }) {
+  const { EXPECTED_MERGE: merge, EXPECTED_SHA: head, EXPECTED_BASE: base, CANDIDATE_PR: pr } = env;
+  if (![merge, head, base].every(value => /^[a-f0-9]{40}$/.test(value ?? '')) || gitSha !== merge || env.GITHUB_SHA !== head || env.GITHUB_EVENT_NAME !== 'workflow_dispatch') throw new Error('Merge candidate SHA mismatch');
+  const generated = candidateTitle(head!, env.GITHUB_REF_NAME!, pr);
+  if (!pr || env.CANDIDATE_REF !== generated.candidate_ref || env.CANDIDATE_SHORT_SHA !== generated.candidate_short_sha) throw new Error('Merge candidate title mismatch');
+  const pull = readPr(env.GITHUB_REPOSITORY!, pr);
+  if (String(pull.number) !== pr || pull.state !== 'open' || pull.head.sha !== head || pull.base.sha !== base || pull.merge_commit_sha !== merge || pull.head.ref !== generated.candidate_ref || pull.head.repo.full_name !== env.GITHUB_REPOSITORY) throw new Error('Merge candidate PR mismatch');
 }

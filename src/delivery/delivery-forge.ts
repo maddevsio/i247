@@ -1,14 +1,18 @@
 /** The delivery flow owns ordering; a forge owns external observations and effects. */
 export type DeliveryPull = {
   merged: boolean;
+  mergeCommit?: string | null;
   head: { sha: string; ref: string; repo: { full_name: string } };
   base: { ref: string };
 };
+export type DeliveryVerification = { pr: number; head: string; expectedBase: string | null; testedMerge: string | null;
+  mergeCommit: string | null; actualParent: string | null; status: 'matched' | 'mismatch' | 'unknown'; warning: string | null };
 export interface DeliveryForge {
   readiness(): DeliveryPull;
-  compareBase(head: string): { ref: string; behind: number };
+  freshness(head: string): void;
   merge(head: string): void;
   pull(): DeliveryPull;
+  verification(pull: DeliveryPull): DeliveryVerification;
   cleanup(head: DeliveryPull['head']): string;
   issue(): { state: string; body: string };
   close(): void;

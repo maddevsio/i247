@@ -30,3 +30,10 @@ expect(result.wait).toContain(message);
 expect(result.blockers[0].criterion).toContain(message);
 expect(ownerPrStatus.readinessMarkdown(result)).toContain(message);
 });
+
+it('defaults clean behind candidates to merge-result freshness while preserving conflict ownership', async () => {
+  const { prIntegration } = await import('../../src/pr/pr-integration.js');
+  const pull = { mergeable: true, mergeable_state: 'behind' };
+  expect(prIntegration(pull, 2)).toBeNull();
+  expect(prIntegration({ ...pull, mergeable: false }, 2)).toMatchObject({ owner: 'Implementer', criterion: '⚠ conflicts with main' });
+});
