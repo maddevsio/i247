@@ -1,3 +1,4 @@
+import { publicationFacts, publicationSummary, pullDisposition } from './pr-publication-facts.js';
 import { createHash } from 'node:crypto';
 import { ciNext, ciSnapshot } from './ci.js';
 import { prIntegration } from './pr-integration.js';
@@ -31,14 +32,6 @@ function scopedBlockers(rows: { id: string; status: string; owner: string; next:
     .map(row => ({ criterion: `${row.id}: ${row.status}`, owner: row.owner, next: row.next }));
 }
 
-function publicationFacts(facts: PrObservation) {
-  const metadata = facts.metadata;
-  const report = metadata?.assignment?.active && metadata.progress?.sha === facts.pull.head.sha ? metadata.progress : null;
-  const superseded = metadata?.requests.filter(r => r.publication?.pr === facts.pull.number && (r.publication.status === 'superseded' || r.publication.status === 'pending' && (r.publication.sha !== facts.pull.head.sha || facts.pull.state === 'closed' || facts.pull.merged))) ?? [];
-  const pending = metadata?.requests.find(r => r.publication?.pr === facts.pull.number && r.publication.sha === facts.pull.head.sha && r.publication.workCycle === metadata?.assignment?.workCycle && r.publication.status === 'pending' && facts.pull.state === 'open' && !facts.pull.merged);
-  return { report, superseded, pending };
-}
-
 function readinessBlockers(config: ReadinessConfig, facts: PrObservation, rows: Parameters<typeof scopedBlockers>[0], verifiedCi: ReturnType<typeof ciSnapshot> | null | undefined, pending: ReturnType<typeof publicationFacts>['pending']) {
   const blockers = scopedBlockers(rows);
   appendCiBlockers(facts, verifiedCi, blockers);
@@ -64,14 +57,6 @@ function appendIntegrationBlockers(facts: PrObservation, blockers: ReturnType<ty
   }
   if (!facts.pull.merged && facts.pull.state === 'open' && integration) blockers.unshift(integration);
 
-}
-
-function pullDisposition(pull: PrObservation['pull']) {
-  return pull.merged ? `Merged PR scope at ${pull.merge_commit_sha ?? 'unknown merge SHA'}; merge does not grant issue acceptance` : pull.state === 'closed' ? 'Closed without merge' : pull.draft ? 'Draft — slice rework/verification pending' : 'Open — PR scope';
-}
-
-function publicationSummary(pending: ReturnType<typeof publicationFacts>['pending'], superseded: ReturnType<typeof publicationFacts>['superseded']) {
-  return [...(pending ? [`⏳ pending — operation ${pending.id}; retry the same command/request`] : []), ...(superseded.length ? [`superseded — ${superseded.map(r => r.id).join(', ')}; never retry`] : [])].join('; ') || 'No pending publication observed';
 }
 
 function readinessOwner(metadata: PrObservation['metadata']) {
