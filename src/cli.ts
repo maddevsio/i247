@@ -1,5 +1,3 @@
-import { withPhaseProgress, withQuietProgress } from './command-progress.js';
-import { githubProgressCounters } from './github-progress.js';
 import { runAdrCli } from './adr-cli.js';
 import { showGithubInventory } from './github-inventory.js';
 import * as findingOwner from './finding.js';
@@ -19,6 +17,7 @@ import { callGithubTool } from './cli-github-call.js';
 import { cliInput, type CliContext } from './cli-input.js';
 import { showBoard, showBriefing, showCommandHelp, showHandover } from './cli-read.js';
 import { withThrottleCommand } from './throttle-command.js';
+import * as cliProgress from './cli-progress.js';
 
 const handlers: Record<string, (context: CliContext) => void | Promise<void>> = {
   adr: runAdrCli,
@@ -47,13 +46,7 @@ function runInputCommand(context: CliContext) {
 export function runCli(args: string[], write: (text: string) => void): void | Promise<void> {
   const context = cliInput(args, write);
   if (context.values.help || context.command === 'help' || context.command === undefined) { context.write(cliHelp(context.command)); return; }
-  const quiet = context.values.quiet ?? false;
-  delete context.values.quiet;
-  return withQuietProgress(quiet, () => {
-    const execute = () => withThrottleCommand(context, () => runContext(context));
-    return ['deliver-queue', 'ci-status', 'ci-dispatch', 'handover', 'board', 'harness-update', 'harness-install'].includes(context.command)
-      ? withPhaseProgress(context.command, execute, { counters: githubProgressCounters }) : execute();
-  });
+  return cliProgress.withCliProgress(context, () => withThrottleCommand(context, () => runContext(context)));
 }
 
 function runContext(context: CliContext): void | Promise<void> {

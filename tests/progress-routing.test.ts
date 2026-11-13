@@ -1,9 +1,9 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { runCli } from '../src/cli.ts';
 import { commandWaiting } from '../src/command-progress.ts';
-import { performance } from 'node:perf_hooks';
 import * as ci from '../src/cli-ci.ts';
 import * as read from '../src/cli-read.ts';
+import { performance } from 'node:perf_hooks';
 import * as queue from '../src/cli-delivery-queue.ts';
 import * as runtime from '../src/cli-runtime.ts';
 import * as admission from '../src/cli-admission.ts';
@@ -15,7 +15,7 @@ vi.mock('../src/cli-delivery-queue.ts', () => ({ deliverCliQueue: vi.fn() }));
 vi.mock('../src/cli-runtime.ts', () => ({ runCliRuntime: vi.fn() }));
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-it.each([
+test.each([
   ['board', read.showBoard], ['handover', read.showHandover], ['deliver-queue', queue.deliverCliQueue],
   ['ci-status', ci.showCliCi], ['ci-dispatch', ci.dispatchCliCi], ['harness-update', runtime.runCliRuntime],
 ] as const)('routes %s through elapsed phases and slow wait heartbeats without changing JSON', async (command, handler) => {

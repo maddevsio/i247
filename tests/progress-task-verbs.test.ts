@@ -5,8 +5,11 @@ import { commandWaiting } from '../src/command-progress.ts';
 import * as context from '../src/task-verb-context.ts';
 import { configuration } from './fixture.ts';
 
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 vi.mock('../src/task-verb-context.ts', () => ({ observeVerb: vi.fn() }));
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 it.each([
   ['deliver', { pr: 17 }], ['task-result', { pr: 17, summary: 'Result' }],

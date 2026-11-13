@@ -72,3 +72,15 @@ it('enforces coordinator identity and exposes task-ready CLI JSON and text', () 
     expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"changed":false' : 'Ready: #8');
   }
 });
+it.each([false, true])('streams decision progress immediately with quiet=%s and preserves the result', quiet => {
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  vi.spyOn(ownerTaskVerbs, 'runTaskVerb').mockImplementation((_config, _actor, _input, progress) => {
+    progress!('review: recording decision\n');
+    return { alias: 'reviewer-8', next: 'Wait for acceptance' } as ReturnType<typeof ownerTaskVerbs.runTaskVerb>;
+  });
+  const write = vi.fn();
+  ownerCli.runCli([...args, ...(quiet ? ['--quiet'] : []), 'task-start'], write);
+  expect(write).toHaveBeenCalledWith('next: reviewer-8: Wait for acceptance\n');
+  if (quiet) expect(stderr).not.toHaveBeenCalled();
+  else expect(stderr).toHaveBeenCalledWith('review: recording decision\n');
+});

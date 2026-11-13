@@ -85,18 +85,21 @@ it('refuses waiting for unrelated commands and advertises the worker chain and c
   }
 });
 
-it('reports queued progress and failure when a later WAIT check hits the rate limit', async () => {
+it.each([false, true])('reports queued progress and failure with quiet=%s when WAIT hits the rate limit', async quiet => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(run.created_at));
   github('queued', null);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const waiting = runCli(['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha, '--wait'], vi.fn());
+  const waiting = runCli(['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha, '--wait', ...(quiet ? ['--quiet'] : [])], vi.fn());
   vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 1, stderr: 'gh: API rate limit exceeded (HTTP 403)' } as ReturnType<typeof childProcess.spawnSync>);
   const refusal = expect(waiting).rejects.toThrow('GitHub rate limit: unknown left, resets unknown');
   await vi.advanceTimersByTimeAsync(15000);
   await refusal;
-  expect(stderr).toHaveBeenCalledWith(expect.stringContaining('CI run 42 queued'));
-  expect(stderr).toHaveBeenCalledWith(expect.stringContaining('failed'));
+  if (quiet) expect(stderr).not.toHaveBeenCalled();
+  else {
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('CI run 42 queued'));
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('failed'));
+  }
 });
 
 it.each([
