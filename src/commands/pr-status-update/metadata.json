@@ -1,0 +1,9 @@
+{
+  "name": "pr-status-update",
+  "inputs": "--project id --role id --session actual-thread-id [--config path] --pr N --issue N [--prose-file path --expected-body-hash sha256]",
+  "description": "Publish managed readiness as the configured sole body writer",
+  "permission": "github.update",
+  "order": 14,
+  "releasedWriter": true,
+  "globalOptions": true
+}

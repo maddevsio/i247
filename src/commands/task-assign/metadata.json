@@ -1,0 +1,9 @@
+{
+  "name": "task-assign",
+  "inputs": "--project id --role id --session actual-thread-id --issue N --target-role id --target-session thread [--format json]",
+  "description": "Assign current issue work or independent decision",
+  "permission": "github.update",
+  "order": 16,
+  "releasedWriter": true,
+  "globalOptions": true
+}
