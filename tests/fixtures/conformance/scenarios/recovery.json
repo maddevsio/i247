@@ -1467,9 +1467,6 @@
         "$fixture": "02dda8ea809e3b73"
       },
       {
-        "$fixture": "02dda8ea809e3b73"
-      },
-      {
         "args": [
           "api",
           "repos/maddevsio/project-24-7/branches/feature%2Ftask"
