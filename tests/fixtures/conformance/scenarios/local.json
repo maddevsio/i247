@@ -553,7 +553,7 @@
       "quota-fixture": [
         {
           "args": [],
-          "stdout": "{\"schema_version\": 2, \"kind\": \"agent_capacity_snapshot\", \"advisory\": true, \"generated_at\": \"$NOW\", \"local_cli\": [{\"product\": \"codex\", \"quota\": {\"status\": \"unknown\", \"reason\": \"not_logged_in\", \"source\": \"codex.app_server.account_rate_limits_read\", \"observed_at\": null, \"ordinary_usage_allowed\": null, \"pools\": []}}]}"
+          "stdout": "{\"schema_version\":2,\"kind\":\"agent_capacity_snapshot\",\"advisory\":true,\"generated_at\":\"$NOW\",\"local_cli\":[{\"product\":\"codex\",\"quota\":{\"status\":\"unknown\",\"reason\":\"not_logged_in\",\"source\":\"codex.app_server.account_rate_limits_read\",\"observed_at\":null,\"ordinary_usage_allowed\":null,\"pools\":[]}}]}"
         }
       ]
     },

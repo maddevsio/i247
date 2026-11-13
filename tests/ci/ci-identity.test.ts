@@ -46,7 +46,7 @@ it('checks out and validates the merge candidate without confusing it with the r
   const pull = { number: 39, state: 'open', base: { sha: base }, merge_commit_sha: merge,
     head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'owner/repo' } } };
   verifyCandidate(env, merge, () => pull);
-  for (const change of [{ EXPECTED_SHA: '' }, { EXPECTED_BASE: '' }, { EXPECTED_MERGE: candidateSha },
+  for (const change of [{ EXPECTED_SHA: '' }, { EXPECTED_BASE: undefined }, { EXPECTED_BASE: '' }, { EXPECTED_MERGE: candidateSha },
     { GITHUB_SHA: base }, { GITHUB_EVENT_NAME: 'push' }]) {
     expect(() => verifyCandidate({ ...env, ...change }, merge, () => pull)).toThrow('SHA mismatch');
   }

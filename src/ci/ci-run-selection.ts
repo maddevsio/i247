@@ -11,7 +11,7 @@ export function discoverRun(context: RunObservation) {
   const list = z.object({ total_count: z.number().int().nonnegative(), workflow_runs: z.array(runSchema) })
     .parse(ciApi(`${root}/actions/workflows/${source.workflow}/runs?head_sha=${input.mode === 'merge-result' ? input.sha : testedSha}&per_page=100`));
   if (list.total_count !== list.workflow_runs.length) return finish('unavailable', 'incomplete_runs');
-  const candidates = list.workflow_runs.filter(run => (input.mode === 'pr-merge' ? run.event === 'pull_request' : ['push', 'workflow_dispatch'].includes(run.event))).filter(run => input.mode !== 'merge-result' || run.display_title === mergeResultTitle(input.pr, testedSha, input.sha, evidence.base_sha!)).sort((a, b) => b.id - a.id);
+  const candidates = list.workflow_runs.filter(run => ['push', 'workflow_dispatch'].includes(run.event)).filter(run => input.mode !== 'merge-result' || run.display_title === mergeResultTitle(input.pr, testedSha, input.sha, evidence.base_sha!)).sort((a, b) => b.id - a.id);
   if (candidates.length === 0) return finish('no-run', 'no_matching_run');
   // A separate cancellation/pending run does not invalidate verified green at this SHA.
   const successful = candidates.filter(run => run.status === 'completed' && run.conclusion === 'success');

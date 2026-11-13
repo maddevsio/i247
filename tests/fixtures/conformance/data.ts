@@ -1,8 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import type { Scenario } from './runner.js';
+import recordedFixtures from './fixtures/recorded.json' with { type: 'json' };
 
 export function readScenarios(): Scenario[] {
-  const fixtures: Record<string, unknown> = JSON.parse(readFileSync('tests/fixtures/conformance/fixtures/recorded.json', 'utf8'));
+  const fixtures: Record<string, unknown> = recordedFixtures;
   const expanded = new Map<string, unknown>();
   const expand = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(expand);
