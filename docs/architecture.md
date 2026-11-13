@@ -10,7 +10,9 @@ for current source owners and their dependencies, the
 
 See the [worker protocol](worker-protocol.md) and [quality rules](../AGENTS.md)
 when changing the implementation. Per-verb Zod schemas derive from the verb table
-in `src/commands.json`; flags and JSON share validation, help and schema generation.
+in `src/commands.json`; flags, JSON and front matter + Markdown share validation, help and schema generation.
+The Markdown decoder maps scalar front matter and the unchanged body to that
+same request object; encoding metadata declares each supported verb’s body field.
 Command lifecycle descriptions remain in the [write-command reference](task-verbs.md).
 
 `command-progress.ts` provides invocation-scoped progress on stderr without

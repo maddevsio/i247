@@ -1245,7 +1245,7 @@ projects:
       throttle:
         providers:
           codex:
-            spendCredits: false
+            spendCredits: true
             windows:
               - windowMinutes: 10080
                 thresholds:
