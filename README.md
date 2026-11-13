@@ -157,7 +157,9 @@ Transient writes refuse with exit 2 and an explicit same-command retry; retries 
 Codex uses the local `codex app-server` account/rate-limit read endpoints; Claude uses
 read-only OAuth usage with credentials from `$CLAUDE_CONFIG_DIR/.credentials.json`
 or `~/.claude/.credentials.json`. Tokens are never refreshed, logged or cached.
-Read `products[].quota` for windows, Codex credit flags and `observed_at`/`freshness`.
+Read `products[].quota` for windows, Codex banked reset counts/expiries and credit
+balances, and `observed_at`/`freshness`. Resets and balances are display only;
+unexposed values remain unknown.
 OpenCode reads the active local Go credential and its usage endpoint; Kimi reads its
 2.x OAuth store, using an explicitly configured `KIMI_API_KEY` only after OAuth expiry.
 Successful observations are saved without secrets under `$XDG_CACHE_HOME/project-24-7/capacity`
