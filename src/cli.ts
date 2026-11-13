@@ -15,6 +15,7 @@ import { showCliCapacity, verifyCliRevision } from './cli-execution.js';
 import { callGithubTool } from './cli-github-call.js';
 import { cliInput, type CliContext } from './cli-input.js';
 import { showBoard, showBriefing, showCommandHelp, showHandover } from './cli-read.js';
+import { withThrottleCommand } from './throttle-command.js';
 
 const handlers: Record<string, (context: CliContext) => void | Promise<void>> = {
   'command-help': showCommandHelp,
@@ -41,8 +42,13 @@ function runInputCommand(context: CliContext) {
 /** CLI commands use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void | Promise<void> {
   const context = cliInput(args, write);
+  if (context.values.help || context.command === 'help' || context.command === undefined) { context.write(cliHelp(context.command)); return; }
+  return withThrottleCommand(context, () => runContext(context));
+}
+
+function runContext(context: CliContext): void | Promise<void> {
+  const { write } = context;
   const { command, values, positionals } = context;
-  if (values.help || command === 'help' || command === undefined) { context.write(cliHelp(command)); return; }
   if (command.startsWith('harness-')) return runCliRuntime(context);
   admitCliWriter(context);
   if (runInputCommand(context)) return;

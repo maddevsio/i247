@@ -1,0 +1,45 @@
+import { createHash, randomUUID } from 'node:crypto';
+import * as fs from 'node:fs';
+import { homedir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+import { z } from 'zod';
+import { withIssueWriter } from './issue-writer.js';
+import { throttleReasonSchema, type ThrottleReason } from './throttle-schema.js';
+import { VerbRefusal } from './verb-refusal.js';
+
+const record = z.object({ digest: z.string(), reasons: z.array(throttleReasonSchema) });
+
+/** A project key, independent of checkout paths, serializes cooperating admissions on this host. */
+export function withThrottleStore<T>(projectKey: string, operation: (path: string) => T): T {
+  const cache = process.env.XDG_CACHE_HOME;
+  const directory = join(cache && isAbsolute(cache) ? cache : join(homedir(), '.cache'), 'project-24-7', 'throttling');
+  const key = createHash('sha256').update(projectKey).digest('hex');
+  return withIssueWriter('throttle/' + projectKey, 0, () => {
+    try { fs.mkdirSync(directory, { recursive: true, mode: 0o700 }); }
+    catch { throw new VerbRefusal('Throttle state directory unavailable; reconcile cache permissions'); }
+    return operation(join(directory, key + '.json'));
+  });
+}
+
+export function readThrottleState(path: string, digest: string): ThrottleReason[] {
+  try {
+    const state = record.parse(JSON.parse(fs.readFileSync(path, 'utf8')));
+    return state.digest === digest ? state.reasons : [];
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw new VerbRefusal('Throttle state invalid or unreadable; reconcile before new admission');
+  }
+}
+
+export function saveThrottleState(path: string, digest: string, reasons: ThrottleReason[]): void {
+  writeThrottleRecord(path, { digest, reasons });
+}
+
+export function writeThrottleRecord(path: string, record: unknown): void {
+  const temporary = path + '.' + randomUUID();
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(record), { mode: 0o600, flag: 'wx', flush: true });
+    fs.renameSync(temporary, path);
+  } catch { throw new VerbRefusal('Throttle state persistence failed; no new admission permitted'); }
+  finally { fs.rmSync(temporary, { force: true }); }
+}
