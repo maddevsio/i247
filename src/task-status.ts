@@ -1,3 +1,4 @@
+import { repositoryAlias } from './repository-alias.js';
 import type { NativeIssue } from './native-schema.js';
 import { readNativeIssue, nativeDependencies, nativePriority } from './native-read.js';
 import { english, translations, taskText } from './task-template.js';
@@ -20,7 +21,7 @@ function executionStatus(facts: TaskObservation) {
   const assignment = assigned?.record;
   const baseline = executionBaseline(facts);
   if (!assigned || assignment?.kind !== 'assignment') return baseline;
-  if (assignment.issue !== facts.issue.html_url) throw new Error('Assignment names a different canonical issue');
+  if (repositoryAlias(assignment.issue) !== repositoryAlias(facts.issue.html_url)) throw new Error('Assignment names a different canonical issue');
   const { common, expected, observed, reported } = executionEvidence(facts, assigned, assignment, baseline);
   if (observed !== expected.hash) return { ...common, phase: '⛔ blocked — requirements changed',
     reason: `MAIN requirements hash ${observed} differs from assigned/reconciled ${expected.hash}.`,

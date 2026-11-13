@@ -27,3 +27,4 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0022 — Untrusted npm content cache — ci, verification
 - 0023 — Operating policy versus protocol constants — configuration
 - 0024 — Exact-candidate CI evidence — ci, verification
+- 0026 — i247 rename preserves persisted identities — configuration, github

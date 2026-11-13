@@ -1,3 +1,4 @@
+import { storagePath } from './storage-path.ts';
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
@@ -9,7 +10,7 @@ export type RequestSlot = { id: string; pid: number; until: number; mutation: bo
 export type RequestCharge = { at: number; graphql: boolean; mutation: boolean };
 export type GithubLimits = { version: 1; nextMutationAt: number; retryAfter: number; backoff: number; slots: RequestSlot[]; history: RequestCharge[] };
 
-export function githubLimitsDirectory() { return join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'project-24-7', 'github-requests'); }
+export function githubLimitsDirectory() { return join(storagePath(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache')), 'github-requests'); }
 
 function readLimits(path: string): GithubLimits {
   let value;

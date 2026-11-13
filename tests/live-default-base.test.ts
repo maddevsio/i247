@@ -17,7 +17,7 @@ it('uses the live default tip for status, check and delivery despite an unchange
     const endpoint = String(args?.[1]);
     if (endpoint.endsWith('/branches/main')) return JSON.stringify({ commit: { sha: tip } });
     if (endpoint.includes('/compare/')) {
-      expect(endpoint).toBe(`repos/maddevsio/project-24-7/compare/${tip}...${data.candidateSha}`);
+      expect(endpoint).toBe(`repos/maddevsio/i247/compare/${tip}...${data.candidateSha}`);
       return JSON.stringify({ behind_by: containsTip ? 0 : 1 });
     }
     return transport(command, args, options);

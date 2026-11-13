@@ -52,12 +52,13 @@ it('refuses an unavailable state directory even after acquiring the shared write
 });
 
 it('uses the private home cache when the override is absent or relative and releases locks on failure', () => {
+  vi.stubEnv('HOME', process.env.XDG_CACHE_HOME);
   vi.stubEnv('XDG_CACHE_HOME', 'relative');
   const mkdir = vi.spyOn(fs, 'mkdirSync').mockReturnValue(undefined);
   const release = vi.fn();
   vi.spyOn(lock, 'acquireLock').mockReturnValue(release);
   expect(() => withThrottleStore('example', () => { throw new Error('operation'); })).toThrow('operation');
-  expect(mkdir).toHaveBeenCalledWith(expect.stringContaining('/.cache/project-24-7/throttling'), expect.anything());
+  expect(mkdir).toHaveBeenCalledWith(expect.stringContaining('/.cache/i247/throttling'), expect.anything());
   expect(release).toHaveBeenCalledOnce();
   vi.stubEnv('XDG_CACHE_HOME', '');
   withThrottleStore('example', () => undefined);
