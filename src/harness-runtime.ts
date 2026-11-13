@@ -12,10 +12,15 @@ import { runtimeSmoke } from './harness-runtime-smoke.js';
 export function runtimeCommand(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): string {
   const npm = command === 'npm';
   const executable = npm ? process.execPath : command;
-  const parameters = npm ? ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', fileURLToPath(new URL('./progress-process-main.ts', import.meta.url)), command, ...args] : args;
+  const parameters = npm ? ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', progressEntry(), command, ...args] : args;
   const result = spawnSync(executable, parameters, { cwd, env: { ...env, I247_QUIET_PROGRESS: progressQuiet() ? '1' : '0' }, ...(npm ? { stdio: ['ignore', 'pipe', 'inherit'] as const } : {}), encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024 });
   if (result.error || result.status !== 0) throw new Error(`Runtime command failed: ${command} ${args[0]}`);
   return result.stdout;
+}
+
+function progressEntry(): string {
+  const built = new URL('./progress-process-main.js', import.meta.url);
+  return fileURLToPath(existsSync(built) ? built : new URL('./progress-process-main.ts', import.meta.url));
 }
 
 export function runtimeRoot(): string {

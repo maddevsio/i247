@@ -15,7 +15,7 @@ import { temporaryDirectory } from './temp-directory.js';
 
 vi.mock('node:fs', async importOriginal => {
   const actual = await importOriginal<typeof fs>();
-  return { ...actual, renameSync: vi.fn(actual.renameSync), rmSync: vi.fn(actual.rmSync) };
+  return { ...actual, existsSync: vi.fn(actual.existsSync), renameSync: vi.fn(actual.renameSync), rmSync: vi.fn(actual.rmSync) };
 });
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
@@ -25,9 +25,13 @@ afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 it('bounds process failures and resolves configurable runtime paths', () => {
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'ok' } as ReturnType<typeof spawnSync>);
   expect(runtimeCommand('git', [], '/tmp', {})).toBe('ok');
+  vi.mocked(fs.existsSync).mockReturnValueOnce(true);
   expect(runtimeCommand('npm', ['ci'], '/tmp', {})).toBe('ok');
+  expect(vi.mocked(spawnSync).mock.lastCall?.[1]).toContainEqual(expect.stringMatching(/progress-process-main\.js$/));
   vi.stubEnv('I247_QUIET_PROGRESS', '1');
+  vi.mocked(fs.existsSync).mockReturnValueOnce(false);
   expect(runtimeCommand('npm', ['ci'], '/tmp', {})).toBe('ok');
+  expect(vi.mocked(spawnSync).mock.lastCall?.[1]).toContainEqual(expect.stringMatching(/progress-process-main\.ts$/));
   vi.unstubAllEnvs();
   for (const result of [{ status: 1 }, { error: new Error('spawn') }]) {
     vi.mocked(spawnSync).mockReturnValue(result as ReturnType<typeof spawnSync>);
