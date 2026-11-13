@@ -85,3 +85,10 @@ validation. They skip typecheck, lint, duplicates, deadcode, healthgate, coverag
 tests, build, dist smoke and full conformance. Each omitted phase is recorded as
 `skipped: documentation` or `skipped: adr` in the structured exact-head result and
 CI summary. `ci-status` preserves those statuses; they are never called passed.
+
+Merge-result freshness retains an observation-to-merge race: GitHub's merge call
+compares the PR head, without a base-SHA compare-and-swap. The adapter persists
+the checked base before merge and compares it with the actual squash commit's
+first parent afterward. A mismatch or unavailable proof is warned about and
+recorded; the merge has already happened. Full main-push CI runs on that actual
+commit. See the [delivery freshness decision](adr/active/0036-validate-delivery-freshness-on-the-merge-result.md).

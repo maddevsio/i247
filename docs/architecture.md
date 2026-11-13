@@ -47,7 +47,11 @@ trusted coordinator/supervisor identity and released code; invalid keys and
 values refuse before any store write. See the operational configuration ADR.
 
 Delivery ordering is owned by `delivery.ts` through the narrow `DeliveryForge`
-interface. The GitHub adapter keeps publication guards, merge/readback, branch
+interface. The GitHub adapter persists the observed merge/base tuple before the merge,
+then records a post-merge first-parent comparison and warns on a mismatch or
+unavailable proof. This detects an accepted residual race; no atomic base guard
+is claimed. Already-merged recovery does not request new merge-result CI.
+The adapter keeps publication guards, merge/readback, branch
 cleanup, issue closure, durable delivery recording, label refresh and dependent
 promotion in their existing order. Its owned readiness query reads the candidate,
 issue decision metadata, live default-base comparison and head check suites in

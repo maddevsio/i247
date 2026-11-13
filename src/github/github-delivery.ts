@@ -12,7 +12,7 @@ import * as githubProcess from './github-process.js';
 import { z } from 'zod';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
-import { confirmPrCheck, prCheck } from '../pr/pr-status.js';
+import { confirmPrCheck, prCheck, prStatus } from '../pr/pr-status.js';
 
 import type { DeliveryForge } from '../delivery/delivery-forge.js';
 
@@ -52,7 +52,10 @@ function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observatio
   observations = { ci: new Map(), briefs: new Map(), ...observations, candidate: snapshot.facts, writerVerified: true };
   if (snapshot.ci) observations.ci.set(snapshot.facts.pull.head.sha, snapshot.ci);
   const before = { ...snapshot.facts.pull, base: { ref: snapshot.facts.pull.base!.ref! }, head: snapshot.head };
-  if (before.merged && settings.delivery.freshness !== 'head-contains-base') return before;
+  if (before.merged && settings.delivery.freshness !== 'head-contains-base') {
+    requireMergedEvidence(settings, snapshot.facts);
+    return before;
+  }
   let checked = prCheck(settings, pr, before.head.sha, observations);
   if (checked.criteriaReady && checked.published && checked.changed) checked = confirmPrCheck(settings, pr, checked);
   writePrStateLabel(settings, pr, checked.stateLabel);
@@ -82,4 +85,10 @@ function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: str
     if (!(error instanceof githubProcess.GithubTransient)) throw error;
     return { target, message: error.message };
   }
+}
+
+function requireMergedEvidence(settings: ReadinessConfig, facts: Parameters<typeof prStatus>[1]) {
+  const missing = prStatus(settings, facts).rows.filter(row => row.requiredForDelivery && row.verdict !== 'passed'
+    && !settings.outcomes.some(outcome => outcome.id === row.id && outcome.source === 'ci'));
+  if (missing.length) throw new VerbRefusal(`Merged recovery blocked: ${missing.map(row => row.id + ': ' + row.next).join('; ')}`);
 }

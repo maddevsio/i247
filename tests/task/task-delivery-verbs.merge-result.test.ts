@@ -99,3 +99,24 @@ it('refuses the merge effect when observed-base intent cannot be persisted', () 
   expect(mergeCalls()).toHaveLength(0);
   expect(c.f.issues.get(8)!.state).toBe('open');
 });
+
+it.each(['result', 'decision', 'requirements'])('does not bypass required %s evidence when recovering a merged PR', kind => {
+  const c = candidate();
+  Object.assign(c.f.pull, { merged: true, state: 'closed' });
+  const state = c.f.state();
+  if (kind === 'result') state.progress!.outcomes![0].verdict = 'failed';
+  if (kind === 'decision') state.decisions[0].verdict = 'failed';
+  c.f.setState(state);
+  if (kind === 'requirements') c.f.issues.get(8)!.body += '\nChanged requirements';
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Merged recovery blocked');
+  expect(c.f.issues.get(8)!.state).toBe('open');
+  expect(mergeCalls()).toHaveLength(0);
+});
+
+it('preserves optional criteria while recovering required evidence for an already-merged PR', () => {
+  const c = candidate();
+  c.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'OPTIONAL', meaning: 'Optional report', source: 'result', next: 'Optional', requiredForDelivery: false });
+  Object.assign(c.f.pull, { merged: true, state: 'closed' });
+  vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+});

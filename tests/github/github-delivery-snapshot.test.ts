@@ -187,13 +187,17 @@ it.each(['success', 'pending', 'failure'])('matches legacy %s readiness when ext
   });
 });
 
-it('retains merge-result PR identity when a large connection requires legacy transport', () => {
-  f.config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Merge CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+function incompleteReviewSnapshot(strategy: 'head-contains-base' | 'merge-result') {
+  f.config.projects.example.githubReadiness!.delivery = { freshness: strategy };
+  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   const data = snapshotFixture(f);
   data.repository.pullRequest.reviews.pageInfo.hasNextPage = true;
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => args?.[1] === 'graphql' ? JSON.stringify({ data }) : transport(command, args, options));
+}
+
+it('retains merge-result PR identity when a large connection requires legacy transport', () => {
+  incompleteReviewSnapshot('merge-result');
   const ci = { ...nativeCiEvidence(), identity: 'merge-result' as const, pr: '17', base_sha: f.pull.base.sha };
   f.ciSpy.mockReturnValue(ci);
   expect(githubDeliverySnapshot(settings(), 17).ci).toBe(ci);
@@ -201,13 +205,8 @@ it('retains merge-result PR identity when a large connection requires legacy tra
 });
 
 it.each(['head-contains-base', 'merge-result'] as const)('uses %s recovery policy after an incomplete merged snapshot', strategy => {
-  f.config.projects.example.githubReadiness!.delivery = { freshness: strategy };
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   Object.assign(f.pull, { merged: true, state: 'closed' });
-  const data = snapshotFixture(f);
-  data.repository.pullRequest.reviews.pageInfo.hasNextPage = true;
-  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
-  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => args?.[1] === 'graphql' ? JSON.stringify({ data }) : transport(command, args, options));
+  incompleteReviewSnapshot(strategy);
   const snapshot = githubDeliverySnapshot(settings(), 17);
   if (strategy === 'merge-result') { expect(snapshot.ci).toBeNull(); expect(f.ciSpy).not.toHaveBeenCalled(); }
   else { expect(snapshot.ci?.status).toBe('success'); expect(f.ciSpy).toHaveBeenCalledOnce(); }

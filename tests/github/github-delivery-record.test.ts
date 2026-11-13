@@ -19,7 +19,8 @@ it('refuses unmanaged evidence and leaves no-op state untouched', () => {
 it('refuses evidence rewrites from a newer metadata schema before any write', () => {
   const f = githubFixture();
   const settings = readinessForIssue(f.config.projects.example.githubReadiness!, 8);
-  const newer = f.state(); newer.schemaVersion = 2; f.setState(newer);
+  const issue = f.issues.get(8)!;
+  issue.body = issue.body.replace(/"schemaVersion":\s*1/, '"schemaVersion": 2');
   const body = f.issues.get(8)!.body;
   expect(() => recordOwner.writeDeliveryState(settings, body, state => {
     state.delivery = { pr: 17, sha: f.pull.head.sha, at: state.updatedAt };
