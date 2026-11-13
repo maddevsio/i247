@@ -42,6 +42,9 @@ queued duration on stderr, and prints the normal result (including JSON when
 requested); it exits 0 for success and 2 for failure, cancellation, timeout or
 unavailable/stale evidence. It never dispatches CI.
 
+The supervisor and configured coordinator can file approved tasks with `task-new`;
+use trusted ROLE/SESSION selectors and the configured task template.
+
 The harness derives the assignment, version, cycle, PR head SHA and request ID.
 It publishes using the existing BODY protocol and reads back. `task-result`
 records an owner declaration for owned result criteria; CI evidence comes from
@@ -223,10 +226,10 @@ for `auto`. Both `task-new` and `task-edit` accept `STATE=auto|backlog` (default
 enumeration, not a flag). Auto computes ready/waiting from dependencies; backlog
 sets only backlog. Edits preserve unrelated labels and set exactly one state label.
 Backlog is never promoted by `task-ready` or delivery of a dependency.
-Only the configured `root` role with `github.update` permission may leave backlog:
+Only the configured `supervisor` role with `github.update` permission may leave backlog:
 
 ```sh
-make task-edit PROJECT=example ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto
+make task-edit PROJECT=example ROLE=supervisor SESSION=actual-thread-id ISSUE=N STATE=auto
 ```
 
 Malformed external issues without managed metadata require `INPUT=<full-template.md>` containing the complete template header and all four sections. The edit creates unassigned metadata and preserves unrelated labels; subsequent retries reuse its command receipt.
@@ -296,7 +299,7 @@ Reruns observe existing merge and closure results before repeating delivery effe
 goes to stderr. Follow the [owned-evidence decision](adr/active/0020-owned-exact-revision-evidence.md)
 for resource ownership and explicit recovery.
 
-Root and the configured coordinator can record factory defects:
+Supervisor and the configured coordinator can record factory defects:
 
 ```sh
 make -s finding PROJECT=example ROLE=coordinator SESSION=actual-thread-id \
@@ -317,7 +320,7 @@ Every operation requires INPUT with the same four evidence sections. Cells escap
 pipes and line breaks so evidence cannot create extra table rows. Existing rows
 and surrounding evidence remain intact. FIXED_BY supplies fix references.
 
-Setting verifying is the root assertion that the fix is in every runtime and the
+Setting verifying is the supervisor assertion that the fix is in every runtime and the
 triggering path has run live; INPUT must document that evidence. The timestamp is
 retained in the row. Closing requires a full 24 hours since that assertion and the
 last occurrence. A verifying row can be attested again with STATUS=verifying, including legacy

@@ -6,8 +6,8 @@ import * as commandLifecycle from '../src/command-receipt.js';
 
 it('keeps state transitions distinct and retries an interrupted backlog request with its original state', () => {
   const s = editing();
-  const rootArgs = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'root' : a);
-  const run = (state: string) => s.run(['--state', state], rootArgs);
+  const supervisorArgs = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'supervisor' : a);
+  const run = (state: string) => s.run(['--state', state], supervisorArgs);
   run('auto');
   let writes = 0;
   s.f.hook((endpoint, patch) => {
