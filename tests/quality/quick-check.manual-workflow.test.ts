@@ -9,6 +9,7 @@ it('keeps stable required job, explicit title inputs and one always-generated st
     'cancel-in-progress': "${{ (inputs.candidate_ref || github.ref) != 'main' && (inputs.candidate_ref || github.ref) != 'refs/heads/main' }}",
   });
   expect(Object.keys(workflow.on)).toEqual(['push', 'workflow_dispatch']);
+  expect(workflow.permissions.actions).toBe('read');
   expect(workflow.on.push).toEqual({ branches: ['main'] });
   expect(workflow.on.workflow_dispatch.inputs.expected_sha).toMatchObject({ required: true, type: 'string' });
   expect(workflow['run-name']).toContain('inputs.candidate_short_sha || github.sha');
@@ -18,6 +19,7 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(steps[0].with?.ref).toBe('${{ github.sha }}');
   expect(steps[0].with?.['fetch-depth']).toBe(0);
   expect(steps.find(step => step.name === 'Verify candidate identity')?.run).toBe('make ci-check PHASE=identity');
+  expect(steps.find(step => step.name === 'plan')).toMatchObject({ id: 'plan', run: 'make ci-check PHASE=plan' });
   const install = steps.find(step => step.name === 'Install locked dependencies')!;
   const gates = ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build'];
   expect(steps.filter(step => gates.includes(step.name ?? '')).map(step => step.name)).toEqual(gates);
