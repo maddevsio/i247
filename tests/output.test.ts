@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { afterAll } from 'vitest';
 import { fixtureConfigFile } from './fixture.js';
 const fixtureFile = fixtureConfigFile();
@@ -47,7 +48,14 @@ it('renders missing, stale, exhausted and credit observations without inventing 
 it('keeps schemas in JSON and summarizes operation parameters in text', () => {
   for (const command of ['task-update', 'task-decision']) {
     const result = commandHelp(configuration(), command === 'task-update' ? 'implementer' : 'reviewer', command, 'example', 'examples/factory.yaml');
-    expect(helpOutput.renderHelp(result)).toContain('parameters: project, config, input-file, format, text');
+    const rendered = helpOutput.renderHelp(result);
+    expect(rendered.split('\n').find(line => line.startsWith('parameters:'))).toBe('parameters: project, config, input-file, quiet, format, text');
+    const input = z.fromJSONSchema(result.schema.input);
+    const request = { project: 'example', 'input-file': 'request.json' };
+    for (const quiet of [undefined, false, true]) {
+      expect(input.safeParse(quiet === undefined ? request : { ...request, quiet }).success).toBe(true);
+    }
+    for (const quiet of ['true', 1]) expect(input.safeParse({ ...request, quiet }).success).toBe(false);
     expect(helpOutput.renderHelp(result)).not.toContain('$schema');
   }
   expect(helpOutput.renderHelp({ command: 'single', schema: { properties: { action: {} } }, next: 'read' })).toContain('parameters: action');
