@@ -146,21 +146,21 @@ it.each(['head', 'closed'])('persists retirement across an edit and later %s res
 });
 
 
-it('sets exactly one state, preserves other labels and restricts leaving backlog to trusted root', () => {
+it('sets exactly one state, preserves other labels and restricts leaving backlog to trusted supervisor', () => {
   const s = editing();
   s.f.issues.get(8)!.labels = ['custom', 'ready', 'waiting'].map(name => ({ name }));
   s.run(['--state', 'backlog']);
   expect(s.f.issues.get(8)!.labels.map(l => l.name)).toEqual(['custom', 'backlog']);
   s.run(['--state', 'backlog']);
   const writes = s.f.calls.filter(c => c.patch).length;
-  expect(() => s.run(['--state', 'auto'])).toThrow('Only root may leave backlog');
-  expect(() => s.run()).toThrow('Only root may leave backlog');
+  expect(() => s.run(['--state', 'auto'])).toThrow('Only supervisor may leave backlog');
+  expect(() => s.run()).toThrow('Only supervisor may leave backlog');
   expect(() => s.run(['--state', 'waiting'])).toThrow('STATE must be');
   expect(s.f.calls.filter(c => c.patch)).toHaveLength(writes);
-  const rootArgs = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'root' : a);
-  s.run(['--state', 'auto', '--format', 'json'], rootArgs);
+  const supervisorArgs = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'supervisor' : a);
+  s.run(['--state', 'auto', '--format', 'json'], supervisorArgs);
   expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['custom', 'ready'] });
-  s.run(['--state', 'auto'], rootArgs.filter((_, i) => i !== rootArgs.indexOf('--input-file') && i !== rootArgs.indexOf('--input-file') + 1));
+  s.run(['--state', 'auto'], supervisorArgs.filter((_, i) => i !== supervisorArgs.indexOf('--input-file') && i !== supervisorArgs.indexOf('--input-file') + 1));
   s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace('| Depends on | — |', '| Depends on | #11 |');
   files.writeFileSync(s.input, template.slice(template.indexOf('## ')));
   s.run(['--state', 'auto']);

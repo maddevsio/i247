@@ -128,13 +128,7 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
     config.capacitySource.cwd = resolve(baseDirectory, config.capacitySource.cwd);
     config.capacitySource.cacheFile = resolve(baseDirectory, config.capacitySource.cacheFile);
   }
-  for (const role of Object.values(config.roles)) {
-    reference(config.profiles, role.profile, 'profile');
-    for (const candidate of role.candidates ?? []) {
-      const profile = reference(config.profiles, candidate.profile, 'candidate profile');
-      if (profile.provider !== candidate.provider || profile.model !== candidate.model) throw new VerbRefusal('Candidate selectors must match configured profile');
-    }
-  }
+  validateRoles(config);
   const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role');
   if (coordinator.permissions.some((tool) => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {
     throw new VerbRefusal('Coordinator cannot own specialist assignments, read domain context or submit specialist evidence');
@@ -165,5 +159,16 @@ function validateDecisionCriteria(project: FactoryConfig['projects'][string]) {
   if (!unique(criteria)) throw new VerbRefusal('Decision criteria must be unique');
   for (const criterion of criteria) {
     if (!project.githubReadiness!.taskDefaults?.outcomes.some(row => row.id === criterion && ['review', 'decision'].includes(row.source))) throw new VerbRefusal('Decision criterion must name a configured review or decision outcome');
+  }
+}
+
+function validateRoles(config: FactoryConfig) {
+  if (Object.hasOwn(config.roles, 'root')) throw new VerbRefusal('Role root was renamed; use supervisor');
+  for (const role of Object.values(config.roles)) {
+    reference(config.profiles, role.profile, 'profile');
+    for (const candidate of role.candidates ?? []) {
+      const profile = reference(config.profiles, candidate.profile, 'candidate profile');
+      if (profile.provider !== candidate.provider || profile.model !== candidate.model) throw new VerbRefusal('Candidate selectors must match configured profile');
+    }
   }
 }
