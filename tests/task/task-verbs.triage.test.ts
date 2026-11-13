@@ -21,6 +21,10 @@ it('records triage through flags and JSON, preserves it on restart and retries w
   expect(retried.requestId).toBe(state.triage!.requestId);
   expect(verbState.f.state().triage).toEqual(state.triage);
   expect(readBodyState(verbState.f.issues.get(8)!.body, state.issue)!.triage).toEqual(state.triage);
+  const legacy = verbState.f.state();
+  delete legacy.requests.find(receipt => receipt.id === retried.requestId)!.command;
+  verbState.f.setState(legacy);
+  expect(run('task-triage', { action: 'keep', reason: 'Deliver this scope' }, data.actors.coordinator).requestId).toBe(retried.requestId);
   const json: string[] = [];
   const temp = temporaryDirectory('triage-input-');
   const input = join(temp.path, 'request.json');
@@ -47,15 +51,19 @@ it('allows the supervisor, refuses a specialist or missing assignment, and admit
   expect(() => run('task-triage', { ...fields, reason: 'No managed state' }, data.actors.coordinator)).toThrow('Reconcile/migrate BODY');
 });
 
-it('recovers uncertain canonical writes with the same durable triage and notification', () => {
-  let once = true;
-  verbState.f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8') && once) { once = false; throw new Error('lost response'); } });
-  expect(() => run('task-triage', { action: 'restart', reason: 'Quality' }, data.actors.coordinator)).toThrow('Canonical write failed');
-  verbState.f.afterWrite();
-  const recorded = verbState.f.state().triage!;
-  const result = run('task-triage', { action: 'restart', reason: 'Quality' }, data.actors.coordinator);
-  expect(result.requestId).toBe(recorded.requestId);
-  expect(result.next).toContain(`${recorded.counts.ageHours.toFixed(1)}h; restart: Quality`);
+it('recovers uncertain canonical writes after another age crossing with the same receipt and notification', () => {
+  vi.useFakeTimers();
+  try {
+    let once = true;
+    verbState.f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8') && once) { once = false; throw new Error('lost response'); } });
+    expect(() => run('task-triage', { action: 'restart', reason: 'Quality' }, data.actors.coordinator)).toThrow('Canonical write failed');
+    verbState.f.afterWrite();
+    const recorded = verbState.f.state().triage!;
+    vi.setSystemTime(Date.now() + 7 * 3600000);
+    const result = run('task-triage', { action: 'restart', reason: 'Quality' }, data.actors.coordinator);
+    expect(result.requestId).toBe(recorded.requestId);
+    expect(result.next).toContain(`${recorded.counts.ageHours.toFixed(1)}h; restart: Quality`);
+  } finally { vi.useRealTimers(); }
 });
 
 it('projects exactly one status signal without adding transport reads and suppresses closed tasks', () => {

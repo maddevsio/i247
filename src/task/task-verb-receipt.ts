@@ -11,6 +11,7 @@ type Request = NonNullable<CandidateContext['state']>['requests'][number];
 
 function triageRequest(context: CandidateContext, candidate: Request | undefined) {
   const { state, settings } = context;
+  if (candidate?.command?.finishedAt === null) return candidate;
   if (state?.triage?.requestId !== candidate?.id || sinkingSignal(state, settings.sinking, Date.now())?.line) return undefined;
   return candidate;
 }
