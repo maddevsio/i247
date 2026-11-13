@@ -181,3 +181,11 @@ async function replaySavedPair(original: unknown) {
   test.expect(JSON.parse(sent.at(-1)!)).toEqual(original);
   return result;
 }
+
+test.it.each(['missing', 'malformed'])('refuses consumption when the shared bank observation is %s', async kind => {
+  if (kind === 'missing') delete usage.cedar_ember;
+  else usage.cedar_ember = { eligible: 'unknown', grants: [] };
+  boundary.nativeState.httpReply.body = JSON.stringify(usage);
+  test.expect(await consume()).toMatchObject({ outcome: 'unknown', fallback: 'narrow' });
+  test.expect(sent).toEqual([]);
+});
