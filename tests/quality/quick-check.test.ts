@@ -1,8 +1,22 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { quickCheck } from '../../src/quality/quick-check.js';
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
-afterEach(() => vi.restoreAllMocks());
+vi.mock('node:fs', () => ({ existsSync: vi.fn(), readFileSync: vi.fn() }));
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv('GITHUB_EVENT_NAME', 'workflow_dispatch');
+  vi.stubEnv('GITHUB_REF_NAME', 'test/quick-check');
+  vi.stubEnv('GITHUB_REPOSITORY', 'o/r');
+  vi.mocked(existsSync).mockReturnValue(true);
+  vi.mocked(readFileSync).mockReturnValue('# Documentation\n')
+    .mockReturnValueOnce(JSON.stringify({ documentation: ['README.md'], adr: [] }));
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 it('runs conservative static gates and related tests with local changed files', () => {
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
@@ -27,9 +41,9 @@ it('omits build and related tests for verified docs-only changes', () => {
   execute.mockReturnValueOnce({ status: 0, stdout: base, stderr: '' })
     .mockReturnValueOnce({ status: 0, stdout: 'README.md\0', stderr: '' })
     .mockReturnValueOnce({ status: 0, stdout: '', stderr: '' });
-  // Local repository lookup and exact successful push proof.
-  if (!process.env.GITHUB_REPOSITORY) execute.mockReturnValueOnce({ status: 0, stdout: 'o/r', stderr: '' });
+  // Exact successful push proof for the controlled repository and merge base.
   execute.mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ workflow_runs: [{ head_sha: base, conclusion: 'success', event: 'push', head_branch: 'main' }] }), stderr: '' });
   expect(quickCheck(execute)).toBe(true);
+  expect(execute).toHaveBeenCalledWith('gh', ['api', `repos/o/r/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=${base}&status=success&per_page=100`]);
   expect(execute.mock.calls.filter(call => call[0] === 'npm').map(call => call[1])).toEqual([['run', 'organisation'], ['run', 'adr']]);
 });
