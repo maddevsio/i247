@@ -52,6 +52,8 @@ it('refuses malformed command selectors, unknown catalogs, metadata and tags', (
     expect(() => call(...args)).toThrow();
   }
   expect(() => runCli(['adr', 'check'], () => {})).toThrow('requires');
+  expect(() => runCli(['adr', 'check', '--project', 'example'], () => {})).toThrow('configured');
+  expect(() => runCli(['adr', 'supersede', '0001', '0002', '0003', '--project', 'example'], () => {})).toThrow('no extra arguments');
   expect(() => runCli(['adr', 'check', '--config', join(root, 'config.yaml')], () => {})).toThrow('requires');
   expect(() => adrWriter.newAdr(root, 'Title', ['unknown'])).toThrow('Unknown ADR tag');
   expect(() => adrWriter.newAdr(root, '!!!', ['cli'])).toThrow('ASCII');

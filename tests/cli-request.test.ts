@@ -1,4 +1,4 @@
-import { scopedConfigFile } from './fixture.js';
+import { scopedConfigFile, configuration } from './fixture.js';
 import { z } from 'zod';
 import * as fs from 'node:fs';
 import { expect, it, vi } from 'vitest';
@@ -120,6 +120,33 @@ it('validates the documented JSON write payload independently of trusted startup
   try {
     const file = join(temp.path, 'payload.json'); writeFileSync(file, JSON.stringify(payload));
     expect(requestValues('task-result', { input: file, role: 'implementer', session: 'trusted' }, ['task-result'])).toEqual({ ...payload, role: 'implementer', session: 'trusted' });
+  } finally { temp.remove(); }
+});
+
+
+it('emits and enforces configured verdict enums using trusted startup context', () => {
+  const factory = configuration();
+  factory.projects.example.githubReadiness!.decisions = { review: { roles: ['reviewer'], criterion: 'TASK-REVIEW', marker: 'Review', verdicts: { positive: 'ship', negative: 'block' }, required: 'all', kind: 'agent', guidance: 'code-review', humanHandoff: false } };
+  const temp = temporaryDirectory('configured-schema-');
+  try {
+    const config = `${temp.path}/config.json`; writeFileSync(config, JSON.stringify(factory));
+    for (const command of ['review', 'decide']) {
+      const selectors = { config, project: 'example', role: 'reviewer', session: 'trusted' };
+      let printed = ''; runCli([command, '--schema', '--config', config, '--project', 'example', '--role', 'reviewer'], text => { printed = text; });
+      const schema = z.fromJSONSchema(JSON.parse(printed).input);
+      const file = `${temp.path}/request.json`;
+      writeFileSync(file, JSON.stringify({ project: 'example', issue: '287', pr: '327', text: 'Evidence', verdict: 'ship' }));
+      expect(requestValues(command, { input: file, role: 'reviewer', session: 'trusted' }, [command], config).verdict).toBe('ship');
+      for (const verdict of ['ship', 'block', 'approve', 'unexpected']) {
+        const payload = { project: 'example', issue: '287', pr: '327', text: 'Evidence', verdict };
+        const valid = ['ship', 'block'].includes(verdict);
+        expect(schema.safeParse(payload).success).toBe(valid);
+        expect(commandSchema(command, selectors).safeParse({ ...payload, ...selectors }).success).toBe(valid);
+      }
+    }
+    expect(schemaDocument('decide', { project: 'missing' }, factory).input).toBeDefined();
+    expect(schemaDocument('review', { project: 'example', role: 'missing' }, factory).input).toBeDefined();
+    expect(schemaDocument('decide', { project: 'example' }, factory).input).toBeDefined();
   } finally { temp.remove(); }
 });
 
