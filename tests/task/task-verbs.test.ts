@@ -68,7 +68,10 @@ it('retains progress across publication failure and resumes the same command aft
   run('task-start');
   verbState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('Outage'); });
   expect(() => run('task-impl', { pr: 17, summary: 'Done' })).toThrow('Publication pending');
-  const id = verbState.f.state().requests.at(-1)!.id;
+  const interrupted = verbState.f.state();
+  const id = interrupted.requests.at(-1)!.id;
+  interrupted.requests.at(-1)!.command!.verb = 'task-result';
+  verbState.f.setState(interrupted);
   verbState.f.hook();
   expect(run('task-impl', { pr: 17, summary: 'Done' }).requestId).toBe(id);
   expect(verbState.f.state().requests).toHaveLength(2);
