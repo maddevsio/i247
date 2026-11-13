@@ -56,7 +56,7 @@ function runtimeScenario(actualFs: typeof fs) {
 
   const config = join(temp.path, 'config.yaml');
 
-  const source = `version: 1\nprojects:\n  example:\n    root: .\n    context: {}\nprofiles:\n  default: {provider: claude, model: claude-opus-5-5}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {coordinator: coordinator, observers: []}\n`;
+  const source = `version: 1\nprojects:\n  example:\n    root: .\n    context: {}\nprofiles:\n  default: {provider: claude, model: claude-opus-5-5, effort: medium}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {coordinator: coordinator, observers: []}\n`;
 
   const manifest = '\nharnessSmoke:\n  - {project: example, config: config.yaml, issue: 133, pr: 1}\n';
 

@@ -94,7 +94,7 @@ export const configSchema = z.strictObject({
     cwd: z.string().trim().min(1),
     cacheFile: z.string().trim().min(1),
   }).optional(),
-  profiles: dictionary(z.strictObject({ provider: text, model: text, effort: text.optional(), options: z.record(z.string(), z.unknown()).optional() }))
+  profiles: dictionary(z.strictObject({ provider: text, model: text, effort: z.string().trim().min(1), options: z.record(z.string(), z.unknown()).optional() }))
     .refine(nonempty, 'At least one profile is required'),
   roles: dictionary(z.strictObject({
     profile: identifier,
