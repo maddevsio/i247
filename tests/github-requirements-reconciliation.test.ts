@@ -2,6 +2,7 @@ import * as ownerGithubUpdateFixture from './github-update-fixture.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { requirementsText } from '../src/markdown-source.js';
 import * as ownerGithubBody from '../src/github-body.js';
 
 
@@ -21,7 +22,7 @@ it.each(['## Outcome and problem\n\nCurrent child requirements after manual refi
   expect(issue.body).toBe(untouched);
   expect(ownerGithubUpdateFixture.update(input, ownerGithubUpdateFixture.actors.coordinator)).toMatchObject({ status: 'recorded', version: 3 });
   const assigned = ownerGithubUpdateFixture.updateState.f.state(12);
-  expect(assigned.requirements.snapshot).toBe(text.startsWith('## Outcome and problem') ? text : text.trim());
+  expect(assigned.requirements.snapshot).toBe(requirementsText(text));
   expect(assigned.requirements.hash).toBe(createHash('sha256').update(assigned.requirements.snapshot).digest('hex'));
   expect(assigned.requirementsHistory).toEqual([{ requirements: state.requirements, reference: ownerGithubUpdateFixture.taskUrl(12), at: state.updatedAt }]);
   expect(assigned.assignment).toMatchObject({ id: input.targetId, sessionId: ownerGithubUpdateFixture.actors.implementer.sessionId, workCycle: 1, scope: input.scope });
