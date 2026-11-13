@@ -104,6 +104,14 @@ See the [transport workaround](docs/coordinator-entry.md#tool-cancellation) for
 cancelled tool calls and [Communication](docs/principles.md#communication) for
 role and channel languages.
 
+Supervisor startup and operating guidance comes from
+`i247 briefing --role supervisor --project i247`.
+Optional `projects.<project>.supervision.maxActiveImplementers` (positive integer)
+and `featureFreeze` (boolean) declare owner policy for that briefing; omitted
+values remain unknown. They guide supervision and do not add assignment enforcement.
+The [supervisor briefing decision](docs/adr/active/0035-supervisor-briefing-owns-startup-and-supervision-guidance.md)
+records the single source and delivery requirement.
+
 Long commands report phases, elapsed time and wait heartbeats on stderr. Use
 `--quiet` to suppress progress, including dependency installation; for Make setup
 use `I247_QUIET_PROGRESS=1 make setup`. Stdout and JSON results stay unchanged.

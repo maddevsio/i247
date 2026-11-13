@@ -1,13 +1,15 @@
 ---
 id: "0030"
-title: "Role briefings own communication rules and configured channel languages"
-status: accepted
-date: "2026-11-13"
-tags: [cli]
+title: Role briefings own communication rules and configured channel languages
+status: superseded
+date: 2026-11-13
+tags:
+  - cli
 decided_by: "Owner through issue #354"
-issues: ["https://github.com/maddevsio/i247/issues/354"]
+issues:
+  - https://github.com/maddevsio/i247/issues/354
 supersedes: []
-superseded_by: null
+superseded_by: "0034"
 ---
 
 ## Context
