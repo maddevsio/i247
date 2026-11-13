@@ -9,7 +9,7 @@ const fixtureFile = scopedConfigFile();
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
 beforeEach(() => {
-  const native = nativeGithubFixture('maddevsio/project-24-7'); native.add(8);
+  const native = nativeGithubFixture('maddevsio/i247'); native.add(8);
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     if (args?.includes('graphql')) {
       const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: native.respond(request.query, request.variables) });
@@ -19,7 +19,7 @@ beforeEach(() => {
     const number = Number(endpoint.match(/issues\/(\d+)/)![1]);
     return JSON.stringify(endpoint.includes('/comments') ? [] : {
       number, title: 'Unassigned slice', body: 'No assignment', state: 'open',
-      html_url: `https://github.com/maddevsio/project-24-7/issues/${number}`,
+      html_url: `https://github.com/maddevsio/i247/issues/${number}`,
       updated_at: '2026-11-10T20:00:00Z', labels: [{ name: 'ready' }],
     });
   });

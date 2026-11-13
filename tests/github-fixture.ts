@@ -12,7 +12,7 @@ import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture
 
 export const bodyTime = '2026-11-10T20:00:00Z';
 export const canonicalText = '## Outcome and problem\n\nA bounded, verifiable result.\n';
-export const taskUrl = (number = 8) => `https://github.com/maddevsio/project-24-7/issues/${number}`;
+export const taskUrl = (number = 8) => `https://github.com/maddevsio/i247/issues/${number}`;
 export function canonicalState(number = 8): BodyState {
   return { schemaVersion: 1, version: 1, issue: taskUrl(number), updatedAt: bodyTime,
     requirements: { algorithm: 'sha256', hash: createHash('sha256').update(canonicalText).digest('hex'), snapshot: canonicalText },
@@ -31,9 +31,9 @@ export function githubFixture() {
   const issue = (number: number, body: string) => ({ number, body, html_url: taskUrl(number), title: `Task ${number}`, updated_at: bodyTime, state: 'open', labels: [{ name: 'ready' }] });
   issues.set(8, issue(8, replaceBodyState(canonicalText, canonicalState())));
   for (const number of [11, 12, 13, 14, 15, 18]) issues.set(number, issue(number, canonicalText));
-  const pull = { labels: [] as { name: string }[], number: 17, body: 'Human context before readiness.\n', html_url: 'https://github.com/maddevsio/project-24-7/pull/17',
-    base: { sha: candidateSha, ref: 'main' }, draft: true, state: 'open', merged: false, mergeable: true as boolean | null, mergeable_state: 'clean', merge_commit_sha: null as string | null, head: { sha: candidateSha, ref: 'feature/task', repo: { full_name: 'maddevsio/project-24-7' } }, user: { login: 'author' } };
-  const checks = [{ id: 1, name: 'check', head_sha: candidateSha, status: 'completed', conclusion: 'success', html_url: 'https://github.com/maddevsio/project-24-7/actions/runs/1', app: { slug: 'github-actions' } }];
+  const pull = { labels: [] as { name: string }[], number: 17, body: 'Human context before readiness.\n', html_url: 'https://github.com/maddevsio/i247/pull/17',
+    base: { sha: candidateSha, ref: 'main' }, draft: true, state: 'open', merged: false, mergeable: true as boolean | null, mergeable_state: 'clean', merge_commit_sha: null as string | null, head: { sha: candidateSha, ref: 'feature/task', repo: { full_name: 'maddevsio/i247' } }, user: { login: 'author' } };
+  const checks = [{ id: 1, name: 'check', head_sha: candidateSha, status: 'completed', conclusion: 'success', html_url: 'https://github.com/maddevsio/i247/actions/runs/1', app: { slug: 'github-actions' } }];
   const ciSpy = vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => {
     const evidence = nativeCiEvidence();
     evidence.run.status = checks[0].status;
@@ -99,7 +99,7 @@ function fixtureResponse(context: FixtureTransport, args: readonly string[], opt
 
   const endpoint = args![1];  const patch = args!.includes('PATCH');
   calls.push({ endpoint, patch });  controls.hook?.(endpoint, patch);
-  if (endpoint === 'repos/maddevsio/project-24-7') return JSON.stringify({ default_branch: 'main' });
+  if (endpoint === 'repos/maddevsio/i247') return JSON.stringify({ default_branch: 'main' });
   if (endpoint.endsWith('/branches/main')) return JSON.stringify({ commit: { sha: candidateSha } });
   if (endpoint.includes('/branches/')) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
   if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });

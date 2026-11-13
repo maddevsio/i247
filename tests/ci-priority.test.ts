@@ -13,12 +13,13 @@ let total: number;
 let status: string;
 let requests: string[];
 let peers: boolean;
+let closingRoot: string;
 let native: ReturnType<typeof nativeGithubFixture>;
 const missing = () => ({ ...nativeCiEvidence(), status: 'no-run' as const, run: null, pr: '17' });
 beforeEach(() => {
-  config = configuration(); total = 5; status = 'queued'; requests = []; peers = false;
+  config = configuration(); total = 5; status = 'queued'; requests = []; peers = false; closingRoot = '#';
   config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
-  native = nativeGithubFixture('maddevsio/project-24-7');
+  native = nativeGithubFixture('maddevsio/i247');
   for (const number of [1,2,3,4,5,6]) native.add(number);
   setNativePriority(native.issues.get(1)!, 'Urgent'); setNativePriority(native.issues.get(2)!, 'High');
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(nativeCiEvidence());
@@ -26,7 +27,7 @@ beforeEach(() => {
     const endpoint = String(args![1]); requests.push(endpoint);
     if (endpoint === 'graphql') { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: native.respond(request.query, request.variables) }); }
     if (endpoint.includes('/issues?')) return JSON.stringify([...(peers ? [{ number: 5, labels: [{ name: 'priority:critical' }] }, { number: 6, labels: [{ name: 'priority:custom' }] }] : []),{ number: 1, labels: [{ name: 'priority:critical' }] }, { number: 2, labels: [{ name: 'priority:high' }] }, { number: 3, labels: [] }, { number: 4, labels: [] }, { number: 99, labels: [], pull_request: {} }]);
-    if (endpoint.includes('/pulls?')) return JSON.stringify([...(peers ? [{ number: 21, body: 'Closes #5', head: { ref: 'peer', sha: candidateSha } }, { number: 22, body: 'Closes #6', head: { ref: 'custom', sha: candidateSha } }] : []),{ number: 17, body: 'Closes #1', head: { ref: 'critical', sha: candidateSha } }, { number: 18, body: 'Fixes #2', head: { ref: 'ordinary', sha: candidateSha } }, { number: 19, body: null, head: { ref: 'unknown', sha: candidateSha } }, { number: 20, body: 'Closes #3, fixes #4', head: { ref: 'ambiguous', sha: candidateSha } }]);
+    if (endpoint.includes('/pulls?')) return JSON.stringify([...(peers ? [{ number: 21, body: 'Closes #5', head: { ref: 'peer', sha: candidateSha } }, { number: 22, body: 'Closes #6', head: { ref: 'custom', sha: candidateSha } }] : []),{ number: 17, body: `Closes ${closingRoot}1`, head: { ref: 'critical', sha: candidateSha } }, { number: 18, body: `Fixes ${closingRoot}2`, head: { ref: 'ordinary', sha: candidateSha } }, { number: 19, body: null, head: { ref: 'unknown', sha: candidateSha } }, { number: 20, body: 'Closes #3, fixes #4', head: { ref: 'ambiguous', sha: candidateSha } }]);
     return JSON.stringify({ total_count: total, workflow_runs: ['critical', 'ordinary', 'unknown', 'ambiguous', 'missing'].map((head_branch, index) => ({ id: index + 1, head_branch, head_sha: candidateSha, status })) });
   });
 });
@@ -94,4 +95,17 @@ it('applies precedence only at configured saturation and never when disabled', (
   expect(() => admitCiDispatch(config, 'example', 18)).toThrow('capacity observation incomplete');
   config.projects.example.ci.precedence = 'never';
   expect(admitCiDispatch(config, 'example', 18)).toBe(false);
+});
+
+it('preserves precedence and cancellation discovery for old closing URLs and rejects unrelated repositories', () => {
+  closingRoot = 'https://github.com/maddevsio/project-24-7/issues/';
+  expect(admitCiDispatch(config, 'example', 17)).toBe(true);
+  expect(queuedPriorityRuns(config, 'example', 17)).toEqual([2]);
+  vi.mocked(ci.ciSnapshot).mockReturnValue(missing());
+  expect(() => admitCiDispatch(config, 'example', 18)).toThrow('CI for #1 first');
+  closingRoot = 'https://github.com/other/project-24-7/issues/';
+  vi.mocked(ci.ciSnapshot).mockClear();
+  expect(admitCiDispatch(config, 'example', 17)).toBe(false);
+  expect(queuedPriorityRuns(config, 'example', 17)).toEqual([]);
+  expect(ci.ciSnapshot).not.toHaveBeenCalled();
 });

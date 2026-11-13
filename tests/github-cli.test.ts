@@ -19,10 +19,10 @@ it('uses the selected repository for issue and PR observations with overlapping 
   runCli(['--format', 'json', ...args, 'task-status'], () => {});
   runCli(['--format', 'json', ...args, '--pr', '17', 'pr-status'], () => {});
   expect(githubCliState.f.calls.length).toBeGreaterThan(0);
-  expect(githubCliState.f.calls.every(call => call.endpoint === 'graphql' || call.endpoint.includes('maddevsio/project-24-7'))).toBe(true);
+  expect(githubCliState.f.calls.every(call => call.endpoint === 'graphql' || call.endpoint.includes('maddevsio/i247'))).toBe(true);
   const nativeReads = vi.mocked(execFileSync).mock.calls.filter(call => call[1]?.includes('graphql'));
   expect(nativeReads).toHaveLength(1);
-  expect(JSON.parse(String(nativeReads[0][2]?.input)).variables).toEqual({ owner: 'maddevsio', name: 'project-24-7' });
+  expect(JSON.parse(String(nativeReads[0][2]?.input)).variables).toEqual({ owner: 'maddevsio', name: 'i247' });
   githubCliState.f.calls.length = 0;
   const file = request({ projectId: 'other', issue: 8, requestId: 'cross-project', expectedVersion: 1, action: 'reconcile' });
   expect(() => runCli(['--format', 'json', '--config', configPath, '--role', 'implementer', '--session', 'builder', '--project', 'example', '--input-file', file, 'github-call', 'github.update'], () => {})).toThrow('must match');

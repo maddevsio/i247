@@ -59,7 +59,7 @@ beforeEach(() => {
 });
 
 it('promotes only eligible waiting open dependents and preserves unrelated labels', () => {
-  nativeIssues.get(9)!.url = nativeIssues.get(9)!.url.replace('/maddevsio/project-24-7/', '/MadDevsIO/Project-24-7/');
+  nativeIssues.get(9)!.url = nativeIssues.get(9)!.url.replace('/maddevsio/i247/', '/MadDevsIO/I247/');
   issues.set(12, { number: 12, body: null, state: 'open', labels: [{ name: 'waiting' }] });
   issues.set(13, { number: 13, body: header('#8'), state: 'open', labels: [] });
   expect(readyDependents(settings())).toEqual({ promoted: [9], deferred: [], discoveryError: null });

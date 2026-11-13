@@ -63,8 +63,11 @@ jobs:
           lock=$(sha256sum package-lock.json | cut -d' ' -f1)
           identity="npm-content-v1-$RUNNER_OS-$RUNNER_ARCH-$(node --version)-$(npm --version)-$lock"
           scope=$(printf '%s' "$GITHUB_REPOSITORY_ID:$GITHUB_REF" | sha256sum | cut -d' ' -f1)
-          root="$HOME/.cache/project-24-7/npm-content-v1/$scope"
-          stage="$RUNNER_TEMP/project-24-7-npm-cloud"
+          root="$HOME/.cache/i247/npm-content-v1/$scope"
+          # ADR 0026: reuse existing untrusted content; new runners use i247.
+          legacy="$HOME/.cache/project-24-7/npm-content-v1/$scope"
+          if test -d "$legacy"; then root="$legacy"; fi
+          stage="$RUNNER_TEMP/i247-npm-cloud"
           hint=false
           if printf '%s\n' "$identity" | cmp -s - "$root/install-complete" &&
              test -d "$root/_cacache/content-v2" && test -d "$root/_cacache/index-v5"; then
@@ -81,7 +84,7 @@ jobs:
         if: steps.local.outputs.hint != 'true'
         uses: actions/cache/restore@v4
         with:
-          path: ${{ runner.temp }}/project-24-7-npm-cloud/_cacache
+          path: ${{ runner.temp }}/i247-npm-cloud/_cacache
           key: ${{ steps.local.outputs.key }}
       - name: Import restored content
         if: steps.local.outputs.hint != 'true' && steps.cloud.outputs.cache-hit == 'true'
@@ -142,7 +145,7 @@ jobs:
         if: success() && steps.cloud.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ${{ runner.temp }}/project-24-7-npm-cloud/_cacache
+          path: ${{ runner.temp }}/i247-npm-cloud/_cacache
           key: ${{ steps.local.outputs.key }}
       - name: Generated check summary
         if: always()

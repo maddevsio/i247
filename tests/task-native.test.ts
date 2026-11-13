@@ -108,3 +108,25 @@ it('preserves a concurrent native dependency and refuses to complete an older re
     expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
   } finally { temp.remove(); }
 });
+
+it('reuses the persisted native publication journal across the own-repository rename', () => {
+  const temp = temporaryDirectory('native-rename-');
+  try {
+    const project = configuration().projects.example;
+    Object.assign(project, { root: temp.path });
+    project.githubReadiness!.repository = 'maddevsio/project-24-7';
+    const { issue, process } = scenario();
+    issue.url = 'https://github.com/maddevsio/project-24-7/issues/1';
+    publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session');
+    const directory = `${temp.path}/.state/native-metadata`;
+    const files = readdirSync(directory);
+    const path = `${directory}/${files[0]}`;
+    const stored = readFileSync(path, 'utf8');
+    project.githubReadiness!.repository = 'maddevsio/i247';
+    issue.url = 'https://github.com/maddevsio/i247/issues/1';
+    expect(publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session').completed).toBe(1);
+    expect(readdirSync(directory)).toEqual(files);
+    expect(readFileSync(path, 'utf8')).toBe(stored);
+    expect(process.calls.filter(call => call.query.startsWith('mutation'))).toHaveLength(1);
+  } finally { temp.remove(); }
+});

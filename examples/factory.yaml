@@ -50,13 +50,13 @@ projects:
       kind: delegated-product-owner
       threadId: d69972c8-156d-496e-a796-b03d90d7ad44
       scope: Current user-approved GitHub tasks and explicit manual reconciliation for
-        project-24-7; supervisor accepts scope and product decisions.
+        i247; supervisor accepts scope and product decisions.
     verification:
       quality:
         target: check
         timeoutMs: 1200000
     githubReadiness:
-      repository: maddevsio/project-24-7
+      repository: maddevsio/i247
       bodyWriter: blitz-1306
       issueStateLabels:
         in-progress: { name: 'in-progress', color: 'ededed' }
@@ -70,7 +70,7 @@ projects:
       requiredChecks:
         - check
       ciSource:
-        repository: maddevsio/project-24-7
+        repository: maddevsio/i247
         workflow: check.yml
         requiredJobs:
           - check

@@ -24,7 +24,7 @@ let main: string, own: string, common: string;
 let trees: { path: string; branch?: string; sha: string }[];
 let refs: string, dirty: string, remote: string, failure: string, unique: string;
 const run = (actor = actors.implementer) => runTaskVerb(f.config, actor, { command: 'task-cleanup', projectId: 'example', issue: 8 });
-const bind = (actor = actors.implementer, issue = 8, assignmentId = 'owned-work') => checkout.bindTaskCheckout('maddevsio/project-24-7', issue, assignmentId, actor);
+const bind = (actor = actors.implementer, issue = 8, assignmentId = 'owned-work') => checkout.bindTaskCheckout('maddevsio/i247', issue, assignmentId, actor);
 const file = () => path.join(common, 'factory-checkouts', fs.readdirSync(path.join(common, 'factory-checkouts'))[0]);
 function changeRecord(value: Record<string, unknown>) {
   fs.writeFileSync(file(), JSON.stringify({ ...JSON.parse(fs.readFileSync(file(), 'utf8')), ...value }));
@@ -49,7 +49,7 @@ beforeEach(() => {
   main = path.join(directory.path, 'main'); own = path.join(directory.path, 'own'); common = path.join(main, '.git');
   fs.mkdirSync(common, { recursive: true }); fs.mkdirSync(own);
   trees = [{ path: main, branch: 'refs/heads/main', sha: candidateSha }, { path: own, branch: 'refs/heads/feature/task', sha: candidateSha }];
-  refs = candidateSha; dirty = ''; remote = 'https://github.com/maddevsio/project-24-7.git'; failure = ''; unique = '0';
+  refs = candidateSha; dirty = ''; remote = 'https://github.com/maddevsio/i247.git'; failure = ''; unique = '0';
   vi.spyOn(process, 'cwd').mockReturnValue(own);
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
@@ -59,6 +59,12 @@ beforeEach(() => {
   bind();
 });
 afterEach(() => { vi.restoreAllMocks(); directory.remove(); });
+it('retains checkout ownership across repository rename and old origin URLs', () => {
+  remote = 'git@github.com:maddevsio/project-24-7.git';
+  checkout.bindTaskCheckout('maddevsio/project-24-7', 8, 'owned-work', actors.implementer);
+  bind();
+  expect(JSON.parse(fs.readFileSync(file(), 'utf8')).identity.repository).toBe('maddevsio/project-24-7');
+});
 it('binds ownership durably, deletes only delivered work and supports CLI JSON and completed retries', () => {
   bind();
   const write = vi.fn();
@@ -114,7 +120,7 @@ it('protects main, detached, unlisted, dirty, changed, reused and externally che
   expect(removedCalls()).toHaveLength(0);
 });
 it('rejects invalid binding identities, repositories and rebinding after a plan is persisted', () => {
-  remote = 'git@github.com:foreign/repo.git'; expect(() => run()).toThrow('repository'); remote = 'git@github.com:maddevsio/project-24-7.git';
+  remote = 'git@github.com:foreign/repo.git'; expect(() => run()).toThrow('repository'); remote = 'git@github.com:maddevsio/i247.git';
   changeRecord({ identity: { ...JSON.parse(fs.readFileSync(file(), 'utf8')).identity, sessionId: 'foreign' } }); expect(() => run()).toThrow('identity mismatch');
   fs.rmSync(file());
   vi.mocked(process.cwd).mockReturnValue(main); expect(() => bind()).toThrow('linked worktree');
@@ -182,7 +188,7 @@ it('refuses a recreated path even with the same branch and SHA, and missing work
 it('binds an explicit linked checkout from main and preserves binding refusals', () => {
   fs.rmSync(file());
   vi.mocked(process.cwd).mockReturnValue(main);
-  const explicit = (selected: string, issue = 8) => checkout.bindTaskCheckout('maddevsio/project-24-7', issue, 'owned-work', actors.implementer, selected);
+  const explicit = (selected: string, issue = 8) => checkout.bindTaskCheckout('maddevsio/i247', issue, 'owned-work', actors.implementer, selected);
   expect(() => explicit(main)).toThrow('linked worktree');
   expect(() => explicit(directory.path)).toThrow('linked worktree');
   f.issues.get(8)!.state = 'open';
@@ -203,7 +209,7 @@ it.each(['reviewer', 'acceptor'])('binds detached %s checkouts only at the decis
   const actor = { role, sessionId: role };
   assignDecision(actor);
   fs.rmSync(file()); delete trees[1].branch;
-  const decideBind = (selected = own, issue = 8) => checkout.bindTaskCheckout('maddevsio/project-24-7', issue, 'owned-work', actor, selected, candidateSha);
+  const decideBind = (selected = own, issue = 8) => checkout.bindTaskCheckout('maddevsio/i247', issue, 'owned-work', actor, selected, candidateSha);
   expect(() => decideBind(main)).toThrow('linked worktree');
   trees[1].sha = 'b'.repeat(40); expect(() => decideBind()).toThrow('linked worktree'); trees[1].sha = candidateSha;
   decideBind(); decideBind();
@@ -212,7 +218,7 @@ it.each(['reviewer', 'acceptor'])('binds detached %s checkouts only at the decis
   // Separate detached paths at the same SHA do not reserve a shared branch.
   const ownedFile = file();
   enterOther('refs/heads/other'); delete trees[2].branch;
-  checkout.bindTaskCheckout('maddevsio/project-24-7', 99, 'other-work', actor, undefined, candidateSha);
+  checkout.bindTaskCheckout('maddevsio/i247', 99, 'other-work', actor, undefined, candidateSha);
   const otherFile = fs.readdirSync(path.dirname(ownedFile)).map(name => path.join(path.dirname(ownedFile), name)).find(name => name !== ownedFile)!;
   fs.rmSync(otherFile);
   vi.mocked(process.cwd).mockReturnValue(own);

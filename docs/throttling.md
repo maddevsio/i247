@@ -3,7 +3,7 @@
 Optional `projects.<id>.capacity.throttle` restricts admission automatically.
 No setting preserves existing behavior and does not add capacity collection.
 The factory config explicitly opts this repository in; its values are policy
-choices, not defaults. The [design and stop addendum](https://github.com/maddevsio/project-24-7/issues/301#issuecomment-6836686517)
+choices, not defaults. The [design and stop addendum](https://github.com/maddevsio/i247/issues/301#issuecomment-6836686517)
 describe the agreed scope. This slice implements `narrow` and `stop`;
 `critical-only` and `pause-new` remain future strategies and are rejected in config.
 
@@ -75,8 +75,8 @@ The gates re-evaluate time/reset/freshness at each boundary. Unconfigured caller
 retain their synchronous interfaces. `capacity` itself remains an observation,
 never a launch permission or independent evidence.
 
-Private state is under `$XDG_CACHE_HOME/project-24-7/throttling` (absolute override)
-or `~/.cache/project-24-7/throttling`, shared by project/repository across worktrees.
+Private state is under `$XDG_CACHE_HOME/i247/throttling` (absolute override)
+or `~/.cache/i247/throttling`, shared by project/repository across worktrees.
 Configuration/source changes invalidate hysteresis. Built-in collector identity
 is fenced by its existing one-way successful-history binding; credentials and raw
 account identity are not stored. External sources must change their configured
@@ -97,3 +97,6 @@ and clock boundaries. Full `make check`, exact-head CI and independent review an
 product acceptance are required. Live observations must distinguish an actual
 crossing from a condition tested only with controlled fixtures; never burn quota
 to manufacture a live crossing.
+
+Existing legacy storage is reused in place; new installations use i247. See
+[rename compatibility](adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.

@@ -59,3 +59,13 @@ it('rechecks source identity, open state, text and label facts before claiming c
   expect(() => preflightMigrationSource(item, 'org/repo')).toThrow('source changed since planning');
   expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
 });
+
+it('preserves approved source identity under either own-repository slug and rejects another repository', () => {
+  const { item, source } = cleanupCase();
+  source.repository.nameWithOwner = 'maddevsio/i247';
+  preflightMigrationSource(item, 'maddevsio/project-24-7');
+  expect(cleanupMigration(item, 'maddevsio/project-24-7', false)).toBe(true);
+  verifyMigrationCleanup(item, false, 'maddevsio/i247');
+  source.repository.nameWithOwner = 'other/i247';
+  expect(() => verifyMigrationCleanup(item, false, 'maddevsio/i247')).toThrow('repository mismatch');
+});
