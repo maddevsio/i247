@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { throttleSchema } from '../throttle/throttle-schema.js';
 
 export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record']);
+const language = z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).max(64);
 const identifier = z.string().regex(/^[a-z][a-z0-9_-]*$/);
 const text = z.string().min(1);
 const dictionary = <T extends z.ZodType>(schema: T) => z.record(identifier, schema);
@@ -55,7 +56,7 @@ export const configSchema = z.strictObject({
       until: z.string().regex(/^(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#[1-9][0-9]*$/).nullable().describe("Issue reference ending the temporary rule, or null."),
       source: z.string().trim().min(1).describe("Evidence or value source."),
     })).refine(rows => unique(rows.map(row => row.id)), 'Rule IDs must be unique').optional().describe("Bounded owner-approved operating rules."),
-    language: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).max(64).default('en').describe("Artifact language code."),
+    language: language.default('en').describe("Artifact language code."),
     context: dictionary(text).describe("Context documents, keyed by purpose."),
     verification: dictionary(z.strictObject({
       target: identifier.describe("Allowed repository Make target."),
@@ -92,10 +93,10 @@ export const configSchema = z.strictObject({
       })).refine(values => unique(Object.values(values).flatMap(v => v.roles)), 'Each decision role must select one purpose').optional().describe("Independent decision policies or ADR directory."),
       taskDefaults: z.strictObject({ scopeLabel: text.describe("Task scope label."), outcomes: outcomeRows.describe("Shared exact-revision delivery outcome rows.") }).optional().describe("Shared issue outcomes and scope label."),
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional().describe("GitHub publication and delivery contract."),
-    supervisor: z.strictObject({ threadId: z.string().trim().min(1).describe("Actual T3 thread identity.") }).optional().describe("Supervisor communication channel."),
+    supervisor: z.strictObject({ threadId: z.string().trim().min(1).meta({ operational: true }).describe("Actual T3 thread identity.") }).optional().describe("Supervisor communication channel."),
     deliveryAuthority: z.strictObject({
       kind: z.literal('delegated-product-owner').describe("Agent or reserved human decision kind."),
-      threadId: z.string().trim().min(1).describe("Actual T3 thread identity."),
+      threadId: z.string().trim().min(1).meta({ operational: true }).describe("Actual T3 thread identity."),
       scope: z.string().trim().min(1).describe("Delegated authority scope."),
     }).optional().describe("Delegated owner authority for delivery."),
   })).refine(nonempty, 'At least one project is required'),
@@ -108,6 +109,8 @@ export const configSchema = z.strictObject({
     .refine(nonempty, 'At least one profile is required').describe("Provider/model/effort definitions, keyed by profile ID."),
   roles: dictionary(z.strictObject({
     profile: identifier.describe("Configured profile ID."),
+    language: language.optional(),
+    agentLanguage: language.optional(),
     candidates: z.array(z.strictObject({ profile: identifier.describe("Configured profile ID."), provider: z.enum(['codex', 'claude', 'opencode', 'kimi']).describe("Configured provider identifier."), model: z.string().trim().min(1).describe("Exact configured model identifier.") })).min(1).max(32).optional().describe("Ordered advisory role candidates."),
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique').describe("Capabilities granted to this role."),
   })).refine(nonempty, 'At least one role is required').describe("Role permissions and profiles, keyed by role ID."),

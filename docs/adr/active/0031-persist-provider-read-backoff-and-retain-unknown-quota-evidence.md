@@ -1,5 +1,5 @@
 ---
-id: "0030"
+id: "0031"
 title: Persist provider read backoff and retain unknown quota evidence
 status: accepted
 date: 2026-11-13
