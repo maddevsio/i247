@@ -116,7 +116,7 @@ projects:
       directory: docs
       product: README.md
       architecture: docs/architecture.md
-      reference: docs/reference/commands.md
+      reference: docs/interfaces.md
 profiles:
   supervisor:
     provider: claude

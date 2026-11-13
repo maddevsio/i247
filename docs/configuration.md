@@ -63,8 +63,7 @@ adding a network request. No installation assumes the default is `main`.
 ## Configuration owners
 
 The generated [configuration reference](reference/configuration.md) owns field,
-default and example inventories. Use the [implementation import index](reference/implementation.md)
-for source relationships. The [operating-policy ADR](adr/active/0023-operating-policy-and-protocol.md)
+default and example inventories. The [operating-policy ADR](adr/active/0023-operating-policy-and-protocol.md)
 records the invariant boundary and deferred migration areas under #174.
 
 # Task priorities

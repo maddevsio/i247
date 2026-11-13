@@ -3,10 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { writeReferences } from '../src/reference-write.ts';
-import { commandReference } from '../src/reference-commands.ts';
 import { configurationReference } from '../src/reference-config.ts';
 import { workflowReference } from '../src/reference-workflow.ts';
-import { moduleReference } from '../src/reference-modules.ts';
 
 const scratch: string[] = [];
 afterEach(() => { for (const root of scratch.splice(0)) rmSync(root, { recursive: true, force: true }); });
@@ -20,16 +18,8 @@ function temporaryRoot() {
 function sourceFixture() {
   const root = temporaryRoot();
   const inputs: Record<string, string> = {
-    'src/commands.json': '{}',
-    'src/command-catalog.ts': 'export const commandCatalog = [];\n',
-    'src/command-schema.ts': 'schema source',
-    'src/command-output-schema.ts': 'output schema source',
-    'src/markdown-input.ts': 'markdown encoding source',
-    'src/github-update-input.ts': 'export const input = {};\n',
     'src/config.ts': 'export const config = {};\n',
     'src/policy.ts': 'export const policy = {};\n',
-    'src/reference-main.ts': "import { writeReferences } from './reference-write.js';\nwriteReferences('.');\n",
-    'src/reference-write.ts': 'export function writeReferences(root: string) {}\n',
     'examples/factory.yaml': 'projects:\n  i247: {}\n',
     '.github/workflows/check.yml': 'name: Check\non:\n  workflow_dispatch:\n',
     'package.json': JSON.stringify({ scripts: { check: 'npm run adr && npm test' } }),
@@ -42,27 +32,16 @@ function sourceFixture() {
   return root;
 }
 
-it('keeps committed references equal to fresh generation from the read-only repository', () => {
-  const root = resolve('.');
-  const output = temporaryRoot();
-  const pages = { commands: commandReference, configuration: configurationReference,
-    workflow: workflowReference, implementation: moduleReference };
-  for (const [name, generate] of Object.entries(pages)) {
-    const target = join(output, `${name}.md`);
-    writeFileSync(target, generate(root));
-    expect(readFileSync(target, 'utf8')).toBe(readFileSync(join(root, 'docs/reference', `${name}.md`), 'utf8'));
+it('generates both retained references from the repository without checking committed copies', () => {
+  for (const generate of [configurationReference, workflowReference]) {
+    expect(generate(resolve('.'))).toMatch(/Source\/content revision/);
   }
 });
 
-it('publishes source-owned fields, existing operation schemas, workflow and module relationships', () => {
+it('generates configuration fields and workflow from their owning sources', () => {
   const root = sourceFixture();
   writeReferences(root);
   const page = (name: string) => readFileSync(join(root, 'docs/reference', `${name}.md`), 'utf8');
-  const commands = page('commands');
-  expect(commands).toContain('| task-start |');
-  expect(commands).toContain('--project value');
-  expect(commands).toContain('## task-decision schema');
-  expect(commands).toContain('Write only the body in NOTES');
   const configuration = page('configuration');
   const schema = JSON.parse(configuration.match(/```json\n([\s\S]*?)\n```/)![1]);
   expect(schema.properties.version.const).toBe(1);
@@ -71,9 +50,6 @@ it('publishes source-owned fields, existing operation schemas, workflow and modu
   expect(configuration).toContain('  i247:');
   expect(page('workflow')).toContain('"check": "npm run adr');
   expect(page('workflow')).toContain('workflow_dispatch:');
-  const modules = page('implementation');
-  expect(modules).toContain('[src/reference-main.ts](../../src/reference-main.ts)');
-  expect(modules).toContain("'./reference-write.js'");
   expect(configuration).toMatch(/Source\/content revision \(SHA-256\): `[a-f0-9]{64}`/);
   writeReferences(root);
   expect(page('configuration')).toBe(configuration);
@@ -85,13 +61,11 @@ it('regenerates changed source evidence and leaves existing references intact on
   writeReferences(root);
   const before = readFileSync(target, 'utf8');
   writeFileSync(join(root, '.github/workflows/check.yml'), 'name: Revised workflow\n');
-  writeFileSync(join(root, 'src/standalone.ts'), 'export const example = 7;\n');
   writeReferences(root);
   expect(readFileSync(target, 'utf8')).not.toBe(before);
   expect(readFileSync(target, 'utf8')).toContain('name: Revised workflow');
-  expect(readFileSync(join(root, 'docs/reference/implementation.md'), 'utf8')).toContain('src/standalone.ts');
   const stable = readFileSync(target, 'utf8');
-  rmSync(join(root, 'src/commands.json'));
+  rmSync(join(root, 'src/config.ts'));
   expect(() => writeReferences(root)).toThrow('ENOENT');
   expect(readFileSync(target, 'utf8')).toBe(stable);
   const empty = mkdtempSync(join(tmpdir(), 'reference-empty-'));

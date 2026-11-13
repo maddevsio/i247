@@ -3,9 +3,7 @@
 The [ADR catalog](adr/README.md) records accepted decisions and their reasons;
 acceptance does not imply implementation has shipped.
 
-Use the generated [implementation import index](reference/implementation.md)
-for current source owners and their dependencies, the
-[command catalog](reference/commands.md) for available entry points, and the
+Use `i247 <verb> --help` / `--schema` for available entry points and the
 [configuration reference](reference/configuration.md) for fields and examples.
 
 See the [worker protocol](worker-protocol.md) and [quality rules](../AGENTS.md)

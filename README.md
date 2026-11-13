@@ -239,10 +239,11 @@ workflow/head/event/run attempt through GraphQL. Since CheckRun has no attempt
 field, candidate jobs retain a REST attempt-membership check; that fallback adds
 one request per inspected run, rather than rediscovering CI for unrelated PRs.
 The board preserves unknown facts and refuses incomplete GraphQL collections.
-Generated references: [commands](docs/reference/commands.md),
-[configuration](docs/reference/configuration.md), [workflow](docs/reference/workflow.md)
-and [implementation imports](docs/reference/implementation.md). Regenerate with
-`make references`; lifecycle prose remains in the linked guides.
+Use `i247 <verb> --help` / `--schema` for command details. Generated
+[configuration](docs/reference/configuration.md) and [workflow](docs/reference/workflow.md)
+references are regenerated and committed on main by `deliver` after merge.
+PRs do not regenerate or check committed copies; `make references` is available
+for inspection. Lifecycle prose remains in the linked guides.
 
 Migration for running agents (#286): factory Make targets have been removed.
 Use `<checkout>/bin/i247 <verb> --flag value` or the package-installed `i247`.

@@ -21,6 +21,8 @@ it('profiles delivery phases at the controlled gh process boundary', () => {
     ",
       "deliver: merge 5.0s; calls 5, writes 1, points unknown
     ",
+      "deliver: references 0.0s; calls 0, writes 0, points unknown
+    ",
       "deliver: branch-cleanup 3.0s; calls 3, writes 1, points unknown
     ",
       "deliver: issue-close 3.0s; calls 3, writes 1, points unknown

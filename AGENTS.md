@@ -2,8 +2,8 @@
 
 Read [principles](docs/principles.md) before starting work.
 
-Read README.md and docs/architecture.md before editing. Generated references
-live in [docs/reference](docs/reference/commands.md); regenerate with `make references`.
+Read README.md and docs/architecture.md before editing. Use `i247 <verb> --help` / `--schema` for command details. Configuration and workflow
+[references](docs/reference/configuration.md) are regenerated on main by `deliver`, never in PRs.
 Approved GitHub issues and explicit manual reconciliation define scope. Use i247 for factory verbs and Make targets for repository checks/setup. Work on
 feature branches and open PRs; never push ordinary changes to main.
 

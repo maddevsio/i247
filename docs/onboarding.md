@@ -349,3 +349,7 @@ GitHub issue URLs.
 active ADR ids and titles only. Reviewer and acceptor briefings accept the same
 issue selector. Without a task, briefing does not load an ADR list. Open individual
 records with `adr show` when needed. Projects without a catalog have no matches.
+
+Configuration and workflow references are refreshed on main by factory `deliver`
+after merge, in the same delivery. Do not regenerate them in PRs. Use
+`i247 <verb> --help` / `--schema` for current command inputs.

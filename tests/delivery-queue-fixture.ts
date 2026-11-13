@@ -11,6 +11,8 @@ import { bodyTime, canonicalState, canonicalText, taskUrl } from './github-fixtu
 import { temporaryDirectory } from './temp-directory.js';
 export const queueState = {} as { config: ReturnType<typeof configuration>; native: ReturnType<typeof nativeGithubFixture>; issues: Map<number, { number: number; body: string; html_url: string; state: string; labels: { name: string }[] }>; pulls: Map<number, { number: number; head: { sha: string; ref?: string; repo: { full_name: string } }; base: { sha: string; ref: string }; state: string; draft: boolean; mergeable: boolean; merged: boolean; merge_commit_sha: string | null; html_url: string; body: string; user: { login: string } }>; behind: Set<number>; branches: Set<string>; merged: number[]; failure: string; cleanBaseMerge: boolean; prepareMerge: boolean; rejectPush: boolean; currentPr: number; advanceBase: boolean; liveBase: string; parents: Map<string, string>; dispatches: string[] };
 
+vi.mock('../src/delivery-references.ts', () => ({ publishDeliveryReferences: vi.fn() }));
+
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 
 export const root = 'repos/maddevsio/i247';

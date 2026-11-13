@@ -13,6 +13,7 @@ function fixture() {
     compareBase: () => { calls.push('compare'); return { ref: 'main', behind: 0 }; },
     merge: sha => { expect(sha).toBe(candidateSha); calls.push('merge'); pull.merged = true; },
     pull: () => { calls.push('readback'); return pull; },
+    references: (base, head) => { expect([base, head]).toEqual(['main', candidateSha]); calls.push('references'); },
     cleanup: head => { expect(head).toEqual(pull.head); calls.push('cleanup'); return 'deleted'; },
     issue: () => { calls.push('issue'); return { state: closed ? 'closed' : 'open', body: 'closed body' }; },
     close: () => { calls.push('close'); closed = true; },
@@ -27,10 +28,10 @@ function fixture() {
 it('delivers through a test forge with guarded ordering and retry observations', () => {
   const f = fixture();
   expect(f.run()).toMatchObject({ head: candidateSha, merged: true, closed: true, promoted: [9] });
-  expect(f.calls).toEqual(['readiness', 'compare', 'merge', 'readback', 'cleanup', 'issue', 'close', 'issue', 'record', 'labels', 'dependents']);
+  expect(f.calls).toEqual(['readiness', 'compare', 'merge', 'readback', 'references', 'cleanup', 'issue', 'close', 'issue', 'record', 'labels', 'dependents']);
   f.calls.length = 0;
   f.run();
-  expect(f.calls).toEqual(['readiness', 'readback', 'cleanup', 'issue', 'issue', 'record', 'labels', 'dependents']);
+  expect(f.calls).toEqual(['readiness', 'readback', 'references', 'cleanup', 'issue', 'issue', 'record', 'labels', 'dependents']);
 });
 
 it('refuses a newly behind base before merge', () => {
@@ -46,4 +47,14 @@ it.each(['unmerged', 'changed', 'closure'])('stops at failed %s readback', mode 
   else f.forge.pull = () => ({ ...f.pull, merged: mode !== 'unmerged', head: { ...f.pull.head, sha: 'b'.repeat(40) } });
   expect(f.run).toThrow(mode === 'closure' ? 'Issue closure readback failed' : 'Merge readback failed');
   expect(f.calls).not.toContain('record');
+});
+
+it('leaves merged delivery open after reference failure and retries the reference step', () => {
+  const f = fixture();
+  f.forge.references = vi.fn().mockImplementationOnce(() => { throw new Error('retry deliver'); });
+  expect(f.run).toThrow('retry deliver');
+  expect(f.pull.merged).toBe(true);
+  expect(f.calls).not.toContain('close');
+  expect(f.run()).toMatchObject({ merged: true, closed: true });
+  expect(f.forge.references).toHaveBeenCalledTimes(2);
 });
