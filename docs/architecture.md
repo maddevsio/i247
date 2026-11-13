@@ -1,6 +1,6 @@
 # Architecture
 
-The [ADR catalog](adr/README.md) records accepted decisions and their reasons;
+The [Architecture decision catalog](adr/README.md) records accepted decisions and their reasons;
 acceptance does not imply implementation has shipped.
 
 Use `i247 <verb> --help` / `--schema` for available entry points and the
@@ -8,8 +8,10 @@ Use `i247 <verb> --help` / `--schema` for available entry points and the
 `i247 config reference` renders a compact schema view; `i247 config show` observes operational values.
 
 See the [worker protocol](worker-protocol.md) and [quality rules](../AGENTS.md)
-when changing the implementation. Per-verb Zod schemas derive from the verb table
-in `src/commands/commands.json`; flags, JSON and front matter + Markdown share validation, help and schema generation.
+when changing the implementation. Per-verb directory entries in `src/commands/<verb>/entry.ts` register their
+metadata and execution. Directory discovery assembles the catalog and Zod schemas; flags, JSON and front matter + Markdown share validation, help and schema generation. The legacy `commands.json` snapshot
+is retained for smoke compatibility with older runtime installations; new verbs
+do not edit it.
 The Markdown decoder maps scalar front matter and the unchanged body to that
 same request object; encoding metadata declares each supported verb’s body field.
 Command lifecycle descriptions remain in the [write-command reference](task-verbs.md).
@@ -69,3 +71,14 @@ reads while preserving existing readiness verdicts and refusals; the normal-path
 budget does not create a new refusal condition. Already verified exact-head CI in the
 same command is reused. Publication mutations and their safety readbacks remain
 separate from this read snapshot.
+
+`i247 conflict-hotspots --since 1d` reads Git merge history across all local refs and counts each
+file with a manual merge resolution once per merge, ordered by count then path.
+Durations accept positive integer seconds, minutes, hours, days or weeks (`s/m/h/d/w`).
+Use `--format json` for the same counts as structured data.
+
+New verb flags are scoped to that verb; existing registrations explicitly retain
+the legacy global option vocabulary for compatibility. Command entry modules
+only register side effects and cannot export symbols; the organisation gate
+enforces this boundary. The hotspot report skips octopus merges because Git
+cannot produce remerge diffs for them.

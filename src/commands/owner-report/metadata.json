@@ -1,0 +1,8 @@
+{
+  "name": "owner-report",
+  "inputs": "--input-file snapshot.json [--format text|json|html]",
+  "description": "Render saved factory snapshots without new observations",
+  "permission": null,
+  "order": 36,
+  "globalOptions": true
+}

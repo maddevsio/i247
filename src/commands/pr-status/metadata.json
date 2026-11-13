@@ -1,0 +1,8 @@
+{
+  "name": "pr-status",
+  "inputs": "--project id [--config path] --pr N --issue N [--format text|json]",
+  "description": "Read current PR readiness",
+  "permission": null,
+  "order": 5,
+  "globalOptions": true
+}

@@ -220,8 +220,8 @@ Record this dialog's actual thread ID in `projects.notetaker.supervisor.threadId
 for the existing coordinator question channel. Set `deliveryAuthority` separately
 only when the owner delegates that authority and scope. Start/resume the coordinator
 with its own briefing; it routes routine work and specialists. Supervisor briefing
-lists board, capacity, task-new/task-edit and finding. ADR curation uses reviewed
-repository changes; no ADR authoring command exists yet.
+lists board, capacity, task-new/task-edit and finding. Decision curation uses reviewed
+repository changes; no decision authoring command exists yet.
 
 ## 7. Launch the coordinator
 
@@ -319,9 +319,9 @@ new commands or work authorized by this guide:
 
 Set `projects.<id>.decisions` to a catalog path relative to the project root
 (default `docs/adr`). Copy this repository's `docs/adr/template.md` and `tags.json`,
-and create `active/` and `archived/` directories and an empty generated README
-using the same catalog format. Keep project issue URLs and evidence in the template.
-The vocabulary in `tags.json` is shared by ADR tags and task area labels:
+and create `active/` and `archived/` directories and a static README of naming
+and supersession rules. Keep project issue URLs and evidence in the template.
+The vocabulary in `tags.json` is shared by decision tags and task area labels:
 `area:cli` matches tag `cli` (bare vocabulary labels also match). Unknown areas
 match nothing; matching is exact, without semantic search.
 
@@ -329,25 +329,26 @@ Use the project's configured selector with each command:
 
 ```sh
 i247 adr list --project example --tag cli --status accepted
-i247 adr show 0001 --project example
+i247 adr show decision-title --project example
 i247 adr new --project example --title 'Decision title' --tags cli,verification
-i247 adr supersede 0001 0002 --project example
+i247 adr supersede prior-decision replacement-decision --project example
 i247 adr check --project example
 ```
 
-`new` copies the local template, chooses the next id across both directories,
-and updates the index. Edit the generated decision and evidence before committing.
-`supersede` requires two active decisions, records both links, archives the old
-record and updates the index. Run commands with one catalog writer; commit all
-changed catalog files together. All commands support `--format json`.
+`new` copies the local template and derives the id from the title, refusing a
+slug that already exists in either directory. Edit the decision and evidence
+before committing. There is no committed index; `list` reads the current catalog.
+`supersede` requires two active decisions, records both links and archives the old
+record. Keep one writer per conflicting decision; distinct additions share no
+mutable file. All commands support `--format json`.
 Add `i247 adr check --config /path/to/factory.yaml --project example` to the
 project's own `make check`. The validator checks metadata, vocabulary, body,
-status directories, links and the generated index, including other repositories'
+status directories and references against the real catalog, including other repositories'
 GitHub issue URLs.
 
 `task-status --issue N` and `briefing --role implementer --issue N` show matching
-active ADR ids and titles only. Reviewer and acceptor briefings accept the same
-issue selector. Without a task, briefing does not load an ADR list. Open individual
+active decision ids and titles only. Reviewer and acceptor briefings accept the same
+issue selector. Without a task, briefing does not load a decision list. Open individual
 records with `adr show` when needed. Projects without a catalog have no matches.
 
 Use `i247 config reference --format text|md|html` for a compact schema-derived

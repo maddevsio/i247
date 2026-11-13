@@ -107,4 +107,4 @@ review, or product acceptance. Unit tests control process, filesystem and clock
 boundaries; the live probes are separate read-only evidence.
 
 Existing legacy storage is reused in place; new installations use i247. See
-[rename compatibility](adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.
+[rename compatibility](adr/active/i247-compatible-rename.md) for runtime, cache and lock fallback.

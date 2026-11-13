@@ -1,4 +1,8 @@
 import * as fs from 'node:fs';
+import * as childProcess from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { temporaryDirectory } from './temp-directory.js';
 import { afterAll, expect, vi } from 'vitest';
 import { runMain } from '../../src/cli/main-entry.js';
 import { fixtureConfigFile } from './fixture.js';
@@ -40,4 +44,14 @@ export async function invokeMainInput(command: string, input: string) {
   const read = vi.spyOn(fs, 'readFileSync').mockReturnValueOnce(input);
   try { return await invokeMain([command, '--input', '-']); }
   finally { read.mockRestore(); }
+}
+
+/** A real CLI subprocess with a private filesystem boundary. */
+export function mainProcessFixture(prefix: string) {
+  const directory = temporaryDirectory(prefix);
+  return {
+    ...directory,
+    file: (name: string, text: string) => { const path = join(directory.path, name); writeFileSync(path, text); return path; },
+    run: (args: string[], options: childProcess.SpawnSyncOptionsWithStringEncoding = { encoding: 'utf8' }) => childProcess.spawnSync(process.execPath, ['dist/main.js', ...args], options),
+  };
 }
