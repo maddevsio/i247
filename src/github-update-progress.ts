@@ -1,3 +1,4 @@
+import { VerbRefusal } from './verb-refusal.js';
 import { z } from 'zod';
 import { type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
@@ -6,7 +7,7 @@ import { github, type ReadinessConfig } from './pr-observation.js';
 import { observeTask } from './task-observation.js';
 
 function owned(state: BodyState, actor: Actor) {
-  if (!state.assignment?.active || state.assignment.role !== actor.role || state.assignment.sessionId !== actor.sessionId) throw new Error('Active GitHub assignment ownership required');
+  if (!state.assignment?.active || state.assignment.role !== actor.role || state.assignment.sessionId !== actor.sessionId) throw new VerbRefusal('Active GitHub assignment ownership required; next: Read task-status and reconcile the current assignment and PR head before retrying');
   return state.assignment;
 }
 
@@ -16,7 +17,7 @@ import { sha } from './github-update-input.js';
 
 export function applyWorkerUpdate(config: FactoryConfig, actor: Actor, input: Update, state: BodyState, settings: ReadinessConfig, now: string) {
 
-  if (actor.role === config.topology.coordinator) throw new Error('Coordinator cannot author specialist progress/reconciliation');
+  if (actor.role === config.topology.coordinator) throw new VerbRefusal('Coordinator cannot author specialist progress/reconciliation; next: Read task-status and reconcile the current assignment and PR head before retrying');
 
   owned(state, actor);
   if (input.action === 'checkpoint' || input.action === 'start') checkpointUpdate(actor, input, state, now);
@@ -33,11 +34,11 @@ function checkpointUpdate(actor: Actor, input: Extract<Update, { action: 'checkp
 
   const assignment = owned(state, actor);
 
-  if (assignment.id !== input.assignmentId || assignment.workCycle !== input.workCycle) throw new Error('Current primary assignment ID/cycle required');
+  if (assignment.id !== input.assignmentId || assignment.workCycle !== input.workCycle) throw new VerbRefusal('Current primary assignment ID/cycle required; next: Read task-status and reconcile the current assignment and PR head before retrying');
 
   const previous = state.execution;
 
-  if (input.action === 'start' && previous) throw new Error('Execution already recorded; cannot backdate start');
+  if (input.action === 'start' && previous) throw new VerbRefusal('Execution already recorded; cannot backdate start; next: Read task-status and reconcile the current assignment and PR head before retrying');
 
   state.execution = { ...previous, ...input.facts, assignmentId: assignment.id, workCycle: assignment.workCycle,
     startedAt: input.action === 'start' ? now : previous?.startedAt ?? null,
@@ -48,13 +49,13 @@ function resultUpdate(actor: Actor, input: Extract<Update, { action: 'progress' 
 
   const assignment = owned(state, actor);
 
-  if (assignment.workCycle !== input.workCycle) throw new Error('Stale work cycle');
+  if (assignment.workCycle !== input.workCycle) throw new VerbRefusal('Stale work cycle; next: Read task-status and reconcile the current assignment and PR head before retrying');
 
   const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
 
-  if (head.head.sha !== input.progress.sha) throw new Error('Result SHA differs from actual PR head');
+  if (head.head.sha !== input.progress.sha) throw new VerbRefusal('Result SHA differs from actual PR head; next: Read task-status and reconcile the current assignment and PR head before retrying');
 
-  if (input.progress.outcomes?.some(result => !assignment.scope.includes(result.id) || !settings.outcomes.some(row => row.id === result.id && row.source === 'result'))) throw new Error('Result outside owned configured criterion scope');
+  if (input.progress.outcomes?.some(result => !assignment.scope.includes(result.id) || !settings.outcomes.some(row => row.id === result.id && row.source === 'result'))) throw new VerbRefusal('Result outside owned configured criterion scope; next: Read task-status and reconcile the current assignment and PR head before retrying');
 
   const previous = state.progress;
 
