@@ -10,14 +10,14 @@ export function nativeGraph(initial: NativeIssue[], operations: NativeOperation[
   for (const operation of operations) {
     if (!issues.has(operation.issue)) {
       const reference = [...issues.values()].flatMap(issue => issue.blocking.nodes).find(ref => ref.id === operation.issue);
-      if (!reference) throw new VerbRefusal('Migration operation refers to an unknown issue');
+      if (!reference) throw new VerbRefusal('Native operation refers to an unknown issue');
       const issue = resolveNativeReference(reference);
       issues.set(issue.id, issue);
     }
   }
   expandGraph(issues);
   for (const operation of operations) {
-    if (operation.to && ['parent', 'dependency'].includes(operation.kind) && !issues.has(operation.to)) throw new VerbRefusal('Migration operation target is unknown');
+    if (operation.to && ['parent', 'dependency'].includes(operation.kind) && !issues.has(operation.to)) throw new VerbRefusal('Native operation target is unknown');
   }
   for (const kind of ['parent', 'dependency'] as const) {
     const edges = new Map([...issues.values()].map(issue => [issue.id, kind === 'parent' ? issue.parent ? [issue.parent.id] : [] : issue.blockedBy.nodes.map(value => value.id)]));
@@ -32,9 +32,9 @@ export function nativeGraph(initial: NativeIssue[], operations: NativeOperation[
 
 export function resolveNativeReference(reference: NativeReference) {
   const match = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/([1-9][0-9]*)$/.exec(reference.url);
-  if (!match) throw new VerbRefusal('Migration native relation URL invalid');
+  if (!match) throw new VerbRefusal('Native relation URL invalid');
   const issue = readNativeIssue(match[1], Number(match[2]));
-  if (issue.id !== reference.id) throw new VerbRefusal('Migration native relation identity mismatch');
+  if (issue.id !== reference.id) throw new VerbRefusal('Native relation identity mismatch');
   return issue;
 }
 
@@ -42,7 +42,7 @@ function rejectCycles(edges: Map<string, string[]>) {
   const visiting = new Set<string>();
   const visited = new Set<string>();
   const visit = (id: string) => {
-    if (visiting.has(id)) throw new VerbRefusal('Migration contains a native hierarchy/dependency cycle');
+    if (visiting.has(id)) throw new VerbRefusal('Native plan contains a hierarchy/dependency cycle');
     if (visited.has(id)) return;
     visiting.add(id);
     for (const next of edges.get(id)!) visit(next);

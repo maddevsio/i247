@@ -132,12 +132,6 @@
     "permission": "github.update"
   },
   {
-    "name": "metadata-migrate",
-    "inputs": "--project id --role coordinator --session actual-thread-id --plan path [--digest approved-digest --apply|--rollback --format text|json]",
-    "description": "Plan or explicitly apply approved native issue metadata migration",
-    "permission": "github.update"
-  },
-  {
     "name": "task-new",
     "inputs": "--project id --role coordinator|supervisor --session actual-thread-id --title text --input-file file.md [--priority name --type Task --parent #N --depends #N,#M --blocks #N --found-in #N --state ready|auto|backlog --dry-run --format text|json]",
     "description": "Create a task through the validated template (supervisor or coordinator)",

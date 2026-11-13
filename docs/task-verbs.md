@@ -377,4 +377,4 @@ GitHub's actual rate-limit refusal remains the hard floor; no numeric floor is
 introduced. Other priorities still stop at the reserve; unknown capacity remains
 unknown.
 
-See [native metadata and migration](native-metadata.md) for option mappings, explicit relation edits and the approved one-time cutover.
+See [native metadata](native-metadata.md) for option mappings and explicit relation edits.
