@@ -1,5 +1,5 @@
 import { requireMigrationBodyWritable } from './metadata-authority.js';
-import { migrationGraph } from './metadata-graph.js';
+import { nativeGraph } from './native-graph.js';
 import { digest } from './github-requirements.js';
 import { z } from 'zod';
 import { legacyMetadata } from './metadata-legacy.js';
@@ -10,9 +10,8 @@ import type { NativeIssue } from './native-schema.js';
 import type { MigrationSource } from './metadata-source.js';
 import { VerbRefusal } from './verb-refusal.js';
 
-export const migrationOperation = z.object({ kind: z.enum(['priority', 'type', 'parent', 'dependency']), issue: z.string(), from: z.string().nullable(), to: z.string().nullable(), field: z.string().optional() }).refine(operation => operation.from !== operation.to && (!['parent', 'dependency'].includes(operation.kind) || (operation.from === null) !== (operation.to === null)) && (operation.kind !== 'priority' || Boolean(operation.field)), 'Invalid native migration operation');
-export const migrationItem = z.object({ number: z.number().int().positive(), id: z.string(), beforeBody: z.string(), afterBody: z.string(), beforeLabels: z.array(z.object({ id: z.string(), name: z.string() })), removeLabels: z.array(z.string()) });
-export const migrationManifest = z.object({ version: z.literal(1), repository: z.string(), revision: z.string().regex(/^[a-f0-9]{40}$/), configDigest: z.string(), catalogDigest: z.string(), operations: z.array(migrationOperation), items: z.array(migrationItem), targets: z.record(z.string(), z.object({ repository: z.string(), number: z.number().int().positive() })) });
+const migrationItem = z.object({ number: z.number().int().positive(), id: z.string(), beforeBody: z.string(), afterBody: z.string(), beforeLabels: z.array(z.object({ id: z.string(), name: z.string() })), removeLabels: z.array(z.string()) });
+export const migrationManifest = nativePlans.nativePlanSchema.extend({ items: z.array(migrationItem) });
 export type MigrationManifest = z.infer<typeof migrationManifest>;
 
 /** Planning resolves all references first. No source cleanup is planned before conflicts are checked. */
@@ -37,7 +36,7 @@ export function planMigration(repository: string, revision: string, configDigest
     items.push({ number: source.number, id: source.id, beforeBody: source.body ?? '', afterBody: legacy.body, beforeLabels: source.labels.nodes, removeLabels: legacy.removeLabels });
   }
   const unique = nativePlans.orderNativeOperations([...new Map(operations.map(operation => [JSON.stringify(operation), operation])).values()]);
-  const graph = migrationGraph([...issues.values()], unique);
+  const graph = nativeGraph([...issues.values()], unique);
   const targets = Object.fromEntries(graph.map(issue => [issue.id, { repository: issue.url.slice('https://github.com/'.length).split('/issues/')[0], number: issue.number }]));
   return migrationManifest.parse({ version: 1, repository, revision, configDigest, catalogDigest: digest(catalog), operations: unique, items, targets });
 }

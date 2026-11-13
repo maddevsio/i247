@@ -1,21 +1,23 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import * as nativePlans from './native-plan.js';
+import * as nativeRelations from './native-graph.js';
+import * as nativePlanStore from './native-plan-store.js';
 import type { FactoryConfig } from './config.js';
 import { requireNativeIssueType } from './native-admission.js';
 import { nativeCatalog, nativeType, nativeOption } from './native-catalog.js';
 import { readNativeIssue } from './native-read.js';
-import { planNative, requireCatalogPlan, type NativeIntent } from './native-plan.js';
-import { migrationGraph, resolveNativeReference } from './metadata-graph.js';
 import { digest } from './github-requirements.js';
-import { saveMigrationPlan, loadMigrationPlan, executeMigration } from './metadata-journal.js';
+import { publishNativeBatch } from './native-write.js';
+import { acquireLock } from './node-lock.js';
 import { priorityOptions } from './native-priority.js';
 import { references } from './task-template.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 /** Explicit switches are the only relationship input; omission preserves existing native values. */
-export function taskNativeIntent(repository: string, values: Record<string, string | boolean | undefined>, priorities: FactoryConfig['projects'][string]['priorities'], creating: boolean): NativeIntent {
-  const intent: NativeIntent = {};
+export function taskNativeIntent(repository: string, values: Record<string, string | boolean | undefined>, priorities: FactoryConfig['projects'][string]['priorities'], creating: boolean): nativePlans.NativeIntent {
+  const intent: nativePlans.NativeIntent = {};
   for (const [key, field] of [['parent', 'parent'], ['depends', 'blockedBy'], ['blocks', 'blocking']] as const) {
     if (values[key] === undefined && !creating) continue;
     if (values[key] !== undefined && typeof values[key] !== 'string') throw new VerbRefusal('Native relationship switches require text references');
@@ -36,32 +38,35 @@ export function taskNativeIntent(repository: string, values: Record<string, stri
 }
 
 /** Reuse the durable native journal for task publication; never re-plan an uncertain write. */
-export function publishTaskNative(project: FactoryConfig['projects'][string], number: number, intent: NativeIntent, requestId: string, session: string) {
+export function publishTaskNative(project: FactoryConfig['projects'][string], number: number, intent: nativePlans.NativeIntent, requestId: string, session: string) {
   const repository = project.githubReadiness!.repository;
   const path = join(project.root, '.state', 'native-metadata', digest({ repository, requestId }) + '.json');
   let manifest;
   try {
     const saved = JSON.parse(readFileSync(path, 'utf8'));
-    manifest = loadMigrationPlan(path, saved.digest);
+    manifest = nativePlanStore.loadNativePlan(path, saved.digest, nativePlans.nativePlanSchema);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     const current = readNativeIssue(repository, number);
     const catalog = nativeCatalog(repository);
-    const operations = planNative(current, intent, catalog);
+    const operations = nativePlans.planNative(current, intent, catalog);
     const refs = [intent.parent, ...intent.blockedBy ?? [], ...intent.blocking ?? []].filter(ref => ref !== null && ref !== undefined);
-    const graph = migrationGraph([current, ...refs.map(resolveNativeReference)], operations);
+    const graph = nativeRelations.nativeGraph([current, ...refs.map(nativeRelations.resolveNativeReference)], operations);
     const targets = Object.fromEntries(graph.map(issue => [issue.id, { repository: issue.url.slice('https://github.com/'.length).split('/issues/')[0], number: issue.number }]));
-    manifest = { version: 1 as const, repository, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: project.root, encoding: 'utf8' }).trim(), configDigest: digest({ issue: number, intent: taskNativeKey(intent) }), catalogDigest: digest(catalog), operations, items: [], targets };
-    saveMigrationPlan(path, manifest);
+    manifest = nativePlans.nativePlanSchema.parse({ version: 1, repository, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: project.root, encoding: 'utf8' }).trim(), configDigest: digest({ issue: number, intent: taskNativeKey(intent), session }), catalogDigest: digest(catalog), operations, targets });
+    nativePlanStore.saveNativePlan(path, manifest, nativePlans.nativePlanSchema);
   }
-  if (manifest.repository !== repository || manifest.configDigest !== digest({ issue: number, intent: taskNativeKey(intent) })) throw new VerbRefusal('Task native intent changed; reconcile before retry');
+  if (manifest.repository !== repository || manifest.configDigest !== digest({ issue: number, intent: taskNativeKey(intent), session })) throw new VerbRefusal('Task native intent changed; reconcile before retry');
   const catalog = nativeCatalog(repository);
   if (manifest.catalogDigest !== digest(catalog)) throw new VerbRefusal('Native field/type definitions changed since planning; reconcile before retry');
-  requireCatalogPlan(manifest.operations, catalog);
-  return executeMigration(path + '.journal', manifest, session);
+  nativePlans.requireCatalogPlan(manifest.operations, catalog);
+  const release = acquireLock(path + '.lock.d');
+  if (!release) throw new VerbRefusal('Native metadata publication busy; retry the same command');
+  try { publishNativeBatch(manifest); } finally { release(); }
+  return { completed: manifest.operations.length };
 }
 
-export function taskNativeKey(intent: NativeIntent) {
+export function taskNativeKey(intent: nativePlans.NativeIntent) {
   return { priority: intent.priority, type: intent.type, parent: intent.parent === undefined ? undefined : intent.parent?.id ?? null,
     blockedBy: intent.blockedBy?.map(ref => ref.id).sort(), blocking: intent.blocking?.map(ref => ref.id).sort() };
 }
@@ -77,7 +82,7 @@ export function prepareTaskNative(project: FactoryConfig['projects'][string], va
   if (current && intent.type === undefined) requireNativeIssueType(current);
   if (!current) assertCreationDependencies(intent);
   const dependencies = current ? intent.blockedBy ?? current.blockedBy.nodes : intent.blockedBy!;
-  return { intent, changes: current ? planNative(current, intent, catalog) : [],
+  return { intent, changes: current ? nativePlans.planNative(current, intent, catalog) : [],
     ready: dependencies.every(issue => issue.state === 'CLOSED') };
 }
 
@@ -91,7 +96,7 @@ export function taskAdmissionLabels(project: FactoryConfig['projects'][string], 
   return [...labels.map(label => label.name).filter(name => !managed.includes(name.toLowerCase())), desired];
 }
 
-function assertCreationDependencies(intent: NativeIntent) {
+function assertCreationDependencies(intent: nativePlans.NativeIntent) {
   const blocked = new Set(intent.blocking?.map(reference => reference.id));
   const visited = new Set<string>();
   const pending = [...intent.blockedBy!];
@@ -99,7 +104,7 @@ function assertCreationDependencies(intent: NativeIntent) {
     if (blocked.has(reference.id)) throw new VerbRefusal('New task dependencies would create a cycle');
     if (visited.has(reference.id)) continue;
     visited.add(reference.id);
-    pending.push(...resolveNativeReference(reference).blockedBy.nodes);
+    pending.push(...nativeRelations.resolveNativeReference(reference).blockedBy.nodes);
   }
 }
 

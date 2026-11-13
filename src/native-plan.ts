@@ -2,12 +2,16 @@ import type { NativeIssue, NativeReference } from './native-schema.js';
 import { nativePriority } from './native-read.js';
 import { nativeOption, nativeType, type nativeCatalog } from './native-catalog.js';
 import { VerbRefusal } from './verb-refusal.js';
+import { z } from 'zod';
 
 export type NativeIntent = {
   priority?: string | null; type?: string | null; parent?: NativeReference | null;
   blockedBy?: NativeReference[]; blocking?: NativeReference[];
 };
 export type NativeOperation = { kind: 'priority' | 'type' | 'parent' | 'dependency'; issue: string; from: string | null; to: string | null; field?: string };
+const operationSchema = z.object({ kind: z.enum(['priority', 'type', 'parent', 'dependency']), issue: z.string(), from: z.string().nullable(), to: z.string().nullable(), field: z.string().optional() }).refine(operation => operation.from !== operation.to && (!['parent', 'dependency'].includes(operation.kind) || (operation.from === null) !== (operation.to === null)) && (operation.kind !== 'priority' || Boolean(operation.field)), 'Invalid native operation');
+export const nativePlanSchema = z.object({ version: z.literal(1), repository: z.string(), revision: z.string().regex(/^[a-f0-9]{40}$/), configDigest: z.string(), catalogDigest: z.string(), operations: z.array(operationSchema), targets: z.record(z.string(), z.object({ repository: z.string(), number: z.number().int().positive() })) });
+export type NativePlan = z.infer<typeof nativePlanSchema>;
 
 /** A pure deterministic delta. Omitted properties preserve; explicit null/[] clear. */
 export function planNative(issue: NativeIssue, intent: NativeIntent, catalog: ReturnType<typeof nativeCatalog>): NativeOperation[] {

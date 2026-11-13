@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { migrationGraph, resolveNativeReference } from '../src/metadata-graph.js';
+import { nativeGraph, resolveNativeReference } from '../src/native-graph.js';
 import { nativeFixture, nativeProcess, nativeRate } from './native-fixture.js';
 import { priorityOptions } from '../src/native-priority.js';
 
@@ -10,9 +10,9 @@ it('follows native cross-repository prerequisite ancestry before validating a ne
   first.blockedBy.nodes = [other];
   other.parent = nativeFixture(3);
   const process = nativeProcess((_query, variables) => ({ repository: { issue: variables.owner === 'another' ? other : { ...nativeFixture(3), parent: null } }, rateLimit: nativeRate }));
-  expect(migrationGraph([first], [])).toHaveLength(3);
+  expect(nativeGraph([first], [])).toHaveLength(3);
   expect(process.calls[0].variables.owner).toBe('another');
-  expect(() => migrationGraph([first], [{ kind: 'dependency', issue: other.id, from: null, to: first.id }])).toThrow('cycle');
+  expect(() => nativeGraph([first], [{ kind: 'dependency', issue: other.id, from: null, to: first.id }])).toThrow('cycle');
   expect(() => resolveNativeReference({ ...other, url: 'https://invalid.test/issues/2' })).toThrow('URL invalid');
   process.execute.mockReturnValue(JSON.stringify({ data: { repository: { issue: { ...other, id: 'wrong' } }, rateLimit: nativeRate } }));
   expect(() => resolveNativeReference(other)).toThrow('identity mismatch');
@@ -21,8 +21,8 @@ it('follows native cross-repository prerequisite ancestry before validating a ne
 it('detects parent cycles separately and retains diamond graphs without duplicate visits', () => {
   const first = nativeFixture(); const second = nativeFixture(2); const third = nativeFixture(3);
   first.parent = second; third.parent = second;
-  expect(migrationGraph([first, second, third], [])).toHaveLength(3);
-  expect(() => migrationGraph([first, second], [{ kind: 'parent', issue: second.id, from: null, to: first.id }])).toThrow('cycle');
+  expect(nativeGraph([first, second, third], [])).toHaveLength(3);
+  expect(() => nativeGraph([first, second], [{ kind: 'parent', issue: second.id, from: null, to: first.id }])).toThrow('cycle');
 });
 
 it('maps config names to native options and refuses absent or colliding custom mappings', () => {
@@ -36,9 +36,9 @@ it('resolves inverse-operation targets and rejects unknown targets instead of in
   const first = nativeFixture(); const second = nativeFixture(2);
   first.blocking.nodes = [second];
   nativeProcess(() => ({ repository: { issue: second }, rateLimit: nativeRate }));
-  expect(migrationGraph([first], [{ kind: 'dependency', issue: second.id, from: first.id, to: null }])).toHaveLength(2);
-  expect(() => migrationGraph([first], [{ kind: 'dependency', issue: 'missing', from: null, to: first.id }])).toThrow('unknown issue');
-  expect(() => migrationGraph([first], [{ kind: 'dependency', issue: first.id, from: null, to: 'missing' }])).toThrow('target is unknown');
+  expect(nativeGraph([first], [{ kind: 'dependency', issue: second.id, from: first.id, to: null }])).toHaveLength(2);
+  expect(() => nativeGraph([first], [{ kind: 'dependency', issue: 'missing', from: null, to: first.id }])).toThrow('unknown issue');
+  expect(() => nativeGraph([first], [{ kind: 'dependency', issue: first.id, from: null, to: 'missing' }])).toThrow('target is unknown');
 });
 
 it('validates the final directed graph when an edit reverses a dependency', () => {
@@ -48,5 +48,5 @@ it('validates the final directed graph when an edit reverses a dependency', () =
     { kind: 'dependency' as const, issue: second.id, from: first.id, to: null },
     { kind: 'dependency' as const, issue: first.id, from: null, to: second.id },
   ];
-  expect(migrationGraph([first, second], operations)).toHaveLength(2);
+  expect(nativeGraph([first, second], operations)).toHaveLength(2);
 });

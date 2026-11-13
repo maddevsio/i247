@@ -1,16 +1,16 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { executeMigration, loadMigrationPlan, saveMigrationPlan } from '../src/metadata-journal.js';
+import { executeMigration as runMigration } from '../src/metadata-journal.js';
 import { cleanupMigration, observeMigrationSource } from '../src/metadata-cleanup.js';
 import { migrationSources, type MigrationSource } from '../src/metadata-source.js';
 import type { MigrationManifest } from '../src/metadata-plan.js';
 import { nativeFixture, nativePage, nativeProcess, nativeRate } from './native-fixture.js';
 import { newTaskState } from '../src/task-metadata.js';
-import { replaceBodyState } from '../src/github-body.js';
+import * as bodyState from '../src/github-body.js';
 import { temporaryDirectory } from './temp-directory.js';
 import { acquireLock } from '../src/node-lock.js';
-import { digest } from '../src/github-requirements.js';
+import { commandReceipt, finishCommand } from '../src/command-receipt.js';
 import { migrationManifest } from '../src/metadata-plan.js';
 
 function manifest(): MigrationManifest {
@@ -34,20 +34,6 @@ function scenario() {
   return { issue, source, process, failNext: () => { uncertain = true; } };
 }
 
-it('pins immutable dry-run plans and refuses digest or journal binding changes', () => {
-  const temp = temporaryDirectory('native-plan-');
-  try {
-    const path = `${temp.path}/nested/plan.json`;
-    const plan = manifest();
-    const digest = saveMigrationPlan(path, plan);
-    expect(loadMigrationPlan(path, digest)).toEqual(plan);
-    expect(() => loadMigrationPlan(path, 'other')).toThrow('digest mismatch');
-    expect(saveMigrationPlan(path, plan)).toBe(digest);
-    writeFileSync(path, JSON.stringify({ manifest: { ...plan, configDigest: 'changed' }, digest }));
-    expect(() => loadMigrationPlan(path, digest)).toThrow('digest mismatch');
-  } finally { temp.remove(); }
-});
-
 it('persists before an uncertain write, resumes by observation, repeats without writes and compensates', () => {
   const temp = temporaryDirectory('native-journal-');
   try {
@@ -56,7 +42,7 @@ it('persists before an uncertain write, resumes by observation, repeats without 
     const plan = manifest();
     failNext();
     expect(() => executeMigration(path, plan, 'session')).toThrow('Uncertain response');
-    expect(JSON.parse(readFileSync(path, 'utf8')).pending).toBe(0);
+    expect(JSON.parse(readFileSync(path, 'utf8')).receipt.command.finishedAt).toBeNull();
     expect(issue.issueType?.id).toBe('task');
     expect(source.body).toBe('Legacy.');
     expect(executeMigration(path, plan, 'session').completed).toBe(2);
@@ -119,7 +105,7 @@ it('inventories paginated open sources and labels and refuses pagination stalls'
 it('refuses cleanup of newer canonical metadata while keeping its source intact', () => {
   const { source, process } = scenario();
   const state = newTaskState('https://github.com/org/repo/issues/1', 'Legacy.', '2026-11-13T00:00:00Z');
-  const body = replaceBodyState('Legacy.', state).replace('"schemaVersion": 1', '"schemaVersion": 2');
+  const body = bodyState.replaceBodyState('Legacy.', state).replace('"schemaVersion": 1', '"schemaVersion": 2');
   source.body = body;
   const item = { ...manifest().items[0], beforeBody: body, afterBody: body.replace('Legacy.', 'Native.') };
   expect(() => cleanupMigration(item, 'org/repo', false)).toThrow('metadata written by a newer factory');
@@ -140,6 +126,21 @@ it('refuses changed source and foreign body targets before native writes', () =>
   } finally { temp.remove(); }
 });
 
+it.each(['parent', 'dependency'] as const)('preflights unchanged source of a %s peer before native relation writes', kind => {
+  const temp = temporaryDirectory('native-peer-preflight-');
+  try {
+    const source = scenario().source;
+    const peer = { ...source, id: 'issue-2', number: 2, body: 'Concurrent peer edit', labels: { nodes: [], pageInfo: nativePage } };
+    const process = nativeProcess((_query, variables) => ({ node: { ...(variables.id === peer.id ? peer : source), repository: { nameWithOwner: 'org/repo' } }, rateLimit: nativeRate }));
+    const plan = manifest();
+    plan.operations = [{ kind, issue: source.id, from: null, to: peer.id }];
+    plan.items.push({ id: peer.id, number: 2, beforeBody: 'Peer.', afterBody: 'Peer.', beforeLabels: [], removeLabels: [] });
+    expect(() => executeMigration(`${temp.path}/apply`, plan, 's')).toThrow('source changed since planning');
+    expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
+    expect(process.calls.at(-1)!.variables.id).toBe(peer.id);
+  } finally { temp.remove(); }
+});
+
 it('excludes concurrent apply and rollback and propagates invalid plan paths without replacing a plan', () => {
   const temp = temporaryDirectory('native-exclusive-');
   const path = `${temp.path}/plan`;
@@ -147,7 +148,6 @@ it('excludes concurrent apply and rollback and propagates invalid plan paths wit
   try {
     expect(() => executeMigration(path + '.apply', manifest(), 's')).toThrow('journal busy');
     expect(() => executeMigration(path + '.rollback', manifest(), 's', true)).toThrow('journal busy');
-    expect(() => saveMigrationPlan(path + '\0invalid', manifest())).toThrow();
   } finally { release(); temp.remove(); }
 });
 
@@ -160,35 +160,16 @@ it('refuses foreign mutation targets and re-observes completed journals before a
     for (const targets of [{}, manifest().targets]) {
       const plan = migrationManifest.parse({ ...manifest(), targets });
       const path = `${temp.path}/complete-${Object.keys(targets).length}`;
-      writeFileSync(path, JSON.stringify({ manifest: plan, digest: digest(plan), mode: 'apply', session: 's', completed: [0, 1], pending: null }));
-      expect(() => executeMigration(path, plan, 's')).toThrow('native verification failed');
+      const receipt = commandReceipt({ role: 'coordinator', sessionId: 's' }, { verb: 'metadata-migrate', issue: 0, pr: null, head: null, alias: 'coordinator', recovery: 'Retry' }, { manifest: plan, mode: 'apply' }, new Date().toISOString());
+      finishCommand(receipt, new Date().toISOString(), 0);
+      writeFileSync(path, JSON.stringify({ manifest: plan, mode: 'apply', receipt }));
+      expect(() => executeMigration(path, plan, 's')).toThrow(Object.keys(targets).length ? 'Native verification failed' : 'target missing');
     }
     expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
   } finally { temp.remove(); }
 });
 
-it.each(['parent', 'dependency'] as const)('verifies %s replacement as one final state and reverses it in rollback order', kind => {
-  const temp = temporaryDirectory('native-parent-replace-');
-  try {
-    const issue = nativeFixture(); issue.parent = nativeFixture(2); issue.blockedBy.nodes = [nativeFixture(2)];
-    const removing = (query: string) => query.includes('removeSubIssue') || query.includes('removeBlockedBy');
-    const process = nativeProcess((query, variables) => {
-      if (query.includes('NativePeerScope')) return { node: { id: variables.id, repository: { nameWithOwner: 'org/repo' } }, rateLimit: nativeRate };
-      if (!query.startsWith('mutation')) return { repository: { issue }, rateLimit: nativeRate };
-      const target = removing(query) ? null : nativeFixture(query.includes('"issue-3"') ? 3 : 2);
-      if (kind === 'parent') issue.parent = target;
-      else issue.blockedBy.nodes = target ? [target] : [];
-      return { change: { clientMutationId: null } };
-    });
-    const plan: MigrationManifest = { ...manifest(), items: [], operations: [
-      { kind, issue: issue.id, from: 'issue-2', to: null },
-      { kind, issue: issue.id, from: null, to: 'issue-3' },
-    ] };
-    expect(executeMigration(`${temp.path}/apply`, plan, 's').completed).toBe(2);
-    const current = () => kind === 'parent' ? issue.parent!.id : issue.blockedBy.nodes[0].id;
-    expect(current()).toBe('issue-3');
-    executeMigration(`${temp.path}/rollback`, plan, 's', true);
-    expect(current()).toBe('issue-2');
-    expect(process.calls.filter(call => call.query.startsWith('mutation')).map(call => removing(call.query))).toEqual([true, false, true, false]);
-  } finally { temp.remove(); }
-});
+
+function executeMigration(path: string, plan: MigrationManifest, session: string, rollback = false) {
+  return runMigration(path, plan, { role: 'coordinator', sessionId: session }, rollback);
+}

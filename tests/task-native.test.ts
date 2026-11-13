@@ -5,6 +5,7 @@ import { taskNativeIntent, taskNativeKey, publishTaskNative, prepareTaskNative, 
 import { configuration } from './fixture.js';
 import { catalogFixture, nativeFixture, nativePage, nativeProcess, nativeRate } from './native-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
+import { acquireLock } from '../src/node-lock.js';
 
 it('resolves only explicit native switches, including clear versus preserve, with stable retry keys', () => {
   const process = nativeProcess(query => ({ repository: { issue: nativeFixture(Number(/issue\(number:(\d+)\)/.exec(query)![1])) }, rateLimit: nativeRate }));
@@ -44,11 +45,14 @@ it('persists native plans, verifies retries and refuses changed intent or corrup
     expect(publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session').completed).toBe(1);
     expect(() => publishTaskNative(project, 1, { type: 'Bug' }, 'request', 'session')).toThrow('intent changed');
     expect(() => publishTaskNative(project, 2, { type: 'Task' }, 'request', 'session')).toThrow('intent changed');
+    expect(() => publishTaskNative(project, 1, { type: 'Task' }, 'request', 'other-session')).toThrow('intent changed');
     catalog.field.options[1].name = 'Renamed High';
     expect(() => publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session')).toThrow('definitions changed since planning');
     catalog.field.options[1].name = 'High';
     const directory = `${temp.path}/.state/native-metadata`;
     const path = `${directory}/${readdirSync(directory).find(name => name.endsWith('.json'))!}`;
+    const release = acquireLock(path + '.lock.d')!;
+    try { expect(() => publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session')).toThrow('publication busy'); } finally { release(); }
     const saved = JSON.parse(readFileSync(path, 'utf8')); saved.manifest.repository = 'different/repo';
     writeFileSync(path, JSON.stringify(saved));
     expect(() => publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session')).toThrow('digest mismatch');

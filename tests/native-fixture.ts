@@ -4,6 +4,7 @@ import { temporaryDirectory } from './temp-directory.js';
 import { execFileSync } from 'node:child_process';
 import { afterEach, vi } from 'vitest';
 import type { NativeIssue } from '../src/native-schema.js';
+import type { NativeOperation, NativePlan } from '../src/native-plan.js';
 afterEach(() => vi.restoreAllMocks());
 
 export const nativeRate = { cost: 1, remaining: 4999, resetAt: '2026-11-13T01:00:00Z' };
@@ -15,6 +16,11 @@ export function nativeFixture(number = 1): NativeIssue {
 }
 export function catalogFixture() {
   return { field: { id: 'priority', options: [{ id: 'urgent', name: 'Urgent' }, { id: 'high', name: 'High' }, { id: 'medium', name: 'Medium' }, { id: 'low', name: 'Low' }] }, types: [{ id: 'task', name: 'Task', isEnabled: true }, { id: 'bug', name: 'Bug', isEnabled: true }] };
+}
+
+export function nativePlanFixture(operations: NativeOperation[] = []): NativePlan {
+  return { version: 1, repository: 'org/repo', revision: 'a'.repeat(40), configDigest: 'config', catalogDigest: 'catalog', operations,
+    targets: { 'issue-1': { repository: 'org/repo', number: 1 } } };
 }
 export function nativeProcess(respond: (query: string, variables: Record<string, string>) => unknown) {
   vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');

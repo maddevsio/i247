@@ -4,7 +4,7 @@ import { readNativeIssue } from './native-read.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 /** Follow existing ancestry/prerequisites too; a new edge must not close an unseen cycle. */
-export function migrationGraph(initial: NativeIssue[], operations: NativeOperation[]) {
+export function nativeGraph(initial: NativeIssue[], operations: NativeOperation[]) {
   const issues = new Map(initial.map(issue => [issue.id, issue]));
   expandGraph(issues);
   for (const operation of operations) {

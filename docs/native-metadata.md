@@ -47,7 +47,7 @@ make -s metadata-migrate PROJECT=i247 ROLE=coordinator SESSION=actual-thread \
   PLAN=/absolute/private/metadata-plan.json DIGEST=approved-digest APPLY=1
 ```
 
-The journal flushes each intent before the external operation. Writes are
+The immutable plan and shared command receipt are flushed before external operations. Writes are
 sequential through the shared GraphQL client, at least one second apart. Honor
 rate-limit cooldowns and content-creation limits; do not run parallel writers.
 Native readback precedes source cleanup. Cleanup removes converted label
@@ -73,6 +73,9 @@ make -s metadata-migrate PROJECT=i247 ROLE=coordinator SESSION=actual-thread \
 
 Rollback restores original source before reversing migration-added native changes.
 It refuses changed source or scalar values and never removes pre-existing edges.
-Its own journal supports explicit retry. Stop on drift and reconcile with the
+Its own command receipt supports explicit retry. Stop on drift and reconcile with the
 owner; do not force old snapshots over new work. Keep the isolated legacy importer
 out of ordinary readers and retire it after the approved cutover is complete.
+Follow-up #316 removes the migration-only `metadata-*` modules, CLI command,
+output renderer and tests after the verified live run. Native plan storage,
+graph validation and publication remain shared by task creation and editing.
