@@ -1,17 +1,16 @@
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
-import { acceptanceCriteria, conciseProse } from './pr-body-input.js';
+import { acceptanceCriteria } from './pr-body-input.js';
 
-export function bodyProse(body: string, limits?: ReadinessConfig['prBody']) {
+export function bodyProse(body: string) {
   const section = (name: string) => body.match(new RegExp('^## ' + name + '\\s*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))', 'm'))?.[1].trim();
   const summary = (section('Summary') ?? body.split(/<!--|^## /m)[0].trim()).replace(/^Closes #\d+\s*$/gm, '').trim();
-  return { summary: conciseProse(summary, limits?.summaryLimit ?? 600, 'Summary'),
-    notes: conciseProse(section('Notes') ?? '', limits?.notesLimit ?? 400, 'Notes') };
+  return { summary, notes: section('Notes') ?? '' };
 }
 
 export function bodyFacts(config: ReadinessConfig, facts: PrObservation) {
   const state = facts.metadata;
   const progress = currentProgress(facts);
-  const prose = progress ? { summary: progress.reason, notes: progress.notes ?? '' } : bodyProse(facts.pull.body ?? '', config.prBody);
+  const prose = progress ? { summary: progress.reason, notes: progress.notes ?? '' } : bodyProse(facts.pull.body ?? '');
   const criteria = acceptanceCriteria(state?.requirements.snapshot ?? '');
   return { ...prose, issue: config.issue, acRows: criteria.map(id => {
     const evidence = progress?.acEvidence?.find(row => row.id === id);

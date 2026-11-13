@@ -7,6 +7,7 @@ import { end, readinessMarkdown, replaceReadiness, start } from './pr-readiness-
 import { observePublication } from './pr-candidate-observation.js';
 import { observeCi } from './pr-ci-observation.js';
 import * as prObservation from './pr-observation.js';
+import { conciseProse } from './pr-body-input.js';
 import { bodyProse } from './pr-body-facts.js';
 import { readbackFacts, type PublicationObservations } from './pr-publication-types.js';
 import { prStatus } from './pr-readiness.js';
@@ -39,8 +40,10 @@ export function publishWithJobs(config: prObservation.ReadinessConfig, number: n
   const status = prStatus(config, first, firstCi);
   if (prose) {
     if (Buffer.byteLength(prose.text) > 32768 || prose.text.includes(start) || prose.text.includes(end)) throw new Error('Invalid guarded prose input');
-    Object.assign(status.body, bodyProse(prose.text, config.prBody));
+    Object.assign(status.body, bodyProse(prose.text));
   }
+  status.body.summary = conciseProse(status.body.summary, config.prBody?.summaryLimit ?? 600, 'Summary');
+  status.body.notes = conciseProse(status.body.notes, config.prBody?.notesLimit ?? 400, 'Notes');
   const section = readinessMarkdown(status);
   const current = first.pull.body ?? '';
   let body: string;

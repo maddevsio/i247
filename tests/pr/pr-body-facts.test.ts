@@ -8,7 +8,7 @@ it('preserves bounded prose across legacy migration and repeated publication', (
   expect(bodyProse('Legacy\n<!-- managed -->')).toEqual({ summary: 'Legacy', notes: '' });
   expect(bodyProse('## Summary\n\nFixed.\n\nCloses #8\n\n## Readiness\nIgnored\n\n## Notes\n\nLimit.\n\n## Final acceptance\n- [ ] Pending')).toEqual({ summary: 'Fixed.', notes: 'Limit.' });
   expect(bodyProse('## Summary\nDone')).toEqual({ summary: 'Done', notes: '' });
-  expect(() => bodyProse('long', { summaryLimit: 3, notesLimit: 3 })).toThrow('Summary limit is 3');
+  expect(bodyProse('x'.repeat(1000)).summary).toHaveLength(1000);
   const facts = observePr(fixture.example(), 16);
   facts.pull.body = null;
   expect(bodyFacts(fixture.example(), facts)).toMatchObject({ summary: '', acRows: [] });
