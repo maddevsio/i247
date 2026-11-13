@@ -1,4 +1,5 @@
 import { checkPayload } from './requests.js';
+import { operationalRows } from './operational.js';
 import { execFile, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync, symlinkSync, statSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,8 +14,10 @@ export type Scenario = {
   transport: { args: string[]; stdout: unknown; input?: string; stderr?: string; exit?: number }[];
   links?: Record<string, string>;
   processes?: Record<string, { args: string[]; stdout?: string; files?: Record<string, string>; exit?: number }[]>;
-  attempts?: { exit: number; stderr?: string; output?: unknown }[];
-  expected: { exit: number; stderr?: string; output?: unknown };
+  attempts?: Scenario['expected'][];
+  expected: { exit: number; stderr?: string; output?: unknown; operational?: {
+    config: string; project: string; overrides?: { key: string; value: unknown; source: string }[];
+  } };
 };
 // Reuse Node's ordinary module bytecode across binary invocations in this file.
 const compilationCache = mkdtempSync(join(tmpdir(), 'i247-conformance-bytecode-'));
@@ -103,6 +106,14 @@ async function checkInvocation(scenario: Scenario, expected: Scenario['expected'
     expect((schema ?? await outputSchema(scenario.verb, root)).safeParse(output).success, result.stdout).toBe(true);
     if (expected.output !== undefined) {
       expect(output).toMatchObject(JSON.parse(JSON.stringify(expected.output).replaceAll('$ROOT', root)) as object);
+    }
+    if (expected.operational) {
+      const reference = await launch(['config', 'reference', '--format', 'text'], root);
+      expect(reference.status, reference.stderr).toBe(0);
+      const { config, project, overrides } = expected.operational;
+      const fixture = JSON.parse(readFileSync(join(root, config), 'utf8'));
+      const byKey = (left: { key: string }, right: { key: string }) => left.key.localeCompare(right.key);
+      expect([...output.values].sort(byKey)).toEqual(operationalRows(reference.stdout, fixture.projects[project], overrides).sort(byKey));
     }
   } else expect(expected.exit).not.toBe(0);
 }
