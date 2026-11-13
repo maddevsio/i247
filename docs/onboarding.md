@@ -67,7 +67,7 @@ result reporting and build steps to the target, then prove discovery with
 `ci-status` before claiming CI is connected. Keep feature CI explicitly dispatched;
 configure main pushes separately. Bound job and setup/install step timeouts.
 
-Use the generated [workflow reference](reference/workflow.md) for runner
+Use the [workflow source](../.github/workflows/check.yml) for runner
 selection, required candidate inputs, timeouts and retention. Verify a runner is
 available to the target; configured labels alone do not establish availability.
 Exact-head CI uses configured required checks; optional jobs do not block them.
@@ -85,8 +85,8 @@ and PR selected by the operator, not a request to create them. For an empty
 repository, use the repository-bootstrap PR and a real bootstrap issue; finish
 these prerequisites before installing the runtime.
 
-Start from the generated [factory configuration example](reference/configuration.md#factory-example)
-and [input schema](reference/configuration.md#input-schema). Set the real project
+Start from the commented [factory configuration example](../examples/factory.yaml)
+and [input schema](../src/config.ts). Set the real project
 root, repository, publishing login, role profiles, context, independent decision
 criteria and existing smoke selectors. Keep CONFIG and PROJECT consistent in
 all commands below; the example paths here remain illustrative.
@@ -185,7 +185,7 @@ In the coordinator's trusted session, dry-run first, then publish:
 ```
 
 Read [priority ranking and admission](task-verbs.md) before choosing a configured
-priority; the generated [configuration schema](reference/configuration.md)
+priority; the [configuration schema](../src/config.ts)
 lists accepted fields and defaults.
 
 If your T3 environment does not expose `T3CODE_THREAD_ID`, replace it with the
@@ -350,6 +350,7 @@ active ADR ids and titles only. Reviewer and acceptor briefings accept the same
 issue selector. Without a task, briefing does not load an ADR list. Open individual
 records with `adr show` when needed. Projects without a catalog have no matches.
 
-Configuration and workflow references are refreshed on main by factory `deliver`
-after merge, in the same delivery. Do not regenerate them in PRs. Use
-`i247 <verb> --help` / `--schema` for current command inputs.
+Use `i247 config reference --format text|md|html` for a compact schema-derived
+reference, and `i247 config show` for effective operational values. Use
+`i247 <verb> --help` / `--schema` for current command inputs. No generated
+reference documents are committed or generated during delivery.

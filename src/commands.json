@@ -7,8 +7,8 @@
   },
   {
     "name": "config",
-    "inputs": "<subcommand> --project id [--config path] [--role id --session actual-thread-id --key path --value yaml]",
-    "description": "Show effective operational values and sources, or set one operational key",
+    "inputs": "<subcommand> [--project id] [--config path] [--role id --session actual-thread-id --key path --value yaml]",
+    "description": "Show/set operational values, or reference the live configuration schema (text, md, html)",
     "permission": null
   },
   {

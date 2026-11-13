@@ -2,7 +2,7 @@
 
 Baseline: c48034b. Each row identifies an original line containing the old name; multiple occurrences on that line have the same class. This inventory is historical compatibility evidence.
 
-(a) repository/URL; (b) product/package; (c) persisted format IDs retained forever; (d) local storage with existing-directory fallback; (e) tests/fixtures/docs updated, except compatibility fixtures for (c). Generated references are regenerated. #210 was delivered and closed on 2026-11-12; the project id already is `i247` and needs no update.
+(a) repository/URL; (b) product/package; (c) persisted format IDs retained forever; (d) local storage with existing-directory fallback; (e) tests/fixtures/docs updated, except compatibility fixtures for (c). #210 was delivered and closed on 2026-11-12; the project id already is `i247` and needs no update.
 
 | Original location | Class |
 | --- | --- |
@@ -50,14 +50,6 @@ Baseline: c48034b. Each row identifies an original line containing the old name;
 | `docs/github-transport.md:46` | (d) |
 | `docs/github-transport.md:47` | (d) |
 | `docs/npm-cache.md:10` | (d) |
-| `docs/reference/configuration.md:652` | (e) |
-| `docs/reference/configuration.md:1251` | (e) |
-| `docs/reference/configuration.md:1257` | (a) |
-| `docs/reference/configuration.md:1271` | (a) |
-| `docs/reference/workflow.md:96` | (d) |
-| `docs/reference/workflow.md:97` | (e) |
-| `docs/reference/workflow.md:114` | (e) |
-| `docs/reference/workflow.md:169` | (e) |
 | `docs/task-verbs.md:273` | (e) |
 | `docs/throttling.md:6` | (a) |
 | `docs/throttling.md:78` | (d) |

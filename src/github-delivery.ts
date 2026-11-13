@@ -1,4 +1,3 @@
-import { publishDeliveryReferences } from './delivery-references.js';
 import { githubDeliverySnapshot } from './github-delivery-snapshot.js';
 import * as progress from './command-progress.js';
 import { refreshOtherPrStateLabels } from './pr-base-labels.js';
@@ -25,7 +24,6 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
     compareBase: head => liveBaseComparison(settings, head),
     merge: head => { githubProcess.githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', head], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
     pull: () => observeDeliveryPull(settings, pr),
-    references: (base, head) => publishDeliveryReferences(settings.root, settings.repository, base, head),
     cleanup: head => deleteDeliveredBranch(settings.repository, head),
     issue: () => z.object({ state: z.string(), body: z.string() }).parse(github(`${root}/issues/${settings.issue}`)),
     close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },

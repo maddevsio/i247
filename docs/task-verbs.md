@@ -126,12 +126,8 @@ only after release. A fresh primary assignment advances the work cycle;
 independent assignments use the current primary cycle.
 
 `deliver` publishes and checks current readiness, runs `gh pr merge` with
-`--match-head-commit`, verifies the merged head, then regenerates and commits the
-factory configuration/workflow references to the base branch before closing and
-reading back the issue. Reference publication saves
-the commit before a leased push and observes remote ancestry on explicit retries.
-A failure stops delivery; inspect the retained plan and retry the same command.
-Missing criteria, independent decisions or configured CI block delivery.
+`--match-head-commit`, verifies the merged head, then closes and reads back the
+issue. Missing criteria, independent decisions or configured CI block delivery.
 On an uncertain merge or closure, repeat `deliver`; it observes the external
 state before attempting another side effect. An open PR behind its live base is refused even with green head CI and decisions.
 The implementer must merge the base, rerun CI and publish task-result; status

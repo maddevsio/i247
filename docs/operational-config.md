@@ -2,8 +2,8 @@
 
 The live default is `config/i247.yaml`. Roles, models, workflows, gate thresholds
 and the store driver remain reviewed code. The illustrative `examples/factory.yaml`
-is documentation for a new installation and is embedded in generated references;
-references never load the live config or operational store.
+documents a new installation. `i247 config reference` renders the current schema
+without loading live configuration or the operational store.
 
 Each project may select `operational: { driver: github-variables }` or
 `operational: { driver: file, path: ../.state/example.local.yaml }`.
@@ -44,3 +44,17 @@ command. There is no claim of exactly-once external execution. Concurrent operat
 must serialize changes to the same store; a file update replaces the mapping
 observed by that invocation. No change history or audit issue is kept, by owner
 decision in #349.
+
+Inspect the schema without reading installation files or stores:
+
+```sh
+i247 config reference
+i247 config reference --format md
+i247 config reference --format html
+```
+
+HTML prints the saved view path. Wildcards name dictionary members; `[]` names
+array items. Operational flags reflect schema metadata; array policies are
+replaced as whole values by `config set`.
+The [commented example](../examples/factory.yaml) and [schema](../src/config.ts)
+remain the owning sources.

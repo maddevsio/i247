@@ -2,24 +2,24 @@ import { z } from 'zod';
 
 const percentage = z.number().min(0).max(100);
 const level = z.strictObject({
-  id: z.string().regex(/^[a-z][a-z0-9_-]*$/),
-  belowPercent: percentage,
-  recoverPercent: percentage,
-  strategy: z.enum(['narrow', 'stop']),
-  maxImplementers: z.number().int().positive().optional(),
+  id: z.string().regex(/^[a-z][a-z0-9_-]*$/).describe("Stable identifier."),
+  belowPercent: percentage.describe("Remaining quota percentage that enters this level."),
+  recoverPercent: percentage.describe("Remaining quota percentage that exits this level."),
+  strategy: z.enum(['narrow', 'stop']).describe("Narrow concurrency or stop admission."),
+  maxImplementers: z.number().int().positive().optional().describe("Implementer cap required for narrow strategy."),
 }).refine(value => value.recoverPercent > value.belowPercent, 'Recovery must exceed entry threshold')
   .refine(value => value.strategy === 'narrow' ? value.maxImplementers !== undefined : value.maxImplementers === undefined, 'Only narrow requires maxImplementers');
 const thresholds = z.array(level).min(1)
   .refine(values => new Set(values.map(value => value.id)).size === values.length, 'Threshold IDs must be unique')
   .refine(values => values.every((value, index) => index === 0 || value.belowPercent < values[index - 1].belowPercent), 'Thresholds must descend').meta({ operational: true });
-const window = z.strictObject({ windowMinutes: z.number().int().positive(), thresholds });
+const window = z.strictObject({ windowMinutes: z.number().int().positive().describe("Observed quota window duration in minutes."), thresholds });
 const provider = z.strictObject({
-  spendCredits: z.boolean().default(false).meta({ operational: true }),
-  windows: z.array(window).min(1).refine(values => new Set(values.map(value => value.windowMinutes)).size === values.length, 'Windows must be unique').meta({ operational: true }),
+  spendCredits: z.boolean().default(false).meta({ operational: true }).describe("Allow spending provider credits."),
+  windows: z.array(window).min(1).refine(values => new Set(values.map(value => value.windowMinutes)).size === values.length, 'Windows must be unique').meta({ operational: true }).describe("Whole-array provider quota window policy."),
 });
 export const throttleSchema = z.strictObject({
-  providers: z.partialRecord(z.enum(['codex', 'claude', 'opencode', 'kimi']), provider).default({}),
-  github: z.strictObject({ core: z.strictObject({ thresholds }).optional(), graphql: z.strictObject({ thresholds }).optional() }).default({}),
+  providers: z.partialRecord(z.enum(['codex', 'claude', 'opencode', 'kimi']), provider).default({}).describe("Per-provider throttle rules."),
+  github: z.strictObject({ core: z.strictObject({ thresholds }).optional().describe("REST core threshold policy."), graphql: z.strictObject({ thresholds }).optional().describe("GraphQL primary-point threshold policy.") }).default({}).describe("GitHub capacity policy."),
 });
 export type ThrottleConfig = z.infer<typeof throttleSchema>;
 export type ThrottleLevel = z.infer<typeof level>;

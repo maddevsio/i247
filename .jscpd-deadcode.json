@@ -25,8 +25,7 @@
       "**/github-auth-main.ts",
       "**/health-main.ts",
       "**/install-dependencies-main.ts",
-      "**/quick-check-main.ts",
-      "**/reference-main.ts"
+      "**/quick-check-main.ts"
     ]
   },
   "output": "dist/code-quality/deadcode",

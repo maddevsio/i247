@@ -4,7 +4,8 @@ The [ADR catalog](adr/README.md) records accepted decisions and their reasons;
 acceptance does not imply implementation has shipped.
 
 Use `i247 <verb> --help` / `--schema` for available entry points and the
-[configuration reference](reference/configuration.md) for fields and examples.
+[config schema](../src/config.ts) and [example](../examples/factory.yaml) for fields and examples.
+`i247 config reference` renders a compact schema view; `i247 config show` observes operational values.
 
 See the [worker protocol](worker-protocol.md) and [quality rules](../AGENTS.md)
 when changing the implementation. Per-verb Zod schemas derive from the verb table

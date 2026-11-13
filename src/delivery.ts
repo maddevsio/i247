@@ -17,8 +17,6 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   }
   const after = forge.pull();
   if (!after.merged || after.head.sha !== before.head.sha) throw new Error('Merge readback failed or candidate changed; inspect and retry deliver');
-  progress.commandPhase('references');
-  forge.references(after.base.ref, after.head.sha);
   progress.commandPhase('branch-cleanup');
   const branchCleanup = forge.cleanup(after.head);
   progress.commandPhase('issue-close');
