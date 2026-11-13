@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const score = z.number().finite().min(0).max(100);
-export const healthBaselineSchema = z.object({
+const healthBaselineSchema = z.object({
   health: score, complexity: score,
   denseFiles: z.record(z.string(), z.string().trim().min(1)),
 });
