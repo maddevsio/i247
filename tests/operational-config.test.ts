@@ -179,3 +179,22 @@ it('supports a file-only project without GitHub readiness', () => {
   runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual', '--key', 'ci.runners', '--value', '2'], () => {});
   expect(configFile.loadConfig(s.file).projects.example.ci.runners).toBe(2);
 });
+
+it.each(['file', 'github-variables'] as const)('refreshes actual throttle admission decisions after a %s update', async driver => {
+  const s = scenario(driver);
+  const fixture = await import('./throttle-fixture.js');
+  const { throttleBuckets } = await import('../src/throttle-observation.js');
+  const { evaluateThrottle } = await import('../src/throttle-evaluate.js');
+  s.config.projects.example.capacity.throttle = fixture.throttlePolicy();
+  fs.writeFileSync(s.file, yaml.stringify(s.config));
+  vi.mocked(githubExec).mockReturnValue('');
+  const admission = () => {
+    const effective = configFile.loadConfig(s.file).projects.example;
+    return evaluateThrottle(throttleBuckets(effective.capacity.throttle!, fixture.throttleSnapshot(1), 300000, fixture.throttleNow), [], fixture.throttleNow);
+  };
+  expect(admission().mode).toBe('stop');
+  const key = 'capacity.throttle.providers.codex.spendCredits';
+  runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual', '--key', key, '--value', 'true'], () => {});
+  vi.mocked(githubExec).mockReturnValue('{"name":"I247_CAPACITY_THROTTLE_PROVIDERS_CODEX_SPENDCREDITS","value":"true"}');
+  expect(admission().mode).toBe('normal');
+});
