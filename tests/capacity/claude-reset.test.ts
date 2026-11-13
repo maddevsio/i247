@@ -127,8 +127,7 @@ test.it('replays the saved pair when another grant becomes next', async () => {
   const block = usage.cedar_ember as { grants: { id: string }[]; next_grant_id: string };
   block.grants[0].id = 'other'; block.next_grant_id = 'other';
   boundary.nativeState.httpReply.body = JSON.stringify(usage); response = { result: 'already_used' };
-  test.expect(await consume(true)).toMatchObject({ outcome: 'alreadyRedeemed' });
-  test.expect(JSON.parse(sent[1])).toEqual(original);
+  await replaySavedPair(original);
 });
 
 test.it.each(['exhausted', 'removed'])('replays an uncertain saved grant after it is %s', async kind => {
@@ -173,5 +172,12 @@ test.it('never replaces an uncertain saved pair after the organisation changes',
   files.writeFileSync(accountPath, JSON.stringify({ oauthAccount: { organizationUuid: '00000000-0000-4000-8000-000000000002' } }));
   test.expect(await consume(true)).toMatchObject({ fallback: 'narrow' }); test.expect(sent).toHaveLength(1);
   files.writeFileSync(accountPath, JSON.stringify({ oauthAccount: { organizationUuid: organisation } })); response = { result: 'already_used' };
-  test.expect(await consume(true)).toMatchObject({ outcome: 'alreadyRedeemed' }); test.expect(JSON.parse(sent[1])).toEqual(original);
+  await replaySavedPair(original);
 });
+
+async function replaySavedPair(original: unknown) {
+  const result = await consume(true);
+  test.expect(result).toMatchObject({ outcome: 'alreadyRedeemed' });
+  test.expect(JSON.parse(sent.at(-1)!)).toEqual(original);
+  return result;
+}
