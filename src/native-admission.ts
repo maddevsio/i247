@@ -6,6 +6,7 @@ import { VerbRefusal } from './verb-refusal.js';
 
 /** Relations are native readiness input even when task body requirements are unchanged. */
 export function requireNativeDependencies(issue: NativeIssue) {
+  if (issue.state === 'CLOSED') throw new VerbRefusal('Only open native tasks may be admitted');
   requireNativeIssueType(issue);
   const dependencies = nativeDependencies(issue);
   const open = dependencies.items.filter(item => !item.satisfied);

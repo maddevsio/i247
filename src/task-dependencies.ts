@@ -4,43 +4,9 @@ import { readBodyState, refusePendingPublication } from './github-body.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { githubExec as execFileSync } from './github-process.js';
 import { z } from 'zod';
-import { markdownLines, managedSection, maskComments } from './markdown-source.js';
 import { github, type ReadinessConfig } from './pr-observation.js';
 import { nativeDependencies, readNativeIssue } from './native-read.js';
 import { requireNativeDependencies } from './native-admission.js';
-
-/** Only the unmanaged header table supplies dependencies; prose and examples do not. */
-export function parseDependencies(body: string): number[] | null {
-  for (const name of ['metadata', 'execution']) {
-    const section = managedSection(body, `<!-- project-24-7:${name}:start -->`, `<!-- project-24-7:${name}:end -->`);
-    if (section) body = body.slice(0, section.start) + body.slice(section.end);
-  }
-  const header = markdownLines(maskComments(body)).filter(row => !row.code);
-  const end = header.findIndex(row => /^\s*#{1,6}\s/.test(row.line));
-  const rows = (end < 0 ? header : header.slice(0, end)).flatMap(row => {
-    const match = /^\s*\|\s*(?:Depends on|Зависит от)\s*\|\s*([^|]*)\|\s*$/i.exec(row.line);
-    return match ? [match[1].trim()] : [];
-  });
-  if (rows.length !== 1) return null;
-  if (rows[0] === '—') return [];
-  if (!/^#[1-9]\d*(?:[\s,]+#[1-9]\d*)*$/.test(rows[0])) return null;
-  const numbers = rows[0].match(/\d+/g)!.map(Number);
-  return numbers.every(Number.isSafeInteger) ? [...new Set(numbers)] : null;
-}
-
-/** Missing/malformed source remains unknown; transport failures never imply closure. */
-export function observeDependencies(repository: string, body: string) {
-  return dependencyFacts(repository, body, number => z.object({ number: z.literal(number), state: z.enum(['open', 'closed']) }).parse(github(`repos/${repository}/issues/${number}`)).state);
-}
-
-/** Shared dependency projection; an absent list entry stays unknown. */
-export function dependencyFacts(repository: string, body: string, state: (number: number) => 'open' | 'closed' | 'unknown') {
-  const numbers = parseDependencies(body);
-  return { complete: numbers !== null, items: (numbers ?? []).map(number => {
-    const value = state(number);
-    return { number, state: value, reference: `https://github.com/${repository}/issues/${number}`, satisfied: value === 'closed' };
-  }) };
-}
 
 const issueSchema = z.object({ number: z.number().int().positive(), body: z.string().nullable(), state: z.enum(['open', 'closed']), labels: z.array(z.object({ name: z.string() })) });
 

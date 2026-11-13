@@ -75,7 +75,7 @@ it('refuses source drift, incomplete labels, readback mismatch and corrupt or mi
   source.number = 1; source.id = 'other';
   expect(() => cleanupMigration(item, 'org/repo', false)).toThrow('identity mismatch');
   source.id = item.id; source.labels.pageInfo.hasNextPage = true;
-  expect(() => observeMigrationSource(item.id, 'org/repo')).toThrow('labels pagination stalled');
+  expect(() => observeMigrationSource(item.id, 'org/repo')).toThrow('pagination stalled');
   source.labels.pageInfo.hasNextPage = false;
   process.execute.mockReturnValue(JSON.stringify({ data: { node: { ...source, repository: { nameWithOwner: 'org/repo' } }, change: { clientMutationId: null }, rateLimit: nativeRate } }));
   expect(() => cleanupMigration(item, 'org/repo', false)).toThrow('readback mismatch');
@@ -96,7 +96,7 @@ it('inventories paginated open sources and labels and refuses pagination stalls'
     : { repository: { issues: { nodes: variables.cursor ? [] : [source], pageInfo: variables.cursor ? nativePage : { hasNextPage: true, endCursor: 'outer' } } }, rateLimit: nativeRate });
   expect(migrationSources('org/repo')[0].labels.nodes.map(label => label.name)).toEqual(['priority:high', 'other', 'extra']);
   source.labels.pageInfo.endCursor = null;
-  expect(() => migrationSources('org/repo')).toThrow('labels pagination stalled');
+  expect(() => migrationSources('org/repo')).toThrow('pagination stalled');
   source.labels.pageInfo = { ...nativePage };
   nativeProcess(() => ({ repository: { issues: { nodes: [], pageInfo: { hasNextPage: true, endCursor: 'same' } } }, rateLimit: nativeRate }));
   expect(() => migrationSources('org/repo')).toThrow('pagination stalled');

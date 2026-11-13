@@ -4,10 +4,10 @@ import { markdownLines } from './markdown-source.js';
 
 export type TaskCommand = (values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void) => void;
 
-export const english = { columns: ['Field', 'Value'], rows: ['Parent', 'Depends on', 'Blocks'], sections: ['Problem / goal', 'In scope', 'Out of scope', 'Acceptance criteria'] };
+export const english = { sections: ['Problem / goal', 'In scope', 'Out of scope', 'Acceptance criteria'] };
 export const translations: Record<string, typeof english> = {
   en: english,
-  ru: { columns: ['Поле', 'Значение'], rows: ['Родитель', 'Зависит от', 'Блокирует'], sections: ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'] },
+  ru: { sections: ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'] },
 };
 
 export function references(value: string | undefined, field: string): number[] {

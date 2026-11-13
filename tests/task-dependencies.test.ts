@@ -1,7 +1,7 @@
 import { admissionRefusal } from '../src/task-state.js';
 import { dependencyHeader as header } from './dependency-fixture.js';
 import { readinessForIssue } from '../src/pr-observation.js';
-import { parseDependencies, observeDependencies, readyDependents, readyTask } from '../src/task-dependencies.js';
+import { readyDependents, readyTask } from '../src/task-dependencies.js';
 import { execFileSync } from 'node:child_process';
 import { configuration } from './fixture.js';
 import { nativeFixture, nativeRate } from './native-fixture.js';
@@ -56,21 +56,6 @@ beforeEach(() => {
     }
     return JSON.stringify(issue);
   });
-});
-
-it('parses only a unique localized header with safe bare local issue references', () => {
-  expect(parseDependencies(header('#2, #4 #2', 'Зависит от'))).toEqual([2, 4]);
-  expect(parseDependencies(header('—'))).toEqual([]);
-  expect(parseDependencies(header('#1'))).toEqual([1]);
-  expect(parseDependencies('| Depends on | #3 |')).toEqual([3]);
-  for (const value of ['', '#0', '#9007199254740992', 'org/repo#2', 'https://github.com/org/repo/issues/2', '#2 prose']) expect(parseDependencies(header(value))).toBeNull();
-  expect(parseDependencies(header('#2') + '\n| Depends on | #3 |')).toEqual([2]);
-  expect(parseDependencies('| Depends on | #2 |\n| Зависит от | #3 |')).toBeNull();
-  expect(parseDependencies('```md\n| Depends on | #2 |\n```\n<!--\n| Depends on | #3 |\n-->\n' + header('—'))).toEqual([]);
-  expect(parseDependencies('<!-- project-24-7:metadata:start -->\n| Depends on | #2 |\n<!-- project-24-7:metadata:end -->\n' + header('—'))).toEqual([]);
-  expect(observeDependencies(settings().repository, 'No header')).toEqual({ complete: false, items: [] });
-  issues.get(8)!.number = 99;
-  expect(() => observeDependencies(settings().repository, header('#8'))).toThrow();
 });
 
 it('promotes only eligible waiting open dependents and preserves unrelated labels', () => {

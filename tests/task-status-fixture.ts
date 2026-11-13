@@ -1,3 +1,4 @@
+import { nativeGithubFixture } from './native-github-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, vi } from 'vitest';
@@ -30,7 +31,9 @@ export const progress = () => ({ ...relation, kind: 'worker-progress', requestId
     { issue: 12, phase: 'implementing', reason: 'Read-only status under development; lifecycle not delivered.', next: 'Deliver read-only candidate.', trigger: 'Exact candidate gate' }] });
 export const settings = () => readinessForIssue(loadConfig('examples/factory.yaml').projects.i247.githubReadiness!, 8);
 export function install() {
-  vi.mocked(execFileSync).mockImplementation((_cmd, args) => {
+  const native = nativeGithubFixture('maddevsio/project-24-7', () => observations.nativeState); native.add(8);
+  vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
+    if (args!.includes('graphql')) { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: native.respond(request.query, request.variables) }); }
     const endpoint = args![1];
     if (endpoint.includes('/pulls/')) return JSON.stringify({ head: { sha: 'a'.repeat(40) }, state: 'open', merged: false });
     const number = Number(endpoint.match(/\/issues\/(\d+)/)![1]);

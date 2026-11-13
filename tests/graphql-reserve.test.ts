@@ -1,3 +1,4 @@
+import { setNativePriority } from './native-fixture.js';
 import { assign, data, verbState } from './task-verb-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as graphql from '../src/github-graphql.js';
@@ -12,7 +13,7 @@ it.each([1499, 1500, 1501])('checks GraphQL reserve at %s without borrowing REST
 it('preserves configured priority reserve authority and unknown quota', () => {
   const observe = vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue({ remaining: 0, limit: 5000, resets_at: '2026-11-13T00:00:00Z' });
   verbState.f.config.projects.example.priorities = [{ name: 'critical', useCapacityReserve: true }];
-  verbState.f.issues.get(8)!.labels = [{ name: 'ready' }, { name: 'priority:critical' }];
+  setNativePriority(verbState.f.native.issues.get(8)!, 'Urgent');
   expect(() => assign()).not.toThrow();
   observe.mockReturnValue(null);
   expect(() => assign()).not.toThrow();

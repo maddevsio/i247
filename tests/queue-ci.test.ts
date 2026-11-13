@@ -1,3 +1,5 @@
+import { nativeGithubFixture } from './native-github-fixture.js';
+import { setNativePriority } from './native-fixture.js';
 import * as policy from '../src/ci-priority.js';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -90,9 +92,12 @@ it('cancels only still-queued ordinary runs before dispatch and preserves intent
   config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
   const calls: string[] = [];
-  vi.mocked(execFileSync).mockImplementation((_command, args) => {
+  const native = nativeGithubFixture('maddevsio/project-24-7');
+  setNativePriority(native.add(8), 'High'); setNativePriority(native.add(9), 'Urgent');
+  vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     if (_command === 'flock') return '';
     const endpoint = String(args![1]); calls.push(endpoint);
+    if (endpoint === 'graphql') { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: native.respond(request.query, request.variables) }); }
     if (args![0] === 'workflow' || endpoint.endsWith('/cancel')) expect(intents()).toHaveLength(1);
     if (args![0] === 'workflow') return '';
     if (endpoint.includes('/issues?')) return JSON.stringify([{ number: 8, labels: [{ name: 'priority:high' }] }, { number: 9, labels: [{ name: 'priority:critical' }] }]);

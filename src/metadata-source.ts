@@ -2,7 +2,7 @@ import { nativeIssuePages } from './native-pagination.js';
 import { z } from 'zod';
 import { nativeConnection, nativeCost } from './native-schema.js';
 import { githubGraphqlRequest } from './github-graphql.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { githubGraphqlPages } from './github-graphql-pagination.js';
 
 const labels = nativeConnection(z.object({ id: z.string(), name: z.string() }));
 export const migrationSource = z.object({ id: z.string(), number: z.number().int().positive(), body: z.string().nullable(), state: z.enum(['OPEN', 'CLOSED']), updatedAt: z.iso.datetime(), labels });
@@ -15,14 +15,11 @@ export function migrationSources(repository: string) {
 }
 
 export function completeMigrationLabels(source: MigrationSource) {
-  const seen = new Set<string>();
-  while (source.labels.pageInfo.hasNextPage) {
-    const cursor = source.labels.pageInfo.endCursor;
-    if (!cursor || seen.has(cursor)) throw new VerbRefusal('Migration labels pagination stalled');
-    seen.add(cursor);
+  const nodes = githubGraphqlPages(cursor => {
+    if (cursor === null) return source.labels;
     const query = 'query($id:ID!,$cursor:String!){node(id:$id){... on Issue{labels(first:10,after:$cursor){nodes{id name} pageInfo{hasNextPage endCursor}}}} rateLimit{cost remaining resetAt}}';
     const response = z.object({ node: z.object({ labels }), rateLimit: nativeCost }).parse(githubGraphqlRequest(query, { id: source.id, cursor }));
-    source = { ...source, labels: { ...response.node.labels, nodes: [...source.labels.nodes, ...response.node.labels.nodes] } };
-  }
-  return source;
+    return response.node.labels;
+  });
+  return { ...source, labels: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } };
 }

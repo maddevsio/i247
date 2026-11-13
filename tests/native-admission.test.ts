@@ -17,5 +17,6 @@ it('blocks new open prerequisites independently of the unchanged body requiremen
   issue.blockedBy.nodes[0].state = 'CLOSED';
   expect(observeDeliveryAdmission(project, 1)).toBeNull();
   issue.state = 'CLOSED'; issue.issueType = null; issue.blockedBy.nodes[0].state = 'OPEN';
+  expect(() => requireNativeDependencies(issue)).toThrow('Only open native tasks');
   expect(observeDeliveryAdmission(project, 1)).toBeNull();
 });

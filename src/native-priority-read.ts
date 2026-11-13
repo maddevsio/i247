@@ -1,8 +1,10 @@
+import { githubGraphqlPages } from './github-graphql-pagination.js';
 import { z } from 'zod';
 import { nativeConnection, nativeCost, nativeFieldValue, nativeReference, nativeValueSelection } from './native-schema.js';
-import { nativeIssueNode, nativeIssuePages, nativePages } from './native-pagination.js';
+import { nativeIssueNode, nativeIssuePages } from './native-pagination.js';
 import { githubGraphqlRequest } from './github-graphql.js';
 import { VerbRefusal } from './verb-refusal.js';
+import { assertNativeIdentity } from './native-read.js';
 
 const schema = nativeReference.extend({ issueFieldValues: nativeConnection(nativeFieldValue) });
 const fields = `id number url state issueFieldValues(first:5){nodes{${nativeValueSelection}} pageInfo{hasNextPage endCursor}}`;
@@ -24,8 +26,8 @@ export function readNativePriorityIssue(repository: string, number: number) {
 }
 
 function completePriority(repository: string, number: number, issue: NativePriorityIssue): NativePriorityIssue {
-  if (issue.number !== number || issue.url !== `https://github.com/${repository}/issues/${number}`) throw new VerbRefusal('Native priority issue identity mismatch');
-  const nodes = nativePages(cursor => {
+  assertNativeIdentity(repository, number, issue);
+  const nodes = githubGraphqlPages(cursor => {
     if (cursor === null) return issue.issueFieldValues;
     const query = `query($id:ID!,$cursor:String!){node(id:$id){... on Issue{issueFieldValues(first:5,after:$cursor){nodes{${nativeValueSelection}} pageInfo{hasNextPage endCursor}}}} rateLimit{cost remaining resetAt}}`;
     const response = z.object({ node: z.object({ issueFieldValues: nativeConnection(nativeFieldValue) }), rateLimit: nativeCost }).parse(githubGraphqlRequest(query, { id: issue.id, cursor }));

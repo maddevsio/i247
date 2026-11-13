@@ -44,3 +44,12 @@ export function nativeProjectFixture(prefix: string) {
   writeFileSync(configPath, JSON.stringify(config));
   return { temp, config, configPath };
 }
+
+export function nativeTaskFixture(number: number, repository = 'maddevsio/project-24-7'): NativeIssue {
+  return { ...nativeFixture(number), url: `https://github.com/${repository}/issues/${number}`, issueType: { id: 'task', name: 'Task' } };
+}
+
+export function setNativePriority(issue: NativeIssue, name: string | null) {
+  issue.issueFieldValues.nodes = name === null ? [] : [{ __typename: 'IssueFieldSingleSelectValue', field: { id: 'priority', name: 'Priority' }, optionId: name.toLowerCase(), value: name }];
+  return issue;
+}

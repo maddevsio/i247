@@ -72,9 +72,9 @@ it('renders the reviewer regression: valid 3565-character managed result without
 });
 
 
-it('leaves missing task dependency source unknown', () => {
+it('keeps native dependencies known when task body text is absent', () => {
   observations.currentBody = null; observations.records = [];
-  expect(projection.projectTaskStatus(settings(), 8).dependencies).toEqual({ complete: false, items: [] });
+  expect(projection.projectTaskStatus(settings(), 8).dependencies).toEqual({ complete: true, items: [] });
 });
 
 
@@ -83,14 +83,17 @@ it('projects English and Russian dependency states in status JSON, text and mark
     const f = githubFixtures.githubFixture();
     f.issues.get(8)!.body = header('#11, #12', label);
     f.issues.get(11)!.state = 'closed';
+    f.native.issues.get(8)!.blockedBy.nodes = [f.native.issues.get(11)!, f.native.issues.get(12)!];
     const status = projection.projectTaskStatus(settings(), 8);
     expect(status.dependencies.items.map(item => item.state)).toEqual(['closed', 'open']);
     expect(status.advisory.admission.state).toBe('no');
     expect(taskOutput.renderTask(status, { project: 'example', config: 'examples/factory.yaml' })).toContain('depends: #11 ✅ closed · #12 ❌ open');
     expect(projection.taskStatusMarkdown(status)).toContain('#11 ✅ closed');
     f.issues.get(12)!.state = 'closed';
-    expect(projection.projectTaskStatus(settings(), 8).advisory.admission).toMatchObject({ state: 'yes', reason: 'header_dependencies_closed' });
+    expect(projection.projectTaskStatus(settings(), 8).advisory.admission).toMatchObject({ state: 'yes', reason: 'native_dependencies_closed' });
     f.issues.get(8)!.body = header('—');
+    expect(projection.projectTaskStatus(settings(), 8).dependencies.items).toHaveLength(2);
+    f.native.issues.get(8)!.blockedBy.nodes = [];
     expect(taskOutput.renderTask(projection.projectTaskStatus(settings(), 8), { project: 'example', config: 'x' })).toContain('depends: —');
     expect(projection.taskStatusMarkdown(projection.projectTaskStatus(settings(), 8))).toContain('**Depends:** —');
   }

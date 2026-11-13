@@ -59,7 +59,7 @@ it('rejects malformed selectors, identities and headers before any write', () =>
     expect(() => s.run([], s.args.map((arg, i) => i === s.args.indexOf(`--${flag}`) + 1 ? value : arg))).toThrow();
   }
   for (const extra of [['extra'], ['--title', 'Wrong']]) expect(() => s.run(extra)).toThrow('requires');
-  for (const source of [template.replace('Field', 'Wrong'), template.replace('| Parent |', '| Wrong |'), template.replace('| Parent | — |', '| Parent | —'), template.slice(0, template.indexOf('| Parent')), template.replace('**AC-01**', '**AC-02**'), template.replace('| Blocks | — |', '| Blocks | #11,#11 |')]) {
+  for (const source of ['Preamble\n' + template, template.replace('## In scope', '## Wrong'), template.replace('**AC-01**', '**AC-02**'), template.replace('- [ ]', '- [x]')]) {
     files.writeFileSync(s.input, source);
     expect(() => s.run()).toThrow();
   }
@@ -111,11 +111,11 @@ it('stops on transport failure, concurrent modification, failed readback and wro
 
 it('retains an optional Found in row when editing requirements', () => {
   const s = editing();
-  const withFinding = (body: string) => body.replace('| Blocks | — |', '| Blocks | — |\n| Found in | #11 |');
+  const withFinding = (body: string) => body.replace('## Problem / goal\n', '## Problem / goal\n\nFound in: #11\n');
   s.f.issues.get(8)!.body = withFinding(s.f.issues.get(8)!.body);
   files.writeFileSync(s.input, withFinding(template));
   s.run(['--dry-run']);
-  expect(s.output[0]).toContain('| Found in | #11 |');
+  expect(s.output[0]).toContain('Found in: #11');
 });
 
 
@@ -161,7 +161,7 @@ it('sets exactly one state, preserves other labels and restricts leaving backlog
   s.run(['--state', 'auto', '--format', 'json'], supervisorArgs);
   expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['custom', 'ready'] });
   s.run(['--state', 'auto'], supervisorArgs.filter((_, i) => i !== supervisorArgs.indexOf('--input-file') && i !== supervisorArgs.indexOf('--input-file') + 1));
-  s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace('| Depends on | — |', '| Depends on | #11 |');
+  s.f.native.issues.get(8)!.blockedBy.nodes = [s.f.native.issues.get(11)!];
   files.writeFileSync(s.input, template.slice(template.indexOf('## ')));
   s.run(['--state', 'auto']);
   expect(s.f.issues.get(8)!.labels.map(l => l.name)).toEqual(['custom', 'waiting']);

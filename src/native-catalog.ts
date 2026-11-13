@@ -1,4 +1,4 @@
-import { nativePages } from './native-pagination.js';
+import { githubGraphqlPages } from './github-graphql-pagination.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from './github-graphql.js';
 import { nativeConnection, nativeCost } from './native-schema.js';
@@ -37,7 +37,7 @@ function uniqueNative(items: z.infer<typeof named>[], name: string, kind: string
 }
 
 function catalogPages<T extends z.ZodType>(repository: string, key: string, selection: string, node: T, initial: z.infer<ReturnType<typeof nativeConnection<T>>>) {
-  return nativePages(cursor => {
+  return githubGraphqlPages(cursor => {
     if (cursor === null) return initial;
     const query = `query($owner:String!,$cursor:String!){organization(login:$owner){${key}(first:10,after:$cursor){nodes{${selection}} pageInfo{hasNextPage endCursor}}} rateLimit{cost remaining resetAt}}`;
     const result = z.object({ organization: z.object({ [key]: nativeConnection(node) }), rateLimit: nativeCost }).safeParse(githubGraphqlRequest(query, { owner: repository.split('/')[0], cursor }));

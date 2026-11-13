@@ -1,3 +1,4 @@
+import { assertBudget } from './github-budget.js';
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -28,7 +29,7 @@ function setup() {
 }
 
 it('defaults to a write-free dry run and applies only the same approved repository/config/digest', () => withReadOnlyScenario(s => {
-    s.run();
+    assertBudget('native metadata migration dry run', () => s.run());
     const result = JSON.parse(s.output[0]);
     expect(result).toMatchObject({ dryRun: true, issues: 1, operations: 0, cleanup: [] });
     s.run({ apply: true, digest: result.digest });

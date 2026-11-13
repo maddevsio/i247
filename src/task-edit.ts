@@ -64,7 +64,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
       return section ? [section] : [];
     }).sort((a, b) => a.start - b.start);
   if (sections.length === 2 && sections[0].end > sections[1].start) throw new VerbRefusal('Overlapping managed sections');
-  const requirements = template.taskText(input, locale, project.policy.taskInputBytes);
+  const requirements = template.taskText(input, locale, project.policy.taskInputBytes) + '\n';
   const { intent, ready, changes: nativeChanges } = nativeTasks.prepareTaskNative(project, values, number);
   const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
   if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto' && actor.role !== 'supervisor') throw new VerbRefusal('Only supervisor may leave backlog with task-edit STATE=auto');
@@ -85,11 +85,12 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   const protection = historyProtection(settings, state);
   const details = { verb: 'task-edit', issue: number, pr: null, head: null, alias: actor.role, recovery };
   const semantic = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), native: nativeTasks.taskNativeKey(intent) }, now);
+  const legacyId = Object.values(nativeTasks.taskNativeKey(intent)).every(value => value === undefined) ? commandLifecycle.commandReceipt(actor, details, { requirements }, now).id : undefined;
   const proposed = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), native: nativeTasks.taskNativeKey(intent), state: requestedState, version: state.version }, now);
   proposed.operation = JSON.stringify({ edit: semantic.digest, ...(requestedState === 'backlog' ? { state: requestedState } : {}) });
   const normalizedLabels = (names: string[]) => JSON.stringify(names.map(name => name.toLowerCase()).sort());
   const unchanged = nativeChanges.length === 0 && requirementsText(source) === requirements.trim() && normalizedLabels(original.labels.map(l => l.name)) === normalizedLabels(labels);
-  const receipt = state.requests.findLast(entry => (entry.operation === proposed.operation || (entry.id === semantic.id && requestedState === 'auto'))
+  const receipt = state.requests.findLast(entry => (entry.operation === proposed.operation || ([semantic.id, legacyId].includes(entry.id) && requestedState === 'auto'))
     && (entry.command!.finishedAt === null || unchanged)) ?? proposed;
   if (receipt === proposed) {
     state.requests.push(receipt);
