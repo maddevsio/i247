@@ -33,4 +33,4 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0028 — Operational configuration stores — configuration
 - 0029 — Use on-demand configuration references — verification, configuration
 - 0030 — Role briefings own communication rules and configured channel languages — cli
-- 0031 — Selective CI with explicit skipped phases — ci, verification
+- 0031 — Persist provider read backoff and retain unknown quota evidence — capacity
