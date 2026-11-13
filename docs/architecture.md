@@ -9,6 +9,26 @@ for current source owners and their dependencies, the
 [configuration reference](reference/configuration.md) for fields and examples.
 
 See the [worker protocol](worker-protocol.md) and [quality rules](../AGENTS.md)
-when changing the implementation. Per-verb Zod schemas derive from the verb table in `src/commands.json`. Flags and
-JSON requests share validation; help and JSON Schema derive from those schemas.
+when changing the implementation. Per-verb Zod schemas derive from the verb table
+in `src/commands.json`; flags and JSON share validation, help and schema generation.
 Command lifecycle descriptions remain in the [write-command reference](task-verbs.md).
+
+`command-progress.ts` provides invocation-scoped progress on stderr without
+changing command results. `withPhaseProgress(command, action, options)` accepts
+synchronous or async actions and injectable monotonic clock, counters and sink.
+`commandPhase(name)` starts a phase and closes its predecessor;
+`commandPhaseEnd()` closes explicitly. `commandWaiting({ what, owner?, ageMs? })`
+prints public wait metadata immediately and every ten seconds; pass `null` to
+resume. Phase completion, command completion and failure cancel its timer.
+`commandHeartbeat()` supports polling code whose synchronous waits prevent Node
+timers from firing; a timer cannot interrupt a blocking subprocess. Ages use the
+caller's initial age plus the injected clock's elapsed time. Each invocation and
+nested command keeps its own phases and waits. Callers must supply public
+identifiers rather than credentials or raw subprocess errors. Delivery is the
+current integration through `bin/i247 deliver` and the shared `runTaskVerb` dispatcher; further verb integration belongs to #304.
+
+`githubAccountingSnapshot()` returns a detached, deeply frozen observation of
+command calls and writes by REST/core and GraphQL bucket. It reports GraphQL
+points as unknown while charged cost is pending or unavailable, and all counters
+as unknown outside a command. `github-progress.ts` adapts these observations for
+the reporter; opaque merge/close CLI operations keep their points unknown.

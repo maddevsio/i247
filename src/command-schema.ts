@@ -6,7 +6,7 @@ import { z } from 'zod';
 import metadata from './commands.json' with { type: 'json' };
 import { VerbRefusal } from './verb-refusal.js';
 
-const booleans = new Set(['wait', 'dry-run']);
+const booleans = new Set(['wait', 'dry-run', 'apply', 'rollback']);
 const integers = new Set(['issue', 'pr', 'row', 'max', 'run']);
 const enums: Record<string, readonly [string, ...string[]]> = {
   format: ['text', 'json', 'brief', 'markdown'], mode: ['head', 'merge'],
@@ -26,8 +26,9 @@ function makeSchema(entry: typeof metadata[number]) {
   let optional = false;
   for (const token of entry.inputs.split(/\s+/)) {
     if (token.includes('[')) optional = true;
-    const match = /--([a-z-]+)/.exec(token);
-    if (match) shape[match[1]] = optional ? fieldSchema(match[1], entry.name).optional() : fieldSchema(match[1], entry.name);
+    for (const [, name] of token.matchAll(/--([a-z-]+)/g)) {
+      shape[name] = optional ? fieldSchema(name, entry.name).optional() : fieldSchema(name, entry.name);
+    }
     if (token.includes(']')) optional = false;
   }
   shape.config = z.string().min(1).optional();

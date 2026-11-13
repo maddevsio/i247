@@ -1,3 +1,4 @@
+import { setNativePriority } from './native-fixture.js';
 import { editing, template } from './task-edit-fixture.js';
 import * as files from 'node:fs';
 import { expect, it } from 'vitest';
@@ -40,7 +41,7 @@ it('does not reuse a legacy auto receipt for an explicit backlog edit', () => {
 });
 
 
-it.each([true, false])('edits never-assigned creation metadata with header=%s and preserves references', header => {
+it.each([true, false])('edits never-assigned native creation metadata with input=%s', header => {
   const s = editing();
   const state = s.f.state();
   state.assignment = null;
@@ -51,20 +52,17 @@ it.each([true, false])('edits never-assigned creation metadata with header=%s an
   s.run(['--format', 'json']);
   expect(s.f.state().assignment).toBeNull();
   expect(JSON.parse(s.output[0]).next).toBe('Coordinator may assign task #8');
-  expect(s.f.issues.get(8)!.body).toContain(template);
+  expect(s.f.issues.get(8)!.body).toContain(template.trim());
 });
 
 
-it('refuses a mismatching input header and missing existing header without writes', () => {
+it('refuses legacy header input without modifying the native task', () => {
   const s = editing();
-  files.writeFileSync(s.input, template.replace('| Parent | — |', '| Parent | #11 |'));
-  expect(() => s.run()).toThrow('must match');
-  s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace(template.replace('New requirements.', 'Original requirements.'), template.slice(template.indexOf('## ')));
+  files.writeFileSync(s.input, '| Parent | #11 |\n\n' + template);
   const before = s.f.issues.get(8)!.body;
-  expect(() => s.run()).toThrow('lacks header');
+  expect(() => s.run()).toThrow('no header or preamble');
   expect(s.f.issues.get(8)!.body).toBe(before);
 });
-
 
 it('preserves unexpected failures rather than relabeling them as input refusals', () => {
   const s = editing();
@@ -79,10 +77,10 @@ it('uses project labels and input limits while editing existing tasks', () => {
   const policy = s.f.config.projects.example.policy;
   Object.assign(policy, { taskReadyLabel: 'available', taskWaitingLabel: 'dependent', taskBacklogLabel: 'later' });
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
-  s.f.config.projects.example.priorities = ['urgent'];
+  s.f.config.projects.example.priorities = [{ name: 'urgent', option: 'Urgent' }];
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   s.run(['--dry-run', '--priority', 'urgent', '--format', 'json']);
-  expect(JSON.parse(s.output.at(-1)!).labels).toEqual(['ready', 'available', 'priority:urgent']);
+  expect(JSON.parse(s.output.at(-1)!).labels).toEqual(['ready', 'available']);
   policy.taskInputBytes = 5;
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run(['--dry-run'])).toThrow('Task input exceeds 5 bytes');
@@ -102,10 +100,11 @@ it('accepts canonical label casing on edit readback and reuses a completed case-
 });
 
 
-it('replaces every priority label, retains unrelated labels and recovers a priority-only retry', () => {
+it('replaces native Priority, retains unrelated labels and recovers a priority-only retry', () => {
   const s = editing();
   const task = s.f.issues.get(8)!;
-  task.labels = [{ name: 'ready' }, { name: 'Priority:Low' }, { name: 'PRIORITY:legacy' }, { name: 'priority:HIGH' }, { name: 'custom' }];
+  task.labels = [{ name: 'ready' }, { name: 'custom' }];
+  setNativePriority(s.f.native.issues.get(8)!, 'Low');
   const args = s.args.filter((_, i) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(i));
   const before = task.body;
   expect(() => s.run(['--priority', 'urgent'], args)).toThrow('PRIORITY must be');
@@ -115,26 +114,24 @@ it('replaces every priority label, retains unrelated labels and recovers a prior
   expect(() => s.run(['--priority', 'medium', '--format', 'json'], args)).toThrow('Priority patch interrupted');
   s.f.hook();
   s.run(['--priority', 'medium', '--format', 'json'], args);
-  expect(task.labels.map(label => label.name).sort()).toEqual(['custom', 'priority:medium', 'ready']);
+  expect(task.labels.map(label => label.name).sort()).toEqual(['custom', 'ready']);
   expect(JSON.parse(s.output[0]).body).not.toBe(before);
   const count = s.f.state().requests.length;
   s.run(['--priority', 'medium'], args);
   expect(s.f.state().requests).toHaveLength(count);
   s.run(['--priority', 'low'], args);
-  expect(task.labels).toEqual([{ name: 'custom' }, { name: 'ready' }, { name: 'priority:low' }]);
+  expect(task.labels).toEqual([{ name: 'custom' }, { name: 'ready' }]);
 });
 
 
-it('accepts GitHub label capitalization on readback and reuses the completed edit receipt', () => {
+it('leaves unrelated label capitalization untouched while completing a native Priority edit', () => {
   const s = editing();
   const task = s.f.issues.get(8)!;
-  s.f.afterWrite(() => {
-    task.labels = task.labels.map(label => label.name === 'priority:medium' ? { name: 'Priority:MeDiUm' } : label);
-  });
+  task.labels.push({ name: 'Custom' });
   s.run(['--priority', 'medium']);
-  expect(task.labels.map(label => label.name)).toEqual(['ready', 'Priority:MeDiUm']);
+  expect(task.labels.map(label => label.name)).toEqual(['Custom', 'ready']);
+  expect(s.f.native.issues.get(8)!.issueFieldValues.nodes[0].value).toBe('Medium');
   const requests = s.f.state().requests.length;
   s.run(['--priority', 'medium']);
   expect(s.f.state().requests).toHaveLength(requests);
-  expect(task.labels.map(label => label.name)).toEqual(['ready', 'Priority:MeDiUm']);
 });

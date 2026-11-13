@@ -1,3 +1,4 @@
+import { nativeTaskFixture, nativeRate } from './native-fixture.js';
 import { candidateSha, nativeCiEvidence } from './fixture.js';
 import { issueSchema } from '../src/task-observation.js';
 import { pullSchema } from '../src/pr-observation.js';
@@ -5,11 +6,11 @@ import { pullSchema } from '../src/pr-observation.js';
 export const completePage = { pageInfo: { hasNextPage: false } };
 export function graphqlIssue(input: unknown) {
   const issue = issueSchema.parse(input);
-  return { ...issue, url: issue.html_url, updatedAt: issue.updated_at, state: issue.state.toUpperCase(), labels: { ...completePage, nodes: issue.labels } };
+  return { ...((input as { native?: ReturnType<typeof nativeTaskFixture> }).native ?? nativeTaskFixture(issue.number)), ...issue, url: issue.html_url, updatedAt: issue.updated_at, state: issue.state.toUpperCase(), labels: { ...completePage, nodes: issue.labels } };
 }
 export function graphqlPull(input: unknown) {
   const pull = pullSchema.parse(input);
-  return { ...pull, url: pull.html_url, state: pull.state.toUpperCase(), isDraft: pull.draft, merged: pull.merged,
+  return { id: `pull-${pull.number}`, ...pull, url: pull.html_url, state: pull.state.toUpperCase(), isDraft: pull.draft, merged: pull.merged,
     mergeCommit: pull.merge_commit_sha ? { oid: pull.merge_commit_sha } : null, headRefOid: pull.head.sha, headRefName: pull.head.ref ?? 'feature',
     baseRefOid: pull.base?.sha ?? pull.head.sha, baseRefName: pull.base?.ref ?? 'main', author: pull.user,
     mergeable: pull.mergeable === null || pull.mergeable === undefined ? 'UNKNOWN' : pull.mergeable ? 'MERGEABLE' : 'CONFLICTING',
@@ -17,11 +18,13 @@ export function graphqlPull(input: unknown) {
 }
 export function boardGraphql(issues: object[], pulls: object[], query: string) {
   const visible = issues.filter(issue => !('pull_request' in issue));
+  const single = /(?<![a-zA-Z0-9])issue\(number:(\d+)\)/.exec(query);
+  if (single) { const issue = visible.find(issue => issueSchema.parse(issue).number === Number(single[1])); return { repository: { issue: issue ? graphqlIssue(issue) : null }, rateLimit: nativeRate }; }
   if (query.includes('pullRequests')) return { repository: {
     issues: { ...completePage, nodes: visible.filter(issue => issueSchema.parse(issue).state === 'open').map(graphqlIssue) },
     findings: { ...completePage, nodes: visible.filter(issue => issueSchema.parse(issue).labels.some(label => label.name === 'finding')).map(graphqlIssue) },
     pullRequests: { ...completePage, nodes: pulls.map(graphqlPull) },
-  }, rateLimit: { cost: 3 } };
+  }, rateLimit: { cost: 11 } };
   const repository: Record<string, unknown> = {};
   for (const match of query.matchAll(/issue(\d+):issue/g)) repository[`issue${match[1]}`] = visible.find(issue => issueSchema.parse(issue).number === Number(match[1])) ? graphqlIssue(visible.find(issue => issueSchema.parse(issue).number === Number(match[1]))) : null;
   for (const match of query.matchAll(/head([a-f0-9]{40}):object/g)) repository[`head${match[1]}`] = { oid: match[1], checkSuites: { ...completePage, nodes: [] } };

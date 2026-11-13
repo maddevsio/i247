@@ -1,3 +1,4 @@
+import { setNativePriority } from './native-fixture.js';
 import { add, queueState, run, withQueueRoot } from './delivery-queue-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -42,7 +43,7 @@ it('drains approved behind-base PRs in priority order with one dispatch each and
   vi.useFakeTimers();
   await withQueueRoot(async () => {
     Object.assign(queueState.config.projects.example.deliveryQueue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 1000 });
-    add(1); add(2, ['priority:high']); queueState.behind.add(1); queueState.behind.add(2); queueState.prepareMerge = true; queueState.cleanBaseMerge = true; queueState.advanceBase = true;
+    add(1); add(2); setNativePriority(queueState.native.issues.get(2)!, 'High'); queueState.behind.add(1); queueState.behind.add(2); queueState.prepareMerge = true; queueState.cleanBaseMerge = true; queueState.advanceBase = true;
     const polls = new Map<string, number>();
     vi.mocked(ci.ciSnapshot).mockImplementation((_config, request) => {
       const count = polls.get(request.pr!) ?? 0; polls.set(request.pr!, count + 1);

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ciEvidence, ciResult, jobSchema, requestSchema, runSchema } from './ci-evidence.js';
 import { requiredJobResult } from './ci-run-verdict.js';
-import { boardConnection } from './board-graphql-schema.js';
+import { githubCompleteConnection as boardConnection } from './github-graphql-pagination.js';
 import { ciApi } from './ci-api.js';
 import type { ReadinessConfig } from './pr-observation.js';
 

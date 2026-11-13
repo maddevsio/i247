@@ -1,3 +1,5 @@
+import { nativeGithubFixture } from './native-github-fixture.js';
+import { setNativePriority } from './native-fixture.js';
 import * as configFile from '../src/config-file.js';
 import { runCli } from '../src/cli.js';
 import { execFileSync } from 'node:child_process';
@@ -11,13 +13,18 @@ let total: number;
 let status: string;
 let requests: string[];
 let peers: boolean;
+let native: ReturnType<typeof nativeGithubFixture>;
 const missing = () => ({ ...nativeCiEvidence(), status: 'no-run' as const, run: null, pr: '17' });
 beforeEach(() => {
   config = configuration(); total = 5; status = 'queued'; requests = []; peers = false;
   config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
+  native = nativeGithubFixture('maddevsio/project-24-7');
+  for (const number of [1,2,3,4,5,6]) native.add(number);
+  setNativePriority(native.issues.get(1)!, 'Urgent'); setNativePriority(native.issues.get(2)!, 'High');
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(nativeCiEvidence());
-  vi.mocked(execFileSync).mockImplementation((_command, args) => {
+  vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     const endpoint = String(args![1]); requests.push(endpoint);
+    if (endpoint === 'graphql') { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: native.respond(request.query, request.variables) }); }
     if (endpoint.includes('/issues?')) return JSON.stringify([...(peers ? [{ number: 5, labels: [{ name: 'priority:critical' }] }, { number: 6, labels: [{ name: 'priority:custom' }] }] : []),{ number: 1, labels: [{ name: 'priority:critical' }] }, { number: 2, labels: [{ name: 'priority:high' }] }, { number: 3, labels: [] }, { number: 4, labels: [] }, { number: 99, labels: [], pull_request: {} }]);
     if (endpoint.includes('/pulls?')) return JSON.stringify([...(peers ? [{ number: 21, body: 'Closes #5', head: { ref: 'peer', sha: candidateSha } }, { number: 22, body: 'Closes #6', head: { ref: 'custom', sha: candidateSha } }] : []),{ number: 17, body: 'Closes #1', head: { ref: 'critical', sha: candidateSha } }, { number: 18, body: 'Fixes #2', head: { ref: 'ordinary', sha: candidateSha } }, { number: 19, body: null, head: { ref: 'unknown', sha: candidateSha } }, { number: 20, body: 'Closes #3, fixes #4', head: { ref: 'ambiguous', sha: candidateSha } }]);
     return JSON.stringify({ total_count: total, workflow_runs: ['critical', 'ordinary', 'unknown', 'ambiguous', 'missing'].map((head_branch, index) => ({ id: index + 1, head_branch, head_sha: candidateSha, status })) });
@@ -56,8 +63,8 @@ it('exposes the shared dispatch without a wait through CLI text and JSON', () =>
 });
 
 it('uses rank and issue order to name the first ungreen precedence task', () => {
-  peers = true;
-  config.projects.example.priorities = [{ name: 'critical', rank: 100, ciPrecedence: true }, { name: 'custom', rank: 90, ciPrecedence: true }];
+  peers = true; setNativePriority(native.issues.get(5)!, 'Urgent'); setNativePriority(native.issues.get(6)!, 'Custom');
+  config.projects.example.priorities = [{ name: 'critical', rank: 100, ciPrecedence: true }, { name: 'custom', option: 'Custom', rank: 90, ciPrecedence: true }, 'high'];
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(nativeCiEvidence()).mockReturnValue(missing());
   expect(() => admitCiDispatch(config, 'example', 18)).toThrow('CI for #5 first');
   expect(admitCiDispatch(config, 'example', 21)).toBe(true);

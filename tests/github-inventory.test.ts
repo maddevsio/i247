@@ -8,7 +8,7 @@ it('prints the same reviewed fixtures in text and JSON without contacting GitHub
   runCli(['github-inventory', '--format', 'json'], write);
   expect(JSON.parse(write.mock.calls[0][0])).toEqual(inventory);
   runCli(['github-inventory'], write);
-  expect(write.mock.calls[1][0]).toContain('board | 1 | 2 | 1 | 4 (4)');
+  expect(write.mock.calls[1][0]).toContain('board | 1 | 3 | 1 | 13 (13)');
   expect(write.mock.calls[1][0]).toContain('+unknown');
   expect(() => runCli(['github-inventory', '--project', 'example'], write)).toThrow('schema-valid input');
 });

@@ -36,3 +36,18 @@ it.each(proseCases)('requires text or file content for %s in both contracts', (c
   if (command === 'task-edit') for (const content of [{ state: 'auto' }, { priority: 'medium' }]) expect(schema.safeParse({ ...payload, ...content }).success).toBe(true);
 });
 
+
+it('preserves metadata-only edit requests and migration approval modes in both schemas', () => {
+  const edit = z.fromJSONSchema(schemas.schemaDocument('task-edit').input);
+  for (const change of [{ type: 'Task' }, { parent: '—' }, { depends: '#1' }, { blocks: '—' }]) {
+    const payload = { project: 'i247', issue: '287', ...change };
+    expect(edit.safeParse(payload).success).toBe(true);
+    expect(schemas.commandSchema('task-edit').safeParse({ ...payload, role: 'coordinator', session: 'trusted' }).success).toBe(true);
+  }
+  const migration = z.fromJSONSchema(schemas.schemaDocument('metadata-migrate').input);
+  for (const [mode, valid] of [[{}, true], [{ apply: true }, false], [{ rollback: true }, false], [{ apply: true, digest: 'approved' }, true], [{ rollback: true, digest: 'approved' }, true], [{ apply: true, rollback: true, digest: 'approved' }, false], [{ apply: false, rollback: false }, true], [{ apply: 'yes' }, false]] as const) {
+    const payload = { project: 'i247', plan: 'plan.json', ...mode };
+    expect(migration.safeParse(payload).success).toBe(valid);
+    expect(schemas.commandSchema('metadata-migrate').safeParse({ ...payload, role: 'coordinator', session: 'trusted' }).success).toBe(valid);
+  }
+});

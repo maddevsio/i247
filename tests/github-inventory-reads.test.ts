@@ -28,7 +28,7 @@ it('binds a real board candidate to bulk GraphQL and the field-only REST attempt
   const real = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((...args) => {
     const response = JSON.parse(String(real(...args)));
-    if (response.data.repository[`head${candidateSha}`]) response.data.repository[`head${candidateSha}`] = graphqlHead();
+    if (response.data.repository?.[`head${candidateSha}`]) response.data.repository[`head${candidateSha}`] = graphqlHead();
     return JSON.stringify(response);
   });
   expect(assertBudget('board one CI candidate', () => projectBoard(boardState.config, 'example')).tasks).toHaveLength(1);

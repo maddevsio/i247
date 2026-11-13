@@ -98,9 +98,7 @@ import * as githubFixtures from './github-fixture.js';
 
   it('accepts the actual shipped issue template as a canonical task description', () => {
     const template = readFileSync('.github/ISSUE_TEMPLATE/task.md', 'utf8');
-    expect(template.match(/^\| (?:Parent|Depends on|Blocks) \| — \|$/gm)).toEqual([
-      '| Parent | — |', '| Depends on | — |', '| Blocks | — |',
-    ]);
+    expect(template.match(/^\| (?:Parent|Depends on|Blocks) \|/gm)).toBeNull();
     expect(template.match(/^## .+$/gm)).toEqual(['## Problem / goal', '## In scope', '## Out of scope', '## Acceptance criteria']);
     expect(template).toContain('- [ ] **AC-01**');
     const snapshot = issueRequirements(template);
