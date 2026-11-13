@@ -1,0 +1,49 @@
+---
+id: "0028"
+title: Operational configuration stores
+status: accepted
+date: 2026-11-13
+tags:
+  - configuration
+decided_by: Product owner (#349)
+issues:
+  - https://github.com/maddevsio/i247/issues/349
+supersedes: []
+superseded_by: null
+---
+
+## Context
+
+- Issue #349 separates reviewed factory structure from operational capacity adjustments for local and cloud installations.
+- The owner chose selectable GitHub-variable and file stores and explicitly deferred change history.
+
+## Decision
+
+- Structure — roles, models, workflows, schemas, verification thresholds and driver selection stay in git; live default is `config/i247.yaml`.
+- Operational keys — schema metadata marks `ci.runners` and `ci.precedence`.
+- Provider keys — configured `capacity.throttle.providers.<provider>.spendCredits` and `.windows` are operational.
+- GitHub keys — configured `capacity.throttle.github.core.thresholds` and `.graphql.thresholds` are operational.
+- Arrays — windows/thresholds replace as a unit; threshold rows include narrow-strategy `maxImplementers` and retain all schema constraints.
+- Contract — a driver reads a project-relative key/value mapping and writes one validated key; tracked values supply missing keys.
+- Validation — unknown operational keys and invalid effective config refuse before writes; each invocation reads current policy.
+- File driver — atomically rename a private temporary YAML mapping outside git.
+- GitHub driver — read paginated Actions variables through the shared metered transport; create/update one `I247_` variable per key.
+- Names — uppercase the full dotted key, replacing punctuation with underscores; the live i247 config selects GitHub variables.
+- Authority — trusted coordinator/supervisor startup identity and released code authorize `config set`; payloads cannot select identity.
+- Sources — `config show` reports each effective operational value with its tracked or driver source.
+- History — keep no history, log comments or service issue for now, by explicit owner decision.
+- References — embed the illustrative all-options example; never read live operational stores during generation.
+
+## Why
+
+- Capacity controls change in seconds without weakening reviewed delivery/verification policy.
+- A selected driver supports local and cloud installations through one validation boundary.
+- Whole-array validation preserves threshold ordering and recovery/strategy relationships.
+
+## Consequences
+
+- Permissions — GitHub-variable access needs repository variable permissions; failed reads refuse instead of inventing effective state.
+- Serialization — operators serialize changes to one store; atomic file replacement prevents partial YAML but does not provide distributed transactions.
+- Retry — uncertain GitHub writes require observation and an explicit same-command retry; exactly-once execution is not claimed.
+- Cutover — the coordinator performs live-path cutover and a harmless GitHub-variable change/revert after merge.
+- Isolation — branch code does not change live settings; [operator guide](../../operational-config.md) documents commands and mapping.

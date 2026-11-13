@@ -1,5 +1,5 @@
 ---
-id: "0028"
+id: "0029"
 title: Generate references during delivery
 status: accepted
 date: 2026-11-13

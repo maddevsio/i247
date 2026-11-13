@@ -73,6 +73,6 @@ it.each([
   expect(status.advisory.admission.state).toBe('no');
   expect(status.reason).toContain(expected);
   expect(status.next).toBe(board.tasks[0].next.action);
-  expect(taskOutput.renderTask(status, { project: 'example', config: 'examples/factory.yaml' })).toContain(expected);
+  expect(taskOutput.renderTask(status, { project: 'example', config: 'config/i247.yaml' })).toContain(expected);
   expect(renderBoard(board)).toContain(expected);
 });

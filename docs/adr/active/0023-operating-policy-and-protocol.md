@@ -34,7 +34,7 @@ superseded_by: null
 
 ## Consequences
 
-- Implemented configuration — generate references during delivery; see [0028](0028-generate-references-during-delivery.md).
+- Implemented configuration — generate references during delivery; see [0029](0029-generate-references-during-delivery.md).
 - Deferred policy — retain separately scoped follow-ups under #174; this migration implements no new controls.
 - Retention — deferred collection counts and evidence/history caps remain a later slice coordinated with #158.
 - Transport — defer observation/page/process bounds, output buffers, read retry counts and backoff.
