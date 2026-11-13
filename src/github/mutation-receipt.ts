@@ -22,7 +22,7 @@ export function mutationPublication(input: Update | Decision, state: BodyState, 
 }
 
 export function mutationReceipt(input: Update | Decision, actor: Actor, state: BodyState, hash: string, publication: BodyState['requests'][number]['publication'], now: string): BodyState['requests'][number] {
-  const verb = input.action === 'record' ? input.purpose === 'review' ? 'review' : 'decide' : ({ progress: 'task-result', start: 'task-start', assign: 'task-assign', 'assign-decision': 'task-assign', release: 'task-release' } as Record<string, string>)[input.action] ?? 'task-update';
+  const verb = input.action === 'record' ? input.purpose === 'review' ? 'review' : 'decide' : ({ progress: 'task-result', start: 'task-start', triage: 'task-triage', assign: 'task-assign', 'assign-decision': 'task-assign', release: 'task-release' } as Record<string, string>)[input.action] ?? 'task-update';
   const owner = [state.assignment, ...state.decisionAssignments].find(assigned => assigned?.role === actor.role && assigned.sessionId === actor.sessionId);
   const command = commandReceipt(actor, { verb, issue: input.issue, pr: publication?.pr ?? null, head: publication?.sha ?? null,
     alias: owner ? assignmentAlias(input.issue, owner) : agentAlias(actor.role, input.issue, state.assignment!.workCycle),

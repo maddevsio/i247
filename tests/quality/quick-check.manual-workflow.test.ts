@@ -60,3 +60,16 @@ it('bounds the shared runner job and network setup, identity verification and ar
     }
   }
 });
+
+it('retains the tuple title and selects the exact merge artifact before identity and installation', () => {
+  const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
+  expect(workflow['run-name']).toContain("inputs.expected_merge && format('PR #{0} · merge {1} · head {2} · base {3} · Checks'");
+  const steps = workflow.jobs.check.steps as { name?: string; if?: string; run?: string; 'timeout-minutes'?: number }[];
+  const exact = steps.find(step => step.name === 'Fetch exact merge result')!;
+  expect(exact).toMatchObject({ if: "inputs.expected_merge != ''", 'timeout-minutes': 5 });
+  expect(exact.run).toContain('[[ "$EXPECTED_MERGE" =~ ^[a-f0-9]{40}$ ]]');
+  expect(exact.run).toContain('git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"');
+  expect(exact.run).toContain('git checkout --detach "$EXPECTED_MERGE"');
+  expect(steps.indexOf(exact)).toBeGreaterThan(0);
+  expect(steps.indexOf(exact)).toBeLessThan(steps.findIndex(step => step.name === 'Verify candidate identity'));
+});

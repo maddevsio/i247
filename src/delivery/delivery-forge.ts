@@ -6,7 +6,7 @@ export type DeliveryPull = {
   base: { ref: string };
 };
 export type DeliveryVerification = { pr: number; head: string; expectedBase: string | null; testedMerge: string | null;
-  mergeCommit: string | null; actualParent: string | null; status: 'matched' | 'mismatch' | 'unknown'; warning: string | null };
+  testedTree?: string | null; actualTree?: string | null; mergeCommit: string | null; actualParent: string | null; status: 'matched' | 'mismatch' | 'unknown'; warning: string | null };
 export interface DeliveryForge {
   readiness(): DeliveryPull;
   freshness(head: string): void;

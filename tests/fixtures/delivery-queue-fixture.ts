@@ -112,6 +112,7 @@ function githubResult(endpoint: string, args: ExecArgs, options: ExecOptions) {
 
   if (endpoint === 'user') return  { login: 'blitz-1306' };
   else if (endpoint === root) return  { default_branch: 'main' };
+  else if (endpoint.includes('/git/matching-refs/i247/merge-result/')) return [];
   else if (endpoint.includes('/branches/')) return branchResponse(endpoint);
   else if (endpoint.includes('/git/refs/heads/')) {
     queueState.branches.delete(decodeURIComponent(endpoint.split('/git/refs/heads/')[1])); return  {};

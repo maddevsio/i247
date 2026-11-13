@@ -87,6 +87,7 @@ type ExecOptions = Parameters<typeof execFileSync>[2];
 
 function installFixtureTransport(context: FixtureTransport) {
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (String(args?.[1]).includes('/git/matching-refs/i247/merge-result/')) return '[]';
     if (command === 'git') return candidateSha;
     if (args?.[1] === 'graphql') {
       context.calls.push({ endpoint: 'graphql', patch: false }); context.controls.hook?.('graphql', false);

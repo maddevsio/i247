@@ -13,7 +13,8 @@ it('requires exact merge evidence and names merge/head/base in readiness', () =>
   expect(nativeResult('ci', config, facts, nativeCiEvidence()).verdict).toBe('unknown');
   expect(nativeResult('ci', config, facts, { ...evidence, pr: '18' }).verdict).toBe('unknown');
   expect(nativeResult('ci', config, facts, { ...evidence, candidate_sha: base }).verdict).toBe('unknown');
-  expect(nativeResult('ci', config, facts, { ...evidence, base_sha: head }).verdict).toBe('unknown');
+  expect(nativeResult('ci', config, facts, { ...evidence, base_sha: null }).verdict).toBe('unknown');
+  expect(nativeResult('ci', config, facts, { ...evidence, base_sha: head }).verdict).toBe('passed');
   const result = nativeResult('ci', config, facts, evidence);
   expect(result.verdict).toBe('passed');
   for (const revision of [merge, head, base]) expect(result.status).toContain(revision);
