@@ -32,15 +32,15 @@ it('retains spacing and retry-after across independent module instances and expl
   expect(fs.readFileSync(statePath(), 'utf8')).not.toMatch(/query|token|repository|Retry-After/);
 });
 
-it('persists penalties on GraphQL timeouts, preserves REST errors and does not replay effects', () => {
+it('leaves transient retry timing to the read policy, preserves rate penalties and never replays effects', () => {
   vi.spyOn(Date, 'now').mockReturnValue(1000000);
   const effect = vi.fn(() => { throw Object.assign(new Error('timeout'), { stderr: 'HTTP 504' }); });
   expect(() => withGithubRequest(read, 1000, effect)).toThrow('timeout');
   expect(effect).toHaveBeenCalledOnce();
-  expect(changeGithubLimits(state => state.retryAfter)).toBe(1060000);
+  expect(changeGithubLimits(state => state.retryAfter)).toBe(0);
   const failure = Object.assign(new Error('REST limited'), { stderr: 'HTTP 429 rate limit' });
   expect(() => withGithubRequest(rest, 1000, () => { throw failure; })).toThrow(failure);
-  expect(changeGithubLimits(state => state.backoff)).toBe(240000);
+  expect(changeGithubLimits(state => state.backoff)).toBe(120000);
   expect(withGithubRequest(rest, 1000, () => ({ status: 0 }))).toEqual({ status: 0 });
   expect(changeGithubLimits(state => state.backoff)).toBe(60000);
 });

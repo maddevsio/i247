@@ -143,8 +143,9 @@ using the quota-free `gh api rate_limit` endpoint. Failed observations stay unkn
 GitHub rate-limit refusals exit 2 with one sanitized stderr line; retry the same
 command after the reset. Core quota observations use the same gh credentials for
 capacity and assignment; differing reset windows use the smaller remaining count.
-Transient GitHub reads retry at most three times with bounded backoff, then refuse
-with a sanitized diagnostic. Writes still require explicit same-command retry.
+Transient REST and GraphQL reads retry at most three times with 10/20 second backoff, then refuse
+with a sanitized diagnostic. Retry-After is honoured; delays beyond the read budget return a refusal instead of sleeping.
+Transient writes refuse with exit 2 and an explicit same-command retry; retries observe the outcome before repeating a mutation.
 
 `i247 capacity` collects subscription quotas in TypeScript by default, without Fleet or Python.
 Codex uses the local `codex app-server` account/rate-limit read endpoints; Claude uses
