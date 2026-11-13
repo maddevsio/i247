@@ -1,13 +1,13 @@
 import type { z } from 'zod';
 import type { CliContext } from '../cli/cli-input.js';
 
-interface Registration {
+export interface Registration {
   name: string;
   inputs: string;
   description: string;
   permission: string | null;
   order: number;
-  fields?: z.ZodRawShape;
+  fields?: Record<string, z.ZodType>;
   releasedWriter?: boolean;
   load: () => Promise<(context: CliContext) => void | Promise<void>>;
 }

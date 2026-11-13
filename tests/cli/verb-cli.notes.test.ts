@@ -11,4 +11,3 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
   expect(result.stderr).toBe('refused: NOTES limit is 16000 characters; actual length 16001\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
   directory.remove();
 }, 35000);
-

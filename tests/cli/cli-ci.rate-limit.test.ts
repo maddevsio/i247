@@ -37,5 +37,3 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   directory.remove();
 
 }, 35000);
-
-

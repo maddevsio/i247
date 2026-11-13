@@ -14,4 +14,3 @@ it('refuses branch writes with a single runtime diagnostic before any external w
     expect(result.stderr).toContain('refused: Live writes require a verified release; use ');
   } finally { directory.remove(); }
 });
-
