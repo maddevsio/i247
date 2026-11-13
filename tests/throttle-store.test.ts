@@ -55,6 +55,8 @@ it('uses the private home cache when the override is absent or relative and rele
   vi.stubEnv('HOME', process.env.XDG_CACHE_HOME);
   vi.stubEnv('XDG_CACHE_HOME', 'relative');
   const mkdir = vi.spyOn(fs, 'mkdirSync').mockReturnValue(undefined);
+  vi.spyOn(fs, 'writeFileSync').mockReturnValue(undefined);
+  vi.spyOn(fs, 'rmSync').mockReturnValue(undefined);
   const release = vi.fn();
   vi.spyOn(lock, 'acquireLock').mockReturnValue(release);
   expect(() => withThrottleStore('example', () => { throw new Error('operation'); })).toThrow('operation');
