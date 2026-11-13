@@ -1,3 +1,4 @@
+import { fixtureResponder } from './responder.js';
 import { checkPayload } from './requests.js';
 import { operationalRows } from './operational.js';
 import { execFile, spawnSync } from 'node:child_process';
@@ -21,7 +22,11 @@ export type Scenario = {
 };
 // Reuse Node's ordinary module bytecode across binary invocations in this file.
 const compilationCache = mkdtempSync(join(tmpdir(), 'i247-conformance-bytecode-'));
-afterAll(() => rmSync(compilationCache, { recursive: true, force: true }));
+const timings = { cli_spawns: 0, cli_wall_ms: 0, fixture_calls: 0, fixture_response_ms: 0, fixture_node_spawns: 0 };
+afterAll(() => {
+  process.stdout.write(`${JSON.stringify({ conformance_processes: timings })}\n`);
+  rmSync(compilationCache, { recursive: true, force: true });
+});
 const binary = resolve(process.env.I247_CONFORMANCE_BINARY ?? 'tests/fixtures/conformance/i247-built');
 
 function processOptions(root: string) {
@@ -31,8 +36,11 @@ function processOptions(root: string) {
 }
 
 function launch(args: string[], root: string, input?: unknown) {
+  timings.cli_spawns++;
+  const started = performance.now();
   return new Promise<{ status: number | null; error?: Error; stdout: string; stderr: string }>(done => {
     const child = execFile(binary, args, processOptions(root), (error, stdout, stderr) => {
+      timings.cli_wall_ms += Math.round(performance.now() - started);
       const exited = typeof error?.code === 'number';
       done({ status: exited ? error.code as number : error ? null : 0, error: exited ? undefined : error ?? undefined, stdout, stderr });
     });
@@ -42,11 +50,11 @@ function launch(args: string[], root: string, input?: unknown) {
 
 function prepare(root: string, scenario: Scenario) {
   mkdirSync(join(root, 'bin'));
-  writeFileSync(join(root, 'bin/gh'), readFileSync('tests/fixtures/conformance/transport.mjs', 'utf8').replace('#!/usr/bin/node', `#!${process.execPath}`));
+  writeFileSync(join(root, 'bin/gh'), readFileSync('tests/fixtures/conformance/client', 'utf8'));
   chmodSync(join(root, 'bin/gh'), 0o755);
   writeFileSync(join(root, 'processes.jsonl'), '');
   for (const [command, steps] of Object.entries(scenario.processes ?? {})) {
-    writeFileSync(join(root, 'bin', command), readFileSync('tests/fixtures/conformance/process.mjs', 'utf8').replace('#!/usr/bin/node', `#!${process.execPath}`));
+    writeFileSync(join(root, 'bin', command), readFileSync('tests/fixtures/conformance/client', 'utf8'));
     chmodSync(join(root, 'bin', command), 0o755);
     writeFileSync(join(root, `${command}-steps.json`), JSON.stringify(steps));
   }
@@ -65,8 +73,10 @@ function prepare(root: string, scenario: Scenario) {
 
 export async function runScenario(scenario: Scenario, schema?: z.ZodType) {
   const { root, remove } = sandbox();
+  let stop: (() => void) | undefined;
   try {
     prepare(root, scenario);
+    stop = fixtureResponder(root, elapsed => { timings.fixture_calls++; timings.fixture_response_ms += Math.round(elapsed); });
     for (const expected of scenario.attempts ?? [scenario.expected]) await checkInvocation(scenario, expected, root, schema);
     const requests = readFileSync(join(root, 'requests.jsonl'), 'utf8').trim();
     const actual = requests ? requests.split('\n').map(line => JSON.parse(line)) : [];
@@ -78,7 +88,7 @@ export async function runScenario(scenario: Scenario, schema?: z.ZodType) {
     for (const [command, steps] of Object.entries(scenario.processes ?? {})) {
       expect(Number(readFileSync(join(root, `${command}-cursor`), 'utf8'))).toBe(steps.length);
     }
-  } finally { remove(); }
+  } finally { stop?.(); remove(); }
 }
 
 const schemas = new Map<string, z.ZodType>();
