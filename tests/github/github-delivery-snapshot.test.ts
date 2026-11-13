@@ -199,3 +199,16 @@ it('retains merge-result PR identity when a large connection requires legacy tra
   expect(githubDeliverySnapshot(settings(), 17).ci).toBe(ci);
   expect(f.ciSpy).toHaveBeenCalledWith(settings(), { sha: f.pull.head.sha, pr: '17' });
 });
+
+it.each(['head-contains-base', 'merge-result'] as const)('uses %s recovery policy after an incomplete merged snapshot', strategy => {
+  f.config.projects.example.githubReadiness!.delivery = { freshness: strategy };
+  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  Object.assign(f.pull, { merged: true, state: 'closed' });
+  const data = snapshotFixture(f);
+  data.repository.pullRequest.reviews.pageInfo.hasNextPage = true;
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => args?.[1] === 'graphql' ? JSON.stringify({ data }) : transport(command, args, options));
+  const snapshot = githubDeliverySnapshot(settings(), 17);
+  if (strategy === 'merge-result') { expect(snapshot.ci).toBeNull(); expect(f.ciSpy).not.toHaveBeenCalled(); }
+  else { expect(snapshot.ci?.status).toBe('success'); expect(f.ciSpy).toHaveBeenCalledOnce(); }
+});

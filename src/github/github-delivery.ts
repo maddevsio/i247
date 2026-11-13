@@ -3,18 +3,17 @@ import * as progress from '../cli/command-progress.js';
 import { refreshOtherPrStateLabels } from '../pr/pr-base-labels.js';
 import { syncIssueStateLabel, writePrStateLabel } from '../pr/pr-state-label.js';
 import { deleteDeliveredBranch } from '../delivery/delivery-branch.js';
-import { readBodyState, replaceBodyState } from './github-body.js';
-import { historyProtection } from '../runtime/history-protection.js';
+import * as deliveryRecord from './github-delivery-record.js';
+import * as mergeVerification from './github-delivery-verification.js';
 import { retirePublications } from '../publication/publication-state.js';
 import { readyDependents } from '../task/task-dependencies.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import * as githubProcess from './github-process.js';
 import { z } from 'zod';
-import { github, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 import { confirmPrCheck, prCheck } from '../pr/pr-status.js';
 
-import { verifyDeliveryFreshness } from '../delivery/delivery-freshness.js';
 import type { DeliveryForge } from '../delivery/delivery-forge.js';
 
 /** GitHub operations retain their independent observation/write/readback boundaries. */
@@ -22,35 +21,30 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
   const root = `repos/${settings.repository}`;
   return {
     readiness: () => prepareGithubDelivery(settings, pr, observations),
-    freshness: head => verifyDeliveryFreshness(settings, pr, head),
+    freshness: head => mergeVerification.prepareDeliveryMerge(settings, pr, head),
     merge: head => { githubProcess.githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', head], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
     pull: () => observeDeliveryPull(settings, pr),
+    verification: pull => mergeVerification.verifyDeliveryMerge(settings, pr, pull),
     cleanup: head => deleteDeliveredBranch(settings.repository, head),
     issue: () => z.object({ state: z.string(), body: z.string() }).parse(github(`${root}/issues/${settings.issue}`)),
     close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
-    record: (sha, body) => recordDelivery(settings, pr, sha, root, body),
+    record: (sha, body) => recordDelivery(settings, pr, sha, body),
     labels: base => refreshDeliveredLabels(settings, pr, base),
     dependents: () => readyDependents(settings),
   };
 }
 
-function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, root: string, beforeBody: string) {
-  const endpoint = `${root}/issues/${settings.issue}`;
-  const state = readBodyState(beforeBody, `https://github.com/${settings.repository}/issues/${settings.issue}`)!;
-  if (state.delivery?.pr !== pr || state.delivery.sha !== sha) {
-    state.delivery = { ...state.delivery, pr, sha: sha, at: new Date().toISOString() };
-    state.version++;
-    state.updatedAt = state.delivery.at;
-    const body = replaceBodyState(beforeBody, state, settings.metadataBudgetBytes, undefined, historyProtection(settings, state));
-    verifyBodyWriter(settings);
-    if (z.object({ body: z.string() }).parse(github(endpoint)).body !== beforeBody) throw new VerbRefusal('Issue changed before delivery record; retry deliver');
-    github(endpoint, { body });
-    if (z.object({ body: z.string() }).parse(github(endpoint)).body !== body) throw new VerbRefusal('Delivery record readback mismatch; retry deliver');
-  }
+function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, beforeBody: string) {
+  deliveryRecord.writeDeliveryState(settings, beforeBody, (state, at) => {
+    if (state.delivery?.pr === pr && state.delivery.sha === sha) return false;
+    state.delivery = { ...state.delivery, pr, sha, at };
+    return true;
+  });
 }
 
 function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
-  return z.object({ number: z.literal(pr), base: z.object({ ref: z.string() }), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
+  const pull = z.object({ merge_commit_sha: z.string().regex(/^[a-f0-9]{40}$/).nullable().optional(), number: z.literal(pr), base: z.object({ ref: z.string() }), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
+  return { ...pull, mergeCommit: pull.merge_commit_sha };
 }
 
 function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {

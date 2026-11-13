@@ -36,4 +36,6 @@ it('refuses non-green merge CI before any merge effect', () => {
   f.settings.delivery = { freshness: 'merge-result' };
   f.read.mockReturnValue({ ...f.evidence, status: 'pending' });
   expect(f.run).toThrow('retain task-result, review and acceptance');
+  f.read.mockReturnValue({ ...f.evidence, tested_sha: null });
+  expect(f.run).toThrow('merge-result CI required');
 });

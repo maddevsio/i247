@@ -30,6 +30,6 @@ export function githubDeliverySnapshot(settings: ReadinessConfig, pr: number, kn
 
 function decodeSnapshot(settings: ReadinessConfig, pr: number, payload: unknown, knownCi?: PublicationObservations['ci']) {
   const snapshot = decodeDeliverySnapshot(settings, pr, payload);
-  const ci = settings.outcomes.some(row => row.source === 'ci') ? knownCi?.get(snapshot.facts.pull.head.sha) ?? (settings.delivery.freshness === 'head-contains-base' ? deliveryCi(settings, snapshot.facts.pull.head.sha, snapshot.commit) : ciSnapshot(settings, { sha: snapshot.facts.pull.head.sha, pr: String(pr) })) : null;
+  const ci = settings.outcomes.some(row => row.source === 'ci') && !(snapshot.facts.pull.merged && settings.delivery.freshness === 'merge-result') ? knownCi?.get(snapshot.facts.pull.head.sha) ?? (settings.delivery.freshness === 'head-contains-base' ? deliveryCi(settings, snapshot.facts.pull.head.sha, snapshot.commit) : ciSnapshot(settings, { sha: snapshot.facts.pull.head.sha, pr: String(pr) })) : null;
   return { facts: snapshot.facts, head: snapshot.head, ci };
 }

@@ -10,5 +10,6 @@ export function verifyDeliveryFreshness(settings: ReadinessConfig, pr: number, h
     return;
   }
   const ci = ciSnapshot(settings, { sha: head, pr: String(pr), mode: 'merge-result' });
-  if (ci.status !== 'success' || ci.base_sha !== base.sha) throw new VerbRefusal(`Delivery blocked: merge-result CI required for head ${head} and current base ${base.sha}; run ci-dispatch for PR #${pr}; retain task-result, review and acceptance`);
+  if (ci.status !== 'success' || ci.base_sha !== base.sha || !ci.tested_sha) throw new VerbRefusal(`Delivery blocked: merge-result CI required for head ${head} and current base ${base.sha}; run ci-dispatch for PR #${pr}; retain task-result, review and acceptance`);
+  return { base: base.sha, merge: ci.tested_sha };
 }

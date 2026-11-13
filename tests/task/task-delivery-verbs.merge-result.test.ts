@@ -15,7 +15,7 @@ function candidate() {
   f.pull.draft = false;
   f.config.projects.example.delivery = { freshness: 'merge-result' };
   settings.delivery = f.config.projects.example.delivery;
-  const merge = 'c'.repeat(40), base = data.previousSha;
+  const merge = 'c'.repeat(40), actual = 'e'.repeat(40), base = data.previousSha;
   f.pull.base.sha = base;
   f.pull.merge_commit_sha = merge;
   f.ciSpy.mockRestore();
@@ -30,8 +30,18 @@ function candidate() {
     return { total_count: 1, jobs: native.jobs };
   });
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
-  vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 3 }) : String(args[1]?.[1]).endsWith('/branches/main') ? JSON.stringify({ commit: { sha: f.pull.base.sha } }) : transport(...args));
-  return { f, observed, merge, before: f.state(), head: f.pull.head.sha };
+  vi.mocked(child.execFileSync).mockImplementation((...args) => {
+    const endpoint = String(args[1]?.[1]);
+    if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 3 });
+    if (endpoint.endsWith('/branches/main')) return JSON.stringify({ commit: { sha: f.pull.base.sha } });
+    if (endpoint.endsWith(`/commits/${actual}`)) return JSON.stringify({ sha: actual, parents: [{ sha: f.pull.base.sha }] });
+    if (args[1]?.[0] === 'pr') {
+      expect(f.state().deliveryVerification).toMatchObject({ status: 'pending', expectedBase: f.pull.base.sha, testedMerge: merge });
+      f.pull.merge_commit_sha = actual;
+    }
+    return transport(...args);
+  });
+  return { f, observed, merge, actual, before: f.state(), head: f.pull.head.sha };
 }
 
 it('delivers a behind clean PR without commits or repeated result/review/acceptance', () => {
@@ -59,4 +69,33 @@ it('refuses old-base CI, retaining decisions until only CI becomes current', () 
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/branches/main') ? JSON.stringify({ commit: { sha: c.f.pull.base.sha } }) : transport(...args));
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+});
+
+it('detects and records a base move after the final observation without pretending to prevent the merge', () => {
+  const c = candidate();
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  const originalBase = c.f.pull.base.sha;
+  vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (args?.[0] !== 'pr') return transport(command, args, options);
+    const result = transport(command, args, options);
+    c.f.pull.base.sha = 'f'.repeat(40);
+    return result;
+  });
+  const result = run('deliver', { pr: 17 }, data.actors.coordinator);
+  expect(result).toMatchObject({ merged: true, closed: true, verification: { status: 'mismatch', expectedBase: originalBase, actualParent: c.f.pull.base.sha } });
+  expect(result.next).toContain('Full main-push CI runs');
+  expect(c.f.state().deliveryVerification).toMatchObject(result.verification!);
+  expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('WARNING: merged PR #17'));
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator).verification).toEqual(result.verification);
+  expect(mergeCalls()).toHaveLength(1);
+});
+
+it('refuses the merge effect when observed-base intent cannot be persisted', () => {
+  const c = candidate();
+  c.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/issues/8')) throw new Error('intent persistence failed'); });
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('intent persistence failed');
+  expect(c.f.pull.merged).toBe(false);
+  expect(mergeCalls()).toHaveLength(0);
+  expect(c.f.issues.get(8)!.state).toBe('open');
 });
