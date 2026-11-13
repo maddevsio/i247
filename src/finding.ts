@@ -47,7 +47,7 @@ export function runFinding(values: Record<string, string | boolean | undefined>,
 
 function findingInput(values: Record<string, string | boolean | undefined>, positionals: string[]) {
   const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'text', 'class', 'fixed-by', 'format', 'row', 'status', 'problem'];
-  if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || !values.config || !values.project || !values.role || !values.session || !values.title || !findingSource(values)) throw new Error('finding requires config, project, trusted role/session, class, title and input-file; no extra arguments');
+  if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || !values.config || !values.project || !values.role || !values.session || !values.title) throw new Error('finding requires config, project, trusted role/session, class, title and input-file; no extra arguments');
   const { project, readiness } = issueWriter(values);
   const kind = String(values.class);
   if (!project.findingClasses.includes(kind)) throw new Error('Invalid finding class');
@@ -56,11 +56,11 @@ function findingInput(values: Record<string, string | boolean | undefined>, posi
   const title = z.string().trim().min(1).max(256).refine(value => Array.from(value).every(character => character.charCodeAt(0) >= 32), 'Title must be single-line').parse(values.title);
   const canonicalTitle = title.startsWith('Finding [') ? title : `Finding [${kind}]: ${title}`;
   const problem = z.string().trim().min(1).parse(values.problem ?? title);
-  const text = findingTemplate.findingText(findingSource(values)!);
+  const text = findingTemplate.findingText(findingSource(values));
   const fixes = references(values['fixed-by'] as string | undefined, 'Fixed by');
   return { readiness, kind, requestedRow, status, title, canonicalTitle, problem, text, fixes };
 }
 
 function findingSource(values: Record<string, string | boolean | undefined>) {
-  return values.text as string | undefined ?? (values['input-file'] ? readFileSync(String(values['input-file']), 'utf8') : undefined);
+  return values.text as string | undefined ?? readFileSync(String(values['input-file']), 'utf8');
 }
