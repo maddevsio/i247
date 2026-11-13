@@ -14,7 +14,7 @@ export function withGithubRequest<T>(request: GithubRequest, timeout: number, ac
   files.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const mutationLock = request.mutation ? waitForLock(paths.join(directory, 'mutation.lock')) : null;
   try {
-    const deadline = limitsState.changeGithubLimits(state => Math.max(request.quotaFree ? 0 : state.retryAfter, request.mutation ? state.nextMutationAt : 0));
+    const deadline = limitsState.changeGithubLimits(state => Math.max(state.retryAfter, request.mutation ? state.nextMutationAt : 0));
     const delay = deadline - Date.now();
     if (delay > 0) progressWait(delay, `GitHub cooldown/retry-after ${delay / 1000}s`);
     const started = Math.max(Date.now(), deadline);
@@ -38,7 +38,7 @@ function completeResponse(value: unknown, request: GithubRequest, failed: boolea
   const observation = responses.githubRefusal(value, request, failed);
   const delay = limitsState.changeGithubLimits(state => {
     const now = Math.max(Date.now(), started);
-    if (observation.rate) {
+    if (observation.rate || observation.transient && /retry-after:/i.test(observation.header)) {
       const delay = responses.refusalDelay(observation.header, state.backoff, now);
       state.retryAfter = Math.max(state.retryAfter, now + delay);
       state.backoff = Math.min(state.backoff * 2, 900000);

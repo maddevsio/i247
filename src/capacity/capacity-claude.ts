@@ -1,3 +1,4 @@
+import { claudeGrants } from './capacity-claude-grants.js';
 import { defaultPolicy } from '../config/policy.js';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
@@ -45,7 +46,11 @@ export function claudeUsage(raw: unknown) {
   else legacyWindows(input, base);
   if (base.length > 8 || base.length + scoped.length === 0) throw new QuotaFailure('schema_mismatch');
   const pools = base.length > 0 ? [{ windows: base }, ...scoped] : scoped;
-  return observedQuota('claude.oauth_usage', pools, null);
+  const bank = claudeGrants(raw);
+  return { ...observedQuota('claude.oauth_usage', pools, null), resets: bank === null ? null : {
+    available_count: bank.grants.reduce((count, grant) => count + grant.resets_left, 0),
+    expires_at: bank.grants.flatMap(grant => grant.ends_at == null ? [] : [new Date(grant.ends_at).toISOString()]).sort(),
+  } };
 }
 
 export async function collectClaude(historyMs = defaultPolicy.capacityHistoryMs): Promise<ProductQuota> {

@@ -104,7 +104,7 @@ function githubResponse(args: ExecArgs, options: ExecOptions) {
   const observed = /\/pulls\/(\d+)$/.exec(endpoint);
   if (observed) { queueState.currentPr = Number(observed[1]); queueState.pulls.get(queueState.currentPr)!.base.sha = queueState.liveBase; }
   if (queueState.failure === endpoint) throw new Error('unavailable');
-  return JSON.stringify(githubResult(endpoint, args, options));
+  return JSON.stringify(githubResult(endpoint, args, options)) ?? '';
 }
 
 function githubResult(endpoint: string, args: ExecArgs, options: ExecOptions) {

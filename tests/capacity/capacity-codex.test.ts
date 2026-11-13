@@ -68,6 +68,12 @@ it('retains Codex observations on a later rate-limit RPC failure only after conf
   await ownerCapacityCodex.collectCodex();
   ownerNativeQuotaFixture.nativeState.reply = value => value.method === 'account/rateLimits/read' ? ownerNativeQuotaFixture.message({ id: 2, error: { message: 'PRIVATE' } }) : ownerNativeQuotaFixture.codexReply(value);
   expect((await ownerCapacityCodex.collectCodex()).quota).toMatchObject({ status: 'unknown', reason: 'rpc_error', freshness: 'last_known', age_seconds: 0 });
+  const before = ownerNativeQuotaFixture.nativeState.sent.filter(value => value.method === 'account/rateLimits/read').length;
+  expect((await ownerCapacityCodex.collectCodex()).quota).toMatchObject({ reason: 'rate_limit_backoff', freshness: 'last_known' });
+  expect(ownerNativeQuotaFixture.nativeState.sent.filter(value => value.method === 'account/rateLimits/read')).toHaveLength(before);
+  vi.setSystemTime(ownerNativeQuotaFixture.now + 60000);
+  ownerNativeQuotaFixture.nativeState.reply = ownerNativeQuotaFixture.codexReply;
+  expect((await ownerCapacityCodex.collectCodex()).quota.status).toBe('available');
 });
 
 it('keeps an arbitrary CLI startup rejection sanitized', async () => {

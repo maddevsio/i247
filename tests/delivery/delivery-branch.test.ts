@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 it('deletes and verifies the remote through the API without touching checked-out local branches', () => {
   expect(deleteDeliveredBranch(repository, head)).toContain('Deleted remote');
-  expect(vi.mocked(execFileSync).mock.calls[1][1]).toEqual(['api', 'repos/example/fake/git/refs/heads/feature%2Fcleanup', '--method', 'DELETE']);
+  expect(vi.mocked(execFileSync).mock.calls[1][1]).toEqual(['api', 'repos/example/fake/git/refs/heads/feature%2Fcleanup', '--method', 'DELETE', '--include']);
   expect(deleteDeliveredBranch(repository, head)).toContain('already gone');
 });
 it('retains protected and foreign branches with an explicit note', () => {
