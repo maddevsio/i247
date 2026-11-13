@@ -34,7 +34,7 @@ it('uses the live default tip for status, check and delivery despite an unchange
   expect(status().blockers).toEqual([]);
   expect(prCheck(settings, 17).criteriaReady).toBe(true);
   expect(prCheck(settings, 17).ready).toBe(true);
-  expect(deliverCandidate(settings, 17)).toMatchObject({ merged: true, closed: true });
+  expect(deliverCandidate(settings, 17, { ci: new Map(), briefs: new Map(), candidate: observePr(settings, 17) })).toMatchObject({ merged: true, closed: true });
 });
 
 it('refuses delivery when the live branch cannot be observed', () => {
