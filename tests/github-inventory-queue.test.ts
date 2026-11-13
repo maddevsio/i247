@@ -24,7 +24,9 @@ it('binds a full queue delivery including actual native CI and bulk GraphQL labe
       return query.includes('pullRequests(first:100,states:OPEN)')
         ? JSON.stringify({ data: { repository: { label: { id: 'label-needs-update' }, pullRequests: { nodes: [], pageInfo: { hasNextPage: false } } }, rateLimit: { cost: 1 } } }) : real(...args);
     });
-    const result = await assertBudget('queue one ready candidate', () => run());
-    expect(result.entries[0], JSON.stringify(result)).toMatchObject({ status: 'delivered' });
+    await assertBudget('queue one ready candidate', async () => {
+      const result = await run();
+      expect(result.entries[0], JSON.stringify(result)).toMatchObject({ status: 'delivered' });
+    });
   });
 });

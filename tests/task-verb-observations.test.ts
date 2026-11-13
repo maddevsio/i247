@@ -16,6 +16,7 @@ import * as ownerVerbRefusal from '../src/verb-refusal.js';
 it.each([[0, 'deliver with 0 peer PRs'], [1, 'deliver with 1 peer PRs'], [3, 'deliver with 3 peer PRs']] as const)('bounds GitHub transport calls for result, review, decide and delivery (%s other PRs)', (count, scenario) => {
   vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
   verbState.f.ciSpy.mockRestore();
+  verbState.f.boardCiSpy.mockRestore();
   verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
   const evidence = data.nativeCiEvidence();
   vi.mocked(child.spawnSync).mockReset().mockImplementation((_command, args) => {
