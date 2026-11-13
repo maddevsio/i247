@@ -46,19 +46,12 @@
     "expected": {
       "exit": 0,
       "output": {
+        "project": "example"
+      },
+      "operational": {
+        "config": "config.json",
         "project": "example",
-        "values": [
-          {
-            "key": "ci.runners",
-            "value": 1,
-            "source": "tracked"
-          },
-          {
-            "key": "ci.precedence",
-            "value": "always",
-            "source": "tracked"
-          }
-        ]
+        "overrides": []
       }
     }
   },
@@ -365,17 +358,16 @@
       {
         "exit": 0,
         "output": {
+          "project": "example"
+        },
+        "operational": {
+          "config": "config.json",
           "project": "example",
-          "values": [
+          "overrides": [
             {
               "key": "ci.runners",
               "value": 2,
               "source": "github-variables"
-            },
-            {
-              "key": "ci.precedence",
-              "value": "always",
-              "source": "tracked"
             }
           ]
         }
