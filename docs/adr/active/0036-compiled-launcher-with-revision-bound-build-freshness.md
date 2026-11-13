@@ -21,6 +21,7 @@ superseded_by: null
 - Entry — use a Node launcher and source-mapped compiled dist.
 - Freshness — compare HEAD plus dirty-tree hash before importing main; rebuild mismatches.
 - Dependencies — check when the lockfile hash changes or the dependency marker is missing.
+- Receipts — the installer writes the lock hash only after successful npm ci with the lock unchanged; waiters verify that hash.
 - First admission — missing dependency hash evidence forces a locked install regardless of marker timestamps.
 - Package — ship dist; run without Git, tsx, or a runtime build.
 - Platforms — npm supplies native shims, including Windows cmd and PowerShell shims.

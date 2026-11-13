@@ -27,6 +27,8 @@ beforeEach(() => {
     if (parameters[0] === '--experimental-strip-types') {
       fs.mkdirSync(join(temp.path, 'node_modules'), { recursive: true });
       fs.writeFileSync(join(temp.path, 'node_modules/.package-lock.json'), '{}');
+      fs.mkdirSync(join(temp.path, '.state'), { recursive: true });
+      fs.writeFileSync(join(temp.path, '.state/launcher-dependencies.json'), JSON.stringify(lockHash(temp.path)));
     }
     if (parameters[0] === 'node_modules/typescript/bin/tsc') {
       const output = join(temp.path, '.i247-build-output');

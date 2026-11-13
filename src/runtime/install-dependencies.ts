@@ -1,8 +1,20 @@
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { commandPhase, withPhaseProgress } from '../cli/command-progress.ts';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { waitForLock } from './node-lock.ts';
+
+const receipt = '.state/launcher-dependencies.json';
+
+function dependencyHash(): string {
+  return createHash('sha256').update(readFileSync('package-lock.json')).digest('hex');
+}
+
+function currentDependencies(mode: string, waited: boolean, marker: string, hash: string): boolean {
+  if (mode === 'setup') return waited && existsSync(receipt) && readFileSync(receipt, 'utf8') === JSON.stringify(hash);
+  return ['package.json', 'package-lock.json'].every(file => statSync(file).mtimeMs <= statSync(marker).mtimeMs);
+}
 
 export function installDependencies(mode: string, pid = process.pid): number {
   return withPhaseProgress('setup', () => install(mode, pid));
@@ -14,11 +26,11 @@ function install(mode: string, pid: number): number {
   const holder = '.state/dependencies.holder';
   const marker = 'node_modules/.package-lock.json';
   try {
+    const hash = dependencyHash();
     if (existsSync(holder)) {
       console.error(`Dependency install holder ${readFileSync(holder, 'utf8').trim()} stopped; recovering stale install; retry make setup if installation fails.`);
     }
-    if (existsSync(marker) && ['package.json', 'package-lock.json'].every(file => statSync(file).mtimeMs <= statSync(marker).mtimeMs)
-      && (mode !== 'setup' || waited)) {
+    if (existsSync(marker) && currentDependencies(mode, waited, marker, hash)) {
       rmSync(holder, { force: true });
       return 0;
     }
@@ -26,15 +38,20 @@ function install(mode: string, pid: number): number {
     try {
       if (mode !== 'setup') console.error('Installing locked dependencies (missing or stale node_modules).');
       rmSync(marker, { force: true });
+      rmSync(receipt, { force: true });
       commandPhase('npm install');
       const result = spawnSync(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', fileURLToPath(new URL('./progress-process-main.ts', import.meta.url)), 'npm', 'ci'], { stdio: [0, 2, 2] });
       if (result.status !== 0) {
         console.error(`Dependency install holder ${process.pid} failed; run make setup to retry.`);
         return 1;
       }
+      if (dependencyHash() !== hash) {
+        console.error('Dependency lock changed during npm ci; run make setup to retry.');
+        rmSync(marker, { force: true });
+        return 1;
+      }
       appendFileSync(marker, '');
-      const now = new Date();
-      utimesSync(marker, now, now);
+      writeFileSync(receipt, JSON.stringify(hash));
       return 0;
     } finally { rmSync(holder, { force: true }); }
   } finally { release(); }

@@ -18,7 +18,9 @@ The unit suite still enforces 100% source coverage on every mandatory check.
 CI records dependency hash evidence only after its real `npm ci` succeeds and the
 lockfile is verified unchanged. This prevents the launcher's required first
 admission from reinstalling dependencies under running test workers. An unknown
-stamp still forces a locked install; marker timestamps are never initial proof.
+stamp still forces a locked install. The installer records the hash under its lock
+only after successful npm ci and an unchanged-lock check. A waiter verifies that
+receipt; marker timestamps never prove admission. The launcher only reads it.
 
 ## Packaged launcher adapter (#372)
 

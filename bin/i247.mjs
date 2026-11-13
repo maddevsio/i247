@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { run, sourceStamp, savedStamp, lockHash } from './launcher-state.mjs';
@@ -15,8 +15,6 @@ export function prepare(root) {
   const saved = savedStamp(dependencies);
   if (saved !== hash || !existsSync(join(root, 'node_modules/.package-lock.json'))) {
     run(root, process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'src/runtime/install-dependencies-main.ts', 'setup'], { stdio: ['ignore', 2, 2] });
-    mkdirSync(join(root, '.state'), { recursive: true });
-    writeFileSync(dependencies, JSON.stringify(hash));
   }
   const current = sourceStamp(root);
   if (JSON.stringify(savedStamp(join(root, 'dist/.build-stamp.json'))) !== JSON.stringify(current)
