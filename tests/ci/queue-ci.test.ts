@@ -1,3 +1,4 @@
+import * as artifacts from '../../src/github/github-merge-result.js';
 import { withQuietProgress } from '../../src/cli/command-progress.js';
 import { nativeGithubFixture } from '../fixtures/native-github-fixture.js';
 import { setNativePriority } from '../fixtures/native-fixture.js';
@@ -231,4 +232,19 @@ it('persists merge/base binding across restarts and dispatches only CI after bas
   dispatchCi(config, 'example', 17, candidateSha, 'feature', { ...initial, tested_sha: 'd'.repeat(40), base_sha: 'e'.repeat(40) });
   expect(requests()).toHaveLength(2);
   expect(intents()).toHaveLength(2);
+});
+
+it('prepares a stale tuple before explicit CI on the current base workflow and leaves the task head unchanged', () => {
+  const stale = { ...missing, status: 'stale' as const, reason: 'merge_result_base_stale', identity: 'merge-result' as const, base_sha: 'b'.repeat(40) };
+  const fresh = { ...missing, identity: 'merge-result' as const, base_sha: stale.base_sha, base_ref: 'main', tested_sha: 'c'.repeat(40) };
+  const publish = vi.spyOn(artifacts, 'publishGithubMerge').mockReturnValue(fresh.tested_sha);
+  const cleanup = vi.spyOn(artifacts, 'cleanupGithubMerges').mockImplementation(() => {});
+  vi.mocked(ci.ciSnapshot).mockReturnValue(fresh);
+  expect(dispatchCi(config, 'example', 17, candidateSha, '', stale)).toBe(stale);
+  expect(publish).not.toHaveBeenCalled();
+  dispatchCi(config, 'example', 17, candidateSha, 'feature', stale);
+  expect(publish).toHaveBeenCalledWith(config, 'example', { pr: 17, head: candidateSha, base: stale.base_sha });
+  expect(cleanup).toHaveBeenCalled();
+  expect(requests()[0][1]).toEqual(expect.arrayContaining(['--ref', 'main', '--field', `expected_sha=${candidateSha}`]));
+  expect(vi.mocked(ci.ciSnapshot).mock.calls[0][1]).toMatchObject({ sha: candidateSha, pr: '17' });
 });

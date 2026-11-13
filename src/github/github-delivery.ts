@@ -1,3 +1,4 @@
+import { cleanupGithubMerges } from './github-merge-result.js';
 import { githubDeliverySnapshot } from './github-delivery-snapshot.js';
 import * as progress from '../cli/command-progress.js';
 import { refreshOtherPrStateLabels } from '../pr/pr-base-labels.js';
@@ -25,7 +26,7 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
     merge: head => { githubProcess.githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', head], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
     pull: () => observeDeliveryPull(settings, pr),
     verification: pull => mergeVerification.verifyDeliveryMerge(settings, pr, pull),
-    cleanup: head => deleteDeliveredBranch(settings.repository, head),
+    cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository); return deleteDeliveredBranch(settings.repository, head); },
     issue: () => z.object({ state: z.string(), body: z.string() }).parse(github(`${root}/issues/${settings.issue}`)),
     close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
     record: (sha, body) => recordDelivery(settings, pr, sha, body),

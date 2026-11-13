@@ -8,10 +8,9 @@ export function discoverRun(context: RunObservation) {
   const { root, source, testedSha, evidence, input } = context;
   const finish = (status: Parameters<typeof ciResult>[1], reason: string) => ciResult(evidence, status, reason);
   const inspect = (runId: string) => inspectRun(context, runId);
-  const list = z.object({ total_count: z.number().int().nonnegative(), workflow_runs: z.array(runSchema) })
-    .parse(ciApi(`${root}/actions/workflows/${source.workflow}/runs?head_sha=${input.mode === 'merge-result' ? input.sha : testedSha}&per_page=100`));
-  if (list.total_count !== list.workflow_runs.length) return finish('unavailable', 'incomplete_runs');
-  const candidates = list.workflow_runs.filter(run => ['push', 'workflow_dispatch'].includes(run.event)).filter(run => input.mode !== 'merge-result' || run.display_title === mergeResultTitle(input.pr, testedSha, input.sha, evidence.base_sha!)).sort((a, b) => b.id - a.id);
+  const runs = workflowRuns(root, source.workflow, input.mode === 'merge-result' ? [evidence.base_sha!, input.sha] : [testedSha]);
+  if (!runs) return finish('unavailable', 'incomplete_runs');
+  const candidates = runs.filter(run => ['push', 'workflow_dispatch'].includes(run.event)).filter(run => input.mode !== 'merge-result' || run.display_title === mergeResultTitle(input.pr, testedSha, input.sha, evidence.base_sha!)).sort((a, b) => b.id - a.id);
   if (candidates.length === 0) return finish('no-run', 'no_matching_run');
   // A separate cancellation/pending run does not invalidate verified green at this SHA.
   const successful = candidates.filter(run => run.status === 'completed' && run.conclusion === 'success');
@@ -24,4 +23,15 @@ export function discoverRun(context: RunObservation) {
   const selected = prior!;
   if (selected.status === 'pending' && candidates.some(run => run.conclusion === 'cancelled' && run.id < selected.run!.id && run.head_branch === selected.run!.head_branch)) return { ...selected, reason: 'superseded_by_newer_run', superseding_run: selected.run! };
   return selected;
+}
+
+function workflowRuns(root: string, workflow: string, revisions: string[]) {
+  const found = new Map<number, z.infer<typeof runSchema>>();
+  for (const revision of new Set(revisions)) {
+    const list = z.object({ total_count: z.number().int().nonnegative(), workflow_runs: z.array(runSchema) })
+      .parse(ciApi(`${root}/actions/workflows/${workflow}/runs?head_sha=${revision}&per_page=100`));
+    if (list.total_count !== list.workflow_runs.length) return null;
+    for (const run of list.workflow_runs) found.set(run.id, run);
+  }
+  return [...found.values()];
 }

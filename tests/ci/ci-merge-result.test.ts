@@ -18,6 +18,7 @@ function fixture() {
   const runs = [run];
   const branch = { commit: { sha: base } };
   vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
+    if (endpoint.includes('/git/matching-refs/')) return [];
     if (endpoint.endsWith('/pulls/17')) return pull;
     if (endpoint.endsWith('/branches/main')) return branch;
     if (endpoint.endsWith(`/commits/${merge}`)) return commit;
@@ -42,7 +43,6 @@ it('requires only fresh merge CI after base movement', () => {
   const f = fixture();
   f.branch.commit.sha = 'd'.repeat(40);
   expect(f.observe()).toMatchObject({ status: 'stale', tested_sha: null });
-  f.pull.base.sha = f.branch.commit.sha;
   f.commit.parents[0].sha = f.branch.commit.sha;
   expect(f.observe()).toMatchObject({ status: 'no-run', base_sha: f.branch.commit.sha });
   f.run.display_title = mergeResultTitle('17', merge, head, f.branch.commit.sha);
@@ -60,7 +60,9 @@ it.each(['closed', 'head', 'conflict', 'unknown', 'missing', 'commit', 'parents'
   if (mode === 'parents') f.commit.parents.pop();
   if (mode === 'base-parent') f.commit.parents[0].sha = head;
   if (mode === 'head-parent') f.commit.parents[1].sha = base;
-  expect(observeMergeResult('repos/maddevsio/i247', requestSchema.parse({ sha: head, pr: '17', mode: 'merge-result' }))).toBeNull();
+  const result = observeMergeResult('repos/maddevsio/i247', requestSchema.parse({ sha: head, pr: '17', mode: 'merge-result' }));
+  if (mode === 'base-parent') expect(result).toMatchObject({ merge: null, base });
+  else expect(result).toBeNull();
 });
 
 it('rejects a pinned old run and ignores unrelated head runs for discovery', () => {
@@ -78,4 +80,45 @@ it('requires PR context and refuses merge runs without a base binding', () => {
   const input = requestSchema.parse({ sha: head, mode: 'merge-result', pr: '17' });
   const run = { ...nativeCiEvidence().run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, head, base) };
   expect(runIdentityRefusal(run, '42', merge, 'check.yml', input)).toBe('merge_result_identity_mismatch');
+});
+
+it('resolves a current factory merge by full parents while native PR metadata remains stale', () => {
+  const f = fixture();
+  const current = 'd'.repeat(40), generated = 'e'.repeat(40);
+  f.branch.commit.sha = current;
+  const boundary = vi.mocked(api.ciApi).getMockImplementation()!;
+  let parents = [current, head];
+  vi.mocked(api.ciApi).mockImplementation(endpoint => {
+    if (endpoint.includes('/matching-refs/')) return [{ ref: 'refs/i247/merge-result/pr-99/bbbbbbbbbbbb/aaaaaaaaaaaa', object: { sha: merge } }, { ref: `refs/i247/merge-result/pr-17/${current.slice(0, 12)}/${head.slice(0, 12)}`, object: { sha: generated } }];
+    if (endpoint.endsWith(`/commits/${generated}`)) return { sha: generated, parents: parents.map(sha => ({ sha })) };
+    return boundary(endpoint);
+  });
+  f.run.display_title = mergeResultTitle('17', generated, head, current);
+  expect(f.observe()).toMatchObject({ status: 'success', base_sha: current, tested_sha: generated, candidate_sha: head });
+  for (const invalid of [[base, head], [current, base], [current]]) {
+    parents = invalid;
+    expect(f.observe()).toMatchObject({ status: 'stale', reason: 'merge_result_unavailable' });
+  }
+});
+
+it('names a stale native tuple distinctly and provides an explicit factory dispatch command', async () => {
+  const f = fixture();
+  f.branch.commit.sha = 'd'.repeat(40);
+  const result = f.observe();
+  const { ciNext } = await import('../../src/ci/ci.js');
+  expect(result).toMatchObject({ status: 'stale', reason: 'merge_result_base_stale', base_sha: f.branch.commit.sha });
+  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'stale-merge-base', command: expect.stringContaining('i247 ci-dispatch') });
+});
+
+it('keeps factory evidence stable if GitHub subsequently refreshes its native merge', () => {
+  const f = fixture();
+  const generated = 'e'.repeat(40);
+  const boundary = vi.mocked(api.ciApi).getMockImplementation()!;
+  vi.mocked(api.ciApi).mockImplementation(endpoint => {
+    if (endpoint.includes('/matching-refs/')) return [{ ref: 'refs/i247/merge-result/pr-99/bbbbbbbbbbbb/aaaaaaaaaaaa', object: { sha: merge } }, { ref: `refs/i247/merge-result/pr-17/${base.slice(0, 12)}/${head.slice(0, 12)}`, object: { sha: generated } }];
+    if (endpoint.endsWith(`/commits/${generated}`)) return { sha: generated, parents: [{ sha: base }, { sha: head }] };
+    return boundary(endpoint);
+  });
+  f.run.display_title = mergeResultTitle('17', generated, head, base);
+  expect(f.observe()).toMatchObject({ status: 'success', tested_sha: generated });
 });
