@@ -128,6 +128,7 @@ it('plans selective documentation runs with visible skips and preserves exact re
   runCiPhase('gates', plannedEnv);
   runCiPhase('summary', plannedEnv);
   expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain('skipped: documentation');
+  expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toMatch(/\| conformance \|[^\n]*skipped: documentation/);
 });
 
 it('plans full on main and executes the built-verb smoke', () => {
@@ -169,18 +170,24 @@ it.each(['src/cli/cli.ts', 'config/i247.yaml', 'tests/fixtures/conformance/scena
   expect(checkResults.checkBrief(report()).status).toBe('failure');
 });
 
-it('records the matrix omission explicitly for a full-plan head proven behind current main', () => {
+it('lists skipped conformance and its reason in the ordinary PR report and CI summary', () => {
   passingCommand();
-  runCiPhase('identity', env);
+  const dispatch = { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF_NAME: 'feature', EXPECTED_SHA: candidateSha,
+    CANDIDATE_SHORT_SHA: candidateSha.slice(0, 7), CANDIDATE_REF: 'feature' };
+  runCiPhase('identity', dispatch);
+  expect(report().expected_stages).not.toContain('conformance');
   const base = 'a'.repeat(40);
-  const dispatch = { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch' };
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: base } as ReturnType<typeof spawnSync>)
     .mockReturnValueOnce({ status: 0, stdout: 'src/cli/cli.ts\0' } as ReturnType<typeof spawnSync>)
     .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ workflow_runs: [] }) } as ReturnType<typeof spawnSync>)
     .mockReturnValueOnce({ status: 1, stdout: '' } as ReturnType<typeof spawnSync>);
   expect(runCiPlan(dispatch)).toBe(true);
+  expect(report().expected_stages).toContain('conformance');
   expect(report().stages.find((stage: { name: string }) => stage.name === 'conformance')).toMatchObject({ status: 'skipped', diagnostic: 'skipped: head behind main' });
   vi.mocked(spawnSync).mockClear();
   expect(runCiPhase('conformance', dispatch)).toBe(true);
   expect(spawnSync).not.toHaveBeenCalled();
+  writeFileSync(dispatch.GITHUB_STEP_SUMMARY, '');
+  runCiPhase('summary', dispatch);
+  expect(readFileSync(dispatch.GITHUB_STEP_SUMMARY, 'utf8')).toMatch(/\| conformance \|[^\n]*skipped: head behind main/);
 });
