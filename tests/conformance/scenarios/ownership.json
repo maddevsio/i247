@@ -1,0 +1,36 @@
+[
+  {
+    "verb": "task-start",
+    "name": "foreign session cannot start owned work",
+    "kind": "refusal",
+    "args": [
+      "--config",
+      "file-0.json",
+      "--project",
+      "example",
+      "--role",
+      "implementer",
+      "--session",
+      "foreign-session",
+      "--issue",
+      "8",
+      "--checkout",
+      ".",
+      "--format",
+      "json"
+    ],
+    "files": {
+      "$fixture": "260727fe6487e302"
+    },
+    "transport": [
+      {
+        "$fixture": "d3271990c44326ac"
+      }
+    ],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused: Current owned assignment required"
+    },
+    "processes": {}
+  }
+]

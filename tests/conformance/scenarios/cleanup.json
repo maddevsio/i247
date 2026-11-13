@@ -1,0 +1,210 @@
+[
+  {
+    "verb": "task-cleanup",
+    "name": "remove owned merged checkout",
+    "kind": "success",
+    "args": [
+      "--config",
+      "file-0.json",
+      "--role",
+      "implementer",
+      "--session",
+      "builder",
+      "--project",
+      "example",
+      "--issue",
+      "8",
+      "--format",
+      "json"
+    ],
+    "files": {
+      "file-0.json": {
+        "$fixture": "544cd5ddfd585dea"
+      },
+      "common/factory-checkouts/b58afcaf5b2098fc44395055404077af6cae80ab97b51cad8224954864008309.json": {
+        "identity": {
+          "repository": "maddevsio/project-24-7",
+          "issue": 8,
+          "assignmentId": "owned-work",
+          "role": "implementer",
+          "sessionId": "builder"
+        },
+        "path": "$ROOT",
+        "token": "$FINGERPRINT",
+        "branch": "refs/heads/feature/task",
+        "plan": null
+      },
+      "main/.keep": ""
+    },
+    "transport": [
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 1,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-10T20:00:00Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2026-11-10T20:00:00Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": [\n    {\n      \"id\": \"published\",\n      \"digest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publication\": {\n        \"pr\": 17,\n        \"sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n        \"workCycle\": 1,\n        \"status\": \"published\",\n        \"error\": null\n      }\n    }\n  ]\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "closed",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        }
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/pulls/17"
+        ],
+        "input": "",
+        "stdout": {
+          "labels": [],
+          "number": 17,
+          "body": "Human context before readiness.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+          "base": {
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "ref": "main"
+          },
+          "draft": true,
+          "state": "open",
+          "merged": true,
+          "mergeable": true,
+          "mergeable_state": "clean",
+          "merge_commit_sha": null,
+          "head": {
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "ref": "feature/task",
+            "repo": {
+              "full_name": "maddevsio/project-24-7"
+            }
+          },
+          "user": {
+            "login": "author"
+          }
+        }
+      }
+    ],
+    "expected": {
+      "exit": 0,
+      "output": {
+        "command": "task-cleanup",
+        "removed": [
+          "$ROOT",
+          "feature/task"
+        ]
+      }
+    },
+    "processes": {
+      "git": [
+        {
+          "args": [
+            "rev-parse",
+            "--git-common-dir"
+          ],
+          "stdout": "$ROOT/common"
+        },
+        {
+          "args": [
+            "remote",
+            "get-url",
+            "origin"
+          ],
+          "stdout": "https://github.com/maddevsio/project-24-7.git"
+        },
+        {
+          "args": [
+            "worktree",
+            "list",
+            "--porcelain",
+            "-z"
+          ],
+          "stdout": "worktree $ROOT/main\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/main\u0000\u0000worktree $ROOT\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/feature/task\u0000\u0000"
+        },
+        {
+          "args": [
+            "for-each-ref",
+            "--format=%(objectname)",
+            "refs/heads/feature/task"
+          ],
+          "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "args": [
+            "for-each-ref",
+            "--format=%(objectname)",
+            "refs/heads/feature/task"
+          ],
+          "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "args": [
+            "-C",
+            "$ROOT",
+            "status",
+            "--porcelain",
+            "--untracked-files=all"
+          ]
+        },
+        {
+          "args": [
+            "rev-list",
+            "--count",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ],
+          "stdout": "0"
+        },
+        {
+          "args": [
+            "-C",
+            "$ROOT/main",
+            "worktree",
+            "remove",
+            "--",
+            "$ROOT"
+          ]
+        },
+        {
+          "args": [
+            "worktree",
+            "list",
+            "--porcelain",
+            "-z"
+          ],
+          "stdout": "worktree $ROOT/main\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/main\u0000\u0000"
+        },
+        {
+          "args": [
+            "for-each-ref",
+            "--format=%(objectname)",
+            "refs/heads/feature/task"
+          ],
+          "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "args": [
+            "-C",
+            "$ROOT/main",
+            "branch",
+            "-D",
+            "--",
+            "feature/task"
+          ]
+        },
+        {
+          "args": [
+            "for-each-ref",
+            "--format=%(objectname)",
+            "refs/heads/feature/task"
+          ]
+        }
+      ]
+    }
+  }
+]

@@ -28,6 +28,7 @@ it('runs and persists phases, skips after failure, and always summarizes early o
   expect(runCiPhase('install', env)).toBe(true);
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'real command output', stderr: 'notes' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('gates', env)).toBe(true);
+  expect(runCiPhase('conformance', env)).toBe(true);
   expect(runCiPhase('summary', env)).toBe(true);
   expect(report().stages.every((stage: { status: string }) => stage.status === 'passed')).toBe(true);
   expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain('✅ success');
@@ -54,10 +55,22 @@ it('runs and persists phases, skips after failure, and always summarizes early o
 
 it('rejects unsupported gate scripts without executing arbitrary commands', () => {
   expect(() => runCiPhase('gates', env, () => 'echo arbitrary-command')).toThrow('Unsupported check command');
+  expect(() => runCiPhase('conformance', { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch' })).toThrow('Unknown CI phase');
+  expect(() => runCiPhase('conformance', { ...env, GITHUB_REF_NAME: 'feature' })).toThrow('Unknown CI phase');
   vi.stubEnv('RUNNER_TEMP', temporary.path);
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: 'wrong-sha' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('identity')).toBe(false);
   vi.unstubAllEnvs();
+});
+
+it('requires and records the full matrix on main pushes, including failure', () => {
+  passingCommand();
+  runCiPhase('identity', env);
+  expect(report().expected_stages).toContain('conformance');
+  vi.mocked(spawnSync).mockReturnValue({ status: 1, stderr: 'recorded matrix failed' } as ReturnType<typeof spawnSync>);
+  expect(runCiPhase('conformance', env)).toBe(false);
+  expect(spawnSync).toHaveBeenLastCalledWith('npm', ['run', 'conformance'], expect.anything());
+  expect(report().stages.at(-1)).toMatchObject({ name: 'conformance', status: 'failed', diagnostic: 'recorded matrix failed' });
 });
 
 it('fails static gates before tests and supports individually named workflow steps', () => {

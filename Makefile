@@ -1,7 +1,7 @@
-.PHONY: help setup dependencies build typecheck lint test duplicates deadcode health quick check ci-check
+.PHONY: help setup dependencies build typecheck lint test conformance duplicates deadcode health quick check ci-check
 
 help:
-	@printf '%s\n' 'Repository: make setup | check | quick | build | typecheck | lint | test | duplicates | deadcode | health' 'Hosted CI: make ci-check PHASE=identity|install|gates|summary' 'Factory commands: i247 --help'
+	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | typecheck | lint | test | duplicates | deadcode | health' 'Hosted CI: make ci-check PHASE=identity|install|gates|conformance|summary' 'Factory commands: i247 --help'
 
 setup:
 	@sh scripts/check-prerequisites.sh
@@ -12,7 +12,7 @@ dependencies:
 
 node_modules/.package-lock.json: dependencies
 
-build typecheck lint test duplicates deadcode health quick check: node_modules/.package-lock.json
+build typecheck lint test conformance duplicates deadcode health quick check: node_modules/.package-lock.json
 
 build typecheck lint duplicates deadcode health quick:
 	npm run $@
@@ -20,6 +20,9 @@ build typecheck lint duplicates deadcode health quick:
 TEST_ARGS ?=
 test:
 	npm run test -- $(TEST_ARGS)
+
+conformance:
+	npm run conformance -- $(TEST_ARGS)
 
 check:
 	npm run check

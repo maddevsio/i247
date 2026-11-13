@@ -3,7 +3,8 @@
     "src",
     "tests",
     "vitest.config.ts",
-    "eslint.config.js"
+    "eslint.config.js",
+    "vitest.conformance.config.ts"
   ],
   "format": [
     "typescript",
