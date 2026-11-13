@@ -1,5 +1,4 @@
 import { fixtureFile, assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
-import { runCli } from '../../src/cli/cli.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as api from '../../src/ci/ci-api.js';
@@ -122,7 +121,7 @@ it('preserves optional criteria while recovering required evidence for an alread
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
 });
 
-it('names redispatch after a failed merge regenerates the merge commit and retains head evidence', () => {
+it('names redispatch after a failed merge regenerates the merge commit and retains head evidence', async () => {
   const c = { ...candidate(), regenerated: 'f'.repeat(40) };
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
@@ -138,6 +137,9 @@ it('names redispatch after a failed merge regenerates the merge commit and retai
   const observe = vi.mocked(api.ciApi).getMockImplementation()!;
   vi.mocked(api.ciApi).mockImplementation(endpoint => endpoint.endsWith('/commits/' + c.regenerated)
     ? { sha: c.regenerated, parents: [{ sha: c.f.pull.base.sha }, { sha: c.head }] } : observe(endpoint));
+  const { runCli } = await import('../../src/cli/cli.js');
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(fixtureFile.path, JSON.stringify(c.f.config));
   const output = vi.fn();
   runCli(['task-status', '--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json'], output);
   expect(JSON.parse(output.mock.calls[0][0]).ci.status).toBe('no-run');
