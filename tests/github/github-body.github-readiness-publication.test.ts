@@ -13,8 +13,8 @@ it('publishes the issue 12 result and independent review from its own configured
   const input = { ...ownerGithubUpdateFixture.result('issue12-result'), issue: 12, progress: { ...ownerGithubUpdateFixture.result().progress,
     outcomes: [{ id: 'TASK-RESULT', verdict: 'passed', summary: 'Issue 12 evidence', evidence: [ownerGithubUpdateFixture.taskUrl(12)] }] } };
   expect(ownerGithubUpdateFixture.update(input)).toMatchObject({ ready: false, status: 'published' });
-  expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('Issue 12 evidence');
-  expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('TASK-RESULT');
+  expect(ownerGithubUpdateFixture.updateState.f.state(12).progress!.outcomes![0].summary).toBe('Issue 12 evidence');
+  expect(ownerGithubUpdateFixture.updateState.f.pull.body).not.toContain('TASK-RESULT');
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).not.toContain('P8-OUTPUT');
   expect(ownerGithubUpdateFixture.updateState.f.state().progress).toBeNull();
   expect(ownerGithubUpdateFixture.updateState.f.state(12).progress?.sha).toBe(ownerGithubUpdateFixture.candidateSha);
@@ -26,7 +26,7 @@ it('publishes the issue 12 result and independent review from its own configured
   expect(ownerGithubUpdateFixture.decide(review, ownerGithubUpdateFixture.actors.reviewer)).toMatchObject({ ready: false });
   expect(ownerGithubUpdateFixture.updateState.f.state(12).decisions).toHaveLength(1);
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('Independent review');
-  expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('Human context before readiness.');
+  expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('## Summary');
 });
 
 it('rejects missing/stale/foreign-head status, publishes truthfully, then permits idempotent scoped retry', () => {
@@ -38,9 +38,9 @@ it('rejects missing/stale/foreign-head status, publishes truthfully, then permit
   const complete = prStatus(ownerGithubUpdateFixture.settings(), ownerPrObservation.observePr(ownerGithubUpdateFixture.settings(), 17));
   expect(complete.readiness).toContain('scoped checks complete');
   expect(complete.next).toContain('product decision');
-  expect(readinessMarkdown(complete)).toContain('✅ passed');
+  expect(readinessMarkdown(complete)).toContain('- [x] Full CI green on exact head');
   expect(complete.rows[0].next).toBe('No action for this scoped criterion');
-  ownerGithubUpdateFixture.updateState.f.pull.body = ownerGithubUpdateFixture.updateState.f.pull.body.replace('native CI', 'outdated CI');
+  ownerGithubUpdateFixture.updateState.f.pull.body = ownerGithubUpdateFixture.updateState.f.pull.body.replace('Full CI green', 'outdated CI');
   expect(prCheck(ownerGithubUpdateFixture.settings(), 17).ready).toBe(false);
   const writes = ownerGithubUpdateFixture.updateState.f.calls.filter(c => c.patch).length;
   const stale = prCheck(ownerGithubUpdateFixture.settings(), 17, ownerGithubUpdateFixture.previousSha);
@@ -70,7 +70,7 @@ it('allows an explicit expected-hash prose cleanup, preserves it on retry and re
   const original = prStatus(ownerGithubUpdateFixture.settings(), ownerPrObservation.observePr(ownerGithubUpdateFixture.settings(), 17));
   const prose = { text: 'Current scope.\nStop: independent acceptance pending.\nEvidence: '+ownerGithubUpdateFixture.taskUrl()+'\n', expectedBodyHash: original.bodyHash };
   expect(publishReadiness(ownerGithubUpdateFixture.settings(), 17, ownerGithubUpdateFixture.candidateSha, prose).changed).toBe(true);
-  expect(ownerGithubUpdateFixture.updateState.f.pull.body.startsWith(prose.text)).toBe(true);
+  expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain(prose.text.trim());
   expect(publishReadiness(ownerGithubUpdateFixture.settings(), 17, ownerGithubUpdateFixture.candidateSha, prose).changed).toBe(false);
   expect(() => publishReadiness(ownerGithubUpdateFixture.settings(), 17, ownerGithubUpdateFixture.candidateSha, { ...prose, text: 'Different desired text' })).toThrow('body hash changed');
   expect(() => publishReadiness(ownerGithubUpdateFixture.settings(), 17, ownerGithubUpdateFixture.candidateSha, { ...prose, text: '<!-- project-24-7:readiness:start -->' })).toThrow('Invalid guarded');
@@ -90,7 +90,7 @@ it('shows optional task criteria and native merge disposition without inventing 
   expect(status.disposition).toContain(ownerGithubUpdateFixture.previousSha);
   expect(status.readiness).toContain('incomplete');
   expect(status.rows[0].verdict).toBe('unknown');
-  expect(readinessMarkdown(status)).toContain('optional criterion');
+  expect(readinessMarkdown(status)).not.toContain('optional criterion');
   ownerGithubUpdateFixture.updateState.f.pull.merge_commit_sha = null;
   expect(prStatus(ownerGithubUpdateFixture.settings(), ownerPrObservation.observePr(ownerGithubUpdateFixture.settings(), 17)).disposition).toContain('unknown merge SHA');
   ownerGithubUpdateFixture.updateState.f.pull.merged = false;

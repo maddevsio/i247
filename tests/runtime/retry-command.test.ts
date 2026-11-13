@@ -12,7 +12,7 @@ it('replays the invoked absolute launcher from another cwd with literal argument
   mkdirSync(installation);
   const launcher = `${installation}/i247`;
   writeFileSync(launcher, '#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify(process.argv.slice(2)));', { mode: 0o755 });
-  const args = ['task-result', '--session', "owner's", '--summary', '$HOME `literal` $(false)'];
+  const args = ['task-impl', '--session', "owner's", '--summary', '$HOME `literal` $(false)'];
   const argv = process.argv;
   process.argv = ['node', '/trusted/src/main.ts', '--config', '/trusted/config.yaml', ...args];
   vi.stubEnv('I247_INVOKED_LAUNCHER', launcher);

@@ -3,12 +3,12 @@ import { VerbRefusal } from './verb-refusal.js';
 
 /** Encoding metadata only; request validation belongs to commandSchema. */
 export function markdownEncoding(command: string) {
-  const field = command === 'task-result' ? 'summary'
+  const field = command === 'task-impl' ? 'summary'
     : ['review', 'decide', 'task-new', 'task-edit', 'finding'].includes(command) ? 'text' : undefined;
   if (!field) return undefined;
   const selectors = command === 'task-new' ? 'title: Example task\n'
     : command === 'finding' ? 'title: Example finding\nclass: defect\n'
-      : `issue: "289"\n${['review', 'decide', 'task-result'].includes(command) ? 'pr: "123"\n' : ''}`;
+      : `issue: "289"\n${['review', 'decide', 'task-impl'].includes(command) ? 'pr: "123"\n' : ''}`;
   const verdict = command === 'review' ? 'verdict: approve\n' : command === 'decide' ? 'verdict: accept\n' : '';
   return { bodyField: field, example: `---\nproject: i247\n${selectors}${verdict}---\n## Evidence\nMarkdown with "quotes" and \`code\`.\n` };
 }

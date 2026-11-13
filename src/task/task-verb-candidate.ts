@@ -11,7 +11,7 @@ import { hash, positive, type OwnedVerbInput } from './task-verb-input.js';
 export function prepareVerbCandidate(context: VerbContext, input: OwnedVerbInput, checkout?: string, progress?: (message: string) => void) {
   const { decision, actor, settings, candidateFacts } = context;
   const assignment = ownedAssignment(context, input);
-  if (['task-start', 'task-result', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor, checkout, candidateFacts?.pull.head.sha);
+  if (['task-start', 'task-impl', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor, checkout, candidateFacts?.pull.head.sha);
   const pull = candidatePull(context, input);
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
   const candidate = { ...context, input, assignment, pull };
@@ -39,7 +39,7 @@ function rejectChangedHead(context: CandidateContext) {
 
 function requireWorkerResult(context: CandidateContext) {
   const { decision, state, pull } = context;
-  if (decision && (!state?.progress || state.progress.sha !== pull!.head.sha || state.progress.requirementsHash !== state.requirements.hash)) throw new VerbRefusal(`no task-result for ${pull!.head.sha}; wait for the implementer`);
+  if (decision && (!state?.progress || state.progress.sha !== pull!.head.sha || state.progress.requirementsHash !== state.requirements.hash)) throw new VerbRefusal(`no task-impl for ${pull!.head.sha}; wait for the implementer`);
 }
 
 function ownedAssignment(context: VerbContext, input: OwnedVerbInput) {

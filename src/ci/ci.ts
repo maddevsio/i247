@@ -69,6 +69,6 @@ function retryNext(evidence: ReturnType<typeof ciSnapshot>, command: string | nu
 }
 
 function missingNext(evidence: ReturnType<typeof ciSnapshot>, pr: string) {
-  if (evidence.identity === 'merge-result') return 'CI operator: dispatch the current merge result; retain task-result, review and acceptance';
+  if (evidence.identity === 'merge-result') return 'CI operator: dispatch the current merge result; retain task-impl, review and acceptance';
   return pr ? `After make ${evidence.local_check ?? 'check'} locally, explicitly dispatch the current ref with this expected SHA; never rerun an old SHA as proof` : 'Supply PR=N to ci-status before requesting CI';
 }

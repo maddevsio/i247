@@ -10,7 +10,7 @@ export function outcomeRow(row: ReadinessConfig['outcomes'][number], config: Rea
   const { native, purpose, resolved, decision } = decisionEvidence(row, config, facts, verifiedCi);
   const outcome = workerEvidence(row, config, facts);
   const result = scopedResult(native, outcome, decision, resolved, purpose, metadata);
-  return { id: row.id, meaning: row.meaning, requiredForDelivery: row.requiredForDelivery || Object.values(config.decisions ?? {}).some(p => p.criterion === row.id), sourceRefs: [metadata?.issue ?? `https://github.com/${config.repository}/issues/${config.issue}`], ...result, sha: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown', next: result.verdict === 'passed' ? 'No action for this scoped criterion' : resolved?.recheck ?? row.next };
+  return { id: row.id, source: row.source, meaning: row.meaning, requiredForDelivery: row.requiredForDelivery || Object.values(config.decisions ?? {}).some(p => p.criterion === row.id), sourceRefs: [metadata?.issue ?? `https://github.com/${config.repository}/issues/${config.issue}`], ...result, sha: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown', next: result.verdict === 'passed' ? 'No action for this scoped criterion' : resolved?.recheck ?? row.next };
 }
 
 function decisionEvidence(row: ReadinessConfig['outcomes'][number], config: ReadinessConfig, facts: PrObservation, verifiedCi?: ReturnType<typeof ciSnapshot> | null) {

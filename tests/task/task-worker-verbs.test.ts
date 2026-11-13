@@ -1,0 +1,51 @@
+import { expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
+import { prStatus, readinessMarkdown } from '../../src/pr/pr-status.js';
+import { run, verbState, data, configured, assign, review, decide } from '../fixtures/task-verb-fixture.js';
+
+it('records bounded per-AC implementation evidence and keeps gate outcomes separate', () => {
+  const settings = verbState.f.config.projects.example.githubReadiness!;
+  settings.prBody = { summaryLimit: 20, notesLimit: 10 };
+  expect(() => run('task-impl', { pr: 17, summary: 'x'.repeat(21) })).toThrow('Summary limit is 20');
+  expect(() => run('task-impl', { pr: 17, summary: 'Done', notes: 'x'.repeat(11) })).toThrow('Notes limit is 10');
+  expect(() => run('task-impl', { pr: 17, summary: 'Done', acEvidence: [{ id: 'AC-99', status: 'failed', evidence: [], remaining: '' }] })).toThrow('outside current issue');
+  run('task-impl', { pr: 17, summary: 'Done', notes: 'Limited', acEvidence: [] });
+  expect(verbState.f.state().progress).toMatchObject({ reason: 'Done', notes: 'Limited', acEvidence: [] });
+});
+
+it('renders current AC evidence and clears verification when the candidate changes', () => {
+  const state = verbState.f.state();
+  const snapshot = '## Acceptance criteria\n- [ ] **AC-01** — One\n- [ ] **AC-02** — Two\n- [ ] **AC-03** — Three\n- [ ] **AC-04** — Four\n';
+  state.requirements = { algorithm: 'sha256', hash: createHash('sha256').update(snapshot).digest('hex'), snapshot };
+  verbState.f.setState(state, snapshot);
+  run('task-impl', { pr: 17, summary: 'Fixed.', acEvidence: [
+    { id: 'AC-01', status: 'verified', evidence: ['https://github.com/org/repo/commit/' + data.candidateSha], remaining: '' },
+    { id: 'AC-02', status: 'failed', evidence: [], remaining: 'Owner: <script>|x\ny&z' },
+    { id: 'AC-03', status: 'in-progress', evidence: [], remaining: 'Review pending' },
+  ] });
+  const body = verbState.f.pull.body;
+  expect(body.match(/^## /gm)).toHaveLength(4);
+  expect(body.match(/^\| AC-/gm)).toHaveLength(4);
+  expect(body).toContain('🟢 Verified');
+  expect(body).toContain('🔴 Failed');
+  expect(body).toContain('&lt;script&gt;&#124;x y&amp;z');
+  expect(body).not.toMatch(/[a-f0-9]{40}|<!--|Scope:|Publication:/);
+  verbState.f.pull.head.sha = data.previousSha;
+  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
+  const markdown = readinessMarkdown(prStatus(settings, observePr(settings, 17)));
+  expect(markdown).not.toContain('🟢 Verified');
+  expect(markdown).toContain('- [ ] Full CI green');
+});
+
+it('unticks independent final acceptance when exact-head decisions become stale', () => {
+  configured();
+  assign(); review(); assign('acceptor'); decide(); assign('business'); decide('business');
+  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
+  const render = () => readinessMarkdown(prStatus(settings, observePr(settings, 17)));
+  expect(render()).toContain('- [x] Independent review passed');
+  expect(render()).toContain('- [x] Product acceptance passed');
+  verbState.f.pull.head.sha = data.previousSha;
+  expect(render()).toContain('- [ ] Independent review passed');
+  expect(render()).toContain('- [ ] Product acceptance passed');
+});

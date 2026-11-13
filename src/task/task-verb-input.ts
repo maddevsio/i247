@@ -1,3 +1,4 @@
+import { acEvidence } from '../pr/pr-body-input.js';
 import { createHash } from 'node:crypto';
 import { triageAction } from '../github/github-body.js';
 import { z } from 'zod';
@@ -13,7 +14,7 @@ export const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('task-start') }),
   z.strictObject({ ...base, command: z.literal('task-ready') }),
   z.strictObject({ ...base, command: z.literal('task-cleanup') }),
-  z.strictObject({ ...base, command: z.literal('task-result'), pr: positive, summary: text }),
+  z.strictObject({ ...base, command: z.literal('task-impl'), pr: positive, summary: text, notes: z.string().optional(), acEvidence: acEvidence.optional() }),
   z.strictObject({ ...base, command: z.literal('review'), pr: positive, verdict: text, notes: z.string() }),
   z.strictObject({ ...base, command: z.literal('decide'), pr: positive, verdict: text, notes: z.string() }),
   z.strictObject({ ...base, command: z.literal('deliver'), pr: positive }),

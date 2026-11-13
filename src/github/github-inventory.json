@@ -266,7 +266,7 @@
     "writes": 2
   },
   {
-    "verb": "task-result",
+    "verb": "task-impl",
     "fixture": "tests/github/github-graphql.task-verb-observations.test.ts",
     "scenario": "publish result",
     "REST": 32,

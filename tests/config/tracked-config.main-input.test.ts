@@ -7,7 +7,7 @@ import { fixtureFile, expectSingleRefusal, invokeMain } from '../fixtures/main-f
 import * as yaml from 'yaml';
 import * as configFile from '../../src/config/tracked-config.js';
 
-it.each(['task-assign', 'task-start', 'task-result', 'task-release', 'task-ready', 'deliver'])('exposes %s schema help or refuses unavailable role without a stack trace', async command => {
+it.each(['task-assign', 'task-start', 'task-impl', 'task-release', 'task-ready', 'deliver'])('exposes %s schema help or refuses unavailable role without a stack trace', async command => {
   const result = await invokeMain(['--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', 'command-help', command]);
   if (['task-assign', 'task-release', 'task-ready', 'deliver'].includes(command)) {
     expectSingleRefusal(result);

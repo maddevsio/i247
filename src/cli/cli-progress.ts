@@ -7,7 +7,7 @@ export function withCliProgress(context: CliContext, execute: () => void | Promi
   const quiet = context.values.quiet ?? false;
   delete context.values.quiet;
   return withQuietProgress(quiet, () => {
-    return ['deliver', 'task-assign', 'task-result', 'review', 'decide', 'deliver-queue', 'ci-status', 'ci-dispatch', 'handover', 'board', 'harness-update', 'harness-install'].includes(context.command)
+    return ['deliver', 'task-assign', 'task-impl', 'review', 'decide', 'deliver-queue', 'ci-status', 'ci-dispatch', 'handover', 'board', 'harness-update', 'harness-install'].includes(context.command)
       ? withPhaseProgress(context.command, execute, { counters: githubProgressCounters }) : execute();
   });
 }

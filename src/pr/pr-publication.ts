@@ -3,13 +3,12 @@ import type { Actor } from '../config/authorization.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { refusePendingPublication } from '../github/github-body.js';
 import * as issueWriter from '../github/issue-writer.js';
-import * as markdownSource from '../cli/markdown-source.js';
+import { end, readinessMarkdown, replaceReadiness, start } from './pr-readiness-markdown.js';
 import { observePublication } from './pr-candidate-observation.js';
 import { observeCi } from './pr-ci-observation.js';
 import * as prObservation from './pr-observation.js';
-import type { PublicationObservations } from './pr-publication-types.js';
-import { readbackFacts } from './pr-publication-types.js';
-import { end, readinessMarkdown, replaceReadiness, start } from './pr-readiness-markdown.js';
+import { bodyProse } from './pr-body-facts.js';
+import { readbackFacts, type PublicationObservations } from './pr-publication-types.js';
 import { prStatus } from './pr-readiness.js';
 import { writePrStateLabel } from './pr-state-label.js';
 import { supersedePublications } from '../publication/publication-state.js';
@@ -38,6 +37,10 @@ export function publishWithJobs(config: prObservation.ReadinessConfig, number: n
   if (expectedHead !== undefined && first.pull.head.sha !== expectedHead) throw new Error('Publication candidate SHA is stale');
   const firstCi = observeCi(config, first, completedJobs, observations);
   const status = prStatus(config, first, firstCi);
+  if (prose) {
+    if (Buffer.byteLength(prose.text) > 32768 || prose.text.includes(start) || prose.text.includes(end)) throw new Error('Invalid guarded prose input');
+    Object.assign(status.body, bodyProse(prose.text, config.prBody));
+  }
   const section = readinessMarkdown(status);
   const current = first.pull.body ?? '';
   let body: string;
@@ -53,12 +56,9 @@ export function publishWithJobs(config: prObservation.ReadinessConfig, number: n
 function guardedProse(config: prObservation.ReadinessConfig, first: prObservation.PrObservation, current: string, section: string, prose: { text: string; expectedBodyHash: string }): string {
   supersedePublications(config, first.metadata);
   refusePendingPublication(first.metadata);
-  if (Buffer.byteLength(prose.text) > 32768 || prose.text.includes(start) || prose.text.includes(end)) throw new Error('Invalid guarded prose input');
   const desired = replaceReadiness(prose.text, section);
   if (createHash('sha256').update(current).digest('hex') !== prose.expectedBodyHash) {
-    const existing = markdownSource.managedSection(current, start, end);
-    const outside = existing ? current.slice(0, existing.start) + current.slice(existing.end) : current;
-    if (outside !== replaceReadiness(prose.text, '')) throw new Error('Prose body hash changed; reconcile before explicit retry');
+    if (current !== desired) throw new Error('Prose body hash changed; reconcile before explicit retry');
   }
   return desired;
 }

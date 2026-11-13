@@ -43,7 +43,7 @@ it('refuses stale requirements even when old approvals remain published', async 
 });
 
 
-it.each([false, true])('retains earlier approvals after a new task-result and resolves clean base carry-over %s', async carry => {
+it.each([false, true])('retains earlier approvals after a new task-impl and resolves clean base carry-over %s', async carry => {
   add(1); add(2);
   const head = 'c'.repeat(40);
   queueState.pulls.get(1)!.head.sha = head;
