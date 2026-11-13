@@ -44,7 +44,7 @@ function recent(observed: string | null, freshMs: number, now: number) {
 
 function providerRemedy(name: string, provider: NonNullable<ThrottleConfig['providers']['codex']>, rule: WindowRule, quota: Quota | undefined, fresh: boolean, order: NonNullable<WindowRule['onThreshold']>) {
   return { order, max: rule.maxPerWindow ?? provider.maxPerWindow ?? 1, resets: quota?.resets?.available_count ?? null, usable: ['codex', 'claude'].includes(name) && fresh,
-    keep: rule.keepResets ?? provider.keepResets ?? 1, credits: creditAvailable(quota) && fresh && quota!.ordinary_usage_allowed !== false };
+    keep: rule.keepResets ?? provider.keepResets ?? 1, credits: creditAvailable(quota) && fresh };
 }
 
 function creditAvailable(quota: Quota | undefined) {
