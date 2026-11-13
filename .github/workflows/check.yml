@@ -157,13 +157,7 @@ jobs:
         run: |
           set -euo pipefail
           make health 2>&1 | tee "$RUNNER_TEMP/health.log"
-          {
-            printf '\n## Source health and complexity (report only)\n\n'
-            printf 'The required dead-code gate scans the repository; this report scans src. See docs/code-quality.md.\n\n'
-            printf '<details><summary>jscpd report</summary>\n\n```text\n'
-            cat "$RUNNER_TEMP/health.log"
-            printf '\n```\n</details>\n'
-          } >> "$GITHUB_STEP_SUMMARY"
+          make ci-check PHASE=health-summary
       - name: Retain structured result
         timeout-minutes: 5
         if: always()
