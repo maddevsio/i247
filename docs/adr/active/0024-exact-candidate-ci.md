@@ -31,6 +31,6 @@ superseded_by: null
 
 ## Consequences
 
-- Workflow mechanics — generate runner, trigger, concurrency and timeout references from their implementation owners.
+- Workflow mechanics — read runner, trigger, concurrency and timeout settings in the workflow source.
 - Dispatch — use ADR 0008 shared-path policy and persisted intent; inspect failures before an explicit retry.
 - Acceptance — green CI supplies exact-candidate check evidence, not independent product acceptance.

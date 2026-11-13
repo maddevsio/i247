@@ -39,4 +39,4 @@ superseded_by: null
 - Fixture archive copies — establish recovery behavior, not an actual GitHub cloud HIT.
 - Removed smoke — preserve historical disabled smoke/discovery runs and refs; dispatch no replacement as part of migration.
 - New candidates — require exact-revision gates, independent decisions and applicable hosted evidence.
-- Mechanics — keep identity, hint, archive, staging and failure behavior with generated workflow references.
+- Mechanics — keep identity, hint, archive, staging and failure behavior with the workflow source.

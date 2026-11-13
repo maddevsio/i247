@@ -32,7 +32,7 @@ superseded_by: null
 - Authority — trusted coordinator/supervisor startup identity and released code authorize `config set`; payloads cannot select identity.
 - Sources — `config show` reports each effective operational value with its tracked or driver source.
 - History — keep no history, log comments or service issue for now, by explicit owner decision.
-- References — embed the illustrative all-options example; never read live operational stores during generation.
+- References — use the illustrative example and on-demand schema view; reference rendering never reads live operational stores.
 
 ## Why
 
