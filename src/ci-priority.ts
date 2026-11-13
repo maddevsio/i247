@@ -1,3 +1,4 @@
+import * as aliases from './repository-alias.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { githubExec } from './github-process.js';
 import { z } from 'zod';
@@ -13,7 +14,7 @@ function candidates(config: FactoryConfig, projectId: string) {
   const issues = observePriorityPolicies(project);
   const pulls = githubPages(`${root}/pulls?state=open`, z.object({ number: z.number(), body: z.string().nullable(), head: z.object({ ref: z.string(), sha: z.string() }) }));
   return pulls.map(pull => {
-    const linked = issues.filter(issue => new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${project.githubReadiness!.repository}/issues/|#)${issue.number}\\b`, 'i').test(pull.body ?? ''));
+    const linked = issues.filter(issue => aliases.closesIssue(pull.body ?? '', project.githubReadiness!.repository, issue.number));
     return { ...pull, issue: linked.length === 1 ? linked[0].number : null,
       policy: linked.length === 1 ? linked[0].policy : undefined };
   });

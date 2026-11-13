@@ -37,7 +37,7 @@ afterEach(() => { vi.restoreAllMocks(); temp.remove(); });
 it('prepares factory objects without a checkout and persists a complete bound plan before exact lease push', () => {
   expect(run()).toBe(merge);
   const plan = JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + plans()[0], 'utf8'));
-  expect(plan).toEqual({ version: 1, repository, pr: 17, head: original, base, ref: 'feature', merge });
+  expect(plan).toEqual({ version: 1, repository: 'maddevsio/project-24-7', pr: 17, head: original, base, ref: 'feature', merge });
   expect(fs.readdirSync(temp.path + '/.state/delivery-queue')).toEqual(plans());
   expect(gitCalls('push')[0][1]).toEqual(['push', `--force-with-lease=refs/heads/feature:${original}`, `https://github.com/${repository}.git`, `${merge}:refs/heads/feature`]);
   expect(gitCalls('fetch')[0][1]).toContain('--no-write-fetch-head');
@@ -126,3 +126,15 @@ function gitResponse(args: Parameters<typeof execFileSync>[1]) {
   }
   return '';
 }
+
+it('reuses an old-slug immutable plan after cutover without creating another candidate', () => {
+  repository = 'maddevsio/project-24-7';
+  const candidate = { root: temp.path, repository, pr: 17, head: original, base, ref: 'feature', owner: 'implementer-8' };
+  expect(prepareQueueMerge(candidate, settings)).toBe(merge);
+  const saved = plans()[0];
+  repository = 'maddevsio/i247';
+  expect(run()).toBe(merge);
+  expect(plans()).toEqual([saved]);
+  expect(gitCalls('commit-tree')).toHaveLength(1);
+  expect(gitCalls('push')).toHaveLength(1);
+});

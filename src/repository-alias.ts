@@ -7,3 +7,13 @@ export function repositoryAlias(value: string): string {
 export function repositoryStorageKey(value: string): string {
   return repositoryAlias(value).replace(/^maddevsio\/i247$/, 'maddevsio/project-24-7');
 }
+
+/** Normalize copies of prose/JSON for discovery; never rewrite the stored evidence. */
+export function repositoryUrls(value: string): string {
+  return value.replace(/https:\/\/github\.com\/[^\s"<>]+/gi, repositoryAlias);
+}
+
+/** Closing references are interpreted on a normalized copy, retaining original prose. */
+export function closesIssue(body: string, repository: string, issue: number): boolean {
+  return new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${repositoryAlias(repository)}/issues/|#)${issue}\\b`, 'i').test(repositoryUrls(body));
+}

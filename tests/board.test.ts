@@ -96,3 +96,28 @@ it('keeps unlinked null PR bodies and novel integration states conservative with
   expect(board.tasks[0].pr?.number).toBe(101);
   expect(ci.ciSnapshot).not.toHaveBeenCalled();
 });
+
+it.each(['evidence', 'closing URL'])('discovers legacy repository %s through both board stages without rewriting history', source => {
+  const state = owned(1, 1);
+  const candidate = { ...pull(1), body: source === 'closing URL' ? 'Closes https://github.com/maddevsio/project-24-7/issues/1' : null };
+  state.progress!.evidence = source === 'evidence' ? ['https://github.com/maddevsio/project-24-7/pull/101'] : [];
+  const original = issue(1, state);
+  const stored = original.body;
+  boardState.issues = [original]; boardState.pulls = [candidate];
+  const board = projectBoard(boardState.config, 'example');
+  expect(board.tasks[0].pr?.number).toBe(101);
+  expect(board.tasks[0].marks['TASK-CHECK']).toBe('passed');
+  expect(ci.ciSnapshot).toHaveBeenCalledOnce();
+  expect(original.body).toBe(stored);
+  expect(candidate.body).toBe(source === 'closing URL' ? 'Closes https://github.com/maddevsio/project-24-7/issues/1' : null);
+});
+
+it('rejects unrelated repository evidence and closing URLs without associating or fetching candidate CI', () => {
+  const state = owned(1, 1);
+  state.progress!.evidence = ['https://github.com/other/project-24-7/pull/101'];
+  boardState.issues = [issue(1, state)];
+  boardState.pulls = [{ ...pull(1), body: 'Closes https://github.com/other/project-24-7/issues/1' }];
+  const board = projectBoard(boardState.config, 'example');
+  expect(board.tasks[0].pr).toBeNull();
+  expect(ci.ciSnapshot).not.toHaveBeenCalled();
+});

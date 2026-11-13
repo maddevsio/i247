@@ -194,3 +194,17 @@ it('retains legacy uncertainty and refuses corrupted binding or phase before ext
   }
   expect(requests()).toHaveLength(1);
 });
+
+it('retains the same uncertain dispatch intent across a repository rename', () => {
+  const f = setup();
+  f.snapshot.mockReturnValue({ ...missing, repository: 'maddevsio/project-24-7' });
+  f.dispatch();
+  const path = f.intent();
+  const before = fs.readFileSync(path, 'utf8');
+  f.snapshot.mockReturnValue(missing);
+  f.dispatch();
+  expect(requests()).toHaveLength(1);
+  expect(intents()).toHaveLength(1);
+  expect(fs.readFileSync(path, 'utf8')).toBe(before);
+  expect(JSON.parse(before).repository).toBe('maddevsio/project-24-7');
+});
