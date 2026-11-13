@@ -2,8 +2,7 @@ import { scopedConfigFile, configuration } from './fixture.js';
 import { z } from 'zod';
 import * as fs from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { commandCatalog } from '../src/command-catalog.js';
 import { requestValues, validatedRequest } from '../src/cli-request.js';
 import { commandFields, commandSchema, schemaDocument } from '../src/command-schema.js';
@@ -27,7 +26,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', entry
     const { role, session, ...body } = sample;
     const identity = { ...(role ? { role } : {}), ...(session ? { session } : {}) };
     const path = join(directory.path, 'request.json');
-    writeFileSync(path, JSON.stringify(body));
+    fs.writeFileSync(path, JSON.stringify(body));
     const positionals = [entry.name];
     const flags = requestValues(entry.name, sample, positionals);
     const json = requestValues(entry.name, { input: path, ...identity }, [entry.name]);
@@ -45,14 +44,14 @@ it('refuses malformed JSON, invalid types, unknown fields, mixed input and forge
   const file = join(directory.path, 'input.json');
   try {
     for (const body of ['{', 'null', '[]', '1', '{"role":"coordinator"}', '{"session":"other"}', '{"project":false}', '{"unknown":1}']) {
-      writeFileSync(file, body);
+      fs.writeFileSync(file, body);
       expect(() => requestValues('board', { input: file }, ['board'])).toThrow();
     }
-    writeFileSync(file, '{"project":"example","config":"test.yaml"}');
+    fs.writeFileSync(file, '{"project":"example","config":"test.yaml"}');
     expect(() => requestValues('board', { input: file, issue: '1' }, ['board'])).toThrow('OR JSON');
     expect(() => requestValues('board', { input: file, config: 'other' }, ['board'])).toThrow('Duplicate');
     expect(() => requestValues('board', { input: '/missing/request' }, ['board'])).toThrow('readable');
-    writeFileSync(file, '{"format":"json"}');
+    fs.writeFileSync(file, '{"format":"json"}');
     expect(() => requestValues('board', { input: file, project: 'example' }, ['board'])).toThrow('OR JSON');
     for (const value of ['0', '-1', '2.2', '9007199254740992']) expect(commandSchema('task-status').safeParse({ project: 'example', issue: value }).success).toBe(false);
     for (const command of ['missing', 'constructor', '__proto__']) expect(() => commandSchema(command)).toThrow('Unknown command');
@@ -78,7 +77,7 @@ it('produces identical read output through flags, JSON files and stdin without e
   const directory = temporaryDirectory('dual-stdin-');
   try {
     const path = join(directory.path, 'request.json');
-    writeFileSync(path, '{"format":"json"}');
+    fs.writeFileSync(path, '{"format":"json"}');
     const outputs: string[] = [];
     runCli(['github-inventory', '--format', 'json'], text => outputs.push(text));
     runCli(['github-inventory', '--input', path], text => outputs.push(text));
@@ -118,7 +117,7 @@ it('validates the documented JSON write payload independently of trusted startup
   expect(input.safeParse({ ...payload, role: 'implementer', session: 'forged' }).success).toBe(false);
   const temp = temporaryDirectory('payload-identity-');
   try {
-    const file = join(temp.path, 'payload.json'); writeFileSync(file, JSON.stringify(payload));
+    const file = join(temp.path, 'payload.json'); fs.writeFileSync(file, JSON.stringify(payload));
     expect(requestValues('task-result', { input: file, role: 'implementer', session: 'trusted' }, ['task-result'])).toEqual({ ...payload, role: 'implementer', session: 'trusted' });
   } finally { temp.remove(); }
 });
@@ -129,13 +128,13 @@ it('emits and enforces configured verdict enums using trusted startup context', 
   factory.projects.example.githubReadiness!.decisions = { review: { roles: ['reviewer'], criterion: 'TASK-REVIEW', marker: 'Review', verdicts: { positive: 'ship', negative: 'block' }, required: 'all', kind: 'agent', guidance: 'code-review', humanHandoff: false } };
   const temp = temporaryDirectory('configured-schema-');
   try {
-    const config = `${temp.path}/config.json`; writeFileSync(config, JSON.stringify(factory));
+    const config = `${temp.path}/config.json`; fs.writeFileSync(config, JSON.stringify(factory));
     for (const command of ['review', 'decide']) {
       const selectors = { config, project: 'example', role: 'reviewer', session: 'trusted' };
       let printed = ''; runCli([command, '--schema', '--config', config, '--project', 'example', '--role', 'reviewer'], text => { printed = text; });
       const schema = z.fromJSONSchema(JSON.parse(printed).input);
       const file = `${temp.path}/request.json`;
-      writeFileSync(file, JSON.stringify({ project: 'example', issue: '287', pr: '327', text: 'Evidence', verdict: 'ship' }));
+      fs.writeFileSync(file, JSON.stringify({ project: 'example', issue: '287', pr: '327', text: 'Evidence', verdict: 'ship' }));
       expect(requestValues(command, { input: file, role: 'reviewer', session: 'trusted' }, [command], config).verdict).toBe('ship');
       for (const verdict of ['ship', 'block', 'approve', 'unexpected']) {
         const payload = { project: 'example', issue: '287', pr: '327', text: 'Evidence', verdict };
@@ -157,7 +156,7 @@ it.each([
 ] as const)('refuses file/stdin JSON combined with operation positionals for %s', (command, payload, selected) => {
   const temp = temporaryDirectory('mixed-json-command-');
   try {
-    const file = join(temp.path, 'payload.json'); writeFileSync(file, JSON.stringify(payload));
+    const file = join(temp.path, 'payload.json'); fs.writeFileSync(file, JSON.stringify(payload));
     const positionals = [...selected];
     expect(() => requestValues(command, { input: file }, positionals)).toThrow('OR JSON');
     expect(positionals).toEqual(selected);
@@ -171,9 +170,25 @@ it('requires request flags to stay inside JSON while allowing global selectors',
   const temp = temporaryDirectory('json-request-flags-');
   try {
     const file = join(temp.path, 'payload.json');
-    writeFileSync(file, '{"project":"i247"}');
+    fs.writeFileSync(file, '{"project":"i247"}');
     expect(requestValues('board', { input: file, config: fixtureFile.path, format: 'json' }, ['board'])).toEqual({ project: 'i247', config: fixtureFile.path, format: 'json' });
-    writeFileSync(file, '{}');
+    fs.writeFileSync(file, '{}');
     expect(() => requestValues('board', { input: file, project: 'i247' }, ['board'])).toThrow('OR JSON');
   } finally { temp.remove(); }
+});
+
+it('keeps HTML view selection in the shared schema and accepts JSON-selected HTML output', () => {
+  expect(() => runCli(['--format', 'html'], () => {})).toThrow('HTML output supports');
+  for (const command of ['capacity', 'board', 'owner-report', 'github-inventory']) expect(commandFields(command).format.safeParse('html').success).toBe(true);
+  expect(commandFields('task-status').format.safeParse('html').success).toBe(false);
+  const temp = temporaryDirectory('json-html-output-');
+  let report: string | undefined;
+  try {
+    const file = join(temp.path, 'request.json'); fs.writeFileSync(file, '{"format":"html"}');
+    runCli(['github-inventory', '--input', file], text => { report = text.trim(); });
+    expect(fs.readFileSync(report!, 'utf8')).toContain('Requests per verb and transport');
+  } finally {
+    if (report) fs.rmSync(dirname(report), { recursive: true });
+    temp.remove();
+  }
 });

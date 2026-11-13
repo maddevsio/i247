@@ -1,3 +1,4 @@
+import { outputFormats } from './cli-formats.js';
 import { verdictSchema } from './command-verdicts.js';
 import type { FactoryConfig } from './config.js';
 import { constrainCommand, positiveSelector } from './command-constraints.js';
@@ -9,7 +10,7 @@ import { VerbRefusal } from './verb-refusal.js';
 const booleans = new Set(['wait', 'dry-run', 'apply', 'rollback']);
 const integers = new Set(['issue', 'pr', 'row', 'max', 'run']);
 const enums: Record<string, readonly [string, ...string[]]> = {
-  format: ['text', 'json', 'brief', 'markdown'], mode: ['head', 'merge'],
+  mode: ['head', 'merge'],
 };
 
 function fieldSchema(name: string, command: string): z.ZodType {
@@ -17,6 +18,7 @@ function fieldSchema(name: string, command: string): z.ZodType {
   if (integers.has(name)) return positiveSelector;
   if (['role', 'session'].includes(name)) return z.string().regex(/\S/, 'trusted identity must be non-empty');
   if (name === 'verdict' && ['review', 'decide'].includes(command)) return verdictSchema(command, {})!;
+  if (name === 'format') return z.enum(outputFormats(command));
   if (enums[name]) return z.enum(enums[name]);
   return z.string().min(1);
 }
