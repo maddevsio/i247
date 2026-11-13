@@ -86,3 +86,13 @@ check.it('refuses failed reads and leaves failed writes pending for explicit ret
   await check.expect(consume()).rejects.toThrow('execution failed');
   await check.expect(consume()).rejects.toThrow('retry explicitly');
 });
+
+check.it('does not create another crossing when a reset horizon changes while quota stays low', async () => {
+  await consume();
+  const pool = raw.rateLimits as { primary: { resetsAt: number } };
+  pool.primary.resetsAt += 3600;
+  await check.expect(consume()).rejects.toThrow('No usable reset');
+  pool.primary.resetsAt -= 7200;
+  await check.expect(consume()).rejects.toThrow('No usable reset');
+  check.expect(writes()).toHaveLength(1);
+});

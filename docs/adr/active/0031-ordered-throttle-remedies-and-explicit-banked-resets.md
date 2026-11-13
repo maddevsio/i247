@@ -27,6 +27,8 @@ superseded_by: null
 - Reserve — default `keepResets: 1`; default `maxPerWindow: 1`.
 - Persistence — save intent and a stable request key before effects; serialize writers across projects/checkouts.
 - Recovery — retain uncertain effects, retry explicitly with the saved key; never claim exactly-once external execution.
+- Crossing — only fresh complete recovery rearms; reset timestamp changes preserve the crossing and active window budget.
+- Replay — explicit Claude retries reuse the saved grant/request pair even when that grant is exhausted or no longer next.
 - Admission — planned resets retain a restrictive cap until fresh quota recovers.
 - Reporting — coordinator reports every consumption to the supervisor using the verb's one-line report.
 - Secrets — never print tokens, raw responses or organisation identifiers.

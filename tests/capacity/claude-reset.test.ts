@@ -121,12 +121,27 @@ test.it('bounds a stalled reset request at the configured timeout', async () => 
   test.expect(await pending).toMatchObject({ fallback: 'narrow' });
 });
 
-test.it('uses only a matching persisted grant and never retargets an uncertain attempt', async () => {
+test.it('replays the saved pair when another grant becomes next', async () => {
   response = {}; await consume();
+  const original = JSON.parse(sent[0]);
   const block = usage.cedar_ember as { grants: { id: string }[]; next_grant_id: string };
   block.grants[0].id = 'other'; block.next_grant_id = 'other';
-  boundary.nativeState.httpReply.body = JSON.stringify(usage);
-  test.expect(await consume(true)).toMatchObject({ fallback: 'narrow' }); test.expect(sent).toHaveLength(1);
+  boundary.nativeState.httpReply.body = JSON.stringify(usage); response = { result: 'already_used' };
+  test.expect(await consume(true)).toMatchObject({ outcome: 'alreadyRedeemed' });
+  test.expect(JSON.parse(sent[1])).toEqual(original);
+});
+
+test.it.each(['exhausted', 'removed'])('replays an uncertain saved grant after it is %s', async kind => {
+  response = {}; await consume();
+  const original = JSON.parse(sent[0]);
+  const block = usage.cedar_ember as { eligible: boolean; grants: { resets_left: number }[]; next_grant_id: string | null };
+  block.eligible = false; block.next_grant_id = null;
+  usage.five_hour = { utilization: 0, resets_at: new Date(boundary.now + 10800000).toISOString() };
+  if (kind === 'removed') block.grants = []; else block.grants[0].resets_left = 0;
+  boundary.nativeState.httpReply.body = JSON.stringify(usage); response = { result: 'already_used', resets_left: 0 };
+  test.expect(await consume(true)).toMatchObject({ outcome: 'alreadyRedeemed', remainingBankedResets: null });
+  test.expect(JSON.parse(sent[1])).toEqual(original);
+  test.expect(await consume(true)).toMatchObject({ fallback: 'narrow' }); test.expect(sent).toHaveLength(2);
 });
 
 test.it('checks active grant intervals and reports total remaining across grants', async () => {
@@ -142,4 +157,21 @@ test.it.each([undefined, 'relative'])('uses default credential paths for configu
   files.copyFileSync(boundary.nativeState.credentialPath, paths.join(boundary.nativeState.directory, '.claude', '.credentials.json'));
   test.vi.stubEnv('CLAUDE_CONFIG_DIR', directory);
   test.expect(await consume()).toMatchObject({ outcome: 'reset' });
+});
+
+test.it('does not persist an unselectable fresh grant as an uncertain attempt', async () => {
+  const block = usage.cedar_ember as { eligible: boolean };
+  block.eligible = false; boundary.nativeState.httpReply.body = JSON.stringify(usage);
+  test.expect(await consume()).toMatchObject({ fallback: 'narrow' }); test.expect(sent).toEqual([]);
+  block.eligible = true; boundary.nativeState.httpReply.body = JSON.stringify(usage);
+  test.expect(await consume()).toMatchObject({ outcome: 'reset' }); test.expect(sent).toHaveLength(1);
+});
+
+test.it('never replaces an uncertain saved pair after the organisation changes', async () => {
+  response = {}; await consume(); const original = JSON.parse(sent[0]);
+  const accountPath = paths.join(boundary.nativeState.directory, '.claude.json');
+  files.writeFileSync(accountPath, JSON.stringify({ oauthAccount: { organizationUuid: '00000000-0000-4000-8000-000000000002' } }));
+  test.expect(await consume(true)).toMatchObject({ fallback: 'narrow' }); test.expect(sent).toHaveLength(1);
+  files.writeFileSync(accountPath, JSON.stringify({ oauthAccount: { organizationUuid: organisation } })); response = { result: 'already_used' };
+  test.expect(await consume(true)).toMatchObject({ outcome: 'alreadyRedeemed' }); test.expect(JSON.parse(sent[1])).toEqual(original);
 });

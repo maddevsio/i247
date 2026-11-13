@@ -32,15 +32,19 @@ export async function readClaudeReset() {
   const grants = status.grants.filter(grant => !grant.paused && grant.resets_left > 0 && activeGrant(grant));
   const quota = { ...claudeUsage(raw), resets: { available_count: grants.reduce((count, grant) => count + grant.resets_left, 0), expires_at: [] } };
   const grant = grants.find(grant => grant.id === status.next_grant_id && grant.usable_now);
-  return { identity: organisation, binding: resetAccount('claude', credential.accessToken), quota, grantId: grant?.id, consume: async (id: string, expectedGrant: string | undefined, window: string) => {
-    if (!status.eligible || !grant || grant.id !== expectedGrant || !grant.clears.includes(window.startsWith('claude/10080/') ? 'seven_day' : 'five_hour')) throw new VerbRefusal('Claude reset grant unavailable; apply fallback');
+  return { identity: organisation, binding: resetAccount('claude', credential.accessToken), quota,
+    selectGrant: (window: string) => status.eligible && grant?.clears.includes(window.startsWith('claude/10080/') ? 'seven_day' : 'five_hour') ? grant.id : null,
+    consume: async (id: string, savedGrant: string) => {
+    const grantId = grantSchema.shape.id.parse(savedGrant);
+    z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).parse(id);
     const current = credentialSchema.parse(readQuotaJson(credentialPath)).claudeAiOauth;
     const currentOrg = organisationSchema.parse(readQuotaJson(accountPath)).oauthAccount.organizationUuid;
     if (current.accessToken !== credential.accessToken || currentOrg !== organisation) throw new VerbRefusal('Claude reset credential changed; apply fallback');
-    const result = responseSchema.safeParse(await postClaudeReset(credential.accessToken, organisation, grant.id, id));
+    const result = responseSchema.safeParse(await postClaudeReset(credential.accessToken, organisation, grantId, id));
     if (!result.success) throw new VerbRefusal('Claude reset response unknown; apply fallback');
+    const consumed = grants.find(item => item.id === grantId);
     return { outcome: result.data.result === 'reset' ? 'reset' as const : result.data.result === 'already_used' ? 'alreadyRedeemed' as const : 'nothingToReset' as const,
-      remaining: result.data.resets_left == null ? null : quota.resets.available_count - grant.resets_left + result.data.resets_left };
+      remaining: result.data.resets_left == null || !consumed ? null : quota.resets.available_count - consumed.resets_left + result.data.resets_left };
   } };
 }
 

@@ -23,7 +23,7 @@ export async function consumeCapacityReset(config: FactoryConfig, actor: Actor, 
     let guardFailure: unknown;
     const reading = await readCodexLimits(reading => {
       try {
-        attempt = prepareReset(config, project, provider, reading.identity, codexQuota(reading.limits), ledger, retry);
+        attempt = prepareReset(config, project, provider, reading.identity, codexQuota(reading.limits), ledger, retry).attempt;
         save(); // Durable intent precedes the provider request, including explicit retries.
         return attempt.id;
       } catch (error) { guardFailure = error; throw error; }
@@ -45,12 +45,13 @@ async function consumeClaude(config: FactoryConfig, project: string, retry: bool
   return withResetStore('claude', async (ledger, save) => {
     try {
       const reading = await readClaudeReset();
-      if (!reading.grantId) throw new VerbRefusal('Claude reset grant unavailable');
-      const attempt = prepareReset(config, project, 'claude', reading.identity, reading.quota, ledger, retry);
+      const { attempt, replay } = prepareReset(config, project, 'claude', reading.identity, reading.quota, ledger, retry);
+      const grant = replay ? attempt.grant : reading.selectGrant(attempt.window);
+      if (!grant) throw new VerbRefusal('Claude reset grant unavailable; never reselect a pending grant');
       attempt.binding = reading.binding;
-      attempt.grant ??= reading.grantId;
+      attempt.grant = grant;
       save();
-      const result = await reading.consume(attempt.id, attempt.grant, attempt.window);
+      const result = await reading.consume(attempt.id, grant);
       attempt.state = result.outcome;
       save();
       return { provider: 'claude', outcome: result.outcome, remainingBankedResets: result.remaining,

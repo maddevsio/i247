@@ -67,20 +67,26 @@ export function limitResetPlans(buckets: ThrottleBucket[]): { provider: string; 
 
 function observeWindow(bucket: ThrottleBucket, state: ResetLedger) {
   const account = bucket.binding?.slice(bucket.key.split('/')[0].length + 1);
-  const attempts = accountAttempts(state, account).filter(attempt => attempt.window === bucket.key + '/' + bucket.reset);
-  const previous = attempts.at(-1);
-  if (previous && previous.state !== 'pending' && bucket.fresh && bucket.complete !== false && bucket.remaining !== null && bucket.levels.every(level => bucket.remaining! >= level.recoverPercent)) previous.recovered = true;
-  if (!account || previous && !previous.recovered || resetWindowCount(attempts) >= (bucket.remedy!.max ?? 1)) bucket.remedy!.usable = false;
+  const attempts = accountAttempts(state, account).filter(attempt => attempt.window.startsWith(bucket.key + '/'));
+  if (recoveredQuota(bucket)) {
+    for (const attempt of attempts) if (attempt.state !== 'pending') attempt.recovered = true;
+  }
+  if (!account || attempts.some(attempt => !attempt.recovered) || resetWindowCount(attempts, Date.now()) >= (bucket.remedy!.max ?? 1)) bucket.remedy!.usable = false;
 }
 
 function resetDirectory() {
   return join(storagePath(process.env.XDG_CACHE_HOME || join(homedir(), '.cache')), 'quota-resets');
 }
 
-export function resetWindowCount(attempts: ResetLedger['attempts']): number {
-  return attempts.filter(attempt => ['pending', 'reset', 'alreadyRedeemed'].includes(attempt.state)).length;
+export function resetWindowCount(attempts: ResetLedger['attempts'], now: number): number {
+  return attempts.filter(attempt => ['pending', 'reset', 'alreadyRedeemed'].includes(attempt.state)
+    && !(Date.parse(attempt.window.slice(attempt.window.lastIndexOf('/') + 1)) <= now)).length;
 }
 
 function accountAttempts(state: ResetLedger, account: string | undefined) {
   return account === undefined ? [] : state.attempts.filter(attempt => attempt.account === account || attempt.binding === account);
+}
+
+function recoveredQuota(bucket: ThrottleBucket) {
+  return bucket.fresh && bucket.complete !== false && bucket.remaining !== null && bucket.levels.every(level => bucket.remaining! >= level.recoverPercent);
 }

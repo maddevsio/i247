@@ -1,12 +1,12 @@
 import * as test from 'vitest';
 import * as store from '../../src/capacity/capacity-reset-store.js';
-import { throttleBucket } from '../fixtures/throttle-fixture.js';
+import { throttleBucket, throttleNow } from '../fixtures/throttle-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import * as fs from 'node:fs';
 import * as paths from 'node:path';
 
 let directory: ReturnType<typeof temporaryDirectory>;
-test.beforeEach(() => { directory = temporaryDirectory('reset-store-'); test.vi.stubEnv('XDG_CACHE_HOME', directory.path); });
+test.beforeEach(() => { directory = temporaryDirectory('reset-store-'); test.vi.stubEnv('XDG_CACHE_HOME', directory.path); test.vi.spyOn(Date, 'now').mockReturnValue(throttleNow); });
 test.afterEach(() => { test.vi.restoreAllMocks(); test.vi.unstubAllEnvs(); directory.remove(); });
 
 test.it('serializes await boundaries, persists independent provider records, and fails closed on corruption', async () => {
@@ -43,22 +43,6 @@ test.it('supports the default cache path without exposing credentials', async ()
   test.vi.unstubAllEnvs();
 });
 
-test.it('rearms only after complete fresh recovery while retaining the window budget', async () => {
-  const bucket = throttleBucket(30);
-  bucket.remedy = { order: ['reset', 'narrow'], max: 2, resets: 3, keep: 1, usable: true, credits: false };
-  const account = store.resetAccount('codex', 'account'); bucket.binding = 'codex:' + account;
-  await store.withResetStore('codex', async (state, save) => {
-    state.attempts.push({ key: 'crossing', window: bucket.key + '/' + bucket.reset, account,
-      id: 'first', state: 'reset', remaining: 3, recovered: false }); save();
-  });
-  bucket.fresh = false; store.limitResetPlans([bucket]); test.expect(bucket.remedy.usable).toBe(false);
-  bucket.fresh = true; bucket.complete = false; store.limitResetPlans([bucket]);
-  bucket.complete = true; bucket.remaining = null; store.limitResetPlans([bucket]);
-  bucket.remaining = 30; bucket.remedy.usable = true;
-  store.limitResetPlans([bucket]); test.expect(bucket.remedy.usable).toBe(true);
-  bucket.remedy.max = 1; store.limitResetPlans([bucket]); test.expect(bucket.remedy.usable).toBe(false);
-});
-
 test.it('uses a confirmed credential alias without attributing operations to an unbound account', async () => {
   const bucket = throttleBucket(); bucket.key = 'claude/300'; bucket.binding = 'claude:credential';
   bucket.remedy = { order: ['reset', 'narrow'], resets: 3, keep: 1, usable: true, credits: false };
@@ -71,3 +55,31 @@ test.it('uses a confirmed credential alias without attributing operations to an 
   delete bucket.binding;
   test.expect(store.limitResetPlans([bucket])).toEqual([]);
 });
+
+test.it('requires complete recovery and keeps active budgets across reset-time changes', async () => {
+  const bucket = throttleBucket(4);
+  bucket.remedy = { order: ['reset', 'narrow'], max: 1, resets: 3, keep: 1, usable: true, credits: false };
+  await spentReset(bucket);
+  bucket.fresh = false; store.limitResetPlans([bucket]); test.expect(bucket.remedy.usable).toBe(false);
+  bucket.fresh = true; bucket.complete = false; store.limitResetPlans([bucket]);
+  bucket.complete = true; bucket.remaining = null; store.limitResetPlans([bucket]);
+  bucket.remaining = 4;
+  bucket.reset = new Date(throttleNow + 7200000).toISOString();
+  store.limitResetPlans([bucket]); test.expect(bucket.remedy.usable).toBe(false);
+  bucket.remaining = 30; bucket.remedy.usable = true;
+  store.limitResetPlans([bucket]); test.expect(bucket.remedy.usable).toBe(false);
+  bucket.remedy.max = 2; bucket.remedy.usable = true;
+  store.limitResetPlans([bucket]); test.expect(bucket.remedy.usable).toBe(true);
+  test.vi.mocked(Date.now).mockReturnValue(throttleNow + 7200000);
+  bucket.reset = new Date(throttleNow + 10800000).toISOString(); bucket.observedAt = new Date(Date.now()).toISOString();
+  bucket.remedy.max = 1; bucket.remedy.usable = true;
+  store.limitResetPlans([bucket]); test.expect(bucket.remedy.usable).toBe(true);
+});
+
+async function spentReset(bucket: ReturnType<typeof throttleBucket>) {
+  const account = store.resetAccount('codex', 'account'); bucket.binding = 'codex:' + account;
+  await store.withResetStore('codex', async (state, save) => {
+    state.attempts.push({ key: 'crossing', window: bucket.key + '/' + bucket.reset, account,
+      id: 'first', state: 'reset', remaining: 3, recovered: false }); save();
+  });
+}

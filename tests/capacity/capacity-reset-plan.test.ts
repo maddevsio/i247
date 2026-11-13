@@ -28,7 +28,7 @@ it('counts per-window budgets, requires recovery for a new crossing, and retains
   const provider = config.projects.example.capacity.throttle!.providers.codex!;
   quota.resets!.available_count = 4;
   const ledger: ResetLedger = { version: 1, attempts: [] };
-  const plan = (retry = false) => prepareReset(config, 'example', 'codex', 'id', quota, ledger, retry);
+  const plan = (retry = false) => prepareReset(config, 'example', 'codex', 'id', quota, ledger, retry).attempt;
   const first = plan();
   expect(plan(true).id).toBe(first.id);
   quota.resets!.available_count = null;
@@ -51,7 +51,7 @@ it('counts per-window budgets, requires recovery for a new crossing, and retains
 it('uses a fresh timestamp when a live reader omits optional freshness and age metadata', () => {
   quota.freshness = null; quota.age_seconds = null;
   const ledger: ResetLedger = { version: 1, attempts: [] };
-  expect(prepareReset(config, 'example', 'codex', 'id', quota, ledger, false)).toMatchObject({ state: 'pending', remaining: 3 });
+  expect(prepareReset(config, 'example', 'codex', 'id', quota, ledger, false).attempt).toMatchObject({ state: 'pending', remaining: 3 });
   quota.observed_at = new Date(throttleNow - 99999999).toISOString();
   expect(() => prepareReset(config, 'example', 'codex', 'id', quota, ledger, true)).toThrow('Fresh known quota');
 });

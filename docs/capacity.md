@@ -177,10 +177,10 @@ before consuming. `keepResets` defaults to 1; `maxPerWindow` defaults to 1.
 Cooperating processes share a provider writer lock and durable intent ledger
 across projects and checkouts. A crossing key identifies one logical attempt;
 recovery must be observed before another crossing in the same window. The
-window budget counts confirmed spends and uncertain attempts. Confirmed refusals do not spend that budget. Pending attempts retain the fallback.
+window budget counts confirmed spends and uncertain attempts. Changing a reset timestamp alone never rearms a crossing or drops active usage. Confirmed refusals do not spend that budget. Pending attempts retain the fallback.
 
 If the effect is uncertain, retry explicitly with `--retry`; the persisted key
-is reused. A retry can recover the provider outcome and does not promise
+is reused. Claude retries replay the saved grant ID even if it has become exhausted or is no longer next; fresh grant selection is reserved for new attempts. A retry can recover the provider outcome and does not promise
 exactly-once external execution. Never delete a pending ledger to retry.
 The coordinator sends each consumed reset's one-line report to the supervisor.
 Fresh capacity reports remaining resets and any planned reset; admission keeps

@@ -8,7 +8,7 @@ import { VerbRefusal } from '../cli/verb-refusal.js';
 
 type Attempt = ResetLedger['attempts'][number];
 
-export function prepareReset(config: FactoryConfig, project: string, provider: 'codex' | 'claude', identity: string, observed: ProductQuota['quota'], ledger: ResetLedger, retry: boolean): Attempt {
+export function prepareReset(config: FactoryConfig, project: string, provider: 'codex' | 'claude', identity: string, observed: ProductQuota['quota'], ledger: ResetLedger, retry: boolean): { attempt: Attempt; replay: boolean } {
   const quota = freshQuota(observed);
   const policy = config.projects[project].capacity.throttle!;
   const now = Date.now();
@@ -16,20 +16,20 @@ export function prepareReset(config: FactoryConfig, project: string, provider: '
     freshness: 'fresh' as const, cached: false, products: [{ product: provider, quota }] };
   const buckets = throttleBuckets(policy, snapshot, config.projects[project].policy.capacityFreshMs, now);
   const account = resetAccount(provider, identity);
-  const pending = ledger.attempts.find(item => item.account === account && item.state === 'pending');
-  if (pending) return retryReset(pending, buckets, provider, retry);
+  const pending = pendingReset(ledger, account, retry);
+  if (pending) return { attempt: retryReset(pending, buckets, provider, retry), replay: true };
   for (const bucket of buckets.filter(item => item.key.startsWith(provider + '/'))) {
     if (!knownBucket(bucket, provider)) continue;
     const level = bucket.levels.find(item => bucket.remaining! < item.belowPercent);
     if (!level || thresholdRemedy(bucket.remedy, level.strategy).strategy !== 'reset') continue;
     const window = bucket.key + '/' + bucket.reset;
-    const attempts = ledger.attempts.filter(item => item.account === account && item.window === window);
+    const attempts = ledger.attempts.filter(item => item.account === account && item.window.startsWith(bucket.key + '/'));
     const rule = policy.providers[provider]!.windows.find(rule => provider + '/' + rule.windowMinutes === bucket.key)!;
-    if (attempts.some(item => !item.recovered) || resetWindowCount(attempts) >= (rule.maxPerWindow ?? policy.providers[provider]!.maxPerWindow ?? 1)) continue;
+    if (attempts.some(item => !item.recovered) || resetWindowCount(attempts, now) >= (rule.maxPerWindow ?? policy.providers[provider]!.maxPerWindow ?? 1)) continue;
     const key = window + '/' + attempts.length;
     const attempt: Attempt = { recovered: false, key, window, account, id: createHash('sha256').update(account + '/' + key).digest('hex'), state: 'pending', remaining: quota.resets!.available_count! };
     ledger.attempts.push(attempt);
-    return attempt;
+    return { attempt, replay: false };
   }
   throw new VerbRefusal('No usable reset: fresh threshold, reserve, ordered remedies and window budget required; apply fallback');
 }
@@ -45,7 +45,14 @@ function freshQuota(observed: ProductQuota['quota']) {
 function retryReset(pending: Attempt, buckets: ReturnType<typeof throttleBuckets>, provider: string, retry: boolean): Attempt {
   const bucket = buckets.find(bucket => pending.window.startsWith(bucket.key + '/') && knownBucket(bucket, provider));
   if (!bucket || bucket.remedy?.resets == null) throw new VerbRefusal('Fresh known quota required before retry');
-  if (bucket.remedy.resets <= bucket.remedy.keep) throw new VerbRefusal('Reset reserve forbids retry; apply fallback');
+  if (provider !== 'claude' && bucket.remedy.resets <= bucket.remedy.keep) throw new VerbRefusal('Reset reserve forbids retry; apply fallback');
   if (!retry) throw new VerbRefusal('Reset outcome pending; retry explicitly with --retry and the persisted key');
   return pending;
+}
+
+function pendingReset(ledger: ResetLedger, account: string, retry: boolean) {
+  const pending = ledger.attempts.filter(item => item.state === 'pending');
+  const own = pending.find(item => item.account === account);
+  if (retry && !own && pending.length) throw new VerbRefusal('Pending reset belongs to another account; never reselect on retry');
+  return own;
 }
