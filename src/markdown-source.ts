@@ -26,12 +26,18 @@ export function managedSection(body: string, start: string, end: string) {
     content: body.slice(markers[0].offset + markers[0].line.length, markers[1].offset) };
 }
 
-/** Prefer template requirement sections; retain legacy extraction for older issue formats. */
-export function requirementsText(body: string): string {
+/** Remove only factory projections, leaving human text for admission validation. */
+export function unmanagedIssueText(body: string): string {
   for (const [start, end] of [['<!-- project-24-7:metadata:start -->', '<!-- project-24-7:metadata:end -->'], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]) {
     const section = managedSection(body, start, end);
     if (section) body = body.slice(0, section.start) + body.slice(section.end);
   }
+  return body;
+}
+
+/** Prefer template requirement sections; retain legacy extraction for older issue formats. */
+export function requirementsText(body: string): string {
+  body = unmanagedIssueText(body);
   const lines = markdownLines(maskComments(body));
   const template = templateRequirements(body, lines);
   if (template !== null) return template;
