@@ -35,3 +35,4 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0031 — Persist provider read backoff and retain unknown quota evidence — capacity
 - 0032 — Ordered throttle remedies and explicit banked resets — capacity
 - 0033 — Selective CI with explicit skipped phases — ci, verification
+- 0034 — Compiled launcher with revision-bound build freshness — cli

@@ -57,12 +57,16 @@ Open the target repository's GitHub Issues list as the work board:
 `i247 task-status --project i247 --issue 140` (replace 140 with your issue).
 Follow the [worker protocol](docs/worker-protocol.md) before starting work.
 
-The i247 launcher and Make repository targets install pinned dependencies automatically when `node_modules` is missing
-or older than `package.json` or `package-lock.json`. Installation notices and npm
-output go to stderr; command output stays on stdout. `make setup` checks the
-minimum tool versions and `gh auth status` before forcing a fresh install.
-Version declarations live in `scripts/check-prerequisites.sh`; the README mirrors
-them. The CI install step runs the same preflight before dependency installation.
+The Node launcher executes compiled `dist` with source maps. In a checkout it
+compares the build's HEAD and dirty-tree content hash before execution and rebuilds
+on mismatch. Dependencies are checked only when the lockfile hash changes or the
+installed dependency marker is missing. Make targets retain their automatic dependency
+preflight. `make setup` checks tools and authentication and forces a fresh install.
+Packages ship prebuilt dist and run without Git, tsx or a compiler; npm creates
+platform shims for the Node entry point, including Windows cmd/PowerShell shims.
+Builds refuse concurrent builders and source changes during compilation. Inspect
+an abandoned `.state/build.lock` before removing it and retrying. Diagnostics stay
+on stderr and command output stays on stdout.
 Installation uses a checkout-local Node directory lock under `.state/`;
 concurrent callers wait and recheck the dependency marker before installing.
 Setup holds its process group so surviving npm children retain exclusion after

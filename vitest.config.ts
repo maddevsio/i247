@@ -15,7 +15,7 @@ export default defineConfig(() => {
       exclude: ['tests/cli/cli.conformance.test.ts', 'tests/cli/cli.conformance-*.test.ts'],
       coverage: {
         provider: 'v8',
-        include: ['src/**/*.ts'],
+        include: ['src/**/*.ts', 'bin/*.mjs'],
         reporter: ['text', 'json', 'json-summary', 'html'],
         thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
       },

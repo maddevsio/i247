@@ -7,10 +7,10 @@
     "node": ">=22.13.0"
   },
   "bin": {
-    "i247": "bin/i247"
+    "i247": "bin/i247.mjs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node bin/build.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "pretest": "npm run build",
@@ -24,7 +24,8 @@
     "adr": "node --import tsx src/adr/adr-check-main.ts",
     "healthgate": "npm run health && node --import tsx src/quality/health-main.ts --check",
     "quick": "node --import tsx src/quality/quick-check-main.ts",
-    "organisation": "node --import tsx src/quality/organisation-main.ts"
+    "organisation": "node --import tsx src/quality/organisation-main.ts",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "graphql": "16.13.1",
@@ -42,5 +43,14 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2",
     "vitest": "5.1.0"
-  }
+  },
+  "files": [
+    "bin/",
+    "dist/",
+    "config/",
+    "docs/",
+    "README.md",
+    "!dist/code-quality/",
+    "!dist/npm-cache-scenarios.json"
+  ]
 }
