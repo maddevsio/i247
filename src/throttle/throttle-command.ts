@@ -1,0 +1,16 @@
+import { authorize } from '../config/authorization.js';
+import type { CliContext } from '../cli/cli-input.js';
+import { loadConfig } from '../config/config-file.js';
+import { withThrottle } from './throttle-runtime.js';
+
+/** Only commands that consume or project policy collect quota, and only for opted-in projects. */
+export function withThrottleCommand<T>(context: CliContext, operation: () => T | Promise<T>): T | Promise<T> {
+  const { command, values } = context;
+  const commands = ['board', 'briefing', 'capacity', 'task-assign', 'github-call', 'deliver', 'deliver-queue', 'ci-dispatch'];
+  if (!commands.includes(command) || !values.config) return operation();
+  if (command === 'board' && (!values.project || context.positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'format'].includes(key)))) return operation();
+  const config = loadConfig(values.config);
+  if (command === 'briefing' && values.role !== config.topology.coordinator) return operation();
+  if (command === 'capacity') authorize(config, { role: values.role ?? config.topology.coordinator, sessionId: values.session ?? 'operator' }, 'capacity.snapshot');
+  return withThrottle(config, values.project, operation);
+}

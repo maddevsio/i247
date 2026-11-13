@@ -1,0 +1,109 @@
+import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { runCli } from '../../src/cli/cli.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import * as githubProcess from '../../src/github/github-process.js';
+import { VerbRefusal } from '../../src/cli/verb-refusal.js';
+
+it('returns the existing primary and decision assignments without any write or reserve admission', () => {
+  const snapshot = verbState.f.state();
+  snapshot.assignment!.scope = verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.map(row => row.id);
+  verbState.f.setState(snapshot);
+  const primary = snapshot.assignment!;
+  const repeat = () => assign(primary.role, primary.sessionId);
+  expect(repeat()).toMatchObject({ result: { status: 'already assigned', changed: false, assignment: primary } });
+  const initial = assign();
+  const before = verbState.f.issues.get(8)!.body;
+  const writes = verbState.f.calls.filter(c => c.patch).length;
+  vi.mocked(githubProcess.githubCore).mockReturnValue({ remaining: 0, limit: 5000, resets_at: '2026-11-11T14:33:00Z' });
+  const callCount = vi.mocked(execFileSync).mock.calls.length;
+  const repeated = assign();
+  expect(repeated).toMatchObject({ requestId: initial.requestId, alias: initial.alias, result: { status: 'already assigned', changed: false } });
+  expect(repeated.next).toContain('already assigned');
+  expect(repeat().requestId).toBe(primary.id);
+  expect(vi.mocked(execFileSync).mock.calls.slice(callCount).every(call => !call[1]?.includes('--method') || call[1]?.includes('GET'))).toBe(true);
+  expect(verbState.f.calls.filter(c => c.patch)).toHaveLength(writes);
+  expect(verbState.f.issues.get(8)!.body).toBe(before);
+});
+
+it('refuses conflicting sessions and scopes, and never revives released or older-cycle assignments', () => {
+  const initial = assign();
+  expect(() => assign('reviewer', 'foreign')).toThrow(VerbRefusal);
+  const state = verbState.f.state();
+  state.decisionAssignments[0].scope = ['SCOPE'];
+  verbState.f.setState(state);
+  expect(() => assign()).toThrow('Decision scope already assigned');
+  run('task-release', { targetRole: 'reviewer' }, data.actors.coordinator);
+  const replacement = assign();
+  expect(replacement.requestId).not.toBe(initial.requestId);
+  const nextCycle = verbState.f.state();
+  nextCycle.assignment!.workCycle++;
+  nextCycle.decisionAssignments[1].active = false;
+  verbState.f.setState(nextCycle);
+  expect(assign().alias).toBe('reviewer-8-c2');
+});
+
+it('rechecks earlier decisions on identical later-purpose assignment', () => {
+  configured(); assign(); review();
+  const first = assign('acceptor');
+  expect(assign('acceptor')).toMatchObject({ requestId: first.requestId, result: { status: 'already assigned' } });
+  verbState.f.pull.head.sha = data.previousSha;
+  expect(() => assign('acceptor')).toThrow('Earlier decision review');
+});
+
+it('lets unfinished assignment receipts use their normal explicit retry path', () => {
+  const assigned = assign();
+  const state = verbState.f.state();
+  const receipt = state.requests.find(r => r.id === assigned.requestId)!;
+  receipt.command!.finishedAt = null;
+  receipt.command!.exit = null;
+  verbState.f.setState(state);
+  expect(assign().requestId).toBe(assigned.requestId);
+  expect(verbState.f.state().requests.find(r => r.id === assigned.requestId)!.command!.exit).toBe(0);
+});
+
+it.each(['text', 'json'])('reports identical assignments through the %s CLI without writes', format => {
+  const initial = assign();
+  const directory = temporaryDirectory('assign-retry-cli-');
+  try {
+    const config = path.join(directory.path, 'config.json');
+    fs.writeFileSync(config, JSON.stringify(verbState.f.config));
+    const output: string[] = [];
+    const before = verbState.f.issues.get(8)!.body;
+    runCli(['--config', config, '--project', 'example', '--role', 'coordinator', '--session', data.actors.coordinator.sessionId,
+      '--issue', '8', '--target-role', 'reviewer', '--target-session', 'reviewer', '--format', format, 'task-assign'], value => output.push(value));
+    if (format === 'json') expect(JSON.parse(output[0])).toMatchObject({ requestId: initial.requestId, result: { status: 'already assigned', changed: false } });
+    else expect(output[0]).toContain('already assigned');
+    expect(verbState.f.issues.get(8)!.body).toBe(before);
+  } finally { directory.remove(); }
+});
+
+it('keeps pending publications blocking identical assignment retries', () => {
+  assign();
+  run('task-result', { pr: 17, summary: 'Result awaiting publication' });
+  const state = verbState.f.state();
+  state.requests.findLast(r => r.publication)!.publication!.status = 'pending';
+  verbState.f.setState(state);
+  expect(() => assign()).toThrow('Publication pending');
+});
+
+it('refuses changed scope cardinality before replaying an old assignment receipt', () => {
+  assign();
+  const state = verbState.f.state();
+  state.decisionAssignments[0].scope.push('SCOPE');
+  verbState.f.setState(state);
+  expect(() => assign()).toThrow(VerbRefusal);
+});
+
+it('preserves configured label recovery and closed-issue reconciliation on primary retries', () => {
+  verbState.f.config.projects.example.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'working', color: 'ededed' } };
+  run('task-release', { targetRole: 'implementer' }, data.actors.coordinator);
+  const first = assign('implementer', data.actors.implementer.sessionId);
+  expect(assign('implementer', data.actors.implementer.sessionId)).toMatchObject({ requestId: first.requestId, result: { status: 'already assigned' } });
+  verbState.f.issues.get(8)!.state = 'closed';
+  assign('implementer', data.actors.implementer.sessionId);
+  expect(verbState.f.issues.get(8)!.labels.some(label => label.name === 'working')).toBe(false);
+});

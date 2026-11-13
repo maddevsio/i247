@@ -1,0 +1,153 @@
+import * as ci from '../../src/ci/ci.js';
+import * as childProcess from 'node:child_process';
+import { afterEach, expect, it, vi } from 'vitest';
+import { waitForCi } from '../../src/ci/ci-wait.js';
+import { runCli } from '../../src/cli/cli.js';
+import { scopedConfigFile, configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
+import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { renderBriefing } from '../../src/output/briefing.js';
+
+const fixtureFile = scopedConfigFile();
+
+vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
+const { run, jobs } = nativeCiEvidence();
+function github(status: string, conclusion: string | null) {
+  vi.mocked(childProcess.spawnSync).mockImplementation((_cmd, args) => {
+    const path = (args as string[]).at(-1)!;
+    const current = { ...run, status, conclusion };
+    const payload = path.includes('/workflows/') ? { total_count: 1, workflow_runs: [current] }
+      : path.includes('/jobs?') ? { total_count: jobs.length, jobs: jobs.map(job => ({ ...job, status, conclusion })) } : current;
+    return { status: 0, stdout: JSON.stringify(payload) } as ReturnType<typeof childProcess.spawnSync>;
+  });
+}
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.resetAllMocks(); process.exitCode = undefined; });
+
+it.each(['success', 'failure', 'cancelled'])('waits through discovery, queue and running to %s with pinned exact run', async conclusion => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(run.created_at));
+  vi.mocked(childProcess.spawnSync).mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) } as ReturnType<typeof childProcess.spawnSync>);
+  github('queued', null);
+  const progress = vi.fn();
+  const waiting = waitForCi(configuration(), { project: 'example', sha: candidateSha }, progress);
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(progress).toHaveBeenCalledWith(expect.stringContaining('CI queued 15s'));
+  github('in_progress', null);
+  await vi.advanceTimersByTimeAsync(30000);
+  github('completed', conclusion);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(await waiting).toMatchObject({ status: conclusion, candidate_sha: candidateSha, run: { id: run.id } });
+  const paths = vi.mocked(childProcess.spawnSync).mock.calls.map(call => (call[1] as string[]).at(-1));
+  expect(paths.filter(path => path!.includes('/workflows/'))).toHaveLength(2);
+});
+
+it.each(['queued', 'no-run'])('bounds %s waits to 30 minutes with capped backoff and timeout evidence', async state => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(run.created_at));
+  if (state === 'queued') github('queued', null);
+  else vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) } as ReturnType<typeof childProcess.spawnSync>);
+  const delays = vi.spyOn(globalThis, 'setTimeout');
+  const write = vi.fn();
+  vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const waiting = runCli(['--config', fixtureFile.path, '--project', 'example', '--format', 'json', 'ci-status', '--sha', candidateSha, '--wait'], write);
+  await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
+  await waiting;
+  expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'unavailable', reason: 'wait_timeout', brief: { diagnostic: expect.stringContaining('wait_timeout') } });
+  expect(process.exitCode).toBe(2);
+  expect(Date.now()).toBe(Date.parse(run.created_at) + 1800000);
+  const intervals = delays.mock.calls.map(call => call[1]);
+  expect(intervals.slice(0, 4)).toEqual([15000, 30000, 60000, 60000]);
+  expect(intervals.every(interval => interval! <= 60000)).toBe(true);
+  expect(vi.mocked(childProcess.spawnSync).mock.calls.length).toBeLessThan(200);
+});
+
+it.each(['success', 'failure', 'cancelled', 'unavailable', 'stale'])('prints normal CLI result and exit status for terminal %s', async status => {
+  github('completed', status);
+  if (status === 'unavailable') vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof childProcess.spawnSync>);
+  if (status === 'stale') vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 0, stdout: JSON.stringify({ ...run, id: 99 }) } as ReturnType<typeof childProcess.spawnSync>);
+  const write = vi.fn();
+  await runCli(['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha, '--run', '42', '--wait'], write);
+  expect(write.mock.calls[0][0]).toContain(`CI ${status}`);
+  expect(process.exitCode).toBe(status === 'success' ? undefined : 2);
+});
+
+it('refuses waiting for unrelated commands and advertises the worker chain and coordinator action rule', () => {
+  expect(() => runCli(['--wait', 'help'], vi.fn())).toThrow('--wait requires');
+  for (const role of ['implementer', 'coordinator']) {
+    const source = startupContext(configuration(), role, 'example');
+    for (const output of [source, renderBriefing(source)]) {
+      expect(output).toContain('--wait');
+      expect(output).toContain('on success publish task-result immediately');
+      if (role === 'coordinator') {
+        expect(output).toContain('Act immediately on start and every event/tick');
+        expect(output).toContain('Yield only when nothing is actionable');
+      }
+    }
+  }
+});
+
+it.each([false, true])('reports queued progress and failure with quiet=%s when WAIT hits the rate limit', async quiet => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(run.created_at));
+  github('queued', null);
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const waiting = runCli(['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha, '--wait', ...(quiet ? ['--quiet'] : [])], vi.fn());
+  vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 1, stderr: 'gh: API rate limit exceeded (HTTP 403)' } as ReturnType<typeof childProcess.spawnSync>);
+  if (quiet) expect(stderr).not.toHaveBeenCalled();
+  else expect(stderr).toHaveBeenCalledWith(expect.stringContaining('CI queued'));
+  const refusal = expect(waiting).rejects.toThrow('GitHub rate limit: unknown left, resets unknown');
+  await vi.advanceTimersByTimeAsync(15000);
+  await refusal;
+  if (quiet) expect(stderr).not.toHaveBeenCalled();
+  else {
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('CI run 42 queued'));
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('failed'));
+  }
+});
+
+it.each([
+  { timeoutMs: 250, slow: false, expected: [100, 200] },
+  { timeoutMs: 50, slow: true, expected: [] },
+  { timeoutMs: 150, slow: true, expected: [100] },
+])('respects interval and deadline with timeout $timeoutMs and slow observation $slow', async ({ timeoutMs, slow, expected }) => {
+  vi.useFakeTimers();
+  const start = Date.parse(run.created_at); vi.setSystemTime(start);
+  const evidence = nativeCiEvidence();
+  const observations: number[] = [];
+  vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => {
+    observations.push(Date.now() - start);
+    if (slow) { vi.setSystemTime(start + 300); return evidence; }
+    return { ...evidence, status: 'pending' };
+  });
+  const waiting = waitForCi(configuration(), { project: 'example', sha: candidateSha }, vi.fn(), {
+    initial: { ...evidence, status: 'pending' }, intervalMs: 100, timeoutMs,
+  });
+  await vi.advanceTimersByTimeAsync(timeoutMs);
+  expect(await waiting).toMatchObject({ status: 'unavailable', reason: 'wait_timeout' });
+  expect(observations).toEqual(expected);
+});
+
+it('uses resolved project CI wait policy and controlled clock for initial delay, cap and deadline', async () => {
+  vi.useFakeTimers(); vi.setSystemTime(new Date(run.created_at));
+  const config = configuration();
+  Object.assign(config.projects.example.policy, { ciWaitInitialMs: 2, ciWaitMaxMs: 3, ciWaitTimeoutMs: 10 });
+  github('queued', null);
+  const delays = vi.spyOn(globalThis, 'setTimeout');
+  const waiting = waitForCi(config, { project: 'example', sha: candidateSha }, vi.fn());
+  await vi.advanceTimersByTimeAsync(10);
+  expect(await waiting).toMatchObject({ reason: 'wait_timeout' });
+  expect(delays.mock.calls.map(call => call[1])).toEqual([2, 3, 3, 2]);
+});
+
+it.each([false, true])('resolves factory policy or legacy defaults without a project selector (configured=%s)', async configured => {
+  vi.useFakeTimers(); vi.setSystemTime(new Date(run.created_at));
+  github('queued', null);
+  const factory = configuration();
+  const config = { ciSource: factory.projects.example.githubReadiness!.ciSource,
+    ...(configured ? { policy: { ...factory.policy, ciWaitInitialMs: 1 } } : {}) };
+  const delays = vi.spyOn(globalThis, 'setTimeout');
+  const waiting = waitForCi(config, { sha: candidateSha }, vi.fn());
+  github('completed', 'success');
+  await vi.advanceTimersByTimeAsync(configured ? 1 : 15000);
+  expect(await waiting).toMatchObject({ status: 'success' });
+  expect(delays.mock.calls[0][1]).toBe(configured ? 1 : 15000);
+});

@@ -89,7 +89,7 @@ Read-only probes on 2026-11-13 used the existing interfaces only:
 
 | Provider | Observation |
 | --- | --- |
-| Codex | `account/rateLimits/read`: three available reset credits with epoch expiries and a decimal-string credit balance; sanitized recorded values are covered in `tests/capacity-recovery.test.ts`. |
+| Codex | `account/rateLimits/read`: three available reset credits with epoch expiries and a decimal-string credit balance; sanitized recorded values are covered in `tests/capacity/capacity-codex.capacity-recovery.test.ts`. |
 | Claude | Full `/api/oauth/usage`: windows and structured limits; `promo_credits`, `spend.balance` and `spend.cap` were null. Banked resets and a credit balance were **not exposed** for this account. `extra_usage.used_credits` was null and is spending, not a balance. |
 | OpenCode | `/zen/go/v1/usage` returned only `usage.rolling`, `usage.weekly` and `usage.monthly` windows. Banked resets and credit balances were **not exposed**. |
 | Kimi | No usable local credential was available for a live `/coding/v1/usages` probe. Whether resets or balances are exposed remains **unknown**; no payload shape is inferred. |

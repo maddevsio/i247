@@ -1,0 +1,42 @@
+import { alreadyAssigned } from './task-assignment-verbs.js';
+import type { Actor } from '../config/authorization.js';
+import type { FactoryConfig } from '../config/config.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
+import * as taskCleanup from './task-cleanup.js';
+import { deliverTask, markTaskReady } from './task-delivery-verbs.js';
+import { prepareVerbCandidate } from './task-verb-candidate.js';
+import { observeVerb } from './task-verb-context.js';
+import { githubProgressCounters } from '../github/github-progress.js';
+import * as progressReporter from '../cli/command-progress.js';
+import { verbInput, type ActiveVerbInput } from './task-verb-input.js';
+import { verbOperation } from './task-verb-operation.js';
+import { prepareVerbPublication, publishVerb } from './task-verb-publication.js';
+import { verbReceipt } from './task-verb-receipt.js';
+
+type Result = ReturnType<typeof taskCleanup.cleanupTask> | ReturnType<typeof markTaskReady>
+  | ReturnType<typeof deliverTask> | ReturnType<typeof publishVerb> | NonNullable<ReturnType<typeof alreadyAssigned>>;
+type ResultKeys<T> = T extends unknown ? keyof T : never;
+type CommonResult<T, Whole = T> = T extends unknown
+  ? T & { [K in Exclude<ResultKeys<Whole>, keyof T>]?: undefined } : never;
+
+/** Meaning-only operations reuse the canonical publishers and their durable retry receipts. */
+export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, progress?: (message: string) => void, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }, checkout?: string): CommonResult<Result> {
+  const input = verbInput.parse(raw);
+  if (input.command === 'task-cleanup') return taskCleanup.cleanupTask(config, actor, input.projectId, input.issue, checkout);
+  const execute = () => executeTaskVerb(config, actor, input, progress, observations, checkout);
+  return progressReporter.withPhaseProgress(input.command, execute, { reuse: true, counters: githubProgressCounters, owner: `${actor.role}/${actor.sessionId}` });
+}
+
+function executeTaskVerb(config: FactoryConfig, actor: Actor, input: ActiveVerbInput, progress: ((message: string) => void) | undefined, observations: PublicationObservations, checkout: string | undefined): CommonResult<Result> {
+  const context = observeVerb(config, actor, input);
+  if (input.command === 'task-ready') return markTaskReady(context);
+  if (input.command === 'deliver') return deliverTask(context, input, observations);
+  const existing = alreadyAssigned(context);
+  if (existing) return existing;
+  progressReporter.commandPhase('candidate');
+  const receipt = verbReceipt(prepareVerbCandidate(context, input, checkout, progress));
+  progressReporter.commandPhase('publication');
+  prepareVerbPublication(receipt, observations);
+  const operation = verbOperation(receipt, observations);
+  return publishVerb(receipt, operation, observations);
+}

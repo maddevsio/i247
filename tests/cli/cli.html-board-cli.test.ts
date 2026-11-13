@@ -1,0 +1,26 @@
+import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
+import { fixtureConfigFile } from '../fixtures/fixture.js';
+import { runCli } from '../../src/cli/cli.js';
+import { readFileSync, rmSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { expect, it } from 'vitest';
+
+it('renders the same board snapshot with one path on stdout and no additional data path', async () => {
+  const file = fixtureConfigFile();
+  boardState.issues.push(issue(8, owned(8))); boardState.pulls.push(pull(8));
+  const writes: string[] = [];
+  const args = ['board', '--config', file.path, '--project', 'example'];
+  try {
+    await runCli([...args, '--format', 'json'], text => writes.push(text));
+    const before = boardState.calls.length;
+    await runCli([...args, '--format', 'html'], text => writes.push(text));
+    expect(boardState.calls.length).toBe(before * 2);
+    expect(writes[1]).toMatch(/^\/[^\n]+\.html\n$/);
+    const source = readFileSync(writes[1].trim(), 'utf8');
+    const board = JSON.parse(writes[0]);
+    expect(source).toContain(`#${board.tasks[0].issue}`);
+    expect(source).toContain(board.tasks[0].pr.head);
+  } finally {
+    file.remove(); if (writes[1]) rmSync(dirname(writes[1].trim()), { recursive: true });
+  }
+});

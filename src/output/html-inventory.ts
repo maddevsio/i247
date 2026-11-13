@@ -1,4 +1,4 @@
-import type rows from '../github-inventory.json';
+import type rows from '../github/github-inventory.json';
 import { htmlBars, htmlTable } from './html.js';
 
 export function inventoryHtml(inventory: typeof rows): string {

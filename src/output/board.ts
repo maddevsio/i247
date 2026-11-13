@@ -1,6 +1,6 @@
-import type { projectBoard } from '../board.js';
-import { throttleLines } from '../throttle-output.js';
-import type { ThrottleStatus } from '../throttle-schema.js';
+import type { projectBoard } from '../board/board.js';
+import { throttleLines } from '../throttle/throttle-output.js';
+import type { ThrottleStatus } from '../throttle/throttle-schema.js';
 
 /** One physical line per task; full titles, heads and evidence remain in JSON. */
 export function renderBoard(board: ReturnType<typeof projectBoard> & { throttling?: ThrottleStatus }): string {
