@@ -600,5 +600,19 @@
     "estimatedGraphqlCost": 0,
     "secondaryCost": 0,
     "writes": 0
+  },
+  {
+    "verb": "owner-report",
+    "fixture": "tests/html-output.test.ts",
+    "scenario": "saved owner report without observations",
+    "REST": 0,
+    "GraphQL": 0,
+    "coreCost": 0,
+    "coreUnknown": false,
+    "graphqlCost": 0,
+    "graphqlUnknown": false,
+    "estimatedGraphqlCost": 0,
+    "secondaryCost": 0,
+    "writes": 0
   }
 ]
