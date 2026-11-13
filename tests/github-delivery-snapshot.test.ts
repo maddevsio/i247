@@ -3,7 +3,10 @@ import * as child from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { githubFixture } from './github-fixture.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
-import { nativeCiEvidence } from './fixture.js';
+import { nativeCiEvidence, previousSha } from './fixture.js';
+import { githubDelivery } from '../src/github-delivery.js';
+import * as bulkCi from '../src/board-ci.js';
+import { VerbRefusal } from '../src/verb-refusal.js';
 import { deliverySnapshotQuery, githubDeliverySnapshot } from '../src/github-delivery-snapshot.js';
 import { observePr, readinessForIssue } from '../src/pr-observation.js';
 import { prStatus } from '../src/pr-readiness.js';
@@ -71,9 +74,7 @@ it('keeps ordered native reviews and checks, including a pending check conclusio
   expect(snapshot.facts.pull).toMatchObject({ state: 'closed', mergeable_state: 'unknown' });
 });
 
-it('reobserves after durable retirement and refuses a draft before retiring receipts', async () => {
-  const { githubDelivery } = await import('../src/github-delivery.js');
-  const { previousSha } = await import('./fixture.js');
+it('reobserves after durable retirement and refuses a draft before retiring receipts', () => {
   const state = f.state();
   state.requests.push({ id: 'stale', digest: 'a'.repeat(64), publication: { pr: 17, sha: previousSha, workCycle: 1, status: 'pending', error: null } });
   f.setState(state);
@@ -116,10 +117,8 @@ it('retains the existing stale-CI refusal when attempt identity cannot be proven
   expect(githubDeliverySnapshot(settings(), 17).ci).toMatchObject({ status: 'stale', reason: 'job_identity_mismatch' });
 });
 
-it('propagates rate-limit refusals without trying another CI reader', async () => {
-  const { boardCi } = await import('../src/board-ci.js');
-  const { VerbRefusal } = await import('../src/verb-refusal.js');
-  vi.mocked(boardCi).mockImplementation(() => { throw new VerbRefusal('rate limited'); });
+it('propagates rate-limit refusals without trying another CI reader', () => {
+  vi.mocked(bulkCi.boardCi).mockImplementation(() => { throw new VerbRefusal('rate limited'); });
   f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   expect(() => githubDeliverySnapshot(settings(), 17)).toThrow('rate limited');
   expect(f.ciSpy).not.toHaveBeenCalled();
