@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as files from 'node:fs';
+import { resetAccount, withResetStore } from '../../src/capacity/capacity-reset-store.js';
 import * as runtime from '../../src/throttle/throttle-runtime.js';
 import * as boardProjection from '../../src/throttle/throttle-board.js';
 import * as boardOutput from '../../src/output/board.js';
@@ -93,4 +94,25 @@ it('retains throttle history identity after repository rename and handles unconf
   expect(runtime.throttleKey(config, 'example')).toBe(legacy);
   delete config.projects.example.githubReadiness;
   expect(runtime.throttleKey(config, 'example')).toBe('example/undefined');
+});
+
+it('shows persisted reset outcomes only for the observed account binding', async () => {
+  const config = scenario.config;
+  config.projects.example.capacity.throttle!.providers.codex!.onThreshold = ['reset', 'narrow'];
+  const account = resetAccount('codex', 'fixture-account');
+  const directory = scenario.directory + '/i247/capacity';
+  files.mkdirSync(directory, { recursive: true });
+  files.writeFileSync(directory + '/codex.json', JSON.stringify({ binding: account }));
+  const snapshot = throttleSnapshot(1);
+  snapshot.products[0].quota.resets = { available_count: 3, expires_at: [] };
+  scenario.collect.mockResolvedValue(snapshot);
+  await withResetStore('codex', async (state, save) => {
+    state.attempts.push({ key: 'crossing', window: 'codex/300/' + throttleReset, account, id: 'first', state: 'reset', remaining: 4, recovered: false }); save();
+  });
+  await runtime.withThrottle(config, 'example', async () => {
+    const result = await runtime.throttleCapacity(config, 'example');
+    expect(result.throttling!.example!.resetOperations).toEqual([{ provider: 'codex', outcome: 'reset' }]);
+    expect(capacityOutput.renderCapacity(result)).toContain('reset operation: codex reset');
+    expect(result.throttling!.example!.reasons.every(reason => reason.strategy !== 'reset')).toBe(true);
+  });
 });

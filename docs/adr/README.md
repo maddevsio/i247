@@ -12,7 +12,6 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0007 — Flags and JSON input with text and JSON output — cli
 - 0008 — One CI dispatch path — ci
 - 0009 — Refresh other PR labels after delivery — github, ci
-- 0010 — Capacity observations stay read-only — capacity
 - 0011 — Rename only references to this repository — configuration
 - 0012 — Defer T3 CLI integration — t3, cli
 - 0013 — Enforce structure with tools rather than prose — structure, verification
@@ -34,4 +33,4 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0029 — Use on-demand configuration references — verification, configuration
 - 0030 — Role briefings own communication rules and configured channel languages — cli
 - 0031 — Persist provider read backoff and retain unknown quota evidence — capacity
-- 0032 — Selective CI with explicit skipped phases — ci, verification
+- 0032 — Ordered throttle remedies and explicit banked resets — capacity
