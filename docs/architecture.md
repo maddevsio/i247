@@ -62,3 +62,5 @@ reads while preserving existing readiness verdicts and refusals; the normal-path
 budget does not create a new refusal condition. Already verified exact-head CI in the
 same command is reused. Publication mutations and their safety readbacks remain
 separate from this read snapshot.
+
+<!-- AC-01 docs-only CI probe for #361; this PR is closed unmerged. -->
