@@ -2,24 +2,25 @@ import { expect, it, vi, afterEach } from 'vitest';
 import { runCli } from '../src/cli.js';
 import { commandCatalog } from '../src/command-catalog.js';
 import * as runtime from '../src/harness-runtime.js';
+import { schemaFlags } from '../src/command-schema.js';
 import { cliInput } from '../src/cli-input.js';
 
 afterEach(() => vi.restoreAllMocks());
 it('shows every catalog verb and its flags without loading configuration or admitting writes', () => {
   const output: string[] = [];
-  for (const args of [[], ['--help'], ['help'], ['board', '--help', '--config', '/missing-config']]) runCli(args, text => output.push(text));
+  for (const args of [[], ['--help'], ['--format', 'json'], ['help'], ['board', '--help', '--config', '/missing-config']]) runCli(args, text => output.push(text));
   for (const entry of commandCatalog) {
     expect(output[0]).toContain(entry.name);
     expect(entry.inputs).not.toMatch(/\b[A-Z][A-Z_]*=/);
     runCli([entry.name, '--help'], text => output.push(text));
-    expect(output.at(-1)).toContain(entry.inputs);
+    expect(output.at(-1)).toContain(schemaFlags(entry.name));
   }
   expect(() => runCli(['invalid', '--help'], () => {})).toThrow('Unknown command');
 });
 it('routes compatibility publication verbs through the existing trusted tool handlers', () => {
   for (const [verb, tool] of [['task-update', 'github.update'], ['task-decision', 'github.decision']]) {
     expect(cliInput([verb!], () => {}).positionals).toEqual(['github-call', tool]);
-    expect(() => runCli([verb!], () => {})).toThrow('configured immutable startup');
+    expect(() => runCli([verb!], () => {})).toThrow('schema-valid input');
   }
 });
 it('routes explicit runtime actions with runtime and revision defaults', () => {
@@ -42,4 +43,8 @@ it.each(commandCatalog)('parses the advertised $name usage', entry => {
   const positionals = entry.name === 'adr' ? ['adr', '<subcommand>', '<id>', '<replacement-id>'] : entry.name === 'command-help' ? ['command-help', 'task-update']
     : ['task-update', 'task-decision'].includes(entry.name) ? ['github-call', entry.name === 'task-update' ? 'github.update' : 'github.decision'] : [entry.name];
   expect(parsed.positionals).toEqual(positionals);
+});
+
+it('refuses extra command-help positionals rather than discarding them', () => {
+  expect(() => runCli(['command-help', 'board', 'ignored-extra', '--project', 'i247'], () => {})).toThrow('no extra arguments');
 });

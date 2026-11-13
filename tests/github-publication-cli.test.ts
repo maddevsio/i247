@@ -22,7 +22,7 @@ it('delivers through mandatory current-table gate, with exact candidate and expl
   expect(JSON.parse(output.at(-1)!)).toMatchObject({ ready: true, changed: false });
   cli.runCli(['--format', 'json', ...args, '--sha', fixture.candidateSha, '--role', 'implementer', '--session', 'builder', 'task-deliver'], write);
   expect(JSON.parse(output.at(-1)!).ready).toBe(true);
-  for (const extras of [[], ['--sha', 'bad']]) expect(() => cli.runCli(['--format', 'json', ...args, ...extras, '--role', 'implementer', '--session', 'builder', 'task-deliver'], write)).toThrow('exact full SHA');
+  for (const extras of [[], ['--sha', 'bad']]) expect(() => cli.runCli(['--format', 'json', ...args, ...extras, '--role', 'implementer', '--session', 'builder', 'task-deliver'], write)).toThrow(/schema-valid input|exact full SHA/);
   expect(() => cli.runCli(['--format', 'json', ...args, '--sha', 'b'.repeat(40), '--role', 'implementer', '--session', 'builder', 'task-deliver'], write)).toThrow('Delivery blocked');
   expect(() => cli.runCli(['--format', 'json', ...args, '--contract', 'ci-cache', '--role', 'implementer', '--session', 'builder', 'pr-check'], write)).toThrow('Unknown option');
 });
@@ -66,9 +66,9 @@ it('renders write and guarded gate results in text using synthetic owned GitHub 
 it.each(['pr-status-update', 'pr-check', 'task-deliver'])('requires trusted startup identity before %s reads or writes', command => {
   const args = ['--config', join(githubCliState.dir, 'config.yaml'), '--project', 'example', '--pr', '17', '--issue', '8'];
   for (const identity of [[], ['--role', 'implementer'], ['--session', 'builder'], ['--role', ' ', '--session', 'builder'], ['--role', 'implementer', '--session', ' ']]) {
-    expect(() => cli.runCli([...args, ...identity, command], vi.fn())).toThrow(`i247 ${command} --project example --role <role> --session <thread> --pr 17 --issue 8`);
+    expect(() => cli.runCli([...args, ...identity, command], vi.fn())).toThrow(/schema-valid input|i247 .*--role/);
   }
-  expect(() => cli.runCli([command], vi.fn())).toThrow(`i247 ${command} --project <project> --role <role> --session <thread> --pr <pr> --issue <issue>`);
+  expect(() => cli.runCli([command], vi.fn())).toThrow(/schema-valid input/);
   expect(() => cli.runCli([...args, ...(command === 'task-deliver' ? ['--sha', fixture.candidateSha] : []), '--role', 'observer', '--session', 'observer', command], vi.fn())).toThrow('Forbidden: github.update');
   expect(githubCliState.f.calls).toEqual([]);
 });

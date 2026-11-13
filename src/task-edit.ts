@@ -27,9 +27,9 @@ export const runTaskEdit: template.TaskCommand = (values, positionals, write) =>
 type EditValues = Parameters<template.TaskCommand>[0];
 
 function requireEditValues(values: EditValues, positionals: string[]) {
-  const allowed = ['config', 'project', 'role', 'session', 'issue', 'input-file', 'dry-run', 'format', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'];
+  const allowed = ['config', 'project', 'role', 'session', 'issue', 'input-file', 'text', 'dry-run', 'format', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
-      !values.config || !values.project || !values.role || !values.session || (!values['input-file'] && !['state', 'priority', 'type', 'parent', 'depends', 'blocks'].some(key => values[key] !== undefined))) throw new VerbRefusal('task-edit requires config, project, trusted role/session, issue and input-file, state or priority; no extra arguments');
+      !values.config || !values.project || !values.role || !values.session || (!(values['input-file'] || values.text) && !['state', 'priority', 'type', 'parent', 'depends', 'blocks'].some(key => values[key] !== undefined))) throw new VerbRefusal('task-edit requires config, project, trusted role/session, issue and input-file, state or priority; no extra arguments');
 }
 
 function editInputs(values: EditValues, positionals: string[]) {
@@ -53,7 +53,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), labels: z.array(z.object({ name: z.string() })), pull_request: z.never().optional() });
   const original = schema.parse(github(endpoint));
   const locale = template.translations[project.language] ?? template.english;
-  const input = (values['input-file'] ? fs.readFileSync(String(values['input-file']), 'utf8') : issueRequirements(original.body)).replaceAll('\r\n', '\n').trim();
+  const input = (values.text ? String(values.text) : values['input-file'] ? fs.readFileSync(String(values['input-file']), 'utf8') : issueRequirements(original.body)).replaceAll('\r\n', '\n').trim();
   const state = bodyState.readBodyState(original.body, original.html_url);
   supersedePublications(settings, state, undefined, original.body);
   bodyState.refusePendingPublication(state, undefined, actor);
@@ -79,7 +79,7 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   verifyBodyWriter(settings);
   if (JSON.stringify(schema.parse(github(endpoint))) !== JSON.stringify(original)) throw new VerbRefusal('Issue changed before edit; read again before retry');
   const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
-  const recovery = 'i247 task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'].filter(key => values[key] !== undefined).map(key => `--${key} ${quote(values[key]!)}`).join(' ');
+  const recovery = 'i247 task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'].filter(key => values[key] !== undefined).map(key => `--${key} ${quote(values[key]!)}`).join(' ');
   const now = new Date().toISOString();
   state ??= newTaskState(original.html_url, requirementsText(source), now);
   const protection = historyProtection(settings, state);
@@ -138,4 +138,3 @@ function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: 
   const next = state?.assignment ? `Owner must run i247 task-reconcile --project ${values.project} --role <owner-role> --session <assigned-thread> --issue ${number}` : `Coordinator may assign task #${number}`;
   write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, native: nativeTasks.taskNativeKey(edit.intent), changes: edit.nativeChanges, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);
 }
-
