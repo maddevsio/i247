@@ -1,0 +1,28 @@
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+export function run(root, command, args, options = {}) {
+  const result = spawnSync(command, args, { cwd: root, encoding: 'utf8', ...options });
+  if (result.error || result.status !== 0) throw new Error(`Launcher command failed: ${command} ${args.join(' ')}`);
+  return result.stdout;
+}
+
+export function sourceStamp(root) {
+  const hash = createHash('sha256');
+  const head = run(root, 'git', ['rev-parse', 'HEAD']).trim();
+  hash.update(run(root, 'git', ['diff', '--no-ext-diff', '--binary', 'HEAD']));
+  const files = run(root, 'git', ['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean).sort();
+  for (const file of files) hash.update(JSON.stringify([file, readFileSync(join(root, file)).toString('base64')]));
+  return { sha: head, dirty: hash.digest('hex') };
+}
+
+export function savedStamp(path) {
+  if (!existsSync(path)) return null;
+  return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+export function lockHash(root) {
+  return createHash('sha256').update(readFileSync(join(root, 'package-lock.json'))).digest('hex');
+}

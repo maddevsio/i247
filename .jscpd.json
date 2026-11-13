@@ -4,7 +4,8 @@
     "tests",
     "vitest.config.ts",
     "eslint.config.js",
-    "vitest.conformance.config.ts"
+    "vitest.conformance.config.ts",
+    "bin"
   ],
   "format": [
     "typescript",
