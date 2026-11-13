@@ -44,3 +44,19 @@ it('reports the last persisted reset outcome without provider identities', () =>
   expect(throttleLines(status)).toContain('reset operation: claude pending');
   expect(throttleLines(status)).toContain('reset operation: codex reset');
 });
+
+it('names selected remedies and explains skipped earlier remedies in text and JSON', () => {
+  const bucket = throttleBucket();
+  bucket.remedy = { order: ['credits', 'reset', 'narrow'], resets: 3, keep: 1, usable: true, credits: true };
+  const evaluate = () => evaluateThrottle([bucket], [], throttleNow);
+  expect(throttleLines(evaluate())).toContain('remedy: codex/300 selected credits');
+  expect(throttleLines(evaluate()).join('\n')).not.toContain('spendCredits=true');
+  bucket.remedy.credits = false;
+  const reset = evaluate();
+  expect(JSON.parse(JSON.stringify(reset)).reasons[0]).toMatchObject({ selectedRemedy: 'reset', skippedRemedies: ['credits: no fresh available credits'] });
+  expect(throttleLines(reset)).toContain('remedy: codex/300 selected reset; skipped credits: no fresh available credits');
+  bucket.remedy.usable = false;
+  expect(throttleLines(evaluate())).toContain('remedy: codex/300 selected narrow; skipped credits: no fresh available credits; skipped reset: unavailable, reserved or window budget exhausted');
+  delete reset.reasons[0].skippedRemedies;
+  expect(throttleLines(reset)).toContain('remedy: codex/300 selected reset');
+});
