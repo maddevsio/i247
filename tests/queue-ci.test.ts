@@ -1,3 +1,4 @@
+import { withQuietProgress } from '../src/command-progress.js';
 import * as policy from '../src/ci-priority.js';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -53,8 +54,14 @@ it('observes a dispatch with an uncertain external outcome without repeating it'
 });
 it('recovers cancellation-pending interruption, then bounds uncertain workflow discovery', async () => {
   vi.mocked(ci.ciSnapshot).mockReturnValue(missing);
-  vi.mocked(fs.writeFileSync).mockImplementationOnce((path, data, options) => { actualFs.writeFileSync(path, data, options); throw new Error('interrupted'); });
+  let interrupted = false;
+  vi.mocked(fs.writeFileSync).mockImplementation((path, data, options) => {
+    actualFs.writeFileSync(path, data, options);
+    if (String(path).endsWith('.dispatch') && !interrupted) { interrupted = true; throw new Error('interrupted'); }
+  });
   await expect(run()).rejects.toThrow('interrupted');
+  expect(intents()).toHaveLength(1);
+  expect(JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + intents()[0], 'utf8')).phase).toBe('cancellation-pending');
   expect(requests()).toHaveLength(0);
   const resumed = run(); await vi.advanceTimersByTimeAsync(250);
   expect(await resumed).toMatchObject({ status: 'unavailable', reason: 'wait_timeout' });
@@ -68,11 +75,12 @@ it('keeps rate-limit errors visible and observes an existing intent on restart',
   const resumed = run(); await vi.advanceTimersByTimeAsync(100);
   expect(await resumed).toEqual(green); expect(requests()).toHaveLength(1);
 });
-it('waits on an existing running check without creating an intent or dispatching', async () => {
+it.each([false, true])('waits on an existing check with quiet=%s without dispatching', async quiet => {
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce({ ...green, status: 'pending', run: { ...green.run, status: 'queued' } }).mockReturnValue(green);
-  const waiting = run(); await vi.advanceTimersByTimeAsync(100);
+  const waiting = withQuietProgress(quiet, run); await vi.advanceTimersByTimeAsync(100);
   expect(await waiting).toEqual(green); expect(requests()).toHaveLength(0);
-  expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('CI queued'));
+  if (quiet) expect(process.stderr.write).not.toHaveBeenCalled();
+  else expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('CI queued'));
   expect(fs.existsSync(temp.path + '/.state/delivery-queue')).toBe(false);
 });
 it.each(['success', 'failure', 'stale', 'unavailable'] as const)('reuses a terminal %s observation without polling or dispatching', async status => {
