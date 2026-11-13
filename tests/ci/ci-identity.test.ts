@@ -43,17 +43,21 @@ it('checks out and validates the merge candidate without confusing it with the r
   const env = { GITHUB_SHA: candidateSha, GITHUB_EVENT_NAME: 'workflow_dispatch', EXPECTED_SHA: candidateSha,
     EXPECTED_MERGE: merge, EXPECTED_BASE: base, GITHUB_REF_NAME: 'feature', GITHUB_REPOSITORY: 'owner/repo',
     CANDIDATE_PR: '39', CANDIDATE_SHORT_SHA: 'aaaaaaa', CANDIDATE_REF: 'feature' };
-  const pull = { number: 39, state: 'open', base: { sha: base }, merge_commit_sha: merge,
+  const pull = { number: 39, state: 'open', base: { sha: base, ref: 'main' }, merge_commit_sha: merge,
     head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'owner/repo' } } };
+  vi.mocked(spawnSync).mockImplementation((command, args) => ({ status: 0, stdout: command === 'gh' ? JSON.stringify({ commit: { sha: base } }) : args?.[0] === 'show' ? `${base} ${candidateSha}\n${merge}` : merge }) as ReturnType<typeof spawnSync>);
   verifyCandidate(env, merge, () => pull);
+  verifyCandidate({ ...env, GITHUB_SHA: base, GITHUB_REF_NAME: 'main' }, merge, () => pull);
+  expect(() => verifyCandidate({ ...env, CANDIDATE_REF: 'other' }, merge, () => pull)).toThrow('PR mismatch');
+  verifyCandidate(env, merge, () => ({ ...pull, base: { sha: candidateSha, ref: 'main' }, merge_commit_sha: base }));
   for (const change of [{ EXPECTED_SHA: '' }, { EXPECTED_BASE: undefined }, { EXPECTED_BASE: '' }, { EXPECTED_MERGE: candidateSha },
-    { GITHUB_SHA: base }, { GITHUB_EVENT_NAME: 'push' }]) {
+    { GITHUB_SHA: 'd'.repeat(40) }, { GITHUB_EVENT_NAME: 'push' }]) {
     expect(() => verifyCandidate({ ...env, ...change }, merge, () => pull)).toThrow('SHA mismatch');
   }
-  for (const change of [{ CANDIDATE_PR: '' }, { CANDIDATE_REF: 'other' }, { CANDIDATE_SHORT_SHA: 'wrong' }]) {
+  for (const change of [{ CANDIDATE_PR: '' }, { CANDIDATE_SHORT_SHA: 'wrong' }]) {
     expect(() => verifyCandidate({ ...env, ...change }, merge, () => pull)).toThrow('title mismatch');
   }
-  for (const change of [{ number: 40 }, { state: 'closed' }, { base: { sha: candidateSha } }, { merge_commit_sha: base },
+  for (const change of [{ number: 40 }, { state: 'closed' },
     { head: { ...pull.head, sha: base } }, { head: { ...pull.head, ref: 'other' } }, { head: { ...pull.head, repo: { full_name: 'fork/repo' } } }]) {
     expect(() => verifyCandidate(env, merge, () => ({ ...pull, ...change }))).toThrow('PR mismatch');
   }

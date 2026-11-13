@@ -1,3 +1,4 @@
+import { githubCommitResponse } from '../fixtures/github-commit-response.js';
 import { assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -22,6 +23,7 @@ function candidate() {
   const native = data.nativeCiEvidence();
   const observed = { ...native.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, f.pull.head.sha, base) };
   vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
+    if (endpoint.includes('/matching-refs/')) return [];
     if (endpoint.endsWith('/pulls/17')) return f.pull;
     if (endpoint.includes('/branches/')) return { commit: { sha: f.pull.base.sha } };
     if (endpoint.endsWith(`/commits/${merge}`)) return { sha: merge, parents: [{ sha: f.pull.base.sha }, { sha: f.pull.head.sha }] };
@@ -34,7 +36,8 @@ function candidate() {
     const endpoint = String(args[1]?.[1]);
     if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 3 });
     if (endpoint.endsWith('/branches/main')) return JSON.stringify({ commit: { sha: f.pull.base.sha } });
-    if (endpoint.endsWith(`/commits/${actual}`)) return JSON.stringify({ sha: actual, parents: [{ sha: f.pull.base.sha }] });
+    if (endpoint.endsWith(`/commits/${merge}`)) return JSON.stringify(githubCommitResponse(merge, [f.pull.base.sha, f.pull.head.sha], base));
+    if (endpoint.endsWith(`/commits/${actual}`)) return JSON.stringify(githubCommitResponse(actual, [f.pull.base.sha], base));
     if (args[1]?.[0] === 'pr') {
       expect(f.state().deliveryVerification).toMatchObject({ status: 'pending', expectedBase: f.pull.base.sha, testedMerge: merge });
       f.pull.merge_commit_sha = actual;

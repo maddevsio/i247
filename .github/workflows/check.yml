@@ -59,6 +59,15 @@ jobs:
         with:
           ref: ${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}
           fetch-depth: 0
+      - name: Fetch exact merge result
+        if: inputs.expected_merge != ''
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_MERGE" =~ ^[a-f0-9]{40}$ ]]
+          git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"
+          git checkout --detach "$EXPECTED_MERGE"
       - uses: actions/setup-node@v4
         timeout-minutes: 5
         with:
