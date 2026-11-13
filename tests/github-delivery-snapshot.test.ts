@@ -35,14 +35,13 @@ it('retains workflow identity and verifies exact attempt jobs independently', ()
   expect(snapshot.ci).toMatchObject({ status: 'success', tested_sha: f.pull.head.sha, run: { run_attempt: 1 } });
 });
 
-it.each(['writer', 'pr', 'issue', 'commit', 'comparison', 'incomplete', 'identity', 'zero'])('refuses %s snapshot before effects', failure => {
+it.each(['writer', 'pr', 'issue', 'commit', 'comparison', 'identity', 'zero'])('refuses %s snapshot before effects', failure => {
   const data = snapshotFixture(f);
   if (failure === 'writer') data.viewer.login = 'other';
   if (failure === 'pr') data.repository.pullRequest.number++;
   if (failure === 'issue') data.repository.issue.number++;
   if (failure === 'commit') data.repository.pullRequest.commits.nodes[0].commit.oid = 'b'.repeat(40);
   if (failure === 'comparison') data.repository.defaultBranchRef.compare.headTarget.oid = 'b'.repeat(40);
-  if (failure === 'incomplete') data.repository.pullRequest.reviews.pageInfo.hasNextPage = true;
   if (failure === 'identity') data.repository.pullRequest.commits.nodes[0].commit.checkSuites.nodes[0].checkRuns.nodes[0].url = 'https://github.com/unknown';
   if (failure === 'zero') data.repository.pullRequest.commits.nodes[0].commit.checkSuites.nodes[0].checkRuns.nodes[0].url = 'https://github.com/runs/0';
   vi.mocked(child.execFileSync).mockReturnValue(JSON.stringify({ data }));
@@ -83,4 +82,45 @@ it('reobserves after durable retirement and refuses a draft before retiring rece
   f.pull.draft = false;
   expect(() => githubDelivery(settings(), 17).readiness()).toThrow('Delivery blocked');
   expect(f.state().requests[0].publication!.status).toBe('superseded');
+});
+
+it.each(['reviews', 'labels', 'suites', 'checks'])('retains existing paginated readers for large %s connections', field => {
+  const data = snapshotFixture(f);
+  const pull = data.repository.pullRequest;
+  const suites = pull.commits.nodes[0].commit.checkSuites;
+  if (field === 'reviews') pull.reviews.pageInfo.hasNextPage = true;
+  if (field === 'labels') pull.labels.pageInfo.hasNextPage = true;
+  if (field === 'suites') suites.pageInfo.hasNextPage = true;
+  if (field === 'checks') suites.nodes[0].checkRuns.pageInfo.hasNextPage = true;
+  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => args?.[1] === 'graphql' ? JSON.stringify({ data }) : transport(command, args, options));
+  expect(githubDeliverySnapshot(settings(), 17).ci?.status).toBe('success');
+  const cache = new Map([[f.pull.head.sha, nativeCiEvidence()]]);
+  expect(githubDeliverySnapshot(settings(), 17, cache).ci).toBe(cache.get(f.pull.head.sha));
+  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.pop();
+  expect(githubDeliverySnapshot(settings(), 17).ci).toBeNull();
+});
+
+it('retains the existing stale-CI refusal when attempt identity cannot be proven in bulk', () => {
+  f.boardCiSpy.mockRestore();
+  f.ciSpy.mockRestore();
+  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  const evidence = nativeCiEvidence();
+  vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
+    const endpoint = String(args!.at(-1));
+    const data = endpoint.includes('/workflows/') ? { total_count: 1, workflow_runs: [evidence.run] }
+      : endpoint.includes('/jobs?') ? { total_count: 1, jobs: [{ ...evidence.jobs[0], run_attempt: 2 }] } : evidence.run;
+    return { status: 0, stdout: JSON.stringify(data) } as ReturnType<typeof child.spawnSync>;
+  });
+  expect(githubDeliverySnapshot(settings(), 17).ci).toMatchObject({ status: 'stale', reason: 'job_identity_mismatch' });
+});
+
+it('propagates rate-limit refusals without trying another CI reader', async () => {
+  const { boardCi } = await import('../src/board-ci.js');
+  const { VerbRefusal } = await import('../src/verb-refusal.js');
+  vi.mocked(boardCi).mockImplementation(() => { throw new VerbRefusal('rate limited'); });
+  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  expect(() => githubDeliverySnapshot(settings(), 17)).toThrow('rate limited');
+  expect(f.ciSpy).not.toHaveBeenCalled();
 });

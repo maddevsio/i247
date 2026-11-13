@@ -53,11 +53,7 @@ function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
 }
 
 function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
-  if (observations?.candidate) retirePublications(settings, settings.issue);
-  let snapshot = githubDeliverySnapshot(settings, pr, observations?.ci);
-  const pull = snapshot.facts.pull;
-  if (!pull.merged && (pull.draft || pull.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
-  if (!observations?.candidate && retirePublications(settings, settings.issue)) snapshot = githubDeliverySnapshot(settings, pr, observations?.ci);
+  const snapshot = observeReadyDelivery(settings, pr, observations);
   observations = { ci: new Map(), briefs: new Map(), ...observations, candidate: snapshot.facts, writerVerified: true };
   if (snapshot.ci) observations.ci.set(snapshot.facts.pull.head.sha, snapshot.ci);
   const before = { ...snapshot.facts.pull, base: { ref: snapshot.facts.pull.base!.ref! }, head: snapshot.head };
@@ -66,6 +62,15 @@ function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observatio
   writePrStateLabel(settings, pr, checked.stateLabel);
   if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
   return before;
+}
+
+function observeReadyDelivery(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
+  if (observations?.candidate) retirePublications(settings, settings.issue);
+  let snapshot = githubDeliverySnapshot(settings, pr, observations?.ci);
+  const pull = snapshot.facts.pull;
+  if (!pull.merged && (pull.draft || pull.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
+  if (!observations?.candidate && retirePublications(settings, settings.issue)) snapshot = githubDeliverySnapshot(settings, pr, observations?.ci);
+  return snapshot;
 }
 
 function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: string) {

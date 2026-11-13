@@ -1,6 +1,6 @@
+import { deliveryCi, incompleteDeliverySnapshot, legacyDeliverySnapshot } from './github-delivery-fallback.js';
 import type { PublicationObservations } from './pr-publication-types.js';
 import * as fields from './board-query.js';
-import { boardCi } from './board-ci.js';
 import * as graphql from './github-graphql.js';
 import { decodeDeliverySnapshot } from './github-delivery-schema.js';
 import type { ReadinessConfig } from './pr-observation.js';
@@ -20,7 +20,15 @@ export function deliverySnapshotQuery(pr: number, number: number) {
 export function githubDeliverySnapshot(settings: ReadinessConfig, pr: number, knownCi?: PublicationObservations['ci']) {
   const [owner, name] = settings.repository.split('/');
   const payload = graphql.githubGraphqlRequest(deliverySnapshotQuery(pr, settings.issue), { owner, name });
+  try { return decodeSnapshot(settings, pr, payload, knownCi); }
+  catch (error) {
+    if (!incompleteDeliverySnapshot(error)) throw error;
+    return legacyDeliverySnapshot(settings, pr, knownCi);
+  }
+}
+
+function decodeSnapshot(settings: ReadinessConfig, pr: number, payload: unknown, knownCi?: PublicationObservations['ci']) {
   const snapshot = decodeDeliverySnapshot(settings, pr, payload);
-  const ci = settings.outcomes.some(row => row.source === 'ci') ? knownCi?.get(snapshot.facts.pull.head.sha) ?? boardCi(settings, snapshot.facts.pull.head.sha, snapshot.commit) : null;
-  return { ...snapshot, ci };
+  const ci = settings.outcomes.some(row => row.source === 'ci') ? knownCi?.get(snapshot.facts.pull.head.sha) ?? deliveryCi(settings, snapshot.facts.pull.head.sha, snapshot.commit) : null;
+  return { facts: snapshot.facts, head: snapshot.head, ci };
 }

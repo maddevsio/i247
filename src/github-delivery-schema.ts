@@ -15,7 +15,7 @@ const comparison = z.object({ behindBy: z.number().int().nonnegative(), headTarg
 export function decodeDeliverySnapshot(settings: ReadinessConfig, pr: number, payload: unknown) {
   const data = z.object({ viewer: z.object({ login: z.string() }), repository: z.object({ issue,
     defaultBranchRef: z.object({ compare: comparison }),
-    pullRequest: z.object({ reviews: connection(review), headRepository: z.object({ nameWithOwner: z.string() }),
+    pullRequest: z.object({ labels: connection(z.object({ name: z.string() })), reviews: connection(review), headRepository: z.object({ nameWithOwner: z.string() }),
       commits: connection(z.object({ commit })) }).passthrough(),
   }) }).parse(payload);
   if (data.viewer.login !== settings.bodyWriter) throw new Error('Authenticated account is not the configured sole body writer');
