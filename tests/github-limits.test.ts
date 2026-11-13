@@ -54,7 +54,7 @@ it('does not let a stale in-flight success clear a newer cooldown', () => {
   expect(changeGithubLimits(state => [state.retryAfter, state.backoff])).toEqual([2000000, 240000]);
 });
 
-it('refuses shared concurrency, uncertain write leases and cooldown before effects while allowing quota observation', () => {
+it('refuses shared concurrency, uncertain write leases and cooldown before effects including quota observation', () => {
   vi.spyOn(Date, 'now').mockReturnValue(1000000);
   changeGithubLimits(state => { state.slots = Array.from({ length: 100 }, (_, i) => ({ id: String(i), pid: process.pid, until: 2000000, mutation: false })); });
   const action = vi.fn();
@@ -64,7 +64,7 @@ it('refuses shared concurrency, uncertain write leases and cooldown before effec
   expect(() => withGithubRequest(write, 1000, action)).toThrow('cooldown');
   changeGithubLimits(state => { state.slots = []; state.retryAfter = 2000000; });
   expect(() => changeGithubLimits(state => requestAdmission(state, read, 1000000, 1000))).toThrow('cooldown');
-  expect(withGithubRequest(quota, 1000, () => 'quota')).toBe('quota');
+  expect(() => changeGithubLimits(state => requestAdmission(state, quota, 1000000, 1000))).toThrow('cooldown');
 });
 
 it('reaps expired dead leases but retains live owners and refuses uncertain liveness errors', () => {
@@ -127,3 +127,32 @@ async function reloadLimits() {
   vi.resetModules();
   return (await import('../src/github-limits.js')).withGithubRequest;
 }
+
+it.each([
+  ['HTTP/2 429\r\nRetry-After: 7\r\n\r\n{}', false],
+  [{ status: 1, stdout: 'HTTP/2 403\r\nRetry-After: 7\r\n\r\n{"message":"secondary rate limit"}' }, true],
+])('preserves REST cooldown before subsequent quota reads for %j', (value, failed) => {
+  let now = 1000000;
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  vi.spyOn(Atomics, 'wait').mockImplementation((_a, _i, _v, delay) => { now += delay!; return 'timed-out'; });
+  if (failed) expect(() => withGithubRequest(rest, 1000, () => { throw value; })).toThrow();
+  else withGithubRequest(rest, 1000, () => value);
+  const next = vi.fn(() => now);
+  expect(withGithubRequest(quota, 1000, next)).toBe(1007000);
+  expect(next).toHaveBeenCalledOnce();
+});
+
+it('recognizes secondary-limit envelopes and bare 429 without interpreting issue prose', () => {
+  expect(githubRefusal('HTTP/2 403\r\n\r\n{"message":"secondary rate limit"}', rest, false).rate).toBe(true);
+  expect(githubRefusal('HTTP/2 429\r\n\r\n{}', rest, false).rate).toBe(true);
+  expect(githubRefusal('HTTP/2 200\r\n\r\n[]\nHTTP/2 429\r\nRetry-After: 7\r\n\r\n{}', rest, false)).toMatchObject({ rate: true, header: 'HTTP/2 429\r\nRetry-After: 7' });
+  expect(githubRefusal('HTTP/2 403\r\n\r\n{"message":"Forbidden"}', rest, false).rate).toBe(false);
+});
+
+it('persists a service Retry-After deadline across commands without treating it as a GraphQL quota error', () => {
+  let now = 1000000;
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  vi.spyOn(Atomics, 'wait').mockImplementation((_a, _i, _v, delay) => { now += delay!; return 'timed-out'; });
+  withGithubRequest(read, 1000, () => 'HTTP/2 503\r\nRetry-After: 9\r\n\r\n{}');
+  expect(withGithubRequest(rest, 1000, () => now)).toBe(1009000);
+});

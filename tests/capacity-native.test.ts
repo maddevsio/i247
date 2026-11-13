@@ -28,7 +28,7 @@ it('collects both subscriptions without Fleet, retaining credits and separate wi
     { method: 'account/read', id: 3, params: { refreshToken: false } },
   ]);
   expect(ownerNativeQuotaFixture.nativeState.child.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL');
-  expect(ownerNativeQuotaFixture.nativeState.get).toHaveBeenCalledWith('https://api.anthropic.com/api/oauth/usage', expect.objectContaining({ headers: expect.objectContaining({ authorization: 'Bearer PRIVATE_TOKEN' }) }), expect.any(Function));
+  expect(ownerNativeQuotaFixture.nativeState.get).toHaveBeenCalledWith('https://api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1', expect.objectContaining({ headers: expect.objectContaining({ authorization: 'Bearer PRIVATE_TOKEN' }) }), expect.any(Function));
   expect(readFileSync(ownerNativeQuotaFixture.nativeState.credentialPath, 'utf8')).toBe(original);
 });
 

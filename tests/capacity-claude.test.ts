@@ -92,7 +92,8 @@ it('returns Claude last-known success on 429, but refuses previous credentials o
   expect(readFileSync(path, 'utf8')).toBe(saved);
   ownerNativeQuotaFixture.credential('PRIVATE_OTHER');
   expect((await ownerCapacityClaude.collectClaude()).quota.observed_at).toBeNull();
-  ownerNativeQuotaFixture.credential(); ownerNativeQuotaFixture.nativeState.httpReply.status = 401;
+  vi.setSystemTime(ownerNativeQuotaFixture.now + 70000);
+  ownerNativeQuotaFixture.credential('PRIVATE_TOKEN', ownerNativeQuotaFixture.now + 200000); ownerNativeQuotaFixture.nativeState.httpReply.status = 401;
   expect((await ownerCapacityClaude.collectClaude()).quota).toMatchObject({ reason: 'provider_unauthorized', observed_at: null });
 });
 
@@ -107,4 +108,20 @@ it.each([429, 200, 'network'])('rejects Claude account changes during HTTP %s be
   const result = await ownerCapacityClaude.collectClaude();
   expect(result.quota).toMatchObject({ status: 'unknown', reason: 'credential_changed', freshness: null, observed_at: null, pools: [] });
   expect(readFileSync(path, 'utf8')).toBe(original);
+});
+
+it('does not re-poll Claude during signalled backoff after restart, retaining last-known age', async () => {
+  await ownerCapacityClaude.collectClaude();
+  ownerNativeQuotaFixture.nativeState.httpReply.status = 429;
+  ownerNativeQuotaFixture.nativeState.httpReply.headers = { 'retry-after': '10' };
+  expect((await ownerCapacityClaude.collectClaude()).quota.reason).toBe('provider_rate_limited');
+  vi.resetModules();
+  const restarted = await import('../src/capacity-claude.js');
+  vi.setSystemTime(ownerNativeQuotaFixture.now + 9999);
+  expect((await restarted.collectClaude()).quota).toMatchObject({ status: 'unknown', reason: 'rate_limit_backoff', freshness: 'last_known', age_seconds: 9 });
+  expect(ownerNativeQuotaFixture.nativeState.get).toHaveBeenCalledTimes(2);
+  vi.setSystemTime(ownerNativeQuotaFixture.now + 10000);
+  ownerNativeQuotaFixture.nativeState.httpReply.status = 200;
+  expect((await restarted.collectClaude()).quota.status).toBe('available');
+  expect(ownerNativeQuotaFixture.nativeState.get).toHaveBeenCalledTimes(3);
 });

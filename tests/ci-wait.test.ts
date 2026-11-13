@@ -13,7 +13,7 @@ vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
 const { run, jobs } = nativeCiEvidence();
 function github(status: string, conclusion: string | null) {
   vi.mocked(childProcess.spawnSync).mockImplementation((_cmd, args) => {
-    const path = (args as string[]).at(-1)!;
+    const path = (args as string[]).filter(value => value !== '--include').at(-1)!;
     const current = { ...run, status, conclusion };
     const payload = path.includes('/workflows/') ? { total_count: 1, workflow_runs: [current] }
       : path.includes('/jobs?') ? { total_count: jobs.length, jobs: jobs.map(job => ({ ...job, status, conclusion })) } : current;
@@ -36,7 +36,7 @@ it.each(['success', 'failure', 'cancelled'])('waits through discovery, queue and
   github('completed', conclusion);
   await vi.advanceTimersByTimeAsync(60000);
   expect(await waiting).toMatchObject({ status: conclusion, candidate_sha: candidateSha, run: { id: run.id } });
-  const paths = vi.mocked(childProcess.spawnSync).mock.calls.map(call => (call[1] as string[]).at(-1));
+  const paths = vi.mocked(childProcess.spawnSync).mock.calls.map(call => (call[1] as string[]).filter(value => value !== '--include').at(-1));
   expect(paths.filter(path => path!.includes('/workflows/'))).toHaveLength(2);
 });
 

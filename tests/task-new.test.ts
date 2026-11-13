@@ -12,7 +12,7 @@ it('renders the exact template, resolves all links once, creates a ready issue a
   const s = scenario();
     s.own({ parent: '#1', depends: '#1,#2', blocks: '#3' });
     expect(s.gh.mock.calls.filter(call => call[1]!.includes('graphql')).length).toBeGreaterThan(0);
-    expect(s.gh).toHaveBeenCalledWith('gh', ['api', '--paginate', '--jq', '.[]', 'repos/maddevsio/i247/issues?state=open&per_page=100'], expect.objectContaining({ encoding: 'utf8' }));
+    expect(s.gh).toHaveBeenCalledWith('gh', ['api', '--paginate', '--jq', '.[]', 'repos/maddevsio/i247/issues?state=open&per_page=100', '--include'], expect.objectContaining({ encoding: 'utf8' }));
     const created = JSON.parse(s.output[0]);
     expect(created).toEqual({ issue: 90, url: 'https://github.com/maddevsio/i247/issues/90', label: 'ready', repository: 'maddevsio/i247', next: 'Read task-status for the created issue before assigning work.' });
     const post = s.gh.mock.calls.find(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))!;

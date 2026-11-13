@@ -16,5 +16,8 @@ export function readScenarios(): Scenario[] {
     return Object.fromEntries(Object.entries(object).map(([key, entry]) => [key, expand(entry)]));
   };
   return readdirSync('tests/conformance/scenarios').filter(name => name.endsWith('.json'))
-    .flatMap(name => expand(JSON.parse(readFileSync(`tests/conformance/scenarios/${name}`, 'utf8'))) as Scenario[]);
+    .flatMap(name => expand(JSON.parse(readFileSync(`tests/conformance/scenarios/${name}`, 'utf8'))) as Scenario[])
+    .map(scenario => ({ ...scenario, transport: scenario.transport.map(step => ({ ...step,
+      args: step.args[0] === 'api' && !step.args.includes('--include') ? [...step.args, '--include'] : step.args,
+    })) }));
 }

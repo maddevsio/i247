@@ -118,7 +118,7 @@ it('retains the existing stale-CI refusal when attempt identity cannot be proven
   f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   const evidence = nativeCiEvidence();
   vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
-    const endpoint = String(args!.at(-1));
+    const endpoint = String(args!.filter(value => value !== '--include').at(-1));
     const data = endpoint.includes('/workflows/') ? { total_count: 1, workflow_runs: [evidence.run] }
       : endpoint.includes('/jobs?') ? { total_count: 1, jobs: [{ ...evidence.jobs[0], run_attempt: 2 }] } : evidence.run;
     return { status: 0, stdout: JSON.stringify(data) } as ReturnType<typeof child.spawnSync>;
@@ -172,7 +172,7 @@ it.each(['success', 'pending', 'failure'])('matches legacy %s readiness when ext
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => args?.[1] === 'graphql' ? JSON.stringify({ data }) : transport(command, args, options));
   vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
-    const endpoint = String(args!.at(-1));
+    const endpoint = String(args!.filter(value => value !== '--include').at(-1));
     const job = endpoint.includes('/99/') ? newerJob : evidence.jobs[0];
     const value = endpoint.includes('/workflows/') ? { total_count: 2, workflow_runs: [newerRun, evidence.run] }
       : endpoint.includes('/jobs?') ? { total_count: 1, jobs: [job] } : endpoint.endsWith('/99') ? newerRun : evidence.run;

@@ -32,3 +32,4 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0027 — Bind decisions to template requirement sections — github, verification
 - 0028 — Operational configuration stores — configuration
 - 0029 — Use on-demand configuration references — verification, configuration
+- 0030 — Persist provider read backoff and retain unknown quota evidence — capacity

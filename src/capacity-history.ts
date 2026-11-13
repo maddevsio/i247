@@ -10,7 +10,7 @@ import { readQuotaJson } from './capacity-io.js';
 import { failedQuota, quotaReason, QuotaFailure, type ProductQuota } from './capacity-quota.js';
 
 const recordSchema = z.object({ binding: z.string(), entry: capacityResultSchema.shape.products.element });
-const transient = new Set(['provider_rate_limited', 'provider_error', 'network_error', 'timeout', 'invalid_response', 'rpc_error']);
+const transient = new Set(['rate_limit_backoff', 'provider_rate_limited', 'provider_error', 'network_error', 'timeout', 'invalid_response', 'rpc_error']);
 
 /** Persist successes only, fenced by a nonreversible provider/credential binding. */
 export async function quotaHistory(product: ProductQuota['product'], identity: string, collect: () => Promise<ProductQuota['quota']>, currentIdentity?: () => string | Promise<string>, historyMs = defaultPolicy.capacityHistoryMs): Promise<ProductQuota['quota']> {

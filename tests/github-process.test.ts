@@ -12,7 +12,7 @@ function core(value: unknown = quota) {
 it('reads sanitized core quota and keeps malformed, failed and throwing observations unknown', () => {
   core();
   expect(githubCore()).toEqual({ remaining: 0, limit: 5000, resets_at: '2026-11-11T14:33:00.000Z' });
-  expect(child.spawnSync).toHaveBeenCalledWith('gh', ['api', '--hostname', 'github.com', 'rate_limit'], expect.objectContaining({ timeout: 30000 }));
+  expect(child.spawnSync).toHaveBeenCalledWith('gh', ['api', '--hostname', 'github.com', 'rate_limit', '--include'], expect.objectContaining({ timeout: 30000 }));
   core({}); expect(githubCore()).toBeNull();
   vi.mocked(child.spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof child.spawnSync>); expect(githubCore()).toBeNull();
   vi.mocked(child.spawnSync).mockImplementation(() => { throw new Error('missing gh'); }); expect(githubCore()).toBeNull();
@@ -93,4 +93,13 @@ it.each([
   const result = githubCore();
   if (expected === null) expect(result).toBeNull();
   else expect(result?.remaining).toBe(expected);
+});
+
+it('captures REST headers without changing caller bodies and leaves explicit includes intact', () => {
+  const raw = 'HTTP/2 200\r\nContent-Type: application/json\r\n\r\n{"ok":true}';
+  vi.mocked(child.execFileSync).mockReturnValue(raw);
+  expect(githubExec('gh', ['api', 'repos/test'], options)).toBe('{"ok":true}');
+  expect(githubExec('gh', ['api', 'repos/test', '--include'], options)).toBe(raw);
+  vi.mocked(child.spawnSync).mockReturnValue({ status: 0, stdout: raw } as ReturnType<typeof child.spawnSync>);
+  expect(githubSpawn('gh', ['api', 'repos/test'], options).stdout).toBe('{"ok":true}');
 });
