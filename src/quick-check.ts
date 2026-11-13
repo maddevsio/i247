@@ -9,7 +9,7 @@ export function quickCheck(execute = (command: string, args: string[]) => spawnS
   if (changes.status !== 0 || untracked.status !== 0) return false;
   const files = [...new Set((changes.stdout + untracked.stdout).split('\0').filter(Boolean))];
   const commands = ['adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate'].map(name => ['run', name]);
-  if (files.length) commands.push(['exec', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', ...files]);
+  if (files.length) commands.push(['run', 'build'], ['exec', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', ...files]);
   for (const args of commands) {
     const result = execute('npm', args);
     process.stdout.write(result.stdout);

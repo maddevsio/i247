@@ -39,7 +39,8 @@ Project `ci.localCheck` selects `full` (default: `make check`) or `quick`
 (`make quick`) before pushing. Exact-head CI must always pass full `make check`
 with unchanged coverage and quality gates. Quick runs adr, typecheck, lint,
 duplicates, deadcode and healthgate before Vitest tests related to tracked and
-untracked changes since the merge base with origin/main. It disables coverage
+untracked changes since the merge base with origin/main. It builds the CLI before
+related tests, as npm test does, so process tests use current code. It disables coverage
 only for that related subset; CI proves full coverage. Missing merge-base facts
 fail closed. Set VITEST_MAX_WORKERS=1 on a shared development host.
 
