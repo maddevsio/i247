@@ -6235,5 +6235,30 @@
         "observer"
       ]
     }
+  },
+  "7140337bcc9bee64": {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17/files?per_page=100&page=1"
+    ],
+    "input": "",
+    "stdout": [
+      {
+        "filename": ".github/workflows/check.yml"
+      }
+    ],
+    "exit": 0,
+    "stderr": ""
+  },
+  "f299189183fdb797": {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7",
+      "--include"
+    ],
+    "input": "",
+    "stdout": "HTTP/2 200\r\nX-OAuth-Scopes: repo, workflow\r\n\r\n{\"default_branch\":\"main\"}",
+    "exit": 0,
+    "stderr": ""
   }
 }

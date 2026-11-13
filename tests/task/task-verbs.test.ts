@@ -162,7 +162,7 @@ it('blocks delivery before readiness and recovers merge/closure failures without
   verbState.f.checks[0].conclusion = 'failure';
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow(ownerVerbRefusal.VerbRefusal);
   verbState.f.checks[0].conclusion = 'success';
-  expect(recoverDelivery('merge', 'uncertain')).toMatchObject({ merged: true, closed: true });
+  expect(recoverDelivery('merge', 'outcome is unknown')).toMatchObject({ merged: true, closed: true });
 });
 
 

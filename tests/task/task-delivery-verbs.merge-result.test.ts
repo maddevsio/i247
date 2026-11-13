@@ -1,5 +1,5 @@
-import { githubCommitResponse } from '../fixtures/github-commit-response.js';
-import { assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { fixtureFile, assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import * as commits from '../fixtures/github-commit-response.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as api from '../../src/ci/ci-api.js';
@@ -36,8 +36,8 @@ function candidate() {
     const endpoint = String(args[1]?.[1]);
     if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 3 });
     if (endpoint.endsWith('/branches/main')) return JSON.stringify({ commit: { sha: f.pull.base.sha } });
-    if (endpoint.endsWith(`/commits/${merge}`)) return JSON.stringify(githubCommitResponse(merge, [f.pull.base.sha, f.pull.head.sha], base));
-    if (endpoint.endsWith(`/commits/${actual}`)) return JSON.stringify(githubCommitResponse(actual, [f.pull.base.sha], base));
+    if (endpoint.endsWith(`/commits/${merge}`)) return JSON.stringify(commits.githubCommitResponse(merge, [f.pull.base.sha, f.pull.head.sha], base));
+    if (endpoint.endsWith(`/commits/${actual}`)) return JSON.stringify(commits.githubCommitResponse(actual, [f.pull.base.sha], base));
     if (args[1]?.[0] === 'pr') {
       expect(f.state().deliveryVerification).toMatchObject({ status: 'pending', expectedBase: f.pull.base.sha, testedMerge: merge });
       f.pull.merge_commit_sha = actual;
@@ -122,4 +122,37 @@ it('preserves optional criteria while recovering required evidence for an alread
   Object.assign(c.f.pull, { merged: true, state: 'closed' });
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+});
+
+it('names redispatch after a failed merge regenerates the merge commit and retains head evidence', async () => {
+  const c = { ...candidate(), regenerated: 'f'.repeat(40) };
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (args?.[0] === 'pr') {
+      c.f.pull.merge_commit_sha = c.regenerated;
+      throw Object.assign(new Error('merge rejected'), { stderr: 'workflow without workflow scope' });
+    }
+    return transport(command, args, options);
+  });
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('If GitHub regenerated the merge commit');
+  expect(c.f.state()).toMatchObject({ decisions: c.before.decisions, progress: c.before.progress,
+    deliveryVerification: { status: 'pending', testedMerge: c.merge } });
+  const observe = vi.mocked(api.ciApi).getMockImplementation()!;
+  vi.mocked(api.ciApi).mockImplementation(endpoint => endpoint.endsWith('/commits/' + c.regenerated)
+    ? { sha: c.regenerated, parents: [{ sha: c.f.pull.base.sha }, { sha: c.head }] } : observe(endpoint));
+  const { runCli } = await import('../../src/cli/cli.js');
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(fixtureFile.path, JSON.stringify(c.f.config));
+  const output = vi.fn();
+  runCli(['task-status', '--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json'], output);
+  expect(JSON.parse(output.mock.calls[0][0]).ci.status).toBe('no-run');
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('ci-dispatch');
+  c.observed.display_title = mergeResultTitle('17', c.regenerated, c.head, c.f.pull.base.sha);
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (String(args?.[1]).endsWith('/commits/' + c.regenerated)) return JSON.stringify(commits.githubCommitResponse(c.regenerated, [c.f.pull.base.sha, c.head], c.f.pull.base.sha));
+    if (args?.[0] === 'pr') { c.f.pull.merged = true; c.f.pull.merge_commit_sha = c.actual; return ''; }
+    return transport(command, args, options);
+  });
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true,
+    verification: { status: 'matched', testedTree: c.f.pull.base.sha, actualTree: c.f.pull.base.sha } });
 });
