@@ -15,7 +15,9 @@ export function cliInput(args: string[], write: (text: string) => void, validate
   if ([values.role, values['target-role']].includes('root')) throw new VerbRefusal('Role root was renamed; use supervisor');
   if (values.project === 'sample') throw new VerbRefusal('--project sample was renamed; use --project i247');
   if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new VerbRefusal('Output format must be text or json (brief/markdown alias text)');
-  Object.assign(values, validatedRequest(validate, command, flags, positionals, defaultConfig));
+  const request = { ...validatedRequest(validate, command, flags, positionals, defaultConfig) };
+  Object.keys(values).forEach(key => { delete values[key as keyof CliFlags]; });
+  Object.assign(values, request);
   delete values.input;
   values.config ??= defaultConfig;
   const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
@@ -33,4 +35,4 @@ export function requireCliOptions<K extends keyof CliValues>(context: CliContext
 }
 
 type CliFlags = Partial<Record<
-  'runtime' | 'target-role' | 'target-session' | 'summary' | 'verdict' | 'notes' | 'row' | 'status' | 'problem' | 'class' | 'fixed-by' | 'found-in' | 'priority' | 'state' | 'max' | 'title' | 'parent' | 'depends' | 'blocks' | 'prose-file' | 'expected-body-hash' | 'input-file' | 'attachments' | 'format' | 'issue' | 'sha' | 'run' | 'ref' | 'mode' | 'pr' | 'config' | 'db' | 'role' | 'session' | 'project' | 'task' | 'revision' | 'check' | 'checkout' | 'input' | 'text' | 'default-config', string>> & Partial<Record<'help' | 'schema' | 'dry-run' | 'wait', boolean>>;
+  'runtime' | 'target-role' | 'target-session' | 'summary' | 'verdict' | 'notes' | 'row' | 'status' | 'problem' | 'class' | 'fixed-by' | 'found-in' | 'priority' | 'state' | 'max' | 'title' | 'parent' | 'depends' | 'blocks' | 'prose-file' | 'expected-body-hash' | 'input-file' | 'attachments' | 'format' | 'issue' | 'sha' | 'run' | 'ref' | 'mode' | 'pr' | 'config' | 'db' | 'role' | 'session' | 'project' | 'task' | 'revision' | 'check' | 'checkout' | 'input' | 'text' | 'default-config' | 'tag' | 'tags' | 'id' | 'replacement-id', string>> & Partial<Record<'help' | 'schema' | 'dry-run' | 'wait', boolean>>;

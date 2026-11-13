@@ -1,3 +1,4 @@
+import { positionalRequest, restorePositionals } from './cli-positionals.js';
 import { readFileSync } from 'node:fs';
 import { commandSchema } from './command-schema.js';
 import { VerbRefusal } from './verb-refusal.js';
@@ -6,13 +7,11 @@ type Values = Record<string, string | boolean | undefined>;
 
 export function requestValues(command: string, values: Values, positionals: string[], defaultConfig?: string): Values {
   const { input, ...flags } = values;
-  let request = input === undefined ? flags : jsonRequest(input, flags);
-  if (command === 'command-help' && positionals.length > 2) throw new VerbRefusal('command-help requires one command; no extra arguments');
-  if (command === 'command-help' && positionals[1]) request = { ...request, command: positionals[1] };
+  const request = positionalRequest(command, input === undefined ? flags : jsonRequest(input, flags), positionals);
   const result = commandSchema(command, { ...request, config: request.config ?? defaultConfig }).safeParse(request);
   if (!result.success) throw new VerbRefusal(`${command} requires schema-valid input: ${result.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`);
   const parsed = result.data as Values;
-  if (command === 'command-help') { positionals.splice(1, positionals.length, String(parsed.command)); delete parsed.command; }
+  restorePositionals(command, parsed, positionals);
   return parsed;
 }
 

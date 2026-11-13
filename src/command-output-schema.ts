@@ -19,6 +19,7 @@ const required: Record<string, string[]> = {
 
 /** Facts may gain fields as the domain evolves; arbitrary JSON is never executable input. */
 export function commandOutputSchema(command: string) {
+  if (command === 'adr') return z.union([z.string(), z.array(z.record(z.string(), z.json())), z.record(z.string(), z.json())]);
   if (command === 'github-inventory') return z.array(z.record(z.string(), z.json()));
   const shape = Object.fromEntries((required[command] ?? []).map(key => [key, fields[key]]));
   return z.object(shape).catchall(z.json());

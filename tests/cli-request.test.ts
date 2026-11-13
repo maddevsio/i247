@@ -19,10 +19,11 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', entry
   try {
     const input = commandSchema(entry.name);
     const sample = Object.fromEntries(Object.entries(commandFields(entry.name)).map(([key, schema]) => {
-      const value = key === 'config' ? fixtureFile.path : key === 'verdict' && entry.name === 'decide' ? 'accept' : ['wait', 'dry-run'].includes(key) ? true : ['issue', 'pr', 'row', 'max', 'run'].includes(key) ? '1' : key === 'verdict' && entry.name === 'review' ? 'approve' : key === 'format' ? 'json' : key === 'mode' ? 'head' : 'example';
+      const value = key === 'command' && entry.name === 'adr' ? 'new' : ['id', 'replacement-id'].includes(key) ? '0007' : key === 'config' ? fixtureFile.path : key === 'verdict' && entry.name === 'decide' ? 'accept' : ['wait', 'dry-run'].includes(key) ? true : ['issue', 'pr', 'row', 'max', 'run'].includes(key) ? '1' : key === 'verdict' && entry.name === 'review' ? 'approve' : key === 'format' ? 'json' : key === 'mode' ? 'head' : 'example';
       expect(schema.safeParse(value).success).toBe(true);
       return [key, value];
     }));
+    if (entry.name === 'adr') for (const key of ['id', 'replacement-id', 'tag', 'status']) delete sample[key];
     const { role, session, ...body } = sample;
     const identity = { ...(role ? { role } : {}), ...(session ? { session } : {}) };
     const path = join(directory.path, 'request.json');
@@ -109,3 +110,16 @@ it('returns one sanitized refusal line for malformed stdin and schema violations
     expect(result.stderr).not.toContain(' at ');
   }
 }, 30000);
+
+it('validates the documented JSON write payload independently of trusted startup identity', () => {
+  const payload = { project: 'i247', issue: '287', pr: '327', summary: 'Verified result' };
+  const input = z.fromJSONSchema(schemaDocument('task-result').input);
+  expect(input.safeParse(payload).success).toBe(true);
+  expect(input.safeParse({ ...payload, role: 'implementer', session: 'forged' }).success).toBe(false);
+  const temp = temporaryDirectory('payload-identity-');
+  try {
+    const file = join(temp.path, 'payload.json'); writeFileSync(file, JSON.stringify(payload));
+    expect(requestValues('task-result', { input: file, role: 'implementer', session: 'trusted' }, ['task-result'])).toEqual({ ...payload, role: 'implementer', session: 'trusted' });
+  } finally { temp.remove(); }
+});
+

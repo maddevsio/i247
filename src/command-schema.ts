@@ -33,6 +33,11 @@ function makeSchema(entry: typeof metadata[number]) {
   shape.config = z.string().min(1).optional();
   shape.format = fieldSchema('format', entry.name).optional();
   if (['task-start', 'task-result', 'review', 'decide', 'task-cleanup'].includes(entry.name)) shape.checkout = z.string().min(1).optional();
+  if (entry.name === 'adr') {
+    shape.command = z.enum(['list', 'show', 'new', 'supersede', 'check']);
+    shape.id = z.string().regex(/^[0-9]{4}$/).optional();
+    shape['replacement-id'] = z.string().regex(/^[0-9]{4}$/).optional();
+  }
   if (entry.name === 'command-help') shape.command = z.string().min(1);
   if (['task-new', 'task-edit', 'finding', 'review', 'decide', 'task-update', 'task-decision'].includes(entry.name)) {
     const file = ['review', 'decide'].includes(entry.name) ? 'notes' : 'input-file';

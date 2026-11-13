@@ -1,3 +1,4 @@
+import { runAdrCli } from './adr-cli.js';
 import type { CliContext } from './cli-input.js';
 import { showGithubInventory } from './github-inventory.js';
 import { dispatchCliCi, showCliCi } from './cli-ci.js';
@@ -7,6 +8,7 @@ import { callGithubTool } from './cli-github-call.js';
 import { showBoard, showBriefing, showCommandHelp, showHandover } from './cli-read.js';
 
 export const cliHandlers: Record<string, (context: CliContext) => void | Promise<void>> = {
+  adr: runAdrCli,
   'command-help': showCommandHelp,
   'github-inventory': showGithubInventory,
   'github-call': callGithubTool,

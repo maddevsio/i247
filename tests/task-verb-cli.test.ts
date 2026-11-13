@@ -29,7 +29,7 @@ it('prints the derived assignment title through the trusted coordinator CLI and 
   ownerCli.runCli(command, write);
   ownerCli.runCli(command, write);
   ownerCli.runCli([...command, '--format', 'json'], write);
-  expect(output.slice(0, 2)).toEqual(['next: Title the assigned thread: reviewer-8\n', 'next: Title the assigned thread: reviewer-8\n']);
+  expect(output.slice(0, 2)).toEqual(['next: Title the assigned thread: reviewer-8\n', 'next: already assigned; Title the assigned thread: reviewer-8\n']);
   const recorded = verbState.f.state().decisionAssignments;
   expect(recorded).toHaveLength(1);
   expect(recorded[0]).toMatchObject({ owner: 'reviewer-8', role: 'reviewer', sessionId: 'independent-cli-thread', workCycle: 1 });
