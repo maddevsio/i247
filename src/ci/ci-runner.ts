@@ -31,7 +31,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
   const persist = (value: CheckResult) => persistCheck(reportPath, value);
   if (phase === 'identity') return verifyCiIdentity(result, env, persist);
   if (phase === 'plan') return recordPlan(result, env, persist);
-  if (result.stages.some(stage => stage.name === phase && stage.status === 'skipped')) return true;
+  if (plannedSkip(result, phase)) return true;
   if (phase === 'summary') {
     for (const name of result.expected_stages) {
       if (!result.stages.some(stage => stage.name === name)) result.stages.push({ name, status: 'unknown', duration_ms: null, diagnostic: null, metrics: {} });
@@ -42,7 +42,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     return true;
   }
   const commands = phaseCommands(phase, script(), directory, base.expected_stages.includes('conformance'))
-    .filter(command => !result.stages.some(stage => stage.name === command.name && stage.status === 'skipped'));
+    .filter(command => !plannedSkip(result, command.name));
   return executeStages(result, commands, persist, (command, args) => {
     const observed = spawnSync(command, args, { encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024,
       env: { ...env, GITHUB_STEP_SUMMARY: '' } });
@@ -105,4 +105,8 @@ function recordPlan(result: CheckResult, env: NodeJS.ProcessEnv, persist: (value
   if (plan.selective) checkDocumentation(plan.files);
   persist(result);
   return true;
+}
+
+function plannedSkip(result: CheckResult, name: string): boolean {
+  return result.stages.some(stage => stage.name === name && stage.status === 'skipped' && !!stage.diagnostic?.startsWith('skipped: '));
 }
