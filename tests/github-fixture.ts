@@ -7,6 +7,8 @@ import { temporaryDirectory } from './temp-directory.js';
 const cleanupFixtures: (() => void)[] = [];
 afterEach(() => cleanupFixtures.splice(0).forEach(cleanup => cleanup()));
 import * as ci from '../src/ci.js';
+import * as boardCi from '../src/board-ci.js';
+import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import { readBodyState, replaceBodyState, type BodyState } from '../src/github-body.js';
 import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
 
@@ -40,6 +42,7 @@ export function githubFixture() {
     evidence.run.conclusion = checks[0].conclusion;
     return { ...evidence, status: checks[0].status !== 'completed' ? 'pending' : checks[0].conclusion === 'success' ? 'success' : 'failure' };
   });
+  const boardCiSpy = vi.spyOn(boardCi, 'boardCi').mockImplementation(() => ci.ciSnapshot(config.projects.example.githubReadiness!, { sha: pull.head.sha }));
   const reviews: unknown[] = [];
   const calls: { endpoint: string; patch: boolean }[] = [];
   const controls: FixtureControls = {};
@@ -47,7 +50,7 @@ export function githubFixture() {
   const native = nativeGithubFixture(config.projects.example.githubReadiness!.repository, number => issues.get(number)?.state);
   for (const number of issues.keys()) native.add(number);
   installFixtureTransport({ issues, native, pull, checks, reviews, calls, comments, controls });
-  return { config, issues, native, pull, checks, reviews, calls, comments, ciSpy,
+  return { config, issues, native, pull, checks, reviews, calls, comments, ciSpy, boardCiSpy,
     state: (number = 8) => readBodyState(issues.get(number)!.body, taskUrl(number))!,
     setState: (state: BodyState, body = canonicalText) => { issues.get(Number(state.issue.split('/').at(-1)))!.body = replaceBodyState(body, state); },
     hook: (value?: FixtureControls['hook']) => { controls.hook = value; }, afterWrite: (value?: FixtureControls['afterWrite']) => { controls.afterWrite = value; } };
@@ -88,7 +91,7 @@ function installFixtureTransport(context: FixtureTransport) {
     if (args?.[1] === 'graphql') {
       context.calls.push({ endpoint: 'graphql', patch: false }); context.controls.hook?.('graphql', false);
       const request = JSON.parse(String((options as { input: string }).input));
-      return JSON.stringify({ data: context.native.respond(request.query, request.variables) });
+      return JSON.stringify({ data: request.query.includes('defaultBranchRef{compare') ? snapshotFixture(context) : context.native.respond(request.query, request.variables) });
     }
     return fixtureResponse(context, args!, options);
   });

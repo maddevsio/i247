@@ -39,3 +39,20 @@ command calls and writes by REST/core and GraphQL bucket. It reports GraphQL
 points as unknown while charged cost is pending or unavailable, and all counters
 as unknown outside a command. `github-progress.ts` adapts these observations for
 the reporter; opaque merge/close CLI operations keep their points unknown.
+
+Delivery ordering is owned by `delivery.ts` through the narrow `DeliveryForge`
+interface. The GitHub adapter keeps publication guards, merge/readback, branch
+cleanup, issue closure, durable delivery recording, label refresh and dependent
+promotion in their existing order. Its owned readiness query reads the candidate,
+issue decision metadata, live default-base comparison and head check suites in
+one GraphQL request (176 bounded connection nodes, estimated one primary point).
+Large connections fall back to the previous paginated readers and their existing
+refusals; inconsistent candidate identities refuse. Native CI
+retains the independent REST job-attempt membership verification used by the board;
+GraphQL CheckRun does not expose an attempt. The normal candidate snapshot therefore
+uses at most two calls: one GraphQL query and one REST attempt-membership check.
+Pagination and additional workflow runs are exceptional paths that make extra
+reads while preserving existing readiness verdicts and refusals; the normal-path
+budget does not create a new refusal condition. Already verified exact-head CI in the
+same command is reused. Publication mutations and their safety readbacks remain
+separate from this read snapshot.
