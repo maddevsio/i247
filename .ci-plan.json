@@ -1,0 +1,4 @@
+{
+  "documentation": ["docs/", "README.md", "AGENTS.md", "CLAUDE.md"],
+  "adr": ["docs/adr/"]
+}

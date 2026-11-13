@@ -1,27 +1,58 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { quickCheck } from '../../src/quality/quick-check.js';
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
-afterEach(() => vi.restoreAllMocks());
-it('runs static checks then related tests including tracked and untracked paths', () => {
+vi.mock('node:fs', () => ({ existsSync: vi.fn(), readFileSync: vi.fn() }));
+const env = { GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF_NAME: 'test/quick-check', GITHUB_REPOSITORY: 'o/r' };
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(existsSync).mockReturnValue(true);
+  vi.mocked(readFileSync).mockReturnValue('# Documentation\n')
+    .mockReturnValueOnce(JSON.stringify({ documentation: ['README.md'], adr: [] }));
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+it('runs conservative static gates and related tests with local changed files', () => {
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const execute = vi.fn().mockReturnValue({ status: 0, stdout: '', stderr: '' });
-  execute.mockReturnValueOnce({ status: 0, stdout: 'base\n' }).mockReturnValueOnce({ status: 0, stdout: 'src/a.ts\0' }).mockReturnValueOnce({ status: 0, stdout: 'src/a.ts\0tests/new.test.ts\0' });
-  expect(quickCheck(execute)).toBe(true);
-  expect(execute.mock.calls.slice(3, 10).map(call => call[1][1])).toEqual(['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate']);
-  expect(execute.mock.calls.at(-1)).toEqual(['npm', ['exec', '--', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', 'src/a.ts', 'tests/new.test.ts']]);
+  execute.mockReturnValueOnce({ status: 0, stdout: 'a'.repeat(40), stderr: '' })
+    .mockReturnValueOnce({ status: 0, stdout: 'src/a.ts\0', stderr: '' })
+    .mockReturnValueOnce({ status: 0, stdout: 'tests/new.test.ts\0', stderr: '' });
+  expect(quickCheck(execute, env)).toBe(true);
+  expect(execute.mock.calls.at(-1)).toEqual(['npm', ['exec', '--', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', 'src/a.ts', 'tests/new.test.ts', 'tests/quality/quick-check.npm-cache.test.ts']]);
+  // Failed green-base observation selects full local phases, rather than permitting skips.
+  expect(execute.mock.calls.some(call => call[1].includes('healthgate'))).toBe(true);
 });
-it('fails closed at git and static boundaries and omits tests for no changes', () => {
-  const execute = vi.fn().mockReturnValue({ status: 0, stdout: '', stderr: '' });
-  for (const failure of [0, 1, 2, 3]) {
-    execute.mockClear();
-    for (let index = 0; index <= failure; index++) execute.mockReturnValueOnce({ status: index === failure ? 1 : 0, stdout: '', stderr: '' });
-    expect(quickCheck(execute)).toBe(false);
-  }
-  execute.mockClear();
-  expect(quickCheck(execute)).toBe(true);
-  expect(execute).toHaveBeenCalledTimes(10);
-  vi.mocked(spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof spawnSync>);
+it('fails a local gate and defaults to conservative selection when observations fail', () => {
+  const execute = vi.fn().mockReturnValue({ status: 1, stdout: '', stderr: '' });
+  expect(quickCheck(execute, env)).toBe(false);
+  vi.mocked(spawnSync).mockReturnValue({ status: 1, stdout: '', stderr: '' } as ReturnType<typeof spawnSync>);
+  // Cover the CLI defaults through a controlled process boundary.
+  for (const name of [...Object.keys(env), 'EXPECTED_MERGE', 'EXPECTED_BASE']) vi.stubEnv(name, undefined);
   expect(quickCheck()).toBe(false);
+});
+it('omits build and related tests for verified docs-only changes', () => {
+  const base = 'a'.repeat(40);
+  const execute = vi.fn().mockReturnValue({ status: 0, stdout: '', stderr: '' });
+  execute.mockReturnValueOnce({ status: 0, stdout: base, stderr: '' })
+    .mockReturnValueOnce({ status: 0, stdout: 'README.md\0', stderr: '' })
+    .mockReturnValueOnce({ status: 0, stdout: '', stderr: '' });
+  // Exact successful push proof for the controlled repository and merge base.
+  execute.mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ workflow_runs: [{ head_sha: base, conclusion: 'success', event: 'push', head_branch: 'main' }] }), stderr: '' });
+  expect(quickCheck(execute, env)).toBe(true);
+  expect(execute).toHaveBeenCalledWith('gh', ['api', `repos/o/r/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=${base}&status=success&per_page=100`]);
+  expect(execute.mock.calls.filter(call => call[0] === 'npm').map(call => call[1])).toEqual([['run', 'organisation'], ['run', 'adr']]);
+});
+it('runs every local gate and the full test suite for a main push without observing changed files', () => {
+  const execute = vi.fn().mockReturnValue({ status: 0, stdout: '', stderr: '' });
+  expect(quickCheck(execute, { ...env, GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'main' })).toBe(true);
+  expect(execute).toHaveBeenCalledTimes(9);
+  expect(execute.mock.calls.every(([command]) => command === 'npm')).toBe(true);
+  expect(execute).toHaveBeenCalledWith('npm', ['run', 'healthgate']);
+  expect(execute).toHaveBeenCalledWith('npm', ['run', 'build']);
+  expect(execute.mock.calls.at(-1)).toEqual(['npm', ['exec', '--', 'vitest', 'run', '--coverage=false']]);
 });
