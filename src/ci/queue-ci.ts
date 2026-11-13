@@ -16,6 +16,7 @@ import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
 
 /** One durable intent per exact CI candidate; uncertain external execution is observed, never repeated. */
 export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ciSnapshot(config, { project: projectId, sha, pr: String(pr) })) {
+  if (['head_behind_main', 'pr_conflicts', 'pr_identity_changed'].includes(initial.reason)) throw new VerbRefusal(`CI dispatch refused: ${initial.reason}; ${initial.reason === 'head_behind_main' || initial.reason === 'pr_conflicts' ? 'git fetch origin && git merge origin/main; push and dispatch the new head' : 'observe the live PR head and newer run'}`);
   const project = config.projects[projectId];
   const settings = project.deliveryQueue;
   const retry = initial.status === 'cancelled' || initial.status === 'failure';

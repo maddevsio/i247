@@ -14,8 +14,18 @@ Read the returned `next` action:
 - `verified-green`: reuse this exact-SHA result.
 - `wait`: an applicable run is pending; wait for its event without another dispatch.
 - `needs-ci`: if authorized, execute the suggested command once for this candidate.
-- `manual-retry`: inspect the failed/cancelled run before an explicit retry.
+- `manual-retry`: inspect the failed run and fix it before an explicit retry.
+- `cancelled`: cancellation cause is unknown; inspect before an explicit retry.
+- `superseded`: wait for the newer run on the same ref; do not retry the old run.
+- `behind-main`: integrate the base and dispatch the new head; no old-SHA dispatch.
+- `stale-head`: observe the current PR head before requesting CI.
 - `unavailable`: reconcile missing facts; unknown is not green or permission to dispatch.
+
+Never cancel running PR checks by hand unless hung for more than 10 minutes;
+a new dispatch supersedes the old run automatically. GitHub does not expose the
+cancellation actor or cause. A newer run proves supersession; other cancellation
+causes stay unknown. Behind-main refusal applies to `head-contains-base` and
+conflicts; clean merge-result PRs need fresh merge CI without a branch merge.
 
 Status commands only observe. Suggested commands include generated SHA/ref/title
 inputs. CI validates checkout/run/expected SHA and supplied PR identity before
