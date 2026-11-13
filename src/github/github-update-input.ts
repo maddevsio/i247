@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import * as decisionNotes from '../config/decision-notes.js';
-import { checkpointFactsSchema, progressSchema } from './github-body.js';
+import { checkpointFactsSchema, progressSchema, triageAction } from './github-body.js';
 
 export const text = z.string().trim().min(1).max(4096);
 
@@ -14,6 +14,7 @@ const scope = z.array(text).min(1).max(30).refine(v => new Set(v).size === v.len
 
 export const githubUpdateInput = z.discriminatedUnion('action', [retryInput,
   z.strictObject({ ...base, action: z.literal('reconcile') }),
+  z.strictObject({ ...base, action: z.literal('triage'), decision: triageAction, reason: text }),
   z.strictObject({ ...base, action: z.literal('release'), assignmentId: text, workCycle: z.number().int().positive(), disposition: z.enum(['stopped', 'completed']), reason: text, reference: z.url() }),
   z.strictObject({ ...base, action: z.literal('assign'), targetId: text, targetOwner: text, targetRole: text, targetSession: text, targetReference: z.url().startsWith('t3-thread://'), scope }),
   z.strictObject({ ...base, action: z.literal('progress'), pr: z.number().int().positive(), workCycle: z.number().int().positive(), progress: progressSchema.omit({ at: true, role: true, sessionId: true, assignmentId: true, operationId: true, workCycle: true, requirementsHash: true }) }),

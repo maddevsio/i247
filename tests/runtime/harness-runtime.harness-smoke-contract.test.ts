@@ -70,7 +70,7 @@ it('runs the real Make/runtime entry in a temporary root and refuses an absent m
     const result = actual.spawnSync(paths.resolve('bin/i247'), ['harness-install', '--config', config, '--runtime', runtime, '--ref', 'HEAD'], {
       cwd: temp.path, encoding: 'utf8', env: { ...process.env, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '' },
     });
-    expect(result).toMatchObject({ status: 2, stdout: '' });
+    expect(result, result.stderr).toMatchObject({ status: 2, stdout: '' });
     expect(result.stderr).toContain('Configure harnessSmoke entries with project, config, issue and pr');
     expect(files.existsSync(paths.join(runtime, 'current'))).toBe(false);
   } finally { temp.remove(); }

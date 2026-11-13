@@ -383,3 +383,26 @@ introduced. Other priorities still stop at the reserve; unknown capacity remains
 unknown.
 
 See [native metadata](native-metadata.md) for option mappings and explicit relation edits.
+
+## Sinking tasks and triage
+
+Project `sinking` thresholds default to 3 own returns, 3 external returns and 6 hours.
+Board and task-status derive counters from retained managed metadata without extra
+GitHub requests. Own returns count published failed review/acceptance decisions.
+External returns count recorded re-checks or revocations of passed decisions
+on a different head, unless the previous head received a failed decision. This
+approximates external causes and does not prove a main merge caused the change.
+A changed head alone does not count until a re-check or revocation is recorded.
+History is bounded; missing old events are not reconstructed.
+
+On a sinking signal, the coordinator follows the board's single procedure hint:
+choose one action and send the printed notification to the supervisor.
+
+```sh
+i247 task-triage --project example --role coordinator --session actual-thread-id --issue 8 --action keep --reason 'Priority remains justified'
+```
+
+Coordinator or supervisor may record `reprioritize`, `restart`, `split` or `keep`.
+Every action records the reason, actor and counters, and resets the observation
+window. `keep` remains quiet until another threshold crossing. Triage changes no
+ownership, priority or scope automatically; follow their existing commands.

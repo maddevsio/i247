@@ -14,12 +14,12 @@ export const commandCatalog = z.array(z.strictObject({
 
 function availableCommands(config: FactoryConfig, role: string) {
   if (!Object.hasOwn(config.roles, role)) throw new Error(`Unknown role: ${role}`);
-  return commandCatalog.filter(command => (!['finding', 'handover', 'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue'].includes(command.name) || role === config.topology.coordinator || (['task-new', 'task-edit', 'finding'].includes(command.name) && role === 'supervisor')) && (command.permission === null || config.roles[role].permissions.includes(command.permission)));
+  return commandCatalog.filter(command => (!['task-triage', 'finding', 'handover', 'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue'].includes(command.name) || role === config.topology.coordinator || (['task-triage', 'task-new', 'task-edit', 'finding'].includes(command.name) && role === 'supervisor')) && (command.permission === null || config.roles[role].permissions.includes(command.permission)));
 }
 
 /** Briefing advertises read commands and role verbs; compatibility stays callable. */
 export function roleCommands(config: FactoryConfig, role: string) {
-  const advertised = ['finding', 'handover', 'briefing', 'task-status', 'pr-status', 'ci-status', 'capacity',
+  const advertised = ['task-triage', 'finding', 'handover', 'briefing', 'task-status', 'pr-status', 'ci-status', 'capacity',
     'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue', 'task-reconcile', 'task-start', 'task-result', 'review', 'decide', 'board'];
   return availableCommands(config, role).filter(command => advertised.includes(command.name) && (command.name !== 'board' || [config.topology.coordinator, 'supervisor'].includes(role)))
     .map(({ name, inputs, description }) => ({ command: `i247 ${name}`, inputs, description }));

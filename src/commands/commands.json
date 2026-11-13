@@ -102,6 +102,12 @@
     "permission": "github.update"
   },
   {
+    "name": "task-triage",
+    "inputs": "--project id --role id --session actual-thread-id --issue N --action reprioritize|restart|split|keep --reason text",
+    "description": "Record a sinking-task decision and reset its counters",
+    "permission": "github.update"
+  },
+  {
     "name": "task-reconcile",
     "inputs": "--project id --role id --session actual-thread-id --issue N [--format json]",
     "description": "Acknowledge changed requirements as the current owner",

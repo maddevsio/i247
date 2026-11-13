@@ -13,6 +13,7 @@ const booleans = new Set(['quiet', 'wait', 'dry-run', 'retry']);
 const integers = new Set(['issue', 'pr', 'row', 'max', 'run']);
 const enums: Record<string, readonly [string, ...string[]]> = {
   mode: ['head', 'merge'],
+  action: ['reprioritize', 'restart', 'split', 'keep'],
 };
 
 function fieldSchema(name: string, command: string): z.ZodType {

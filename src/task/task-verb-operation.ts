@@ -14,6 +14,7 @@ export function verbOperation(context: ReceiptContext, observations: Publication
     if (state!.requirements.hash === createHash('sha256').update(issueRequirements(issue.body)).digest('hex')) throw new VerbRefusal('Requirements have not changed');
     return { ...common, action: 'reconcile' };
   }
+  if (input.command === 'task-triage') return { ...common, action: 'triage', decision: input.action, reason: input.reason };
   if (input.command === 'task-assign') return assignOperation(context, input);
   if (input.command === 'task-release') return releaseOperation(context, input);
   return workerOperation(context, input, observations);
