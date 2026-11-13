@@ -1,3 +1,5 @@
+import { snapshotFixture } from './delivery-snapshot-fixture.js';
+import * as boardCi from '../src/board-ci.js';
 import { nativeGithubFixture } from './native-github-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -51,8 +53,9 @@ beforeEach(() => {
   queueState.config = configuration(); queueState.issues = new Map(); queueState.pulls = new Map(); queueState.behind = new Set(); queueState.branches = new Set(); queueState.merged = []; queueState.failure = ''; queueState.cleanBaseMerge = false; queueState.prepareMerge = false; queueState.rejectPush = false; queueState.currentPr = 1; queueState.advanceBase = false; queueState.liveBase = 'b'.repeat(40); queueState.parents = new Map(); queueState.dispatches = [];
   queueState.native = nativeGithubFixture('maddevsio/i247', number => queueState.issues.get(number)?.state);
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
+  vi.spyOn(boardCi, 'boardCi').mockImplementation(() => ci.ciSnapshot(queueState.config.projects.example.githubReadiness!, { sha: queueState.pulls.get(queueState.currentPr)!.head.sha }));
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
-    if (args?.includes('graphql')) { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: queueState.native.respond(request.query, request.variables) }); }
+    if (args?.includes('graphql')) { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: request.query.includes('defaultBranchRef{compare') ? queueSnapshot(request.query) : queueState.native.respond(request.query, request.variables) }); }
     if (_command === 'git') return gitResponse(args);
     if (args?.[0] === 'workflow') { queueState.dispatches.push(String(args.find(value => value.startsWith('expected_sha=')))); return ''; }
     if (args?.[0] === 'pr') return mergeResponse(args);
@@ -139,4 +142,15 @@ function entityResponse(endpoint: string, args: ExecArgs, options: ExecOptions) 
 
 function gitParent(ref: string | undefined) {
   return queueState.parents.get(String(ref))?.split(' ')[1] ?? (ref === candidateSha ? 'b'.repeat(40) : String(ref));
+}
+
+function queueSnapshot(query: string) {
+  const number = Number(/pullRequest\(number:(\d+)/.exec(query)![1]);
+  queueState.currentPr = number;
+  const pull = queueState.pulls.get(number)!;
+  const issue = queueState.issues.get(number)!;
+  const data = snapshotFixture({ pull: { ...pull, base: { ...pull.base, sha: queueState.liveBase }, head: { ...pull.head, ref: pull.head.ref! }, labels: [], mergeable_state: 'clean' },
+    issues: new Map([[number, { ...issue, title: '', updated_at: bodyTime }]]), checks: [{ id: 1, name: 'check', head_sha: pull.head.sha, status: 'completed', conclusion: 'success', html_url: nativeCiEvidence().jobs[0].html_url, app: { slug: 'github-actions' } }], reviews: [] }, number);
+  data.repository.defaultBranchRef.compare.behindBy = queueState.behind.has(number) ? 1 : 0;
+  return data;
 }
