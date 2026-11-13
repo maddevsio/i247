@@ -1,0 +1,42 @@
+[
+  {
+    "id": "action",
+    "appliesTo": "all",
+    "text": "Do not reply when a message needs no action; act or stay silent."
+  },
+  {
+    "id": "concise",
+    "appliesTo": "all",
+    "text": "Send one short message per need: facts first, short SHAs and links. Do not repeat known facts or resend an already queued message."
+  },
+  {
+    "id": "queue",
+    "appliesTo": "all",
+    "text": "Send messages to running threads in queue mode; use steer only to stop harm because it interrupts in-flight tool calls."
+  },
+  {
+    "id": "verify",
+    "appliesTo": "all",
+    "text": "Report an action as done only after checking its result."
+  },
+  {
+    "id": "evidence",
+    "appliesTo": "all",
+    "text": "Separate observed facts from inference; label what is observed and what is likely."
+  },
+  {
+    "id": "escalate",
+    "appliesTo": "all",
+    "text": "Escalate only decisions outside your authority, with options and a recommendation."
+  },
+  {
+    "id": "assignment",
+    "appliesTo": "coordinator",
+    "text": "Assign a decision role in the same step that wakes it."
+  },
+  {
+    "id": "relay",
+    "appliesTo": "supervisor",
+    "text": "Plain replies in the supervisor thread reach only the owner. Send anything intended for the coordinator through t3_thread_send."
+  }
+]

@@ -29,7 +29,10 @@ function scenario(driver: 'file' | 'github-variables' = 'file') {
 
 it('derives allowed paths from schema metadata, validates whole config and refuses structural keys', () => {
   const config = configuration();
-  expect(policy.operationalValues(config, 'example')).toEqual({ 'ci.runners': 1, 'ci.precedence': 'always' });
+  expect(policy.operationalValues(config, 'example')).toEqual({
+    'ci.runners': 1, 'ci.precedence': 'always', 'supervisor.threadId': config.projects.example.supervisor!.threadId,
+    'deliveryAuthority.threadId': config.projects.example.deliveryAuthority!.threadId,
+  });
   expect(() => policy.operationalValues(config, 'missing')).toThrow('Unknown project');
   expect(() => policy.applyOperational(config, 'example', { root: '/tmp' })).toThrow('Not an operational key');
   expect(() => policy.applyOperational(config, 'example', { 'ci.runners': 0 })).toThrow();
@@ -197,4 +200,25 @@ it.each(['file', 'github-variables'] as const)('refreshes actual throttle admiss
   runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual', '--key', key, '--value', 'true'], () => {});
   vi.mocked(githubExec).mockReturnValue('{"name":"I247_CAPACITY_THROTTLE_PROVIDERS_CODEX_SPENDCREDITS","value":"true"}');
   expect(admission().mode).toBe('normal');
+});
+
+it('updates both operational routing keys and reports tracked and file sources through config show', () => {
+  const s = scenario();
+  const tracked = fs.readFileSync(s.file, 'utf8');
+  let output = '';
+  const invoke = (verb: string, flags: string[] = []) => runCli([
+    'config', verb, '--config', s.file, '--project', 'example', '--format', 'json', ...flags,
+  ], text => { output = text; });
+  const keys = ['supervisor.threadId', 'deliveryAuthority.threadId'];
+  invoke('show');
+  for (const key of keys) expect(JSON.parse(output).values).toContainEqual(expect.objectContaining({ key, source: 'tracked' }));
+  for (const key of keys) {
+    invoke('set', ['--role', 'supervisor', '--session', 'actual', '--key', key, '--value', 'mcp:launch:next-supervisor']);
+    invoke('show');
+    expect(JSON.parse(output).values).toContainEqual({ key, value: 'mcp:launch:next-supervisor', source: 'file' });
+  }
+  expect(fs.readFileSync(s.file, 'utf8')).toBe(tracked);
+  const effective = configFile.loadConfig(s.file).projects.example;
+  expect(effective.supervisor!.threadId).toBe('mcp:launch:next-supervisor');
+  expect(effective.deliveryAuthority!.threadId).toBe('mcp:launch:next-supervisor');
 });

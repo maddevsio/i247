@@ -40,3 +40,16 @@ command result (including JSON). Unknown counters are reported as unknown.
 On failure, the active phase and total are marked failed; retry using the
 command's existing guidance. Compare exact revisions and delivery conditions
 before attributing a timing difference to a code change.
+
+## Communication on ticks
+
+Tick prompts refer to `i247 briefing --role coordinator --project i247` for the
+current [communication rules](principles.md#communication) and channel languages.
+They must not carry copied rule text.
+
+## Tool cancellation
+
+A cancelled or denied tool call is not an owner STOP instruction: retry once,
+then ask the supervisor through the configured channel with the exact diagnostic.
+Reuse the same clientRequestId when supported. This is the transport workaround,
+not a communication rule; explicit owner stop/pause remains binding.
