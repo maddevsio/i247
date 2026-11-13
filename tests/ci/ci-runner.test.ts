@@ -116,6 +116,9 @@ it('runs final conformance on the merge candidate and records its tested SHA', (
       merge_commit_sha: merge, head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'owner/repo' } } }) } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('identity', dispatch)).toBe(true);
   expect(report()).toMatchObject({ sha: merge, expected_stages: expect.arrayContaining(['conformance']) });
+  expect(runCiPlan(dispatch)).toBe(true);
+  expect(report().stages.find((stage: { name: string }) => stage.name === 'plan')).toMatchObject({ diagnostic: 'merge-result candidate' });
+  expect(report().stages.some((stage: { status: string }) => stage.status === 'skipped')).toBe(false);
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'matrix green' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('conformance', dispatch)).toBe(true);
   expect(report().stages.at(-1)).toMatchObject({ name: 'conformance', status: 'passed' });
