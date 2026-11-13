@@ -26,7 +26,10 @@
       "**/health-main.ts",
       "**/install-dependencies-main.ts",
       "**/quick-check-main.ts",
-      "**/reference-main.ts"
+      "**/reference-main.ts",
+      "**/vitest.conformance.config.ts",
+      "**/tests/conformance/transport.mjs",
+      "**/tests/conformance/process.mjs"
     ]
   },
   "output": "dist/code-quality/deadcode",

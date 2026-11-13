@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+exec "$I247_CONFORMANCE_NODE" "$root/dist/main.js" "$@"

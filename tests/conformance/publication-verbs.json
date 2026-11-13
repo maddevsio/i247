@@ -1,0 +1,22 @@
+[
+  "task-assign",
+  "task-reconcile",
+  "task-start",
+  "task-result",
+  "review",
+  "decide",
+  "task-release",
+  "deliver",
+  "task-update",
+  "task-decision",
+  "task-new",
+  "task-ready",
+  "task-edit",
+  "finding",
+  "pr-status-update",
+  "ci-dispatch",
+  "pr-check",
+  "task-deliver",
+  "deliver-queue",
+  "config"
+]
