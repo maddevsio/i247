@@ -71,6 +71,32 @@ it('uses rank and issue order to name the first ungreen precedence task', () => 
   expect(admitCiDispatch(config, 'example', 21)).toBe(true);
 });
 
+it('applies precedence only at configured saturation and never when disabled', () => {
+  config.projects.example.ci = { runners: 2, precedence: 'cancel-when-saturated', localCheck: 'quick' };
+  vi.mocked(ci.ciSnapshot).mockReturnValue(missing());
+  const previous = vi.mocked(execFileSync).getMockImplementation()!;
+  let queued = 0; let running = 1; let complete = true;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    const endpoint = String(args![1]);
+    if (endpoint.includes('/actions/workflows/')) {
+      const count = endpoint.includes('status=queued') ? queued : running;
+      return JSON.stringify({ total_count: count + (complete ? 0 : 1), workflow_runs: Array.from({ length: count }, (_, id) => ({ id: id + (endpoint.includes('status=queued') ? 0 : 100) })) });
+    }
+    return previous(command, args, options);
+  });
+  expect(admitCiDispatch(config, 'example', 17)).toBe(false);
+  expect(admitCiDispatch(config, 'example', 18)).toBe(false);
+  queued = 1;
+  expect(admitCiDispatch(config, 'example', 17)).toBe(true);
+  expect(() => admitCiDispatch(config, 'example', 18)).toThrow('CI for #1 first');
+  running = 0;
+  expect(admitCiDispatch(config, 'example', 18)).toBe(false);
+  complete = false;
+  expect(() => admitCiDispatch(config, 'example', 18)).toThrow('capacity observation incomplete');
+  config.projects.example.ci.precedence = 'never';
+  expect(admitCiDispatch(config, 'example', 18)).toBe(false);
+});
+
 it('preserves precedence and cancellation discovery for old closing URLs and rejects unrelated repositories', () => {
   closingRoot = 'https://github.com/maddevsio/project-24-7/issues/';
   expect(admitCiDispatch(config, 'example', 17)).toBe(true);
@@ -82,4 +108,14 @@ it('preserves precedence and cancellation discovery for old closing URLs and rej
   expect(admitCiDispatch(config, 'example', 17)).toBe(false);
   expect(queuedPriorityRuns(config, 'example', 17)).toEqual([]);
   expect(ci.ciSnapshot).not.toHaveBeenCalled();
+});
+
+it('does not count a run twice when it moves from queued to in-progress between reads', () => {
+  config.projects.example.ci.runners = 2;
+  config.projects.example.ci.precedence = 'cancel-when-saturated';
+  vi.mocked(ci.ciSnapshot).mockReturnValue(missing());
+  vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ total_count: 1, workflow_runs: [{ id: 43 }] }));
+  expect(admitCiDispatch(config, 'example', 17)).toBe(false);
+  expect(admitCiDispatch(config, 'example', 18)).toBe(false);
+  expect(execFileSync).toHaveBeenCalledTimes(4);
 });

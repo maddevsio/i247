@@ -41,6 +41,7 @@ export function cancelPriorityRuns(config: FactoryConfig, projectId: string, can
 
 /** Both manual and queue dispatch use this same current-head precedence admission. */
 export function admitCiDispatch(config: FactoryConfig, projectId: string, pr: number) {
+  if (!precedenceApplies(config, projectId)) return false;
   const priorities = rankedPriorities(config.projects[projectId].priorities);
   if (!priorities.some(priority => priority.ciPrecedence)) return false;
   const pulls = candidates(config, projectId);
@@ -51,4 +52,19 @@ export function admitCiDispatch(config: FactoryConfig, projectId: string, pr: nu
     if (ciSnapshot(config, { project: projectId, sha: pull.head.sha, pr: String(pull.number) }).status !== 'success') throw new VerbRefusal(`wait: CI for #${pull.issue} first`);
   }
   return false;
+}
+
+function precedenceApplies(config: FactoryConfig, projectId: string): boolean {
+  const project = config.projects[projectId];
+  if (project.ci.precedence === 'always') return true;
+  if (project.ci.precedence === 'never') return false;
+  const source = project.githubReadiness!.ciSource!;
+  const active = new Set<number>();
+  for (const status of ['queued', 'in_progress']) {
+    const runs = z.object({ total_count: z.number().int().nonnegative(), workflow_runs: z.array(z.object({ id: z.number() })) })
+      .parse(github(`repos/${source.repository}/actions/workflows/${source.workflow}/runs?status=${status}&per_page=100`));
+    if (runs.total_count !== runs.workflow_runs.length) throw new VerbRefusal('CI capacity observation incomplete');
+    for (const run of runs.workflow_runs) active.add(run.id);
+  }
+  return active.size >= project.ci.runners;
 }
