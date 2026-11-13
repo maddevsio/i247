@@ -1,3 +1,4 @@
+import { assertBudget } from './github-budget.js';
 import inventory from '../src/github-inventory.json' with { type: 'json' };
 import { capacityResultSchema } from '../src/capacity-schema.js';
 import { cliInput } from '../src/cli-input.js';
@@ -79,7 +80,7 @@ it('reads an owner-report snapshot through the CLI boundary and validates receip
   const directory = fs.mkdtempSync(paths.join(tmpdir(), 'report-test-')); directories.push(directory);
   const path = paths.join(directory, 'snapshot.json'); fs.writeFileSync(path, JSON.stringify({ day: '2026-11-13', tasks: [] }));
   const writes: string[] = [];
-  for (const format of ['text', 'json', 'html']) runCli(['owner-report', '--input-file', path, '--format', format], text => writes.push(text));
+  for (const format of ['text', 'json', 'html']) assertBudget('saved owner report without observations', () => runCli(['owner-report', '--input-file', path, '--format', format], text => writes.push(text)));
   expect(writes[0]).toBe(writes[1]); directories.push(paths.dirname(writes[2].trim()));
   expect(() => showOwnerReport(cliInput(['owner-report'], () => {}))).toThrow('requires --input-file');
   fs.writeFileSync(path, '{"day":"yesterday"}'); expect(() => showOwnerReport(cliInput(['owner-report', '--input-file', path], () => {}))).toThrow();
