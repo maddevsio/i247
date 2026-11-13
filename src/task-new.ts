@@ -66,7 +66,7 @@ function requireCreationFields(values: Parameters<TaskCommand>[0], positionals: 
 function prepareCreation(values: Parameters<TaskCommand>[0], positionals: string[]) {
   requireCreationFields(values, positionals);
   const requestedState = creationState(values.state);
-  const { role, project, readiness } = issueWriter(values, false);
+  const { role, project, readiness } = issueWriter(values);
   const priority = requestedState === 'backlog' && values.priority === undefined ? null : requestedPriority(project.priorities, values.priority ?? '');
   const title = String(values.title).trim();
   if (!title || title.length > 256 || Array.from(title).some(character => character.charCodeAt(0) < 32)) throw new VerbRefusal('Title must be non-empty, single-line and at most 256 characters');

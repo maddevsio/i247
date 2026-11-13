@@ -119,7 +119,7 @@ it('rejects failed readbacks and handles no waiting label and missing body safel
 
 it('never automatically promotes backlog even with closed dependencies and a waiting label', () => {
   issues.get(9)!.labels.push({ name: 'backlog' });
-  expect(() => readyTask(settings(), 9)).toThrow('Only root may leave backlog');
+  expect(() => readyTask(settings(), 9)).toThrow('Only supervisor may leave backlog');
   expect(readyDependents(settings())).toEqual({ promoted: [], deferred: [], discoveryError: null });
   expect(writes).toEqual([]);
 });
@@ -162,7 +162,7 @@ it('promotes and admits using resolved label policy, with encoded transport and 
   expect(readyDependents(selected).promoted).toEqual([9]);
   expect(issues.get(9)!.labels).toEqual([{ name: 'custom' }, { name: 'available' }]);
   expect(readyTask(selected, 9).changed).toBe(false);
-  expect(() => readyTask(selected, 11)).toThrow('Only root');
+  expect(() => readyTask(selected, 11)).toThrow('Only supervisor');
   expect(admissionRefusal(['available'], policy)).toBeNull();
   expect(admissionRefusal(['ready'], policy)).toContain('ready label required');
   expect(admissionRefusal(['available', 'needs / dependency'], policy)).toContain('waiting blocks');

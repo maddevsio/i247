@@ -57,7 +57,7 @@ it.each([
   ['missing section', ownerBoardFixture.body.replace('## In scope', '## Other'), ['ready'], 'not a factory task: Expected section 2'],
   ['priority conflict', ownerBoardFixture.body, ['ready', 'priority:high', 'priority:low'], 'Priority label conflict'],
   ['unlabelled', ownerBoardFixture.body, [], 'triage: label ready or backlog'],
-  ['backlog', ownerBoardFixture.body, ['backlog'], 'backlog — root moves to ready'],
+  ['backlog', ownerBoardFixture.body, ['backlog'], 'backlog — supervisor moves to ready'],
   ['waiting', ownerBoardFixture.body, ['waiting'], 'waiting blocks assignment'],
 ] as const)('gives matching board and task-status admission for %s', (_shape, source, labels, expected) => {
   const row = { ...ownerBoardFixture.issue(1, null, source), labels: labels.map(name => ({ name })) };

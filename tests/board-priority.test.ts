@@ -13,7 +13,7 @@ const fixtureFile = scopedConfigFile();
 it('renders live-format findings separately and requires every row to be closed', () => {
   const finding = (number: number, state: string, updated = '2026-11-09T00:00:00Z') => ({
     ...ownerBoardFixture.issue(number), title: 'Finding [race]: Race', labels: [{name: 'finding'}], updated_at: updated,
-    body: `**Owner:** root.
+    body: `**Owner:** supervisor.
 
 | # | Problem | Seen | Fix | Status |
 | --- | --- | --- | --- | --- |

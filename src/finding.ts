@@ -48,7 +48,7 @@ export function runFinding(values: Record<string, string | boolean | undefined>,
 function findingInput(values: Record<string, string | boolean | undefined>, positionals: string[]) {
   const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'class', 'fixed-by', 'format', 'row', 'status', 'problem'];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || !values.config || !values.project || !values.role || !values.session || !values.title || !values['input-file']) throw new Error('finding requires config, project, trusted role/session, class, title and input-file; no extra arguments');
-  const { project, readiness } = issueWriter(values, true);
+  const { project, readiness } = issueWriter(values);
   const kind = String(values.class);
   if (!project.findingClasses.includes(kind)) throw new Error('Invalid finding class');
   const requestedRow = values.row === undefined ? undefined : z.coerce.number().int().positive().safe().parse(values.row);
