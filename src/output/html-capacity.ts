@@ -1,4 +1,4 @@
-import type { CapacitySnapshot } from '../capacity-schema.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { htmlBars, htmlFacts } from './html.js';
 
 export function capacityHtml(snapshot: CapacitySnapshot): string {

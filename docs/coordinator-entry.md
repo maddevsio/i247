@@ -22,7 +22,7 @@ reads open GitHub tasks, ownership bindings, publications and next actions.
 Private agent memory is not a source of factory rules. Record material facts as
 supported decisions or comments; there is no off-record handover section.
 
-See the [configuration schema](../src/config.ts) for
+See the [configuration schema](../src/config/config.ts) for
 operatingRules fields. Briefing filters rules by caller role; handover shows
 coordinator rules. Closed expiry issues mark rules expired with removal guidance;
 unavailable observations remain unknown. Remove expired entries through reviewed

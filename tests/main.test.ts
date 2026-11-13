@@ -1,11 +1,11 @@
-import { catalogFixture, nativePage, nativeRate, nativeTaskFixture, setNativePriority } from './native-fixture.js';
-import * as configFile from '../src/tracked-config.js';
+import { catalogFixture, nativePage, nativeRate, nativeTaskFixture, setNativePriority } from './fixtures/native-fixture.js';
+import * as configFile from '../src/config/tracked-config.js';
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { temporaryDirectory } from './temp-directory.js';
-import { fixtureFile, expectSingleRefusal } from './main-fixture.js';
+import { temporaryDirectory } from './fixtures/temp-directory.js';
+import { fixtureFile, expectSingleRefusal } from './fixtures/main-fixture.js';
 
 it.each(['review', 'decide'])('reports oversized %s notes through the real entry point without GitHub access', command => {
   const directory = temporaryDirectory('oversize-notes-');

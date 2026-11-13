@@ -1,4 +1,4 @@
-import { assignmentAlias } from '../agent-alias.js';
+import { assignmentAlias } from '../bootstrap/agent-alias.js';
 
 type Identity = { role: string; workCycle: number; owner: string; sessionId: string };
 

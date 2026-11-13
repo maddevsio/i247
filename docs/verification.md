@@ -23,17 +23,17 @@ require their own assigned exact-revision/current-cycle decisions.
 `npm test` builds the current source before Vitest starts. The small process suite
 in `tests/main.test.ts` runs `dist/main.js` to check real exit codes, stdout,
 stderr and retry behavior without paying for a TypeScript loader on every case.
-`tests/main-input.test.ts` calls the same production `runMain` function for the
+`tests/config/tracked-config.main-input.test.ts` calls the same production `runMain` function for the
 parameter/config matrix, capturing process output and restoring process state.
 For direct `npx vitest` runs that include process tests, run `make build` first.
 
-Source launcher behavior remains covered in `tests/cli-launcher.test.ts` and
-`tests/bootstrap-launcher.test.ts`. Executable handoff checks live in
-`tests/bootstrap-handoffs.test.ts` and `tests/bootstrap-repositories.test.ts` so
+Source launcher behavior remains covered in `tests/quality/quick-check.cli-launcher.test.ts` and
+`tests/quality/quick-check.bootstrap-launcher.test.ts`. Executable handoff checks live in
+`tests/quality/quick-check.bootstrap-handoffs.test.ts` and `tests/bootstrap/bootstrap.bootstrap-repositories.test.ts` so
 Vitest can schedule them independently. Existing process and test timeouts and
 all quality thresholds are preserved.
 
-The [black-box checks](../tests/conformance/README.md) run only the built executable
+The [black-box checks](../tests/fixtures/conformance/README.md) run only the built executable
 against JSON scenarios and recorded GitHub process replies. Every `make check`
 includes one successful invocation per verb, validates its recorded response schema
 and checks its request trace (target at most 30 seconds). `make quick` includes that
