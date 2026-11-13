@@ -11,7 +11,7 @@ it('runs conservative static gates and related tests with local changed files', 
     .mockReturnValueOnce({ status: 0, stdout: 'src/a.ts\0', stderr: '' })
     .mockReturnValueOnce({ status: 0, stdout: 'tests/new.test.ts\0', stderr: '' });
   expect(quickCheck(execute)).toBe(true);
-  expect(execute.mock.calls.at(-1)).toEqual(['npm', ['exec', '--', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', 'src/a.ts', 'tests/new.test.ts']]);
+  expect(execute.mock.calls.at(-1)).toEqual(['npm', ['exec', '--', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', 'src/a.ts', 'tests/new.test.ts', 'tests/quality/quick-check.npm-cache.test.ts']]);
   // Failed green-base observation selects full local phases, rather than permitting skips.
   expect(execute.mock.calls.some(call => call[1].includes('healthgate'))).toBe(true);
 });

@@ -5,8 +5,6 @@ import { checkBrief, checkMarkdown, parseCheckResult } from '../quality/check-re
 import type { CheckResult } from '../quality/check-result.ts';
 import { executeStages, collectMetrics, persistCheck, boundedDiagnostic } from '../quality/check-execution.ts';
 import { markdownCodeBlock } from '../quality/check-markdown.ts';
-import { checkDocumentation } from './ci-documentation.ts';
-import { computeCiPlan, selectedPhase } from './ci-plan.ts';
 import { verifyCandidate } from './ci-identity.ts';
 
 /** Phase adapter keeps cache/install policy in the workflow; all phases share one report. */
@@ -30,7 +28,6 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
   }
   const persist = (value: CheckResult) => persistCheck(reportPath, value);
   if (phase === 'identity') return verifyCiIdentity(result, env, persist);
-  if (phase === 'plan') return recordPlan(result, env, persist);
   if (plannedSkip(result, phase)) return true;
   if (phase === 'summary') {
     for (const name of result.expected_stages) {
@@ -92,19 +89,6 @@ function phaseCommands(phase: string, script: string, directory: string, conform
   return phase === 'install' ? [{ name: 'install', command: 'npm', args: ['ci'] }] : gates.filter(name => phase === 'gates' || name === phase).map(name => ({
     name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],
   }));
-}
-
-function recordPlan(result: CheckResult, env: NodeJS.ProcessEnv, persist: (value: CheckResult) => void): boolean {
-  const plan = computeCiPlan(env);
-  result.expected_stages.push('plan', 'smoke');
-  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `selective=${plan.selective}\n`);
-  result.stages.push({ name: 'plan', status: 'passed', duration_ms: 0, diagnostic: plan.reason, metrics: { reason: plan.reason, phases: result.expected_stages.filter(name => selectedPhase(plan, name)).join(', ') } });
-  for (const name of result.expected_stages.filter(name => !selectedPhase(plan, name))) {
-    result.stages.push({ name, status: 'skipped', duration_ms: null, diagnostic: `skipped: ${plan.reason}`, metrics: { reason: plan.reason } });
-  }
-  if (plan.selective) checkDocumentation(plan.files);
-  persist(result);
-  return true;
 }
 
 function plannedSkip(result: CheckResult, name: string): boolean {

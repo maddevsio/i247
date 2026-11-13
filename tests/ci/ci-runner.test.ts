@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import { runCiPlan } from '../../src/ci/ci-plan-runner.js';
 import { runCiPhase } from '../../src/ci/ci-runner.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { candidateSha } from '../fixtures/fixture.js';
@@ -112,7 +113,7 @@ it('plans selective documentation runs with visible skips and preserves exact re
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: base } as ReturnType<typeof spawnSync>)
     .mockReturnValueOnce({ status: 0, stdout: 'README.md\0' } as ReturnType<typeof spawnSync>)
     .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ workflow_runs: [{ head_sha: base, conclusion: 'success', event: 'push', head_branch: 'main' }] }) } as ReturnType<typeof spawnSync>);
-  expect(runCiPhase('plan', plannedEnv)).toBe(true);
+  expect(runCiPlan(plannedEnv)).toBe(true);
   expect(readFileSync(output, 'utf8')).toContain('selective=true');
   const planned = report();
   expect(planned).toMatchObject({ sha: candidateSha, run: '42', attempt: '1' });
@@ -131,8 +132,13 @@ it('plans selective documentation runs with visible skips and preserves exact re
 it('plans full on main and executes the built-verb smoke', () => {
   passingCommand();
   runCiPhase('identity', env);
-  expect(runCiPhase('plan', env)).toBe(true);
+  expect(runCiPlan(env)).toBe(true);
   expect(report().stages.at(-1)).toMatchObject({ name: 'plan', diagnostic: 'push to main' });
   expect(runCiPhase('smoke', env)).toBe(true);
   expect(spawnSync).toHaveBeenLastCalledWith('npm', ['exec', '--', 'vitest', 'run', 'tests/main.black-box-smoke.test.ts', '--coverage=false'], expect.anything());
+});
+
+it('refuses planning against a stale or malformed identity report', () => {
+  writeFileSync(join(temporary.path, 'ci-result.json'), JSON.stringify({ version: 0 }));
+  expect(() => runCiPlan(env)).toThrow('CI plan requires verified candidate identity');
 });
