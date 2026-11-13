@@ -423,14 +423,14 @@
     "verb": "deliver-queue",
     "fixture": "tests/github-inventory-queue.test.ts",
     "scenario": "queue one ready candidate",
-    "REST": 48,
+    "REST": 45,
     "GraphQL": 3,
-    "coreCost": 48,
+    "coreCost": 45,
     "coreUnknown": false,
     "graphqlCost": 1,
     "graphqlUnknown": true,
     "estimatedGraphqlCost": 1,
-    "secondaryCost": 75,
+    "secondaryCost": 72,
     "writes": 6
   },
   {
