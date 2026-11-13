@@ -41,7 +41,7 @@ contain commas or line breaks.
 values. Durations are milliseconds, NOTES limits count raw JavaScript string
 characters before trimming, and task input limits count UTF-8 bytes.
 
-See the [configuration schema](../src/config.ts)
+See the [configuration schema](../src/config/config.ts)
 for fields, local bounds and an executable configuration example.
 
 Capacity without `PROJECT` uses factory policy and retains its factory-wide quota
@@ -70,4 +70,4 @@ records the invariant boundary and deferred migration areas under #174.
 # Task priorities
 
 See [priority ranking and switches](task-verbs.md) for the current behavior and
-the [schema](../src/config.ts) for accepted configuration.
+the [schema](../src/config/config.ts) for accepted configuration.

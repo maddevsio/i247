@@ -244,7 +244,7 @@ Use `i247 <verb> --help` / `--schema` for commands.
 `i247 config reference --format text|md|html` renders a compact configuration
 reference from the current schema; `i247 config show --project i247` shows
 effective operational values. See the [commented example](examples/factory.yaml),
-[config schema](src/config.ts) and [workflow](.github/workflows/check.yml).
+[config schema](src/config/config.ts) and [workflow](.github/workflows/check.yml).
 Generated reference documents are not committed or generated during delivery.
 
 Migration for running agents (#286): factory Make targets have been removed.

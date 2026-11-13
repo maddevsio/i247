@@ -86,7 +86,7 @@ repository, use the repository-bootstrap PR and a real bootstrap issue; finish
 these prerequisites before installing the runtime.
 
 Start from the commented [factory configuration example](../examples/factory.yaml)
-and [input schema](../src/config.ts). Set the real project
+and [input schema](../src/config/config.ts). Set the real project
 root, repository, publishing login, role profiles, context, independent decision
 criteria and existing smoke selectors. Keep CONFIG and PROJECT consistent in
 all commands below; the example paths here remain illustrative.
@@ -185,7 +185,7 @@ In the coordinator's trusted session, dry-run first, then publish:
 ```
 
 Read [priority ranking and admission](task-verbs.md) before choosing a configured
-priority; the [configuration schema](../src/config.ts)
+priority; the [configuration schema](../src/config/config.ts)
 lists accepted fields and defaults.
 
 If your T3 environment does not expose `T3CODE_THREAD_ID`, replace it with the

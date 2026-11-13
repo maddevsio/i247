@@ -1,7 +1,7 @@
-import type { CapacitySnapshot } from '../capacity-schema.js';
-import type { projectBoard } from '../board.js';
-import type inventory from '../github-inventory.json';
-import { ownerReportHtml, type OwnerReport } from '../owner-report.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import type { projectBoard } from '../board/board.js';
+import type inventory from '../github/github-inventory.json';
+import { ownerReportHtml, type OwnerReport } from '../bootstrap/owner-report.js';
 import { capacityHtml } from './html-capacity.js';
 import { boardHtml, findingsHtml } from './html-board.js';
 import { inventoryHtml } from './html-inventory.js';

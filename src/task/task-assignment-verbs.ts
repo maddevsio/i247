@@ -1,0 +1,87 @@
+import * as decisionAssignment from '../github/github-decision-assignment.js';
+import type { VerbContext } from './task-verb-context.js';
+import { githubGraphqlQuota } from '../github/github-graphql.js';
+import * as nativePolicy from '../native/native-policy.js';
+import { nativePriority, readNativeIssue } from '../native/native-read.js';
+import { nativeCatalog } from '../native/native-catalog.js';
+import { requireNativeDependencies } from '../native/native-admission.js';
+
+import { agentAlias, assignmentAlias } from '../bootstrap/agent-alias.js';
+import type { FactoryConfig } from '../config/config.js';
+import * as githubProcess from '../github/github-process.js';
+import { GithubReserve, VerbRefusal } from '../cli/verb-refusal.js';
+
+import type { OwnedVerbInput } from './task-verb-input.js';
+import type { ReceiptContext } from './task-verb-receipt.js';
+
+type AssignmentInput = Extract<OwnedVerbInput, { command: 'task-assign' }>;
+
+function checkAssignmentReserve(context: ReceiptContext, input: AssignmentInput) {
+  const { config, settings } = context;
+  const native = readNativeIssue(settings.repository, input.issue);
+  if (!Object.values(context.policies).some(policy => policy.roles.includes(input.targetRole))) requireNativeDependencies(native);
+  const catalog = nativeCatalog(settings.repository);
+  nativePolicy.validatePriorityCatalog(config.projects[input.projectId].priorities, catalog);
+  const core = githubProcess.githubCore();
+  const { reserve, graphqlReserve } = config.projects[input.projectId].capacity.github;
+  const graphql = githubGraphqlQuota();
+  const privileged = nativePolicy.priorityPolicy(config.projects[input.projectId].priorities, nativePriority(native, catalog.field.id))?.useCapacityReserve;
+  if (graphql && graphql.remaining < graphqlReserve && !privileged) throw new GithubReserve(`GitHub GraphQL reserve: ${graphql.remaining} left < ${graphqlReserve}, resets ${graphql.resets_at.slice(11, 16)}`);
+  if (core && core.remaining < reserve && !privileged) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
+}
+
+function assignmentOwner(context: ReceiptContext, input: AssignmentInput, purpose: string | undefined) {
+  const { state } = context;
+  return agentAlias(input.targetRole, input.issue, purpose ? state!.assignment!.workCycle : (state?.assignment?.workCycle ?? 0) + 1, purpose ? state!.decisionAssignments.filter(a => a.role === input.targetRole && a.workCycle === state!.assignment!.workCycle).length + 1 : 1);
+}
+
+function threadReference(config: FactoryConfig, session: string) {
+  return `t3-thread://${config.t3?.environmentId ? `v2/${encodeURIComponent(config.t3.environmentId)}/` : 'thread/'}${encodeURIComponent(session)}`;
+}
+
+function assignmentScope(context: VerbContext, purpose: string | undefined) {
+  const { settings, policies } = context;
+  return settings.outcomes.filter(row => !purpose || (policies[purpose].criterion ? row.id === policies[purpose].criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))).map(row => row.id);
+}
+
+export function assignOperation(context: ReceiptContext, input: AssignmentInput) {
+  const { config, policies, state, common, requestId } = context;
+  checkAssignmentReserve(context, input);
+  const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
+  if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
+  return { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,
+    targetOwner: assignmentOwner(context, input, purpose), targetRole: input.targetRole, targetSession: input.targetSession, targetReference: threadReference(config, input.targetSession),
+    scope: assignmentScope(context, purpose) };
+}
+
+export function releaseOperation(context: ReceiptContext, input: Extract<OwnedVerbInput, { command: 'task-release' }>) {
+  const { state, common, issue } = context;
+  const matches = [state?.assignment, ...state?.decisionAssignments ?? []].filter(a => a?.active && a.role === input.targetRole);
+  if (matches.length !== 1) throw new VerbRefusal('Exactly one active assignment of the requested role required');
+  return { ...common, action: 'release', assignmentId: matches[0]!.id, workCycle: matches[0]!.workCycle, disposition: 'stopped', reason: 'Coordinator released current role assignment', reference: issue.html_url };
+}
+
+
+/** Completed identical assignments need neither a new receipt nor publication. */
+export function alreadyAssigned(context: VerbContext) {
+  const { input, state, policies, settings } = context;
+  if (input.command !== 'task-assign' || !state?.assignment?.active) return;
+  const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
+  const scope = assignmentScope(context, purpose);
+  const assignment = (purpose ? state.decisionAssignments : [state.assignment]).find(a =>
+    a.active && a.workCycle === state.assignment!.workCycle && a.role === input.targetRole
+    && a.sessionId === input.targetSession && a.scope.length === scope.length && scope.every(id => a.scope.includes(id)));
+  if (!assignment && [state.assignment, ...state.decisionAssignments].some(a => a.active && a.role === input.targetRole)) throw new VerbRefusal('Decision scope already assigned or primary ownership conflicts; next: coordinator releases the current assignment before assigning a different session or scope');
+  if (!assignment || state.requests.some(r => r.publication?.status === 'pending' || r.command?.finishedAt === null)) return;
+  if (assignmentLabelDrift(context, purpose)) return;
+  if (purpose) decisionAssignment.requireDecisionAssignment(settings, state, purpose);
+  const alias = assignmentAlias(input.issue, assignment);
+  return { command: input.command, requestId: assignment.id, alias,
+    result: { status: 'already assigned', changed: false, assignment },
+    next: `already assigned; Title the assigned thread: ${alias}` };
+}
+
+function assignmentLabelDrift(context: VerbContext, purpose: string | undefined) {
+  const label = context.settings.issueStateLabels?.['in-progress'].name;
+  return !purpose && label && context.labels.some(row => row.name === label) !== (context.nativeState !== 'closed');
+}
