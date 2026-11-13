@@ -1,15 +1,17 @@
+import { checkDocumentation } from '../ci/ci-documentation.js';
+import { computeCiPlan, selectedPhase } from '../ci/ci-plan.js';
 import { spawnSync } from 'node:child_process';
 
-/** Static gates always run; related tests use the merge base and include uncommitted changes. */
+/** Shared conservative phase plan; local code checks retain related tests without coverage. */
 export function quickCheck(execute = (command: string, args: string[]) => spawnSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })) {
-  const base = execute('git', ['merge-base', 'HEAD', 'origin/main']);
-  if (base.status !== 0) return false;
-  const changes = execute('git', ['diff', '--name-only', '-z', base.stdout.trim()]);
-  const untracked = execute('git', ['ls-files', '--others', '--exclude-standard', '-z']);
-  if (changes.status !== 0 || untracked.status !== 0) return false;
-  const files = [...new Set((changes.stdout + untracked.stdout).split('\0').filter(Boolean))];
-  const commands = ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate'].map(name => ['run', name]);
-  if (files.length) commands.push(['run', 'build'], ['exec', '--', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', ...files]);
+  const plan = computeCiPlan(process.env, true, execute);
+  process.stdout.write(`CI plan: ${plan.reason}\n`);
+  const files = plan.files;
+  if (plan.selective) checkDocumentation(files);
+  const commands = ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate'].filter(name => selectedPhase(plan, name)).map(name => ['run', name]);
+  if (!plan.selective) commands.push(['run', 'build'], files.length
+    ? ['exec', '--', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', ...files, 'tests/quality/quick-check.npm-cache.test.ts']
+    : ['exec', '--', 'vitest', 'run', '--coverage=false']);
   for (const args of commands) {
     const result = execute('npm', args);
     process.stdout.write(result.stdout);
