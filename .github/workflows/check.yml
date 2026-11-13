@@ -35,6 +35,7 @@ concurrency:
   group: ${{ (inputs.candidate_ref || github.ref) == 'main' && format('check-main-{0}', github.run_id) || (inputs.candidate_ref || github.ref) == 'refs/heads/main' && format('check-main-{0}', github.run_id) || format('check-{0}', inputs.candidate_ref && format('refs/heads/{0}', inputs.candidate_ref) || github.ref) }}
   cancel-in-progress: ${{ (inputs.candidate_ref || github.ref) != 'main' && (inputs.candidate_ref || github.ref) != 'refs/heads/main' }}
 permissions:
+  actions: read
   contents: read
   pull-requests: read
 jobs:
@@ -65,6 +66,9 @@ jobs:
       - name: Verify candidate identity
         timeout-minutes: 5
         run: make ci-check PHASE=identity
+      - name: plan
+        id: plan
+        run: make ci-check PHASE=plan
       - name: Select untrusted local npm content
         id: local
         shell: bash
@@ -143,8 +147,11 @@ jobs:
         run: make ci-check PHASE=tests
       - name: build
         run: make ci-check PHASE=build
+      - name: smoke
+        run: make ci-check PHASE=smoke
       - name: conformance
-        if: inputs.expected_merge != '' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        # Explicit exact-head dispatch is the factory's delivery-candidate run.
+        # The plan records docs/ADR skips; main pushes always select the matrix.
         run: make ci-check PHASE=conformance
       - name: Stage content backup after gates
         if: success() && steps.cloud.outputs.cache-hit != 'true'
@@ -166,7 +173,7 @@ jobs:
         if: always()
         run: make ci-check PHASE=summary
       - name: Report source health and complexity
-        if: always() && steps.install.outcome == 'success'
+        if: always() && steps.install.outcome == 'success' && steps.plan.outputs.selective != 'true'
         continue-on-error: true
         shell: bash
         run: |

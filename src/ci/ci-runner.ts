@@ -28,6 +28,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
   }
   const persist = (value: CheckResult) => persistCheck(reportPath, value);
   if (phase === 'identity') return verifyCiIdentity(result, env, persist);
+  if (plannedSkip(result, phase)) return true;
   if (phase === 'summary') {
     for (const name of result.expected_stages) {
       if (!result.stages.some(stage => stage.name === name)) result.stages.push({ name, status: 'unknown', duration_ms: null, diagnostic: null, metrics: {} });
@@ -37,7 +38,8 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     appendFileSync(env.GITHUB_STEP_SUMMARY!, checkMarkdown(checkBrief(result)));
     return true;
   }
-  const commands = phaseCommands(phase, script(), directory, base.expected_stages.includes('conformance'));
+  const commands = phaseCommands(phase, script(), directory, result.expected_stages.includes('conformance'))
+    .filter(command => !plannedSkip(result, command.name));
   return executeStages(result, commands, persist, (command, args) => {
     const observed = spawnSync(command, args, { encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024,
       env: { ...env, GITHUB_STEP_SUMMARY: '' } });
@@ -78,7 +80,8 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
 
 function phaseCommands(phase: string, script: string, directory: string, conformance: boolean) {
   const gates = gateCommands(script);
-  if (!['install', 'gates', ...gates, ...(conformance ? ['conformance'] : [])].includes(phase)) throw new Error('Unknown CI phase');
+  if (!['install', 'gates', 'smoke', ...gates, ...(conformance ? ['conformance'] : [])].includes(phase)) throw new Error('Unknown CI phase');
+  if (phase === 'smoke') return [{ name: phase, command: 'npm', args: ['exec', '--', 'vitest', 'run', 'tests/main.black-box-smoke.test.ts', '--coverage=false'] }];
   if (phase === 'conformance') return [{ name: phase, command: 'npm', args: ['run', 'conformance'] }];
   if (phase === 'gates' || phase === gates[0]) {
     for (const path of ['coverage/coverage-summary.json', join(directory, 'tests.json'), 'dist/code-quality/duplicates/jscpd-report.json', 'dist/code-quality/deadcode/basta-report.json']) rmSync(path, { force: true });
@@ -86,4 +89,8 @@ function phaseCommands(phase: string, script: string, directory: string, conform
   return phase === 'install' ? [{ name: 'install', command: 'npm', args: ['ci'] }] : gates.filter(name => phase === 'gates' || name === phase).map(name => ({
     name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],
   }));
+}
+
+function plannedSkip(result: CheckResult, name: string): boolean {
+  return result.stages.some(stage => stage.name === name && stage.status === 'skipped' && !!stage.diagnostic?.startsWith('skipped: '));
 }

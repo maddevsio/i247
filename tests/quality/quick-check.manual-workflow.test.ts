@@ -9,6 +9,7 @@ it('keeps stable required job, explicit title inputs and one always-generated st
     'cancel-in-progress': "${{ (inputs.candidate_ref || github.ref) != 'main' && (inputs.candidate_ref || github.ref) != 'refs/heads/main' }}",
   });
   expect(Object.keys(workflow.on)).toEqual(['push', 'workflow_dispatch']);
+  expect(workflow.permissions.actions).toBe('read');
   expect(workflow.on.push).toEqual({ branches: ['main'] });
   expect(workflow.on.workflow_dispatch.inputs.expected_sha).toMatchObject({ required: true, type: 'string' });
   expect(workflow['run-name']).toContain('inputs.candidate_short_sha || github.sha');
@@ -21,6 +22,7 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(steps.find(step => step.name === 'conformance')?.if).toContain("inputs.expected_merge != ''");
   expect(steps[0].with?.['fetch-depth']).toBe(0);
   expect(steps.find(step => step.name === 'Verify candidate identity')?.run).toBe('make ci-check PHASE=identity');
+  expect(steps.find(step => step.name === 'plan')).toMatchObject({ id: 'plan', run: 'make ci-check PHASE=plan' });
   const install = steps.find(step => step.name === 'Install locked dependencies')!;
   const gates = ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build'];
   expect(steps.filter(step => gates.includes(step.name ?? '')).map(step => step.name)).toEqual(gates);
@@ -39,6 +41,8 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(steps.indexOf(install)).toBeLessThan(steps.findIndex(step => step.name === 'adr'));
   expect(steps.find(step => step.uses === 'actions/setup-node@v4')?.with).toEqual({ 'node-version': '22' });
   expect(steps.find(step => step.name === 'Generated check summary')).toMatchObject({ if: 'always()', run: 'make ci-check PHASE=summary' });
+  expect(steps.find(step => step.name === 'conformance')).toMatchObject({ run: 'make ci-check PHASE=conformance' });
+  expect(steps.find(step => step.name === 'conformance')?.if).toBeUndefined();
   const health = steps.find(step => step.name === 'Report source health and complexity')!;
   expect(health.run).toContain('make ci-check PHASE=health-summary');
   expect(health.run).not.toContain('```');
