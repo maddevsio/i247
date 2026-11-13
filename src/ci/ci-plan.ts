@@ -21,6 +21,7 @@ export function computeCiPlan(env: NodeJS.ProcessEnv, local = false,
   rules = () => JSON.parse(readFileSync('.ci-plan.json', 'utf8')) as Rules): CiPlan {
   let changed: string[] = [];
   try {
+    if (env.EXPECTED_MERGE) return { reason: 'merge-result candidate', selective: false, files: [] };
     if (env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF_NAME === 'main') return { reason: 'push to main', selective: false, files: [] };
     const run = (command: string, args: string[]) => {
       const result = execute(command, args);

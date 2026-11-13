@@ -16,7 +16,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   const ownership = readinessOwner(metadata);
   const recommendation = readinessRecommendation(first);
   return { version: 1, kind: 'pr-readiness', repository: config.repository, pr: facts.pull.number,
-    scope: config.scopeLabel, bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: ownership.cycle,
+    strategy: config.delivery.freshness, scope: config.scopeLabel, bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: ownership.cycle,
     disposition: pullDisposition(facts.pull),
     owner: ownership.owner,
     wait: recommendation.wait,
@@ -36,7 +36,7 @@ function readinessBlockers(config: ReadinessConfig, facts: PrObservation, rows: 
   const blockers = scopedBlockers(rows);
   appendCiBlockers(facts, verifiedCi, blockers);
   if (pending) blockers.unshift({ criterion: 'Publication pending', owner: config.bodyWriter, next: `Retry operation ${pending.id} with the same request` });
-  appendIntegrationBlockers(facts, blockers);
+  appendIntegrationBlockers(config, facts, blockers);
   return blockers;
 }
 
@@ -48,10 +48,10 @@ function appendCiBlockers(facts: PrObservation, verifiedCi: ReturnType<typeof ci
 
 }
 
-function appendIntegrationBlockers(facts: PrObservation, blockers: ReturnType<typeof scopedBlockers>) {
+function appendIntegrationBlockers(config: ReadinessConfig, facts: PrObservation, blockers: ReturnType<typeof scopedBlockers>) {
   const metadata = facts.metadata;
-  const integration = prIntegration(facts.pull, facts.behind, metadata?.assignment?.owner);
-  if (!facts.pull.merged && facts.pull.state === 'open' && facts.behind === null && !integration) {
+  const integration = prIntegration(facts.pull, facts.behind, metadata?.assignment?.owner, config.delivery.freshness);
+  if (!facts.pull.merged && facts.pull.state === 'open' && facts.behind === null && config.delivery.freshness === 'head-contains-base' && !integration) {
     blockers.unshift({ criterion: 'Base ancestry unknown', owner: 'Implementer',
       next: 'Merge the PR base branch, rerun CI, task-result' });
   }

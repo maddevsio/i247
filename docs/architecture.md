@@ -47,7 +47,11 @@ trusted coordinator/supervisor identity and released code; invalid keys and
 values refuse before any store write. See the operational configuration ADR.
 
 Delivery ordering is owned by `delivery.ts` through the narrow `DeliveryForge`
-interface. The GitHub adapter keeps publication guards, merge/readback, branch
+interface. The GitHub adapter persists the observed merge/base tuple before the merge,
+then records a post-merge first-parent comparison and warns on a mismatch or
+unavailable proof. This detects an accepted residual race; no atomic base guard
+is claimed. Already-merged recovery does not request new merge-result CI.
+The adapter keeps publication guards, merge/readback, branch
 cleanup, issue closure, durable delivery recording, label refresh and dependent
 promotion in their existing order. Its owned readiness query reads the candidate,
 issue decision metadata, live default-base comparison and head check suites in
@@ -55,8 +59,11 @@ one GraphQL request (176 bounded connection nodes, estimated one primary point).
 Large connections fall back to the previous paginated readers and their existing
 refusals; inconsistent candidate identities refuse. Native CI
 retains the independent REST job-attempt membership verification used by the board;
-GraphQL CheckRun does not expose an attempt. The normal candidate snapshot therefore
-uses at most two calls: one GraphQL query and one REST attempt-membership check.
+GraphQL CheckRun does not expose an attempt. With `head-contains-base`, the normal candidate snapshot uses at most two
+calls: one GraphQL query and one REST attempt-membership check. The default
+`merge-result` strategy additionally observes the generated merge and its ordered
+parents, current base, and tuple-bound workflow run/jobs. Immediately before merge,
+the forge rechecks current-base merge CI without changing the PR head.
 Pagination and additional workflow runs are exceptional paths that make extra
 reads while preserving existing readiness verdicts and refusals; the normal-path
 budget does not create a new refusal condition. Already verified exact-head CI in the

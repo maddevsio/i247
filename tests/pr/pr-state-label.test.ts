@@ -18,6 +18,7 @@ afterEach(() => vi.restoreAllMocks());
 function labeled() {
   const f = githubFixture();
   const example = loadConfig(new URL('../../config/i247.yaml', import.meta.url).pathname).projects.i247.githubReadiness!;
+  example.delivery = { freshness: 'head-contains-base' };
   const config = observation.readinessForIssue(example, 8);
   const facts = observation.observePr(config, 17);
   facts.pull.draft = false;
@@ -217,4 +218,16 @@ it('emits JSON after verified release and keeps primary membership when a decisi
     expect(f.state().assignment!.active).toBe(true);
     expect(f.state().decisionAssignments[0].active).toBe(false);
   } finally { file.remove(); }
+});
+
+it('keeps a clean behind merge-result candidate eligible without head integration', () => {
+  const { config, facts, rows } = labeled();
+  config.delivery = { freshness: 'merge-result' };
+  for (const behind of [null, 2]) {
+    facts.behind = behind;
+    facts.pull.mergeable_state = 'behind';
+    expect(stateLabels.prStateLabel(config, facts, rows)!.state).toBe('ready-to-deliver');
+  }
+  facts.pull.mergeable = false;
+  expect(stateLabels.prStateLabel(config, facts, rows)!.state).toBe('needs-update');
 });

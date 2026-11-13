@@ -6,6 +6,7 @@ import * as query from './board-query.js';
 import * as schema from './board-graphql-schema.js';
 import { boardPages, completeBoardLabels } from './board-pagination.js';
 import { completeNativeIssue, assertNativeIdentity } from '../native/native-read.js';
+import { ciSnapshot } from '../ci/ci.js';
 import { boardCi } from './board-ci.js';
 import type { FactoryConfig } from '../config/config.js';
 
@@ -29,7 +30,9 @@ export function observeBoard(project: FactoryConfig['projects'][string]) {
     || aliases.closesIssue(pull.body ?? '', settings.repository, issue.number))));
   const heads = settings.taskDefaults!.outcomes.some(row => row.source === 'ci') ? [...new Set(candidates.map(pull => pull.head.sha))] : [];
   const ciByHead = new Map<string, ReturnType<typeof boardCi>>();
-  if (heads.length) {
+  if (heads.length && settings.delivery.freshness !== 'head-contains-base') {
+    for (const pull of candidates) ciByHead.set(`${pull.head.sha}:${pull.number}`, ciSnapshot(settings, { sha: pull.head.sha, pr: String(pull.number) }));
+  } else if (heads.length) {
     const fields = heads.map(sha => `head${sha}:object(oid:"${sha}"){...on Commit{${query.boardSuiteFields}}}`);
     const data = z.object({ repository: z.record(z.string(), z.unknown()) }).parse(githubGraphqlRequest(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${fields.join(' ')}} rateLimit{cost remaining resetAt}}`, { owner, name })).repository;
     for (const sha of heads) ciByHead.set(sha, boardCi(settings, sha, data[`head${sha}`]));

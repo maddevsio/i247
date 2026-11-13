@@ -7,7 +7,7 @@ import { rankedPriorities } from '../task/task-priority.js';
 import { nativeCatalog } from '../native/native-catalog.js';
 import { validatePriorityCatalog } from '../native/native-policy.js';
 
-/** One bounded issue list and PR list plus one detail per linked PR; CI is shared for each candidate head. No writes. */
+/** One bounded issue list and PR list plus one detail per linked PR; CI is scoped to each candidate identity. No writes. */
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');

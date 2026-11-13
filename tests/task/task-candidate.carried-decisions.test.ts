@@ -152,3 +152,15 @@ it('retains carry-over and narrow re-check guidance in the current-candidate pro
   const state = f.state(); state.progress!.sha = candidateSha; f.setState(state);
   expect(current().next).toContain('git range-diff');
 });
+
+it('requests only merge-result CI for a current unchanged task head', () => {
+  const config = readinessForIssue(settings(), 8);
+  config.delivery = { freshness: 'merge-result' };
+  const state = f.state();
+  state.progress!.sha = candidateSha;
+  f.setState(state);
+  f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), identity: 'merge-result', pr: '17', base_sha: base, status: 'pending' });
+  const current = taskCandidate(config, projectTaskStatus(config, 8));
+  expect(current.phase).toBe('⏳ pending — merge-result CI required');
+  expect(current.next).toContain('retain task-result, review and acceptance');
+});
