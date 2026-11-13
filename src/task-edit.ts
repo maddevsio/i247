@@ -56,7 +56,6 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const state = bodyState.readBodyState(original.body, original.html_url);
   supersedePublications(settings, state, undefined, original.body);
   bodyState.refusePendingPublication(state, undefined, actor);
-  if (!state && values['input-file']) throw new VerbRefusal('task-edit requires existing managed metadata; no migration');
   const source = original.body;
   const sections = [[bodyState.metadataStart, bodyState.metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
     .flatMap(([start, end]) => {
@@ -64,15 +63,15 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
       return section ? [section] : [];
     }).sort((a, b) => a.start - b.start);
   if (sections.length === 2 && sections[0].end > sections[1].start) throw new VerbRefusal('Overlapping managed sections');
-  const existing = template.taskInput(requirementsText(original.body), locale);
-  if (!existing.links) throw new VerbRefusal('Existing task lacks header references; restore the template header');
+  const existing = template.taskInput(editHeaderSource(state, original.body, input, values), locale);
+  if (!existing.links) throw new VerbRefusal('Task lacks header references; run task-edit INPUT=<full-template.md> with the complete template header');
   const { text } = template.taskInput(input, locale, existing.links);
   const { body: requirements, ready } = template.renderTaskTemplate(settings.repository, locale, template.taskText(text, locale, project.policy.taskInputBytes), existing.links);
   const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
   if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto' && actor.role !== 'supervisor') throw new VerbRefusal('Only supervisor may leave backlog with task-edit STATE=auto');
   const labels = [...original.labels.map(l => l.name).filter(name => ![project.policy.taskReadyLabel, project.policy.taskWaitingLabel, project.policy.taskBacklogLabel].some(configured => taskLabelEqual(name, configured)) && (priority === undefined || !name.toLowerCase().startsWith('priority:'))), label, ...(priority === undefined ? [] : [`priority:${priority}`])];
   const body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
-  return { ...context, endpoint, schema, original, state, source, requirements, labels, body };
+  return { ...context, endpoint, schema, original, state, source: state ? source : body, requirements, labels, body };
 }
 
 function prepareEdit(edit: ReturnType<typeof observeEdit>) {
@@ -134,4 +133,9 @@ function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: 
   const { state, body, labels, values, number } = edit;
   const next = state?.assignment ? `Owner must run make task-reconcile PROJECT=${values.project} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${number}` : `Coordinator may assign task #${number}`;
   write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);
+}
+
+function editHeaderSource(state: bodyState.BodyState | null, body: string, input: string, values: EditValues) {
+  if (state || !values['input-file']) return requirementsText(body);
+  return input;
 }

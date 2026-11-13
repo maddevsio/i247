@@ -163,7 +163,7 @@ it('preserves literal Make commands in nested profile and launch options', () =>
 it.each(['factory', 'two-target'])('configures an independent supervisor profile in %s', name => {
   const config = loadConfig(name === 'factory' ? 'examples/factory.yaml' : targetExample);
   expect(config.roles.supervisor.profile).toBe('supervisor');
-  expect(config.profiles.supervisor).toEqual({ provider: 'claude', model: 'claude-opus-5-5' });
+  expect(config.profiles.supervisor).toEqual({ provider: 'claude', model: 'claude-opus-5-5', effort: 'medium' });
   const project = Object.keys(config.projects)[0];
   const source = startupContext(config, 'supervisor', project);
   const context = JSON.parse(source);
@@ -174,4 +174,13 @@ it.each(['factory', 'two-target'])('configures an independent supervisor profile
     for (const phrase of ['Owner (human)', 'Supervisor (supervising agent)', 'product/technical questions', 'scope and priority decisions within delegated authority', 'file tasks and findings', 'curate ADRs', 'relay owner decisions', 'Do not merge PRs, launch specialists past the coordinator or do routine coordinator work']) expect(output).toContain(phrase);
     expect(output).not.toContain('never ask the user');
   }
+});
+
+it('requires a stable delegate clientRequestId matching the full assignment alias in JSON and text briefing', () => {
+  const source = startupContext(configuration(), 'coordinator', 'example');
+  const guidance = JSON.parse(source).threadTitles;
+  expect(guidance).toContain('-c<cycle>');
+  expect(guidance).toContain('-<ordinal>');
+  expect(guidance).toContain('Set delegate_task clientRequestId to this exact assignment alias; reuse it unchanged when retrying the same launch.');
+  expect(renderBriefing(source)).toContain(guidance);
 });
