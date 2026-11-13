@@ -6,17 +6,17 @@ const milliseconds = z.number().int().positive().max(maximumTimerMilliseconds);
 const label = z.string().trim().min(1).max(50).regex(/^[^,\r\n]+$/);
 /** Operating defaults; platform boundaries are enforced separately. */
 export const policySchema = z.strictObject({
-  ciWaitInitialMs: milliseconds,
-  ciWaitMaxMs: milliseconds,
-  ciWaitTimeoutMs: milliseconds,
-  capacityReuseMs: milliseconds,
-  capacityFreshMs: milliseconds,
-  capacityHistoryMs: milliseconds,
-  taskReadyLabel: label,
-  taskWaitingLabel: label,
-  taskBacklogLabel: label,
-  decisionNotesCharacters: z.number().int().positive().safe(),
-  taskInputBytes: z.number().int().positive().safe(),
+  ciWaitInitialMs: milliseconds.describe("Initial read-only CI polling delay in milliseconds."),
+  ciWaitMaxMs: milliseconds.describe("Maximum CI polling delay in milliseconds."),
+  ciWaitTimeoutMs: milliseconds.describe("Read-only CI wait deadline in milliseconds."),
+  capacityReuseMs: milliseconds.describe("Successful capacity reuse age in milliseconds."),
+  capacityFreshMs: milliseconds.describe("Fresh capacity observation age in milliseconds."),
+  capacityHistoryMs: milliseconds.describe("Last-known capacity retention age in milliseconds."),
+  taskReadyLabel: label.describe("Ready task label."),
+  taskWaitingLabel: label.describe("Dependency-waiting task label."),
+  taskBacklogLabel: label.describe("Backlog task label."),
+  decisionNotesCharacters: z.number().int().positive().safe().describe("Maximum independent decision note characters."),
+  taskInputBytes: z.number().int().positive().safe().describe("Maximum task input UTF-8 bytes."),
 });
 export const defaultPolicy = {
   ciWaitInitialMs: 15000, ciWaitMaxMs: 60000, ciWaitTimeoutMs: 1800000,

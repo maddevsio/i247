@@ -1,5 +1,5 @@
 ---
-id: "0029"
+id: "0030"
 title: "Role briefings own communication rules and configured channel languages"
 status: accepted
 date: "2026-11-13"

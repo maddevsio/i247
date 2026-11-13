@@ -21,8 +21,8 @@ routine coordinator work. Routine work belongs to the coordinator and specialist
 the supervisor never fabricates their evidence. GitHub issues and explicit manual
 reconciliation define approved work.
 
-Configured profiles, roles and permissions are in the generated
-[configuration example](reference/configuration.md#factory-example).
+Configured profiles, roles and permissions are in the commented
+[configuration example](../examples/factory.yaml).
 The [coordinator profile](adr/active/0002-coordinator-profile.md) and
 [supervisor decision](adr/active/0018-supervisor-role.md) record accepted intent. Follow the
 [coordinator entry](coordinator-entry.md) or [worker protocol](worker-protocol.md)
