@@ -27,12 +27,15 @@ it('runs and persists phases, skips after failure, and always summarizes early o
   expect(budgetFixtures.assertBudget('preinstall dispatch identity', () => runCiPhase('identity', dispatch))).toBe(true);
   expect(report().pr).toBe('39');
   runCiPhase('identity', env);
+  runCiPlan(env);
   expect(runCiPhase('install', env)).toBe(true);
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'real command output', stderr: 'notes' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('gates', env)).toBe(true);
   expect(runCiPhase('conformance', env)).toBe(true);
+  runCiPhase('smoke', env);
+  runCiPhase('launcher', env);
   expect(runCiPhase('summary', env)).toBe(true);
-  expect(report().stages.every((stage: { status: string }) => stage.status === 'passed')).toBe(true);
+  expect(report().stages.filter((stage: { status: string }) => stage.status !== 'passed')).toEqual([]);
   expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain('✅ success');
   const calls = vi.mocked(spawnSync).mock.calls;
   expect(calls.some(call => call[1]?.includes('--reporter=json'))).toBe(true);
@@ -42,7 +45,7 @@ it('runs and persists phases, skips after failure, and always summarizes early o
   vi.mocked(spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('install', env)).toBe(false);
   runCiPhase('summary', env);
-  expect(report().stages.slice(0, 3)).toMatchObject([{ status: 'passed' }, { name: 'install', status: 'failed', diagnostic: 'Diagnostic unavailable' }, { status: 'unknown' }]);
+  expect(report().stages.slice(0, 3)).toMatchObject([{ status: 'passed' }, { name: 'plan', status: 'unknown' }, { name: 'install', status: 'failed', diagnostic: 'Diagnostic unavailable' }]);
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'wrong-sha' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('identity', env)).toBe(false);
   runCiPhase('summary', env);
@@ -137,7 +140,7 @@ it('plans selective documentation runs with visible skips and preserves exact re
   expect(readFileSync(output, 'utf8')).toContain('selective=true');
   const planned = report();
   expect(planned).toMatchObject({ sha: candidateSha, run: '42', attempt: '1' });
-  for (const name of ['tests', 'build', 'smoke', 'healthgate', 'duplicates', 'deadcode', 'conformance']) {
+  for (const name of ['tests', 'build', 'smoke', 'healthgate', 'duplicates', 'deadcode', 'launcher', 'conformance']) {
     expect(planned.stages.find((stage: { name: string }) => stage.name === name)).toMatchObject({ status: 'skipped', diagnostic: 'skipped: documentation' });
     vi.mocked(spawnSync).mockClear();
     expect(runCiPhase(name, plannedEnv)).toBe(true);
@@ -158,6 +161,8 @@ it('plans full on main and executes the built-verb smoke', () => {
   expect(report().stages.at(-1)).toMatchObject({ name: 'plan', diagnostic: 'push to main' });
   expect(runCiPhase('smoke', env)).toBe(true);
   expect(spawnSync).toHaveBeenLastCalledWith('npm', ['exec', '--', 'vitest', 'run', 'tests/main.black-box-smoke.test.ts', '--coverage=false'], expect.anything());
+  expect(runCiPhase('launcher', env)).toBe(true);
+  expect(spawnSync).toHaveBeenLastCalledWith(process.execPath, ['tests/fixtures/launcher/package-smoke.mjs'], expect.anything());
 });
 
 it('refuses planning against a stale or malformed identity report', () => {
@@ -209,4 +214,14 @@ it('lists skipped conformance and its reason in the ordinary PR report and CI su
   writeFileSync(dispatch.GITHUB_STEP_SUMMARY, '');
   runCiPhase('summary', dispatch);
   expect(readFileSync(dispatch.GITHUB_STEP_SUMMARY, 'utf8')).toMatch(/\| conformance \|[^\n]*skipped: head behind main/);
+});
+
+it('fails summary generation when workflow and report gate sets disagree', () => {
+  passingCommand();
+  runCiPhase('identity', env);
+  expect(() => runCiPhase('summary', env, () => 'npm run lint')).toThrow('Workflow gate stages do not match');
+  const changed = report();
+  changed.stages.push({ name: 'invented', status: 'passed', duration_ms: 0, diagnostic: null, metrics: {} });
+  writeFileSync(join(temporary.path, 'ci-result.json'), JSON.stringify(changed));
+  expect(() => runCiPhase('summary', env)).toThrow('Unexpected CI summary stage');
 });

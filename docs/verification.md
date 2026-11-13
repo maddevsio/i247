@@ -62,3 +62,20 @@ CI exposes each gate as a named job step in that same order, then tests and
 build. ci-status reports failed native steps while a run is pending; --wait
 streams the name immediately and the bounded failed-step log tail after the
 job ends. Missing logs remain unavailable and cannot change CI conclusions.
+
+## Test organisation
+
+Place tests beside their source domain under `tests/<domain>/`; name the file
+`<owner>.<behavior>.test.ts` when it supplements an owning module. Test the owning
+function with controlled clock, filesystem and process boundaries. CLI routing
+and parameter matrices call `runCli` or `runMain` in-process; use a subprocess
+when asserting real stdin, exit status, launcher handoff, process exclusion or
+retry environment. Keep a small executable smoke and the independent conformance
+matrix for protocol compatibility.
+
+Share fixtures only for the same boundary and reset their mutable state before
+each test. Prefer adding cases to a focused existing suite over another tiny file
+that reloads the whole CLI graph. Keep distinct module mock environments isolated.
+A consolidation must preserve every assertion and map original test names/files
+to their replacement; 100% coverage alone does not prove behavioral equivalence.
+See the [suite review](test-suite-review.md) for inventory and mapping evidence.
