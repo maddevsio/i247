@@ -69,6 +69,8 @@ it('accepts explicitly planned skips without calling them passed; unexplained or
   expect(checkBrief(report).status).toBe('unknown');
   report.stages.push(checkStage('plan', 'failed'));
   expect(checkBrief(report).status).toBe('failure');
+  report.stages.at(-1)!.status = 'unknown';
+  expect(checkBrief(report).status).toBe('unknown');
   report.stages.at(-1)!.status = 'passed';
   report.expected_stages.push('plan');
   expect(checkBrief(report).status).toBe('success');
