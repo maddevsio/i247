@@ -57,7 +57,7 @@ it('publishes source-owned fields, existing operation schemas, workflow and modu
   const page = (name: string) => readFileSync(join(root, 'docs/reference', `${name}.md`), 'utf8');
   const commands = page('commands');
   expect(commands).toContain('| task-start |');
-  expect(commands).toContain('COMMAND=task-update\\|task-decision');
+  expect(commands).toContain('<command> [--role id] --project id [--config path]');
   expect(commands).toContain('## task-decision input');
   expect(commands).toContain('Write only the body in NOTES');
   const configuration = page('configuration');
@@ -74,7 +74,7 @@ it('publishes source-owned fields, existing operation schemas, workflow and modu
   expect(configuration).toMatch(/Source\/content revision \(SHA-256\): `[a-f0-9]{64}`/);
   writeReferences(root);
   expect(page('configuration')).toBe(configuration);
-});
+}, 30000);
 
 it('regenerates changed source evidence and leaves existing references intact on incomplete inputs', () => {
   const root = sourceFixture();

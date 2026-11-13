@@ -2,8 +2,8 @@
 
 The design and per-verb baseline are recorded in
 [issue #278](https://github.com/maddevsio/project-24-7/issues/278#issuecomment-6832260708).
-`make github-inventory FORMAT=json` reads the same reviewed budget rows used by
-the owning-command budget tests. Default, `FORMAT=text` and `FORMAT=json` are
+`i247 github-inventory --format json` reads the same reviewed budget rows used by
+the owning-command budget tests. Default, `--format text` and `--format json` are
 Make smoke-tested with FORMAT absent from the inherited environment. The command
 performs no GitHub requests. Each row names one concrete fixture; pages, candidates,
 retries and lifecycle transitions can add work. The tests assert actual boundary

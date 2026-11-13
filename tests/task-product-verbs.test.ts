@@ -52,7 +52,7 @@ it('validates product evidence, optional human handoff and reserved human public
   expect(() => decide('acceptor', 'approve')).toThrow('verdict');
   settings.decisions!.acceptance.humanHandoff = true;
   expect(() => decide()).toThrow('For a human');
-  const notes = checked + '\n## For a human\nRun make help; check the advertised CLI commands.';
+  const notes = checked + '\n## For a human\nRun i247 help; check the advertised CLI commands.';
   decide('acceptor', 'reject', notes);
   expect(verbState.comments[0].body).toContain(notes);
   settings.decisions!.acceptance.kind = 'human';

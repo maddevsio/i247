@@ -31,8 +31,8 @@ it('reports pending publications with exact owner retry JSON and continues', asy
   edit(1, state => { state.requests[0].publication!.status = 'pending'; });
   edit(2, state => { state.requests[1].publication!.status = 'pending'; state.requests[1].tool = 'github.decision'; });
   expect(await run()).toMatchObject({ delivered: 1, entries: [
-    { next: expect.stringContaining('task-update PROJECT=example ROLE=implementer SESSION=builder') },
-    { next: expect.stringMatching(/task-decision PROJECT=example ROLE=reviewer SESSION=reviewer.*"requestId":"reviewer","action":"retry"/) },
+    { next: expect.stringContaining('task-update --project example --role implementer --session builder') },
+    { next: expect.stringMatching(/task-decision --project example --role reviewer --session reviewer.*"requestId":"reviewer","action":"retry"/) },
     { status: 'delivered' },
   ] });
 });

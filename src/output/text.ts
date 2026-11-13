@@ -1,7 +1,7 @@
 const clean = (value: string) => {
   const normalized = value.replace(/[\r\n]+/g, ' ').replace(/⛔/gu, '❔');
   const characters = Array.from(normalized);
-  return characters.length > 300 ? characters.slice(0, 300).join('') + '… (full: FORMAT=json)' : normalized;
+  return characters.length > 300 ? characters.slice(0, 300).join('') + '… (full: --format json)' : normalized;
 };
 
 /** Compact facts share escaping, omission and ordering; observation stays outside rendering. */
@@ -21,6 +21,6 @@ export function text(summary: string, value: object, next: string): string {
 }
 
 export function operation(command: string, result: unknown): string {
-  const { next = 'Inspect the result; FORMAT=json for full facts.', ...details } = result as { next?: string; status?: string; ready?: boolean; passed?: boolean };
+  const { next = 'Inspect the result; --format json for full facts.', ...details } = result as { next?: string; status?: string; ready?: boolean; passed?: boolean };
   return text(`${command} ${details.status ?? (details.ready === undefined ? details.passed === undefined ? 'result' : details.passed ? '✅ passed' : '❌ failed' : details.ready ? '✅ ready' : '❔ blocked')}`, details, next);
 }

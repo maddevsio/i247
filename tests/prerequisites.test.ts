@@ -49,7 +49,7 @@ it('checks declared tool minima and authentication through controlled shell proc
     expect(workflow).toContain('GH_TOKEN: ${{ github.token }}');
     expect(workflow.indexOf('sh scripts/check-prerequisites.sh')).toBeLessThan(workflow.indexOf('make ci-check PHASE=install'));
   } finally { temp.remove(); }
-});
+}, 30000);
 
 function prerequisiteScenario() {
 

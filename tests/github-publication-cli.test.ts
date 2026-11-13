@@ -66,9 +66,9 @@ it('renders write and guarded gate results in text using synthetic owned GitHub 
 it.each(['pr-status-update', 'pr-check', 'task-deliver'])('requires trusted startup identity before %s reads or writes', command => {
   const args = ['--config', join(githubCliState.dir, 'config.yaml'), '--project', 'example', '--pr', '17', '--issue', '8'];
   for (const identity of [[], ['--role', 'implementer'], ['--session', 'builder'], ['--role', ' ', '--session', 'builder'], ['--role', 'implementer', '--session', ' ']]) {
-    expect(() => cli.runCli([...args, ...identity, command], vi.fn())).toThrow(`make ${command} PROJECT=example ROLE=<role> SESSION=<thread> PR=17 ISSUE=8`);
+    expect(() => cli.runCli([...args, ...identity, command], vi.fn())).toThrow(`i247 ${command} --project example --role <role> --session <thread> --pr 17 --issue 8`);
   }
-  expect(() => cli.runCli([command], vi.fn())).toThrow(`make ${command} PROJECT=<project> ROLE=<role> SESSION=<thread> PR=<pr> ISSUE=<issue>`);
+  expect(() => cli.runCli([command], vi.fn())).toThrow(`i247 ${command} --project <project> --role <role> --session <thread> --pr <pr> --issue <issue>`);
   expect(() => cli.runCli([...args, ...(command === 'task-deliver' ? ['--sha', fixture.candidateSha] : []), '--role', 'observer', '--session', 'observer', command], vi.fn())).toThrow('Forbidden: github.update');
   expect(githubCliState.f.calls).toEqual([]);
 });
