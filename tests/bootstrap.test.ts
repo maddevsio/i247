@@ -159,3 +159,12 @@ it('preserves literal Make commands in nested profile and launch options', () =>
     expect(context.next).toContain("PROJECT='example'");
   }
 });
+
+it('requires a stable delegate clientRequestId matching the full assignment alias in JSON and text briefing', () => {
+  const source = startupContext(configuration(), 'coordinator', 'example');
+  const guidance = JSON.parse(source).threadTitles;
+  expect(guidance).toContain('-c<cycle>');
+  expect(guidance).toContain('-<ordinal>');
+  expect(guidance).toContain('Set delegate_task clientRequestId to this exact assignment alias; reuse it unchanged when retrying the same launch.');
+  expect(renderBriefing(source)).toContain(guidance);
+});
