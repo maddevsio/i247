@@ -1,3 +1,4 @@
+import { runCli } from '../src/cli.js';
 import { assertBudget } from './github-budget.js';
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
@@ -84,12 +85,23 @@ it('refuses an approved plan after organization field/type definitions drift', (
     expect(() => s.run({ apply: true, digest })).toThrow('definitions changed since dry run');
 }));
 
-it('renders a compact text plan with digest and next action', () => withReadOnlyScenario(s => {
-    s.run({ format: 'text' });
+it('renders the public migration dry run and an approved apply with cleanup and next action', () => {
+  const s = setup();
+  try {
+    s.source.body = '| Field | Value |\n| --- | --- |\n| Parent | — |\n| Depends on | — |\n| Blocks | — |\n\nTask.';
+    const flags = Object.entries({ ...s.values, format: 'text' }).flatMap(([key, value]) => ['--' + key, value]);
+    runCli(['metadata-migrate', ...flags], text => s.output.push(text));
     expect(s.output[0]).toContain('metadata-migrate dry run');
     expect(s.output[0]).toContain('digest:');
     expect(s.output[0]).toContain('next:');
-}));
+    expect(s.output[0]).toContain('cleanup: #1');
+    s.run();
+    s.run({ format: 'text', apply: true, digest: JSON.parse(s.output[1]).digest });
+    expect(s.output[2]).toContain('metadata-migrate apply');
+    expect(s.output[2]).toContain('completed: 2');
+    expect(s.source.body.trim()).toBe('Task.');
+  } finally { s.temp.remove(); }
+});
 
 function withReadOnlyScenario(run: (scenario: ReturnType<typeof setup>) => void) {
   const scenario = setup();

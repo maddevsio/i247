@@ -92,7 +92,7 @@ export function taskStatusMarkdown(status: ReturnType<typeof projectTaskStatus>)
   const lines = [`# Issue #${status.issue} — ${status.phase}`, '',
     `**Next:** ${short(status.next)}`, `**Owner:** ${escape(status.owner)}; cycle: ${status.cycle ?? 'unknown'}.`,
     `**Advisory:** ${status.advisory.admission.state} (${status.advisory.admission.reason}); overdue: ${status.advisory.overdue.state} (${status.advisory.overdue.reason}); ${short(status.advisory.admission.next)}`,
-    `**Depends:** ${status.dependencies.complete ? status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—' : 'unknown'}`,
+    `**Depends:** ${status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—'}`,
     ...status.commands.map(command => escape(command.summary)),
     `**Wait:** ${short(status.reason)}`, `**Trigger:** ${short(status.trigger)}`,
     ...(status.advisory.wait.detail ? [`**Owner wait:** ${short(status.advisory.wait.detail)}; **Next:** ${short(status.advisory.wait.next)}`] : []),

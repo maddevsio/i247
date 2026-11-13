@@ -65,3 +65,35 @@ it('refuses an empty edit request before observing or changing task metadata', (
   expect(() => runTaskEdit({ config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', 'input-file': '' }, ['task-edit'], () => undefined)).toThrow('task-edit requires');
   expect(s.calls).toHaveLength(0);
 }));
+
+it('preserves a concurrent body edit during native creation and keeps its receipt unfinished', () => nativeTaskCase(s => {
+  const transport = s.execute.getMockImplementation()!;
+  s.execute.mockImplementation((command, args, options) => {
+    const response = transport(command, args, options);
+    if (args?.includes('graphql') && JSON.parse(String(options?.input)).query.includes('setIssueFieldValue')) s.issue.body += '\nExternal change.';
+    return response;
+  });
+  expect(() => runTaskNew(s.values, ['task-new'], () => undefined)).toThrow('changed during native publication');
+  expect(s.issue.body).toContain('External change.');
+  expect(s.issue.labels).toEqual([{ name: 'waiting' }]);
+  expect(readBodyState(s.issue.body, s.issue.html_url)!.requests[0].command?.finishedAt).toBeNull();
+}));
+
+it.each(['body', 'labels'])('refuses completion after concurrent %s changes during a native edit', field => nativeTaskCase(s => {
+  runTaskNew(s.values, ['task-new'], () => undefined);
+  const original = s.execute.getMockImplementation()!;
+  s.execute.mockImplementation((command, args, options) => {
+    const response = original(command, args, options);
+    if (args?.includes('graphql') && JSON.parse(String(options?.input)).query.includes('updateIssue')) {
+      if (field === 'body') s.issue.body += '\nConcurrent requirements.';
+      else s.issue.labels.push({ name: 'external' });
+    }
+    return response;
+  });
+  const values = { config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', type: 'Bug' };
+  expect(() => runTaskEdit(values, ['task-edit'], () => undefined)).toThrow('Issue changed during native edit');
+  expect(s.native.issueType?.name).toBe('Bug');
+  expect(readBodyState(s.issue.body, s.issue.html_url)!.requests.at(-1)!.command?.finishedAt).toBeNull();
+  if (field === 'body') expect(s.issue.body).toContain('Concurrent requirements.');
+  else expect(s.issue.labels).toContainEqual({ name: 'external' });
+}));
