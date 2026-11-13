@@ -59,3 +59,21 @@ it('rechecks completed operations and refuses drift during final verification', 
   expect(process.calls).toHaveLength(2);
   expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
 });
+
+it('retries old-repository plans against renamed native targets and peer scope', () => {
+  const issue = nativeFixture();
+  issue.url = 'https://github.com/maddevsio/i247/issues/1';
+  const peer = { ...nativeFixture(2), url: 'https://github.com/maddevsio/i247/issues/2' };
+  const process = nativeProcess((query, variables) => {
+    if (query.includes('NativePeerScope')) return { node: { id: variables.id, repository: { nameWithOwner: 'maddevsio/i247' } }, rateLimit: nativeRate };
+    if (!query.startsWith('mutation')) return { repository: { issue }, rateLimit: nativeRate };
+    issue.parent = peer;
+    return { change: { clientMutationId: null } };
+  });
+  const plan = nativePlanFixture([{ kind: 'parent', issue: issue.id, from: null, to: peer.id }]);
+  plan.repository = 'maddevsio/project-24-7';
+  plan.targets[issue.id].repository = 'maddevsio/i247';
+  publishNativeBatch(plan); publishNativeBatch(plan);
+  expect(issue.parent?.id).toBe(peer.id);
+  expect(process.calls.filter(call => call.query.startsWith('mutation'))).toHaveLength(1);
+});

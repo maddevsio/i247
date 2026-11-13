@@ -1,3 +1,4 @@
+import { repositoryAlias } from './repository-alias.js';
 import { z } from 'zod';
 import { type Actor } from './authorization.js';
 import { type BodyState } from './github-body.js';
@@ -28,6 +29,6 @@ export function initialState(config: ReadinessConfig, actor: Actor, issue: numbe
 type LegacyRecord = ReturnType<typeof observeTask>['records'][number];
 function validateLegacyOwner(assignment: LegacyRecord['record'] | undefined, binding: LegacyRecord | undefined, url: string, actor: Actor, allowAssign: boolean, allowRelease: boolean) {
   if (assignment?.kind === 'assignment') {
-    if (assignment.issue !== url || binding?.record.kind !== 'binding-receipt' || (!allowRelease && (assignment.role !== actor.role || binding.record.threadId !== actor.sessionId))) throw new Error('Legacy migration requires the actual existing owner role/session binding');
+    if (repositoryAlias(assignment.issue) !== repositoryAlias(url) || binding?.record.kind !== 'binding-receipt' || (!allowRelease && (assignment.role !== actor.role || binding.record.threadId !== actor.sessionId))) throw new Error('Legacy migration requires the actual existing owner role/session binding');
   } else if (!allowAssign) throw new Error('Active GitHub assignment ownership required');
 }

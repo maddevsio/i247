@@ -11,7 +11,7 @@ export const queueState = {} as { config: ReturnType<typeof configuration>; nati
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 
-export const root = 'repos/maddevsio/project-24-7';
+export const root = 'repos/maddevsio/i247';
 
 export function add(number: number, labels: string[] = [], at = bodyTime) {
   const state = canonicalState(number);
@@ -28,7 +28,7 @@ export function add(number: number, labels: string[] = [], at = bodyTime) {
   queueState.issues.set(number, { number, body: replaceBodyState(canonicalText, state), html_url: taskUrl(number), state: 'open', labels: labels.map(name => ({ name })) });
   queueState.native.add(number);
   queueState.branches.add(`feature-${number}`);
-  queueState.pulls.set(number, { number, head: { sha: candidateSha, ref: `feature-${number}`, repo: { full_name: 'maddevsio/project-24-7' } }, base: { sha: 'b'.repeat(40), ref: 'main' }, state: 'open', draft: false, mergeable: true, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/project-24-7/pull/${number}`, body: '', user: { login: 'author' } });
+  queueState.pulls.set(number, { number, head: { sha: candidateSha, ref: `feature-${number}`, repo: { full_name: 'maddevsio/i247' } }, base: { sha: 'b'.repeat(40), ref: 'main' }, state: 'open', draft: false, mergeable: true, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/i247/pull/${number}`, body: '', user: { login: 'author' } });
 }
 
 export function edit(number: number, change: (state: BodyState) => void) {
@@ -49,7 +49,7 @@ afterEach(() => { vi.useRealTimers(); });
 
 beforeEach(() => {
   queueState.config = configuration(); queueState.issues = new Map(); queueState.pulls = new Map(); queueState.behind = new Set(); queueState.branches = new Set(); queueState.merged = []; queueState.failure = ''; queueState.cleanBaseMerge = false; queueState.prepareMerge = false; queueState.rejectPush = false; queueState.currentPr = 1; queueState.advanceBase = false; queueState.liveBase = 'b'.repeat(40); queueState.parents = new Map(); queueState.dispatches = [];
-  queueState.native = nativeGithubFixture('maddevsio/project-24-7', number => queueState.issues.get(number)?.state);
+  queueState.native = nativeGithubFixture('maddevsio/i247', number => queueState.issues.get(number)?.state);
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     if (args?.includes('graphql')) { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: queueState.native.respond(request.query, request.variables) }); }

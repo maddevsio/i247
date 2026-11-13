@@ -13,7 +13,7 @@ it('defaults to compact text for creation and includes the complete body in dry-
   const args = s.args.filter((value, index) => value !== '--format' && s.args[index - 1] !== '--format');
   s.run([], args);
   expect(s.output[0]).toContain('task-new created');
-  expect(s.output[0]).toContain('https://github.com/maddevsio/project-24-7/issues/90');
+  expect(s.output[0]).toContain('https://github.com/maddevsio/i247/issues/90');
   expect(s.output[0]).toContain('label: ready');
   s.run(['--dry-run'], args);
   expect(s.output[1]).toContain('task-new validated (dry run)');
@@ -69,7 +69,7 @@ it('retains the unfinished creation receipt on completion failure and never repe
   expect(() => s.run()).toThrow('uncertain completion');
   const creation = s.gh.mock.calls.find(call => call[1]!.includes('POST') && !call[1]!.includes('graphql'))!;
   const initial = JSON.parse(String((creation[2] as { input: string }).input)).body;
-  expect(readBodyState(initial, 'https://github.com/maddevsio/project-24-7/issues/90')!.requests[0].command!.finishedAt).toBeNull();
+  expect(readBodyState(initial, 'https://github.com/maddevsio/i247/issues/90')!.requests[0].command!.finishedAt).toBeNull();
   phase = 'changed'; reads = 0;
   expect(() => s.run()).toThrow('changed before receipt completion');
   phase = 'readback'; reads = 0;

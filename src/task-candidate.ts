@@ -1,3 +1,4 @@
+import { repositoryAlias } from './repository-alias.js';
 import { integrationFields, prIntegration } from './pr-integration.js';
 import { z } from 'zod';
 import { ciSnapshot } from './ci.js';
@@ -26,7 +27,7 @@ export function taskCandidate(config: ReadinessConfig, status: Status) {
 }
 
 function readCandidate(config: ReadinessConfig, status: Status) {
-  const reference = status.progress?.refs.find(ref => new RegExp(`^https://github.com/${config.repository}/pull/[1-9][0-9]*$`).test(ref));
+  const reference = status.progress?.refs.find(ref => new RegExp(`^https://github\\.com/${repositoryAlias(config.repository)}/pull/[1-9][0-9]*$`).test(repositoryAlias(ref)));
   const pr = status.candidatePr ?? (reference ? Number(reference.split('/').at(-1)) : null);
   const candidate = pr ? z.object({ ...integrationFields, number: z.number().int().positive(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string().optional() }).optional() }).parse(github(`repos/${config.repository}/pulls/${pr}`)) : null;
   return candidate;

@@ -13,7 +13,7 @@ afterAll(fixtureFile.remove);
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
 
-const prUrl = 'https://github.com/maddevsio/project-24-7/pull/16';
+const prUrl = 'https://github.com/maddevsio/i247/pull/16';
 
 export const example = () => ownerPrObservation.readinessForIssue(ownerFixture.configuration().projects.example.githubReadiness!, 8);
 
@@ -32,7 +32,7 @@ export function review(id: number, state: string, login = 'reviewer', revision =
 export function install() {
   vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
     const endpoint = args![1];
-    if (endpoint === 'repos/maddevsio/project-24-7') return JSON.stringify({ default_branch: 'main' });
+    if (endpoint === 'repos/maddevsio/i247') return JSON.stringify({ default_branch: 'main' });
     if (endpoint.includes('/branches/')) return JSON.stringify({ commit: { sha: ownerFixture.previousSha } });
     if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
     if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });
@@ -43,7 +43,7 @@ export function install() {
       return '{}';
     }
     if (endpoint.includes('/check-runs')) return JSON.stringify({ total_count: prState.checks.length, check_runs: prState.checks });
-    if (endpoint.includes('/issues/')) return JSON.stringify({ body: null, html_url: 'https://github.com/maddevsio/project-24-7/issues/8' });
+    if (endpoint.includes('/issues/')) return JSON.stringify({ body: null, html_url: 'https://github.com/maddevsio/i247/issues/8' });
     if (endpoint.includes('/reviews')) return JSON.stringify(prState.reviews);
     return JSON.stringify(prState.current);
   });

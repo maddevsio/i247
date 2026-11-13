@@ -46,3 +46,11 @@ it('excludes a separate process and recovers after abrupt holder exit', () => {
   expect(child().status).toBe(0);
   expect(withIssueWriter('owner/repo', 8, () => 'restart')).toBe('restart');
 });
+
+it('shares exclusion across the repository rename and legacy cache fallback', () => {
+  fs.mkdirSync(directory.path + '/project-24-7');
+  withIssueWriter('maddevsio/project-24-7', 298, () => {
+    expect(() => withIssueWriter('maddevsio/i247', 298, () => undefined)).toThrow('Writer busy');
+  });
+  expect(withIssueWriter('maddevsio/i247', 298, () => 'retry')).toBe('retry');
+});

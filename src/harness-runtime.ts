@@ -1,3 +1,4 @@
+import { storagePath } from './storage-path.js';
 import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { homedir } from 'node:os';
@@ -13,7 +14,7 @@ export function runtimeCommand(command: string, args: string[], cwd: string, env
 }
 
 export function runtimeRoot(): string {
-  return resolve(process.env.HARNESS_RUNTIME ?? join(homedir(), '.local/share/project-24-7/runtime'));
+  return resolve(process.env.HARNESS_RUNTIME ?? join(storagePath(join(homedir(), '.local/share')), 'runtime'));
 }
 
 function target(path: string): string | null {

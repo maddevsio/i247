@@ -1,3 +1,4 @@
+import { repositoryAlias } from './repository-alias.js';
 import { nativeIssueNode } from './native-pagination.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from './github-graphql.js';
@@ -55,5 +56,5 @@ function validateRelationCollections(issue: NativeIssue) {
 }
 
 export function nativeInRepository(repository: string, issue: Pick<NativeIssue, 'number' | 'url'>) {
-  return issue.url.toLowerCase() === `https://github.com/${repository}/issues/${issue.number}`.toLowerCase();
+  return repositoryAlias(issue.url).toLowerCase() === repositoryAlias(`https://github.com/${repository}/issues/${issue.number}`).toLowerCase();
 }

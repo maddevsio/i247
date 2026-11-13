@@ -120,3 +120,10 @@ it('projects command starts and completion in task-status JSON, text and markdow
   expect(taskOutput.renderTask(finished, { project: 'example', config: 'examples/factory.yaml' })).toContain('finished: implementer-8 task-result since 14:12; end 2026-11-11T14:13:02.000Z; exit 2');
   expect(projection.taskStatusMarkdown(finished)).not.toContain('in flight:');
 });
+
+it('projects ownership with the persisted old repository URL after cutover', () => {
+  const state = githubFixtures.canonicalState();
+  state.issue = state.issue.replace('/i247/', '/project-24-7/');
+  observations.currentBody = replaceBodyState(githubFixtures.canonicalText, state);
+  expect(status().owner).toBe(state.assignment!.owner);
+});

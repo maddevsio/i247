@@ -1,3 +1,4 @@
+import { repositoryAlias } from './repository-alias.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from './github-graphql.js';
 import { readNativeIssue } from './native-read.js';
@@ -55,7 +56,7 @@ function requireLocalPeer(repository: string, operation: NativeOperation) {
   const id = operation.to ?? operation.from!;
   const query = 'query NativePeerScope($id:ID!){node(id:$id){... on Issue{id repository{nameWithOwner}}} rateLimit{cost remaining resetAt}}';
   const response = z.object({ node: z.object({ id: z.literal(id), repository: z.object({ nameWithOwner: z.string() }) }), rateLimit: nativeCost }).safeParse(githubGraphqlRequest(query, { id }));
-  if (!response.success || response.data.node.repository.nameWithOwner.toLowerCase() !== repository.toLowerCase()) throw new VerbRefusal('Native relation target outside the configured repository or unavailable; reconcile explicitly');
+  if (!response.success || repositoryAlias(response.data.node.repository.nameWithOwner).toLowerCase() !== repositoryAlias(repository).toLowerCase()) throw new VerbRefusal('Native relation target outside the configured repository or unavailable; reconcile explicitly');
 }
 
 /** The persisted plan is the retry source. Completed final states supersede intermediate edge removals. */
@@ -80,7 +81,7 @@ function operationKey(operation: NativeOperation) { return `${operation.issue}/$
 function finalOperations(operations: NativeOperation[]) { return new Map(operations.map(operation => [operationKey(operation), operation])); }
 function mutationTarget(plan: NativePlan, operation: NativeOperation) {
   const target = nativeTarget(plan, operation.issue);
-  if (target.repository.toLowerCase() !== plan.repository.toLowerCase()) throw new VerbRefusal('Native mutation target outside configured repository');
+  if (repositoryAlias(target.repository).toLowerCase() !== repositoryAlias(plan.repository).toLowerCase()) throw new VerbRefusal('Native mutation target outside configured repository');
   return target;
 }
 function observeTarget(plan: NativePlan, operation: NativeOperation) {

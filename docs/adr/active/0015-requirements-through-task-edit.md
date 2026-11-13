@@ -5,7 +5,7 @@ status: "accepted"
 date: "2026-11-12"
 tags: ["roles", "github"]
 decided_by: "product owner"
-issues: ["https://github.com/maddevsio/project-24-7/issues/130", "https://github.com/maddevsio/project-24-7/issues/291"]
+issues: ["https://github.com/maddevsio/i247/issues/130", "https://github.com/maddevsio/i247/issues/291"]
 supersedes: []
 superseded_by: null
 ---
