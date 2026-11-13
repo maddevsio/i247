@@ -12,6 +12,7 @@ export default defineConfig(() => {
       maxWorkers,
       setupFiles: ['tests/cache-isolation.ts'],
       include: ['tests/**/*.test.ts'],
+      exclude: ['tests/conformance.test.ts', 'tests/conformance-*.test.ts'],
       coverage: {
         provider: 'v8',
         include: ['src/**/*.ts'],

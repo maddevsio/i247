@@ -5,7 +5,7 @@ status: "accepted"
 date: "2026-11-13"
 tags: ["configuration", "verification"]
 decided_by: "product owner"
-issues: ["https://github.com/maddevsio/i247/issues/133", "https://github.com/maddevsio/i247/issues/294"]
+issues: ["https://github.com/maddevsio/i247/issues/133", "https://github.com/maddevsio/i247/issues/294", "https://github.com/maddevsio/i247/issues/288"]
 supersedes: []
 superseded_by: null
 ---
@@ -20,7 +20,7 @@ superseded_by: null
 - Live writes — use the verified runtime; permit the clean primary only at its observed origin default-branch revision.
 - Development branches — test writes against isolated configured fixtures, never live issues.
 - Updates — explicitly install a resolved revision into a separate release with its own locked dependencies.
-- Activation — switch current atomically only after read-only smoke succeeds; retain the previous release for rollback.
+- Activation — switch current atomically after candidate conformance and read-only smoke pass; retain the previous release for rollback.
 - Automatic updates — do not update on merge.
 
 ## Why

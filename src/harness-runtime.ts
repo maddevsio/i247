@@ -12,10 +12,21 @@ import { runtimeSmoke } from './harness-runtime-smoke.js';
 export function runtimeCommand(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): string {
   const npm = command === 'npm';
   const executable = npm ? process.execPath : command;
-  const parameters = npm ? ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', fileURLToPath(new URL('./progress-process-main.ts', import.meta.url)), command, ...args] : args;
+  const parameters = npm ? ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', progressEntry(), command, ...args] : args;
   const result = spawnSync(executable, parameters, { cwd, env: { ...env, I247_QUIET_PROGRESS: progressQuiet() ? '1' : '0' }, ...(npm ? { stdio: ['ignore', 'pipe', 'inherit'] as const } : {}), encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024 });
   if (result.error || result.status !== 0) throw new Error(`Runtime command failed: ${command} ${args[0]}`);
   return result.stdout;
+}
+
+function progressEntry(): string {
+  const built = new URL('./progress-process-main.js', import.meta.url);
+  return fileURLToPath(existsSync(built) ? built : new URL('./progress-process-main.ts', import.meta.url));
+}
+
+function runtimeConformance(release: string, env: NodeJS.ProcessEnv, run: typeof runtimeCommand): void {
+  commandPhase('conformance verification');
+  commandWaiting({ what: 'npm run conformance' });
+  run('npm', ['run', 'conformance'], release, { ...env, I247_CONFORMANCE_BINARY: join(release, 'tests/conformance/i247-built') });
 }
 
 export function runtimeRoot(): string {
@@ -80,6 +91,7 @@ export function updateRuntime(action: string, root: string, configPath: string, 
       commandPhase('npm install');
       commandWaiting({ what: 'npm ci' });
       run('npm', ['ci'], release, env);
+      runtimeConformance(release, env, run);
       commandPhase('smoke verification');
       runtimeSmoke(manifest, release, action === 'harness-update' && current ? resolve(root, current) : null, env, run, log);
       commandPhase('activate');

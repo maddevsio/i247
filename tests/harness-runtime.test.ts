@@ -15,7 +15,7 @@ import { temporaryDirectory } from './temp-directory.js';
 
 vi.mock('node:fs', async importOriginal => {
   const actual = await importOriginal<typeof fs>();
-  return { ...actual, renameSync: vi.fn(actual.renameSync), rmSync: vi.fn(actual.rmSync) };
+  return { ...actual, existsSync: vi.fn(actual.existsSync), renameSync: vi.fn(actual.renameSync), rmSync: vi.fn(actual.rmSync) };
 });
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
@@ -25,9 +25,13 @@ afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 it('bounds process failures and resolves configurable runtime paths', () => {
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'ok' } as ReturnType<typeof spawnSync>);
   expect(runtimeCommand('git', [], '/tmp', {})).toBe('ok');
+  vi.mocked(fs.existsSync).mockReturnValueOnce(true);
   expect(runtimeCommand('npm', ['ci'], '/tmp', {})).toBe('ok');
+  expect(vi.mocked(spawnSync).mock.lastCall?.[1]).toContainEqual(expect.stringMatching(/progress-process-main\.js$/));
   vi.stubEnv('I247_QUIET_PROGRESS', '1');
+  vi.mocked(fs.existsSync).mockReturnValueOnce(false);
   expect(runtimeCommand('npm', ['ci'], '/tmp', {})).toBe('ok');
+  expect(vi.mocked(spawnSync).mock.lastCall?.[1]).toContainEqual(expect.stringMatching(/progress-process-main\.ts$/));
   vi.unstubAllEnvs();
   for (const result of [{ status: 1 }, { error: new Error('spawn') }]) {
     vi.mocked(spawnSync).mockReturnValue(result as ReturnType<typeof spawnSync>);
@@ -76,6 +80,9 @@ function runtimeScenario(actualFs: typeof fs) {
   const run = (command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) => {
     calls.push([command, ...args]);
     if (args.includes(scenarioState.fail)) throw new Error('controlled failure');
+    if (command === 'npm' && args.includes('conformance')) {
+      expect(env.I247_CONFORMANCE_BINARY).toBe(join(cwd, 'tests/conformance/i247-built'));
+    }
     if (args[0] === 'rev-parse') return 'a'.repeat(40);
     if (args[0] === 'clone') {
       mkdirSync(join(cwd === process.cwd() ? args.at(-1)! : cwd, 'src'));
@@ -95,7 +102,7 @@ function runtimeScenario(actualFs: typeof fs) {
 type RuntimeScenario = ReturnType<typeof runtimeScenario>;
 
 function installRuntimeScenario(context: RuntimeScenario) {
-  const { root, config, source, manifest, run, log, actualFs } = context;
+  const { root, config, source, manifest, run, log, actualFs, calls, scenarioState } = context;
 
   expect(() => updateRuntime('bad', root, config, 'HEAD', run, log)).toThrow('Unknown runtime');
 
@@ -107,9 +114,16 @@ function installRuntimeScenario(context: RuntimeScenario) {
 
   writeFileSync(config, source + manifest);
 
+  vi.stubEnv('I247_CONFORMANCE_BINARY', '/untrusted/alternate');
+  scenarioState.fail = 'conformance';
+  expect(() => updateRuntime('harness-install', root, config, 'HEAD', run, log)).toThrow('controlled failure');
+  expect(existsSync(join(root, 'current'))).toBe(false);
+  scenarioState.fail = '';
+
   assertBudget('runtime install wrapper delegates smoke CLI', () => updateRuntime('harness-install', root, config, 'HEAD', run, log));
 
   const first = runtimePointer(root, 'current');
+  expect(calls).toContainEqual(['npm', 'run', 'conformance']);
 
   expect(JSON.parse(actualFs.readFileSync(join(first, '.verified-runtime.json'), 'utf8'))).toEqual({ sha: 'a'.repeat(40) });
 
@@ -166,11 +180,11 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   scenarioState.candidate = { ...passed, reason: 'new wording', next: 'new guidance', rows: passed.rows.map(row => ({ ...row, status: 'different wording' })) };
 
-  scenarioState.fail = 'task-status';
-
-  expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow('controlled failure');
-
-  expect(runtimePointer(root, 'current')).toBe(first);
+  for (const failure of ['conformance', 'task-status']) {
+    scenarioState.fail = failure;
+    expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow('controlled failure');
+    expect(runtimePointer(root, 'current')).toBe(first);
+  }
 
   scenarioState.fail = '';
 
