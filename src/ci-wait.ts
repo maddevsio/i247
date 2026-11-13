@@ -1,3 +1,4 @@
+import { commandWaiting } from './command-progress.js';
 import { reportCiFailure } from './ci-step-failure.js';
 import { defaultPolicy, type Policy } from './policy.js';
 import { ciSnapshot } from './ci.js';
@@ -28,9 +29,15 @@ export async function waitForCi(
         progress(`CI queued ${seconds}s · ${snapshot.run.html_url}\n`);
       }
     }
-    await new Promise(resolve => setTimeout(resolve, Math.min(interval, remaining)));
+    reportCiWait(snapshot);
+    try { await new Promise(resolve => setTimeout(resolve, Math.min(interval, remaining))); }
+    finally { commandWaiting(null); }
     if (Date.now() >= deadline) continue;
     interval = options.intervalMs ?? Math.min(interval * 2, policy.ciWaitMaxMs);
     snapshot = observe(ciSnapshot(config, selected));
   }
+}
+
+function reportCiWait(snapshot: ReturnType<typeof ciSnapshot>) {
+  commandWaiting({ what: snapshot.run ? `CI run ${snapshot.run.id} ${snapshot.run.status}` : 'CI run discovery' });
 }

@@ -12,7 +12,7 @@ it.each(['json', 'text'])('streams i247 deliver phases with unchanged %s stdout'
   command[5] = data.actors.coordinator.role;
   command[7] = data.actors.coordinator.sessionId;
   const stdout = vi.fn((text: string) => {
-    expect(stderr.mock.calls.at(-1)![0]).toMatch(/^deliver: total /);
+    expect(stderr.mock.calls[0][0]).toBe('deliver: observe started\n');
     if (format === 'json') expect(JSON.parse(text)).toMatchObject({ merged: true, closed: true, head: data.candidateSha });
     else expect(text).toMatch(/^next: [^\n]+\n$/);
   });

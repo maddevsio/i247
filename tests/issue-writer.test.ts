@@ -47,6 +47,27 @@ it('excludes a separate process and recovers after abrupt holder exit', () => {
   expect(withIssueWriter('owner/repo', 8, () => 'restart')).toBe('restart');
 });
 
+it('names the trusted writer identity and age on contention, keeping refusal immediate', async () => {
+  const { commandWaiting, withPhaseProgress } = await import('../src/command-progress.ts');
+  const output = vi.fn();
+  vi.spyOn(process.stderr, 'write').mockImplementation(line => { output(line); return true; });
+  withPhaseProgress('task-result', () => withIssueWriter('owner/repo', 8, () => {
+    expect(() => withIssueWriter('owner/repo', 8, () => undefined)).toThrow('Writer busy');
+  }), { owner: 'implementer/actual-session' });
+  expect(output).toHaveBeenCalledWith(expect.stringContaining('owner implementer/actual-session; age'));
+  commandWaiting(null);
+});
+
+it.each(['{}', '{"owner":3,"startedAt":0}', '{"owner":"worker","startedAt":"bad"}', 'invalid'])('keeps unavailable writer identity unknown for %s', async record => {
+  const { withPhaseProgress } = await import('../src/command-progress.ts');
+  const output = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  withPhaseProgress('writer', () => withIssueWriter('owner/repo', 8, () => {
+    vi.spyOn(fs, 'readFileSync').mockReturnValue(record);
+    expect(() => withIssueWriter('owner/repo', 8, () => undefined)).toThrow('Writer busy');
+  }));
+  expect(output).toHaveBeenCalledWith(expect.stringContaining('owner unknown'));
+});
+
 it('shares exclusion across the repository rename and legacy cache fallback', () => {
   fs.mkdirSync(directory.path + '/project-24-7');
   withIssueWriter('maddevsio/project-24-7', 298, () => {

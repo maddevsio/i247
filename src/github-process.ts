@@ -1,3 +1,4 @@
+import { progressWait } from './progress-wait.js';
 import { commandAccounting } from './github-accounting.js';
 export { withGithubCommand } from './github-accounting.js';
 import { githubRequest } from './github-request.js';
@@ -76,7 +77,7 @@ function retryRead(error: unknown, read: boolean, attempt: number, github: boole
   const backoff = 10000 * (attempt + 1);
   const delay = refusalDelay(observation.header, read ? backoff : 30000, Date.now());
   if (!read || attempt === 2 || delay > backoff) throw new GithubTransient(`GitHub temporarily unavailable; retry the same command after ${Math.ceil(delay / 1000)}s (observe the outcome before repeating a write)`);
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
+  progressWait(delay, `GitHub retry/backoff retry-after ${delay / 1000}s`);
 }
 
 /** Binary attachments carry no GitHub API credentials or inferred core cost. */

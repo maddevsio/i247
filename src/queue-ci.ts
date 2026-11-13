@@ -1,3 +1,4 @@
+import { progressQuiet } from './command-progress.js';
 import { repositoryStorageKey } from './repository-alias.js';
 import { withIssueWriter } from './issue-writer.js';
 import { admitThrottleCi } from './throttle-ci.js';
@@ -62,7 +63,7 @@ export async function queueCi(config: FactoryConfig, projectId: string, pr: numb
   const initial = dispatchCi(config, projectId, pr, sha, ref, observed);
   if (!ref && ['no-run', 'cancelled', 'failure'].includes(initial.status)) return initial;
   const settings = config.projects[projectId].deliveryQueue;
-  return waitForCi(config, { project: projectId, sha, pr: String(pr) }, message => { process.stderr.write(message); }, {
+  return waitForCi(config, { project: projectId, sha, pr: String(pr) }, message => { if (!progressQuiet()) process.stderr.write(message); }, {
     initial, ignoreRun: ['cancelled', 'failure'].includes(initial.status) ? initial.run!.id : undefined, intervalMs: settings.ciPollIntervalMs, timeoutMs: settings.ciWaitTimeoutMs,
   });
 }

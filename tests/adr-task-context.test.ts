@@ -15,7 +15,7 @@ it('task status and specialist briefing show matching active IDs/titles only', (
   let output = '';
   const write = (text: string) => { output = text; };
   runCli(['task-status', ...args, '--format', 'json'], write);
-  const expected = [{ id: '0006', title: 'i247 CLI with repository Make targets' }, { id: '0007', title: 'Flags and JSON input with text and JSON output' }, { id: '0012', title: 'Defer T3 CLI integration' }, { id: '0016', title: 'Explain what tools and agents each write' }];
+  const expected = [{ id: '0006', title: 'i247 CLI with repository Make targets' }, { id: '0007', title: 'Flags and JSON input with text and JSON output' }, { id: '0012', title: 'Defer T3 CLI integration' }, { id: '0016', title: 'Explain what tools and agents each write' }, { id: '0025', title: 'Long commands report progress' }];
   expect(JSON.parse(output).adrs).toEqual(expected);
   runCli(['task-status', ...args], write);
   expect(output).toContain('0006 — i247 CLI');

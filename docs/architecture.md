@@ -26,8 +26,13 @@ resume. Phase completion, command completion and failure cancel its timer.
 timers from firing; a timer cannot interrupt a blocking subprocess. Ages use the
 caller's initial age plus the injected clock's elapsed time. Each invocation and
 nested command keeps its own phases and waits. Callers must supply public
-identifiers rather than credentials or raw subprocess errors. Delivery is the
-current integration through `bin/i247 deliver` and the shared `runTaskVerb` dispatcher; further verb integration belongs to #304.
+identifiers rather than credentials or raw subprocess errors. Long task verbs use the shared `runTaskVerb` dispatcher; board, handover, CI,
+delivery queues and runtime updates wrap their CLI invocation. The CLI reporter
+starts before throttle preparation; internal task dispatch reuses that invocation.
+Capacity collection reports its wait reason while throttle preparation is pending. `--quiet` suppresses
+progress, including dependency bootstrap. Synchronous backoff services heartbeat
+boundaries explicitly; npm has an asynchronous child reporter. Busy writer locks
+and foreign unfinished receipts retain immediate refusal and explicit retry.
 
 `githubAccountingSnapshot()` returns a detached, deeply frozen observation of
 command calls and writes by REST/core and GraphQL bucket. It reports GraphQL
