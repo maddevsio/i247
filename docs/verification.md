@@ -38,7 +38,7 @@ against JSON scenarios and recorded GitHub process replies. Every `make check`
 includes one successful invocation per verb, validates its recorded response schema
 and checks its request trace (target at most 30 seconds). `make quick` includes that
 smoke when related files change. Schemas are recorded from `--schema`; the full
-matrix verifies that the executable still declares those exact output schemas.
+matrix also validates responses against the executable's current `--schema` output.
 `I247_CONFORMANCE_BINARY` selects a replacement executable without changing data.
 
 `make conformance` runs the full success/refusal/retry matrix, including live verb

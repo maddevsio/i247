@@ -6,8 +6,9 @@ against `schemas.json`, recorded from the binary's `--schema`, and checks record
 requests. At most six isolated child processes overlap ordinary throttle waits; the target is
 30 seconds or less. `make quick` selects this smoke when related files change.
 
-`make conformance` runs the full success/refusal/retry matrix and verifies the
-recorded schemas against the executable's current `--schema` output. Both Make
+`make conformance` runs the full success/refusal/retry matrix and validates responses
+against both the recorded schemas and the executable's current `--schema` output.
+Equivalent schema declarations need not have identical JSON structure. Both Make
 entry points build `dist/main.js` first. Tests execute only the compiled CLI and
 never load application modules. Automation runs the full matrix as a separate CI
 phase only on pushes to main and before harness install/update. A failed matrix

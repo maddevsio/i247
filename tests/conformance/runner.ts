@@ -84,7 +84,6 @@ async function outputSchema(verb: string, root: string) {
     const result = await launch([verb, '--schema'], root);
     expect(result.status, result.stderr).toBe(0);
     const declared = JSON.parse(result.stdout).output;
-    expect(declared).toEqual(recordedSchemas[verb as keyof typeof recordedSchemas]);
     schemas.set(verb, z.fromJSONSchema(declared));
   }
   return schemas.get(verb)!;
@@ -97,6 +96,10 @@ async function checkInvocation(scenario: Scenario, expected: Scenario['expected'
   if (expected.stderr?.startsWith('refused:')) expect(result.stderr.match(/^refused: [^\r\n]+$/gm)).toHaveLength(1);
   if (result.stdout.trim()) {
     const output = JSON.parse(result.stdout);
+    if (!schema) {
+      const recorded = recordedSchemas[scenario.verb as keyof typeof recordedSchemas] as Parameters<typeof z.fromJSONSchema>[0];
+      expect(z.fromJSONSchema(recorded).safeParse(output).success, result.stdout).toBe(true);
+    }
     expect((schema ?? await outputSchema(scenario.verb, root)).safeParse(output).success, result.stdout).toBe(true);
     if (expected.output !== undefined) {
       expect(output).toMatchObject(JSON.parse(JSON.stringify(expected.output).replaceAll('$ROOT', root)) as object);
