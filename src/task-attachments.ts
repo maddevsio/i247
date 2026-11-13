@@ -1,3 +1,4 @@
+import { githubDownload } from './github-process.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -51,7 +52,7 @@ export async function downloadAttachments(images: Attachment[], directory: strin
 async function downloadImage(image: Attachment, budget: { total: number }) {
   const url = new URL(image.url);
   if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid image URL');
-  const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  const response = await githubDownload(url);
   const type = response.headers.get('content-type')?.split(';')[0];
   if (!response.ok || !response.body || !type?.startsWith('image/')) throw new Error('Invalid image response');
   const chunks = await readImage(response.body, budget);

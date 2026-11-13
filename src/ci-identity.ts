@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { githubNativeSpawn as spawnSync } from './github-native.ts';
 
 export function candidateTitle(sha: string, ref: string, pr = '') {
   if (!/^[a-f0-9]{40}$/.test(sha) || !ref || /[\r\n]/.test(ref) || pr !== '' && !/^[1-9][0-9]*$/.test(pr)) throw new Error('Invalid candidate title identity');
