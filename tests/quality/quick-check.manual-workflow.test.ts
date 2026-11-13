@@ -19,7 +19,7 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(steps[0].with?.ref).toBe("${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}");
   expect(workflow.on.workflow_dispatch.inputs.expected_merge.type).toBe('string');
   expect(workflow.on.workflow_dispatch.inputs.expected_base.type).toBe('string');
-  expect(steps.find(step => step.name === 'conformance')!.if).toBeUndefined();
+  expect(steps.find(step => step.name === 'conformance')!.if).toBe("steps.plan.outputs.conformance == 'true'");
   expect(steps[0].with?.['fetch-depth']).toBe(0);
   expect(steps.find(step => step.name === 'Verify candidate identity')?.run).toBe('make ci-check PHASE=identity');
   expect(steps.find(step => step.name === 'plan')).toMatchObject({ id: 'plan', run: 'make ci-check PHASE=plan' });
@@ -27,7 +27,8 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   const gates = ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build'];
   expect(steps.filter(step => gates.includes(step.name ?? '')).map(step => step.name)).toEqual(gates);
   expect(install.if).toBeUndefined();
-  for (const name of gates) expect(steps.find(step => step.name === name)?.if).toBeUndefined();
+  for (const name of gates) expect(steps.find(step => step.name === name)?.if).toBe(['organisation', 'adr'].includes(name) ? undefined : "steps.plan.outputs.selective != 'true'");
+  expect(steps.find(step => step.name === 'tests')!.env).toEqual({ VITEST_MAX_WORKERS: '2' });
   expect(install.run).toContain('NPM_CONFIG_CACHE="$CACHE_ROOT" NPM_CONFIG_PREFER_OFFLINE=true make ci-check PHASE=install');
   expect(install.run).not.toContain('npm ci --cache');
   expect(install.run?.match(/make ci-check PHASE=install/g)).toHaveLength(1);
@@ -42,7 +43,7 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(steps.find(step => step.uses === 'actions/setup-node@v4')?.with).toEqual({ 'node-version': '22' });
   expect(steps.find(step => step.name === 'Generated check summary')).toMatchObject({ if: 'always()', run: 'make ci-check PHASE=summary' });
   expect(steps.find(step => step.name === 'conformance')).toMatchObject({ run: 'make ci-check PHASE=conformance' });
-  expect(steps.find(step => step.name === 'conformance')!.if).toBeUndefined();
+  expect(steps.find(step => step.name === 'conformance')!.if).toBe("steps.plan.outputs.conformance == 'true'");
   const health = steps.find(step => step.name === 'Report source health and complexity')!;
   expect(health.run).toContain('make ci-check PHASE=health-summary');
   expect(health.run).not.toContain('```');

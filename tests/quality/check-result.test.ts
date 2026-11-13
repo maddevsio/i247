@@ -74,9 +74,25 @@ it('accepts explicitly planned skips without calling them passed; unexplained or
   report.stages.at(-1)!.status = 'passed';
   report.expected_stages.push('plan');
   expect(checkBrief(report).status).toBe('success');
-  expect(checkMarkdown(checkBrief(report))).toContain('skipped: documentation');
+  expect(checkMarkdown(checkBrief(report))).toContain('⏭ skipped: documentation');
   report.stages[4].diagnostic = 'unexplained';
   expect(checkBrief(report).status).toBe('unknown');
   report.stages[4].diagnostic = null;
   expect(checkBrief(report).status).toBe('unknown');
+});
+
+it.each([[356980, '5m 57s (356980 ms)'], [14922, '14.9 s (14922 ms)'], [567, '567 ms']])('renders duration %i with its exact value', (ms, text) => {
+  const report = checkFixture();
+  report.stages[0].duration_ms = Number(ms);
+  expect(checkMarkdown(checkBrief(report))).toContain(String(text));
+});
+
+it('prints planned skip reason exactly once', () => {
+  const report = checkFixture();
+  report.stages[0] = { ...checkStage('tests', 'skipped'), diagnostic: 'skipped: documentation', metrics: { reason: 'documentation', previous: 'unavailable' } };
+  const row = checkMarkdown(checkBrief(report)).split('\n').find(line => line.startsWith('| tests |'))!;
+  expect(row).toContain('⏭ skipped: documentation');
+  expect(row).toContain('previous: unavailable');
+  expect(row.match(/documentation/g)).toHaveLength(1);
+  expect(row).not.toContain('skipped: skipped:');
 });

@@ -141,27 +141,38 @@ jobs:
       - name: adr
         run: make ci-check PHASE=adr
       - name: typecheck
+        if: steps.plan.outputs.selective != 'true'
         run: make ci-check PHASE=typecheck
       - name: lint
+        if: steps.plan.outputs.selective != 'true'
         run: make ci-check PHASE=lint
       - name: duplicates
+        if: steps.plan.outputs.selective != 'true'
         run: make ci-check PHASE=duplicates
       - name: deadcode
+        if: steps.plan.outputs.selective != 'true'
         run: make ci-check PHASE=deadcode
       - name: healthgate
+        if: steps.plan.outputs.selective != 'true'
         run: make ci-check PHASE=healthgate
       - name: tests
+        if: steps.plan.outputs.selective != 'true'
+        env:
+          VITEST_MAX_WORKERS: '2'
         run: make ci-check PHASE=tests
       - name: build
+        if: steps.plan.outputs.selective != 'true'
         run: make ci-check PHASE=build
       - name: smoke
+        if: steps.plan.outputs.selective != 'true'
         run: make ci-check PHASE=smoke
       - name: Launcher package and timing smoke
         if: success() && steps.plan.outputs.selective != 'true'
         env:
           NPM_CONFIG_CACHE: ${{ steps.local.outputs.root }}
-        run: node tests/fixtures/launcher/package-smoke.mjs
+        run: make ci-check PHASE=launcher
       - name: conformance
+        if: steps.plan.outputs.conformance == 'true'
         # Explicit exact-head dispatch is the factory's delivery-candidate run.
         # The plan records docs/ADR skips; main pushes always select the matrix.
         run: make ci-check PHASE=conformance

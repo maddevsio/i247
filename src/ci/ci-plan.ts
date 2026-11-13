@@ -45,5 +45,5 @@ export function computeCiPlan(env: NodeJS.ProcessEnv, local = false,
 
 export function selectedPhase(plan: CiPlan, phase: string): boolean {
   if (phase === 'conformance' && plan.behindMain) return false;
-  return !plan.selective || !['typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build', 'smoke', 'conformance'].includes(phase);
+  return !plan.selective || !['typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build', 'smoke', 'launcher', 'conformance'].includes(phase);
 }
