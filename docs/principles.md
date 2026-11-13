@@ -36,3 +36,22 @@ is an inspiration reference, not an executable specification.
 
 See the [worker protocol](worker-protocol.md), [write commands](task-verbs.md),
 [architecture](architecture.md) and [agent rules](../AGENTS.md).
+
+## Communication
+
+The [canonical rule catalog](../src/bootstrap/communication-rules.json) owns communication
+text and applicability (`all`, `coordinator`, `supervisor`). `i247 briefing`
+selects the applicable rules for the caller; custom coordinator role names use
+the configured topology. Read the briefing at startup and from tick prompts.
+Do not copy rule text into documents, schedules or prompt templates.
+
+`projects.<project>.language` defaults to `en` and governs GitHub artifacts.
+`roles.<role>.language` overrides the project default for replies;
+`roles.<role>.agentLanguage` overrides that reply language for agent channels.
+Both role fields are optional language tags. The briefing reports all three
+resolved languages without translating the rule catalog. In i247 the supervisor
+replies to the owner in Russian, agents communicate in English, and artifacts
+remain in English. See the [configuration](../config/i247.yaml).
+
+Transport cancellation is tracked separately; the briefing points to the
+[current workaround](coordinator-entry.md#tool-cancellation).
