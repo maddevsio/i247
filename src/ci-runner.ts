@@ -29,13 +29,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     appendFileSync(env.GITHUB_STEP_SUMMARY!, checkMarkdown(checkBrief(result)));
     return true;
   }
-  if (phase !== 'install' && phase !== 'gates') throw new Error('Unknown CI phase');
-  if (phase === 'gates') {
-    for (const path of ['coverage/coverage-summary.json', join(directory, 'tests.json'), 'dist/code-quality/duplicates/jscpd-report.json', 'dist/code-quality/deadcode/basta-report.json']) rmSync(path, { force: true });
-  }
-  const commands = phase === 'install' ? [{ name: 'install', command: 'npm', args: ['ci'] }] : gateCommands(script()).map(name => ({
-    name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],
-  }));
+  const commands = phaseCommands(phase, script(), directory);
   return executeStages(result, commands, persist, (command, args) => {
     const observed = spawnSync(command, args, { encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024,
       env: { ...env, GITHUB_STEP_SUMMARY: '' } });
@@ -66,4 +60,15 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
   result.stages.push({ name: 'identity', status: diagnostic ? 'failed' : 'passed', diagnostic, duration_ms: Date.now() - start, metrics: {} });
   persist(result);
   return diagnostic === null;
+}
+
+function phaseCommands(phase: string, script: string, directory: string) {
+  const gates = gateCommands(script);
+  if (!['install', 'gates', ...gates].includes(phase)) throw new Error('Unknown CI phase');
+  if (phase === 'gates' || phase === gates[0]) {
+    for (const path of ['coverage/coverage-summary.json', join(directory, 'tests.json'), 'dist/code-quality/duplicates/jscpd-report.json', 'dist/code-quality/deadcode/basta-report.json']) rmSync(path, { force: true });
+  }
+  return phase === 'install' ? [{ name: 'install', command: 'npm', args: ['ci'] }] : gates.filter(name => phase === 'gates' || name === phase).map(name => ({
+    name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],
+  }));
 }

@@ -19,7 +19,7 @@ export function references(value: string | undefined, field: string): number[] {
   return numbers;
 }
 
-export function taskText(source: string, locale: typeof english, limit = defaultPolicy.taskInputBytes): string {
+export function taskText(source: string, locale: typeof english, limit = defaultPolicy.taskInputBytes, localCheck: 'full' | 'quick' = 'full'): string {
   if (Buffer.byteLength(source) > limit || source.includes('<!--')) throw new VerbRefusal(`Task input exceeds ${limit} bytes or contains HTML comments`);
   const text = source.replaceAll('\r\n', '\n').trim();
   const lines = markdownLines(text);
@@ -33,7 +33,7 @@ export function taskText(source: string, locale: typeof english, limit = default
     if (!new RegExp(`^- \\[ \\] \\*\\*${expected}\\*\\* — \\S.*$`).test(item.line)) throw new VerbRefusal(`Acceptance criterion ${index + 1}: expected unchecked **${expected}** with non-empty text; missing, duplicate or unordered AC code`);
   }
   const final = criteria.at(-1)!.line;
-  requireQualityCriterion(final);
+  requireQualityCriterion(final, localCheck);
   let rendered = text;
   for (let index = headings.length - 1; index >= 0; index--) {
     rendered = rendered.slice(0, headings[index].offset) + `## ${sections[index]}` + rendered.slice(headings[index].offset + headings[index].line.length);
@@ -50,7 +50,7 @@ function requireTaskSections(text: string, headings: ReturnType<typeof markdownL
   if (headings.length !== sections.length || headings[0].offset !== 0) throw new VerbRefusal(`Task must contain exactly four sections and no header or preamble; found ${headings[4]?.line ?? 'preamble'}; expected order: ${sections.join(', ')}; remove the extra heading or preamble`);
 }
 
-function requireQualityCriterion(final: string) {
-  if (!final.includes('make check') || !/CI\s+`?check`?/.test(final) || !/head SHA|SHA (?:головы|вершины|кандидата)/.test(final) || !/independent review|независим[а-яё ]+(?:ревью|провер|обзор)/i.test(final)) throw new VerbRefusal('Final quality criterion must require make check and CI check green on the head SHA; independent review');
+function requireQualityCriterion(final: string, localCheck: 'full' | 'quick') {
+  if (!final.includes(localCheck === 'quick' ? 'make quick' : 'make check') || !/CI\s+`?check`?/.test(final) || !/head SHA|SHA (?:головы|вершины|кандидата)/.test(final) || !/independent review|независим[а-яё ]+(?:ревью|провер|обзор)/i.test(final)) throw new VerbRefusal(`Final quality criterion must require make ${localCheck === 'quick' ? 'quick' : 'check'} and CI check green on the head SHA; independent review`);
   if (!/green|зел[её]н/i.test(final)) throw new VerbRefusal('Final quality criterion must require green checks');
 }
