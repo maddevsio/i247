@@ -32,6 +32,10 @@ are not followed. Flat 5h/7d and structured session/weekly usage windows are
 normalized; model-scoped weekly windows remain separate pools. Credentials are
 reread after successful and failed requests to detect a changed token. Files are never written;
 symlinks, nonregular files and oversized credentials are rejected.
+The cedar-ember read uses the official CLI request surface (including its
+User-Agent). An ineligible empty grant list does not establish a zero bank.
+Claude reset counts are exposed only for live observations; historical quota
+windows remain available with an unknown reset bank after failures.
 
 OpenCode reads only the active `opencode-go` credential from the local SQLite
 store: `$OPENCODE_DB` (absolute path) or
@@ -90,11 +94,11 @@ Read-only probes on 2026-11-13 used the existing interfaces only:
 | Provider | Observation |
 | --- | --- |
 | Codex | `account/rateLimits/read`: three available reset credits with epoch expiries and a decimal-string credit balance; sanitized recorded values are covered in `tests/capacity/capacity-codex.capacity-recovery.test.ts`. |
-| Claude | Full `/api/oauth/usage`: windows and structured limits; `promo_credits`, `spend.balance` and `spend.cap` were null. Banked resets and a credit balance were **not exposed** for this account. `extra_usage.used_credits` was null and is spending, not a balance. |
+| Claude | The cedar-ember GET with CLI surface headers exposed three grants with `resets_left` values 0, 1, 1 (two available). Without those headers it returned `eligible: false`, `ineligible_reason: surface`, `grants: []`; that is unknown, not zero. Redacted fixtures cover both responses. Credit balance remains unknown. |
 | OpenCode | `/zen/go/v1/usage` returned only `usage.rolling`, `usage.weekly` and `usage.monthly` windows. Banked resets and credit balances were **not exposed**. |
 | Kimi | No usable local credential was available for a live `/coding/v1/usages` probe. Whether resets or balances are exposed remains **unknown**; no payload shape is inferred. |
 
-Claude, OpenCode and Kimi therefore display unknown reset/credit observations.
+OpenCode and Kimi therefore display unknown reset/credit observations; Claude exposes its live reset bank when the CLI surface is eligible.
 A quota window's reset timestamp never implies a banked reset. A null balance
 never implies zero. Probe evidence describes the observed account and interface,
 not a promise about every provider account or future response.
