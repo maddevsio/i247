@@ -1,3 +1,4 @@
+import { commandPhase, commandWaiting } from './command-progress.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { capacitySnapshot } from './capacity.js';
@@ -27,13 +28,20 @@ export function withThrottle<T>(config: FactoryConfig, projectId: string | undef
   const ids = projectId === undefined ? Object.keys(config.projects) : [projectId];
   const selected = ids.filter(id => config.projects[id]?.capacity.throttle);
   if (!selected.length) return operation();
-  return prepare(config, selected).then(prepared => observations.run(prepared, operation));
+  return prepare(config, selected).then(prepared => {
+    commandPhase('observe');
+    return observations.run(prepared, operation);
+  });
 }
 
 async function prepare(config: FactoryConfig, ids: string[]) {
   const prepared = new Map<string, Prepared>();
   for (const id of ids) {
-    const snapshot = await capacitySnapshot(config, id);
+    commandPhase('throttle preparation');
+    commandWaiting({ what: `capacity observation for ${id}` });
+    let snapshot: CapacitySnapshot;
+    try { snapshot = await capacitySnapshot(config, id); }
+    finally { commandWaiting(null); }
     const identity = digest(config, id);
     const observedAt = Date.now();
     const entry = { snapshot, observedAt, identity };

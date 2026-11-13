@@ -24,7 +24,9 @@ timers from firing; a timer cannot interrupt a blocking subprocess. Ages use the
 caller's initial age plus the injected clock's elapsed time. Each invocation and
 nested command keeps its own phases and waits. Callers must supply public
 identifiers rather than credentials or raw subprocess errors. Long task verbs use the shared `runTaskVerb` dispatcher; board, handover, CI,
-delivery queues and runtime updates wrap their CLI invocation. `--quiet` suppresses
+delivery queues and runtime updates wrap their CLI invocation. The CLI reporter
+starts before throttle preparation; internal task dispatch reuses that invocation.
+Capacity collection reports its wait reason while throttle preparation is pending. `--quiet` suppresses
 progress, including dependency bootstrap. Synchronous backoff services heartbeat
 boundaries explicitly; npm has an asynchronous child reporter. Busy writer locks
 and foreign unfinished receipts retain immediate refusal and explicit retry.

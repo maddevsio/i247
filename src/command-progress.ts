@@ -95,8 +95,14 @@ function finish(reporter: Reporter, failed: boolean) {
   reporter.write(`${reporter.command}: total ${((reporter.clock() - reporter.started) / 1000).toFixed(1)}s${failed ? ' failed' : ''}; ${totals(reporter.initial, reporter.counters())}\n`);
 }
 
-/** A command retains its reporter through asynchronous waits and always releases heartbeat timers. */
-export function withPhaseProgress<T>(command: string, action: () => T, options: Partial<Pick<Reporter, 'clock' | 'counters' | 'write' | 'owner'>> = {}): T {
+/** Retain the reporter through async waits and release heartbeat timers.
+ * Internal dispatch can reuse its CLI invocation; independent nested commands remain isolated. */
+export function withPhaseProgress<T>(command: string, action: () => T, options: Partial<Pick<Reporter, 'clock' | 'counters' | 'write' | 'owner'>> & { reuse?: boolean } = {}): T {
+  const existing = reporters.getStore();
+  if (options.reuse && existing?.command === command) {
+    existing.owner = options.owner;
+    return action();
+  }
   const clock = options.clock ?? (() => performance.now());
   const counters = options.counters ?? unknown;
   const reporter: Reporter = { owner: options.owner, command, clock, counters, write: progressQuiet() ? () => undefined : options.write ?? (line => { process.stderr.write(line); }), started: clock(), initial: counters() };

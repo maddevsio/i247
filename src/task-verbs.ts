@@ -24,7 +24,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   const input = verbInput.parse(raw);
   if (input.command === 'task-cleanup') return taskCleanup.cleanupTask(config, actor, input.projectId, input.issue, checkout);
   const execute = () => executeTaskVerb(config, actor, input, progress, observations, checkout);
-  return progressReporter.withPhaseProgress(input.command, execute, { counters: githubProgressCounters, owner: `${actor.role}/${actor.sessionId}` });
+  return progressReporter.withPhaseProgress(input.command, execute, { reuse: true, counters: githubProgressCounters, owner: `${actor.role}/${actor.sessionId}` });
 }
 
 function executeTaskVerb(config: FactoryConfig, actor: Actor, input: ActiveVerbInput, progress: ((message: string) => void) | undefined, observations: PublicationObservations, checkout: string | undefined): CommonResult<Result> {
