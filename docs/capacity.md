@@ -50,8 +50,8 @@ peer remains usable. Redirects are never followed.
 ## Last-known observations
 
 Every live success is atomically saved with mode 0600 in a private directory under
-`$XDG_CACHE_HOME/project-24-7/capacity` (absolute override only), falling back to
-`~/.cache/project-24-7/capacity`. The stored observation is schema-sanitized and
+`$XDG_CACHE_HOME/i247/capacity` (absolute override only), falling back to
+`~/.cache/i247/capacity`. The stored observation is schema-sanitized and
 bound to its provider/credential using a one-way SHA-256 fingerprint. Tokens,
 refresh tokens, account identities and raw provider errors are never saved.
 The Codex binding uses its account/read identity after confirming login;
@@ -119,3 +119,6 @@ is strictly below it. JSON includes `github.reserve` and `github.status`.
 it with exit 2 and `GitHub reserve: N left < R, resets HH:MM` (UTC). Unknown
 remaining does not block; equality is allowed. Existing assignment retries and
 other verbs continue normally.
+
+Existing legacy storage is reused in place; new installations use i247. See
+[rename compatibility](adr/active/0025-i247-compatible-rename.md) for runtime, cache and lock fallback.

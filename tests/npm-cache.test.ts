@@ -26,6 +26,9 @@ it('executes the shipped cache scripts with real locked npm installs, refetch an
     await install('cold-archive-miss-registry');
     expect(scenarioState.downloads).toBe(1);
     expect(await select()).toBe('true');
+    await files.rename(paths.join(scratch, '.cache/i247'), paths.join(scratch, '.cache/project-24-7'));
+    expect(await select()).toBe('true');
+    expect(scenarioState.selected!.root).toContain('/project-24-7/');
     await files.writeFile(paths.join(project, 'node_modules/cache-probe/index.js'), 'stale node_modules');
     await install('warm-hint-still-reinstalls');
     expect(scenarioState.downloads).toBe(1);
@@ -92,7 +95,7 @@ async function seedCacheProject(scratch: string) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
 
-  for (const name of ['github-auth-main', 'github-native', 'github-accounting', 'github-request', 'github-limits', 'github-limits-state', 'github-limits-policy', 'github-limit-response', 'github-limit-error', 'verb-refusal', 'node-lock']) {
+  for (const name of ['github-auth-main', 'github-native', 'github-accounting', 'github-request', 'github-limits', 'github-limits-state', 'storage-path', 'github-limits-policy', 'github-limit-response', 'github-limit-error', 'verb-refusal', 'node-lock']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
   await files.copyFile('Makefile', paths.join(project, 'Makefile'));

@@ -7,7 +7,7 @@ The sections below describe the current implementation and its fixture tests.
 `setup-node@v4` still selects Node22; WASI remains selected for the gate. After
 setup, the workflow derives an identity from OS, architecture, exact Node/npm
 versions and the SHA256 of the checked-in lockfile. A repository-ID/ref hash
-names the local directory under `~/.cache/project-24-7/npm-content-v1/`.
+names the local directory under `~/.cache/i247/npm-content-v1/`.
 The ref includes PR merge identity, so a PR does not deliberately reuse a
 sibling branch's local hint. These names prevent accidental collisions, not
 hostile access under the runner account.
@@ -61,3 +61,6 @@ Follow [manual CI](manual-ci.md) for candidate dispatch and diagnostics. Cache
 selection cannot skip locked installation or the full quality gate. Historical
 smoke and cloud receipts belong to the [cache ADR](adr/active/0022-untrusted-npm-content-cache.md);
 they do not establish current-candidate evidence.
+
+Existing legacy storage is reused in place; new installations use i247. See
+[rename compatibility](adr/active/0025-i247-compatible-rename.md) for runtime, cache and lock fallback.

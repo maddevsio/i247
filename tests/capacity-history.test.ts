@@ -1,5 +1,5 @@
 import { quotaSandbox, resetQuotaSandbox } from './quota-fixture.js';
-import { chmodSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, renameSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { quotaHistory } from '../src/capacity-history.js';
@@ -12,7 +12,7 @@ function collect() { return Promise.resolve(observedQuota('claude.oauth_usage', 
 function failure() { return Promise.reject(new QuotaFailure('provider_rate_limited')); }
 beforeEach(() => {
   directory = quotaSandbox(now);
-  path = join(directory, 'cache', 'project-24-7', 'capacity', 'claude.json');
+  path = join(directory, 'cache', 'i247', 'capacity', 'claude.json');
 });
 afterEach(() => { resetQuotaSandbox(directory); });
 
@@ -64,7 +64,7 @@ it('retains successes at the one-hour boundary and replaces history only after a
 it.each(['permissions', 'symlink', 'file', 'relative', 'empty'])('uses optional private history safely with %s cache paths', async kind => {
   if (kind === 'relative' || kind === 'empty') vi.stubEnv('XDG_CACHE_HOME', kind === 'relative' ? 'relative' : '');
   else {
-    const folder = join(directory, 'cache', 'project-24-7'); mkdirSync(folder, { recursive: true, mode: 0o700 });
+    const folder = join(directory, 'cache', 'i247'); mkdirSync(folder, { recursive: true, mode: 0o700 });
     if (kind === 'permissions') { mkdirSync(join(folder, 'capacity')); chmodSync(join(folder, 'capacity'), 0o755); }
     if (kind === 'symlink') symlinkSync(directory, join(folder, 'capacity'));
     if (kind === 'file') writeFileSync(join(folder, 'capacity'), 'PRIVATE');
@@ -87,4 +87,15 @@ it('uses the selected history age at the exact boundary without replacing saved 
   expect((await quotaHistory('claude', 'one', failure, undefined, 10)).freshness).toBe('last_known');
   vi.setSystemTime(now + 11);
   expect((await quotaHistory('claude', 'one', failure, undefined, 10)).observed_at).toBeNull();
+});
+
+it('recovers existing legacy quota history after rename without splitting the cache', async () => {
+  await quotaHistory('claude', 'one', collect);
+  renameSync(join(directory, 'cache/i247'), join(directory, 'cache/project-24-7'));
+  vi.resetModules();
+  const restarted = await import('../src/capacity-history.js');
+  expect((await restarted.quotaHistory('claude', 'one', () => Promise.reject(new Error('network')))).status).toBe('unknown');
+  expect((await quotaHistory('claude', 'one', failure)).freshness).toBe('last_known');
+  await quotaHistory('claude', 'one', collect);
+  expect(readFileSync(join(directory, 'cache/project-24-7/capacity/claude.json'), 'utf8')).toContain('binding');
 });

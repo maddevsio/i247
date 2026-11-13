@@ -9,7 +9,7 @@ it('recovers an issue created before an uncertain POST response by the existing 
   const transport = s.gh.getMockImplementation()!;
   let created: { number: number; html_url: string; title: string; body: string } | undefined;
   s.gh.mockImplementation((cmd, args, options) => {
-    if (args!.includes('--paginate')) return [{ title: 'Other', body: '' }, { title: 'New task', body: '', html_url: 'https://github.com/maddevsio/project-24-7/issues/91' }, ...(created ? [created] : [])].map(issue => JSON.stringify(issue)).join('\n') + '\n';
+    if (args!.includes('--paginate')) return [{ title: 'Other', body: '' }, { title: 'New task', body: '', html_url: 'https://github.com/maddevsio/i247/issues/91' }, ...(created ? [created] : [])].map(issue => JSON.stringify(issue)).join('\n') + '\n';
     const result = transport(cmd, args, options);
     if ((args!.includes('POST') && !args!.includes('graphql'))) {
       created = { ...JSON.parse(String(result)), title: 'New task' };

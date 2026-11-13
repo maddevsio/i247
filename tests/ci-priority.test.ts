@@ -18,7 +18,7 @@ const missing = () => ({ ...nativeCiEvidence(), status: 'no-run' as const, run: 
 beforeEach(() => {
   config = configuration(); total = 5; status = 'queued'; requests = []; peers = false;
   config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
-  native = nativeGithubFixture('maddevsio/project-24-7');
+  native = nativeGithubFixture('maddevsio/i247');
   for (const number of [1,2,3,4,5,6]) native.add(number);
   setNativePriority(native.issues.get(1)!, 'Urgent'); setNativePriority(native.issues.get(2)!, 'High');
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(nativeCiEvidence());

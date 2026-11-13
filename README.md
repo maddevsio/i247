@@ -26,7 +26,7 @@ Our installation uses a runner labelled `linux` and `fleet-ci`. Before running
 CI, the repository administrator configures it with:
 
 ```sh
-gh variable set CI_RUNS_ON --repo maddevsio/project-24-7 --body '["linux","fleet-ci"]'
+gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","fleet-ci"]'
 ```
 
 Required CI evidence uses
@@ -50,7 +50,7 @@ and its project key as `PROJECT` to each command. Roots resolve relative to
 the config file; see the [two-target example](examples/two-target.yaml).
 
 Open the target repository's GitHub Issues list as the work board:
-[ factory issues ](https://github.com/maddevsio/project-24-7/issues).
+[ factory issues ](https://github.com/maddevsio/i247/issues).
 `i247 board --project i247` provides the read-only CLI overview; use
 `--format json` for full facts. Read an assigned issue with
 `i247 task-status --project i247 --issue 140` (replace 140 with your issue).
@@ -154,8 +154,8 @@ or `~/.claude/.credentials.json`. Tokens are never refreshed, logged or cached.
 Read `products[].quota` for windows, Codex credit flags and `observed_at`/`freshness`.
 OpenCode reads the active local Go credential and its usage endpoint; Kimi reads its
 2.x OAuth store, using an explicitly configured `KIMI_API_KEY` only after OAuth expiry.
-Successful observations are saved without secrets under `$XDG_CACHE_HOME/project-24-7/capacity`
-(or `~/.cache/project-24-7/capacity`). On 429 or a transient provider failure, the same
+Successful observations are saved without secrets under `$XDG_CACHE_HOME/i247/capacity`
+(or `~/.cache/i247/capacity`). On 429 or a transient provider failure, the same
 provider/account's latest success remains visible for up to one hour with
 `status: unknown`, `freshness: last_known` and its original observation age.
 Failures never replace saved successes; without a matching success, capacity stays unknown.
@@ -210,7 +210,7 @@ See [architecture](docs/architecture.md), [CLI details](docs/interfaces.md),
 Live coordinators must use a verified runtime, never a development checkout.
 Run `i247 harness-install --config /absolute/factory.yaml --ref origin/main` once;
 subsequent explicit updates use `harness-update` with the same arguments. These
-commands default to `~/.local/share/project-24-7/runtime`; override
+commands default to `~/.local/share/i247/runtime`; override
 `HARNESS_RUNTIME` for another location. Invoke live commands with
 `<runtime>/bin/i247 --config /absolute/factory.yaml ...`.
 See [runtime updates](docs/harness-runtime.md).
@@ -243,3 +243,6 @@ For live writes use `<runtime>/bin/i247`; continue using `make setup`,
 travels directly in flags (`--summary 'text'`, `--title 'text'`); existing
 Markdown/operation file inputs use `--input-file`. Caller cwd is preserved, and
 `--checkout` remains available for an explicit worker checkout.
+
+Existing legacy storage is reused in place; new installations use i247. See
+[rename compatibility](docs/adr/active/0025-i247-compatible-rename.md) for runtime, cache and lock fallback.

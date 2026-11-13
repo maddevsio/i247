@@ -13,7 +13,7 @@ import { temporaryDirectory } from './temp-directory.js';
 it('dispatches meaning-only CLI verbs with one next line and machine JSON', () => {
   const output: string[] = [];
   ownerCli.runCli([...args, '--checkout', '/worker/worktree', 'task-start'], value => output.push(value));
-  expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/project-24-7', 8, verbState.f.state().assignment!.id, data.actors.implementer, '/worker/worktree', undefined);
+  expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/i247', 8, verbState.f.state().assignment!.id, data.actors.implementer, '/worker/worktree', undefined);
   expect(output[0]).toMatch(/^next: [^\n]+\n$/);
   ownerCli.runCli([...args, '--format', 'json', 'task-start'], value => output.push(value));
   expect(JSON.parse(output[1])).toMatchObject({ command: 'task-start', requestId: expect.stringContaining('verb-') });
@@ -45,7 +45,7 @@ it('reads notes and maps meaning arguments, rejecting malformed selectors and ex
   const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = 'reviewer';
   expect(() => ownerCli.runCli([...reviewer, '--pr', '17', '--verdict', 'approve', '--notes', notes, 'review'], () => {})).toThrow('owned');
   ownerCli.runCli([...args, '--checkout', '/worker/result', '--pr', '17', '--summary', 'Result', 'task-result'], value => expect(value).toMatch(/^next:/));
-  expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/project-24-7', 8, verbState.f.state().assignment!.id, data.actors.implementer, '/worker/result', undefined);
+  expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/i247', 8, verbState.f.state().assignment!.id, data.actors.implementer, '/worker/result', undefined);
   for (const extra of [[], ['--db', 'forbidden'], ['--summary', 'irrelevant']]) {
     const selected = extra.length ? args : args.slice(0, -2);
     expect(() => ownerCli.runCli([...selected, ...extra, 'task-start'], () => {})).toThrow('Verb requires');

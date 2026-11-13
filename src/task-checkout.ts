@@ -1,3 +1,4 @@
+import { repositoryAlias, repositoryStorageKey } from './repository-alias.js';
 import * as fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -15,12 +16,13 @@ const recordSchema = z.strictObject({ identity: identitySchema, path: z.string()
 
 /** All process paths come from the trusted checkout and Git's own worktree list. */
 export function taskCheckout(identity: Identity, checkout = process.cwd()) {
+  identity = { ...identity, repository: repositoryStorageKey(identity.repository) };
   const cwd = fs.realpathSync(checkout);
   const invoke = (root: string, args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const common = fs.realpathSync(resolve(cwd, invoke(cwd, ['rev-parse', '--git-common-dir'])));
   const git = (...args: string[]) => invoke(common, args);
   const remote = git('remote', 'get-url', 'origin');
-  if (![`https://github.com/${identity.repository}.git`, `https://github.com/${identity.repository}`, `git@github.com:${identity.repository}.git`].includes(remote)) throw new VerbRefusal('Checkout repository does not match task');
+  if (![`https://github.com/${identity.repository}.git`, `https://github.com/${identity.repository}`, `git@github.com:${identity.repository}.git`].map(repositoryAlias).includes(repositoryAlias(remote))) throw new VerbRefusal('Checkout repository does not match task');
   const trees = () => git('worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map(block => {
     const fields = block.split('\0');
     return { path: fields.find(f => f.startsWith('worktree '))!.slice(9), branch: fields.find(f => f.startsWith('branch '))?.slice(7), sha: fields.find(f => f.startsWith('HEAD '))!.slice(5) };
@@ -57,5 +59,5 @@ export function bindTaskCheckout(repository: string, issue: number, assignmentId
     return;
   }
   if (context.occupied(own.path, branch)) throw new VerbRefusal('Checkout or branch is already bound to another task/session');
-  context.save({ identity, path: own.path, token: context.fingerprint(own.path), branch, plan: null });
+  context.save({ identity: { ...identity, repository: repositoryStorageKey(identity.repository) }, path: own.path, token: context.fingerprint(own.path), branch, plan: null });
 }

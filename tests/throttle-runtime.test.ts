@@ -71,7 +71,7 @@ it('projects identical text and JSON state in board and capacity, including visi
 
 it('fences confirmed credential switches without clearing a restriction when identity history is unavailable', async () => {
   const config = scenario.config;
-  const directory = scenario.directory + '/project-24-7/capacity';
+  const directory = scenario.directory + '/i247/capacity';
   files.mkdirSync(directory, { recursive: true });
   const path = directory + '/codex.json';
   files.writeFileSync(path, JSON.stringify({ binding: 'a'.repeat(64) }));

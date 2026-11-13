@@ -1,3 +1,4 @@
+import { storagePath } from './storage-path.js';
 import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import { homedir } from 'node:os';
@@ -12,7 +13,7 @@ const record = z.object({ digest: z.string(), reasons: z.array(throttleReasonSch
 /** A project key, independent of checkout paths, serializes cooperating admissions on this host. */
 export function withThrottleStore<T>(projectKey: string, operation: (path: string) => T): T {
   const cache = process.env.XDG_CACHE_HOME;
-  const directory = join(cache && isAbsolute(cache) ? cache : join(homedir(), '.cache'), 'project-24-7', 'throttling');
+  const directory = join(storagePath(cache && isAbsolute(cache) ? cache : join(homedir(), '.cache')), 'throttling');
   const key = createHash('sha256').update(projectKey).digest('hex');
   return withIssueWriter('throttle/' + projectKey, 0, () => {
     try { fs.mkdirSync(directory, { recursive: true, mode: 0o700 }); }

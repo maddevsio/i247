@@ -22,7 +22,7 @@ it('uses collector-owned opaque bindings and strips private or corrupt history',
   snapshot.products = []; read.mockReturnValue('{}');
   vi.stubEnv('XDG_CACHE_HOME', 'relative');
   expect(throttleSource(policy, snapshot)).toEqual(['codex:unbound']);
-  expect(read).toHaveBeenLastCalledWith(expect.stringContaining('/.cache/project-24-7/capacity/codex.json'), 'utf8');
+  expect(read).toHaveBeenLastCalledWith(expect.stringContaining('/.cache/i247/capacity/codex.json'), 'utf8');
   snapshot.source = 'command'; expect(throttleSource(policy, snapshot)).toEqual(['external']);
   vi.restoreAllMocks(); vi.unstubAllEnvs();
 });
