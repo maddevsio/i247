@@ -121,4 +121,4 @@ remaining does not block; equality is allowed. Existing assignment retries and
 other verbs continue normally.
 
 Existing legacy storage is reused in place; new installations use i247. See
-[rename compatibility](adr/active/0025-i247-compatible-rename.md) for runtime, cache and lock fallback.
+[rename compatibility](adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.

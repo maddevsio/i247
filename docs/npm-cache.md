@@ -63,4 +63,4 @@ smoke and cloud receipts belong to the [cache ADR](adr/active/0022-untrusted-npm
 they do not establish current-candidate evidence.
 
 Existing legacy storage is reused in place; new installations use i247. See
-[rename compatibility](adr/active/0025-i247-compatible-rename.md) for runtime, cache and lock fallback.
+[rename compatibility](adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.

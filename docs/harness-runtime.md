@@ -68,4 +68,4 @@ claim an issue assignment. These arguments are exercised through the real CLI
 parser in tests; only provider and GitHub process boundaries are controlled.
 
 Existing legacy storage is reused in place; new installations use i247. See
-[rename compatibility](adr/active/0025-i247-compatible-rename.md) for runtime, cache and lock fallback.
+[rename compatibility](adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.

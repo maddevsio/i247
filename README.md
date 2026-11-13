@@ -247,4 +247,4 @@ Markdown/operation file inputs use `--input-file`. Caller cwd is preserved, and
 `--checkout` remains available for an explicit worker checkout.
 
 Existing legacy storage is reused in place; new installations use i247. See
-[rename compatibility](docs/adr/active/0025-i247-compatible-rename.md) for runtime, cache and lock fallback.
+[rename compatibility](docs/adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.

@@ -1,5 +1,5 @@
 ---
-id: "0025"
+id: "0026"
 title: "i247 rename preserves persisted identities"
 status: accepted
 date: "2026-11-13"
