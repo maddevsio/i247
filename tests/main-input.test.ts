@@ -5,7 +5,7 @@ import { temporaryDirectory } from './temp-directory.js';
 import { fixtureFile, expectSingleRefusal, invokeMain } from './main-fixture.js';
 
 import * as yaml from 'yaml';
-import * as configFile from '../src/config-file.js';
+import * as configFile from '../src/tracked-config.js';
 
 it.each(['task-assign', 'task-start', 'task-result', 'task-release', 'task-ready', 'deliver'])('exposes %s schema help or refuses unavailable role without a stack trace', async command => {
   const result = await invokeMain(['--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', 'command-help', command]);
@@ -34,7 +34,7 @@ it.each([
 ] as const)('refuses invalid profile %s=%j without a stack trace', async (field, value, diagnostic) => {
   const directory = temporaryDirectory('invalid-profile-');
   try {
-    const config = configFile.loadConfig('examples/factory.yaml');
+    const config = configFile.readTrackedConfig('config/i247.yaml');
     const path = join(directory.path, 'config.yaml');
     writeFileSync(path, yaml.stringify({ ...config, profiles: { ...config.profiles, coordinator: { ...config.profiles.coordinator, [field]: value } } }));
     const result = await invokeMain(['--config', path, '--project', 'example', '--role', 'coordinator', '--format', 'json', 'briefing']);

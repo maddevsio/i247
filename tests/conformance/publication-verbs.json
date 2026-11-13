@@ -17,5 +17,6 @@
   "ci-dispatch",
   "pr-check",
   "task-deliver",
-  "deliver-queue"
+  "deliver-queue",
+  "config"
 ]

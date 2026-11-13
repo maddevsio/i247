@@ -10,7 +10,8 @@
     "github-inventory",
     "owner-report",
     "handover",
-    "ci-status"
+    "ci-status",
+    "config"
   ],
   "lifecycle": [
     "task-assign",

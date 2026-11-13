@@ -3,7 +3,7 @@ import { startupInputs, startupProject } from './bootstrap-project.js';
 import type { FactoryConfig } from './config.js';
 
 /** Read-only startup guidance: selecting a role here never grants a runtime identity. */
-export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath = 'examples/factory.yaml'): string {
+export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath = 'config/i247.yaml'): string {
   const context = startupInputs(config, roleId, projectId, configPath);
   const { role, selected } = context;
   const output = JSON.stringify({

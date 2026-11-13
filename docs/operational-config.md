@@ -1,0 +1,46 @@
+# Operational configuration
+
+The live default is `config/i247.yaml`. Roles, models, workflows, gate thresholds
+and the store driver remain reviewed code. The illustrative `examples/factory.yaml`
+is documentation for a new installation and is embedded in generated references;
+references never load the live config or operational store.
+
+Each project may select `operational: { driver: github-variables }` or
+`operational: { driver: file, path: ../.state/example.local.yaml }`.
+Paths resolve relative to the config file. File stores must be outside the project
+or in its ignored `.state/` directory. The overlay is a YAML mapping from dotted
+keys to values. Writes use a private temporary file and atomic rename.
+GitHub stores use one Actions repository variable per key, prefixed `I247_`:
+uppercase the full project-relative dotted key and replace punctuation with `_`.
+For example `ci.runners` becomes `I247_CI_RUNNERS`, and
+`capacity.throttle.providers.codex.spendCredits` becomes
+`I247_CAPACITY_THROTTLE_PROVIDERS_CODEX_SPENDCREDITS`.
+Values are JSON (also readable as YAML). Unrelated repository variables are ignored;
+unknown `I247_` variables and invalid values refuse rather than falling back.
+GitHub variable reads use the shared metered transport with pagination.
+Read/write permissions for Actions repository variables are required.
+
+Operational keys are `ci.runners`, `ci.precedence`, each configured provider's
+`capacity.throttle.providers.<provider>.spendCredits` and `.windows`, plus
+`capacity.throttle.github.core.thresholds` and `.graphql.thresholds` where
+configured. Window arrays include minute selectors and entry/recovery thresholds;
+threshold rows include the narrow strategy's positive `maxImplementers` cap.
+Arrays replace as a unit so cross-field constraints remain enforceable. Only
+already configured provider/bucket keys are eligible. These values tune running
+capacity; verification limits and delivery gates remain structural.
+
+```sh
+i247 config show --project i247 --format json
+i247 config set --project i247 --role coordinator --session "$T3CODE_THREAD_ID" \
+  --key ci.runners --value 2
+```
+
+Use JSON/YAML spelling for `--value`, including `true` and `false`. `show` lists
+values and `tracked`, `file` or `github-variables` sources. A successful set affects
+the next capacity/admission invocation without setup, reference regeneration or a
+commit. Failed validation leaves the store unchanged. A failed GitHub write may
+have reached the server: inspect `config show`, then explicitly retry the same
+command. There is no claim of exactly-once external execution. Concurrent operators
+must serialize changes to the same store; a file update replaces the mapping
+observed by that invocation. No change history or audit issue is kept, by owner
+decision in #349.

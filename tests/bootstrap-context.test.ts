@@ -80,7 +80,7 @@ it('validates optional reserved context paths and briefs entry, directory, then 
     const path = join(temp.path, 'config.json');
     writeFileSync(path, JSON.stringify(config));
     try {
-      execFileSync('node', ['--import', 'tsx', 'src/main.ts', '--config', path, '--project', 'example', '--role', 'implementer', 'briefing'], { stdio: 'pipe' });
+      execFileSync('node', ['dist/main.js', '--config', path, '--project', 'example', '--role', 'implementer', 'briefing'], { stdio: 'pipe' });
       throw new Error('Expected refusal');
     } catch (error) {
       const failure = error as { status: number; stderr: Buffer; stdout: Buffer };

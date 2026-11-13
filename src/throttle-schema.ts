@@ -11,11 +11,11 @@ const level = z.strictObject({
   .refine(value => value.strategy === 'narrow' ? value.maxImplementers !== undefined : value.maxImplementers === undefined, 'Only narrow requires maxImplementers');
 const thresholds = z.array(level).min(1)
   .refine(values => new Set(values.map(value => value.id)).size === values.length, 'Threshold IDs must be unique')
-  .refine(values => values.every((value, index) => index === 0 || value.belowPercent < values[index - 1].belowPercent), 'Thresholds must descend');
+  .refine(values => values.every((value, index) => index === 0 || value.belowPercent < values[index - 1].belowPercent), 'Thresholds must descend').meta({ operational: true });
 const window = z.strictObject({ windowMinutes: z.number().int().positive(), thresholds });
 const provider = z.strictObject({
-  spendCredits: z.boolean().default(false),
-  windows: z.array(window).min(1).refine(values => new Set(values.map(value => value.windowMinutes)).size === values.length, 'Windows must be unique'),
+  spendCredits: z.boolean().default(false).meta({ operational: true }),
+  windows: z.array(window).min(1).refine(values => new Set(values.map(value => value.windowMinutes)).size === values.length, 'Windows must be unique').meta({ operational: true }),
 });
 export const throttleSchema = z.strictObject({
   providers: z.partialRecord(z.enum(['codex', 'claude', 'opencode', 'kimi']), provider).default({}),

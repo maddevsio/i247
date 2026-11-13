@@ -20,7 +20,7 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
       for (const instruction of instructions) expect(output).toContain(instruction);
     }
     for (const command of role === 'reviewer' ? ['review', 'decide'] : ['decide']) {
-      const help = commandHelp(config, role, command, 'example', 'examples/factory.yaml');
+      const help = commandHelp(config, role, command, 'example', 'config/i247.yaml');
       expect(help.command).toContain(`i247 ${command} --config`);
       expect(help.command).not.toContain('--project');
       expect(help.command).toContain('--input request.json');
@@ -36,7 +36,7 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
     }
   }
   for (const command of ['review', 'decide']) {
-    expect(() => commandHelp(config, 'implementer', command, 'example', 'examples/factory.yaml')).toThrow('Command unavailable');
+    expect(() => commandHelp(config, 'implementer', command, 'example', 'config/i247.yaml')).toThrow('Command unavailable');
   }
   expect(JSON.parse(bootstrapOwner.startupContext(config, 'implementer', 'example')).decisionGuidance).toBeNull();
 });

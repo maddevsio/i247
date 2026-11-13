@@ -2,7 +2,7 @@ import { nativeGithubFixture } from './native-github-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, vi } from 'vitest';
-import { loadConfig } from '../src/config-file.js';
+import { readTrackedConfig as loadConfig } from '../src/tracked-config.js';
 import { readinessForIssue } from '../src/pr-observation.js';
 import { observeTask } from '../src/task-observation.js';
 import { taskStatus } from '../src/task-status.js';
@@ -29,7 +29,7 @@ export const progress = () => ({ ...relation, kind: 'worker-progress', requestId
   evidence: ['https://github.com/maddevsio/i247/pull/16'],
   slices: [{ issue: 11, phase: 'reported-complete', reason: 'Renderer shipped; review pending.', next: 'Await independent review reply.', trigger: 'Reviewer event' },
     { issue: 12, phase: 'implementing', reason: 'Read-only status under development; lifecycle not delivered.', next: 'Deliver read-only candidate.', trigger: 'Exact candidate gate' }] });
-export const settings = () => readinessForIssue(loadConfig('examples/factory.yaml').projects.i247.githubReadiness!, 8);
+export const settings = () => readinessForIssue(loadConfig('config/i247.yaml').projects.i247.githubReadiness!, 8);
 export function install() {
   const native = nativeGithubFixture('maddevsio/i247', () => observations.nativeState); for (const number of [8, 11, 12]) native.add(number);
   vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
