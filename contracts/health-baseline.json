@@ -1,0 +1,19 @@
+{
+  "health": 79.8,
+  "complexity": 78.7,
+  "denseFiles": {
+    "task-status.ts": "Projects ownership, cycle, evidence and execution into a single status contract; native metadata migration is in flight (#281).",
+    "github-body.ts": "Defines the versioned metadata schemas and current-cycle selectors together to preserve read/write compatibility.",
+    "task-edit.ts": "Validates the complete task header and atomic edit policy; native metadata migration is in flight (#281).",
+    "task-dependencies.ts": "Resolves bounded dependency observations and unknown states; native metadata migration is in flight (#281).",
+    "task-template.ts": "Validates task sections and headers as one template contract; native metadata migration is in flight (#281).",
+    "task-candidate.ts": "Projects exact-candidate evidence through ordered delivery, integration, CI and decision states.",
+    "task-cleanup.ts": "Checks checkout ownership and safe cleanup preconditions before resource release.",
+    "task-assignment-verbs.ts": "Keeps assignment and release lifecycle operations together; native metadata migration is in flight (#281).",
+    "config.ts": "Defines the full validated factory configuration contract in one schema module.",
+    "advisory.ts": "Derives independent wait, overdue, conflict and admission advisories from the same observed facts.",
+    "capacity.ts": "Aggregates provider observations while preserving unknown capacity and freshness.",
+    "github-history.ts": "Bounds retained metadata history while protecting active assignment and publication references.",
+    "board-row.ts": "Projects observed task and candidate facts into one board row; native metadata migration is in flight (#281)."
+  }
+}

@@ -18,8 +18,26 @@ coverage, zero duplicates, zero dead-code findings and a successful build.
 `make health` runs the existing jscpd dependency with `--health` and then
 `--complexity` on `src`. It prints the health score and complexity ranking and
 writes JSON/Markdown reports under `dist/code-quality/`. CI appends the console
-report to its summary and retains the report files with the check log. This is
-an informational report; its relative scores are not a delivery gate.
+report to its summary and retains the report files with the check log. `make check` runs the same reports through `healthgate` and refuses scores below
+`contracts/health-baseline.json`. Both the overall score and complexity dimension
+must meet their committed floors. The floors may only increase relative to the
+candidate's main ancestor; missing Git history refuses the gate. CI checks out
+full history for that comparison. An absent baseline at the ancestor permits its
+initial introduction, without relaxing the candidate's measured score checks.
+
+The complexity report includes every file, and the health summary names every
+file above jscpd's whole-file complexity boundary (CX > 50). Each such file must
+be recomposed or have a one-line responsibility reason in the baseline's
+`denseFiles`. Reasons explain retained density and do not remove any code from
+scoring. To ratchet after a pass, run `make health`, raise the two floors to the
+reported scores, assess newly complex files, then run `make check`.
+
+The #273 pass on `a30a3d3` changed health 79.4 → 79.8 and complexity
+73.7 → 78.7 (22.2% → 16.5% of lines in complex files). It separated CI result
+parsing/rendering, decision policy/receipts, publication facts, Markdown comment
+masking and mutation receipt/retry responsibilities. Original exports and
+behavior remain compatible. The remaining dense modules and reasons are listed
+beside the floors.
 
 ## Why health and the dead-code gate differ
 
