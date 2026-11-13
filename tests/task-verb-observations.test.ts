@@ -1,4 +1,6 @@
 import { assign, configured, data, mergeCalls, review, run, verbState } from './task-verb-fixture.js';
+import { assertBudget } from './github-budget.js';
+import * as graphql from '../src/github-graphql.js';
 import { bulkLabels, labelSettings } from './pr-label-fixture.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -10,7 +12,8 @@ import * as ownerVerbPublication from '../src/verb-publication.js';
 import * as ownerVerbRefusal from '../src/verb-refusal.js';
 
 
-it.each([0, 1, 3])('bounds GitHub transport calls for result, review, decide and delivery (%s other PRs)', count => {
+it.each([[0, 'deliver with 0 peer PRs'], [1, 'deliver with 1 peer PRs'], [3, 'deliver with 3 peer PRs']] as const)('bounds GitHub transport calls for result, review, decide and delivery (%s other PRs)', (count, scenario) => {
+  vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
   verbState.f.ciSpy.mockRestore();
   verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
   const evidence = data.nativeCiEvidence();
@@ -44,18 +47,18 @@ it.each([0, 1, 3])('bounds GitHub transport calls for result, review, decide and
     expect(line).toContain(`github calls: ${total}`);
     return total;
   };
-  const result = measure(() => run('task-result', { pr: 17, summary: 'Done' }));
+  measure(() => assertBudget('publish result', () => run('task-result', { pr: 17, summary: 'Done' })));
   assign();
-  const reviewed = measure(() => review());
+  measure(() => assertBudget('publish review', () => review()));
   assign('acceptor');
-  const decided = measure(() => run('decide', { pr: 17, verdict: 'accept', notes: '## Checked\nAll criteria verified' }, data.actors.acceptor));
+  measure(() => assertBudget('publish acceptance', () => run('decide', { pr: 17, verdict: 'accept', notes: '## Checked\nAll criteria verified' }, data.actors.acceptor)));
   verbState.f.pull.draft = false;
   verbState.f.config.projects.example.githubReadiness!.stateLabels = labelSettings().stateLabels;
   verbState.f.pull.labels = [{ name: 'state:ready-to-deliver' }];
   const refreshCalls = observeLabelRefresh(count);
-  const delivered = measure(() => run('deliver', { pr: 17 }, data.actors.coordinator));
+  measure(() => assertBudget(scenario, () => run('deliver', { pr: 17 }, data.actors.coordinator)));
   expect(refreshCalls).toHaveLength(count ? 2 : 1);
-  expect({ result, reviewed, decided, delivered }).toEqual({ result: 30, reviewed: 35, decided: 35, delivered: 28 + (count ? 2 : 1) });
+
   expect(writerChecks.slice(1, 3)).toEqual([1, 1]);
 });
 
@@ -207,7 +210,7 @@ function observeLabelRefresh(count: number) {
         expect(Math.max(1, Math.round((1 + limits[0]!) / 100))).toBeLessThanOrEqual(1);
         expect(limits[0]! * (1 + limits[1]!)).toBeLessThanOrEqual(1100);
       }
-      return JSON.stringify({ data: query.startsWith('query') ? bulkLabels(count) : {} });
+      return JSON.stringify({ data: query.startsWith('query') ? { ...bulkLabels(count), rateLimit: { cost: 1 } } : {} });
     }
     return real(...args);
   });

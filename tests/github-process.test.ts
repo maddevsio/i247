@@ -63,13 +63,13 @@ it('counts all GitHub boundaries, reuses only the viewer and resets on the next 
     githubSpawn('gh', ['run', 'download'], options);
     githubCore();
   });
-  expect(stderr).toHaveBeenLastCalledWith('github calls: 8 (writes 3)\n');
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 8 (writes 3) · REST 6 · GraphQL 2 · graphql points: 0+unknown\n');
   await withGithubCommand(async () => { await Promise.resolve(); githubExec('gh', ['api', 'user'], options); });
-  expect(stderr).toHaveBeenLastCalledWith('github calls: 1 (writes 0)\n');
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 1 (writes 0) · REST 1 · GraphQL 0 · graphql points: 0\n');
   expect(() => withGithubCommand(() => { throw new Error('refused'); })).toThrow('refused');
-  expect(stderr).toHaveBeenLastCalledWith('github calls: 0 (writes 0)\n');
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
   await expect(withGithubCommand(() => Promise.reject(new Error('async refusal')))).rejects.toThrow('async refusal');
-  expect(stderr).toHaveBeenLastCalledWith('github calls: 0 (writes 0)\n');
+  expect(stderr).toHaveBeenLastCalledWith('github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
 });
 
 it.each(['503', '500', '502', '504', 'timeout'])('retries transient read %s three times with bounded backoff', code => {

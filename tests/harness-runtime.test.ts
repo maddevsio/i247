@@ -1,3 +1,4 @@
+import { assertBudget } from './github-budget.js';
 import { mkdirSync, writeFileSync, readlinkSync, existsSync, rmSync, symlinkSync } from 'node:fs';
 
 import * as fs from 'node:fs';
@@ -55,7 +56,7 @@ function runtimeScenario(actualFs: typeof fs) {
 
   const config = join(temp.path, 'config.yaml');
 
-  const source = `version: 1\nprojects:\n  example:\n    root: .\n    context: {}\nprofiles:\n  default: {provider: claude, model: claude-opus-5-5}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {coordinator: coordinator, observers: []}\n`;
+  const source = `version: 1\nprojects:\n  example:\n    root: .\n    context: {}\nprofiles:\n  default: {provider: claude, model: claude-opus-5-5, effort: medium}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {coordinator: coordinator, observers: []}\n`;
 
   const manifest = '\nharnessSmoke:\n  - {project: example, config: config.yaml, issue: 133, pr: 1}\n';
 
@@ -104,7 +105,7 @@ function installRuntimeScenario(context: RuntimeScenario) {
 
   writeFileSync(config, source + manifest);
 
-  updateRuntime('harness-install', root, config, 'HEAD', run, log);
+  assertBudget('runtime install wrapper delegates smoke CLI', () => updateRuntime('harness-install', root, config, 'HEAD', run, log));
 
   const first = runtimePointer(root, 'current');
 
@@ -149,7 +150,7 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   scenarioState.baseline = { owner: 'Unassigned', decisions: [{ ...passed.decisions[0], decision: { verdict: 'unknown' } }], rows: [{ id: 'RESULT', verdict: 'failed' }] };
 
-  updateRuntime('harness-update', root, config, 'HEAD', run, log);
+  assertBudget('runtime update wrapper delegates smoke CLI', () => updateRuntime('harness-update', root, config, 'HEAD', run, log));
 
   updateRuntime('harness-rollback', root, config, '', run, log);
 

@@ -1,0 +1,27 @@
+import { add, queueState, run, withQueueRoot } from './delivery-queue-fixture.js';
+import { assertBudget } from './github-budget.js';
+import * as child from 'node:child_process';
+import { expect, it, vi } from 'vitest';
+import * as ci from '../src/ci.js';
+import { nativeCiEvidence } from './fixture.js';
+import { labelSettings } from './pr-label-fixture.js';
+
+it('binds a full queue delivery including actual native CI and bulk GraphQL label refresh', async () => {
+  await withQueueRoot(async () => {
+    add(1);
+    vi.mocked(ci.ciSnapshot).mockRestore();
+    queueState.config.projects.example.githubReadiness!.stateLabels = labelSettings().stateLabels;
+    const evidence = nativeCiEvidence();
+    vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
+      const endpoint = String(args!.at(-1));
+      const value = endpoint.endsWith('/pulls/1') ? queueState.pulls.get(1) : endpoint.includes('/workflows/') ? { total_count: 1, workflow_runs: [evidence.run] }
+        : endpoint.includes('/jobs?') ? { total_count: 1, jobs: evidence.jobs } : evidence.run;
+      return { status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof child.spawnSync>;
+    });
+    const real = vi.mocked(child.execFileSync).getMockImplementation()!;
+    vi.mocked(child.execFileSync).mockImplementation((...args) => args[1]?.[1] === 'graphql'
+      ? JSON.stringify({ data: { repository: { label: { id: 'label-needs-update' }, pullRequests: { nodes: [], pageInfo: { hasNextPage: false } } }, rateLimit: { cost: 1 } } }) : real(...args));
+    const result = await assertBudget('queue one ready candidate', () => run());
+    expect(result.entries[0], JSON.stringify(result)).toMatchObject({ status: 'delivered' });
+  });
+});

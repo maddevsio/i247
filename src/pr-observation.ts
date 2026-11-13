@@ -53,9 +53,17 @@ export function githubPages<T>(endpoint: string, schema: z.ZodType<T>, full = fa
   throw new Error('GitHub observation exceeds 1000 records; unknown, no publication');
 }
 
-/** Compare against the live PR base; absent ancestry evidence stays unknown. */
-export function baseBehind(config: Pick<ReadinessConfig, 'repository'>, pull: { head: { sha: string }; base?: { sha: string } }) {
-  return pull.base ? z.object({ behind_by: z.number().int().nonnegative() }).parse(github(`repos/${config.repository}/compare/${pull.base.sha}...${pull.head.sha}`)).behind_by : null;
+/** Observe the default branch at decision time, never the PR snapshot's base SHA. */
+export function liveBaseComparison(config: Pick<ReadinessConfig, 'repository'>, head: string) {
+  const root = `repos/${config.repository}`;
+  const repository = z.object({ default_branch: z.string().min(1) }).parse(github(root));
+  const base = z.object({ commit: z.object({ sha }) }).parse(github(`${root}/branches/${encodeURIComponent(repository.default_branch)}`));
+  const comparison = z.object({ behind_by: z.number().int().nonnegative() }).parse(github(`${root}/compare/${base.commit.sha}...${head}`));
+  return { ref: repository.default_branch, sha: base.commit.sha, behind: comparison.behind_by };
+}
+
+export function baseBehind(config: Pick<ReadinessConfig, 'repository'>, pull: { head: { sha: string }; base?: { sha: string } }): number | null {
+  return pull.base ? liveBaseComparison(config, pull.head.sha).behind : null;
 }
 
 /** Read the PR for publication and its exact body readback. */

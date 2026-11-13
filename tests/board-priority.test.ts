@@ -13,7 +13,7 @@ const fixtureFile = scopedConfigFile();
 it('renders live-format findings separately and requires every row to be closed', () => {
   const finding = (number: number, state: string, updated = '2026-11-09T00:00:00Z') => ({
     ...ownerBoardFixture.issue(number), title: 'Finding [race]: Race', labels: [{name: 'finding'}], updated_at: updated,
-    body: `**Owner:** root.
+    body: `**Owner:** supervisor.
 
 | # | Problem | Seen | Fix | Status |
 | --- | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ it('renders live-format findings separately and requires every row to be closed'
   expect(ownerOutputBoard.renderBoard(board)).toContain('Findings:\n#142 Finding [race]: Race | race | occurrences: 1 | fixes: #1 | suggest closing');
   expect(ownerOutputBoard.renderBoard(board)).toContain('fixes: —');
   expect(board.findings[1].rows[0].state).toBe('verifying');
-  expect(ownerBoardFixture.boardState.calls).toHaveLength(2 + ownerBoardFixture.boardState.pulls.length);
+  expect(ownerBoardFixture.boardState.calls).toHaveLength(1);
 });
 
 
@@ -42,7 +42,7 @@ it('shares the bounded detail observation when two task reports reference one PR
   ownerBoardFixture.boardState.pulls = [shared];
   const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
   expect(board.tasks.map(task => task.pr?.number)).toEqual([101, 101]);
-  expect(ownerBoardFixture.boardState.calls).toHaveLength(3);
+  expect(ownerBoardFixture.boardState.calls).toHaveLength(2);
 });
 
 

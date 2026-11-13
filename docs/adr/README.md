@@ -22,3 +22,8 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0017 — The factory complements T3 Code — t3
 - 0018 — Supervisor role — roles, t3
 - 0019 — TDD without absurdity — verification, structure
+- 0020 — Owned exact-revision evidence and explicit recovery — roles, github
+- 0021 — Verified live runtime and explicit activation — configuration, verification
+- 0022 — Untrusted npm content cache — ci, verification
+- 0023 — Operating policy versus protocol constants — configuration
+- 0024 — Exact-candidate CI evidence — ci, verification

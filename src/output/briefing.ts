@@ -10,7 +10,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>): strin
   return text(`briefing · ${status.role} · ${status.project.id}`, {
     runtime: status.runtime, thread_titles: status.threadTitles, root: status.project.root, language: status.project.language, artifacts: status.artifactGuidance, taskTemplate: status.taskTemplate, taskCreation: status.taskCreation, context, authority: status.authority, admission: status.admission,
     policy: status.policy, operating_rules: rules, communication: status.communication, validation: status.validation, decisionSequence: status.decisionSequence,
-    launch: status.launch,
+    launch: status.launch, supervision: status.supervision,
     commands: status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`), cleanup: status.cleanup,
   }, status.next) + (status.board ? renderBoard(status.board) : '');
 }

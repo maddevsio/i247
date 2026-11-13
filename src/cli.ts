@@ -1,3 +1,4 @@
+import { showGithubInventory } from './github-inventory.js';
 import * as findingOwner from './finding.js';
 import { runGithubCommand } from './github-cli.js';
 import * as taskEditOwner from './task-edit.js';
@@ -15,6 +16,7 @@ import { showBoard, showBriefing, showCommandHelp, showHandover, showHelp } from
 
 const handlers: Record<string, (context: CliContext) => void | Promise<void>> = {
   'command-help': showCommandHelp,
+  'github-inventory': showGithubInventory,
   'github-call': callGithubTool,
   board: showBoard,
   'ci-dispatch': dispatchCliCi,

@@ -23,7 +23,7 @@ const outcomeRows = z.array(z.strictObject({
 })).min(1).refine(rows => unique(rows.map(row => row.id)), 'Outcome IDs must be unique')
   .refine(rows => rows.some(row => row.requiredForDelivery), 'At least one delivery criterion required');
 
-const configSchema = z.strictObject({
+export const configSchema = z.strictObject({
   version: z.literal(1),
   policy: policySchema.partial().prefault({}),
   harnessSmoke: z.array(z.strictObject({ project: identifier, config: text, issue: z.number().int().positive(), pr: z.number().int().positive() })).min(1).optional(),
@@ -50,7 +50,7 @@ const configSchema = z.strictObject({
       target: identifier,
       timeoutMs: z.number().int().min(1).max(1200000),
     })).optional(),
-    capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500) }).prefault({}) }).prefault({}),
+    capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500), graphqlReserve: z.number().int().nonnegative().default(1500) }).prefault({}) }).prefault({}),
     deliveryQueue: z.strictObject({
       priorityLabels: z.array(text).refine(unique, 'Priority labels must be unique').default(['priority:urgent', 'priority:high', 'priority:medium', 'priority:low']),
       stateDirectory: text.default('.state/delivery-queue'), gitTimeoutMs: z.number().int().positive().default(30000),
@@ -82,6 +82,7 @@ const configSchema = z.strictObject({
       })).refine(values => unique(Object.values(values).flatMap(v => v.roles)), 'Each decision role must select one purpose').optional(),
       taskDefaults: z.strictObject({ scopeLabel: text, outcomes: outcomeRows }).optional(),
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional(),
+    supervisor: z.strictObject({ threadId: z.string().trim().min(1) }).optional(),
     deliveryAuthority: z.strictObject({
       kind: z.literal('delegated-product-owner'),
       threadId: z.string().trim().min(1),
@@ -93,7 +94,7 @@ const configSchema = z.strictObject({
     cwd: z.string().trim().min(1),
     cacheFile: z.string().trim().min(1),
   }).optional(),
-  profiles: dictionary(z.strictObject({ provider: text, model: text, effort: text.optional(), options: z.record(z.string(), z.unknown()).optional() }))
+  profiles: dictionary(z.strictObject({ provider: text, model: text, effort: z.string().trim().min(1), options: z.record(z.string(), z.unknown()).optional() }))
     .refine(nonempty, 'At least one profile is required'),
   roles: dictionary(z.strictObject({
     profile: identifier,
@@ -127,13 +128,7 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
     config.capacitySource.cwd = resolve(baseDirectory, config.capacitySource.cwd);
     config.capacitySource.cacheFile = resolve(baseDirectory, config.capacitySource.cacheFile);
   }
-  for (const role of Object.values(config.roles)) {
-    reference(config.profiles, role.profile, 'profile');
-    for (const candidate of role.candidates ?? []) {
-      const profile = reference(config.profiles, candidate.profile, 'candidate profile');
-      if (profile.provider !== candidate.provider || profile.model !== candidate.model) throw new VerbRefusal('Candidate selectors must match configured profile');
-    }
-  }
+  validateRoles(config);
   const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role');
   if (coordinator.permissions.some((tool) => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {
     throw new VerbRefusal('Coordinator cannot own specialist assignments, read domain context or submit specialist evidence');
@@ -164,5 +159,16 @@ function validateDecisionCriteria(project: FactoryConfig['projects'][string]) {
   if (!unique(criteria)) throw new VerbRefusal('Decision criteria must be unique');
   for (const criterion of criteria) {
     if (!project.githubReadiness!.taskDefaults?.outcomes.some(row => row.id === criterion && ['review', 'decision'].includes(row.source))) throw new VerbRefusal('Decision criterion must name a configured review or decision outcome');
+  }
+}
+
+function validateRoles(config: FactoryConfig) {
+  if (Object.hasOwn(config.roles, 'root')) throw new VerbRefusal('Role root was renamed; use supervisor');
+  for (const role of Object.values(config.roles)) {
+    reference(config.profiles, role.profile, 'profile');
+    for (const candidate of role.candidates ?? []) {
+      const profile = reference(config.profiles, candidate.profile, 'candidate profile');
+      if (profile.provider !== candidate.provider || profile.model !== candidate.model) throw new VerbRefusal('Candidate selectors must match configured profile');
+    }
   }
 }

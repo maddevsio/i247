@@ -60,13 +60,24 @@ projects:
           - check
       taskDefaults: *a3
 profiles:
+  supervisor:
+    provider: claude
+    model: claude-opus-5-5
+    effort: medium
   coordinator:
     provider: claude
+    effort: medium
     model: claude-opus-5-5
   default:
     provider: codex
+    effort: high
     model: configured-in-t3
 roles:
+  supervisor:
+    profile: supervisor
+    permissions:
+      - github.update
+      - capacity.snapshot
   coordinator:
     profile: coordinator
     permissions:

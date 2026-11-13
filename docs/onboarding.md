@@ -66,15 +66,10 @@ result reporting and build steps to the target, then prove discovery with
 `ci-status` before claiming CI is connected. Keep feature CI explicitly dispatched;
 configure main pushes separately. Bound job and setup/install step timeouts.
 
-Use the runner-selection expression from [manual CI](manual-ci.md) in the target
-workflow: `runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}`.
-Without `CI_RUNS_ON`, it selects GitHub-hosted `ubuntu-latest`. To use an available
-self-hosted runner, set the target repository variable to its JSON label array,
-for example `["linux","fleet-ci"]`. Those labels do not imply a runner exists
-for your repository; verify availability before selecting them.
-Exact-head CI evidence uses
-only configured `requiredChecks`; optional queued, skipped or cancelled jobs do
-not block a successful required `check`.
+Use the generated [workflow reference](reference/workflow.md) for runner
+selection, required candidate inputs, timeouts and retention. Verify a runner is
+available to the target; configured labels alone do not establish availability.
+Exact-head CI uses configured required checks; optional jobs do not block them.
 
 In GitHub branch protection/rulesets, require PRs and the actual `check` status on
 the default branch; verify the rule applies and the runner can execute the job.
@@ -82,88 +77,24 @@ Merge the bootstrap PR through the repository's existing authorized process.
 
 ## 3. Write and validate project configuration
 
-Save this annotated YAML as `/srv/factory/notetaker.yaml`. Replace root,
+Save your factory configuration as `/srv/factory/notetaker.yaml`. Replace root,
 `bodyWriter` (the authenticated publishing GitHub login), workflow, provider models
 and smoke selectors with real values. `1` below means an existing readable issue
 and PR selected by the operator, not a request to create them. For an empty
 repository, use the repository-bootstrap PR and a real bootstrap issue; finish
 these prerequisites before installing the runtime.
 
-```yaml
-version: 1
-harnessSmoke:
-  - project: notetaker
-    config: notetaker.yaml # Relative to this file; same config for smoke.
-    issue: 1             # Replace with an existing target issue.
-    pr: 1                # Replace with an existing target PR.
-projects:
-  notetaker:             # PROJECT selector, independent of repository name.
-    root: /srv/projects/notetaker # Relative roots resolve against this YAML.
-    language: en         # Issues, PRs, commits and docs use this language.
-    priorities: [high, medium, low] # Ordered; first is task-new's default.
-    context:
-      entry: README.md
-      directory: docs
-      product: docs/product.md
-      architecture: docs/architecture.md
-    verification:
-      quality: { target: check, timeoutMs: 1200000 }
-    operatingRules:
-      - id: scope-boundary
-        text: "Work only on owner-approved GitHub tasks; ask root about scope changes."
-        appliesTo: [coordinator, implementer, reviewer, acceptor]
-        until: null      # Permanent; temporary rules name their expiry issue.
-        source: "Project owner onboarding decision"
-    githubReadiness:
-      repository: maddevsio/notetaker
-      bodyWriter: your-github-login
-      requiredChecks: [check]
-      ciSource:
-        repository: maddevsio/notetaker
-        workflow: check.yml # Filename, not workflow display name.
-        requiredJobs: [check]
-      decisions:
-        review:
-          roles: [reviewer]
-          criterion: TASK-REVIEW
-          marker: Review
-          verdicts: { positive: approve, negative: changes }
-          required: all
-          kind: agent
-          guidance: code-review
-        acceptance:
-          roles: [acceptor]
-          criterion: TASK-ACCEPTANCE
-          marker: Acceptance
-          verdicts: { positive: accept, negative: reject }
-          required: all
-          kind: agent
-          guidance: product
-      taskDefaults:
-        scopeLabel: Issue-scoped delivery with independent decisions
-        outcomes:
-          - { id: TASK-RESULT, meaning: Owner result for exact candidate, source: result, next: Publish task-result }
-          - { id: TASK-CHECK, meaning: Exact candidate passes CI, source: ci, next: Observe ci-status }
-          - { id: TASK-REVIEW, meaning: Independent review, source: review, next: Assign reviewer }
-          - { id: TASK-ACCEPTANCE, meaning: Independent product acceptance, source: decision, next: Assign acceptor }
-profiles:
-  coordinator: { provider: claude, model: claude-opus-5-5, effort: medium }
-  implementation: { provider: codex, model: gpt-6.1-sol, effort: high }
-  decision: { provider: codex, model: gpt-6.1-sol, effort: medium }
-roles:
-  root: { profile: coordinator, permissions: [github.update] }
-  coordinator: { profile: coordinator, permissions: [github.update, capacity.snapshot] }
-  implementer: { profile: implementation, permissions: [github.update, verification.run, work.submit] }
-  reviewer: { profile: decision, permissions: [github.decision, review.record] }
-  acceptor: { profile: decision, permissions: [github.decision, acceptance.record] }
-topology:
-  coordinator: coordinator
-  observers: []
-```
+Start from the generated [factory configuration example](reference/configuration.md#factory-example)
+and [input schema](reference/configuration.md#input-schema). Set the real project
+root, repository, publishing login, role profiles, context, independent decision
+criteria and existing smoke selectors. Keep CONFIG and PROJECT consistent in
+all commands below; the example paths here remain illustrative.
+
 
 From the factory checkout, validate each role against the exact file:
 
 ```sh
+make -s briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=supervisor
 make -s briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=coordinator
 make -s briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=implementer
 make -s briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=reviewer
@@ -223,7 +154,7 @@ Open the coordinator dialog in that project. Record its actual T3 thread ID as
 the coordinator session, never `operator` or a guessed alias. The owner must
 explicitly authorize task scope and delivery authority. Optional
 `deliveryAuthority` config is described in [factory.yaml](../examples/factory.yaml);
-do not copy another project's root thread or authority.
+do not copy another project's supervisor thread or authority.
 
 ## 6. Create the first approved tasks
 
@@ -252,17 +183,9 @@ make -s -C /srv/factory/runtime/current task-new CONFIG=/srv/factory/notetaker.y
 make -s -C /srv/factory/runtime/current task-new CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=coordinator SESSION="$T3CODE_THREAD_ID" TITLE='Document local launch' INPUT=/srv/factory/first-task.md PRIORITY=medium
 ```
 
-`projects.<id>.priorities` is a nonempty ordered list of unique lowercase
-identifiers, defaulting to `[high, medium, low]`. `task-new PRIORITY=<name>`
-selects a configured name; omission selects the first. Unknown values refuse
-before writing. `task-edit PRIORITY=<name>` replaces all priority labels with the
-selected label while preserving unrelated labels; omission preserves priorities.
-Board and coordinator briefing order ready tasks by configured priority, then
-satisfied dependencies before blocked/unknown dependencies, then oldest issue
-number first. Missing or unrecognized labels show as `unprioritized` after the
-configured priorities; multiple legacy labels use the first configured match.
-Non-ready rows retain their positions. Delivery queue priorities are configured
-separately. See [task priorities](configuration.md#task-priorities).
+Read [priority ranking and admission](task-verbs.md) before choosing a configured
+priority; the generated [configuration schema](reference/configuration.md)
+lists accepted fields and defaults.
 
 If your T3 environment does not expose `T3CODE_THREAD_ID`, replace it with the
 actual caller thread ID. Inspect GitHub after an uncertain creation; retry the
@@ -271,9 +194,33 @@ For epics, create a scoped parent task, then small children with `PARENT='#N'`;
 use `DEPENDS='#N,#M'` for real prerequisites and optionally `BLOCKS='#N'`.
 References must exist in the target repository. Auto state is `ready` with closed
 dependencies, otherwise `waiting`; `task-ready` recomputes dependencies later.
-Use `STATE=backlog` for unapproved future work. Only root can promote backlog
+Use `STATE=backlog` for unapproved future work. Only supervisor can promote backlog
 with `task-edit STATE=auto`; see [creation/editing](interfaces.md#creating-tasks).
 Do not assign a broad epic as though all children were one implementation change.
+
+## Start the supervisor thread
+
+Alongside the coordinator, open a separate T3 supervisor dialog using the
+`supervisor` profile: Claude / `claude-opus-5-5` in both examples. Select its
+configured effort/options when present. Start it with:
+
+```text
+Act as the supervising agent for PROJECT=notetaker, CONFIG=/srv/factory/notetaker.yaml.
+Use ROLE=supervisor and your actual T3 thread ID as SESSION on writes.
+Read the runtime principles and run:
+make -s -C /srv/factory/runtime/current briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=supervisor
+Oversee the factory and discuss product/technical questions with the human owner.
+Make scope/priority decisions only within delegated authority, file tasks/findings,
+curate ADRs and relay owner decisions to the coordinator.
+Do not merge PRs, launch specialists past the coordinator or do routine coordinator work.
+```
+
+Record this dialog's actual thread ID in `projects.notetaker.supervisor.threadId`
+for the existing coordinator question channel. Set `deliveryAuthority` separately
+only when the owner delegates that authority and scope. Start/resume the coordinator
+with its own briefing; it routes routine work and specialists. Supervisor briefing
+lists board, capacity, task-new/task-edit and finding. ADR curation uses reviewed
+repository changes; no ADR authoring command exists yet.
 
 ## 7. Launch the coordinator
 
@@ -291,7 +238,7 @@ make -s -C /srv/factory/runtime/current briefing CONFIG=/srv/factory/notetaker.y
 Read the returned route and the factory docs/coordinator-entry.md,
 docs/worker-protocol.md and docs/task-verbs.md in the runtime.
 Reconcile board, actual assignments, pending publications and PR facts first.
-Work only on owner-approved GitHub scope; ask root for missing product decisions.
+Work only on owner-approved GitHub scope; ask supervisor for missing product decisions.
 Use independent top-level T3 specialist dialogs with direct user contact.
 Coordinator: claude-opus-5-5 medium; implementer: gpt-6.1-sol high;
 reviewer and acceptor: gpt-6.1-sol medium, independently assigned.
@@ -338,7 +285,7 @@ for another observation before delivery; it never authorizes a merge.
 - Check ownership, revision and independent decisions before delivery. Use
   `deliver` through the runtime with trusted coordinator identity; never bypass
   guards with a direct merge. Verify merge and close only completed scope.
-- For factory defects, coordinator/root uses `finding` with `CLASS`, `TITLE`
+- For factory defects, coordinator/supervisor uses `finding` with `CLASS`, `TITLE`
   and `INPUT` containing Evidence, Impact, Immediate correction, Permanent fix.
   See [finding lifecycle](task-verbs.md); finding publication does not fix a defect.
 - On refusal inspect state. A wait for another publisher means its owner must

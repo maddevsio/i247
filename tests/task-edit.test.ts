@@ -1,4 +1,5 @@
 import { editing, execution, template } from './task-edit-fixture.js';
+import { assertBudget } from './github-budget.js';
 import { execFileSync } from 'node:child_process';
 import * as files from 'node:fs';
 import { expect, it, vi } from 'vitest';
@@ -21,7 +22,7 @@ it('preserves existing receipts and evidence while recording task-edit across re
   expect(s.f.calls.some(c => c.patch)).toBe(false);
   commandLifecycle.finishCommand(state.requests[0], state.updatedAt, 0);
   s.f.issues.get(8)!.body = bodyState.replaceBodyState(s.f.issues.get(8)!.body, state);
-  s.run(['--format', 'json']);
+  assertBudget('edit assigned requirements', () => s.run(['--format', 'json']));
   const body = JSON.parse(s.output[0]).body;
   const completed = bodyState.readBodyState(body, state.issue)!;
   const edit = completed.requests.at(-1)!;
@@ -69,10 +70,10 @@ it('rejects malformed selectors, identities and headers before any write', () =>
 });
 
 
-it('refuses absent, corrupt, duplicate and overlapping managed sections', () => {
+it('refuses corrupt, duplicate and overlapping managed sections', () => {
   const s = editing();
   const original = s.f.issues.get(8)!.body;
-  for (const body of [template, original.replace(bodyState.metadataEnd, ''), original + '\n' + bodyState.metadataStart, original.replace('"schemaVersion": 1', '"schemaVersion": 9'), original.replace(execution, '').replace(bodyState.metadataEnd, execution + '\n' + bodyState.metadataEnd)]) {
+  for (const body of [original.replace(bodyState.metadataEnd, ''), original + '\n' + bodyState.metadataStart, original.replace('"schemaVersion": 1', '"schemaVersion": 9'), original.replace(execution, '').replace(bodyState.metadataEnd, execution + '\n' + bodyState.metadataEnd)]) {
     s.f.issues.get(8)!.body = body;
     expect(() => s.run()).toThrow();
   }
@@ -145,21 +146,21 @@ it.each(['head', 'closed'])('persists retirement across an edit and later %s res
 });
 
 
-it('sets exactly one state, preserves other labels and restricts leaving backlog to trusted root', () => {
+it('sets exactly one state, preserves other labels and restricts leaving backlog to trusted supervisor', () => {
   const s = editing();
   s.f.issues.get(8)!.labels = ['custom', 'ready', 'waiting'].map(name => ({ name }));
   s.run(['--state', 'backlog']);
   expect(s.f.issues.get(8)!.labels.map(l => l.name)).toEqual(['custom', 'backlog']);
   s.run(['--state', 'backlog']);
   const writes = s.f.calls.filter(c => c.patch).length;
-  expect(() => s.run(['--state', 'auto'])).toThrow('Only root may leave backlog');
-  expect(() => s.run()).toThrow('Only root may leave backlog');
+  expect(() => s.run(['--state', 'auto'])).toThrow('Only supervisor may leave backlog');
+  expect(() => s.run()).toThrow('Only supervisor may leave backlog');
   expect(() => s.run(['--state', 'waiting'])).toThrow('STATE must be');
   expect(s.f.calls.filter(c => c.patch)).toHaveLength(writes);
-  const rootArgs = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'root' : a);
-  s.run(['--state', 'auto', '--format', 'json'], rootArgs);
+  const supervisorArgs = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'supervisor' : a);
+  s.run(['--state', 'auto', '--format', 'json'], supervisorArgs);
   expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['custom', 'ready'] });
-  s.run(['--state', 'auto'], rootArgs.filter((_, i) => i !== rootArgs.indexOf('--input-file') && i !== rootArgs.indexOf('--input-file') + 1));
+  s.run(['--state', 'auto'], supervisorArgs.filter((_, i) => i !== supervisorArgs.indexOf('--input-file') && i !== supervisorArgs.indexOf('--input-file') + 1));
   s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace('| Depends on | — |', '| Depends on | #11 |');
   files.writeFileSync(s.input, template.slice(template.indexOf('## ')));
   s.run(['--state', 'auto']);

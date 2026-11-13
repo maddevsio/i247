@@ -1,0 +1,45 @@
+---
+id: "0023"
+title: "Operating policy versus protocol constants"
+status: "accepted"
+date: "2026-11-13"
+tags: ["configuration"]
+decided_by: "product owner"
+issues: ["https://github.com/maddevsio/project-24-7/issues/174", "https://github.com/maddevsio/project-24-7/issues/294"]
+supersedes: []
+superseded_by: null
+---
+
+## Context
+
+- Issue #174 inventories operating-policy literals that installations could not tune without code changes.
+- The first implemented slice covers CI wait, capacity timings, task labels, NOTES and task input limits.
+
+## Decision
+
+- Operating policy — expose configuration with defaults and per-project overrides.
+- Protocol and platform limits — retain named constants rather than configurable escape hatches.
+- Repository default branch — observe the GitHub repository fact instead of assuming main.
+- Existing configured policy — retain its existing owners; do not add duplicate controls.
+
+## Why
+
+- Installations and projects need to tune operating policy without code changes (#174).
+- GitHub body boundaries and managed metadata formats are external or stored contracts.
+- Hashes, private permissions, expected-head leases and persist-before-side-effect rules protect integrity and ownership.
+- Provider endpoints, credential formats, windows and normalization ranges follow external wire semantics.
+- Node timer/numeric ranges, unit conversions, dates and colors are representation constraints.
+- Task grammar and exact-revision publication semantics are validated protocols.
+- Quality gates and unknown/advisory semantics are product invariants, not tunable thresholds.
+
+## Consequences
+
+- Implemented configuration — generate field/default/validation references from schema and owning sources.
+- Deferred policy — retain separately scoped follow-ups under #174; this migration implements no new controls.
+- Retention — deferred collection counts and evidence/history caps remain a later slice coordinated with #158.
+- Transport — defer observation/page/process bounds, output buffers, read retry counts and backoff.
+- Capacity — defer provider I/O, credential/response budgets and collection-shape limits.
+- Presentation — defer output/diagnostic/summary bounds.
+- Execution — defer runtime/check timeouts and process buffers.
+- Coordination — defer cadence/stale-receipt policy; T3 still owns schedules.
+- Validation — defer configurable text/title bounds; platform constraints still apply.

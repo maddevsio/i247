@@ -1,3 +1,4 @@
+import { assertBudget } from './github-budget.js';
 import * as fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -38,11 +39,11 @@ function scenario() {
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], value => output.push(value));
   return {config,path,input,args,run,gh,output,issue,original: gh.getMockImplementation()!, existing: () => {exists = true;}, set: (value: string, native = 'open') => {body = value; state = native; exists = true;} };
 }
-it('creates the root-owned table, adds rows and occurrences without comments, and preserves evidence', () => {
+it('creates the supervisor-owned table, adds rows and occurrences without comments, and preserves evidence', () => {
   const s = scenario(); vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-10T00:00:00Z'));
-  s.run(['--fixed-by','#1','--format','json']);
+  assertBudget('create finding with reference', () => s.run(['--fixed-by','#1','--format','json']));
   expect(JSON.parse(s.output[0]).number).toBe(142);
-  expect(s.issue().body).toContain('**Owner:** root');
+  expect(s.issue().body).toContain('**Owner:** supervisor');
   expect(rows.findingRows(s.issue().body)).toMatchObject([{id:1,state:'open'}]);
   s.run(['--problem','Another problem']);
   expect(rows.findingRows(s.issue().body)).toHaveLength(2);
@@ -98,11 +99,11 @@ it('guards ambiguous matches, writer identity, concurrent changes and readback f
   s.gh.mockImplementation(() => {throw new Error('offline');}); s.gh.mockClear();
   expect(() => s.run()).toThrow('offline'); expect(s.gh).toHaveBeenCalledTimes(1);
 });
-it('permits configured root and custom classes, rejects missing repository and ignores unrelated issues', () => {
+it('permits configured supervisor and custom classes, rejects missing repository and ignores unrelated issues', () => {
   const s = scenario();
-  s.config.roles.root={profile:s.config.roles.coordinator.profile,permissions:['github.update']};
+  s.config.roles.supervisor={profile:s.config.roles.coordinator.profile,permissions:['github.update']};
   s.config.projects.example.findingClasses=['custom']; fs.writeFileSync(s.path,JSON.stringify(s.config));
-  const args=s.args.map((arg,i) => i===s.args.indexOf('--role')+1?'root':i===s.args.indexOf('--class')+1?'custom':arg);
+  const args=s.args.map((arg,i) => i===s.args.indexOf('--role')+1?'supervisor':i===s.args.indexOf('--class')+1?'custom':arg);
   s.run([],args); expect(s.output[0]).toContain('created');
   delete s.config.projects.example.githubReadiness; fs.writeFileSync(s.path,JSON.stringify(s.config)); expect(() => s.run()).toThrow('repository');
   const other=scenario();

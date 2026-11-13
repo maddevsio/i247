@@ -117,10 +117,10 @@ it('validates profile launch settings without defaulting effort or filtering opt
   const config = configuration();
   const profile = { provider: 'codex', model: 'model' };
   const withProfile = (value: unknown) => ({ ...config, profiles: { ...config.profiles, default: value } });
-  expect(ownerConfig.parseConfig(withProfile(profile)).profiles.default).toEqual(profile);
+  expect(() => ownerConfig.parseConfig(withProfile(profile))).toThrow();
   const settings = { ...profile, effort: 'xhigh', options: { nested: { enabled: true }, count: 2 } };
   expect(ownerConfig.parseConfig(withProfile(settings)).profiles.default).toEqual(settings);
-  for (const invalid of [{ ...profile, effort: '' }, { ...profile, effort: 2 }, { ...profile, options: [] }, { ...profile, extra: true }]) {
+  for (const invalid of [{ ...profile, effort: '   ' }, { ...profile, effort: '' }, { ...profile, effort: 2 }, { ...settings, options: [] }, { ...settings, extra: true }]) {
     expect(() => ownerConfig.parseConfig(withProfile(invalid))).toThrow();
   }
 });
@@ -157,4 +157,10 @@ it('validates an ordered nonempty priority list and supplies compatible defaults
   for (const priorities of [[], ['high', 'high'], ['High'], ['priority:high']]) {
     expect(() => ownerConfig.parseConfig({ ...config, projects: { example: { ...project, priorities } } })).toThrow();
   }
+});
+
+it('rejects the retired supervising role with migration guidance', () => {
+  const config = configuration();
+  config.roles.root = config.roles.supervisor;
+  expect(() => ownerConfig.parseConfig(config)).toThrow('Role root was renamed; use supervisor');
 });

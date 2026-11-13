@@ -1,16 +1,9 @@
 # CLI details
 
-The compatibility publishers `pr-status-update`, `pr-check` and `task-deliver`
-also require explicit trusted `ROLE` and `SESSION` (with `github.update` permission).
-Make's default coordinator/operator values do not establish that identity.
-Missing identity refuses before any GitHub observation or write, with exit 2 and
-one stderr diagnostic containing the command to run:
-
-```sh
-make pr-status-update PROJECT=example ROLE=implementer SESSION=actual-thread-id PR=17 ISSUE=8
-make pr-check PROJECT=example ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
-make task-deliver PROJECT=example ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
-```
+Use the generated [command catalog and available operation schemas](reference/commands.md)
+for entry points, inputs and the existing task-update/task-decision schemas.
+The [write-command reference](task-verbs.md) retains trusted identity and lifecycle
+behavior until #287 provides shared metadata.
 
 `make help` lists supported commands and required inputs. `briefing` reads
 configured role/project guidance without claiming work. Use explicit PROJECT
@@ -49,7 +42,7 @@ See [worker protocol](worker-protocol.md), [manual CI](manual-ci.md) and
 
 ## Creating tasks
 
-The configured coordinator creates tasks only through `task-new`:
+The supervisor and configured coordinator create tasks only through `task-new`:
 
 ```sh
 make task-new PROJECT=example ROLE=coordinator SESSION=actual-thread-id \
@@ -143,8 +136,8 @@ omit priority and then receives no priority label.
 Task editing accepts `STATE=auto|backlog`, default `auto`. Auto
 computes ready/waiting from header dependencies; backlog ignores readiness.
 Other values are refused before writes. Editing sets one state label and keeps
-unrelated labels. Only `ROLE=root` may move an existing backlog task to auto:
-`make task-edit PROJECT=example ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto`.
+unrelated labels. Only `ROLE=supervisor` may move an existing backlog task to auto:
+`make task-edit PROJECT=example ROLE=supervisor SESSION=actual-thread-id ISSUE=N STATE=auto`.
 Omit INPUT for a state-only edit retaining the current requirements.
 
 Make transports factory parameters as literal environment data. SUMMARY and TITLE

@@ -78,7 +78,7 @@ roles and profiles. Roots are relative to the config file. Pass `CONFIG=path`
 and the same `PROJECT` to each project command. The
 [two-target example](examples/two-target.yaml) shows separate projects.
 Both examples use `claude` / `claude-opus-5-5` for the coordinator profile.
-The factory root role shares that profile.
+Both examples define a separate `supervisor` profile on the same provider/model.
 Bootstrap lists the role's commands and context; it does not claim an assignment.
 
 Project `context` accepts optional reserved keys and named documents:
@@ -94,6 +94,12 @@ Set either reserved key, both, or neither. Paths resolve relative to the project
 root and must exist; `entry` and named documents must be files, `directory` must
 be a directory. Briefing lists the entry to read first, the directory for further
 context on demand, then named documents; it does not inline file contents.
+
+Projects may set `supervisor: { threadId: <T3-thread-id> }` to name the supervisor
+role channel for coordinator blocking questions. Coordinator briefing reports an
+unconfigured channel explicitly; delivery authority remains configured separately.
+A cancelled or denied tool call is not an owner STOP instruction: retry once,
+then ask the supervisor through that channel. Explicit owner pause/stop still applies.
 
 Commands print compact text by default; use `FORMAT=json` for complete machine-readable facts.
 `FORMAT=brief` and `FORMAT=markdown` are text aliases. `briefing` replaces the former bootstrap command.
@@ -174,7 +180,7 @@ provider-level observation and freshness, and a next action. It does not infer
 candidates from the role's default profile or authorize a launch. A provider
 observation does not establish model-specific availability. Missing checks or observations stay unknown. Read JSON status as the CI result;
 command exit success alone does not prove CI success. Configured contract selectors
-and required checks govern readiness. Root handles current user-approved GitHub
+and required checks govern readiness. Supervisor handles current user-approved GitHub
 tasks and explicit manual reconciliation within the delegated product scope.
 See [coordinator entry](docs/coordinator-entry.md) for routing policy.
 
@@ -206,3 +212,23 @@ commands default to `~/.local/share/project-24-7/runtime`; override
 `HARNESS_RUNTIME` for another location. Invoke live commands with
 `make -s -C <runtime>/current CONFIG=/absolute/factory.yaml ...`.
 See [runtime updates](docs/harness-runtime.md).
+
+`make github-inventory` lists the reviewed per-verb request budgets by REST and
+GraphQL transport (`FORMAT=json` for fixture data). Each row names a tested
+scenario; pagination, retries and CI attempt verification can add work. Commands
+print REST/GraphQL request counts and observed GraphQL primary points; `+unknown`
+means a charged request did not return a usable cost. GraphQL admission uses
+`projects.<project>.capacity.github.graphqlReserve` (default 1500), independently
+of the existing core reserve. Configured priority reserve authority applies to
+both buckets. `capacity` reports each bucket's reserve and low/available status.
+
+The board bulk reader uses the shared GraphQL client, small nested connections,
+complete-page guards and an explicit query cost/node calculation. CI identifies
+workflow/head/event/run attempt through GraphQL. Since CheckRun has no attempt
+field, candidate jobs retain a REST attempt-membership check; that fallback adds
+one request per inspected run, rather than rediscovering CI for unrelated PRs.
+The board preserves unknown facts and refuses incomplete GraphQL collections.
+Generated references: [commands](docs/reference/commands.md),
+[configuration](docs/reference/configuration.md), [workflow](docs/reference/workflow.md)
+and [implementation imports](docs/reference/implementation.md). Regenerate with
+`make references`; lifecycle prose remains in the linked guides pending #287.
