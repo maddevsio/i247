@@ -1,20 +1,55 @@
 import { afterEach, expect, it } from 'vitest';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { writeReferences } from '../src/reference-write.ts';
+import { commandReference } from '../src/reference-commands.ts';
+import { configurationReference } from '../src/reference-config.ts';
+import { workflowReference } from '../src/reference-workflow.ts';
+import { moduleReference } from '../src/reference-modules.ts';
 
 const scratch: string[] = [];
 afterEach(() => { for (const root of scratch.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
-function sourceFixture() {
+function temporaryRoot() {
   const root = mkdtempSync(join(tmpdir(), 'reference-generation-'));
   scratch.push(root);
-  for (const item of ['src', 'examples', '.github', 'package.json']) {
-    cpSync(resolve(item), join(root, item), { recursive: true });
+  return root;
+}
+
+function sourceFixture() {
+  const root = temporaryRoot();
+  const inputs: Record<string, string> = {
+    'src/commands.json': '{}',
+    'src/command-catalog.ts': 'export const commandCatalog = [];\n',
+    'src/github-update-input.ts': 'export const input = {};\n',
+    'src/config.ts': 'export const config = {};\n',
+    'src/policy.ts': 'export const policy = {};\n',
+    'src/reference-main.ts': "import { writeReferences } from './reference-write.js';\nwriteReferences('.');\n",
+    'src/reference-write.ts': 'export function writeReferences(root: string) {}\n',
+    'examples/factory.yaml': 'projects:\n  i247: {}\n',
+    '.github/workflows/check.yml': 'name: Check\non:\n  workflow_dispatch:\n',
+    'package.json': JSON.stringify({ scripts: { check: 'npm run adr && npm test' } }),
+  };
+  for (const [name, content] of Object.entries(inputs)) {
+    const target = join(root, name);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, content);
   }
   return root;
 }
+
+it('keeps committed references equal to fresh generation from the read-only repository', () => {
+  const root = resolve('.');
+  const output = temporaryRoot();
+  const pages = { commands: commandReference, configuration: configurationReference,
+    workflow: workflowReference, implementation: moduleReference };
+  for (const [name, generate] of Object.entries(pages)) {
+    const target = join(output, `${name}.md`);
+    writeFileSync(target, generate(root));
+    expect(readFileSync(target, 'utf8')).toBe(readFileSync(join(root, 'docs/reference', `${name}.md`), 'utf8'));
+  }
+});
 
 it('publishes source-owned fields, existing operation schemas, workflow and module relationships', () => {
   const root = sourceFixture();
