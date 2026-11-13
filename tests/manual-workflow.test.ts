@@ -16,6 +16,7 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   const steps = workflow.jobs.check.steps as { name?: string; uses?: string; if?: string; id?: string; with?: Record<string, string>; env?: Record<string, string>; run?: string }[];
   expect(workflow.jobs.check['runs-on']).toBe("${{ fromJSON(vars.CI_RUNS_ON || '[\"ubuntu-latest\"]') }}");
   expect(steps[0].with?.ref).toBe('${{ github.sha }}');
+  expect(steps[0].with?.['fetch-depth']).toBe(0);
   expect(steps.find(step => step.name === 'Verify candidate identity')?.run).toBe('make ci-check PHASE=identity');
   const install = steps.find(step => step.name === 'Install locked dependencies')!;
   const gate = steps.find(step => step.name === 'Required gate')!;
