@@ -1,8 +1,8 @@
 # Coordinator entry
 
-For this repository's default configuration, run `make briefing ROLE=coordinator PROJECT=i247`; keep PROJECT/CONFIG consistent.
-Read the configured intake, then `make task-status PROJECT=i247 ISSUE=N FORMAT=json`.
-Create tasks only through `make task-new`; see [creation inputs](interfaces.md#creating-tasks).
+For this repository's default configuration, run `i247 briefing --role coordinator --project i247`; keep PROJECT/CONFIG consistent.
+Read the configured intake, then `i247 task-status --project i247 --issue N --format json`.
+Create tasks only through `i247 task-new`; see [creation inputs](interfaces.md#creating-tasks).
 Reconcile intake, owners and merged/closed PRs; specialists implement, analyse, review and accept.
 Assign bounded work with inputs, outputs, resources, owner, checkpoint and next trigger.
 Keep one writer per conflicting resource, including PR bodies; release before replacement.
@@ -16,8 +16,8 @@ Persist fact links, T3 owners and alarm ID/state. Merge only authorized exact-SH
 with independent decisions and green gates;
 verify merge and close only completed issue scope. Supervisor owns product/scope decisions.
 
-On start and after compaction, run `make -s handover PROJECT=i247
-ROLE=coordinator SESSION=<actual-thread-id>` followed by `briefing`. The inventory
+On start and after compaction, run `i247 handover --project i247
+--role coordinator --session <actual-thread-id>` followed by `briefing`. The inventory
 reads open GitHub tasks, ownership bindings, publications and next actions.
 Private agent memory is not a source of factory rules. Record material facts as
 supported decisions or comments; there is no off-record handover section.
@@ -30,5 +30,5 @@ configuration changes.
 
 Pick the next ready task in board order: configured priority, dependency readiness,
 then age. Coordinator briefing includes the same board. Change priority through
-`make task-edit ... PRIORITY=<configured-name>`, so it survives a coordinator
+`i247 task-edit ... --priority <configured-name>`, so it survives a coordinator
 restart; chat messages do not change task priority.

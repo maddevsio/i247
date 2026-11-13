@@ -1,13 +1,13 @@
 # Worker protocol
 
-The supervisor and configured coordinator create tasks only through `make task-new`, which enforces
+The supervisor and configured coordinator create tasks only through `i247 task-new`, which enforces
 the [task template](../.github/ISSUE_TEMPLATE/task.md). See [creation inputs](interfaces.md#creating-tasks).
 Write issues, PRs, review comments, commits and docs in the project's configured
 `language` (default `en`), as shown by `briefing`. Chat with the supervisor follows the
 conversation's language.
 
-1. Run `make briefing ROLE=implementer PROJECT=example`, then
-   `make task-status PROJECT=example ISSUE=N FORMAT=json`. Read the issue and current
+1. Run `i247 briefing --role implementer --project example`, then
+   `i247 task-status --project example --issue N --format json`. Read the issue and current
    assignment. Use the same PROJECT/CONFIG and actual assigned SESSION throughout.
    Missing ownership or required facts go to the coordinator; never guess them.
 2. Create a feature branch. Keep one writer per conflicting checkout, file set or
@@ -55,8 +55,8 @@ re-check. Pending or superseded publications never become published decisions.
 Follow the [verified live-runtime decision](adr/active/0021-verified-live-runtime.md)
 for fixture isolation and trusted live publication. Use the verified runtime
 command shown by briefing or the permitted clean primary checkout.
-Pass `CHECKOUT=/absolute/worker-worktree` to checkout-bound verbs when running
-trusted code with `make -C <runtime-or-clean-main>`; see the command reference.
+Pass `--checkout /absolute/worker-worktree` to checkout-bound verbs when running
+trusted code with `<runtime>/bin/i247` or `<clean-main-checkout>/bin/i247`; see the command reference.
 Reads remain available from development checkouts. Runtime activation records
 the smoke-verified revision;
 old installations need an explicit runtime update before publishing.

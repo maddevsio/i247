@@ -35,6 +35,10 @@ export function updateRuntime(action: string, root: string, configPath: string, 
   const lock = join(root, '.update-lock');
   mkdirSync(lock);
   try {
+    mkdirSync(join(root, 'bin'), { recursive: true });
+    const entry = join(root, 'bin/i247');
+    rmSync(entry, { force: true });
+    symlinkSync('../current/bin/i247', entry);
     const journal = join(root, 'activation.json');
     const finishActivation = () => {
       if (!existsSync(journal)) return;
