@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { authorize } from '../src/authorization.js';
 import { startupContext } from '../src/bootstrap.js';
 import { commandHelp, roleCommands } from '../src/command-catalog.js';
-import { loadConfig } from '../src/config-file.js';
+import { readTrackedConfig as loadConfig } from '../src/tracked-config.js';
 import { renderBriefing } from '../src/output/briefing.js';
 import { callTool, createGithubTools } from '../src/tools.js';
 import { targetExample } from './bootstrap-fixture.js';
@@ -27,7 +27,7 @@ it('shows configured artifact language to every role in JSON and text, and route
       expect(text).toContain(`language: ${language}`);
       expect(text).toContain(instruction);
       if (['dispatcher', 'supervisor'].includes(role)) {
-        expect(context.taskCreation).toContain(`Create tasks only with i247 task-new --project 'example' --config 'examples/factory.yaml' --role ${role}`);
+        expect(context.taskCreation).toContain(`Create tasks only with i247 task-new --project 'example' --config 'config/i247.yaml' --role ${role}`);
         expect(text).toContain('taskCreation: Create tasks only with i247 task-new');
         expect(context.taskCreation).toContain('--priority <configured-name>');
         expect(context.commands).toContainEqual(expect.objectContaining({ command: 'i247 task-new' }));
@@ -55,7 +55,7 @@ it('shows configured artifact language to every role in JSON and text, and route
 it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
   const config = configuration();
   const context = JSON.parse(startupContext(config, 'coordinator', 'example'));
-  expect(context.queue.command).toBe("i247 board --project 'example' --config 'examples/factory.yaml'");
+  expect(context.queue.command).toBe("i247 board --project 'example' --config 'config/i247.yaml'");
   expect(context.next).toContain('i247 board');
   expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
   expect(JSON.parse(startupContext(config, 'implementer', 'example')).queue).toBeNull();
@@ -95,12 +95,12 @@ it('shares execution schemas, rejects forbidden/inherited identities and keeps c
     expect(()=>startupContext(config,role,'example')).toThrow('Unknown role');
     expect(()=>startupContext(config,'reviewer',role)).toThrow('Unknown project');
   }
-  expect(commandHelp(config,'coordinator','task-update','example','examples/factory.yaml').schema).toHaveProperty('input');
-  expect(commandHelp(config,'reviewer','task-decision','example','examples/factory.yaml').command).toContain('--session <actual-T3-thread-id>');
-  expect(()=>commandHelp(config,'reviewer','task-update','example','examples/factory.yaml')).toThrow('unavailable');
-  expect(commandHelp(config,'reviewer','pr-status','example','examples/factory.yaml').schema).toHaveProperty('input');
-  const inventoryHelp = commandHelp(config, 'reviewer', 'github-inventory', 'example', 'examples/factory.yaml');
-  expect(inventoryHelp.command).toBe("i247 github-inventory --config 'examples/factory.yaml' --input request.json");
+  expect(commandHelp(config,'coordinator','task-update','example','config/i247.yaml').schema).toHaveProperty('input');
+  expect(commandHelp(config,'reviewer','task-decision','example','config/i247.yaml').command).toContain('--session <actual-T3-thread-id>');
+  expect(()=>commandHelp(config,'reviewer','task-update','example','config/i247.yaml')).toThrow('unavailable');
+  expect(commandHelp(config,'reviewer','pr-status','example','config/i247.yaml').schema).toHaveProperty('input');
+  const inventoryHelp = commandHelp(config, 'reviewer', 'github-inventory', 'example', 'config/i247.yaml');
+  expect(inventoryHelp.command).toBe("i247 github-inventory --config 'config/i247.yaml' --input request.json");
   config.projects.example.context.product='я'.repeat(10000);
   expect(JSON.parse(startupContext(config,'reviewer','example')).project.context.product).toBe(config.projects.example.context.product);
   expect(()=>authorize(config,{role:'constructor',sessionId:'x'},'github.update')).toThrow('Forbidden');
@@ -163,7 +163,7 @@ it('preserves literal Make commands in nested profile and launch options', () =>
 });
 
 it.each(['factory', 'two-target'])('configures an independent supervisor profile in %s', name => {
-  const config = loadConfig(name === 'factory' ? 'examples/factory.yaml' : targetExample);
+  const config = loadConfig(name === 'factory' ? 'config/i247.yaml' : targetExample);
   expect(config.roles.supervisor.profile).toBe('supervisor');
   expect(config.profiles.supervisor).toEqual({ provider: 'claude', model: 'claude-opus-5-5', effort: 'medium' });
   const project = Object.keys(config.projects)[0];

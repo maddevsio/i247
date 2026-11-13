@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { decisionCarryover } from '../src/decision-carryover.js';
-import { loadConfig } from '../src/config-file.js';
+import { readTrackedConfig as loadConfig } from '../src/tracked-config.js';
 import { parseConfig } from '../src/config.js';
 const approved = 'a'.repeat(40), head = 'b'.repeat(40), base = 'c'.repeat(40), oldBase = 'd'.repeat(40);
 const candidate = { approved, head, base, root: '/target/notetaker' };
@@ -55,7 +55,7 @@ describe('decision carry-over', () => {
 });
 
 it('defaults carry-over per decision and permits an explicit opt-out', () => {
-  const config = loadConfig('examples/factory.yaml');
+  const config = loadConfig('config/i247.yaml');
   config.projects = { example: config.projects.i247 };
   const readiness = config.projects.example.githubReadiness!;
   for (const enabled of [undefined, true, false]) {

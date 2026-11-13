@@ -6,6 +6,12 @@
     "permission": null
   },
   {
+    "name": "config",
+    "inputs": "<subcommand> --project id [--config path] [--role id --session actual-thread-id --key path --value yaml]",
+    "description": "Show effective operational values and sources, or set one operational key",
+    "permission": null
+  },
+  {
     "name": "briefing",
     "inputs": "--role id --project id [--config path] [--issue N]",
     "description": "Read role bootstrap",

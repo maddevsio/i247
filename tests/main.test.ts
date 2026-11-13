@@ -1,5 +1,5 @@
 import { catalogFixture, nativePage, nativeRate, nativeTaskFixture, setNativePriority } from './native-fixture.js';
-import * as configFile from '../src/config-file.js';
+import * as configFile from '../src/tracked-config.js';
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,7 +23,7 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   const gh = join(directory.path, 'gh');
   const mode = join(directory.path, 'mode');
   const input = join(directory.path, 'task.md');
-  const config = configFile.loadConfig(fixtureFile.path);
+  const config = configFile.readTrackedConfig(fixtureFile.path);
   config.projects.example.root = directory.path; config.projects.example.context = {};
   const configPath = join(directory.path, 'config.json'); writeFileSync(configPath, JSON.stringify(config));
   writeFileSync(join(directory.path, 'git'), `#!${process.execPath}\nconsole.log('${'a'.repeat(40)}');\n`, { mode: 0o700 });
@@ -52,9 +52,16 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
 
 
 it('refuses branch writes with a single runtime diagnostic before any external write', () => {
-  const result = spawnSync(process.execPath, ['dist/main.js', '--quiet', '--config', 'examples/factory.yaml', '--project', 'i247', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
-  expectSingleRefusal(result);
-  expect(result.stderr).toContain('refused: Live writes require a verified release; use ');
+  const directory = temporaryDirectory('branch-write-');
+  try {
+    const config = configFile.readTrackedConfig('config/i247.yaml');
+    delete config.projects.i247.operational;
+    const path = join(directory.path, 'config.json');
+    writeFileSync(path, JSON.stringify(config));
+    const result = spawnSync(process.execPath, ['dist/main.js', '--quiet', '--config', path, '--project', 'i247', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+    expectSingleRefusal(result);
+    expect(result.stderr).toContain('refused: Live writes require a verified release; use ');
+  } finally { directory.remove(); }
 });
 
 it('prints one migration diagnostic for the retired supervisor role', () => {

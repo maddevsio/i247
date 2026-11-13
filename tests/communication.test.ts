@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import catalog from '../src/communication-rules.json' with { type: 'json' };
 import * as bootstrap from '../src/bootstrap.js';
 import { parseConfig as validatedConfig } from '../src/config.js';
-import * as configFiles from '../src/config-file.js';
+import * as configFiles from '../src/tracked-config.js';
 import { renderBriefing as rendered } from '../src/output/briefing.js';
 import { configuration } from './fixture.js';
 
@@ -38,7 +38,7 @@ it('resolves project defaults, role replies and agent-channel overrides independ
     expect(JSON.parse(source).communicationLanguages).toEqual({ replies, agents, artifacts: 'fr' });
     expect(rendered(source)).toContain(`Communication languages: replies ${replies}; agents ${agents}; artifacts fr.`);
   }
-  const factory = configFiles.loadConfig('examples/factory.yaml');
+  const factory = configFiles.readTrackedConfig('config/i247.yaml');
   factory.projects.i247.operatingRules = []; // Language checks do not observe live expiry issues.
   for (const role of Object.keys(factory.roles)) {
     expect(JSON.parse(bootstrap.startupContext(factory, role, 'i247')).communicationLanguages).toEqual({
