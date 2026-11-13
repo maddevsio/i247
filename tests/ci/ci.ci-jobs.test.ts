@@ -37,7 +37,7 @@ for (const result of [observe({ conclusion: 'timed_out' }, [{ ...job, conclusion
 }
 const write = vi.fn();
 for (const format of ['json', 'text']) {
-  reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [{ ...job, conclusion: 'timed_out' }] });
+  reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [{ ...job, conclusion: 'timed_out' }] }, { head: { sha: head }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
   runCli(['--format', format, '--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', head, '--run', '42', '--pr', '4', '--ref', 'feature'], write);
   expect(write.mock.calls.at(-1)![0]).toContain('timed_out');
   expect(write.mock.calls.at(-1)![0]).toContain('i247 ci-dispatch');

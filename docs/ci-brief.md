@@ -3,8 +3,8 @@
 `i247 ci-status --project example --sha <full-sha> --ref <branch>` adds a `brief` to native
 CI observations; `pr-check` returns `ciBrief`. Neither command starts or retries CI.
 The required Actions job is `check`. Text shows `queued <duration>` (seconds since
-run creation) while the exact-SHA run is queued. Run the full `make check` locally
-while queued and report the result for that SHA; hosted CI is still required.
+run creation) while the exact-SHA run is queued. Run the configured local gate (`make quick` for `ci.localCheck: quick`, otherwise
+`make check`) while queued and report the result for that SHA; hosted CI is still required.
 
 The report names the exact SHA, run and attempt, ordered stage results, durations,
 available metrics, bounded failure diagnostics and evidence links. Missing metrics

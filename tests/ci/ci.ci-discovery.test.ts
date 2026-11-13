@@ -67,3 +67,15 @@ reply({ total_count: 2, workflow_runs: [newer, older] }, newer,
   { total_count: 1, jobs: [{ ...job, conclusion }] });
 expect(ciSnapshot(config(), { project: 'example', sha: head })).toMatchObject({ status, run: { id } });
 });
+
+it.each(['same', 'different', 'later'])('classifies %s-ref cancellation against newer pending work', mode => {
+  const cancelled = { ...run, id: mode === 'later' ? 45 : 42, head_branch: mode === 'different' ? 'other' : run.head_branch, conclusion: 'cancelled' };
+  const pending = { ...run, id: 44, status: 'in_progress', conclusion: null };
+  const pendingJobs = { total_count: 1, jobs: [{ ...job, run_id: 44, status: 'in_progress' }] };
+  const cancelledJobs = { total_count: 1, jobs: [{ ...job, run_id: cancelled.id, conclusion: 'cancelled' }] };
+  reply({ total_count: 2, workflow_runs: [cancelled, pending] },
+    ...(mode === 'later' ? [cancelled, cancelledJobs, pending, pendingJobs] : [pending, pendingJobs, cancelled, cancelledJobs]));
+  const result = ciSnapshot(config(), { project: 'example', sha: head });
+  expect(result.status).toBe('pending');
+  expect(ciNext(result, 'feature').state).toBe(mode === 'same' ? 'superseded' : 'wait');
+});

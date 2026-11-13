@@ -26,7 +26,9 @@ Write issues, PRs, review comments, commits and docs in the project's configured
    replace an uncertain operation with a new request.
 6. Read CI guidance from `pr-check` or `ci-status`. Reuse exact-SHA green; wait for
    pending CI. If no run exists, an authorized worker runs the suggested dispatch
-   once. On failure read the `ci-status` brief, fix, run `make check` and push.
+   once. On failure read the `ci-status` brief, fix, run the configured local gate and push.
+   Never cancel running PR checks by hand unless hung for more than 10 minutes;
+   a new dispatch supersedes the old run automatically.
    Inspect failures before retrying. Status commands do not start CI.
 7. An independent reviewer checks the PR against the active ADRs matched by
    `i247 briefing --role reviewer --project example --issue N`, opening selected

@@ -1,0 +1,119 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import * as api from '../../src/ci/ci-api.js';
+import { ciNext, ciSnapshot } from '../../src/ci/ci.js';
+import { dispatchCi } from '../../src/ci/queue-ci.js';
+import { configuration, candidateSha as head, previousSha as base, nativeCiEvidence } from '../fixtures/fixture.js';
+
+function fixture(strategy: 'head-contains-base' | 'merge-result' = 'head-contains-base') {
+  const config = configuration();
+  config.projects.example.githubReadiness!.delivery = { freshness: strategy };
+  const native = nativeCiEvidence();
+  const pull = { state: 'open', head: { sha: head }, base: { ref: 'main', sha: base }, mergeable: true as boolean | null, merge_commit_sha: 'c'.repeat(40) };
+  const run = { ...native.run, conclusion: 'cancelled' };
+  const jobs = native.jobs.map(job => ({ ...job, conclusion: 'cancelled' }));
+  const runs = [run];
+  let behind = 1;
+  const read = vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
+    if (endpoint.endsWith('/pulls/17')) return pull;
+    if (endpoint.includes('/compare/')) return { behind_by: behind };
+    if (endpoint.includes('/runs?')) return { total_count: runs.length, workflow_runs: runs };
+    if (endpoint.endsWith('/runs/42')) return run;
+    if (endpoint.includes('/jobs?')) return { total_count: jobs.length, jobs };
+    throw new Error(endpoint);
+  });
+  const observe = () => ciSnapshot(config, { project: 'example', sha: head, pr: '17', run: '42', mode: 'head' });
+  return { config, pull, run, runs, read, observe, current: () => { behind = 0; } };
+}
+afterEach(() => vi.restoreAllMocks());
+function refused(f: ReturnType<typeof fixture>, result: ReturnType<typeof ciSnapshot>, reason: string) {
+  expect(() => dispatchCi(f.config, 'example', 17, head, 'feature', result)).toThrow(reason);
+}
+
+it('refuses stale head dispatch with integration commands under the ancestry policy', () => {
+  const f = fixture();
+  const result = f.observe();
+  expect(result).toMatchObject({ status: 'stale', reason: 'head_behind_main' });
+  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'behind-main', command: 'git fetch origin && git merge origin/main' });
+  refused(f, result, 'merge origin/main');
+  f.current();
+  expect(f.observe()).toMatchObject({ status: 'cancelled', reason: 'cancellation_cause_unknown' });
+});
+
+it('keeps clean behind heads eligible for merge-result CI and explains unknown cancellation', () => {
+  const f = fixture('merge-result');
+  const result = f.observe();
+  expect(result).toMatchObject({ status: 'cancelled', reason: 'cancellation_cause_unknown' });
+  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'cancelled', command: expect.stringContaining('ci-dispatch'), next: expect.stringContaining('cause unknown') });
+  expect(f.read.mock.calls.some(([endpoint]) => endpoint.includes('/compare/'))).toBe(false);
+});
+
+it('identifies newer runs on the same ref without retrying a displaced SHA', () => {
+  const f = fixture();
+  f.current();
+  f.runs.push({ ...f.run, id: 43, head_sha: base });
+  const result = f.observe();
+  expect(result).toMatchObject({ status: 'stale', reason: 'superseded_by_newer_run', superseding_run: { id: 43 } });
+  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'superseded', command: null, inspect: expect.stringContaining('43') });
+  expect(dispatchCi(f.config, 'example', 17, head, 'feature', result)).toBe(result);
+});
+
+it('fails closed on incomplete cancellation discovery and changed heads', () => {
+  const f = fixture();
+  f.current();
+  f.read.mockImplementationOnce(() => f.pull).mockImplementationOnce(() => f.run)
+    .mockImplementationOnce(() => ({ total_count: 1, jobs: nativeCiEvidence().jobs.map(job => ({ ...job, conclusion: 'cancelled' })) }))
+    .mockImplementationOnce(() => f.pull).mockImplementationOnce(() => ({ behind_by: 0 }))
+    .mockImplementationOnce(() => ({ total_count: 2, workflow_runs: [] }));
+  expect(f.observe()).toMatchObject({ status: 'unavailable', reason: 'incomplete_runs' });
+  f.pull.head.sha = base;
+  const result = f.observe();
+  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'stale-head', command: null });
+  refused(f, result, 'live PR head');
+});
+
+it.each([false, null])('distinguishes conflict from unknown merge generation (%s)', mergeable => {
+  const f = fixture('merge-result');
+  f.pull.mergeable = mergeable;
+  const result = ciSnapshot(f.config, { project: 'example', sha: head, pr: '17' });
+  expect(result).toMatchObject({ status: 'stale', reason: mergeable === false ? 'pr_conflicts' : 'merge_result_unavailable' });
+  if (mergeable === false) refused(f, result, 'merge origin/main');
+});
+
+it('uses the configured local gate in failure, missing-run and integration guidance', () => {
+  const f = fixture();
+  f.config.projects.example.ci.localCheck = 'quick';
+  const behind = f.observe();
+  expect(ciNext(behind, 'feature', '17').next).toContain('make quick locally');
+  expect(ciNext({ ...behind, status: 'failure', reason: 'unsuccessful_conclusion' }, 'feature', '17').next).toContain('make quick locally');
+  expect(ciNext({ ...behind, status: 'no-run', reason: 'no_matching_run' }, 'feature', '17').next).toContain('make quick locally');
+});
+
+it('does not attribute unrelated workflow, event or branch runs to cancellation', () => {
+  const f = fixture('merge-result');
+  f.runs.push({ ...f.run, id: 44, head_branch: 'other' }, { ...f.run, id: 45, path: '.github/workflows/other.yml' },
+    { ...f.run, id: 46, event: 'pull_request' });
+  expect(f.observe().reason).toBe('cancellation_cause_unknown');
+  f.runs.push({ ...f.run, id: 43 }, { ...f.run, id: 47 });
+  expect(f.observe()).toMatchObject({ superseding_run: { id: 47 } });
+});
+
+it('detects a head change during ancestry observation and preserves unavailable boundaries', () => {
+  const f = fixture();
+  f.read.mockImplementationOnce(() => f.pull).mockImplementationOnce(() => f.run)
+    .mockImplementationOnce(() => ({ total_count: 1, jobs: nativeCiEvidence().jobs.map(job => ({ ...job, conclusion: 'cancelled' })) }))
+    .mockImplementationOnce(() => ({ ...f.pull, head: { sha: base } }));
+  expect(f.observe()).toMatchObject({ status: 'stale', reason: 'pr_identity_changed' });
+  f.read.mockImplementationOnce(() => f.pull).mockImplementationOnce(() => { throw new Error('network'); });
+  expect(f.observe().status).toBe('unavailable');
+});
+
+it('uses localCheck in reduced readiness observations and tolerates older evidence', () => {
+  const f = fixture();
+  const contract = { ...f.config.projects.example.githubReadiness!, localCheck: 'quick' as const };
+  f.read.mockReturnValueOnce({ total_count: 0, workflow_runs: [] });
+  const observed = ciSnapshot(contract, { sha: head });
+  expect(ciNext(observed, 'feature', '17').next).toContain('make quick locally');
+  const legacy = { ...nativeCiEvidence(), status: 'stale' as const, reason: 'superseded_by_newer_run' };
+  expect(ciNext(legacy, 'feature', '17')).toMatchObject({ state: 'superseded', inspect: null });
+  expect(ciNext({ ...legacy, reason: 'head_behind_main' }, 'feature', '17').next).toContain('make check locally');
+});
