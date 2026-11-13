@@ -1,0 +1,7 @@
+{
+  "name": "harness-install",
+  "inputs": "[--runtime path] --config path [--ref origin/main]",
+  "description": "Install a verified runtime",
+  "permission": null,
+  "order": 32
+}

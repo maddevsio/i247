@@ -1,0 +1,8 @@
+{
+  "name": "deliver-queue",
+  "inputs": "--project id --role coordinator --session thread [--max n]",
+  "description": "Prepare clean base merges and deliver approved candidates in priority order; report blocked items",
+  "permission": "github.update",
+  "order": 29,
+  "releasedWriter": true
+}

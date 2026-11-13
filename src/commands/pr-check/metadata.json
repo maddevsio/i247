@@ -1,0 +1,8 @@
+{
+  "name": "pr-check",
+  "inputs": "--project id --role id --session actual-thread-id [--config path] --pr N --issue N [--sha full-sha]",
+  "description": "Check delivery prerequisites",
+  "permission": "github.update",
+  "order": 8,
+  "releasedWriter": true
+}

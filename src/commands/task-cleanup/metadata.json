@@ -1,0 +1,8 @@
+{
+  "name": "task-cleanup",
+  "inputs": "--project id --role id --session actual-thread-id --issue N [--format json] [--checkout path]",
+  "description": "Remove your own worktree and branch after verified delivery",
+  "permission": null,
+  "order": 26,
+  "releasedWriter": true
+}

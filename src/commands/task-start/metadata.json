@@ -1,0 +1,8 @@
+{
+  "name": "task-start",
+  "inputs": "--project id --role id --session actual-thread-id --issue N [--format json] [--checkout path]",
+  "description": "Start your current assignment",
+  "permission": "work.submit",
+  "order": 18,
+  "releasedWriter": true
+}

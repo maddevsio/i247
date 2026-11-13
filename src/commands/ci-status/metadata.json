@@ -1,0 +1,7 @@
+{
+  "name": "ci-status",
+  "inputs": "--project id --sha full-sha [--pr N --ref branch --run id --mode head|merge --wait]",
+  "description": "Observe exact-candidate hosted CI",
+  "permission": null,
+  "order": 6
+}

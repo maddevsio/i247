@@ -4,7 +4,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { constrainCommand, positiveSelector } from './command-constraints.js';
 import { commandOutputSchema } from './command-output-schema.js';
 import { z } from 'zod';
-import metadata from '../commands/commands.json' with { type: 'json' };
+import { commandRegistrations as metadata } from '../commands/registry.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 import { markdownEncoding } from './markdown-input.js';
@@ -51,7 +51,7 @@ function makeSchema(entry: typeof metadata[number]) {
     shape[file] = z.string().min(1).optional();
     shape.text = z.string().min(1).optional();
   }
-  return z.strictObject(shape).describe(entry.description);
+  return z.strictObject({ ...shape, ...entry.fields }).describe(entry.description);
 }
 
 const definitions = Object.fromEntries(metadata.map(entry => [entry.name, makeSchema(entry)]));
@@ -80,11 +80,16 @@ export function schemaDocument(command: string, selectors: Record<string, unknow
 export function schemaFlags(command: string) {
   const shape = commandFields(command);
   return (Object.hasOwn(shape, 'command') ? '<command> ' : '') + Object.entries(shape).filter(([key]) => key !== 'command')
-    .map(([key, schema]) => `${schema.isOptional() ? '[' : ''}--${key}${booleans.has(key) ? '' : ' value'}${schema.isOptional() ? ']' : ''}`).join(' ');
+    .map(([key, schema]) => `${schema.isOptional() ? '[' : ''}--${key}${booleanField(schema) ? '' : ' value'}${schema.isOptional() ? ']' : ''}`).join(' ');
 }
 
 export function cliOptions(): Record<string, { type: 'string' | 'boolean' }> {
   const names = new Set(['help', 'schema', 'input', 'input-format', 'default-config', 'db', 'task', ...Object.values(definitions).flatMap(schema => Object.keys(schema.shape))]);
   names.delete('command');
-  return Object.fromEntries([...names].map(name => [name, { type: booleans.has(name) || ['help', 'schema'].includes(name) ? 'boolean' : 'string' }]));
+  const booleanNames = new Set(Object.values(definitions).flatMap(schema => Object.entries(schema.shape).filter(([, field]) => booleanField(field)).map(([name]) => name)));
+  return Object.fromEntries([...names].map(name => [name, { type: booleanNames.has(name) || ['help', 'schema'].includes(name) ? 'boolean' : 'string' }]));
+}
+
+function booleanField(schema: z.ZodType): boolean {
+  return (schema instanceof z.ZodOptional ? schema.unwrap() : schema) instanceof z.ZodBoolean;
 }

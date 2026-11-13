@@ -1,0 +1,7 @@
+{
+  "name": "briefing",
+  "inputs": "--role id --project id [--config path] [--issue N]",
+  "description": "Read role bootstrap",
+  "permission": null,
+  "order": 2
+}

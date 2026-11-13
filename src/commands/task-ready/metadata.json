@@ -1,0 +1,8 @@
+{
+  "name": "task-ready",
+  "inputs": "--project id --role coordinator --session actual-thread-id --issue N [--config path] [--format json]",
+  "description": "Promote an open task outside backlog when all native dependencies are closed",
+  "permission": "github.update",
+  "order": 25,
+  "releasedWriter": true
+}

@@ -34,7 +34,11 @@ no raw-count ceilings; the new contract is introduced once, then ratchets.
 The dead-code configuration declares the actual external launchers in
 `deadCode.entry`: ADR checking, CI phases, GitHub authentication preflight,
 health reports, dependency installation, quick checks and reference generation.
-Their callers live in package scripts, Make or shell launchers. Transitive
+Their callers live in package scripts, Make or shell launchers. Per-verb
+`src/commands/*/entry.ts` modules are dynamic entry roots: the CLI discovers and
+loads every command directory at startup. The analyzer cannot resolve the variable
+import path, so this declaration describes the runtime loading boundary; all
+entry exports, transitive imports and finding categories remain checked. Transitive
 imports remain analyzed; no finding category, export check or source path is
 excluded. Main archives and candidates use the same entry declarations.
 
