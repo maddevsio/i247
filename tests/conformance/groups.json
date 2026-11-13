@@ -24,7 +24,6 @@
     "task-new",
     "task-edit",
     "finding",
-    "metadata-migrate",
     "verify",
     "harness-install",
     "harness-update",

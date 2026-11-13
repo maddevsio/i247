@@ -9,7 +9,7 @@ import { VerbRefusal } from './verb-refusal.js';
 
 import { markdownEncoding } from './markdown-input.js';
 
-const booleans = new Set(['quiet', 'wait', 'dry-run', 'apply', 'rollback']);
+const booleans = new Set(['quiet', 'wait', 'dry-run']);
 const integers = new Set(['issue', 'pr', 'row', 'max', 'run']);
 const enums: Record<string, readonly [string, ...string[]]> = {
   mode: ['head', 'merge'],

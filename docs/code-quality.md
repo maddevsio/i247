@@ -18,26 +18,45 @@ coverage, zero duplicates, zero dead-code findings and a successful build.
 `make health` runs the existing jscpd dependency with `--health` and then
 `--complexity` on `src`. It prints the health score and complexity ranking and
 writes JSON/Markdown reports under `dist/code-quality/`. CI appends the console
-report to its summary and retains the report files with the check log. `make check` runs the same reports through `healthgate` and refuses scores below
-`contracts/health-baseline.json`. Both the overall score and complexity dimension
-must meet their committed floors. The floors may only increase relative to the
-candidate's main ancestor; missing Git history refuses the gate. CI checks out
-full history for that comparison. An absent baseline at the ancestor permits its
-initial introduction, without relaxing the candidate's measured score checks.
+report to its summary and retains the report files with the check log. `make check`
+runs the same reports through `healthgate`. The owner's decision of 2026-11-13
+(#316) makes overall health and complexity informational. The summary still lists
+every file above CX 50; responsibility reasons are not required.
 
-The complexity report includes every file, and the health summary names every
-file above jscpd's whole-file complexity boundary (CX > 50). Each such file must
-be recomposed or have a one-line responsibility reason in the baseline's
-`denseFiles`. Reasons explain retained density and do not remove any code from
-scoring. To ratchet after a pass, run `make health`, raise the two floors to the
-reported scores, assess newly complex files, then run `make check`.
+The gate enforces exactly four absolute raw counts in
+`contracts/health-baseline.json`: clone count, cloned lines, dead-code finding
+count and dead-code lines. Each ceiling may only decrease or stay equal relative
+to the candidate's main ancestor; missing history refuses the gate. Scores,
+shares and percentages are informational. Main `40172ec` seeds the counts at
+0 / 0 / 0 / 0 respectively with the same declared entry points. Historical overall/complexity contracts contain
+no raw-count ceilings; the new contract is introduced once, then ratchets.
+
+The dead-code configuration declares the actual external launchers in
+`deadCode.entry`: ADR checking, CI phases, GitHub authentication preflight,
+health reports, dependency installation, quick checks and reference generation.
+Their callers live in package scripts, Make or shell launchers. Transitive
+imports remain analyzed; no finding category, export check or source path is
+excluded. Main archives and candidates use the same entry declarations.
+
+Conformance adds three external entry roots: `vitest.conformance.config.ts` is
+loaded by `npm run conformance`; `tests/conformance/transport.mjs` and `process.mjs`
+are copied into disposable PATH directories by the test runner and executed as
+recorded GitHub, Git, npm and runtime-smoke process boundaries. Their imports and
+entry exports remain analyzed.
+
+The health script collects source-only raw JSON reports without applying a
+percentage threshold; `healthgate` validates and enforces all four raw counts.
+Repository-wide duplicate and dead-code scans remain separate required checks
+with zero findings. A PR that breaks any count ceiling fixes it in that PR:
+no exceptions, debt or relaxed ceilings. To tighten after a pass, lower the
+appropriate count ceilings to their measured values, then run `make check`.
 
 The #273 pass on `a30a3d3` changed health 79.4 → 81.2 and complexity
 73.7 → 79.6 after integrating main `c48034b` (including #281). It separated CI result
 parsing/rendering, decision policy/receipts, publication facts, Markdown comment
 masking, mutation receipt/retry responsibilities and capacity freshness. Original exports and
-behavior remain compatible. The remaining dense modules and reasons are listed
-beside the floors.
+behavior remain compatible. The former aggregate floors and dense-file reason requirement were replaced by
+the owner's per-dimension decision in #316.
 
 ## Why health and the dead-code gate differ
 
