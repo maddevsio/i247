@@ -35,3 +35,4 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0032 — Ordered throttle remedies and explicit banked resets — capacity
 - 0033 — Selective CI with explicit skipped phases — ci, verification
 - 0034 — Queue and urgent steer preserve role communication guidance — cli, roles
+- 0035 — Supervisor briefing owns startup and supervision guidance — roles, configuration
