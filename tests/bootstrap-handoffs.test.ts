@@ -11,7 +11,8 @@ it('keeps each selected target in executable bootstrap and command-help handoffs
     expect(bootstrap.next).toContain('docs/task-verbs.md');
     const guidance = `${process.cwd()}/bin/i247 command-help --format json --role implementer ${selectors} task-update`;
     const help = JSON.parse(execFileSync('sh', ['-c', guidance], { encoding: 'utf8', timeout: 30000 }));
-    expect(help.command).toContain(selectors);
+    expect(help.command).toContain(`--config '${config}'`);
+    expect(help.command).not.toContain('--project');
     expect(help.next).toContain(selectors);
   }
 }, 60000);

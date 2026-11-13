@@ -22,6 +22,8 @@ function sourceFixture() {
   const inputs: Record<string, string> = {
     'src/commands.json': '{}',
     'src/command-catalog.ts': 'export const commandCatalog = [];\n',
+    'src/command-schema.ts': 'schema source',
+    'src/command-output-schema.ts': 'output schema source',
     'src/github-update-input.ts': 'export const input = {};\n',
     'src/config.ts': 'export const config = {};\n',
     'src/policy.ts': 'export const policy = {};\n',
@@ -57,8 +59,8 @@ it('publishes source-owned fields, existing operation schemas, workflow and modu
   const page = (name: string) => readFileSync(join(root, 'docs/reference', `${name}.md`), 'utf8');
   const commands = page('commands');
   expect(commands).toContain('| task-start |');
-  expect(commands).toContain('<command> [--role id] --project id [--config path]');
-  expect(commands).toContain('## task-decision input');
+  expect(commands).toContain('--project value');
+  expect(commands).toContain('## task-decision schema');
   expect(commands).toContain('Write only the body in NOTES');
   const configuration = page('configuration');
   const schema = JSON.parse(configuration.match(/```json\n([\s\S]*?)\n```/)![1]);

@@ -1,0 +1,26 @@
+import { z } from 'zod';
+
+const fields: Record<string, z.ZodType> = {
+  command: z.string(), alias: z.string(), next: z.string(), issue: z.number(),
+  url: z.string(), label: z.string(), repository: z.string(), number: z.number(), html_url: z.string(),
+  role: z.string(), schema: z.json(), flags: z.string(), dryRun: z.boolean(),
+  body: z.string(), labels: z.array(z.string()), passed: z.boolean(),
+};
+const required: Record<string, string[]> = {
+  briefing: ['role'], 'command-help': ['command', 'schema', 'next'],
+  'task-new': ['repository', 'label', 'next'], 'task-edit': ['issue', 'body', 'labels', 'next', 'dryRun'],
+  finding: ['number', 'html_url'], verify: ['passed'],
+  'task-assign': ['command', 'alias', 'next'], 'task-reconcile': ['command', 'alias', 'next'],
+  'task-start': ['command', 'alias', 'next'], 'task-result': ['command', 'alias', 'next'],
+  review: ['command', 'alias', 'next'], decide: ['command', 'alias', 'next'],
+  'task-release': ['command', 'alias', 'next'], 'task-ready': ['command', 'alias', 'next'],
+  'task-cleanup': ['command', 'alias', 'next'],
+};
+
+/** Facts may gain fields as the domain evolves; arbitrary JSON is never executable input. */
+export function commandOutputSchema(command: string) {
+  if (command === 'adr') return z.union([z.string(), z.array(z.record(z.string(), z.json())), z.record(z.string(), z.json())]);
+  if (command === 'github-inventory') return z.array(z.record(z.string(), z.json()));
+  const shape = Object.fromEntries((required[command] ?? []).map(key => [key, fields[key]]));
+  return z.object(shape).catchall(z.json());
+}

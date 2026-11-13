@@ -1,0 +1,19 @@
+import { migrationCommandSchema } from './command-migration-schema.js';
+import { adrCommandSchema } from './command-adr-schema.js';
+import { z } from 'zod';
+
+const maximum = String(Number.MAX_SAFE_INTEGER);
+const upperPrefixes = [...maximum].flatMap((digit, index) => Number(digit) === 0 ? []
+  : [`${maximum.slice(0, index)}[${index === 0 ? 1 : 0}-${Number(digit) - 1}][0-9]{${maximum.length - index - 1}}`]);
+/** Decimal strings retain flag spelling and encode the full bound in JSON Schema. */
+export const positiveSelector = z.string().regex(new RegExp(`^(?:[1-9][0-9]{0,14}|${upperPrefixes.join('|')}|${maximum})$`), 'must be a positive integer within the safe integer range');
+
+export function constrainCommand(command: string, schema: z.ZodObject) {
+  if (command === 'metadata-migrate') return migrationCommandSchema(schema);
+  if (command === 'adr') return adrCommandSchema(schema);
+  const names = ['review', 'decide'].includes(command) ? ['notes', 'text']
+    : ['task-new', 'finding', 'task-update', 'task-decision'].includes(command) ? ['input-file', 'text']
+      : command === 'task-edit' ? ['input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'] : [];
+  if (!names.length) return schema;
+  return z.union(names.map(name => schema.extend({ [name]: schema.shape[name]!.nonoptional() })));
+}

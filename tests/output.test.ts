@@ -47,7 +47,7 @@ it('renders missing, stale, exhausted and credit observations without inventing 
 it('keeps schemas in JSON and summarizes operation parameters in text', () => {
   for (const command of ['task-update', 'task-decision']) {
     const result = commandHelp(configuration(), command === 'task-update' ? 'implementer' : 'reviewer', command, 'example', 'examples/factory.yaml');
-    expect(helpOutput.renderHelp(result)).toContain('parameters: projectId, issue');
+    expect(helpOutput.renderHelp(result)).toContain('parameters: project, config, input-file, format, text');
     expect(helpOutput.renderHelp(result)).not.toContain('$schema');
   }
   expect(helpOutput.renderHelp({ command: 'single', schema: { properties: { action: {} } }, next: 'read' })).toContain('parameters: action');

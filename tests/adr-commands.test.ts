@@ -52,6 +52,8 @@ it('refuses malformed command selectors, unknown catalogs, metadata and tags', (
     expect(() => call(...args)).toThrow();
   }
   expect(() => runCli(['adr', 'check'], () => {})).toThrow('requires');
+  expect(() => runCli(['adr', 'check', '--project', 'example'], () => {})).toThrow('configured');
+  expect(() => runCli(['adr', 'supersede', '0001', '0002', '0003', '--project', 'example'], () => {})).toThrow('no extra arguments');
   expect(() => runCli(['adr', 'check', '--config', join(root, 'config.yaml')], () => {})).toThrow('requires');
   expect(() => adrWriter.newAdr(root, 'Title', ['unknown'])).toThrow('Unknown ADR tag');
   expect(() => adrWriter.newAdr(root, '!!!', ['cli'])).toThrow('ASCII');
@@ -94,4 +96,22 @@ it.each(['$&', '$`', "$'", '$$'])('preserves literal replacement sequence %s in 
   const records = JSON.parse(call('list', '--format', 'json'));
   expect(records.map((record: { title: string }) => record.title)).toEqual([title, next.title]);
   expect(records[0].status).toBe('superseded');
+});
+
+it('executes every ADR subcommand from JSON and preserves equivalent flag reads', () => {
+  const { root, call } = fixture();
+  const input = join(root, 'request.json');
+  const json = (request: Record<string, string>) => {
+    fs.writeFileSync(input, JSON.stringify({ project: 'example', format: 'json', ...request }));
+    let output = '';
+    runCli(['adr', '--config', join(root, 'config.yaml'), '--input', input], value => { output += value; });
+    return output;
+  };
+  expect(JSON.parse(json({ command: 'new', title: 'JSON decision', tags: 'cli' })).id).toBe('0001');
+  for (const command of ['list', 'check']) expect(json({ command })).toBe(call(command, '--format', 'json'));
+  expect(json({ command: 'show', id: '0001' })).toBe(call('show', '0001', '--format', 'json'));
+  expect(call('show', '--id', '0001', '--format', 'json')).toBe(json({ command: 'show', id: '0001' }));
+  call('new', '--title', 'Replacement', '--tags', 'cli');
+  expect(JSON.parse(json({ command: 'supersede', id: '0001', 'replacement-id': '0002' }))).toBeDefined();
+  expect(JSON.parse(json({ command: 'list', status: 'superseded' }))).toHaveLength(1);
 });

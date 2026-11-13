@@ -1,15 +1,13 @@
-import { z } from 'zod';
 import { commandCatalog, decisionNotesGuidance } from './command-catalog.js';
-import { githubUpdateInput, githubDecisionInput } from './github-update.js';
+import { commandSchemas, schemaDocument, schemaFlags } from './command-schema.js';
 import { jsonBlock, referencePage } from './reference-format.js';
 
 export function commandReference(root: string): string {
-  const rows = commandCatalog.map(entry => `| ${entry.name} | \`${entry.inputs.replaceAll('|', '\\|')}\` | ${entry.description} |`);
-  const schemas = Object.entries({ 'task-update': githubUpdateInput, 'task-decision': githubDecisionInput })
-    .map(([name, schema]) => `## ${name} input\n\n${jsonBlock(z.toJSONSchema(schema))}`);
+  const rows = commandCatalog.map(entry => `| ${entry.name} | \`${schemaFlags(entry.name).replaceAll('|', '\\|')}\` | ${entry.description} |`);
+  const schemas = Object.keys(commandSchemas).map(name => `## ${name} schema\n\n${jsonBlock(schemaDocument(name))}`);
   return referencePage(root, 'Command catalog and available operation schemas',
-    ['src/commands.json', 'src/command-catalog.ts', 'src/github-update-input.ts'],
-    ['The catalog describes the shipped i247 interface. Full per-verb schemas await #287.', '',
+    ['src/commands.json', 'src/command-catalog.ts', 'src/command-schema.ts', 'src/command-output-schema.ts'],
+    ['The catalog describes the shipped i247 interface. Flags and --input file.json (or --input - for stdin) use the same per-verb schema. Identity remains in --role/--session startup flags. Use --schema without configuration.', '',
       '| Command | Inputs | Purpose |', '| --- | --- | --- |', ...rows, '',
       '## Decision notes', '', decisionNotesGuidance, '', ...schemas].join('\n'));
 }
