@@ -9,9 +9,7 @@ export function cliInput(args: string[], write: (text: string) => void, validate
   const values = flags as CliFlags;
   const defaultConfig = values['default-config'];
   delete values['default-config'];
-  if (!values.help && !values.schema && (command === 'task-update' || command === 'task-decision')) {
-    positionals.splice(0, 1, 'github-call', command === 'task-update' ? 'github.update' : 'github.decision');
-  }
+
   if ([values.role, values['target-role']].includes('root')) throw new VerbRefusal('Role root was renamed; use supervisor');
   if (values.project === 'sample') throw new VerbRefusal('--project sample was renamed; use --project i247');
   if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new VerbRefusal('Output format must be text or json (brief/markdown alias text)');
@@ -20,6 +18,9 @@ export function cliInput(args: string[], write: (text: string) => void, validate
   Object.assign(values, request);
   delete values.input;
   values.config ??= defaultConfig;
+  if (!values.help && !values.schema && (command === 'task-update' || command === 'task-decision')) {
+    positionals.splice(0, 1, 'github-call', command === 'task-update' ? 'github.update' : 'github.decision');
+  }
   const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
   if (values.wait && command !== 'ci-status') throw new VerbRefusal('--wait requires ci-status');
   return { values, positionals, command: positionals[0], name: positionals[1], write, output };

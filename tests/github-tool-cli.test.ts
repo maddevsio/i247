@@ -94,3 +94,14 @@ it('uses inline JSON text for compatibility publication without selecting identi
 it('refuses malformed inline operations through the same concise JSON boundary', () => {
   expect(() => cli.runCli(['task-update', ...startup(), '--text', '{invalid'], () => {})).toThrow('Invalid JSON input in <inline>');
 });
+
+it('validates whole-request JSON before rewriting the compatibility publication verb', () => {
+  const file = join(githubCliState.dir, 'whole-request.json');
+  const text = JSON.stringify({ projectId: 'example', issue: 8, requestId: 'whole-reconcile', expectedVersion: 1, action: 'reconcile' });
+  fs.writeFileSync(file, JSON.stringify({ project: 'example', text, format: 'json' }));
+  const startupArgs = startup();
+  startupArgs.splice(startupArgs.indexOf('--project'), 2);
+  const output: string[] = [];
+  cli.runCli(['task-update', ...startupArgs, '--input', file], value => output.push(value));
+  expect(JSON.parse(output[0])).toMatchObject({ status: 'recorded' });
+});

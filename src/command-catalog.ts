@@ -32,7 +32,7 @@ export function commandHelp(config: FactoryConfig, role: string, command: string
   if (!entry) throw new VerbRefusal('Command unavailable for configured role');
   const selectors = `--project '${project.replaceAll("'", "'\\''")}' --config '${configPath.replaceAll("'", "'\\''")}'`;
   const shape = commandFields(command);
-  const selected = `${shape.project ? selectors : `--config '${configPath.replaceAll("'", "'\\''")}'`}${shape.role ? ` --role ${role}` : ''}${shape.session ? ' --session <actual-T3-thread-id>' : ''}`;
+  const selected = `--config '${configPath.replaceAll("'", "'\\''")}'${shape.role ? ` --role ${role}` : ''}${shape.session ? ' --session <actual-T3-thread-id>' : ''}`;
   return { command: `i247 ${command} ${selected} --input request.json`, schema: schemaDocument(command, { project, role }, config),
-    flags: schemaFlags(command), next: `${decisionNotesGuidance} Read i247 task-status ${selectors} --issue N for canonical version, ownership, cycle, criteria and next action. Use JSON for writes with text.` };
+    flags: schemaFlags(command), next: `${decisionNotesGuidance} Read i247 task-status ${selectors} --issue N for canonical version, ownership, cycle, criteria and next action. Use JSON for writes with text; include project '${project}' in the payload.` };
 }

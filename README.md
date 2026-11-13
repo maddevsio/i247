@@ -246,8 +246,8 @@ Markdown/operation file inputs use `--input-file`. Caller cwd is preserved, and
 Each verb accepts the same request through flags or `--input request.json`.
 Use `--input -` to read a JSON object from stdin. JSON keys match flag names;
 number selectors use decimal strings, and switches use booleans. Keep trusted
-`--role` and `--session` in startup flags. Do not mix request flags with JSON;
-`--project`, `--config` and `--format` may remain startup flags if absent from the object.
+`--role` and `--session` in startup flags. Do not mix request flags or positionals with JSON; project belongs in the payload.
+`--config` and `--format` may remain startup flags if absent from the object.
 `i247 <verb> --schema` prints payload and JSON output schemas; trusted identity
 stays in startup flags. For configured decision verdict enums, include
 `--project`, `--role` and the selected `--config` when requesting the schema;

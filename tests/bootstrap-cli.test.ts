@@ -23,7 +23,7 @@ it('exposes CLI help/schema and rejects retired runtime or malformed startup', (
   const handoff=JSON.parse(startupContext(configuration(),'reviewer','example','alternate config.yaml'));
   expect(handoff.next).toContain("--project 'example' --config 'alternate config.yaml'");
   expect(handoff.prReadiness.start).toContain("--project 'example' --config 'alternate config.yaml'");
-  expect(commandHelp(configuration(),'reviewer','task-decision','example','alternate config.yaml').command).toContain("--project 'example' --config 'alternate config.yaml'");
+  expect(commandHelp(configuration(),'reviewer','task-decision','example','alternate config.yaml').command).toContain("--config 'alternate config.yaml'");
   for (const flag of ['--config','--role','--project']) {
     const missing=args.slice();missing.splice(missing.indexOf(flag),2);
     expect(()=>cli.runCli(['--format', 'json', ...missing,'briefing'],write)).toThrow('requires');
@@ -55,7 +55,8 @@ it('keeps each selected target in executable bootstrap and command-help handoffs
     expect(bootstrap.next).toContain('docs/task-verbs.md');
     const guidance = `${process.cwd()}/bin/i247 command-help --format json --role implementer ${selectors} task-update`;
     const help = JSON.parse(execFileSync('sh', ['-c', guidance], { encoding: 'utf8', timeout: 30000 }));
-    expect(help.command).toContain(selectors);
+    expect(help.command).toContain(`--config '${config}'`);
+    expect(help.command).not.toContain('--project');
     expect(help.next).toContain(selectors);
   }
 }, 60000);

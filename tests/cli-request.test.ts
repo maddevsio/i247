@@ -53,7 +53,7 @@ it('refuses malformed JSON, invalid types, unknown fields, mixed input and forge
     expect(() => requestValues('board', { input: file, config: 'other' }, ['board'])).toThrow('Duplicate');
     expect(() => requestValues('board', { input: '/missing/request' }, ['board'])).toThrow('readable');
     writeFileSync(file, '{"format":"json"}');
-    expect(requestValues('board', { input: file, project: 'example' }, ['board'])).toEqual({ project: 'example', format: 'json' });
+    expect(() => requestValues('board', { input: file, project: 'example' }, ['board'])).toThrow('OR JSON');
     for (const value of ['0', '-1', '2.2', '9007199254740992']) expect(commandSchema('task-status').safeParse({ project: 'example', issue: value }).success).toBe(false);
     for (const command of ['missing', 'constructor', '__proto__']) expect(() => commandSchema(command)).toThrow('Unknown command');
   } finally { directory.remove(); }
@@ -150,3 +150,30 @@ it('emits and enforces configured verdict enums using trusted startup context', 
   } finally { temp.remove(); }
 });
 
+
+it.each([
+  ['command-help', { project: 'i247', command: 'board' }, ['command-help', 'capacity']],
+  ['adr', { project: 'i247', command: 'list', title: 'Unexpected creation', tags: 'cli' }, ['adr', 'new']],
+] as const)('refuses file/stdin JSON combined with operation positionals for %s', (command, payload, selected) => {
+  const temp = temporaryDirectory('mixed-json-command-');
+  try {
+    const file = join(temp.path, 'payload.json'); writeFileSync(file, JSON.stringify(payload));
+    const positionals = [...selected];
+    expect(() => requestValues(command, { input: file }, positionals)).toThrow('OR JSON');
+    expect(positionals).toEqual(selected);
+    const read = vi.spyOn(fs, 'readFileSync').mockReturnValue(JSON.stringify(payload));
+    try { expect(() => requestValues(command, { input: '-' }, [...selected])).toThrow('OR JSON'); }
+    finally { read.mockRestore(); }
+  } finally { temp.remove(); }
+});
+
+it('requires request flags to stay inside JSON while allowing global selectors', () => {
+  const temp = temporaryDirectory('json-request-flags-');
+  try {
+    const file = join(temp.path, 'payload.json');
+    writeFileSync(file, '{"project":"i247"}');
+    expect(requestValues('board', { input: file, config: fixtureFile.path, format: 'json' }, ['board'])).toEqual({ project: 'i247', config: fixtureFile.path, format: 'json' });
+    writeFileSync(file, '{}');
+    expect(() => requestValues('board', { input: file, project: 'i247' }, ['board'])).toThrow('OR JSON');
+  } finally { temp.remove(); }
+});
