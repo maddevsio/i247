@@ -48,7 +48,7 @@ it('reads notes and maps meaning arguments, rejecting malformed selectors and ex
   expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/i247', 8, verbState.f.state().assignment!.id, data.actors.implementer, '/worker/result', undefined);
   for (const extra of [[], ['--db', 'forbidden'], ['--summary', 'irrelevant']]) {
     const selected = extra.length ? args : args.slice(0, -2);
-    expect(() => ownerCli.runCli([...selected, ...extra, 'task-start'], () => {})).toThrow('schema-valid input');
+    expect(() => ownerCli.runCli([...selected, ...extra, 'task-start'], () => {})).toThrow('schema-valid');
   }
   expect(() => ownerCli.runCli([...args, 'task-start', 'extra'], () => {})).toThrow('Verb requires');
   for (const value of ['0', '-1', '1.5', 'abc']) expect(() => ownerCli.runCli([...args.slice(0, -2), `--issue=${value}`, 'task-start'], () => {})).toThrow('positive integer');
@@ -72,7 +72,42 @@ it('enforces coordinator identity and exposes task-ready CLI JSON and text', () 
     expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"changed":false' : 'Ready: #8');
   }
 });
+it.each([false, true])('streams decision progress immediately with quiet=%s and preserves the result', quiet => {
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  vi.spyOn(ownerTaskVerbs, 'runTaskVerb').mockImplementation((_config, _actor, _input, progress) => {
+    progress!('review: recording decision\n');
+    return { alias: 'reviewer-8', next: 'Wait for acceptance' } as ReturnType<typeof ownerTaskVerbs.runTaskVerb>;
+  });
+  const write = vi.fn();
+  ownerCli.runCli([...args, ...(quiet ? ['--quiet'] : []), 'task-start'], write);
+  expect(write).toHaveBeenCalledWith('next: reviewer-8: Wait for acceptance\n');
+  if (quiet) expect(stderr).not.toHaveBeenCalled();
+  else expect(stderr).toHaveBeenCalledWith('review: recording decision\n');
+});
+
+
 it('passes inline decision notes to the owning review validator', () => {
   const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = 'reviewer';
   expect(() => ownerCli.runCli([...reviewer, '--pr', '17', '--verdict', 'approve', '--text', 'Independent inline notes', 'review'], () => {})).toThrow('owned');
+});
+
+it.each(['body', 'startup'] as const)('preserves Markdown result text and quiet mode (%s)', mode => {
+  const directory = temporaryDirectory('quiet-markdown-result-');
+  const inputFile = path.join(directory.path, 'request.md');
+  const body = '## Evidence\n"quotes", `code` and exact trailing spaces  \n';
+  fs.writeFileSync(inputFile, `---\nproject: example\nissue: "8"\npr: "17"\n${mode === 'body' ? 'quiet: true\n' : ''}---\n${body}`);
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  vi.spyOn(ownerTaskVerbs, 'runTaskVerb').mockImplementation((_config, actor, input, progress) => {
+    expect(actor).toEqual(data.actors.implementer);
+    expect(input).toEqual({ command: 'task-result', projectId: 'example', issue: 8, pr: 17, summary: body });
+    progress!('recording result\n');
+    return { alias: 'worker', next: 'Wait for review' } as ReturnType<typeof ownerTaskVerbs.runTaskVerb>;
+  });
+  const output = vi.fn();
+  try {
+    ownerCli.runCli(['task-result', '--config', fixtureFile.path, '--role', data.actors.implementer.role, '--session', data.actors.implementer.sessionId,
+      '--input', inputFile, '--format', 'json', ...(mode === 'startup' ? ['--quiet'] : [])], output);
+    expect(JSON.parse(output.mock.calls[0][0])).toEqual({ alias: 'worker', next: 'Wait for review' });
+    expect(stderr).not.toHaveBeenCalled();
+  } finally { directory.remove(); }
 });

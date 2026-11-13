@@ -13,7 +13,7 @@ export async function invokeMain(args: string[]) {
   process.exitCode = undefined;
   process.env.PATH = '';
   try {
-    await runMain(args, new URL('../src/main.ts', import.meta.url).href);
+    await runMain(['--quiet', ...args], new URL('../src/main.ts', import.meta.url).href);
     return { status: process.exitCode ?? 0, stdout: stdout.mock.calls.map(call => String(call[0])).join(''), stderr: stderr.mock.calls.map(call => String(call[0])).join('') };
   } finally {
     process.exitCode = previous;

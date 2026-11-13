@@ -36,7 +36,7 @@ function encodedRequest(command: string, input: string | boolean, flags: Values,
   }
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new VerbRefusal('JSON input must be an object');
   if (['role', 'session'].some(key => Object.hasOwn(body, key))) throw new VerbRefusal('Input cannot select trusted role/session; use startup flags');
-  if (Object.keys(flags).some(key => !['role', 'session', 'config', 'format'].includes(key))) throw new VerbRefusal('Use flags OR JSON/Markdown input; do not mix request fields');
+  if (Object.keys(flags).some(key => !['role', 'session', 'config', 'format', 'quiet'].includes(key))) throw new VerbRefusal('Use flags OR JSON/Markdown input; do not mix request fields');
   if (Object.keys(flags).some(key => Object.hasOwn(body, key))) throw new VerbRefusal('Duplicate input selector');
   return { ...body, ...flags };
 }

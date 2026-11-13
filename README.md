@@ -102,6 +102,10 @@ unconfigured channel explicitly; delivery authority remains configured separatel
 A cancelled or denied tool call is not an owner STOP instruction: retry once,
 then ask the supervisor through that channel. Explicit owner pause/stop still applies.
 
+Long commands report phases, elapsed time and wait heartbeats on stderr. Use
+`--quiet` to suppress progress, including dependency installation; for Make setup
+use `I247_QUIET_PROGRESS=1 make setup`. Stdout and JSON results stay unchanged.
+
 Commands print compact text by default; use `--format json` for complete machine-readable facts.
 `--format brief` and `--format markdown` are text aliases. `briefing` replaces the former bootstrap command.
 
@@ -256,7 +260,8 @@ Each verb accepts the same request through flags or `--input request.json`.
 Use `--input -` to read a JSON object from stdin. JSON keys match flag names;
 number selectors use decimal strings, and switches use booleans. Keep trusted
 `--role` and `--session` in startup flags. Do not mix request flags or positionals with JSON; project belongs in the payload.
-`--config` and `--format` may remain startup flags if absent from the object.
+`--config`, `--format` and `--quiet` may remain startup flags if absent from the object.
+Use the startup `--quiet` flag to suppress dependency-bootstrap progress too.
 `i247 <verb> --schema` prints payload and JSON output schemas; trusted identity
 stays in startup flags. For configured decision verdict enums, include
 `--project`, `--role` and the selected `--config` when requesting the schema;

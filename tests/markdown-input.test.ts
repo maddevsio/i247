@@ -83,7 +83,7 @@ it('enforces schema types, selectors, identity and format options at the shared 
 it('prints one refusal line for front matter type errors through the real CLI', async () => {
   const { spawnSync } = await import('node:child_process');
   for (const front of ['issue: 289', 'project: !unsafe value', 'project: !!str i247', 'project: !<tag:yaml.org,2002:str> i247', 'unknown: false', '? [complex]\n: key']) {
-    const result = spawnSync('bin/i247', ['task-result', '--input', '-'], { input: `---\n${front}\n---\n"body"\n`, encoding: 'utf8' });
+    const result = spawnSync('bin/i247', ['task-result', '--quiet', '--input', '-'], { input: `---\n${front}\n---\n"body"\n`, encoding: 'utf8' });
     expect(result).toMatchObject({ status: 2, stdout: '' });
     expect(result.stderr).toMatch(/^refused: [^\n]+\ngithub calls: [^\n]+\n$/);
   }

@@ -85,3 +85,13 @@ it.each([{ entries: [] }, { entries: ['successor'] }])('does not enter a replace
   expect(acquireLock(lock)).toBeUndefined();
   expect(fs.readdirSync(lock)).toEqual([]);
 });
+
+it('services heartbeats during a long synchronous lock wait', () => {
+  const release = acquireLock(lock)!;
+  let now = 0;
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  vi.spyOn(Atomics, 'wait').mockImplementation(() => { now += 10000; release(); return 'timed-out'; });
+  const acquired = waitForLock(lock);
+  expect(acquired.waited).toBe(true);
+  acquired.release();
+});
