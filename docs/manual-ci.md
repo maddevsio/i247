@@ -26,7 +26,7 @@ green run is reusable; an older successful attempt within a rerun is not.
 CI always installs locked dependencies and runs the full gate. Structured
 [results](ci-brief.md) and [cache behavior](npm-cache.md) explain diagnostics.
 
-When onboarding, use the generated [shipped workflow](reference/workflow.md#shipped-workflow)
+When onboarding, use the [shipped workflow](../.github/workflows/check.yml)
 for runner selection, the CI_RUNS_ON fallback, job/step timeouts and artifact
 retention. Choose available runner labels for the target repository, and configure
 its workflow and required checks. See the [README installation note](../README.md)

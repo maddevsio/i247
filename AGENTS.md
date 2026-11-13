@@ -2,8 +2,10 @@
 
 Read [principles](docs/principles.md) before starting work.
 
-Read README.md and docs/architecture.md before editing. Generated references
-live in [docs/reference](docs/reference/commands.md); regenerate with `make references`.
+Read README.md and docs/architecture.md before editing. Use `i247 <verb> --help` /
+`--schema` for commands and `i247 config reference` for the compact config reference.
+See [the example](examples/factory.yaml), [schema](src/config/config.ts) and
+[workflow](.github/workflows/check.yml) for their owning sources.
 Approved GitHub issues and explicit manual reconciliation define scope. Use i247 for factory verbs and Make targets for repository checks/setup. Work on
 feature branches and open PRs; never push ordinary changes to main.
 

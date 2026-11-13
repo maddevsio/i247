@@ -1,3 +1,4 @@
+import { renderConfigReference } from './config-reference-output.js';
 import { readTrackedConfig } from './tracked-config.js';
 import { readOperational, writeOperational } from './operational-store.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
@@ -6,7 +7,8 @@ import { applyOperational, operationalValues, parseOperationalValue } from './op
 import { authorize } from './authorization.js';
 import { requireReleasedWriter } from '../github/writer-release.js';
 
-export function runConfigCli({ values, positionals, output }: CliContext) {
+export function runConfigCli({ values, positionals, output, write }: CliContext) {
+  if (positionals[1] === 'reference') { write(renderConfigReference(values.format)); return; }
   if (!values.config) throw new VerbRefusal('config requires --config');
   const config = readTrackedConfig(values.config);
   const id = values.project!;
