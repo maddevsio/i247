@@ -1,8 +1,8 @@
+import { run, verbState, data, configured, assign, review, decide } from '../fixtures/task-verb-fixture.js';
 import { expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
 import { prStatus, readinessMarkdown } from '../../src/pr/pr-status.js';
-import { run, verbState, data, configured, assign, review, decide } from '../fixtures/task-verb-fixture.js';
 
 it('records bounded per-AC implementation evidence and keeps gate outcomes separate', () => {
   const settings = verbState.f.config.projects.example.githubReadiness!;

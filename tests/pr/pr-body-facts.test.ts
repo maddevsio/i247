@@ -1,7 +1,7 @@
+import * as fixture from '../fixtures/pr-status-fixture.js';
 import { canonicalState } from '../fixtures/github-fixture.js';
 import { expect, it } from 'vitest';
 import { bodyProse, bodyFacts } from '../../src/pr/pr-body-facts.js';
-import * as fixture from '../fixtures/pr-status-fixture.js';
 import { observePr } from '../../src/pr/pr-observation.js';
 
 it('preserves bounded prose across legacy migration and repeated publication', () => {

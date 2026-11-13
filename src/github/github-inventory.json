@@ -143,15 +143,15 @@
     "verb": "task-decision",
     "fixture": "tests/cli/cli.github-inventory-raw.test.ts",
     "scenario": "raw scoped decision",
-    "REST": 32,
+    "REST": 31,
     "GraphQL": 0,
-    "coreCost": 32,
+    "coreCost": 31,
     "coreUnknown": false,
     "graphqlCost": 0,
     "graphqlUnknown": false,
     "estimatedGraphqlCost": 0,
-    "secondaryCost": 52,
-    "writes": 5
+    "secondaryCost": 47,
+    "writes": 4
   },
   {
     "verb": "verify",
@@ -269,15 +269,15 @@
     "verb": "task-impl",
     "fixture": "tests/github/github-graphql.task-verb-observations.test.ts",
     "scenario": "publish result",
-    "REST": 32,
+    "REST": 31,
     "GraphQL": 0,
-    "coreCost": 32,
+    "coreCost": 31,
     "coreUnknown": false,
     "graphqlCost": 0,
     "graphqlUnknown": false,
     "estimatedGraphqlCost": 0,
-    "secondaryCost": 52,
-    "writes": 5
+    "secondaryCost": 47,
+    "writes": 4
   },
   {
     "verb": "review",
@@ -437,14 +437,14 @@
     "verb": "deliver-queue",
     "fixture": "tests/ci/ci.github-inventory-queue.test.ts",
     "scenario": "queue one ready candidate",
-    "REST": 35,
+    "REST": 36,
     "GraphQL": 9,
-    "coreCost": 35,
+    "coreCost": 36,
     "coreUnknown": false,
     "graphqlCost": 7,
     "graphqlUnknown": true,
     "estimatedGraphqlCost": 7,
-    "secondaryCost": 68,
+    "secondaryCost": 69,
     "writes": 6
   },
   {

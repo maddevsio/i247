@@ -75,8 +75,8 @@ export function confirmPrCheck(config: ReadinessConfig, number: number, checked:
   const body = replaceReadiness(facts.pull.body!, readinessMarkdown(current));
   if (body !== facts.pull.body) {
     github(`repos/${config.repository}/pulls/${number}`, { body });
-    if (!samePull(observePull(config, number), { ...facts.pull, body })) throw new Error('Confirmed candidate changed');
   }
+  if (!samePull(observePull(config, number), { ...facts.pull, body })) throw new Error('Confirmed candidate changed');
   const blockers = current.blockers;
   return { ...checked, stateLabel: current.stateLabel, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady: blockers.length === 0,
     changed: checked.changed || body !== facts.pull.body, blockers, [readbackFacts]: { ...facts, pull: { ...facts.pull, body } } };

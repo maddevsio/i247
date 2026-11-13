@@ -1,3 +1,4 @@
+import { displayTerminology } from './text.js';
 import { sinkingHint } from '../task/task-sinking.js';
 import type { projectBoard } from '../board/board.js';
 import { throttleLines } from '../throttle/throttle-output.js';
@@ -5,7 +6,7 @@ import type { ThrottleStatus } from '../throttle/throttle-schema.js';
 
 /** One physical line per task; full titles, heads and evidence remain in JSON. */
 export function renderBoard(board: ReturnType<typeof projectBoard> & { throttling?: ThrottleStatus }): string {
-  const clean = (value: string) => value.replace(/[\r\n\t]/g, ' ');
-  const rows = board.tasks.flatMap(task => [`#${task.issue} ${clean(task.title).slice(0, 65)} | priority: ${task.priority} | ${task.labels.join(',')} | ${task.owner} | ${clean(task.phase)}${task.startedAt ? ' (started)' : ''} | ${task.pr ? `PR#${task.pr.number}@${task.pr.head.slice(0, 8)}` : 'PR unknown'} | ${Object.entries(task.marks).map(([key, value]) => `${key}=${value}`).join(' ')} | ${clean(task.next.actor)}: ${clean(task.next.action)}`, ...(task.sinking?.line ? [task.sinking.line] : [])]);
+  const clean = (value: string) => displayTerminology(value).replace(/[\r\n\t]/g, ' ');
+  const rows = board.tasks.flatMap(task => [`#${task.issue} ${clean(task.title).slice(0, 65)} | priority: ${task.priority} | ${task.labels.join(',')} | ${task.owner} | ${clean(task.phase)}${task.startedAt ? ' (started)' : ''} | ${task.pr ? `PR#${task.pr.number}@${task.pr.head.slice(0, 8)}` : 'PR unknown'} | ${Object.entries(task.marks).map(([key, value]) => `${clean(key)}=${value}`).join(' ')} | ${clean(task.next.actor)}: ${clean(task.next.action)}`, ...(task.sinking?.line ? [task.sinking.line] : [])]);
   return [`board · ${board.project} · ${board.repository}`, ...throttleLines(board.throttling), ...rows, 'Findings:', ...board.findings.map(item => `#${item.number} ${clean(item.title)} | ${item.class} | occurrences: ${item.occurrences} | fixes: ${item.fixes.join(', ') || '—'}${item.suggestClosing ? ' | suggest closing' : ''}`), 'Actionable:', ...(board.tasks.some(task => task.sinking?.line) ? [sinkingHint] : []), ...board.actionable.map(task => `#${task.issue} ${clean(task.actor)}: ${clean(task.action)}`)].join('\n') + '\n';
 }
