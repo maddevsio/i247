@@ -116,4 +116,5 @@ it('uses localCheck in reduced readiness observations and tolerates older eviden
   const legacy = { ...nativeCiEvidence(), status: 'stale' as const, reason: 'superseded_by_newer_run' };
   expect(ciNext(legacy, 'feature', '17')).toMatchObject({ state: 'superseded', inspect: null });
   expect(ciNext({ ...legacy, reason: 'head_behind_main' }, 'feature', '17').next).toContain('make check locally');
+  expect(ciNext({ ...legacy, status: 'no-run', reason: 'no_matching_run' }, 'feature', '17').next).toContain('make check locally');
 });
