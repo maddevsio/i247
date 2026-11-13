@@ -783,7 +783,7 @@
           "--input",
           "-"
         ],
-        "input": "## Summary\n\ndouble \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет\n\nCloses #8\n\n## Readiness\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaa)\n\n| Criterion | Status | Evidence | Remaining work / owner |\n| --- | --- | --- | --- |\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [ ] Independent review passed\n- [ ] Product acceptance passed\n",
+        "input": "{\"body\":\"## Summary\\n\\ndouble \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет\\n\\nCloses #8\\n\\n## Readiness\\n\\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaa)\\n\\n| Criterion | Status | Evidence | Remaining work / owner |\\n| --- | --- | --- | --- |\\n\\n## Notes\\n\\nNone.\\n\\n## Final acceptance\\n\\n- [ ] Full CI green on exact head\\n- [x] Independent review passed ([evidence](https://github.com/maddevsio/project-24-7/issues/8), [evidence](https://github.com/maddevsio/project-24-7/pull/17), [evidence](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-1))\\n- [ ] Product acceptance passed\\n\"}",
         "stdout": {
           "$fixture": "a9d740299763bd49"
         },
@@ -1324,12 +1324,6 @@
         "$fixture": "966777dfed64b710"
       },
       {
-        "$fixture": "973939edd1a47eaa"
-      },
-      {
-        "$fixture": "bb17e263e68148c1"
-      },
-      {
         "args": [
           "api",
           "repos/maddevsio/project-24-7"
@@ -1384,7 +1378,7 @@
         "stderr": ""
       },
       {
-        "$fixture": "57099129341a8623"
+        "$fixture": "02dda8ea809e3b73"
       },
       {
         "args": [
@@ -1468,9 +1462,6 @@
       },
       {
         "$fixture": "6a22f2fe82f821cf"
-      },
-      {
-        "$fixture": "c971900ec1eed709"
       },
       {
         "$fixture": "02dda8ea809e3b73"
@@ -3154,7 +3145,7 @@
           "--input",
           "-"
         ],
-        "input": "## Summary\n\ndouble \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет\n\nCloses #8\n\n## Readiness\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaa)\n\n| Criterion | Status | Evidence | Remaining work / owner |\n| --- | --- | --- | --- |\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [ ] Independent review passed\n- [ ] Product acceptance passed\n",
+        "input": "{\"body\":\"## Summary\\n\\ndouble \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет\\n\\nCloses #8\\n\\n## Readiness\\n\\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaa)\\n\\n| Criterion | Status | Evidence | Remaining work / owner |\\n| --- | --- | --- | --- |\\n\\n## Notes\\n\\nNone.\\n\\n## Final acceptance\\n\\n- [ ] Full CI green on exact head\\n- [ ] Independent review passed\\n- [ ] Product acceptance passed\\n\"}",
         "stdout": {
           "$fixture": "40906726b25cea83"
         },
@@ -3322,7 +3313,7 @@
           "--input",
           "-"
         ],
-        "input": "## Summary\n\ndouble \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет\n\nCloses #8\n\n## Readiness\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaa)\n\n| Criterion | Status | Evidence | Remaining work / owner |\n| --- | --- | --- | --- |\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [ ] Independent review passed\n- [ ] Product acceptance passed\n",
+        "input": "{\"body\":\"## Summary\\n\\ndouble \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет\\n\\nCloses #8\\n\\n## Readiness\\n\\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaa)\\n\\n| Criterion | Status | Evidence | Remaining work / owner |\\n| --- | --- | --- | --- |\\n\\n## Notes\\n\\nNone.\\n\\n## Final acceptance\\n\\n- [ ] Full CI green on exact head\\n- [x] Independent review passed ([evidence](https://github.com/maddevsio/project-24-7/issues/8), [evidence](https://github.com/maddevsio/project-24-7/pull/17), [evidence](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-2))\\n- [ ] Product acceptance passed\\n\"}",
         "stdout": {
           "$fixture": "7e86c721972e52a8"
         },
@@ -3564,87 +3555,13 @@
         "stderr": ""
       },
       {
-        "args": [
-          "api",
-          "--hostname",
-          "github.com",
-          "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100"
-        ],
-        "input": "",
-        "stdout": {
-          "total_count": 1,
-          "workflow_runs": [
-            {
-              "id": 42,
-              "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "head_branch": "feature",
-              "path": ".github/workflows/check.yml",
-              "event": "push",
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "created_at": "2026-11-10T18:59:36Z",
-              "updated_at": "2026-11-10T18:59:36Z",
-              "html_url": "https://github.com/run/42"
-            }
-          ]
-        },
-        "exit": 0,
-        "stderr": ""
+        "$fixture": "71f0d21007f1c8a3"
       },
       {
-        "args": [
-          "api",
-          "--hostname",
-          "github.com",
-          "repos/maddevsio/project-24-7/actions/runs/42"
-        ],
-        "input": "",
-        "stdout": {
-          "id": 42,
-          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "head_branch": "feature",
-          "path": ".github/workflows/check.yml",
-          "event": "push",
-          "run_attempt": 1,
-          "status": "completed",
-          "conclusion": "success",
-          "created_at": "2026-11-10T18:59:36Z",
-          "updated_at": "2026-11-10T18:59:36Z",
-          "html_url": "https://github.com/run/42"
-        },
-        "exit": 0,
-        "stderr": ""
+        "$fixture": "9c0c437fcfad7087"
       },
       {
-        "args": [
-          "api",
-          "--hostname",
-          "github.com",
-          "repos/maddevsio/project-24-7/actions/runs/42/attempts/1/jobs?per_page=100"
-        ],
-        "input": "",
-        "stdout": {
-          "total_count": 1,
-          "jobs": [
-            {
-              "id": 100,
-              "run_id": 42,
-              "run_attempt": 1,
-              "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "name": "check",
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/job/100",
-              "started_at": "2026-11-10T18:59:36Z",
-              "completed_at": "2026-11-10T18:59:36Z",
-              "runner_name": "fixture",
-              "labels": []
-            }
-          ]
-        },
-        "exit": 0,
-        "stderr": ""
+        "$fixture": "9e8e0d7dd59540c0"
       },
       {
         "args": [
@@ -3827,29 +3744,7 @@
         "stderr": ""
       },
       {
-        "args": [
-          "api",
-          "repos/maddevsio/project-24-7/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100&filter=latest"
-        ],
-        "input": "",
-        "stdout": {
-          "total_count": 1,
-          "check_runs": [
-            {
-              "id": 1,
-              "name": "check",
-              "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/maddevsio/project-24-7/actions/runs/1",
-              "app": {
-                "slug": "github-actions"
-              }
-            }
-          ]
-        },
-        "exit": 0,
-        "stderr": ""
+        "$fixture": "2e61193e64695b4b"
       },
       {
         "args": [
@@ -3912,7 +3807,7 @@
           "-"
         ],
         "input": {
-          "$fixture": "4b626721cb3a270e"
+          "$fixture": "f255661bc5a4c518"
         },
         "stdout": "",
         "exit": 1,
@@ -4014,29 +3909,7 @@
         "$fixture": "d04dd51508a1ee01"
       },
       {
-        "args": [
-          "api",
-          "repos/maddevsio/project-24-7/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100&filter=latest"
-        ],
-        "input": "",
-        "stdout": {
-          "total_count": 1,
-          "check_runs": [
-            {
-              "id": 1,
-              "name": "check",
-              "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/maddevsio/project-24-7/actions/runs/1",
-              "app": {
-                "slug": "github-actions"
-              }
-            }
-          ]
-        },
-        "exit": 0,
-        "stderr": ""
+        "$fixture": "2e61193e64695b4b"
       },
       {
         "args": [
@@ -4112,25 +3985,7 @@
         "$fixture": "c01fbee47d6ed020"
       },
       {
-        "args": [
-          "api",
-          "repos/maddevsio/project-24-7/pulls/17",
-          "--method",
-          "PATCH",
-          "--input",
-          "-"
-        ],
-        "input": {
-          "$fixture": "f255661bc5a4c518"
-        },
-        "stdout": {
-          "$fixture": "08dc4fc0f6dfe22c"
-        },
-        "exit": 0,
-        "stderr": ""
-      },
-      {
-        "$fixture": "0e278853f212cbaf"
+        "$fixture": "d04dd51508a1ee01"
       },
       {
         "$fixture": "c01fbee47d6ed020"
@@ -4447,13 +4302,13 @@
         "$fixture": "2f99e5b9328f7af2"
       },
       {
-        "$fixture": "4b26ce2331998c77"
+        "$fixture": "386763c34c91e329"
       },
       {
-        "$fixture": "4b26ce2331998c77"
+        "$fixture": "386763c34c91e329"
       },
       {
-        "$fixture": "4b26ce2331998c77"
+        "$fixture": "386763c34c91e329"
       },
       {
         "$fixture": "2f99e5b9328f7af2"
@@ -4488,7 +4343,7 @@
         "$fixture": "3bdbb0a5f34243a1"
       },
       {
-        "$fixture": "4b26ce2331998c77"
+        "$fixture": "386763c34c91e329"
       },
       {
         "$fixture": "3bdbb0a5f34243a1"
@@ -4497,38 +4352,16 @@
         "$fixture": "3bdbb0a5f34243a1"
       },
       {
-        "$fixture": "4b26ce2331998c77"
+        "$fixture": "386763c34c91e329"
       },
       {
-        "$fixture": "4b26ce2331998c77"
+        "$fixture": "386763c34c91e329"
       },
       {
-        "$fixture": "4b26ce2331998c77"
+        "$fixture": "386763c34c91e329"
       },
       {
-        "args": [
-          "api",
-          "repos/maddevsio/project-24-7/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100&filter=latest"
-        ],
-        "input": "",
-        "stdout": {
-          "total_count": 1,
-          "check_runs": [
-            {
-              "id": 1,
-              "name": "check",
-              "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/maddevsio/project-24-7/actions/runs/1",
-              "app": {
-                "slug": "github-actions"
-              }
-            }
-          ]
-        },
-        "exit": 0,
-        "stderr": ""
+        "$fixture": "2e61193e64695b4b"
       },
       {
         "args": [
@@ -4582,199 +4415,25 @@
         "stderr": ""
       },
       {
-        "args": [
-          "api",
-          "--hostname",
-          "github.com",
-          "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100"
-        ],
-        "input": "",
-        "stdout": {
-          "total_count": 1,
-          "workflow_runs": [
-            {
-              "id": 42,
-              "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "head_branch": "feature",
-              "path": ".github/workflows/check.yml",
-              "event": "push",
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "created_at": "2026-11-10T18:59:36Z",
-              "updated_at": "2026-11-10T18:59:36Z",
-              "html_url": "https://github.com/run/42"
-            }
-          ]
-        },
-        "exit": 0,
-        "stderr": ""
+        "$fixture": "71f0d21007f1c8a3"
       },
       {
-        "args": [
-          "api",
-          "--hostname",
-          "github.com",
-          "repos/maddevsio/project-24-7/actions/runs/42"
-        ],
-        "input": "",
-        "stdout": {
-          "id": 42,
-          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "head_branch": "feature",
-          "path": ".github/workflows/check.yml",
-          "event": "push",
-          "run_attempt": 1,
-          "status": "completed",
-          "conclusion": "success",
-          "created_at": "2026-11-10T18:59:36Z",
-          "updated_at": "2026-11-10T18:59:36Z",
-          "html_url": "https://github.com/run/42"
-        },
-        "exit": 0,
-        "stderr": ""
+        "$fixture": "9c0c437fcfad7087"
       },
       {
-        "args": [
-          "api",
-          "--hostname",
-          "github.com",
-          "repos/maddevsio/project-24-7/actions/runs/42/attempts/1/jobs?per_page=100"
-        ],
-        "input": "",
-        "stdout": {
-          "total_count": 1,
-          "jobs": [
-            {
-              "id": 100,
-              "run_id": 42,
-              "run_attempt": 1,
-              "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "name": "check",
-              "status": "completed",
-              "conclusion": "success",
-              "html_url": "https://github.com/job/100",
-              "started_at": "2026-11-10T18:59:36Z",
-              "completed_at": "2026-11-10T18:59:36Z",
-              "runner_name": "fixture",
-              "labels": []
-            }
-          ]
-        },
-        "exit": 0,
-        "stderr": ""
+        "$fixture": "9e8e0d7dd59540c0"
       },
       {
-        "args": [
-          "api",
-          "--hostname",
-          "github.com",
-          "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100"
-        ],
-        "input": "",
-        "stdout": {
-          "total_count": 1,
-          "workflow_runs": [
-            {
-              "id": 42,
-              "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "head_branch": "feature",
-              "path": ".github/workflows/check.yml",
-              "event": "push",
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "created_at": "2026-11-10T18:59:36Z",
-              "updated_at": "2026-11-10T18:59:36Z",
-              "html_url": "https://github.com/run/42"
-            }
-          ]
-        },
-        "exit": 0,
-        "stderr": ""
+        "$fixture": "71f0d21007f1c8a3"
       },
       {
-        "args": [
-          "api",
-          "--hostname",
-          "github.com",
-          "repos/maddevsio/project-24-7/actions/runs/42"
-        ],
-        "input": "",
-        "stdout": {
-          "id": 42,
-          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "head_branch": "feature",
-          "path": ".github/workflows/check.yml",
-          "event": "push",
-          "run_attempt": 1,
-          "status": "completed",
-          "conclusion": "success",
-          "created_at": "2026-11-10T18:59:36Z",
-          "updated_at": "2026-11-10T18:59:36Z",
-          "html_url": "https://github.com/run/42"
-        },
-        "exit": 0,
-        "stderr": ""
+        "$fixture": "9c0c437fcfad7087"
       },
       {
-        "$fixture": "94bae24d0e1f6912"
+        "$fixture": "71f0d21007f1c8a3"
       },
       {
-        "$fixture": "386763c34c91e329"
-      },
-      {
-        "args": [
-          "api",
-          "--hostname",
-          "github.com",
-          "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100"
-        ],
-        "input": "",
-        "stdout": {
-          "total_count": 1,
-          "workflow_runs": [
-            {
-              "id": 42,
-              "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "head_branch": "feature",
-              "path": ".github/workflows/check.yml",
-              "event": "push",
-              "run_attempt": 1,
-              "status": "completed",
-              "conclusion": "success",
-              "created_at": "2026-11-10T18:59:36Z",
-              "updated_at": "2026-11-10T18:59:36Z",
-              "html_url": "https://github.com/run/42"
-            }
-          ]
-        },
-        "exit": 0,
-        "stderr": ""
-      },
-      {
-        "args": [
-          "api",
-          "--hostname",
-          "github.com",
-          "repos/maddevsio/project-24-7/actions/runs/42"
-        ],
-        "input": "",
-        "stdout": {
-          "id": 42,
-          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "head_branch": "feature",
-          "path": ".github/workflows/check.yml",
-          "event": "push",
-          "run_attempt": 1,
-          "status": "completed",
-          "conclusion": "success",
-          "created_at": "2026-11-10T18:59:36Z",
-          "updated_at": "2026-11-10T18:59:36Z",
-          "html_url": "https://github.com/run/42"
-        },
-        "exit": 0,
-        "stderr": ""
+        "$fixture": "9c0c437fcfad7087"
       },
       {
         "$fixture": "386763c34c91e329"
@@ -4805,16 +4464,13 @@
         "$fixture": "8ca456ae7e48d8d9"
       },
       {
-        "$fixture": "73cbf5f87338b96d"
-      },
-      {
-        "$fixture": "4b26ce2331998c77"
+        "$fixture": "386763c34c91e329"
       },
       {
         "$fixture": "8ca456ae7e48d8d9"
       },
       {
-        "$fixture": "4b26ce2331998c77"
+        "$fixture": "386763c34c91e329"
       },
       {
         "$fixture": "8ca456ae7e48d8d9"
