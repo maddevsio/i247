@@ -21,6 +21,8 @@ admission from reinstalling dependencies under running test workers. An unknown
 stamp still forces a locked install. The installer records the hash under its lock
 only after successful npm ci and an unchanged-lock check. A waiter verifies that
 receipt; marker timestamps never prove admission. The launcher only reads it.
+The dedicated `.state/dependencies-installed.json` receipt is distinct from the
+old launcher-owned stamp, which is never accepted as completed-install proof.
 
 ## Packaged launcher adapter (#372)
 

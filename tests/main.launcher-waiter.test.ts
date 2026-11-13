@@ -8,14 +8,16 @@ import { acquireLock } from '../src/runtime/node-lock.js';
 import { sourceLauncherScenario } from './fixtures/launcher/source-checkout.js';
 
 it.each([
-  { name: 'missing receipt', receipt: null, changed: false, fail: false },
-  { name: 'mismatched receipt', receipt: 'old hash', changed: false, fail: false },
-  { name: 'lock changes while waiting', receipt: 'old hash', changed: true, fail: false },
-  { name: 'failed installation', receipt: 'old hash', changed: false, fail: true },
+  { name: 'matching legacy launcher stamp', receipt: null, changed: false, fail: false, legacy: true },
+  { name: 'missing receipt', receipt: null, changed: false, fail: false, legacy: false },
+  { name: 'mismatched receipt', receipt: 'old hash', changed: false, fail: false, legacy: false },
+  { name: 'lock changes while waiting', receipt: 'old hash', changed: true, fail: false, legacy: false },
+  { name: 'failed installation', receipt: 'old hash', changed: false, fail: true, legacy: false },
 ])('real prepare under a held lock: $name', async scenario => {
   const { temp, binary, env } = sourceLauncherScenario();
   mkdirSync(join(temp.path, '.state'));
-  const receipt = join(temp.path, '.state/launcher-dependencies.json');
+  const receipt = join(temp.path, '.state/dependencies-installed.json');
+  if (scenario.legacy) writeFileSync(join(temp.path, '.state/launcher-dependencies.json'), JSON.stringify(lockHash(temp.path)));
   if (scenario.receipt !== null) writeFileSync(receipt, JSON.stringify(scenario.receipt));
   const release = acquireLock(join(temp.path, '.state/dependencies.lock.d'))!;
   const child = spawn(binary, ['--help'], { cwd: temp.path, env: { ...env, FAIL_INSTALL: scenario.fail ? '1' : '0' }, timeout: 15000 });

@@ -1,13 +1,13 @@
-import * as child from 'node:child_process';
-import * as fs from 'node:fs';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { installDependencies } from '../../src/runtime/install-dependencies.js';
 import { acquireLock } from '../../src/runtime/node-lock.js';
 import { lockHash } from '../../bin/launcher-state.mjs';
+import * as child from 'node:child_process';
+import * as fs from 'node:fs';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('node:child_process');
-const receipt = '.state/launcher-dependencies.json';
+const receipt = '.state/dependencies-installed.json';
 let temp: ReturnType<typeof temporaryDirectory>;
 const cwd = process.cwd();
 beforeEach(() => {
@@ -22,6 +22,21 @@ function npmResult(status: number | null) {
   fs.mkdirSync('node_modules', { recursive: true });
   if (status === 0) fs.writeFileSync('node_modules/.package-lock.json', 'npm tree');
   return { status } as ReturnType<typeof child.spawnSync>;
+}
+
+function staleTree() {
+  fs.mkdirSync('.state');
+  fs.mkdirSync('node_modules');
+  fs.writeFileSync('node_modules/.package-lock.json', 'stale');
+  const future = new Date(Date.now() + 60000);
+  fs.utimesSync('node_modules/.package-lock.json', future, future);
+}
+
+function expectFreshInstall(mode: string) {
+  const npm = vi.spyOn(child, 'spawnSync').mockImplementation(() => npmResult(0));
+  expect(installDependencies(mode)).toBe(0);
+  expect(npm).toHaveBeenCalledOnce();
+  expect(JSON.parse(fs.readFileSync(receipt, 'utf8'))).toBe(lockHash(temp.path));
 }
 
 function holdUntilWait() {
@@ -46,17 +61,10 @@ it('reuses only a successful hash receipt after waiting, independent of marker t
 });
 
 it.each([null, '"wrong hash"', 'corrupt'])('installs after a wait when receipt %s does not prove the lock', value => {
-  fs.mkdirSync('.state');
-  fs.mkdirSync('node_modules');
-  fs.writeFileSync('node_modules/.package-lock.json', 'stale');
-  const future = new Date(Date.now() + 60000);
-  fs.utimesSync('node_modules/.package-lock.json', future, future);
+  staleTree();
   if (value !== null) fs.writeFileSync(receipt, value);
   holdUntilWait();
-  const npm = vi.spyOn(child, 'spawnSync').mockImplementation(() => npmResult(0));
-  expect(installDependencies('setup')).toBe(0);
-  expect(npm).toHaveBeenCalledOnce();
-  expect(JSON.parse(fs.readFileSync(receipt, 'utf8'))).toBe(lockHash(temp.path));
+  expectFreshInstall('setup');
 });
 
 it.each([null, 1, 0])('invalidates receipts before npm status %s and before uncertain execution', status => {
@@ -66,7 +74,10 @@ it.each([null, 1, 0])('invalidates receipts before npm status %s and before unce
   expect(installDependencies('auto')).toBe(status === 0 ? 0 : 1);
   expect(fs.existsSync('node_modules/.package-lock.json')).toBe(status === 0);
   expect(fs.existsSync(receipt)).toBe(status === 0);
-  if (status === 0) expect(JSON.parse(fs.readFileSync(receipt, 'utf8'))).toBe(lockHash(temp.path));
+  if (status === 0) {
+    expect(JSON.parse(fs.readFileSync(receipt, 'utf8'))).toBe(lockHash(temp.path));
+    expect(fs.readFileSync('node_modules/.package-lock.json', 'utf8')).toBe('npm tree');
+  }
   expect(fs.existsSync('.state/dependencies.lock.d')).toBe(false);
   npm.mockImplementation(() => { throw new Error('spawn failure'); });
   expect(() => installDependencies('setup')).toThrow('spawn failure');
@@ -92,4 +103,11 @@ it.each(['package.json', 'package-lock.json'])('preserves Make auto preflight fo
   fs.utimesSync(file, future, future);
   expect(installDependencies('auto')).toBe(0);
   expect(npm).toHaveBeenCalledTimes(2);
+});
+
+
+it('cannot promote a legacy launcher stamp through auto admission', () => {
+  staleTree();
+  fs.writeFileSync('.state/launcher-dependencies.json', JSON.stringify(lockHash(temp.path)));
+  expectFreshInstall('auto');
 });

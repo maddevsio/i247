@@ -27,5 +27,5 @@ export function sourceLauncherScenario() {
   writeFileSync(marker, '{"stale":true}');
   const future = new Date(Date.now() + 60000);
   utimesSync(marker, future, future);
-  return { temp, binary: join(temp.path, 'bin/i247'), env: { ...process.env, PATH: `${temp.path}/bin:${process.env.PATH}` } };
+  return { temp, binary: join(temp.path, 'bin/i247'), env: { ...process.env, I247_QUIET_PROGRESS: '0', PATH: `${temp.path}/bin:${process.env.PATH}` } };
 }

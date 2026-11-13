@@ -170,7 +170,7 @@ async function createCacheScenario() {
     expect((await files.readFile(paths.join(project, 'node_modules/cache-probe/index.js'), 'utf8')).trim()).toBe('module.exports = 42;');
     expect(await files.readFile(paths.join(scenarioState.selected.root, 'install-complete'), 'utf8')).toBe(`${scenarioState.selected.key}\n`);
     const dependencyHash = createHash('sha256').update(await files.readFile(paths.join(project, 'package-lock.json'))).digest('hex');
-    expect(JSON.parse(await files.readFile(paths.join(project, '.state/launcher-dependencies.json'), 'utf8'))).toBe(dependencyHash);
+    expect(JSON.parse(await files.readFile(paths.join(project, '.state/dependencies-installed.json'), 'utf8'))).toBe(dependencyHash);
     timings.push({ scenario, duration_ms: Math.round(performance.now() - started), tarball_downloads: scenarioState.downloads });
   };
 
@@ -192,7 +192,7 @@ async function verifyFailedInstall(scenario: Awaited<ReturnType<typeof createCac
   const failed = JSON.parse(await files.readFile(paths.join(scratch, 'ci-result.json'), 'utf8'));
   expect(failed.stages).toMatchObject([{ name: 'install', status: 'failed' }]);
   await expect(files.readFile(paths.join(scenarioState.selected!.root, 'install-complete'))).rejects.toMatchObject({ code: 'ENOENT' });
-  await expect(files.readFile(paths.join(project, '.state/launcher-dependencies.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(files.readFile(paths.join(project, '.state/dependencies-installed.json'))).rejects.toMatchObject({ code: 'ENOENT' });
   expect(await select()).toBe('false');
 }
 

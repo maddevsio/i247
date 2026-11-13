@@ -5,15 +5,16 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { waitForLock } from './node-lock.ts';
 
-const receipt = '.state/launcher-dependencies.json';
+const receipt = '.state/dependencies-installed.json';
 
 function dependencyHash(): string {
   return createHash('sha256').update(readFileSync('package-lock.json')).digest('hex');
 }
 
 function currentDependencies(mode: string, waited: boolean, marker: string, hash: string): boolean {
-  if (mode === 'setup') return waited && existsSync(receipt) && readFileSync(receipt, 'utf8') === JSON.stringify(hash);
-  return ['package.json', 'package-lock.json'].every(file => statSync(file).mtimeMs <= statSync(marker).mtimeMs);
+  const proven = existsSync(receipt) && readFileSync(receipt, 'utf8') === JSON.stringify(hash);
+  if (mode === 'setup') return waited && proven;
+  return proven && ['package.json', 'package-lock.json'].every(file => statSync(file).mtimeMs <= statSync(marker).mtimeMs);
 }
 
 export function installDependencies(mode: string, pid = process.pid): number {

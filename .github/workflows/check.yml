@@ -113,7 +113,7 @@ jobs:
           set -euo pipefail
           started=$SECONDS
           sh scripts/check-prerequisites.sh
-          rm -f "$CACHE_ROOT/install-complete" .state/launcher-dependencies.json
+          rm -f "$CACHE_ROOT/install-complete" .state/dependencies-installed.json
           NPM_CONFIG_CACHE="$CACHE_ROOT" NPM_CONFIG_PREFER_OFFLINE=true make ci-check PHASE=install 2>&1 | tee "$RUNNER_TEMP/install.log"
           test "$(sha256sum package-lock.json | cut -d' ' -f1)" = "$LOCK_HASH"
           # Record proven npm-ci evidence before tests can invoke the source launcher.
@@ -121,7 +121,7 @@ jobs:
           import { mkdirSync, writeFileSync } from 'node:fs';
           import { lockHash } from './bin/launcher-state.mjs';
           mkdirSync('.state', { recursive: true });
-          writeFileSync('.state/launcher-dependencies.json', JSON.stringify(lockHash(process.cwd())));
+          writeFileSync('.state/dependencies-installed.json', JSON.stringify(lockHash(process.cwd())));
           NODE
           printf '%s\n' "$CACHE_KEY" > "$CACHE_ROOT/install-complete.next"
           mv "$CACHE_ROOT/install-complete.next" "$CACHE_ROOT/install-complete"

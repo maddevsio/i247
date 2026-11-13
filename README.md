@@ -63,7 +63,9 @@ on mismatch. Dependencies are checked only when the lockfile hash changes or the
 installed dependency marker is missing. Missing hash evidence forces an initial
 locked install; newer filesystem timestamps cannot authorize that admission.
 A waiter reuses dependencies only with a matching hash receipt written under the
-install lock after successful `npm ci`; the launcher cannot mint that receipt. Make targets retain their automatic dependency
+install lock after successful `npm ci`; the launcher cannot mint that receipt.
+The old launcher-owned stamp is ignored; `.state/dependencies-installed.json`
+records completed installs and cannot be promoted from marker timestamps. Make targets retain their automatic dependency
 preflight. `make setup` checks tools and authentication and forces a fresh install.
 Packages ship prebuilt dist and run without Git, tsx or a compiler; npm creates
 platform shims for the Node entry point, including Windows cmd/PowerShell shims.

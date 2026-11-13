@@ -38,7 +38,7 @@ it('forces initial admission despite a future stale marker, then checks lock cha
     const failed = run(true);
     expect(failed.status).toBe(1);
     expect(failed.stdout).toBe('');
-    expect(() => readFileSync(join(temp.path, '.state/launcher-dependencies.json'))).toThrow(/ENOENT/);
+    expect(() => readFileSync(join(temp.path, '.state/dependencies-installed.json'))).toThrow(/ENOENT/);
     expect(run().stdout).toBe('edited\n');
   } finally { temp.remove(); }
 }, 30000);

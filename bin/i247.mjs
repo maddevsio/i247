@@ -10,7 +10,7 @@ export function prepare(root) {
     if (!existsSync(join(root, 'dist/main.js'))) throw new Error('Package is missing compiled dist/main.js');
     return;
   }
-  const dependencies = join(root, '.state/launcher-dependencies.json');
+  const dependencies = join(root, '.state/dependencies-installed.json');
   const hash = lockHash(root);
   const saved = savedStamp(dependencies);
   if (saved !== hash || !existsSync(join(root, 'node_modules/.package-lock.json'))) {
