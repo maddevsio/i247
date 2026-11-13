@@ -1,3 +1,4 @@
+import { setNativePriority } from './native-fixture.js';
 import * as ownerBoardFixture from './board-fixture.js';
 import { expect, it } from 'vitest';
 import * as files from 'node:fs';
@@ -23,7 +24,7 @@ it.each([
   expect(board.tasks[0].next.action).not.toContain('Run guarded deliver');
   expect(renderBoard(board)).toContain(message);
   expect(board.tasks[0].readiness?.wait).toContain(message);
-  expect(ownerBoardFixture.boardState.calls).toHaveLength(2);
+  expect(ownerBoardFixture.boardState.calls).toHaveLength(3);
 });
 
 
@@ -31,6 +32,7 @@ it.each([
 it.each([['available', 'available'], ['Ready', 'Ready'], ['Ready', 'ready']])('orders board and coordinator briefing by priority for configured %s and native %s labels', (configured, native) => {
   ownerBoardFixture.boardState.config.projects.example.policy.taskReadyLabel = configured;
   ownerBoardFixture.boardState.issues = [1, 2].map(number => ({ ...ownerBoardFixture.issue(number), labels: [{ name: native }, { name: `priority:${number === 1 ? 'low' : 'high'}` }] }));
+  setNativePriority(ownerBoardFixture.native(1), 'Low'); setNativePriority(ownerBoardFixture.native(2), 'High');
   const board = projectBoard(ownerBoardFixture.boardState.config, 'example');
   expect(board.tasks.map(task => task.issue)).toEqual([2, 1]);
   expect(board.actionable.map(task => task.issue)).toEqual([2, 1]);
@@ -51,16 +53,16 @@ it.each([['available', 'available'], ['Ready', 'Ready'], ['Ready', 'ready']])('o
 
 
 it.each([
-  ['plain text', 'plain text', ['ready'], 'not a factory task: Missing task header'],
-  ['missing header', ownerBoardFixture.body.slice(ownerBoardFixture.body.indexOf('##')), ['ready'], 'not a factory task: Missing task header'],
-  ['invalid header', ownerBoardFixture.body.replace('| Parent |', '| Other |'), ['ready'], 'not a factory task: Expected header row: Parent'],
+  ['plain text', 'plain text', ['ready'], 'not a factory task: Expected section 1'],
+  ['legacy header', '| Parent | — |\n\n' + ownerBoardFixture.body, ['ready'], 'no header or preamble'],
+  ['missing native type', ownerBoardFixture.body, ['ready'], 'native issue type missing'],
   ['missing section', ownerBoardFixture.body.replace('## In scope', '## Other'), ['ready'], 'not a factory task: Expected section 2'],
-  ['priority conflict', ownerBoardFixture.body, ['ready', 'priority:high', 'priority:low'], 'Priority label conflict'],
   ['unlabelled', ownerBoardFixture.body, [], 'triage: label ready or backlog'],
   ['backlog', ownerBoardFixture.body, ['backlog'], 'backlog — supervisor moves to ready'],
   ['waiting', ownerBoardFixture.body, ['waiting'], 'waiting blocks assignment'],
 ] as const)('gives matching board and task-status admission for %s', (_shape, source, labels, expected) => {
   const row = { ...ownerBoardFixture.issue(1, null, source), labels: labels.map(name => ({ name })) };
+  if (_shape === 'missing native type') row.native.issueType = null;
   ownerBoardFixture.boardState.issues = [row];
   const board = projectBoard(ownerBoardFixture.boardState.config, 'example');
   expect(board.tasks[0].next.action).toContain(expected);
