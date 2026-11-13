@@ -1,4 +1,5 @@
 import type { ThrottleLevel, ThrottleReason, ThrottleStatus } from './throttle-schema.js';
+import { thresholdRemedy, type RemedyContext } from './throttle-remedy.js';
 import { throttleResetHorizon } from './throttle-windows.js';
 
 export type ThrottleBucket = {
@@ -6,6 +7,7 @@ export type ThrottleBucket = {
   fresh: boolean; visibilityOnly: boolean; levels: ThrottleLevel[];
   binding?: string;
   complete?: boolean;
+  remedy?: RemedyContext;
 };
 
 /** Stateful hysteresis is pure: callers persist the result before admission effects. */
@@ -33,9 +35,10 @@ function evaluateLevel(bucket: ThrottleBucket, level: ThrottleLevel, key: string
   if (!fresh || prior && bucket.complete === false) return retainReason(bucket, prior, fresh);
   const threshold = prior ? level.recoverPercent : level.belowPercent;
   if (bucket.remaining! >= threshold) return null;
-  return { key, bucket: bucket.key, rule: level.id, strategy: level.strategy,
-    cap: level.maxImplementers ?? null, remaining: bucket.remaining, below: level.belowPercent,
-    reset: prior ? throttleResetHorizon(prior.reset, bucket.reset) : bucket.reset, observedAt: bucket.observedAt, freshness: 'fresh', visibilityOnly: bucket.visibilityOnly, binding: bucket.binding ?? prior?.binding ?? null };
+  const remedy = reasonRemedy(bucket, level);
+  return { key, bucket: bucket.key, rule: level.id, ...remedy,
+    cap: remedy.cap, remaining: bucket.remaining, below: level.belowPercent,
+    reset: prior ? throttleResetHorizon(prior.reset, bucket.reset) : bucket.reset, observedAt: bucket.observedAt, freshness: 'fresh', visibilityOnly: remedy.visibilityOnly, binding: bucket.binding ?? prior?.binding ?? null };
 }
 
 function chronological(bucket: ThrottleBucket, prior: ThrottleReason | undefined) {
@@ -46,4 +49,11 @@ function retainReason(bucket: ThrottleBucket, prior: ThrottleReason | undefined,
   if (!prior) return null;
   return { ...prior, reset: fresh ? throttleResetHorizon(prior.reset, bucket.reset) : prior.reset,
     visibilityOnly: bucket.visibilityOnly, freshness: 'last_known' };
+}
+
+function reasonRemedy(bucket: ThrottleBucket, level: ThrottleLevel) {
+  const remedy = thresholdRemedy(bucket.remedy, level.strategy);
+  const cap = remedy.strategy === 'stop' ? null : level.maxImplementers ?? (bucket.remedy ? 1 : null);
+  return { strategy: remedy.strategy, cap, visibilityOnly: bucket.visibilityOnly || remedy.credits,
+    ...(bucket.remedy ? { bankedResets: bucket.remedy.resets } : {}) };
 }

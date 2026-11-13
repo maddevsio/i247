@@ -1,3 +1,4 @@
+import { limitResetPlans } from './capacity-reset-store.js';
 import { commandPhase, commandWaiting } from './command-progress.js';
 import { repositoryStorageKey } from './repository-alias.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -66,7 +67,9 @@ function evaluatePrepared(config: FactoryConfig, projectId: string, prepared: Pr
     const buckets = throttleBuckets(project.capacity.throttle!, prepared.snapshot, project.policy.capacityFreshMs, Date.now(), prepared.observedAt);
     const bindings = throttleSource(project.capacity.throttle!, prepared.snapshot);
     for (const bucket of buckets) bucket.binding = bindings.find(binding => binding.startsWith(bucket.key.split('/')[0] + ':') && !binding.endsWith(':unbound'));
+    const resetOperations = limitResetPlans(buckets);
     const status = evaluateThrottle(buckets, previous, Date.now());
+    if (resetOperations.length) status.resetOperations = resetOperations;
     saveThrottleState(path, prepared.identity, status.reasons);
     return status;
   });

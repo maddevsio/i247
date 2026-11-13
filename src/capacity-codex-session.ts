@@ -3,18 +3,19 @@ import { tmpdir } from 'node:os';
 import { z } from 'zod';
 import { QuotaFailure } from './capacity-quota.js';
 
+type BeforeConsume = (reading: { identity: string; limits: unknown }) => string;
 type Reading = { identity: string; limits?: unknown; failure?: QuotaFailure };
 type Session = {
   buffer: string; bytes: number; stage: number; identity: string;
-  limits: unknown; failure: QuotaFailure | null; confirmed: boolean; done: boolean;
+  limits: unknown; failure: QuotaFailure | null; confirmed: boolean; done: boolean; beforeConsume?: BeforeConsume;
 };
 type Send = (value: unknown) => unknown;
 type Finish = (error: QuotaFailure | null, value?: unknown) => void;
 const messageSchema = z.object({ id: z.union([z.number().int(), z.string().max(128)]).optional(),
   method: z.string().optional(), error: z.unknown().optional(), result: z.unknown().optional() });
 
-export function readCodexLimits(): Promise<Reading> {
-  return new Promise((resolve, reject) => startSession(resolve, reject));
+export function readCodexLimits(beforeConsume?: BeforeConsume): Promise<Reading> {
+  return new Promise((resolve, reject) => startSession(resolve, reject, beforeConsume));
 }
 
 function startCodex() {
@@ -23,10 +24,10 @@ function startCodex() {
   return spawn('codex', ['app-server', '--listen', 'stdio://'], { cwd: tmpdir(), env, stdio: ['pipe', 'pipe', 'ignore'] });
 }
 
-function startSession(resolve: (reading: Reading) => void, reject: (error: unknown) => void) {
+function startSession(resolve: (reading: Reading) => void, reject: (error: unknown) => void, beforeConsume?: BeforeConsume) {
   const child = startCodex();
   const session: Session = { buffer: '', bytes: 0, stage: 0, identity: '', limits: undefined,
-    failure: null, confirmed: false, done: false };
+    failure: null, confirmed: false, done: false, beforeConsume };
   const finish: Finish = (error, value) => {
     if (session.done) return;
     session.done = true;
@@ -87,10 +88,16 @@ function advanceResponse(session: Session, message: z.infer<typeof messageSchema
     session.limits = message.result;
     session.stage = 3;
     send({ method: 'account/read', id: 3, params: { refreshToken: false } });
-  } else {
+  } else if (session.stage === 3) {
     if (JSON.stringify(message.result) !== session.identity) throw new QuotaFailure('credential_changed');
     session.confirmed = true;
-    finish(session.failure, session.limits); return true;
+    if (session.beforeConsume && !session.failure) {
+      const idempotencyKey = session.beforeConsume({ identity: session.identity, limits: session.limits });
+      session.stage = 4;
+      send({ method: 'account/rateLimitResetCredit/consume', id: 4, params: { idempotencyKey } });
+    } else { finish(session.failure, session.limits); return true; }
+  } else {
+    finish(null, message.result); return true;
   }
   return false;
 }

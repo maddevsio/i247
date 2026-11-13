@@ -3,6 +3,8 @@ import { throttleCapacity } from './throttle-runtime.js';
 import { loadConfig } from './config-file.js';
 import * as cliOutput from './output/cli.js';
 import { VerbRefusal } from './verb-refusal.js';
+import { requireReleasedWriter } from './writer-release.js';
+import { consumeCapacityReset } from './capacity-reset.js';
 import { runVerification } from './verification.js';
 
 import type { CliContext } from './cli-input.js';
@@ -24,4 +26,13 @@ export function verifyCliRevision(context: CliContext) {
   if (!result.passed) throw new Error('Verification failed');
   return;
 
+}
+
+export function resetCliCapacity(context: CliContext) {
+  const { values, output } = context;
+  if (!values.config || !values.project || !values.provider || !values.role || !values.session) throw new VerbRefusal('capacity-reset requires config, project, provider, role and session');
+  const config = loadConfig(values.config);
+  requireReleasedWriter(config.projects[values.project]?.githubReadiness?.testFixture === true, values.config, values.project);
+  return consumeCapacityReset(config, { role: values.role, sessionId: values.session }, values.project, values.provider, values.retry === true)
+    .then(result => { output(result, () => result.report + '\n'); });
 }

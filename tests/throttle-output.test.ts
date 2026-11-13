@@ -28,3 +28,19 @@ it('shows the effective mode independently of unknown quotas and visibility-only
   const visibility = evaluateThrottle([{ ...throttleBucket(4), visibilityOnly: true }], [], throttleNow);
   expect(throttleLines(visibility)[0]).toBe('throttle: normal (not throttled)');
 });
+
+it('shows the planned reset and coordinator action with known or unknown banked count', () => {
+  const bucket = throttleBucket();
+  bucket.remedy = { order: ['reset', 'narrow'], resets: 3, keep: 1, usable: true, credits: false };
+  const status = evaluateThrottle([bucket], [], throttleNow);
+  expect(throttleLines(status).join('\n')).toContain('reset planned; banked resets 3; coordinator: capacity-reset --provider codex');
+  delete status.reasons[0].bankedResets;
+  expect(throttleLines(status).join('\n')).toContain('banked resets unknown');
+});
+
+it('reports the last persisted reset outcome without provider identities', () => {
+  const status = evaluateThrottle([], [], throttleNow);
+  status.resetOperations = [{ provider: 'claude', outcome: 'pending' }, { provider: 'codex', outcome: 'reset' }];
+  expect(throttleLines(status)).toContain('reset operation: claude pending');
+  expect(throttleLines(status)).toContain('reset operation: codex reset');
+});

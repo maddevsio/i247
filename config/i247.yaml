@@ -17,19 +17,24 @@ projects:
       throttle:
         providers:
           codex:
-            spendCredits: true
+            onThreshold: [credits, reset, narrow]
+            keepResets: 1
             windows:
               - windowMinutes: 10080
                 thresholds:
                   - { id: low, belowPercent: 20, recoverPercent: 25, strategy: narrow, maxImplementers: 1 }
                   - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
           claude:
-            spendCredits: false
+            onThreshold: [reset, narrow]
+            keepResets: 1
             windows:
               - windowMinutes: 300
                 thresholds:
                   - { id: low, belowPercent: 20, recoverPercent: 25, strategy: narrow, maxImplementers: 1 }
                   - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
+              - windowMinutes: 10080
+                thresholds:
+                  - { id: low, belowPercent: 2, recoverPercent: 5, strategy: narrow, maxImplementers: 1 }
         github:
           core:
             thresholds:

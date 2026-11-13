@@ -642,5 +642,19 @@
     "estimatedGraphqlCost": 0,
     "secondaryCost": 6,
     "writes": 1
+  },
+  {
+    "verb": "capacity-reset",
+    "fixture": "tests/capacity-reset.test.ts",
+    "scenario": "explicit quota reset without GitHub calls",
+    "REST": 0,
+    "GraphQL": 0,
+    "coreCost": 0,
+    "coreUnknown": false,
+    "graphqlCost": 0,
+    "graphqlUnknown": false,
+    "estimatedGraphqlCost": 0,
+    "secondaryCost": 0,
+    "writes": 0
   }
 ]

@@ -11,7 +11,7 @@ export function throttleBuckets(policy: ThrottleConfig, snapshot: CapacitySnapsh
   const buckets: ThrottleBucket[] = [];
   for (const [name, provider] of Object.entries(policy.providers)) {
     const quota = snapshot.products.find(product => product.product === name)?.quota;
-    for (const rule of provider.windows) buckets.push(providerBucket(name, provider.spendCredits, rule, quota, freshMs, now));
+    for (const rule of provider.windows) buckets.push(providerBucket(name, provider, rule, quota, freshMs, now));
   }
   for (const [name, rule] of Object.entries(policy.github)) {
     const quota = name === 'core' ? snapshot.github : snapshot.githubGraphql;
@@ -20,11 +20,14 @@ export function throttleBuckets(policy: ThrottleConfig, snapshot: CapacitySnapsh
   return buckets;
 }
 
-function providerBucket(name: string, visibilityOnly: boolean, rule: WindowRule, quota: Quota | undefined, freshMs: number, now: number): ThrottleBucket {
+function providerBucket(name: string, provider: NonNullable<ThrottleConfig['providers']['codex']>, rule: WindowRule, quota: Quota | undefined, freshMs: number, now: number): ThrottleBucket {
   const windows = quota?.pools.flatMap(pool => pool.windows).filter(window => window.window_minutes === rule.windowMinutes);
   const aggregate = aggregateThrottleWindows(windows ?? [], now);
   const fresh = quota?.status === 'available' && quota.freshness !== 'last_known' && recent(quota.observed_at, freshMs, now);
-  return { key: name + '/' + rule.windowMinutes, levels: rule.thresholds, visibilityOnly,
+  const order = rule.onThreshold ?? provider.onThreshold;
+  const remedy = order ? providerRemedy(name, provider, rule, quota, fresh, order) : undefined;
+  return { key: name + '/' + rule.windowMinutes, levels: rule.thresholds, visibilityOnly: !order && provider.spendCredits,
+    ...(remedy ? { remedy } : {}),
     fresh: fresh && aggregate.remaining !== null, ...aggregate, observedAt: quota?.observed_at ?? null };
 }
 
@@ -37,4 +40,13 @@ function githubBucket(name: string, levels: ThrottleBucket['levels'], quota: Cap
 
 function recent(observed: string | null, freshMs: number, now: number) {
   return observed !== null && Date.parse(observed) <= now && now - Date.parse(observed) <= freshMs;
+}
+
+function providerRemedy(name: string, provider: NonNullable<ThrottleConfig['providers']['codex']>, rule: WindowRule, quota: Quota | undefined, fresh: boolean, order: NonNullable<WindowRule['onThreshold']>) {
+  return { order, max: rule.maxPerWindow ?? provider.maxPerWindow ?? 1, resets: quota?.resets?.available_count ?? null, usable: ['codex', 'claude'].includes(name) && fresh,
+    keep: rule.keepResets ?? provider.keepResets ?? 1, credits: fresh && quota?.ordinary_usage_allowed !== false && creditAvailable(quota) };
+}
+
+function creditAvailable(quota: Quota | undefined) {
+  return quota?.pools.some(pool => pool.credits?.unlimited === true || pool.credits?.has_credits === true && (pool.credits.balance == null || pool.credits.balance > 0)) ?? false;
 }

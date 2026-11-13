@@ -1,3 +1,4 @@
+import { quotaResponse } from './quota-response.js';
 import { constants, openSync, fstatSync, readSync, closeSync } from 'node:fs';
 import { get } from 'node:https';
 import { z } from 'zod';
@@ -24,28 +25,12 @@ const endpoints = {
 };
 
 /** Only fixed read-only usage endpoints; never follow redirects or echo errors. */
-export function readQuotaUsage(provider: keyof typeof endpoints, token: string): Promise<unknown> {
+export function readQuotaUsage(provider: keyof typeof endpoints, token: string, resetDetails = false): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: 'application/json' };
     if (provider === 'claude') Object.assign(headers, { 'anthropic-beta': 'oauth-2025-04-20', 'anthropic-version': '2023-06-01' });
-    const request = get(endpoints[provider], { headers }, response => {
-      const chunks: Buffer[] = [];
-      let bytes = 0;
-      response.on('data', (chunk: Buffer) => {
-        bytes += chunk.length;
-        if (bytes > 65536) request.destroy(new QuotaFailure('output_limit'));
-        else chunks.push(chunk);
-      });
-      response.on('error', () => request.destroy(new QuotaFailure('network_error')));
-      response.on('end', () => {
-        const status = response.statusCode;
-        if (status !== 200) {
-          reject(new QuotaFailure(status === 401 ? 'provider_unauthorized' : status === 403 ? 'provider_forbidden' : status === 429 ? 'provider_rate_limited' : 'provider_error'));
-          return;
-        }
-        try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
-        catch { reject(new QuotaFailure('invalid_response')); }
-      });
+    const request = get(endpoints[provider] + (provider === 'claude' && resetDetails ? '?cedar_ember=1&skip_spend=1' : ''), { headers }, response => {
+      quotaResponse(response, () => request, resolve, reject);
     });
     const timer = setTimeout(() => request.destroy(new QuotaFailure('timeout')), 10000);
     request.on('error', error => reject(error instanceof QuotaFailure ? error : new QuotaFailure('network_error')));
