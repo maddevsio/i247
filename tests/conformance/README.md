@@ -1,0 +1,42 @@
+# i247 conformance scenarios
+
+Run `make test TEST_ARGS=tests/conformance.test.ts`. The normal test pre-step builds
+`dist/main.js`; the suite executes that compiled CLI in child processes. It never
+loads application modules. `make check` and CI run this suite alongside unit tests.
+
+To test another executable, set `I247_CONFORMANCE_BINARY=/absolute/path/to/i247`.
+The executable receives normal CLI arguments, JSON stdin when specified, and a
+fresh working directory, HOME, cache and runtime for each scenario. No credentials
+or factory role/session environment is inherited. Trusted identities live in the
+scenario's startup arguments.
+
+Scenarios are JSON data. A single-key `$fixture` object resolves a shared value
+from `fixtures/recorded.json`; this keeps repeated config and wire bodies in one
+place. Each scenario names a verb, success/refusal/retry classification,
+arguments, optional stdin and files, expected exit/stderr/output, and ordered
+GitHub replies. `attempts` repeats the same command against retained fixture state;
+uncertain writes may have taken effect before failing. Retrying must observe that
+state. These tests do not claim exactly-once external execution.
+
+The fake `gh` executable occupies the existing transport process boundary. It
+consumes exactly one recorded reply per call and never forwards an unknown call.
+The runner checks the full ordered request list (therefore method, endpoint and
+count), GraphQL documents/variables, and JSON request payloads. Object key order,
+GraphQL whitespace and receipt timestamps are normalized; prose and identifiers
+are checked. Submitted body strings are reused in subsequent recorded readbacks,
+so a fresh receipt time does not require a clock override. Every JSON response,
+including JSON emitted on a refused command, is validated against that executable's
+`<verb> --schema` output. Success scenarios also check semantic result fields.
+
+Optional process fixtures control Git, Make, npm, provider and runtime smoke
+boundaries. These never run an actual build, network Git operation or live smoke
+CLI. Runtime activation uses disposable pointers and recorded smoke responses;
+cleanup uses a disposable owned binding. `$ROOT`, `$FINGERPRINT`, `$CWD`, `$LAST`
+and `$NOW` are fixture substitutions for temporary paths, directory identity and
+observation time. Normal CLI and transport calls still execute the built binary.
+
+The historical repository slug in recorded fixtures is intentional synthetic
+input, isolated from the live repository by the fake transport. Do not update
+persisted evidence/digests by global text replacement after a repository rename.
+Add new recordings as data with explicit expected requests and meaningful outputs;
+never import `src` or add production test hooks to make a scenario pass.

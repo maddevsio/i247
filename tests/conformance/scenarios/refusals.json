@@ -1,0 +1,686 @@
+[
+  {
+    "verb": "adr",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "briefing",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "command-help",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-status",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "pr-status",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "ci-status",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "ci-dispatch",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "pr-check",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-update",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-decision",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "verify",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "capacity",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "pr-status-update",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-deliver",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-assign",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-reconcile",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-start",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-result",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "review",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "decide",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-release",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "deliver",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "metadata-migrate",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-new",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-ready",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-cleanup",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "task-edit",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "handover",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "deliver-queue",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "board",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "finding",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "harness-install",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "harness-update",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "harness-rollback",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "github-inventory",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  },
+  {
+    "verb": "owner-report",
+    "name": "unknown payload field",
+    "kind": "refusal",
+    "args": [
+      "--input",
+      "-",
+      "--format",
+      "json"
+    ],
+    "input": {
+      "unexpected": "rejected"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "refused:"
+    }
+  }
+]

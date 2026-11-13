@@ -7,6 +7,11 @@ release directory, installs its locked dependencies and runs read-only smoke
 commands before atomically renaming the `current` symlink. Releases have their
 own node_modules.
 
+With `--format json`, install, update and rollback print one schema-validated
+result (`command`, `runtime`, `status: verified`) on stdout after completion.
+Runtime logs and smoke progress go to stderr. Text mode keeps the existing log
+output; a failed activation emits no JSON success result.
+
 Configure smoke targets in the factory YAML passed as CONFIG:
 
 ```yaml

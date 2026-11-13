@@ -1,0 +1,516 @@
+[
+  {
+    "verb": "harness-install",
+    "name": "verified activation",
+    "kind": "success",
+    "args": [
+      "--config",
+      "config.json",
+      "--format",
+      "json"
+    ],
+    "files": {
+      "config.json": {
+        "version": 1,
+        "projects": {
+          "example": {
+            "root": ".",
+            "context": {}
+          }
+        },
+        "profiles": {
+          "default": {
+            "provider": "claude",
+            "model": "fixture",
+            "effort": "medium"
+          }
+        },
+        "roles": {
+          "coordinator": {
+            "profile": "default",
+            "permissions": []
+          }
+        },
+        "topology": {
+          "coordinator": "coordinator",
+          "observers": []
+        },
+        "harnessSmoke": [
+          {
+            "project": "example",
+            "config": "config.json",
+            "issue": 8,
+            "pr": 17
+          }
+        ]
+      }
+    },
+    "links": {},
+    "transport": [],
+    "processes": {
+      "git": [
+        {
+          "args": [
+            "rev-parse",
+            "--verify",
+            "origin/main^{commit}"
+          ],
+          "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "args": [
+            "clone",
+            "--no-hardlinks",
+            "--no-checkout",
+            "--",
+            "$ROOT",
+            "*"
+          ],
+          "files": {
+            "$LAST/src/commands.json": "[{\"name\": \"briefing\"}, {\"name\": \"task-status\"}, {\"name\": \"pr-status\"}, {\"name\": \"capacity\"}, {\"name\": \"board\"}]"
+          }
+        },
+        {
+          "args": [
+            "checkout",
+            "--detach",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        }
+      ],
+      "npm": [
+        {
+          "args": [
+            "ci"
+          ]
+        }
+      ],
+      "node": [
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--project",
+            "example",
+            "--role",
+            "coordinator",
+            "briefing"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--project",
+            "example",
+            "--issue",
+            "8",
+            "task-status"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--project",
+            "example",
+            "--pr",
+            "17",
+            "--issue",
+            "8",
+            "pr-status"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--role",
+            "coordinator",
+            "--session",
+            "runtime-smoke",
+            "capacity"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--project",
+            "example",
+            "board"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        }
+      ]
+    },
+    "expected": {
+      "exit": 0,
+      "output": {
+        "command": "harness-install",
+        "status": "verified"
+      }
+    }
+  },
+  {
+    "verb": "harness-update",
+    "name": "verified activation",
+    "kind": "success",
+    "args": [
+      "--config",
+      "config.json",
+      "--format",
+      "json"
+    ],
+    "files": {
+      "config.json": {
+        "version": 1,
+        "projects": {
+          "example": {
+            "root": ".",
+            "context": {}
+          }
+        },
+        "profiles": {
+          "default": {
+            "provider": "claude",
+            "model": "fixture",
+            "effort": "medium"
+          }
+        },
+        "roles": {
+          "coordinator": {
+            "profile": "default",
+            "permissions": []
+          }
+        },
+        "topology": {
+          "coordinator": "coordinator",
+          "observers": []
+        },
+        "harnessSmoke": [
+          {
+            "project": "example",
+            "config": "config.json",
+            "issue": 8,
+            "pr": 17
+          }
+        ]
+      },
+      "runtime/old/src/commands.json": "[{\"name\": \"briefing\"}, {\"name\": \"task-status\"}, {\"name\": \"pr-status\"}, {\"name\": \"capacity\"}, {\"name\": \"board\"}]"
+    },
+    "links": {
+      "runtime/current": "old"
+    },
+    "transport": [],
+    "processes": {
+      "git": [
+        {
+          "args": [
+            "rev-parse",
+            "--verify",
+            "origin/main^{commit}"
+          ],
+          "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "args": [
+            "clone",
+            "--no-hardlinks",
+            "--no-checkout",
+            "--",
+            "$ROOT",
+            "*"
+          ],
+          "files": {
+            "$LAST/src/commands.json": "[{\"name\": \"briefing\"}, {\"name\": \"task-status\"}, {\"name\": \"pr-status\"}, {\"name\": \"capacity\"}, {\"name\": \"board\"}]"
+          }
+        },
+        {
+          "args": [
+            "checkout",
+            "--detach",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        }
+      ],
+      "npm": [
+        {
+          "args": [
+            "ci"
+          ]
+        }
+      ],
+      "node": [
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--project",
+            "example",
+            "--role",
+            "coordinator",
+            "briefing"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--project",
+            "example",
+            "--role",
+            "coordinator",
+            "briefing"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--project",
+            "example",
+            "--issue",
+            "8",
+            "task-status"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--project",
+            "example",
+            "--issue",
+            "8",
+            "task-status"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--project",
+            "example",
+            "--pr",
+            "17",
+            "--issue",
+            "8",
+            "pr-status"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--project",
+            "example",
+            "--pr",
+            "17",
+            "--issue",
+            "8",
+            "pr-status"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--role",
+            "coordinator",
+            "--session",
+            "runtime-smoke",
+            "capacity"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--role",
+            "coordinator",
+            "--session",
+            "runtime-smoke",
+            "capacity"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--project",
+            "example",
+            "board"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        },
+        {
+          "args": [
+            "--import",
+            "tsx",
+            "src/main.ts",
+            "--config",
+            "$ROOT/config.json",
+            "--format",
+            "json",
+            "--project",
+            "example",
+            "board"
+          ],
+          "stdout": "{\"owner\": \"worker\", \"decisions\": [], \"rows\": []}"
+        }
+      ]
+    },
+    "expected": {
+      "exit": 0,
+      "output": {
+        "command": "harness-update",
+        "status": "verified"
+      }
+    }
+  },
+  {
+    "verb": "harness-rollback",
+    "name": "verified activation",
+    "kind": "success",
+    "args": [
+      "--config",
+      "config.json",
+      "--format",
+      "json"
+    ],
+    "files": {
+      "config.json": {
+        "version": 1,
+        "projects": {
+          "example": {
+            "root": ".",
+            "context": {}
+          }
+        },
+        "profiles": {
+          "default": {
+            "provider": "claude",
+            "model": "fixture",
+            "effort": "medium"
+          }
+        },
+        "roles": {
+          "coordinator": {
+            "profile": "default",
+            "permissions": []
+          }
+        },
+        "topology": {
+          "coordinator": "coordinator",
+          "observers": []
+        },
+        "harnessSmoke": [
+          {
+            "project": "example",
+            "config": "config.json",
+            "issue": 8,
+            "pr": 17
+          }
+        ]
+      },
+      "runtime/old/src/commands.json": "[{\"name\": \"briefing\"}, {\"name\": \"task-status\"}, {\"name\": \"pr-status\"}, {\"name\": \"capacity\"}, {\"name\": \"board\"}]",
+      "runtime/previous-release/.keep": ""
+    },
+    "links": {
+      "runtime/current": "old",
+      "runtime/previous": "previous-release"
+    },
+    "transport": [],
+    "processes": {},
+    "expected": {
+      "exit": 0,
+      "output": {
+        "command": "harness-rollback",
+        "status": "verified"
+      }
+    }
+  }
+]

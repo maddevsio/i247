@@ -32,3 +32,9 @@ Source launcher behavior remains covered in `tests/cli-launcher.test.ts` and
 `tests/bootstrap-handoffs.test.ts` and `tests/bootstrap-repositories.test.ts` so
 Vitest can schedule them independently. Existing process and test timeouts and
 all quality thresholds are preserved.
+
+The [black-box conformance suite](../tests/conformance/README.md) runs only the
+built executable against JSON scenarios and recorded GitHub process replies. It
+checks the live verb catalog, success/refusal coverage, publication retries, JSON
+output schemas and the ordered request trace. `I247_CONFORMANCE_BINARY` selects a
+replacement executable without changing the scenario data.
