@@ -164,3 +164,8 @@ $(foreach name,CONFIG REF,$(eval harness-install harness-update harness-rollback
 finding:
 	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
 	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" finding --format "$$FORMAT" --class "$$CLASS" --title "$$TITLE" --input-file "$$INPUT" $(if $(FIXED_BY),--fixed-by "$$FIXED_BY") $(if $(ROW),--row "$$ROW") $(if $(STATUS),--status "$$STATUS") $(if $(PROBLEM),--problem "$$PROBLEM")
+
+# Generate references explicitly; semantic reconciliation belongs to #300.
+.PHONY: references
+references: node_modules/.package-lock.json
+	npm run references

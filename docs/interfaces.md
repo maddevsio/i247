@@ -1,16 +1,9 @@
 # CLI details
 
-The compatibility publishers `pr-status-update`, `pr-check` and `task-deliver`
-also require explicit trusted `ROLE` and `SESSION` (with `github.update` permission).
-Make's default coordinator/operator values do not establish that identity.
-Missing identity refuses before any GitHub observation or write, with exit 2 and
-one stderr diagnostic containing the command to run:
-
-```sh
-make pr-status-update PROJECT=example ROLE=implementer SESSION=actual-thread-id PR=17 ISSUE=8
-make pr-check PROJECT=example ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
-make task-deliver PROJECT=example ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
-```
+Use the generated [command catalog and available operation schemas](reference/commands.md)
+for entry points, inputs and the existing task-update/task-decision schemas.
+The [write-command reference](task-verbs.md) retains trusted identity and lifecycle
+behavior until #287 provides shared metadata.
 
 `make help` lists supported commands and required inputs. `briefing` reads
 configured role/project guidance without claiming work. Use explicit PROJECT

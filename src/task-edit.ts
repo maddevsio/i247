@@ -57,7 +57,6 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const state = bodyState.readBodyState(original.body, original.html_url);
   supersedePublications(settings, state, undefined, original.body);
   bodyState.refusePendingPublication(state, undefined, actor);
-  if (!state && values['input-file']) throw new VerbRefusal('task-edit requires existing managed metadata; no migration');
   const source = original.body;
   const sections = [[bodyState.metadataStart, bodyState.metadataEnd], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]
     .flatMap(([start, end]) => {
@@ -72,7 +71,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto' && actor.role !== 'root') throw new VerbRefusal('Only root may leave backlog with task-edit STATE=auto');
   const labels = [...original.labels.map(l => l.name).filter(name => ![project.policy.taskReadyLabel, project.policy.taskWaitingLabel, project.policy.taskBacklogLabel].some(configured => taskLabelEqual(name, configured))), label];
   const body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
-  return { ...context, endpoint, schema, original, state, source, requirements, labels, body, intent, nativeChanges };
+  return { ...context, endpoint, schema, original, state, source: state ? source : body, requirements, labels, body, intent, nativeChanges };
 }
 
 function prepareEdit(edit: ReturnType<typeof observeEdit>) {
@@ -138,3 +137,4 @@ function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: 
   const next = state?.assignment ? `Owner must run make task-reconcile PROJECT=${values.project} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${number}` : `Coordinator may assign task #${number}`;
   write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, native: nativeTasks.taskNativeKey(edit.intent), changes: edit.nativeChanges, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);
 }
+

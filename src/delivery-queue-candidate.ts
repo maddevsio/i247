@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { github, observePr, type ReadinessConfig } from './pr-observation.js';
+import { github, liveBaseComparison, observePr, type ReadinessConfig } from './pr-observation.js';
 import { prStatus } from './pr-status.js';
 import { prepareQueueMerge } from './queue-merge.js';
 import { observeDeliveryAdmission } from './native-admission.js';
@@ -18,14 +18,12 @@ export function prepareQueueCandidate(context: QueueContext, item: QueueCandidat
   if (!facts.pull.merged && (facts.pull.state !== 'open' || facts.pull.draft)) throw new VerbRefusal(`${status.owner}: reconcile closed or draft PR #${item.pr}`);
   requireQueueEvidence(context, item, contract, facts);
   if (!facts.pull.merged) {
-    const repository = z.object({ default_branch: z.string().min(1) }).parse(github(root));
-    const base = z.object({ commit: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`${root}/branches/${encodeURIComponent(repository.default_branch)}`));
-    const comparison = z.object({ behind_by: z.number().int().nonnegative() }).parse(github(`${root}/compare/${base.commit.sha}...${facts.pull.head.sha}`));
-    if (comparison.behind_by) {
+    const base = liveBaseComparison(contract, facts.pull.head.sha);
+    if (base.behind) {
       if (!facts.pull.head.ref) throw new VerbRefusal(`${status.owner}: PR branch unknown; reconcile before merge preparation`);
       try {
         prepareQueueMerge({ root: project.root, repository: settings.repository, pr: item.pr, head: facts.pull.head.sha,
-          base: base.commit.sha, ref: facts.pull.head.ref, owner: status.owner }, project.deliveryQueue);
+          base: base.sha, ref: facts.pull.head.ref, owner: status.owner }, project.deliveryQueue);
       } catch (error) {
         if (error instanceof VerbRefusal) throw error;
         throw new VerbRefusal(`${status.owner}: merge preparation or push rejected or uncertain for PR #${item.pr}; make -s task-status PROJECT=${projectId} ISSUE=${item.issue}; reconcile the live head and retained plan before retrying deliver-queue`);

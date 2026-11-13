@@ -23,7 +23,7 @@ const outcomeRows = z.array(z.strictObject({
 })).min(1).refine(rows => unique(rows.map(row => row.id)), 'Outcome IDs must be unique')
   .refine(rows => rows.some(row => row.requiredForDelivery), 'At least one delivery criterion required');
 
-const configSchema = z.strictObject({
+export const configSchema = z.strictObject({
   version: z.literal(1),
   policy: policySchema.partial().prefault({}),
   harnessSmoke: z.array(z.strictObject({ project: identifier, config: text, issue: z.number().int().positive(), pr: z.number().int().positive() })).min(1).optional(),
@@ -82,6 +82,7 @@ const configSchema = z.strictObject({
       })).refine(values => unique(Object.values(values).flatMap(v => v.roles)), 'Each decision role must select one purpose').optional(),
       taskDefaults: z.strictObject({ scopeLabel: text, outcomes: outcomeRows }).optional(),
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional(),
+    supervisor: z.strictObject({ threadId: z.string().trim().min(1) }).optional(),
     deliveryAuthority: z.strictObject({
       kind: z.literal('delegated-product-owner'),
       threadId: z.string().trim().min(1),
@@ -93,7 +94,7 @@ const configSchema = z.strictObject({
     cwd: z.string().trim().min(1),
     cacheFile: z.string().trim().min(1),
   }).optional(),
-  profiles: dictionary(z.strictObject({ provider: text, model: text, effort: text.optional(), options: z.record(z.string(), z.unknown()).optional() }))
+  profiles: dictionary(z.strictObject({ provider: text, model: text, effort: z.string().trim().min(1), options: z.record(z.string(), z.unknown()).optional() }))
     .refine(nonempty, 'At least one profile is required'),
   roles: dictionary(z.strictObject({
     profile: identifier,

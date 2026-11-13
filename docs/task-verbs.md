@@ -98,12 +98,12 @@ older than the 30-minute CI wait deadline retain admission and show their origin
 recovery instructions as stale. A verb refusal after a persisted start finishes
 its command receipt with exit 2.
 
-GitHub writes are not transactional; this is explicit recovery,
-not an exactly-once execution guarantee.
+See the [owned-evidence decision](adr/active/0020-owned-exact-revision-evidence.md)
+for the publication and explicit-recovery boundary.
 
 `task-assign` prints the thread title to use: `<role>-<issue>`, with `-c<cycle>`
 for cycles after the first. Title T3 threads with this harness-derived alias.
-It is stable across reruns. Optional top-level config `t3.environmentId` supplies
+It is stable across reruns. Set `delegate_task` `clientRequestId` to that exact assignment alias and reuse it unchanged on a launch retry. Optional top-level config `t3.environmentId` supplies
 the environment for T3 links. With it set, task-status text adds a `thread:`
 link. Other text identity fields show aliases; JSON retains the original thread identity.
 
@@ -207,7 +207,7 @@ then verifies absence independently of local branches. It does not use
 skip remote deletion. Already absent, protected or fork branches receive a
 one-line note; an unexpected failure or changed remote head stops delivery.
 
-Coordinator launch settings come from the coordinator briefing’s launch table (JSON: `launch`). Use each role’s configured provider, model, optional effort and options when starting its T3 dialogue, including the coordinator’s own profile. Preserve absent effort and pass options through unchanged; do not invent launch settings. The harness provides guidance and does not launch agents.
+Coordinator launch settings come from the coordinator briefing’s launch table (JSON: `launch`). Use each role’s configured provider, model, effort and optional options when starting its T3 dialogue, including the coordinator’s own profile. Every profile must declare a nonempty effort; pass it and options through unchanged; do not invent launch settings. The harness provides guidance and does not launch agents.
 
 The factory configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.
 After requirements change, the current owner acknowledges them with
@@ -227,6 +227,8 @@ Only the configured `root` role with `github.update` permission may leave backlo
 ```sh
 make task-edit PROJECT=example ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto
 ```
+
+Malformed external issues without managed metadata require `INPUT=<full-template.md>` containing the complete template header and all four sections. The edit creates unassigned metadata and preserves unrelated labels; subsequent retries reuse its command receipt.
 
 For state-only edits omit INPUT to keep the existing requirements. Requirements
 edits still use INPUT. A coordinator editing backlog must pass STATE=backlog.
@@ -288,10 +290,9 @@ delivery publishers without repeated CI discovery in the same operation. Readine
 publication records carried decisions with their original SHA and evidence owners.
 Reruns observe existing merge and closure results before repeating delivery effects.
 
-Durable intent and observed readback support recovery without promising exactly-once
-external execution. Keep one writer per conflicting resource as required by the
-worker protocol. `FORMAT=json` retains the same per-item outcomes and summary; queued
-CI progress goes to stderr.
+`FORMAT=json` retains the same per-item outcomes and summary; queued CI progress
+goes to stderr. Follow the [owned-evidence decision](adr/active/0020-owned-exact-revision-evidence.md)
+for resource ownership and explicit recovery.
 
 Root and the configured coordinator can record factory defects:
 
