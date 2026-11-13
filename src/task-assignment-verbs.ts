@@ -1,7 +1,9 @@
+import * as decisionAssignment from './github-decision-assignment.js';
+import type { VerbContext } from './task-verb-context.js';
 import { githubGraphqlQuota } from './github-graphql.js';
 import { priorityPolicy } from './task-priority.js';
 
-import { agentAlias } from './agent-alias.js';
+import { agentAlias, assignmentAlias } from './agent-alias.js';
 import type { FactoryConfig } from './config.js';
 import * as githubProcess from './github-process.js';
 import { GithubReserve, VerbRefusal } from './verb-refusal.js';
@@ -30,7 +32,7 @@ function threadReference(config: FactoryConfig, session: string) {
   return `t3-thread://${config.t3?.environmentId ? `v2/${encodeURIComponent(config.t3.environmentId)}/` : 'thread/'}${encodeURIComponent(session)}`;
 }
 
-function assignmentScope(context: ReceiptContext, purpose: string | undefined) {
+function assignmentScope(context: VerbContext, purpose: string | undefined) {
   const { settings, policies } = context;
   return settings.outcomes.filter(row => !purpose || (policies[purpose].criterion ? row.id === policies[purpose].criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))).map(row => row.id);
 }
@@ -52,3 +54,27 @@ export function releaseOperation(context: ReceiptContext, input: Extract<OwnedVe
   return { ...common, action: 'release', assignmentId: matches[0]!.id, workCycle: matches[0]!.workCycle, disposition: 'stopped', reason: 'Coordinator released current role assignment', reference: issue.html_url };
 }
 
+
+/** Completed identical assignments need neither a new receipt nor publication. */
+export function alreadyAssigned(context: VerbContext) {
+  const { input, state, policies, settings } = context;
+  if (input.command !== 'task-assign' || !state?.assignment?.active) return;
+  const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
+  const scope = assignmentScope(context, purpose);
+  const assignment = (purpose ? state.decisionAssignments : [state.assignment]).find(a =>
+    a.active && a.workCycle === state.assignment!.workCycle && a.role === input.targetRole
+    && a.sessionId === input.targetSession && a.scope.length === scope.length && scope.every(id => a.scope.includes(id)));
+  if (!assignment && [state.assignment, ...state.decisionAssignments].some(a => a.active && a.role === input.targetRole)) throw new VerbRefusal('Decision scope already assigned or primary ownership conflicts; next: coordinator releases the current assignment before assigning a different session or scope');
+  if (!assignment || state.requests.some(r => r.publication?.status === 'pending' || r.command?.finishedAt === null)) return;
+  if (assignmentLabelDrift(context, purpose)) return;
+  if (purpose) decisionAssignment.requireDecisionAssignment(settings, state, purpose);
+  const alias = assignmentAlias(input.issue, assignment);
+  return { command: input.command, requestId: assignment.id, alias,
+    result: { status: 'already assigned', changed: false, assignment },
+    next: `already assigned; Title the assigned thread: ${alias}` };
+}
+
+function assignmentLabelDrift(context: VerbContext, purpose: string | undefined) {
+  const label = context.settings.issueStateLabels?.['in-progress'].name;
+  return !purpose && label && context.labels.some(row => row.name === label) !== (context.nativeState !== 'closed');
+}
