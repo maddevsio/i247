@@ -195,10 +195,10 @@ toward length. `make health` prints source health and complexity as a report,
 without gating its relative score. See [code structure and reports](docs/code-quality.md)
 for the rule boundaries and the dead-code analysis scope.
 
-Local Vitest runs, including `make check`, default to one
+Vitest runs locally and in CI, including `make check`, default to one
 quarter of the available CPUs, rounded down with a minimum of one worker. Set
 `VITEST_MAX_WORKERS` to override this cap; runs print the selected value in one
-line. CI retains its own worker selection.
+line. The cap is defined only in `vitest.config.ts`.
 
 See [architecture](docs/architecture.md), [CLI details](docs/interfaces.md),
 [coordinator entry](docs/coordinator-entry.md), [verification](docs/verification.md),
