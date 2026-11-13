@@ -195,8 +195,9 @@ GitHub Actions must pass `check` for the exact candidate SHA.
 
 ESLint limits complexity to 15, function length to 60, nesting depth to 4 and
 module length to 300 for source and tests; blank lines and comments do not count
-toward length. `make health` prints source health and complexity as a report,
-without gating its relative score. See [code structure and reports](docs/code-quality.md)
+toward length. `make health` prints source health and complexity with the files driving the score.
+`make check` enforces the committed health and complexity floors; the baseline
+may only tighten. See [code structure and reports](docs/code-quality.md)
 for the rule boundaries and the dead-code analysis scope.
 
 Vitest runs locally and in CI, including `make check`, default to one

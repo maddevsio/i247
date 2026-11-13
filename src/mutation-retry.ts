@@ -1,0 +1,26 @@
+import type { Actor } from './authorization.js';
+import { digest } from './github-requirements.js';
+import type { FactoryConfig } from './config.js';
+import { z } from 'zod';
+import { retryInput, issueResponse, type Update, type Decision } from './github-update-input.js';
+import { readBodyState } from './github-body.js';
+import { github } from './pr-observation.js';
+
+export function retainedOperation(config: FactoryConfig, input: z.infer<typeof retryInput>, tool: 'github.update' | 'github.decision'): unknown {
+  const settings = config.projects[input.projectId]?.githubReadiness;
+  if (!settings) throw new Error('Project has no GitHub BODY contract');
+  const issue = issueResponse.parse(github(`repos/${settings.repository}/issues/${input.issue}`));
+  const state = readBodyState(issue.body, issue.html_url);
+  const receipt = state?.requests.find(r => r.id === input.requestId);
+  if (!receipt?.operation || receipt.tool !== tool) throw new Error('Unknown/legacy retry receipt; provide the original request without inventing a new ID');
+  const original = JSON.parse(receipt.operation);
+  if (original.action === 'retry') throw new Error('Invalid recursive retry receipt');
+  if (original.projectId === 'sample' && input.projectId === 'i247') original.projectId = input.projectId;
+  return original;
+}
+
+/** Legacy receipts retain their original project selector in the request digest. */
+export function retainedDigest(input: Update | Decision, actor: Actor, operation: string | undefined, hash: string) {
+  return input.projectId === 'i247' && operation && JSON.parse(operation).projectId === 'sample'
+    ? digest({ actor, input: { ...input, projectId: 'sample' } }) : hash;
+}

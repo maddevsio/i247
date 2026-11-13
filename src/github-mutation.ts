@@ -1,8 +1,7 @@
-import { sha } from './github-update-input.js';
+import { retainedOperation, retainedDigest } from './mutation-retry.js';
+import { mutationPublication, mutationReceipt } from './mutation-receipt.js';
 import { z } from 'zod';
-import { agentAlias, assignmentAlias } from './agent-alias.js';
 import { authorize, type Actor } from './authorization.js';
-import { commandReceipt } from './command-receipt.js';
 import type { FactoryConfig } from './config.js';
 import * as decisionNotes from './decision-notes.js';
 import { initialState } from './github-body-migration.js';
@@ -19,19 +18,6 @@ import type { PublicationObservations } from './pr-status.js';
 import { retirePublications, supersedePublications } from './publication-state.js';
 import { VerbRefusal } from './verb-refusal.js';
 
-function retainedOperation(config: FactoryConfig, input: z.infer<typeof retryInput>, tool: 'github.update' | 'github.decision'): unknown {
-  const settings = config.projects[input.projectId]?.githubReadiness;
-  if (!settings) throw new Error('Project has no GitHub BODY contract');
-  const issue = issueResponse.parse(github(`repos/${settings.repository}/issues/${input.issue}`));
-  const state = readBodyState(issue.body, issue.html_url);
-  const receipt = state?.requests.find(r => r.id === input.requestId);
-  if (!receipt?.operation || receipt.tool !== tool) throw new Error('Unknown/legacy retry receipt; provide the original request without inventing a new ID');
-  const original = JSON.parse(receipt.operation);
-  if (original.action === 'retry') throw new Error('Invalid recursive retry receipt');
-  if (original.projectId === 'sample' && input.projectId === 'i247') original.projectId = input.projectId;
-  return original;
-}
-
 export function runMutation<T extends Update | Decision>(config: FactoryConfig, actor: Actor, raw: unknown,
   tool: 'github.update' | 'github.decision', schema: z.ZodType<T | z.infer<typeof retryInput>>,
   operation: (input: T, state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date = () => new Date(), observations?: PublicationObservations, complete = true): unknown {
@@ -47,8 +33,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const hash = digest({ actor, input });
   const previous = current?.requests.find(r => r.id === input.requestId);
   if (previous) {
-    const retainedHash = input.projectId === 'i247' && previous.operation && JSON.parse(previous.operation).projectId === 'sample'
-      ? digest({ actor, input: { ...input, projectId: 'sample' } }) : hash;
+    const retainedHash = retainedDigest(input, actor, previous.operation, hash);
     return resumeMutation(input, current!, previous, retainedHash, context, observations, complete);
   }
   if ((current?.version ?? 0) !== input.expectedVersion) throw new Error('Stale BODY version; reconcile before explicit retry');
@@ -106,29 +91,6 @@ function validateFreshRequirements(current: BodyState | null, input: Update | De
 function createMutationState(config: FactoryConfig, actor: Actor, input: Update | Decision, context: MutationContext, now: string) {
   const { settings, before, current } = context;
   return current ? structuredClone(current) : initialState(settings, actor, input.issue, before.body, before.html_url, now, input.action === 'assign' && actor.role === config.topology.coordinator, input.action === 'release' && actor.role === config.topology.coordinator);
-}
-
-function mutationPublication(input: Update | Decision, state: BodyState, settings: ReadinessConfig): BodyState['requests'][number]['publication'] {
-  let publication: BodyState['requests'][number]['publication'] = null;
-  if (input.action === 'record' || input.action === 'progress') publication = { pr: input.pr, sha: input.action === 'record' ? input.sha : input.progress.sha, workCycle: input.workCycle, status: 'pending', error: null };
-  if (input.action === 'link-comment') {
-    const decision = state.decisions.find(d => d.id === input.decisionId)!;
-    publication = { pr: decision.pr, sha: decision.sha, workCycle: decision.workCycle, status: 'pending', error: null };
-  }
-  if (input.action === 'revoke' || input.action === 'rework') {
-    const pr = input.action === 'revoke' ? state.decisions.find(d => d.id === input.decisionId)!.pr : input.pr;
-    const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
-    publication = { pr, sha: head.head.sha, workCycle: state.assignment!.workCycle, status: 'pending', error: null };
-  }  return publication;
-}
-
-function mutationReceipt(input: Update | Decision, actor: Actor, state: BodyState, hash: string, publication: BodyState['requests'][number]['publication'], now: string): BodyState['requests'][number] {
-  const verb = input.action === 'record' ? input.purpose === 'review' ? 'review' : 'decide' : ({ progress: 'task-result', start: 'task-start', assign: 'task-assign', 'assign-decision': 'task-assign', release: 'task-release' } as Record<string, string>)[input.action] ?? 'task-update';
-  const owner = [state.assignment, ...state.decisionAssignments].find(assigned => assigned?.role === actor.role && assigned.sessionId === actor.sessionId);
-  const command = commandReceipt(actor, { verb, issue: input.issue, pr: publication?.pr ?? null, head: publication?.sha ?? null,
-    alias: owner ? assignmentAlias(input.issue, owner) : agentAlias(actor.role, input.issue, state.assignment!.workCycle),
-    recovery: `Repeat the original ${verb} command with requestId=${input.requestId}` }, input, now).command;
-  return { id: input.requestId, digest: hash, publication, command, operation: JSON.stringify(input), tool: ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update' };
 }
 
 function persistMutation(context: MutationContext, state: BodyState, input: Update | Decision, observations?: PublicationObservations) {
