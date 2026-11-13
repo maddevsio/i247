@@ -12,8 +12,17 @@ or answers a server request to refresh tokens. Requests follow the
 [official app-server protocol](https://learn.chatgpt.com/docs/app-server).
 Before publishing limits or falling back after an RPC failure, it rereads the
 account in the same session and rejects an identity change.
-Quota pools retain primary/secondary windows and `credits.has_credits`/`unlimited`;
-account identities, arbitrary labels and credit balances are discarded.
+Quota pools retain primary/secondary windows, `credits.has_credits`/`unlimited`
+and numeric `credits.balance` (including zero). The read requests
+`excludeResetCreditDetails: false`; quota-level `resets.available_count` and sorted
+`resets.expires_at` preserve the reported count and known expiries of available
+reset credits. IDs, titles, descriptions and account identities are discarded.
+Text shows the nearest three expiry dates in UTC and compact balances (e.g.
+`credits 35.9K`); JSON preserves the numeric balance and all observed expiries.
+These fields are display only: they never consume resets, budget credits or change
+throttle decisions. Missing counts/balances stay unknown; zero is an observation.
+Last-known values retain their observation timestamp and unknown status, just as
+quota windows do, and do not establish current reset or credit availability.
 
 Claude reads `$CLAUDE_CONFIG_DIR/.credentials.json` (absolute directory only),
 falling back to `~/.claude/.credentials.json`. Only `claudeAiOauth.accessToken`
@@ -73,6 +82,31 @@ stored successes. Storage failure does not prevent a live result.
 Each invocation still attempts live collection. Top-level `cached: false` means
 this is not a reused whole snapshot; inspect each quota's freshness to distinguish
 live from historical observations. Last-known capacity never authorizes a launch.
+
+## Reset and balance probe evidence
+
+Read-only probes on 2026-11-13 used the existing interfaces only:
+
+| Provider | Observation |
+| --- | --- |
+| Codex | `account/rateLimits/read`: three available reset credits with epoch expiries and a decimal-string credit balance; sanitized recorded values are covered in `tests/capacity-recovery.test.ts`. |
+| Claude | Full `/api/oauth/usage`: windows and structured limits; `promo_credits`, `spend.balance` and `spend.cap` were null. Banked resets and a credit balance were **not exposed** for this account. `extra_usage.used_credits` was null and is spending, not a balance. |
+| OpenCode | `/zen/go/v1/usage` returned only `usage.rolling`, `usage.weekly` and `usage.monthly` windows. Banked resets and credit balances were **not exposed**. |
+| Kimi | No usable local credential was available for a live `/coding/v1/usages` probe. Whether resets or balances are exposed remains **unknown**; no payload shape is inferred. |
+
+Claude, OpenCode and Kimi therefore display unknown reset/credit observations.
+A quota window's reset timestamp never implies a banked reset. A null balance
+never implies zero. Probe evidence describes the observed account and interface,
+not a promise about every provider account or future response.
+
+## External source compatibility
+
+External snapshots carrying recovery fields use `schema_version: 2` (the kind
+remains `agent_capacity_snapshot`). Version 1 is still accepted for existing
+sources. The optional quota `resets` object contains nullable `available_count`
+and an `expires_at` array of UTC timestamps; optional pool `credits.balance` is a
+nullable nonnegative finite number. Missing fields remain unknown. Schema parsing
+strips arbitrary metadata from both versions.
 
 Optional `capacitySource.command` still selects an external JSON source. Set its
 `cwd` and `cacheFile` explicitly; paths resolve relative to the config file.
