@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { z } from 'zod';
+import { providerBackoff } from './capacity-backoff.js';
 import { QuotaFailure } from './capacity-quota.js';
 
 type Reading = { identity: string; limits?: unknown; failure?: QuotaFailure };
@@ -61,6 +62,7 @@ function consumeChunk(session: Session, chunk: string, send: Send, finish: Finis
       if (message.id !== session.stage) continue;
       if (message.error !== undefined) {
         if (session.stage !== 2) throw new QuotaFailure('rpc_error');
+        providerBackoff('codex', session.identity, 60000);
         session.failure = new QuotaFailure('rpc_error');
       }
       if (advanceResponse(session, message, send, finish)) return;
@@ -81,6 +83,8 @@ function advanceResponse(session: Session, message: z.infer<typeof messageSchema
     if (account === null) throw new QuotaFailure('not_logged_in');
     if (account.type === 'apiKey') throw new QuotaFailure('api_key_auth_no_subscription_quota');
     session.identity = JSON.stringify(message.result);
+    try { providerBackoff('codex', session.identity); }
+    catch (error) { session.confirmed = true; throw error; }
     session.stage = 2;
     send({ method: 'account/rateLimits/read', id: 2, params: { excludeResetCreditDetails: false } });
   } else if (session.stage === 2) {

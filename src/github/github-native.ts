@@ -5,20 +5,31 @@ import { withGithubRequest } from './github-limits.ts';
 import { githubRequest } from './github-request.ts';
 import { countGithubCall } from './github-accounting.ts';
 
-function request<T>(command: string, args: readonly string[], options: { input?: unknown; timeout?: number }, action: () => T) {
-  if (command !== 'gh') return action();
+function request<T>(command: string, args: readonly string[], options: { input?: unknown; timeout?: number }, action: (args: readonly string[]) => T) {
+  if (command !== 'gh') return action(args);
   return withGithubRequest(githubRequest(args, String(options.input ?? '')), options.timeout ?? 30000, () => {
     countGithubCall(command, args, String(options.input ?? ''));
-    return action();
+    return action(args);
   });
 }
 
 /** Sole process boundary, also usable by Node's pre-install TypeScript entry point. */
 export const githubNativeExec = (command: string, args: readonly string[], options: ExecOptions) =>
-  request(command, args, options, () => child.execFileSync(command, args, options));
+  includedRequest(command, args, options, actual => child.execFileSync(command, actual, options));
 export const githubNativeSpawn = (command: string, args: readonly string[], options: SpawnOptions) =>
-  request(command, args, options, () => child.spawnSync(command, args, options));
+  includedRequest(command, args, options, actual => child.spawnSync(command, actual, options));
 export function githubNativeDownload(url: URL) {
   countGithubCall('gh', ['download']);
   return fetch(url, { signal: AbortSignal.timeout(30000) });
+}
+
+function includedRequest<T>(command: string, args: readonly string[], options: { input?: unknown; timeout?: number }, action: (args: readonly string[]) => T): T {
+  const include = command === 'gh' && args[0] === 'api' && !args.includes('--include');
+  const value = request(command, include ? [...args, '--include'] : args, options, action);
+  if (!include) return value;
+  const strip = (text: string) => text.replace(/^HTTP[^\n]*\r?\n(?:[^\r\n]+\r?\n)*\r?\n/gm, '');
+  if (typeof value === 'string') return strip(value) as T;
+  const result = value as { stdout?: unknown; status?: number };
+  if (result.status === 0 && typeof result.stdout === 'string') result.stdout = strip(result.stdout);
+  return value;
 }
