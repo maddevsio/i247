@@ -60,24 +60,23 @@ function requireLocalPeer(repository: string, operation: NativeOperation) {
 }
 
 /** The persisted plan is the retry source. Completed final states supersede intermediate edge removals. */
-export function publishNativeBatch(plan: NativePlan, rollback = false) {
-  const operations = batchOperations(plan, rollback);
+export function publishNativeBatch(plan: NativePlan) {
+  const operations = plan.operations;
   const completed = new Set([...finalOperations(operations)].filter(([, operation]) => operationValue(observeTarget(plan, operation), operation) === operation.to).map(([key]) => key));
   for (const operation of operations) {
     if (completed.has(operationKey(operation))) continue;
     const target = mutationTarget(plan, operation);
     applyNativeOperation(target.repository, target.number, operation);
   }
-  verifyNativeBatch(plan, rollback);
+  verifyNativeBatch(plan);
 }
 
-export function verifyNativeBatch(plan: NativePlan, rollback = false) {
-  for (const operation of finalOperations(batchOperations(plan, rollback)).values()) {
+function verifyNativeBatch(plan: NativePlan) {
+  for (const operation of finalOperations(plan.operations).values()) {
     if (nativeOperationState(observeTarget(plan, operation), operation) !== 'done') throw new VerbRefusal('Native verification failed; reconcile before cleanup');
   }
 }
 
-function batchOperations(plan: NativePlan, rollback: boolean) { return rollback ? [...plan.operations].reverse().map(operation => ({ ...operation, from: operation.to, to: operation.from })) : plan.operations; }
 function operationKey(operation: NativeOperation) { return `${operation.issue}/${operation.kind}/${operation.kind === 'dependency' ? operation.to ?? operation.from : operation.field ?? ''}`; }
 function finalOperations(operations: NativeOperation[]) { return new Map(operations.map(operation => [operationKey(operation), operation])); }
 function mutationTarget(plan: NativePlan, operation: NativeOperation) {
