@@ -25,7 +25,7 @@ export type Status = 'no-run' | 'pending' | 'success' | 'failure' | 'cancelled' 
 export type CiRun = z.infer<typeof runSchema>;
 export type CiJob = z.infer<typeof jobSchema>;
 export type CiInput = z.infer<typeof requestSchema>;
-export type CiConfig = { delivery?: { freshness: 'merge-result' | 'head-contains-base' };  ciSource?: NonNullable<FactoryConfig['projects'][string]['githubReadiness']>['ciSource'] } & { requiredChecks?: string[] } & Partial<Pick<FactoryConfig, 'projects'>>;
+export type CiConfig = { localCheck?: 'quick' | 'full'; delivery?: { freshness: 'merge-result' | 'head-contains-base' };  ciSource?: NonNullable<FactoryConfig['projects'][string]['githubReadiness']>['ciSource'] } & { requiredChecks?: string[] } & Partial<Pick<FactoryConfig, 'projects'>>;
 export type CiRequest = { sha?: string; run?: string; mode?: string; pr?: string; project?: string };
 
 export function ciEvidence(config: CiConfig, request: CiRequest, input: CiInput) {
@@ -35,12 +35,15 @@ export function ciEvidence(config: CiConfig, request: CiRequest, input: CiInput)
   const evidence = {
     source: 'github-actions/gh-api', observed_at: new Date().toISOString(),
     repository: source?.repository ?? null, workflow: source?.workflow ?? null, required_jobs: required,
+    local_check: localCheck(config, request),
     project: request.project ?? '', candidate_sha: input.sha, identity: input.mode, pr: input.pr, requested_run: input.run,
     ...{} as { base_ref?: string },
     strategy: readiness?.delivery?.freshness ?? 'merge-result', base_sha: null as string | null, tested_sha: null as string | null, run: null as z.infer<typeof runSchema> | null,
+    superseding_run: null as CiRun | null,
     jobs: [] as z.infer<typeof jobSchema>[],
   };
-  return { source, required, evidence };
+  // Older persisted observations lack these additive guidance fields.
+  return { source, required, evidence: evidence as Omit<typeof evidence, 'local_check' | 'superseding_run'> & { local_check?: string; superseding_run?: CiRun | null } };
 }
 export type CiEvidence = ReturnType<typeof ciEvidence>['evidence'];
 export function ciResult(evidence: CiEvidence, status: Status, reason: string) {
@@ -50,4 +53,9 @@ export function ciResult(evidence: CiEvidence, status: Status, reason: string) {
 export function selectedReadiness(config: CiConfig, request: CiRequest) {
   if (request.project !== undefined && (!request.project || !config.projects || !Object.hasOwn(config.projects, request.project))) throw new Error('Unknown project');
   return  request.project === undefined ? config : config.projects![request.project].githubReadiness;
+}
+
+function localCheck(config: CiConfig, request: CiRequest) {
+  const setting = request.project === undefined ? config.localCheck : config.projects![request.project].ci.localCheck;
+  return setting === 'quick' ? 'quick' : 'check';
 }

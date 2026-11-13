@@ -87,14 +87,14 @@
     "verb": "ci-dispatch",
     "fixture": "tests/cli/cli.github-inventory-ci.test.ts",
     "scenario": "dispatch missing CI",
-    "REST": 3,
+    "REST": 5,
     "GraphQL": 0,
-    "coreCost": 2,
+    "coreCost": 4,
     "coreUnknown": true,
     "graphqlCost": 0,
     "graphqlUnknown": false,
     "estimatedGraphqlCost": 0,
-    "secondaryCost": 7,
+    "secondaryCost": 9,
     "writes": 1
   },
   {

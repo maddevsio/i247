@@ -24,6 +24,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
     withIssueWriter(initial.repository!, pr, () => { mergeArtifacts.publishGithubMerge(config, projectId, pair); mergeArtifacts.cleanupGithubMerges(initial.repository!, pair); });
     initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) });
   }
+  if (['head_behind_main', 'pr_conflicts', 'pr_identity_changed'].includes(initial.reason)) throw new VerbRefusal(`CI dispatch refused: ${initial.reason}; ${initial.reason === 'head_behind_main' || initial.reason === 'pr_conflicts' ? 'git fetch origin && git merge origin/main; push and dispatch the new head' : 'observe the live PR head and newer run'}`);
   const project = config.projects[projectId];
   const settings = project.deliveryQueue;
   const retry = initial.status === 'cancelled' || initial.status === 'failure';

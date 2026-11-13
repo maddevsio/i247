@@ -20,7 +20,9 @@ export function discoverRun(context: RunObservation) {
     if (result.status === 'success') return result;
     if (!prior || result.status === 'pending') prior = result;
   }
-  return prior!;
+  const selected = prior!;
+  if (selected.status === 'pending' && candidates.some(run => run.conclusion === 'cancelled' && run.id < selected.run!.id && run.head_branch === selected.run!.head_branch)) return { ...selected, reason: 'superseded_by_newer_run', superseding_run: selected.run! };
+  return selected;
 }
 
 function workflowRuns(root: string, workflow: string, revisions: string[]) {

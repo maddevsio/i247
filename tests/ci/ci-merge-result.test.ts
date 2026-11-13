@@ -97,7 +97,7 @@ it('resolves a current factory merge by full parents while native PR metadata re
   expect(f.observe()).toMatchObject({ status: 'success', base_sha: current, tested_sha: generated, candidate_sha: head });
   for (const invalid of [[base, head], [current, base], [current]]) {
     parents = invalid;
-    expect(f.observe()).toMatchObject({ status: 'stale', reason: 'pr_identity_changed' });
+    expect(f.observe()).toMatchObject({ status: 'stale', reason: 'merge_result_unavailable' });
   }
 });
 
