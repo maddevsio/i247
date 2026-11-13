@@ -102,6 +102,10 @@ this avoids repeatedly compiling the built CLI's modules. The cache is disposabl
 and removed after the file. Other executables can ignore that environment setting.
 GitHub mutation spacing, clocks, process timeouts and quality gates are unchanged.
 
+The triage recording uses an assignment timestamp ahead of the replay clock.
+This exercises the clock-skew clamp and keeps its observed age at zero without
+adding a production clock override; lifecycle tests cover nonzero counters.
+
 ## Warm fixture responder (#401)
 
 Each CLI invocation still starts a fresh built executable with its own startup,

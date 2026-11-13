@@ -62,7 +62,7 @@ it('waits for the existing current pending run and suggests explicit retries onl
   for (const conclusion of ['failure', 'cancelled']) {
     wire.run.conclusion = conclusion;
     wire.jobs[0].conclusion = conclusion;
-    expect(observe()).toMatchObject({ ready: false, ci: { state: 'manual-retry', command: expect.stringContaining('i247 ci-dispatch'), inspect: expect.stringContaining('--log-failed') } });
+    expect(observe()).toMatchObject({ ready: false, ci: { state: conclusion === 'cancelled' ? 'cancelled' : 'manual-retry', command: expect.stringContaining('i247 ci-dispatch'), inspect: expect.stringContaining('--log-failed') } });
   }
   onlyCiReads();
 });

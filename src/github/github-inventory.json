@@ -87,14 +87,14 @@
     "verb": "ci-dispatch",
     "fixture": "tests/cli/cli.github-inventory-ci.test.ts",
     "scenario": "dispatch missing CI",
-    "REST": 3,
+    "REST": 5,
     "GraphQL": 0,
-    "coreCost": 2,
+    "coreCost": 4,
     "coreUnknown": true,
     "graphqlCost": 0,
     "graphqlUnknown": false,
     "estimatedGraphqlCost": 0,
-    "secondaryCost": 7,
+    "secondaryCost": 9,
     "writes": 1
   },
   {
@@ -235,6 +235,20 @@
     "graphqlUnknown": false,
     "estimatedGraphqlCost": 0,
     "secondaryCost": 18,
+    "writes": 2
+  },
+  {
+    "verb": "task-triage",
+    "fixture": "tests/github/github-process.github-inventory-operations.test.ts",
+    "scenario": "triage sinking task",
+    "REST": 8,
+    "GraphQL": 0,
+    "coreCost": 8,
+    "coreUnknown": false,
+    "graphqlCost": 0,
+    "graphqlUnknown": false,
+    "estimatedGraphqlCost": 0,
+    "secondaryCost": 16,
     "writes": 2
   },
   {

@@ -341,6 +341,34 @@
       },
       {
         "args": [
+          "api",
+          "--hostname",
+          "github.com",
+          "repos/maddevsio/project-24-7/pulls/17"
+        ],
+        "stdout": {
+          "head": {
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "base": {
+            "ref": "main"
+          },
+          "mergeable": true
+        }
+      },
+      {
+        "args": [
+          "api",
+          "--hostname",
+          "github.com",
+          "repos/maddevsio/project-24-7/compare/main...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "stdout": {
+          "behind_by": 0
+        }
+      },
+      {
+        "args": [
           "workflow",
           "run",
           "check.yml",
@@ -616,6 +644,34 @@
       },
       {
         "args": [
+          "api",
+          "--hostname",
+          "github.com",
+          "repos/maddevsio/project-24-7/pulls/17"
+        ],
+        "stdout": {
+          "head": {
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "base": {
+            "ref": "main"
+          },
+          "mergeable": true
+        }
+      },
+      {
+        "args": [
+          "api",
+          "--hostname",
+          "github.com",
+          "repos/maddevsio/project-24-7/compare/main...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "stdout": {
+          "behind_by": 0
+        }
+      },
+      {
+        "args": [
           "workflow",
           "run",
           "check.yml",
@@ -661,6 +717,34 @@
         "stdout": {
           "total_count": 0,
           "workflow_runs": []
+        }
+      },
+      {
+        "args": [
+          "api",
+          "--hostname",
+          "github.com",
+          "repos/maddevsio/project-24-7/pulls/17"
+        ],
+        "stdout": {
+          "head": {
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "base": {
+            "ref": "main"
+          },
+          "mergeable": true
+        }
+      },
+      {
+        "args": [
+          "api",
+          "--hostname",
+          "github.com",
+          "repos/maddevsio/project-24-7/compare/main...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "stdout": {
+          "behind_by": 0
         }
       }
     ],

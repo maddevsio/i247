@@ -1,3 +1,4 @@
+import { sinkingSignal } from './task-sinking.js';
 import { unmanagedIssueText } from '../cli/markdown-source.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import type { NativeIssue } from '../native/native-schema.js';
@@ -75,7 +76,7 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
   const advisory = taskAdvisory(config, metadata, observation, dependencies, now, execution);
   const diagnostic = taskDiagnostic(config, observation, parent, advisory, nativeType);
 
-  return { ...screen, ...(diagnostic && parent.nativeState === 'open' ? { reason: diagnostic, next: diagnostic } : {}), ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory,
+  return { ...screen, ...(diagnostic && parent.nativeState === 'open' ? { reason: diagnostic, next: diagnostic } : {}), ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory, sinking: observation.issue.state === 'open' ? sinkingSignal(metadata, config.sinking, now) : null,
     commands: (metadata?.requests ?? []).flatMap(receipt => {
       const command = receipt.command;
       if (!command) return [];
@@ -95,6 +96,7 @@ export function taskStatusMarkdown(status: ReturnType<typeof projectTaskStatus>)
     `**Next:** ${short(status.next)}`, `**Owner:** ${escape(status.owner)}; cycle: ${status.cycle ?? 'unknown'}.`,
     `**Advisory:** ${status.advisory.admission.state} (${status.advisory.admission.reason}); overdue: ${status.advisory.overdue.state} (${status.advisory.overdue.reason}); ${short(status.advisory.admission.next)}`,
     `**Depends:** ${status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—'}`,
+    ...(status.sinking?.line ? [status.sinking.line] : []),
     ...status.commands.map(command => escape(command.summary)),
     `**Wait:** ${short(status.reason)}`, `**Trigger:** ${short(status.trigger)}`,
     ...(status.advisory.wait.detail ? [`**Owner wait:** ${short(status.advisory.wait.detail)}; **Next:** ${short(status.advisory.wait.next)}`] : []),

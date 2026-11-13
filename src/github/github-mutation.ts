@@ -52,7 +52,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
 function observeMutation(config: FactoryConfig, actor: Actor, input: Update | Decision, observations?: PublicationObservations) {
   const project = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no GitHub BODY contract');
-  const settings = readinessForIssue({ ...project.githubReadiness, root: project.root, policy: project.policy }, input.issue);
+  const settings = readinessForIssue({ ...project.githubReadiness, root: project.root, policy: project.policy, sinking: project.sinking }, input.issue);
   if (input.action === 'record') decisionNotes.validateNotesLength(input.reason, project.policy.decisionNotesCharacters);
   if (!observations?.writerVerified) verifyBodyWriter(settings);
   if (observations) observations.writerVerified = true;

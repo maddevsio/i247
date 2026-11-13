@@ -1,3 +1,4 @@
+import { triageNotification } from './task-sinking.js';
 import { z } from 'zod';
 import { agentAlias, assignmentAlias } from '../bootstrap/agent-alias.js';
 import { currentDecision, readBodyState } from '../github/github-body.js';
@@ -41,6 +42,7 @@ function completedVerb(context: ReceiptContext, result: ReturnType<typeof update
   if (decision) finishGithubCommand(settings, requestId, 0, observations);
   const assignedState = input.command === 'task-assign' ? readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)! : state!;
   const alias = input.command === 'task-assign' ? assignmentAlias(input.issue, [assignedState.assignment, ...assignedState.decisionAssignments].find(a => a?.active && a.role === input.targetRole)!) : coordinator ? agentAlias(actor.role, input.issue, state!.assignment!.workCycle) : assignmentAlias(input.issue, assignment!);
+  if (input.command === 'task-triage') return { command: input.command, requestId, alias, result, next: triageNotification(input.issue, readBodyState(observations.issue!.body, issue.html_url)!.triage!) };
   return { command: input.command, requestId, alias, result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : (input.command === 'review' || input.command === 'decide') ? (result as { next: string }).next : 'Read task-status for the current owner and next action' };
 }
 
@@ -55,7 +57,8 @@ function finishRefusedVerb(context: ReceiptContext, error: unknown) {
 }
 
 export function prepareVerbPublication(context: ReceiptContext, observations: PublicationObservations) {
-  const { candidateFacts, issue, decision, settings } = context;
+  const { candidateFacts, issue, decision, settings, input } = context;
+  if (input.command === 'task-triage') observations.issue = issue;
   if (candidateFacts) Object.assign(observations, { candidate: candidateFacts, issue });
   if (decision) { verifyBodyWriter(settings); observations.writerVerified = true; }
 }

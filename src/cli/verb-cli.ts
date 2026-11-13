@@ -12,7 +12,7 @@ export function runVerbCommand(command: string, values: Record<string, string | 
 }
 
 function commandFields(command: string) {
-  return command === 'task-assign' ? ['target-role', 'target-session'] : command === 'task-release' ? ['target-role'] : command === 'task-result' ? ['pr', 'summary'] : ['review', 'decide'].includes(command) ? ['pr', 'verdict', 'notes'] : command === 'deliver' ? ['pr'] : [];
+  return command === 'task-triage' ? ['action', 'reason'] : command === 'task-assign' ? ['target-role', 'target-session'] : command === 'task-release' ? ['target-role'] : command === 'task-result' ? ['pr', 'summary'] : ['review', 'decide'].includes(command) ? ['pr', 'verdict', 'notes'] : command === 'deliver' ? ['pr'] : [];
 }
 
 function meaningInput(command: string, values: Record<string, string | undefined>, positionals: string[]) {

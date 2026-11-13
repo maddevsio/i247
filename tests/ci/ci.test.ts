@@ -153,7 +153,7 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
   }
   const write = vi.fn();
   for (const format of ['json', 'text']) {
-    reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [{ ...job, conclusion: 'timed_out' }] });
+    reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [{ ...job, conclusion: 'timed_out' }] }, { head: { sha: head }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
     runCli(['--format', format, '--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', head, '--run', '42', '--pr', '4', '--ref', 'feature'], write);
     expect(write.mock.calls.at(-1)![0]).toContain('timed_out');
     expect(write.mock.calls.at(-1)![0]).toContain('i247 ci-dispatch');
@@ -220,3 +220,15 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
   expect(ciSnapshot(config(), { project: 'example', sha: head })).toMatchObject({ status, run: { id } });
   });
 }
+
+it.each(['same', 'different', 'later'])('classifies %s-ref cancellation against newer pending work', mode => {
+  const cancelled = { ...run, id: mode === 'later' ? 45 : 42, head_branch: mode === 'different' ? 'other' : run.head_branch, conclusion: 'cancelled' };
+  const pending = { ...run, id: 44, status: 'in_progress', conclusion: null };
+  const pendingJobs = { total_count: 1, jobs: [{ ...job, run_id: 44, status: 'in_progress' }] };
+  const cancelledJobs = { total_count: 1, jobs: [{ ...job, run_id: cancelled.id, conclusion: 'cancelled' }] };
+  reply({ total_count: 2, workflow_runs: [cancelled, pending] },
+    ...(mode === 'later' ? [cancelled, cancelledJobs, pending, pendingJobs] : [pending, pendingJobs, cancelled, cancelledJobs]));
+  const result = ciSnapshot(config(), { project: 'example', sha: head });
+  expect(result.status).toBe('pending');
+  expect(ciNext(result, 'feature').state).toBe(mode === 'same' ? 'superseded' : 'wait');
+});

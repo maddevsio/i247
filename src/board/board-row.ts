@@ -44,7 +44,7 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
   }
   return { issue: task.issue, title: task.title, priority: nativePolicy.taskPriority(project.priorities, option), priorityPolicy: nativePolicy.priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
     pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor: action.actor, action: action.next }, actionable: action.actionable,
-    dependencies: task.dependencies, readiness, source: task.source };
+    sinking: task.sinking, dependencies: task.dependencies, readiness, source: task.source };
 }
 
 function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
