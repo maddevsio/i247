@@ -32,6 +32,7 @@ export type ThrottleLevel = z.infer<typeof level>;
 
 export const throttleReasonSchema = z.object({
   key: z.string(), bucket: z.string(), rule: z.string(), strategy: z.enum(['narrow', 'stop', 'reset']),
+  selectedRemedy: z.string().optional(), skippedRemedies: z.array(z.string()).optional(),
   bankedResets: z.number().int().nonnegative().nullable().optional(),
   cap: z.number().int().positive().nullable(), remaining: percentage.nullable(),
   below: percentage, reset: z.iso.datetime().nullable(), observedAt: z.iso.datetime().nullable(),
