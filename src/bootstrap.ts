@@ -1,5 +1,6 @@
 import { decisionGuidance, policyGuidance, startupValidation, taskHandoffs, workflowGuidance } from './bootstrap-guidance.js';
 import { startupInputs, startupProject } from './bootstrap-project.js';
+import { communicationRules } from './communication.js';
 import type { FactoryConfig } from './config.js';
 
 /** Read-only startup guidance: selecting a role here never grants a runtime identity. */
@@ -9,6 +10,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
   const output = JSON.stringify({
     ...startupProject(context),
     ...startupValidation(context),
+    ...communicationRules(context),
     ...taskHandoffs(context),
     policies: policyGuidance(),
     ...decisionGuidance(context),

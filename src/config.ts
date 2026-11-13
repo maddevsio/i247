@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { throttleSchema } from './throttle-schema.js';
 
 export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record']);
+const language = z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).max(64);
 const identifier = z.string().regex(/^[a-z][a-z0-9_-]*$/);
 const text = z.string().min(1);
 const dictionary = <T extends z.ZodType>(schema: T) => z.record(identifier, schema);
@@ -51,7 +52,7 @@ export const configSchema = z.strictObject({
       until: z.string().regex(/^(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#[1-9][0-9]*$/).nullable(),
       source: z.string().trim().min(1),
     })).refine(rows => unique(rows.map(row => row.id)), 'Rule IDs must be unique').optional(),
-    language: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).max(64).default('en'),
+    language: language.default('en'),
     context: dictionary(text),
     verification: dictionary(z.strictObject({
       target: identifier,
@@ -104,6 +105,8 @@ export const configSchema = z.strictObject({
     .refine(nonempty, 'At least one profile is required'),
   roles: dictionary(z.strictObject({
     profile: identifier,
+    language: language.optional(),
+    agentLanguage: language.optional(),
     candidates: z.array(z.strictObject({ profile: identifier, provider: z.enum(['codex', 'claude', 'opencode', 'kimi']), model: z.string().trim().min(1) })).min(1).max(32).optional(),
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique'),
   })).refine(nonempty, 'At least one role is required'),

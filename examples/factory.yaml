@@ -136,32 +136,39 @@ profiles:
     effort: medium
 roles:
   supervisor:
+    language: ru
+    agentLanguage: en
     profile: supervisor
     permissions:
       - capacity.snapshot
       - github.update
   coordinator:
+    language: en
     profile: coordinator
     permissions:
       - github.update
       - capacity.snapshot
   implementer:
+    language: en
     profile: default
     permissions:
       - github.update
       - verification.run
       - work.submit
   reviewer:
+    language: en
     profile: decision
     permissions:
       - github.decision
       - review.record
   acceptor:
+    language: en
     profile: decision
     permissions:
       - github.decision
       - acceptance.record
   observer:
+    language: en
     profile: default
     permissions:
       - capacity.snapshot

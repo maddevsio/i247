@@ -99,8 +99,9 @@ context on demand, then named documents; it does not inline file contents.
 Projects may set `supervisor: { threadId: <T3-thread-id> }` to name the supervisor
 role channel for coordinator blocking questions. Coordinator briefing reports an
 unconfigured channel explicitly; delivery authority remains configured separately.
-A cancelled or denied tool call is not an owner STOP instruction: retry once,
-then ask the supervisor through that channel. Explicit owner pause/stop still applies.
+See the [transport workaround](docs/coordinator-entry.md#tool-cancellation) for
+cancelled tool calls and [Communication](docs/principles.md#communication) for
+role and channel languages.
 
 Long commands report phases, elapsed time and wait heartbeats on stderr. Use
 `--quiet` to suppress progress, including dependency installation; for Make setup

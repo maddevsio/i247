@@ -16,7 +16,7 @@ it('routes coordinator blocking questions to the configured supervisor in JSON a
   const context = JSON.parse(source);
   expect(context.communication).toBe('Send blocking questions to the supervisor role via t3_thread_send, threadId: supervisor-role-thread.');
   expect(context.coordinationPolicy.toolCancellation).toBe(context.validation.toolCancellation);
-  expect(context.validation.toolCancellation).toBe('A cancelled or denied tool call is not an owner STOP instruction. Retry once, then ask the supervisor through the configured blocking-question channel.');
+  expect(context.validation.toolCancellation).toBe('See docs/coordinator-entry.md#tool-cancellation for the current transport workaround.');
   expect(context.coordinationPolicy.intervention).toContain('Honor direct user intervention, including pause/stop.');
   const text = renderBriefing(source);
   expect(text).toContain(`communication: ${context.communication}`);
