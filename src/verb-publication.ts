@@ -54,7 +54,7 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   progress.commandPhase('issue-label');
   syncIssueStateLabel(settings);
   progress.commandPhase('delivery-record');
-  recordDelivery(settings, pr, after.head.sha, root, closed.body);
+  recordDelivery(settings, pr, after.head.sha, root);
   progress.commandPhase('base-labels');
   refreshOtherPrStateLabels(settings, pr, after.base.ref);
   progress.commandPhase('dependents');
@@ -62,8 +62,9 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   return { promoted, deferred, discoveryError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }
 
-function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, root: string, beforeBody: string) {
+function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, root: string) {
   const endpoint = `${root}/issues/${settings.issue}`;
+  const beforeBody = z.object({ body: z.string() }).parse(github(endpoint)).body;
   const state = readBodyState(beforeBody, `https://github.com/${settings.repository}/issues/${settings.issue}`)!;
   if (state.delivery?.pr !== pr || state.delivery.sha !== sha) {
     state.delivery = { ...state.delivery, pr, sha: sha, at: new Date().toISOString() };
@@ -83,7 +84,7 @@ function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
 
 function prepareDelivery(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
   progress.commandPhase('readiness');
-  if (observations?.candidate) retirePublications(settings, settings.issue);
+  retirePublications(settings, settings.issue);
   const before = observeDeliveryPull(settings, pr);
   if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
   let checked = prCheck(settings, pr, before.head.sha, observations);

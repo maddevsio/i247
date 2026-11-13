@@ -5,6 +5,7 @@ import * as taskCleanup from './task-cleanup.js';
 import { deliverTask, markTaskReady } from './task-delivery-verbs.js';
 import { prepareVerbCandidate } from './task-verb-candidate.js';
 import { observeVerb } from './task-verb-context.js';
+import { githubProgressCounters } from './github-progress.js';
 import { withPhaseProgress } from './command-progress.js';
 import { verbInput, type ActiveVerbInput } from './task-verb-input.js';
 import { verbOperation } from './task-verb-operation.js';
@@ -22,7 +23,7 @@ export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, p
   const input = verbInput.parse(raw);
   if (input.command === 'task-cleanup') return taskCleanup.cleanupTask(config, actor, input.projectId, input.issue, checkout);
   const execute = () => executeTaskVerb(config, actor, input, progress, observations, checkout);
-  return input.command === 'deliver' ? withPhaseProgress('deliver', execute) : execute();
+  return input.command === 'deliver' ? withPhaseProgress('deliver', execute, { counters: githubProgressCounters }) : execute();
 }
 
 function executeTaskVerb(config: FactoryConfig, actor: Actor, input: ActiveVerbInput, progress: ((message: string) => void) | undefined, observations: PublicationObservations, checkout: string | undefined): CommonResult<Result> {
