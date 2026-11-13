@@ -18,12 +18,13 @@ const quota = z.object({
   observed_at: timestamp.nullable(),
   ordinary_usage_allowed: z.boolean().nullable(),
   freshness: z.enum(['live', 'cache_fresh', 'last_known']).nullable().optional(),
-  pools: z.array(z.object({ windows: z.array(window).max(8), credits: z.object({ has_credits: z.boolean().nullable(), unlimited: z.boolean().nullable() }).nullable().optional() })).max(32),
+  resets: z.object({ available_count: z.number().int().nonnegative().nullable(), expires_at: z.array(timestamp).max(128) }).nullable().optional(),
+  pools: z.array(z.object({ windows: z.array(window).max(8), credits: z.object({ has_credits: z.boolean().nullable(), unlimited: z.boolean().nullable(), balance: z.number().finite().nonnegative().nullable().optional() }).nullable().optional() })).max(32),
 });
 
 /** Strip identities, account/catalog metadata, labels and arbitrary source/error strings. */
 export const externalCapacitySchema = z.object({
-  schema_version: z.literal(1), kind: z.literal('agent_capacity_snapshot'), advisory: z.literal(true),
+  schema_version: z.union([z.literal(1), z.literal(2)]), kind: z.literal('agent_capacity_snapshot'), advisory: z.literal(true),
   generated_at: timestamp,
   local_cli: z.array(z.object({ product: z.enum(['codex', 'claude', 'opencode', 'kimi']), quota })).min(1).max(4)
     .refine(entries => new Set(entries.map(entry => entry.product)).size === entries.length, 'Duplicate capacity products'),
