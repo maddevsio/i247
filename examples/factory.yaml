@@ -170,7 +170,7 @@ projects:
         workflow: check.yml
         requiredJobs:
           - check
-      # ADR location here; under readiness: independent review and acceptance purposes.
+      # Decision location here; under readiness: independent review and acceptance purposes.
       decisions:
         review:
           # Profile selection, optional ordered candidates and allowed capabilities.
@@ -263,7 +263,7 @@ projects:
       decisionNotesCharacters: 16000
       taskInputBytes: 60000
     t3ProjectId: example-t3-project
-    # ADR location here; under readiness: independent review and acceptance purposes.
+    # Decision location here; under readiness: independent review and acceptance purposes.
     decisions: docs/adr
     # Durable queue location, polling limits and merge author identity.
     deliveryQueue:

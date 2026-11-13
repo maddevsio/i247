@@ -47,7 +47,7 @@ export const configSchema = z.strictObject({
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
     sinking: sinkingThresholds.optional().describe('Task return and age thresholds; defaults to 3 own returns, 3 external returns and 6 hours.'),
-    decisions: text.default('docs/adr').describe("Independent decision policies or ADR directory."),
+    decisions: text.default('docs/adr').describe("Independent decision policies or architecture decision directory."),
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),
 
     priorities: z.array(z.union([identifier, z.strictObject({ name: identifier.describe("Display name."), option: text.optional().describe("Native GitHub priority option."), rank: z.number().finite().optional().describe("Priority rank; higher ranks go first."),
@@ -97,7 +97,7 @@ export const configSchema = z.strictObject({
         verdicts: z.strictObject({ positive: identifier.describe("Passing decision word."), negative: identifier.describe("Failing decision word.") }).refine(v => v.positive !== v.negative, 'Decision verdicts must differ').default({ positive: 'approve', negative: 'changes' }).describe("Positive and negative decision words."),
         required: z.enum(['all', 'any']).default('any').describe("Whether all or any assigned decisions must pass."), kind: z.enum(['agent', 'human']).default('agent').describe("Agent or reserved human decision kind."),
         guidance: z.enum(['code-review', 'product']).default('code-review').describe("Role decision guidance."), humanHandoff: z.boolean().default(false).describe("Require a For a human section in acceptance notes."),
-      })).refine(values => unique(Object.values(values).flatMap(v => v.roles)), 'Each decision role must select one purpose').optional().describe("Independent decision policies or ADR directory."),
+      })).refine(values => unique(Object.values(values).flatMap(v => v.roles)), 'Each decision role must select one purpose').optional().describe("Independent decision policies or architecture decision directory."),
       taskDefaults: z.strictObject({ scopeLabel: text.describe("Task scope label."), outcomes: outcomeRows.describe("Shared exact-revision delivery outcome rows.") }).optional().describe("Shared issue outcomes and scope label."),
       delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']) }).optional().describe("Inherited project delivery strategy."),
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional().describe("GitHub publication and delivery contract."),

@@ -99,4 +99,4 @@ crossing from a condition tested only with controlled fixtures; never burn quota
 to manufacture a live crossing.
 
 Existing legacy storage is reused in place; new installations use i247. See
-[rename compatibility](adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.
+[rename compatibility](adr/active/i247-compatible-rename.md) for runtime, cache and lock fallback.

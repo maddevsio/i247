@@ -1,6 +1,6 @@
 # CI npm content cache
 
-The [untrusted npm cache decision](adr/active/0022-untrusted-npm-content-cache.md)
+The [untrusted npm cache decision](adr/active/untrusted-npm-content-cache.md)
 records authorization, trust limits and historical evidence from issue #18.
 The sections below describe the current implementation and its fixture tests.
 
@@ -59,8 +59,8 @@ evidence must be observed separately before declaring the issue complete.
 
 Follow [manual CI](manual-ci.md) for candidate dispatch and diagnostics. Cache
 selection cannot skip locked installation or the full quality gate. Historical
-smoke and cloud receipts belong to the [cache ADR](adr/active/0022-untrusted-npm-content-cache.md);
+smoke and cloud receipts belong to the [cache ADR](adr/active/untrusted-npm-content-cache.md);
 they do not establish current-candidate evidence.
 
 Existing legacy storage is reused in place; new installations use i247. See
-[rename compatibility](adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.
+[rename compatibility](adr/active/i247-compatible-rename.md) for runtime, cache and lock fallback.

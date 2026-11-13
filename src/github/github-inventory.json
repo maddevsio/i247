@@ -590,7 +590,7 @@
   {
     "verb": "adr",
     "fixture": "tests/cli/cli.adr-commands.test.ts",
-    "scenario": "local ADR catalog validation",
+    "scenario": "local architecture decision catalog validation",
     "REST": 0,
     "GraphQL": 0,
     "coreCost": 0,

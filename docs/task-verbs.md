@@ -100,7 +100,7 @@ older than the 30-minute CI wait deadline retain admission and show their origin
 recovery instructions as stale. A verb refusal after a persisted start finishes
 its command receipt with exit 2.
 
-See the [owned-evidence decision](adr/active/0020-owned-exact-revision-evidence.md)
+See the [owned-evidence decision](adr/active/owned-exact-revision-evidence.md)
 for the publication and explicit-recovery boundary.
 
 `task-assign` prints the thread title to use: `<role>-<issue>`, with `-c<cycle>`
@@ -299,7 +299,7 @@ publication records carried decisions with their original SHA and evidence owner
 Reruns observe existing merge and closure results before repeating delivery effects.
 
 `--format json` retains the same per-item outcomes and summary; queued CI progress
-goes to stderr. Follow the [owned-evidence decision](adr/active/0020-owned-exact-revision-evidence.md)
+goes to stderr. Follow the [owned-evidence decision](adr/active/owned-exact-revision-evidence.md)
 for resource ownership and explicit recovery.
 
 Supervisor and the configured coordinator can record factory defects:
