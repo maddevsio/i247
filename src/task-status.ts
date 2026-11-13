@@ -1,3 +1,4 @@
+import { unmanagedIssueText } from './markdown-source.js';
 import { repositoryAlias } from './repository-alias.js';
 import type { NativeIssue } from './native-schema.js';
 import { readNativeIssue, nativeDependencies, nativePriority } from './native-read.js';
@@ -184,7 +185,7 @@ function taskDiagnostic(config: StatusConfig, observation: TaskObservation, pare
   // Existing canonical assignments retain their historical requirements contract.
   if (!observation.records.some(item => item.record.kind === 'assignment')) {
     try {
-      const source = issueRequirements(observation.issue.body ?? '');
+      const source = unmanagedIssueText(observation.issue.body ?? '').trim();
       const locale = source.startsWith('## Проблема / цель') ? translations.ru : english;
       taskText(source.trim(), locale, undefined, source.trim().split('\n').at(-1)!.includes('make quick') ? 'quick' : 'full');
     } catch (error) {
