@@ -60,7 +60,7 @@ it('rejects unsupported gate scripts without executing arbitrary commands', () =
   expect(() => runCiPhase('conformance', { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ID: 'dispatch-run' })).toThrow('Unknown CI phase');
   expect(() => runCiPhase('conformance', { ...env, GITHUB_REF_NAME: 'feature', GITHUB_RUN_ID: 'feature-run' })).toThrow('Unknown CI phase');
   for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
-  vi.stubEnv('CANDIDATE_PR', undefined);
+  for (const name of ['CANDIDATE_PR', 'EXPECTED_MERGE', 'EXPECTED_BASE']) vi.stubEnv(name, undefined);
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: 'wrong-sha' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('identity')).toBe(false);
 });

@@ -32,7 +32,7 @@ it('fails a local gate and defaults to conservative selection when observations 
   expect(quickCheck(execute, env)).toBe(false);
   vi.mocked(spawnSync).mockReturnValue({ status: 1, stdout: '', stderr: '' } as ReturnType<typeof spawnSync>);
   // Cover the CLI defaults through a controlled process boundary.
-  for (const name of Object.keys(env)) vi.stubEnv(name, undefined);
+  for (const name of [...Object.keys(env), 'EXPECTED_MERGE', 'EXPECTED_BASE']) vi.stubEnv(name, undefined);
   expect(quickCheck()).toBe(false);
 });
 it('omits build and related tests for verified docs-only changes', () => {
