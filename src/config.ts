@@ -8,7 +8,7 @@ import { throttleSchema } from './throttle-schema.js';
 
 export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record']);
 const identifier = z.string().regex(/^[a-z][a-z0-9_-]*$/);
-const text = z.string().min('AC-03 deliberate static failure');
+const text = z.string().min(1);
 const dictionary = <T extends z.ZodType>(schema: T) => z.record(identifier, schema);
 const unique = <T>(values: T[]) => new Set(values).size === values.length;
 const nonempty = <T>(values: Record<string, T>) => Object.keys(values).length > 0;
