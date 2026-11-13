@@ -9,12 +9,12 @@ it('launches current source from another cwd and npm-style symlinks, preserving 
   try {
     writeFileSync(join(temp.path, 'scripts/install-dependencies.sh'), 'test "$PWD" = "' + temp.path + '"\n');
     symlinkSync(resolve('node_modules'), join(temp.path, 'node_modules'));
-    writeFileSync(join(temp.path, 'src/main.ts'), 'process.stdout.write(JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }));');
+    writeFileSync(join(temp.path, 'src/main.ts'), 'process.stdout.write(JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2), launcher: process.env.I247_INVOKED_LAUNCHER }));');
     const link = join(temp.path, 'installed');
     symlinkSync(join(temp.path, 'bin/i247'), link);
     const result = spawnSync(link, ['task-result', '--summary', '$HOME `literal` $(value X)'], { encoding: 'utf8', cwd: '/tmp' });
     expect(result.status, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ cwd: '/tmp', args: ['--config', join(temp.path, 'examples/factory.yaml'), 'task-result', '--summary', '$HOME `literal` $(value X)'] });
+    expect(JSON.parse(result.stdout)).toEqual({ cwd: '/tmp', launcher: link, args: ['--config', join(temp.path, 'examples/factory.yaml'), 'task-result', '--summary', '$HOME `literal` $(value X)'] });
     writeFileSync(join(temp.path, 'scripts/install-dependencies.sh'), 'exit 7\n');
     expect(spawnSync(link, [], { encoding: 'utf8' }).status).toBe(7);
   } finally { temp.remove(); }

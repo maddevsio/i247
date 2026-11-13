@@ -85,3 +85,19 @@ function entryStderr(expected: string) {
   if (expected === 'domain') return 'refused: Delivery blocked: Missing result Review required\n';
   return 'refused: profiles.default.effort: Invalid input: expected string, received number\n';
 }
+
+it('renders transient refusal with a shell-quoted retry command and exit 2', async () => {
+  vi.resetModules();
+  const { runCli } = await import('../src/cli.js');
+  const { GithubTransient } = await import('../src/github-limit-error.js');
+  vi.mocked(runCli).mockImplementation(() => { throw new GithubTransient('GitHub temporarily unavailable'); });
+  const argv = process.argv;
+  process.argv = ['node', 'main', 'deliver', '--session', "owner's"];
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  try {
+    await import('../src/main.js');
+    expect(stderr.mock.calls[0][0]).toContain("refused: GitHub temporarily unavailable; retry: ");
+    expect(stderr.mock.calls[0][0]).toContain("'deliver' '--session'");
+    expect(process.exitCode).toBe(2);
+  } finally { process.argv = argv; }
+});
