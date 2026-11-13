@@ -59,8 +59,9 @@ snapshot before publishing further evidence; the migration grants no acceptance.
 On interruption or uncertain execution, inspect the reported state and explicitly
 repeat the same command, plan, digest and session. Already completed native
 operations are observed instead of blindly replayed. No external exactly-once or
-cross-issue transaction guarantee is made. A new dry run after successful apply
-must report zero operations and zero cleanup. Verify native status, board order,
+cross-issue transaction guarantee is made. A new dry run after successful apply,
+using a fresh PLAN path, must report zero operations and zero cleanup. Retain the
+original immutable plan for rollback. Verify native status, board order,
 admission and the critical gate before resuming factory writers.
 
 Rollback is a separate approved compensation, first reviewed against the retained

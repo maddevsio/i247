@@ -23,6 +23,8 @@ it('observes native identity, directions and priority without parsing the body o
   expect(process.calls[0].query).not.toMatch(/databaseId|projectCards|body|labels/);
   expect(() => readNativeIssue('another/repo', 1)).toThrow('identity mismatch');
   expect(() => readNativeIssue('org/repo', 0)).toThrow();
+  issue.url = issue.url.replace('/org/repo/', '/ORG/Repo/');
+  expect(readNativeIssue('org/repo', 1).id).toBe(issue.id);
 });
 
 it('paginates outer lists and overflowing relations independently with small bounds', () => {

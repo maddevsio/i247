@@ -68,6 +68,8 @@ it('executes only an approved conversion plan and compensates its native type an
     s.run({ apply: true, digest });
     expect(s.native.issueType?.name).toBe('Task');
     expect(s.source.body.trim()).toBe('Task.');
+    s.run({ plan: `${s.temp.path}/post-apply.json` });
+    expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ dryRun: true, operations: 0, cleanup: [] });
     s.run({ rollback: true, digest });
     expect(s.native.issueType).toBeNull();
     expect(s.source.body).toBe(legacy);

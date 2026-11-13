@@ -5,7 +5,7 @@ import { VerbRefusal } from './verb-refusal.js';
 import { githubExec as execFileSync } from './github-process.js';
 import { z } from 'zod';
 import { github, type ReadinessConfig } from './pr-observation.js';
-import { nativeDependencies, readNativeIssue } from './native-read.js';
+import { nativeDependencies, readNativeIssue, nativeInRepository } from './native-read.js';
 import { requireNativeDependencies } from './native-admission.js';
 
 const issueSchema = z.object({ number: z.number().int().positive(), body: z.string().nullable(), state: z.enum(['open', 'closed']), labels: z.array(z.object({ name: z.string() })) });
@@ -41,7 +41,7 @@ export function readyDependents(settings: ReadinessConfig) {
   let issues: z.infer<typeof issueSchema>[];
   try {
     const native = readNativeIssue(settings.repository, settings.issue);
-    const dependents = native.blocking.nodes.filter(issue => issue.state === 'OPEN' && issue.url === `https://github.com/${settings.repository}/issues/${issue.number}`);
+    const dependents = native.blocking.nodes.filter(issue => issue.state === 'OPEN' && nativeInRepository(settings.repository, issue));
     issues = dependents.map(issue => issueSchema.extend({ number: z.literal(issue.number) }).parse(github(`repos/${settings.repository}/issues/${issue.number}`)));
   } catch (error) {
     return { promoted: [], deferred: [], discoveryError: promotionError(error) };

@@ -108,11 +108,12 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
 }
 
 function completeEdit(edit: ReturnType<typeof prepareEdit>) {
-  const { schema, endpoint, source, state, settings, protection, original, labels, normalizedLabels, receipt } = edit;
+  const { schema, endpoint, source, state, settings, protection, original, normalizedLabels, receipt } = edit;
   let { body } = edit;
   const latest = schema.parse(github(endpoint));
   if (latest.body !== bodyState.replaceBodyState(source, state, settings.metadataBudgetBytes, undefined, protection) || JSON.stringify(latest.labels) !== JSON.stringify(original.labels)) throw new VerbRefusal('Issue changed before edit completion; inspect before retry');
-  nativeTasks.publishTaskNative(edit.project, edit.number, edit.intent, receipt.id, edit.actor.sessionId);
+  const publication = nativeTasks.publishTaskNative(edit.project, edit.number, edit.intent, receipt.id, edit.actor.sessionId);
+  const labels = nativeTasks.taskAdmissionLabels(edit.project, edit.number, latest.labels, edit.requestedState, publication.native);
   const refreshed = schema.parse(github(endpoint));
   if (refreshed.body !== latest.body || JSON.stringify(refreshed.labels) !== JSON.stringify(latest.labels)) throw new VerbRefusal('Issue changed during native edit; inspect before retry');
   body = bodyState.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
@@ -127,7 +128,7 @@ function completeEdit(edit: ReturnType<typeof prepareEdit>) {
     github(endpoint, { body, labels });
     if (schema.parse(github(endpoint)).body !== body) throw new VerbRefusal('Task edit completion readback mismatch; inspect before retry');
   }
-  return { ...edit, body };
+  return { ...edit, body, labels };
 }
 
 function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: string) => void) {

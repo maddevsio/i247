@@ -1,0 +1,32 @@
+import { assign, verbState } from './task-verb-fixture.js';
+import { expect, it } from 'vitest';
+import { setNativePriority } from './native-fixture.js';
+
+it('rechecks native prerequisites before primary assignment even when labels and body are unchanged', () => {
+  const native = verbState.f.native.issues.get(8)!;
+  const before = verbState.f.issues.get(8)!.body;
+  native.blockedBy.nodes = [verbState.f.native.issues.get(11)!];
+  expect(() => assign('implementer', 'new-owner')).toThrow('Open native dependencies');
+  expect(verbState.f.issues.get(8)!.body).toBe(before);
+  expect(verbState.f.calls.every(call => !call.patch)).toBe(true);
+  // Independent review remains available while prerequisite work continues.
+  expect(() => assign('reviewer')).not.toThrow();
+});
+
+it('refuses missing native type and a closure observed before primary assignment', () => {
+  const native = verbState.f.native.issues.get(8)!;
+  native.issueType = null;
+  expect(() => assign('implementer', 'new-owner')).toThrow('Native issue type missing');
+  native.state = 'CLOSED';
+  expect(() => assign('implementer', 'new-owner')).toThrow('Only open native tasks');
+  expect(verbState.f.calls.every(call => !call.patch)).toBe(true);
+});
+
+it('refuses removed organization options before resolving native reserve privilege', () => {
+  const { f } = verbState;
+  f.config.projects.example.priorities = [{ name: 'critical', useCapacityReserve: true }];
+  setNativePriority(f.native.issues.get(8)!, 'Urgent');
+  f.native.catalog.field.options = [];
+  expect(() => assign()).toThrow('Priority option Urgent missing');
+  expect(f.calls.some(call => call.patch)).toBe(false);
+});

@@ -81,7 +81,7 @@ function finalOperations(operations: NativeOperation[]) { return new Map(operati
 function mutationTarget(plan: NativePlan, operation: NativeOperation) {
   const target = plan.targets[operation.issue];
   if (!target) throw new VerbRefusal('Native operation target missing from approved plan');
-  if (target.repository !== plan.repository) throw new VerbRefusal('Native mutation target outside configured repository');
+  if (target.repository.toLowerCase() !== plan.repository.toLowerCase()) throw new VerbRefusal('Native mutation target outside configured repository');
   return target;
 }
 function observeTarget(plan: NativePlan, operation: NativeOperation) {

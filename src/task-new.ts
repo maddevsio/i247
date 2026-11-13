@@ -40,14 +40,14 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
     command = state.requests.find(receipt => receipt.digest === command.digest)!;
   }
   if (!found || command.command!.finishedAt === null) {
-    nativeTasks.publishTaskNative(project, result.number, intent, command.id, String(values.session));
+    const publication = nativeTasks.publishTaskNative(project, result.number, intent, command.id, String(values.session));
     state.issue = result.html_url;
     command.command!.issue = result.number;
     finishCommand(command, new Date().toISOString(), 0);
     state.updatedAt = command.command!.finishedAt!;
     state.version++;
     const latest = creationPreflight(endpoint, preflight.body);
-    const labels = nativeTasks.taskAdmissionLabels(project, result.number, latest.labels, requestedState);
+    const labels = nativeTasks.taskAdmissionLabels(project, result.number, latest.labels, requestedState, publication.native);
     const completedBody = replaceBodyState(preflight.body, state, readiness.metadataBudgetBytes);
     execFileSync('gh', ['api', '--method', 'PATCH', endpoint, '--input', '-'], { encoding: 'utf8', input: JSON.stringify({ body: completedBody, labels }) });
     const observed = JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8' })) as { body: string; labels: { name: string }[] };

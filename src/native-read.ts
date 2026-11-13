@@ -57,11 +57,15 @@ export function nativePriority(issue: Pick<NativeIssue, 'issueFieldValues'>, fie
 }
 
 export function assertNativeIdentity(repository: string, number: number, issue: Pick<NativeIssue, 'number' | 'url'>) {
-  if (issue.number !== number || issue.url !== `https://github.com/${repository}/issues/${number}`) throw new VerbRefusal('Native issue identity mismatch');
+  if (issue.number !== number || !nativeInRepository(repository, issue)) throw new VerbRefusal('Native issue identity mismatch');
 }
 
 function validateRelationCollections(issue: NativeIssue) {
   for (const relation of [issue.blockedBy, issue.blocking, issue.subIssues]) {
     if (new Set(relation.nodes.map(node => node.id)).size !== relation.nodes.length) throw new VerbRefusal('Native relation collection duplicated; re-observe');
   }
+}
+
+export function nativeInRepository(repository: string, issue: Pick<NativeIssue, 'number' | 'url'>) {
+  return issue.url.toLowerCase() === `https://github.com/${repository}/issues/${issue.number}`.toLowerCase();
 }

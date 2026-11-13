@@ -1,5 +1,5 @@
 import { githubGraphqlQuota } from './github-graphql.js';
-import { priorityPolicy } from './native-policy.js';
+import { priorityPolicy, validatePriorityCatalog } from './native-policy.js';
 import { nativePriority, readNativeIssue } from './native-read.js';
 import { nativeCatalog } from './native-catalog.js';
 import { requireNativeDependencies } from './native-admission.js';
@@ -19,6 +19,7 @@ function checkAssignmentReserve(context: ReceiptContext, input: AssignmentInput)
   const native = readNativeIssue(settings.repository, input.issue);
   if (!Object.values(context.policies).some(policy => policy.roles.includes(input.targetRole))) requireNativeDependencies(native);
   const catalog = nativeCatalog(settings.repository);
+  validatePriorityCatalog(config.projects[input.projectId].priorities, catalog);
   const core = githubProcess.githubCore();
   const { reserve, graphqlReserve } = config.projects[input.projectId].capacity.github;
   const graphql = githubGraphqlQuota();

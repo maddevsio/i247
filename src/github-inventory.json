@@ -396,13 +396,13 @@
     "fixture": "tests/task-edit.test.ts",
     "scenario": "edit assigned requirements",
     "REST": 12,
-    "GraphQL": 5,
+    "GraphQL": 6,
     "coreCost": 12,
     "coreUnknown": false,
-    "graphqlCost": 5,
+    "graphqlCost": 6,
     "graphqlUnknown": false,
-    "estimatedGraphqlCost": 5,
-    "secondaryCost": 29,
+    "estimatedGraphqlCost": 6,
+    "secondaryCost": 30,
     "writes": 3
   },
   {

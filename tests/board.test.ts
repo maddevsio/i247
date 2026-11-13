@@ -1,11 +1,11 @@
+import { expect, it, vi } from 'vitest';
 import { boardState, body, header, issue, native, owned, pull, receipt } from './board-fixture.js';
-import * as ownerBoard from '../src/board.js';
+import { projectBoard } from '../src/board.js';
 import * as ci from '../src/ci.js';
-import * as ownerOutputBoard from '../src/output/board.js';
+import * as output from '../src/output/board.js';
 import { nativeCiEvidence } from './fixture.js';
 import { bodyTime } from './github-fixture.js';
 import { nativeTaskFixture } from './native-fixture.js';
-import { expect, it, vi } from 'vitest';
 
 it('aggregates the complete workflow with one read per collection and unique CI head', () => {
   const started = owned(2);
@@ -14,7 +14,7 @@ it('aggregates the complete workflow with one read per collection and unique CI 
   boardState.issues = [issue(1), issue(2, started), ...[3, 4, 5, 6].map(n => issue(n, owned(n, n - 3))), issue(7, null, header('#8')), issue(8), issue(9, null, body, 'closed')];
   native(7).blockedBy.nodes = [nativeTaskFixture(8)];
   boardState.pulls = [3, 4, 5, 6].map(n => pull(n));
-  const board = ownerBoard.projectBoard(boardState.config, 'example', Date.parse(bodyTime));
+  const board = projectBoard(boardState.config, 'example', Date.parse(bodyTime));
   board.tasks.sort((a, b) => a.issue - b.issue);
   expect(board.tasks.map(t => t.next.action)).toEqual(['Verify admission and assign implementer', 'Implement candidate', 'Publish task-result (CI green)',
     'Obtain independent review', 'Obtain independent acceptance', 'Run guarded deliver', 'Wait for dependencies; inspect task-status', 'Verify admission and assign implementer']);
@@ -22,7 +22,7 @@ it('aggregates the complete workflow with one read per collection and unique CI 
   expect(board.tasks[5].readiness?.blockers).toContainEqual(expect.objectContaining({ criterion: 'Base ancestry unknown' }));
   expect(boardState.calls).toHaveLength(3);
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(1);
-  const text = ownerOutputBoard.renderBoard(board);
+  const text = output.renderBoard(board);
   expect(text).toContain('(started)'); expect(text).toContain('PR#103@aaaaaaaa');
   expect(text.split('\n').filter(line => line.startsWith('#')).length).toBe(board.tasks.length + board.actionable.length);
 });
@@ -35,7 +35,7 @@ it('preserves unknown sources, dependencies, conflicts, stale evidence and publi
   native(2).blockedBy.nodes = [nativeTaskFixture(99)];
   native(6).blockedBy.nodes = [{ ...nativeTaskFixture(7), state: 'CLOSED' }];
   boardState.pulls = [pull(3), { ...pull(3), number: 200 }, pull(4)];
-  const board = ownerBoard.projectBoard(boardState.config, 'example');
+  const board = projectBoard(boardState.config, 'example');
   board.tasks.sort((a, b) => a.issue - b.issue);
   expect(board.tasks).toHaveLength(6);
   expect(board.tasks[0].next.action).toContain('not a factory task'); expect(board.tasks[1].dependencies.items[0].state).toBe('open');
@@ -47,11 +47,11 @@ it('routes failed CI, draft delivery and absent owner facts conservatively', () 
   boardState.issues = [issue(1, owned(1)), issue(2, owned(2, 1)), issue(3, owned(3, 3)), issue(4, null)];
   boardState.pulls = [pull(1), pull(2), pull(3, true), pull(4)];
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
-  let board = ownerBoard.projectBoard(boardState.config, 'example');
+  let board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].next.action).toContain('after CI'); expect(board.tasks[1].next.action).toContain('CI');
   expect(board.tasks[3].next.actor).toBe('coordinator');
   vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
-  board = ownerBoard.projectBoard(boardState.config, 'example'); expect(board.tasks[2].next.action).toContain('draft');
+  board = projectBoard(boardState.config, 'example'); expect(board.tasks[2].next.action).toContain('draft');
 });
 
 it('links canonical candidate evidence even when PR prose is absent', () => {
@@ -60,7 +60,7 @@ it('links canonical candidate evidence even when PR prose is absent', () => {
   state.progress!.evidence = [candidate.html_url];
   boardState.issues = [issue(1, state), issue(2, null, null)];
   boardState.pulls = [candidate, pull(2)];
-  const board = ownerBoard.projectBoard(boardState.config, 'example');
+  const board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].pr?.number).toBe(candidate.number);
   expect(board.tasks[1].marks['TASK-RESULT']).toBe('unknown');
 });
@@ -71,7 +71,7 @@ it('respects configured decisions that make an otherwise optional criterion requ
   settings.decisions = { audit: { roles: ['reviewer'], criterion: 'TASK-REVIEW', marker: 'Audit',
     verdicts: { positive: 'approve', negative: 'changes' }, humanHandoff: false, required: 'any', kind: 'agent', guidance: 'code-review' } };
   boardState.issues = [issue(1, owned(1, 1))]; boardState.pulls = [pull(1)];
-  expect(ownerBoard.projectBoard(boardState.config, 'example').tasks[0].next.action).toContain('review');
+  expect(projectBoard(boardState.config, 'example').tasks[0].next.action).toContain('review');
 });
 
 it('routes an otherwise complete conflicting candidate to its implementer before delivery', () => {
@@ -80,7 +80,7 @@ it('routes an otherwise complete conflicting candidate to its implementer before
   candidate.mergeable_state = 'dirty';
   boardState.issues = [issue(1, owned(1, 3))];
   boardState.pulls = [candidate];
-  const board = ownerBoard.projectBoard(boardState.config, 'example');
+  const board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].next).toEqual({ actor: 'implementer-1',
     action: '⚠ conflicts with main: merge origin/main and resolve conflicts; rerun CI, task-result' });
   expect(board.tasks[0].actionable).toBe(true);
@@ -88,11 +88,11 @@ it('routes an otherwise complete conflicting candidate to its implementer before
 it('keeps unlinked null PR bodies and novel integration states conservative without CI fanout', () => {
   boardState.issues = [issue(1, owned(1, 1))];
   boardState.pulls = [{ ...pull(1), mergeable_state: 'new_state' }, { ...pull(2), body: null }];
-  let board = ownerBoard.projectBoard(boardState.config, 'example');
+  let board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].readiness?.wait).toContain('mergeability unknown');
   boardState.config.projects.example.githubReadiness!.taskDefaults!.outcomes = boardState.config.projects.example.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'ci');
   vi.mocked(ci.ciSnapshot).mockClear();
-  board = ownerBoard.projectBoard(boardState.config, 'example');
+  board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].pr?.number).toBe(101);
   expect(ci.ciSnapshot).not.toHaveBeenCalled();
 });

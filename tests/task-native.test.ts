@@ -3,7 +3,7 @@ vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { taskNativeIntent, taskNativeKey, publishTaskNative, prepareTaskNative, taskAdmissionLabels } from '../src/task-native.js';
 import { configuration } from './fixture.js';
-import { catalogFixture, nativeFixture, nativePage, nativeProcess, nativeRate } from './native-fixture.js';
+import { catalogFixture, nativeFixture, nativePage, nativeProcess, nativeRate, nativeProjectFixture } from './native-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 import { acquireLock } from '../src/node-lock.js';
 
@@ -88,4 +88,23 @@ it('preflights native cycles, explicit relation clears, type validation and admi
   expect(() => taskNativeIntent('org/repo', { type: '' }, ['high'], false)).toThrow('ISSUE_TYPE');
   expect(() => prepareTaskNative(project, { type: 'Missing' })).toThrow('issue type Missing');
   expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
+});
+
+it('preserves a concurrent native dependency and refuses to complete an older replacement intent', () => {
+  const { temp, config } = nativeProjectFixture('task-native-drift-');
+  try {
+    const { issue, process } = scenario();
+    const project = config.projects.example; issue.issueType = { id: 'task', name: 'Task' };
+    const transport = process.execute.getMockImplementation()!;
+    let reads = 0;
+    process.execute.mockImplementation((command, args, options) => {
+      const query = command === 'gh' ? JSON.parse(String((options as { input: string }).input)).query : '';
+      if (query.includes('issue(number:1)') && ++reads === 2) issue.blockedBy.nodes = [nativeFixture(2)];
+      return transport(command, args, options);
+    });
+    expect(() => publishTaskNative(project, 1, { blockedBy: [] }, 'replace', 'session')).toThrow('intent changed during publication');
+    expect(() => publishTaskNative(project, 1, { blockedBy: [] }, 'replace', 'session')).toThrow('intent changed during publication');
+    expect(issue.blockedBy.nodes[0].number).toBe(2);
+    expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
+  } finally { temp.remove(); }
 });
