@@ -51,7 +51,7 @@ export function issue(number: number, state: ownerGithubBody.BodyState | null = 
 }
 
 export function pull(number: number, draft = false) {
-  return { number: number + 100, body: `Closes #${number}`, html_url: `https://github.com/maddevsio/project-24-7/pull/${number + 100}`,
+  return { number: number + 100, body: `Closes #${number}`, html_url: `https://github.com/maddevsio/i247/pull/${number + 100}`,
     state: 'open', merged: false, draft, mergeable: true as boolean | null, mergeable_state: 'clean', merge_commit_sha: null, head: { sha: ownerFixture.candidateSha, ref: 'feature' }, user: { login: 'author' } };
 }
 
@@ -63,7 +63,7 @@ beforeEach(() => {
     const endpoint = args![1]; boardState.calls.push(endpoint);
     if (endpoint === 'graphql') {
       const request = JSON.parse(String(options?.input));
-      const data = request.query.includes('organization(') ? nativeGithubFixture('maddevsio/project-24-7').respond(request.query) : boardGraphql(boardState.issues, boardState.pulls, request.query);
+      const data = request.query.includes('organization(') ? nativeGithubFixture('maddevsio/i247').respond(request.query) : boardGraphql(boardState.issues, boardState.pulls, request.query);
       return JSON.stringify({ data });
     }
     if (/\/issues\/\d+$/.test(endpoint)) return JSON.stringify(boardState.issues.find(row => (row as { number: number }).number === Number(endpoint.split('/').at(-1))));

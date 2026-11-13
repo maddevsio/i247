@@ -1,3 +1,4 @@
+import { repositoryAlias, closesIssue } from './repository-alias.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { taskLabelEqual } from './policy.js';
@@ -51,8 +52,8 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
   supersedePublications(contract, observation.metadata, observePull, issue.body ?? '');
   const task = projectTaskFacts(contract, observation, nativeDependencies(issue.native), now, observePull, issue.native.issueType);
-  const candidates = pulls.filter(pull => task.progress?.refs.includes(pull.html_url)
-    || new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${settings.repository}/issues/|#)${issue.number}\\b`, 'i').test(pull.body ?? ''));
+  const candidates = pulls.filter(pull => task.progress?.refs.map(repositoryAlias).includes(repositoryAlias(pull.html_url))
+    || closesIssue(pull.body ?? '', settings.repository, issue.number));
   const listed = candidates.length === 1 ? candidates[0] : null;
   const pull = listed;
   const integration = pull ? prIntegration(pull, null, task.owner) : null;

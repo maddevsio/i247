@@ -1,3 +1,4 @@
+import { storagePath } from './storage-path.js';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
@@ -8,7 +9,7 @@ import type { ThrottleConfig } from './throttle-schema.js';
 export function throttleSource(policy: ThrottleConfig, snapshot: CapacitySnapshot): string[] {
   if (snapshot.source === 'command') return ['external'];
   const cache = process.env.XDG_CACHE_HOME;
-  const directory = join(cache && isAbsolute(cache) ? cache : join(homedir(), '.cache'), 'project-24-7', 'capacity');
+  const directory = join(storagePath(cache && isAbsolute(cache) ? cache : join(homedir(), '.cache')), 'capacity');
   return Object.keys(policy.providers).map(product => {
     if (snapshot.products.find(entry => entry.product === product)?.quota.reason === 'credential_changed') return product + ':changed';
     try {

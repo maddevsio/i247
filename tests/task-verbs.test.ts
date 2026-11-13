@@ -37,7 +37,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   const assignment = assign('implementer', data.actors.implementer.sessionId);
   expect(assign('implementer', data.actors.implementer.sessionId).requestId).toBe(assignment.requestId);
   run('task-start'); run('task-start');
-  expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenCalledWith('maddevsio/project-24-7', 8, verbState.f.state().assignment!.id, data.actors.implementer, undefined, undefined);
+  expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenCalledWith('maddevsio/i247', 8, verbState.f.state().assignment!.id, data.actors.implementer, undefined, undefined);
   const result = run('task-result', { pr: 17, summary: 'Verified implementation' });
   expect(verbState.f.state().progress?.evidence).toContain('https://github.com/run/42');
   verbState.f.checks[0].conclusion = 'failure';
