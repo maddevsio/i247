@@ -39,7 +39,7 @@ imports remain analyzed; no finding category, export check or source path is
 excluded. Main archives and candidates use the same entry declarations.
 
 Conformance adds three external entry roots: `vitest.conformance.config.ts` is
-loaded by `npm run conformance`; `tests/conformance/transport.mjs` and `process.mjs`
+loaded by `npm run conformance`; `tests/fixtures/conformance/transport.mjs` and `process.mjs`
 are copied into disposable PATH directories by the test runner and executed as
 recorded GitHub, Git, npm and runtime-smoke process boundaries. Their imports and
 entry exports remain analyzed.
@@ -98,3 +98,11 @@ in #167 are:
 Tests follow these boundaries with common fixtures for shared transport and state.
 The task-header and priority algorithms retain their existing behavior pending
 replacement by native GitHub fields in #281.
+
+The organisation gate runs in both `make quick` and `make check`. Source domains
+live below `src/`; `.organisation.json` lists permitted top-level entry points and
+sets the maximum immediate file count per directory (64). Tests mirror source
+paths: `tests/task/task-status.test.ts` owns `src/task/task-status.ts`, and
+`task-status.requirements.test.ts` is a named variant of that same owner. Shared
+helpers and data live in `tests/fixtures/`. Every test must name an existing source
+owner; fixture helpers are counted toward their directory's file limit too.

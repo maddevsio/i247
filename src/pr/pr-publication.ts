@@ -1,0 +1,64 @@
+import { createHash } from 'node:crypto';
+import type { Actor } from '../config/authorization.js';
+import { ciSnapshot } from '../ci/ci.js';
+import { refusePendingPublication } from '../github/github-body.js';
+import * as issueWriter from '../github/issue-writer.js';
+import * as markdownSource from '../cli/markdown-source.js';
+import { observePublication } from './pr-candidate-observation.js';
+import { observeCi } from './pr-ci-observation.js';
+import * as prObservation from './pr-observation.js';
+import type { PublicationObservations } from './pr-publication-types.js';
+import { readbackFacts } from './pr-publication-types.js';
+import { end, readinessMarkdown, replaceReadiness, start } from './pr-readiness-markdown.js';
+import { prStatus } from './pr-readiness.js';
+import { writePrStateLabel } from './pr-state-label.js';
+import { supersedePublications } from '../publication/publication-state.js';
+
+/** Compare candidate identity and body; GitHub recomputes integration facts asynchronously. */
+export function samePull(actual: prObservation.PrObservation['pull'], expected: prObservation.PrObservation['pull']) {
+  const normalized = (pull: prObservation.PrObservation['pull']) => ({
+    number: pull.number, head: { sha: pull.head.sha, ref: pull.head.ref }, base: pull.base?.sha,
+    state: pull.state, draft: pull.draft, merged: pull.merged,
+    merge_commit_sha: pull.merged ? pull.merge_commit_sha : null, body: pull.body,
+  });
+  return JSON.stringify(normalized(actual)) === JSON.stringify(normalized(expected));
+}
+
+/** Explicit sole-writer publication: observe, guard, mutate once, then exact readback. */
+export function publishReadiness(config: prObservation.ReadinessConfig, number: number, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, actor?: Actor) {
+  return issueWriter.withIssueWriter(config.repository, config.issue, () => {
+    const result = publishWithJobs(config, number, new Map(), expectedHead, prose, undefined, actor);
+    writePrStateLabel(config, number, result.stateLabel);
+    return result;
+  });
+}
+
+export function publishWithJobs(config: prObservation.ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, observations?: PublicationObservations, actor?: Actor, observed?: prObservation.PrObservation) {
+  const first = observePublication(config, number, actor, observed);
+  if (expectedHead !== undefined && first.pull.head.sha !== expectedHead) throw new Error('Publication candidate SHA is stale');
+  const firstCi = observeCi(config, first, completedJobs, observations);
+  const status = prStatus(config, first, firstCi);
+  const section = readinessMarkdown(status);
+  const current = first.pull.body ?? '';
+  let body: string;
+  if (prose) body = guardedProse(config, first, current, section, prose);
+  else body = replaceReadiness(current, section);
+  if (body === current) return { changed: false, url: first.pull.html_url, head: first.pull.head.sha, stateLabel: status.stateLabel, [readbackFacts]: first };
+  prObservation.github(`repos/${config.repository}/pulls/${number}`, { body });
+  const readback = { ...first, pull: prObservation.observePull(config, number) };
+  if (!samePull(readback.pull, { ...first.pull, body })) throw new Error('Publication readback mismatch; outcome uncertain, inspect before explicit retry');
+  return { changed: true, url: first.pull.html_url, head: first.pull.head.sha, stateLabel: status.stateLabel, [readbackFacts]: readback };
+}
+
+function guardedProse(config: prObservation.ReadinessConfig, first: prObservation.PrObservation, current: string, section: string, prose: { text: string; expectedBodyHash: string }): string {
+  supersedePublications(config, first.metadata);
+  refusePendingPublication(first.metadata);
+  if (Buffer.byteLength(prose.text) > 32768 || prose.text.includes(start) || prose.text.includes(end)) throw new Error('Invalid guarded prose input');
+  const desired = replaceReadiness(prose.text, section);
+  if (createHash('sha256').update(current).digest('hex') !== prose.expectedBodyHash) {
+    const existing = markdownSource.managedSection(current, start, end);
+    const outside = existing ? current.slice(0, existing.start) + current.slice(existing.end) : current;
+    if (outside !== replaceReadiness(prose.text, '')) throw new Error('Prose body hash changed; reconcile before explicit retry');
+  }
+  return desired;
+}

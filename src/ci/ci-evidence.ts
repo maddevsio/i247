@@ -1,0 +1,52 @@
+import { z } from 'zod';
+import type { FactoryConfig } from '../config/config.js';
+
+export const sha = z.string().regex(/^[a-f0-9]{40}$/);
+const id = z.number().int().positive();
+const timestamp = z.iso.datetime();
+const state = { status: z.string(), conclusion: z.string().nullable() };
+export const runSchema = z.object({
+  id, head_sha: sha, head_branch: z.string(), path: z.string(), event: z.string(), run_attempt: id,
+  ...state, created_at: timestamp, updated_at: timestamp, html_url: z.url(),
+});
+export const jobSchema = z.object({
+  id, run_id: id, run_attempt: id, head_sha: sha, name: z.string(), ...state,
+  steps: z.array(z.object({ name: z.string(), status: z.string(), conclusion: z.string().nullable() })).optional(),
+  started_at: timestamp.nullable(), completed_at: timestamp.nullable(),
+  html_url: z.url(), runner_name: z.string().nullable(), labels: z.array(z.string()),
+});
+export const requestSchema = z.object({
+  sha, run: z.string().regex(/^[1-9][0-9]*$/).or(z.literal('')).default(''),
+  mode: z.enum(['head', 'pr-merge']).default('head'),
+  pr: z.string().regex(/^[1-9][0-9]*$/).or(z.literal('')).default(''),
+}).refine(input => input.mode === 'head' || input.pr !== '' && input.run !== '', 'pr-merge requires PR and run');
+export type Status = 'no-run' | 'pending' | 'success' | 'failure' | 'cancelled' | 'stale' | 'unavailable';
+
+export type CiRun = z.infer<typeof runSchema>;
+export type CiJob = z.infer<typeof jobSchema>;
+export type CiInput = z.infer<typeof requestSchema>;
+export type CiConfig = { ciSource?: NonNullable<FactoryConfig['projects'][string]['githubReadiness']>['ciSource'] } & { requiredChecks?: string[] } & Partial<Pick<FactoryConfig, 'projects'>>;
+export type CiRequest = { sha?: string; run?: string; mode?: string; pr?: string; project?: string };
+
+export function ciEvidence(config: CiConfig, request: CiRequest, input: CiInput) {
+  const readiness = selectedReadiness(config, request);
+  const source = readiness?.ciSource;
+  const required = readiness?.requiredChecks ?? source?.requiredJobs ?? [];
+  const evidence = {
+    source: 'github-actions/gh-api', observed_at: new Date().toISOString(),
+    repository: source?.repository ?? null, workflow: source?.workflow ?? null, required_jobs: required,
+    project: request.project ?? '', candidate_sha: input.sha, identity: input.mode, pr: input.pr, requested_run: input.run,
+    tested_sha: null as string | null, run: null as z.infer<typeof runSchema> | null,
+    jobs: [] as z.infer<typeof jobSchema>[],
+  };
+  return { source, required, evidence };
+}
+export type CiEvidence = ReturnType<typeof ciEvidence>['evidence'];
+export function ciResult(evidence: CiEvidence, status: Status, reason: string) {
+  return { ...evidence, status, reason };
+}
+
+function selectedReadiness(config: CiConfig, request: CiRequest) {
+  if (request.project !== undefined && (!request.project || !config.projects || !Object.hasOwn(config.projects, request.project))) throw new Error('Unknown project');
+  return  request.project === undefined ? config : config.projects![request.project].githubReadiness;
+}

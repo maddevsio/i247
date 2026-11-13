@@ -1,0 +1,31 @@
+import { afterAll, expect, vi } from 'vitest';
+import { runMain } from '../../src/cli/main-entry.js';
+import { fixtureConfigFile } from './fixture.js';
+
+export const fixtureFile = fixtureConfigFile();
+afterAll(fixtureFile.remove);
+
+export async function invokeMain(args: string[]) {
+  const previous = process.exitCode;
+  const path = process.env.PATH;
+  const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  process.exitCode = undefined;
+  process.env.PATH = '';
+  try {
+    await runMain(['--quiet', ...args], new URL('../../src/main.ts', import.meta.url).href);
+    return { status: process.exitCode ?? 0, stdout: stdout.mock.calls.map(call => String(call[0])).join(''), stderr: stderr.mock.calls.map(call => String(call[0])).join('') };
+  } finally {
+    process.exitCode = previous;
+    process.env.PATH = path;
+    stdout.mockRestore();
+    stderr.mockRestore();
+  }
+}
+
+export function expectSingleRefusal(result: { status: number | null; stdout: unknown; stderr: unknown }) {
+  expect(result.status).toBe(2);
+  expect(result.stdout).toBe('');
+  expect(String(result.stderr).trim().split('\n')).toHaveLength(2);
+  expect(result.stderr).toContain('github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
+}
