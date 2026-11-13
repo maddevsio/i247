@@ -168,7 +168,7 @@ Codex uses the local `codex app-server` account/rate-limit read endpoints; Claud
 read-only OAuth usage with credentials from `$CLAUDE_CONFIG_DIR/.credentials.json`
 or `~/.claude/.credentials.json`. Tokens are never refreshed, logged or cached.
 Read `products[].quota` for windows, Codex banked reset counts/expiries and credit
-balances, and `observed_at`/`freshness`. Resets and balances are display only;
+balances, and `observed_at`/`freshness`. Capacity observations are read-only; coordinator-only `capacity-reset` consumes banked resets through configured ordered throttle remedies (see [capacity](docs/capacity.md)). Resets and balances in ordinary observations are display only;
 unexposed values remain unknown.
 OpenCode reads the active local Go credential and its usage endpoint; Kimi reads its
 2.x OAuth store, using an explicitly configured `KIMI_API_KEY` only after OAuth expiry.

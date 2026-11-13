@@ -38,7 +38,7 @@ function legacyWindows(input: Usage, base: Pools[number]['windows']) {
   }
 }
 
-function claudeUsage(raw: unknown) {
+export function claudeUsage(raw: unknown) {
   const input = usageSchema.parse(raw);
   const base: Pools[number]['windows'] = [];
   const scoped: Pools = [];
