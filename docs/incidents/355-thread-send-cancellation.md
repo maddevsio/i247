@@ -1,7 +1,7 @@
-# T3 report draft: queued thread sends return synthetic owner STOP
+# T3 report for supervisor submission: queued thread sends return synthetic owner STOP
 
-Prepared for T3 maintainers; not filed from this implementation session because
-no supported report publisher is available. Factory tracking: [#355](https://github.com/maddevsio/i247/issues/355).
+Final report text prepared for the supervisor to file with T3 maintainers.
+It has not been posted outside this repository. Factory tracking: [#355](https://github.com/maddevsio/i247/issues/355).
 Investigation base: `2752ddc9` (2026-11-13). No host transport code was changed.
 
 ## Observed result and limits
@@ -95,15 +95,22 @@ not expose those internals, so a transport root cause remains unproven.
 
 ## Factory containment and acceptance handoff
 
-The briefing hook performs one silent recovery attempt with identical arguments
-and key; only a second failure is escalated, with both item IDs and delivery
+Initial sends must carry a stable clientRequestId. If a failed original send
+had no ID, the hook forbids retry and reports delivery unknown. For an original
+send with an ID, the briefing hook performs one silent recovery attempt with
+identical arguments and key; only a second failure is escalated, with both item IDs and delivery
 unknown. A real owner pause/stop takes precedence. No generic factory writes,
 launches or unrelated tools gain automatic retry authority from this hook.
 
 This is the explicitly scoped briefing-hook option, not a programmatic transport
 wrapper: factory CLI does not own T3 tool invocation. It cannot guarantee host
-exception interception or exactly-once execution. Tests verify the hook reaches
-all role briefings, including inline decision output. Live efficacy remains to
-be established by AC-02: after delivery, a coordinator session of at least one
+exception interception or exactly-once execution. There is no executable factory-side send/retry/report code path: the factory
+only produces briefing text, while the host agent invokes t3_thread_send directly.
+Consequently there is no owning function to exercise with injected cancellations;
+a test simulating that behaviour would create a parallel test-only transport.
+Tests verify the guidance, including the no-ID prohibition, reaches all role
+briefings and inline decision output; they do not prove retry behaviour.
+
+AC-02 is explicitly staged post-delivery acceptance: after delivery, a coordinator session of at least one
 hour must record start/end, candidate/runtime revision, recovered attempts and
 second failures in a comment. No such post-delivery result is claimed here.

@@ -52,7 +52,9 @@ They must not carry copied rule text.
 The factory briefing installs the thread-send recovery hook for every role and
 output format. For its bounded retry procedure, read the `communicationWorkaround`
 field (text: `communication_workaround`) from `i247 briefing`; decision briefings
-include the same field inline. Preserve the complete original request, including
+include the same field inline. Initial sends require a stable clientRequestId. A failed original send without
+an ID must not be retried; report delivery unknown. Preserve the complete
+original request for an eligible retry, including
 message, destination, mode and clientRequestId. Never reuse a key for edited text.
 Successful transport delivery does not prove the recipient acted on the message.
 

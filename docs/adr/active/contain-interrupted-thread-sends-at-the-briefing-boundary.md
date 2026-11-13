@@ -22,6 +22,7 @@ superseded_by: null
 
 ## Decision
 
+- Request identity — require a stable clientRequestId on initial sends; never retry a failed send without an ID, reporting delivery unknown.
 - Recovery — install the approved briefing hook for all roles: one silent retry, preserving all arguments and clientRequestId.
 - Escalation — report only a second failure with both tool item IDs and delivery unknown; do not retry again.
 - Owner authority — an explicit owner stop/pause takes precedence over recovery.
@@ -36,7 +37,7 @@ superseded_by: null
 
 ## Consequences
 
-- Execution — the hook is agent-executed guidance and cannot intercept host exceptions itself.
+- Execution — briefing-only guidance; no factory transport/retry/report code path exists to test with injected cancellations.
 - T3 report — prepared but unfiled; maintainers need internal cancellation and approval traces to establish root cause.
 - Live acceptance — AC-02 requires one hour of coordinator activity after delivery; no such result is claimed here.
 - Independent evidence — review and product acceptance remain separate from this implementation report.
