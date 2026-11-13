@@ -1,3 +1,4 @@
+import { githubGraphqlQuota } from './github-graphql.js';
 import { priorityPolicy } from './task-priority.js';
 
 import { agentAlias } from './agent-alias.js';
@@ -13,8 +14,11 @@ type AssignmentInput = Extract<OwnedVerbInput, { command: 'task-assign' }>;
 function checkAssignmentReserve(context: ReceiptContext) {
   const { config, input, labels } = context;
   const core = githubProcess.githubCore();
-  const reserve = config.projects[input.projectId].capacity.github.reserve;
-  if (core && core.remaining < reserve && !priorityPolicy(config.projects[input.projectId].priorities, labels.map(label => label.name))?.useCapacityReserve) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
+  const { reserve, graphqlReserve } = config.projects[input.projectId].capacity.github;
+  const graphql = githubGraphqlQuota();
+  const privileged = priorityPolicy(config.projects[input.projectId].priorities, labels.map(label => label.name))?.useCapacityReserve;
+  if (graphql && graphql.remaining < graphqlReserve && !privileged) throw new GithubReserve(`GitHub GraphQL reserve: ${graphql.remaining} left < ${graphqlReserve}, resets ${graphql.resets_at.slice(11, 16)}`);
+  if (core && core.remaining < reserve && !privileged) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
 }
 
 function assignmentOwner(context: ReceiptContext, input: AssignmentInput, purpose: string | undefined) {

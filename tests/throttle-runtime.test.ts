@@ -55,7 +55,7 @@ it('projects identical text and JSON state in board and capacity, including visi
   expect(await runtime.throttleCapacity(config, 'example')).toBe(snapshot);
   config.projects.example.capacity.throttle = throttlePolicy();
   config.projects.example.capacity.throttle.providers.codex!.spendCredits = true;
-  config.projects.other = { ...config.projects.example, capacity: { github: { reserve: 1500 } } };
+  config.projects.other = { ...config.projects.example, capacity: { github: { ...config.projects.example.capacity.github } } };
   expect(await runtime.throttleCapacity(config, 'other')).toBe(snapshot);
   await runtime.withThrottle(config, undefined, async () => {
     const projected = boardProjection.throttleBoard(config, 'example', board);

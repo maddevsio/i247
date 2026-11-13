@@ -1,3 +1,4 @@
+import { assertBudget } from './github-budget.js';
 import * as checkout from '../src/task-checkout.js';
 import { temporaryDirectory } from './temp-directory.js';
 import * as fs from 'node:fs';
@@ -62,7 +63,7 @@ it('binds ownership durably, deletes only delivered work and supports CLI JSON a
   bind();
   const write = vi.fn();
   const args = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'example', '--issue', '8', 'task-cleanup'];
-  runCli([...args, '--format', 'json'], write);
+  assertBudget('cleanup delivered checkout', () => runCli([...args, '--format', 'json'], write));
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
   expect(trees).toHaveLength(1); expect(refs).toBe('');
   vi.mocked(process.cwd).mockReturnValue(main); runCli(args, write);

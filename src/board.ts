@@ -1,11 +1,8 @@
-import { z } from 'zod';
+import { observeBoard } from './board-observation.js';
 import { boardRow } from './board-row.js';
 
 import type { FactoryConfig } from './config.js';
 import { findingsProjection } from './findings-projection.js';
-import { githubPages, pullSchema, observePull as readPull } from './pr-observation.js';
-import { observeCi } from './pr-status.js';
-import { issueSchema } from './task-observation.js';
 import { rankedPriorities } from './task-priority.js';
 
 /** One bounded issue list and PR list plus one detail per linked PR; CI is shared for each candidate head. No writes. */
@@ -13,14 +10,10 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
   const settings = { ...project.githubReadiness, policy: project.policy };
-  const root = `repos/${settings.repository}`;
-  const issues = githubPages(`${root}/issues?state=all`, issueSchema.extend({ pull_request: z.object({}).optional() })).filter(issue => !issue.pull_request);
-  const pulls = githubPages(`${root}/pulls?state=open`, pullSchema.extend({ merged: z.boolean().default(false) }));
+  const { issues, pulls, ciByHead } = observeBoard(project);
   const states = new Map(issues.map(issue => [issue.number, issue.state]));
-  const detailByPr = new Map<number, ReturnType<typeof readPull>>();
-  const ciByHead = new Map<string, ReturnType<typeof observeCi>>();
   const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'finding')).sort((a, b) => a.number - b.number).map(issue => {
-    return boardRow(issue, { project, settings, issues, pulls, states, detailByPr, ciByHead, now });
+    return boardRow(issue, { project, settings, issues, pulls, states, ciByHead, now });
   });
   const priorities = rankedPriorities(project.priorities).map(priority => priority.name);
   const rank = (task: typeof tasks[number]) => {
