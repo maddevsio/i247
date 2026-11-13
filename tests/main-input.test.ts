@@ -64,7 +64,7 @@ it.each(['heading', 'quality', 'header'])('reports actionable task-new %s errors
     writeFileSync(input, failure === 'heading' ? sections.replace('## Out of scope', '## Start condition') : failure === 'header' ? '| Wrong | Header |\n' + sections : sections);
     const result = await invokeMain(['task-new', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--priority', 'medium', '--input-file', input, '--dry-run']);
     expectSingleRefusal(result);
-    expect(result.stderr).toContain(failure === 'heading' ? 'found ## Start condition; expected order:' : failure === 'header' ? 'copy the template header or omit it' : 'Final quality criterion must require make check and CI check green on the head SHA; independent review');
+    expect(result.stderr).toContain(failure === 'heading' ? 'found ## Start condition; expected order:' : failure === 'header' ? 'no header or preamble' : 'Final quality criterion must require make check and CI check green on the head SHA; independent review');
   } finally { directory.remove(); }
 }, 35000);
 

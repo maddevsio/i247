@@ -15,7 +15,7 @@ it('profiles delivery phases at the controlled gh process boundary', () => {
   const phases = stderr.mock.calls.map(call => String(call[0])).filter(line => line.startsWith('deliver:') && !line.includes('started'));
   expect(phases).toMatchInlineSnapshot(`
     [
-      "deliver: observe 1.0s; calls 1, writes 0, points 0
+      "deliver: observe 2.0s; calls 2, writes 0, points 1
     ",
       "deliver: readiness 13.0s; calls 13, writes 1, points 0
     ",
@@ -33,7 +33,7 @@ it('profiles delivery phases at the controlled gh process boundary', () => {
     ",
       "deliver: dependents 1.0s; calls 1, writes 0, points unknown
     ",
-      "deliver: total 30.0s; calls 30, writes 5, points unknown
+      "deliver: total 31.0s; calls 31, writes 5, points unknown
     ",
     ]
   `);

@@ -8,7 +8,7 @@ import { temporaryDirectory } from './temp-directory.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 export const cleanups: (() => void)[] = [];
 afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.restoreAllMocks(); });
-export const template = '| Field | Value |\n| --- | --- |\n| Parent | — |\n| Depends on | — |\n| Blocks | — |\n\n## Problem / goal\n\nNew requirements.\n\n## In scope\n\nSafe editing.\n\n## Out of scope\n\nMigration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review.\n';
+export const template = '## Problem / goal\n\nNew requirements.\n\n## In scope\n\nSafe editing.\n\n## Out of scope\n\nMigration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review.\n';
 export const execution = '<!-- project-24-7:execution:start -->\r\nHistorical projection\r\n<!-- project-24-7:execution:end -->';
 export function editing() {
   const temp = temporaryDirectory('task-edit-');

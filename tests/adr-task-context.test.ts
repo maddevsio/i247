@@ -8,6 +8,7 @@ import { runCli } from '../src/cli.js';
 it('task status and specialist briefing show matching active IDs/titles only', () => {
   const { f, dir } = githubCliState;
   f.issues.get(8)!.labels = [{ name: 'area:cli' }];
+  f.config.projects.example.decisions = join(process.cwd(), 'docs/adr');
   const path = join(dir, 'config.yaml');
   writeFileSync(path, stringify(f.config));
   const args = ['--config', path, '--project', 'example', '--issue', '8'];
