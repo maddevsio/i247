@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+root=$I247_CONFORMANCE_ROOT
+command=${0##*/}
+: > "$root/client-args"
+if [ "$#" -gt 0 ]; then printf '%s\000' "$@" > "$root/client-args"; fi
+printf '%s' "$PWD" > "$root/client-cwd"
+if [ "$command" = gh ]; then cat > "$root/client-input"; fi
+printf '%s' "$command" > "$root/client-ready"
+read -r status < "$root/client-response"
+cat "$root/client-stdout"
+cat "$root/client-stderr" >&2
+exit "$status"
