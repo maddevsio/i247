@@ -61,10 +61,9 @@ projects:
                   - id: low
                     belowPercent: 20
                     recoverPercent: 25
-                    strategy: narrow
-                    maxImplementers: 1
+                    strategy: notify
                   - id: empty
-                    belowPercent: 5
+                    belowPercent: 1
                     recoverPercent: 8
                     strategy: stop
           claude:
@@ -78,10 +77,9 @@ projects:
                   - id: low
                     belowPercent: 20
                     recoverPercent: 25
-                    strategy: narrow
-                    maxImplementers: 1
+                    strategy: notify
                   - id: empty
-                    belowPercent: 5
+                    belowPercent: 1
                     recoverPercent: 8
                     strategy: stop
         # GitHub REST/core and GraphQL observation reserves and thresholds.
@@ -92,10 +90,9 @@ projects:
               - id: low
                 belowPercent: 30
                 recoverPercent: 35
-                strategy: narrow
-                maxImplementers: 1
+                strategy: notify
               - id: empty
-                belowPercent: 5
+                belowPercent: 1
                 recoverPercent: 8
                 strategy: stop
           graphql:
@@ -104,10 +101,9 @@ projects:
               - id: low
                 belowPercent: 30
                 recoverPercent: 35
-                strategy: narrow
-                maxImplementers: 1
+                strategy: notify
               - id: empty
-                belowPercent: 5
+                belowPercent: 1
                 recoverPercent: 8
                 strategy: stop
     # Temporary role-specific operating instructions with explicit expiry.

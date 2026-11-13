@@ -164,9 +164,11 @@ Existing legacy storage is reused in place; new installations use i247. See
 ## Explicit banked reset consumption
 
 `capacity` remains read-only. Threshold remedies use an ordered `onThreshold`
-list at provider or window scope: `[credits, reset, narrow]` or
-`[reset, credits, narrow]`. A restrictive remedy must be last when reset is
-configured. Credits require fresh evidence of available credit. Exhausted ordinary usage does not veto
+list at provider or window scope: `[credits, reset]` or `[reset]`. Unavailable
+remedies fall back to the threshold strategy, which defaults to `notify`.
+Crossed notify levels appear as `notice` without capping implementation or CI.
+Shipped policies stop below 1% remaining; `narrow` requires explicit opt-in.
+The coordinator relays a newly observed notice to the supervisor in one line. Credits require fresh evidence of available credit. Exhausted ordinary usage does not veto
 the separate credit pool. `onThreshold` alone controls remedy order; legacy
 `spendCredits` is ignored when that list is configured. Capacity text and JSON name
 the selected remedy and list reasons for skipping earlier entries.
@@ -190,12 +192,12 @@ If the effect is uncertain, retry explicitly with `--retry`; the persisted key
 is reused. Claude retries replay the saved grant ID even if it has become exhausted or is no longer next; fresh grant selection is reserved for new attempts. A retry can recover the provider outcome and does not promise
 exactly-once external execution. Never delete a pending ledger to retry.
 The coordinator sends each consumed reset's one-line report to the supervisor.
-Fresh capacity reports remaining resets and any planned reset; admission keeps
-its restrictive cap until quota recovery is observed.
+Fresh capacity reports remaining resets and any planned reset as a notice;
+planning a reset does not cap admission.
 
 Claude consumption uses an internal, unofficial cedar-ember API, as recorded
 in the reset ADR. It validates credentials, organisation, grant eligibility,
 window coverage and responses. Unknown or unreadable responses retain a
-sanitized narrow fallback. Ordinary Claude capacity/reset reading and backoff
+sanitized configured fallback. Ordinary Claude capacity/reset reading and backoff
 remain owned by #330; missing reset data remains unknown. Tests use fake HTTP
 and process boundaries and never spend real credits or resets.

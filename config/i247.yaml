@@ -17,33 +17,34 @@ projects:
       throttle:
         providers:
           codex:
-            onThreshold: [credits, reset, narrow]
+            onThreshold: [credits, reset]
             keepResets: 1
             windows:
               - windowMinutes: 10080
                 thresholds:
-                  - { id: low, belowPercent: 20, recoverPercent: 25, strategy: narrow, maxImplementers: 1 }
-                  - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
+                  - { id: low, belowPercent: 20, recoverPercent: 25, strategy: notify }
+                  - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
           claude:
-            onThreshold: [reset, narrow]
+            onThreshold: [reset]
             keepResets: 1
             windows:
               - windowMinutes: 300
                 thresholds:
-                  - { id: low, belowPercent: 20, recoverPercent: 25, strategy: narrow, maxImplementers: 1 }
-                  - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
+                  - { id: low, belowPercent: 20, recoverPercent: 25, strategy: notify }
+                  - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
               - windowMinutes: 10080
                 thresholds:
-                  - { id: low, belowPercent: 2, recoverPercent: 5, strategy: narrow, maxImplementers: 1 }
+                  - { id: low, belowPercent: 2, recoverPercent: 5, strategy: notify }
+                  - { id: empty, belowPercent: 1, recoverPercent: 5, strategy: stop }
         github:
           core:
             thresholds:
-              - { id: low, belowPercent: 30, recoverPercent: 35, strategy: narrow, maxImplementers: 1 }
-              - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
+              - { id: low, belowPercent: 30, recoverPercent: 35, strategy: notify }
+              - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
           graphql:
             thresholds:
-              - { id: low, belowPercent: 30, recoverPercent: 35, strategy: narrow, maxImplementers: 1 }
-              - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
+              - { id: low, belowPercent: 30, recoverPercent: 35, strategy: notify }
+              - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
     operatingRules:
       - id: head-contains-main
         text: "Before deliver the PR head must contain origin/main; otherwise merge main, CI, task-result, then narrow re-check."
