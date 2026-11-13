@@ -8,7 +8,7 @@ it('runs the gate from the entry point and prints the validated count', async ()
   vi.mocked(validateAdrCatalog).mockReturnValue(16);
   const output = vi.spyOn(console, 'log').mockImplementation(() => {});
   await import('../../src/adr/adr-check-main.ts');
-  expect(output).toHaveBeenCalledWith('ADR catalog: 16 records valid');
+  expect(output).toHaveBeenCalledWith('Architecture decision catalog: 16 records valid');
   expect(validateAdrCatalog).toHaveBeenCalledWith('docs/adr', '.');
 });
 

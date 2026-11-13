@@ -1,6 +1,6 @@
 # Изделие 247 (*Izdeliye 247*, "Product No. 247") principles
 
-The [ADR catalog](adr/README.md) records the factory's decisions:
+The [Architecture decision catalog](adr/README.md) records the factory's decisions:
 [T3 and factory responsibilities](adr/active/complement-t3-code.md),
 [verification](adr/active/one-verification-command.md),
 [tool-enforced quality](adr/active/tool-enforced-structure.md) and

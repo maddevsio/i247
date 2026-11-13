@@ -27,7 +27,7 @@ function execute(root: string, command: string, ids: string[], values: CliContex
   const records = catalog.readAdrCatalog(root);
   if (command === 'show') {
     const record = records.find(record => record.id === ids[0]);
-    if (!record) throw new Error('Unknown ADR id');
+    if (!record) throw new Error('Unknown decision id');
     return readFileSync(record.file, 'utf8');
   }
   return records.filter(record => (!values.tag || record.tags.includes(values.tag)) && (!values.status || record.status === values.status))

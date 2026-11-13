@@ -26,7 +26,7 @@ Baseline: c48034b. Each row identifies an original line containing the old name;
 | `docs/adr/active/flags-and-json.md:8` | (a) |
 | `docs/adr/active/one-ci-dispatch-path.md:8` | (a) |
 | `docs/adr/active/refresh-pr-labels.md:8` | (a) |
-| `docs/adr/active/read-only-capacity.md:8` | (a) |
+| `docs/adr/archived/read-only-capacity.md:8` | (a) |
 | `docs/adr/active/repository-project-name.md:8` | (a) |
 | `docs/adr/active/defer-t3-cli.md:8` | (a) |
 | `docs/adr/active/tool-enforced-structure.md:8` | (a) |

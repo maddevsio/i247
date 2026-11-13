@@ -14,3 +14,8 @@ Accepted decisions live in `active/`. Use `i247 adr supersede <old-slug> <new-sl
 to record reciprocal replacement links and move the old decision to `archived/`.
 Use `i247 adr archive <slug>` to deprecate without a replacement. Preserve decision
 content and update every reference when renaming; checks reject unknown references.
+
+Reference checks apply the same rules in all scanned files. Bare `ADR <slug>`
+and quoted identifiers name a decision; use a standalone acronym or plural
+when discussing decisions generically. Local links are resolved from their
+containing document and must point to the actual active or archived file.

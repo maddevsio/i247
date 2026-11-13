@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { parseAdr } from './adr-document.ts';
 import { validateAdrReferences, validateProjectAdrReferences } from './adr-references.ts';
@@ -10,7 +10,7 @@ function readCatalog(root: string, catalog: string, tags: string[]) {
     const file = join(root, catalog, name);
     try {
       const adr = parseAdr(readFileSync(file, 'utf8'));
-      if (name !== `${adr.id}.md`) throw new Error('1: invalid ADR filename');
+      if (name !== `${adr.id}.md`) throw new Error('1: invalid decision filename');
       if ((adr.status === 'accepted') !== (catalog === 'active')) throw new Error('1: status/catalog mismatch');
       if (adr.tags.some(tag => !tags.includes(tag))) throw new Error('1: unknown tag');
       if ((adr.status === 'superseded') !== (adr.superseded_by !== null)) throw new Error('1: invalid superseded_by for status');
@@ -24,7 +24,7 @@ function readCatalog(root: string, catalog: string, tags: string[]) {
 function validateLinks(records: (Adr & { file: string })[]) {
   const index = new Map<string, Adr>();
   for (const record of records) {
-    if (index.has(record.id)) throw new Error(`${record.file}:2: duplicate ADR id`);
+    if (index.has(record.id)) throw new Error(`${record.file}:2: duplicate decision id`);
     index.set(record.id, record);
   }
   for (const record of records) {
@@ -41,13 +41,13 @@ export function readAdrCatalog(root: string) {
   const tags = z.array(z.string().min(1)).min(1).parse(JSON.parse(readFileSync(join(root, 'tags.json'), 'utf8')));
   const records = ['active', 'archived'].flatMap(catalog => readCatalog(root, catalog, tags));
   validateLinks(records);
-  const ids = new Set(records.map(record => record.id));
-  for (const record of records) validateAdrReferences(record.file, ids, true);
+  const targets = new Map(records.map(record => [record.id, resolve(record.file)]));
+  for (const record of records) validateAdrReferences(record.file, targets, root);
   return records;
 }
 
 export function validateAdrCatalog(root: string, projectRoot?: string) {
   const records = readAdrCatalog(root);
-  if (projectRoot) validateProjectAdrReferences(projectRoot, new Set(records.map(record => record.id)));
+  if (projectRoot) validateProjectAdrReferences(projectRoot, new Map(records.map(record => [record.id, resolve(record.file)])), root);
   return records.length;
 }

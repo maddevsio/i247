@@ -61,7 +61,7 @@ explicitly; it does not satisfy merge-result delivery policy.
 
 The required `check` job always runs. Its dependency-free `plan` phase diffs HEAD
 against the merge base with `origin/main`. The repository's project policy lives
-in `.ci-plan.json`: documentation and ADR entries are exact paths or directory
+in `.ci-plan.json`: documentation and decision entries are exact paths or directory
 prefixes ending in `/`. Only Markdown paths qualify. Configuration, examples,
 source, tests, workflow and unclassified paths select all gates.
 
@@ -80,7 +80,7 @@ the integrated revision, rather than reusing either branch's earlier green.
 includes uncommitted and untracked paths; its code path uses related tests without
 coverage, while hosted code runs retain full coverage and all quality gates.
 
-Verified docs/ADR changes run organisation, ADR and changed local Markdown link
+Verified docs/ADR changes run organisation, decision validation and changed local Markdown link
 validation. They skip typecheck, lint, duplicates, deadcode, healthgate, coverage
 tests, build, dist smoke and full conformance. Each omitted phase is recorded as
 `skipped: documentation` or `skipped: adr` in the structured exact-head result and

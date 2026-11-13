@@ -38,7 +38,7 @@ it('creates from the project template, lists, shows, supersedes and checks after
   call('new', '--title', 'Replacement', '--tags', 'cli');
   expect(JSON.parse(call('list', '--format', 'json')).map((row: { id: string }) => row.id)).toEqual(['first-decision', 'replacement']);
   expect(call('supersede', 'first-decision', 'replacement')).toContain('replacement');
-  expect(JSON.parse(assertBudget('local ADR catalog validation', () => call('check', '--format', 'json')))).toEqual({ valid: 2 });
+  expect(JSON.parse(assertBudget('local architecture decision catalog validation', () => call('check', '--format', 'json')))).toEqual({ valid: 2 });
   expect(JSON.parse(call('list', '--status', 'superseded', '--format', 'json'))).toHaveLength(1);
   expect(() => adrWriter.supersedeAdr(root, 'first-decision', 'replacement')).toThrow('active');
   expect(() => adrWriter.supersedeAdr(root, 'replacement', 'replacement')).toThrow('distinct');
@@ -55,7 +55,7 @@ it('refuses malformed command selectors, unknown catalogs, metadata and tags', (
   expect(() => runCli(['adr', 'check', '--project', 'example'], () => {})).toThrow('configured');
   expect(() => runCli(['adr', 'supersede', 'first-decision', 'replacement', 'third', '--project', 'example'], () => {})).toThrow('no extra arguments');
   expect(() => runCli(['adr', 'check', '--config', join(root, 'config.yaml')], () => {})).toThrow('requires');
-  expect(() => adrWriter.newAdr(root, 'Title', ['unknown'])).toThrow('Unknown ADR tag');
+  expect(() => adrWriter.newAdr(root, 'Title', ['unknown'])).toThrow('Unknown decision tag');
   expect(() => adrWriter.newAdr(root, '!!!', ['cli'])).toThrow('ASCII');
   expect(() => adrWriter.newAdr(root, 'Title', [''])).toThrow('schema');
   fs.writeFileSync(join(root, 'active', 'bad.md'), 'bad');
