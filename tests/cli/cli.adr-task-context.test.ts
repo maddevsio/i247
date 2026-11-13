@@ -15,7 +15,7 @@ it('task status and specialist briefing show matching active IDs/titles only', (
   let output = '';
   const write = (text: string) => { output = text; };
   runCli(['task-status', ...args, '--format', 'json'], write);
-  const expected = [{ id: 'slug-adr-identifiers', title: 'Slug ADR identifiers' }, { id: 'i247-cli', title: 'i247 CLI with repository Make targets' }, { id: 'flags-and-json', title: 'Flags and JSON input with text and JSON output' }, { id: 'defer-t3-cli', title: 'Defer T3 CLI integration' }, { id: 'explain-tool-authorship', title: 'Explain what tools and agents each write' }, { id: 'long-commands-report-progress', title: 'Long commands report progress' }, { id: 'queue-and-urgent-steer-preserve-role-communication-guidance', title: 'Queue and urgent steer preserve role communication guidance' }];
+  const expected = [{ id: 'compiled-launcher-with-revision-bound-build-freshness', title: 'Compiled launcher with revision-bound build freshness' }, { id: 'slug-adr-identifiers', title: 'Slug ADR identifiers' }, { id: 'i247-cli', title: 'i247 CLI with repository Make targets' }, { id: 'flags-and-json', title: 'Flags and JSON input with text and JSON output' }, { id: 'defer-t3-cli', title: 'Defer T3 CLI integration' }, { id: 'explain-tool-authorship', title: 'Explain what tools and agents each write' }, { id: 'long-commands-report-progress', title: 'Long commands report progress' }, { id: 'queue-and-urgent-steer-preserve-role-communication-guidance', title: 'Queue and urgent steer preserve role communication guidance' }];
   expect(JSON.parse(output).adrs).toEqual([...expected].sort((a, b) => a.id.localeCompare(b.id)));
   runCli(['task-status', ...args], write);
   expect(output).toContain('i247-cli — i247 CLI');

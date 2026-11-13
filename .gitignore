@@ -7,3 +7,6 @@ coverage/
 *.sqlite-wal
 .env
 !.env.example
+.i247-build-output/
+.npm-cache/
+.verified-runtime.json

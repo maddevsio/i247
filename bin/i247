@@ -1,15 +1,1 @@
-#!/bin/sh
-set -eu
-case "$0" in
-  /*) I247_INVOKED_LAUNCHER=$0 ;;
-  *) I247_INVOKED_LAUNCHER=$PWD/$0 ;;
-esac
-export I247_INVOKED_LAUNCHER
-for argument do
-  if [ "$argument" = --quiet ]; then I247_QUIET_PROGRESS=1; export I247_QUIET_PROGRESS; fi
-done
-# Resolve npm's symlink as well as a checkout invocation without changing caller cwd.
-entry=$(node -e 'process.stdout.write(require("node:fs").realpathSync(process.argv[1]))' "$0")
-root=$(dirname "$(dirname "$entry")")
-(cd "$root" && sh scripts/install-dependencies.sh auto)
-exec node --import "$root/node_modules/tsx/dist/loader.mjs" "$root/src/main.ts" --default-config "$root/config/i247.yaml" "$@"
+i247.mjs
