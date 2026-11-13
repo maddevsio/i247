@@ -10,12 +10,12 @@ it('prints the same reviewed fixtures in text and JSON without contacting GitHub
   runCli(['github-inventory'], write);
   expect(write.mock.calls[1][0]).toContain('board | 1 | 2 | 1 | 4 (4)');
   expect(write.mock.calls[1][0]).toContain('+unknown');
-  expect(() => runCli(['github-inventory', '--project', 'example'], write)).toThrow('format only');
+  expect(() => runCli(['github-inventory', '--project', 'example'], write)).toThrow('config and format only');
 });
 
-it.each([{ args: [] }, { args: ['FORMAT=text'] }, { args: ['FORMAT=json'] }])('supports the actual Make entry point %j with no inherited FORMAT', ({ args }) => {
-  const result = spawnSync('make', ['-s', 'github-inventory', ...args], { encoding: 'utf8', env: { ...process.env, FORMAT: undefined } });
+it.each([{ args: [] }, { args: ['--format', 'text'] }, { args: ['--format', 'json'] }])('supports the actual i247 entry point %j with no inherited FORMAT', ({ args }) => {
+  const result = spawnSync('bin/i247', ['github-inventory', ...args], { encoding: 'utf8', env: { ...process.env, FORMAT: undefined } });
   expect(result.status, result.stderr).toBe(0);
-  if (args.includes('FORMAT=json')) expect(JSON.parse(result.stdout)).toEqual(inventory);
+  if (args.includes('json')) expect(JSON.parse(result.stdout)).toEqual(inventory);
   else expect(result.stdout).toContain('verb | REST requests');
-});
+}, 30000);

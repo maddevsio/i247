@@ -6,7 +6,7 @@ records trigger and evidence policy. Use the following observation workflow.
 For this repository's default configuration:
 
 ```sh
-make ci-status PROJECT=i247 SHA=<full-head-sha> PR=<number> REF=<feature-branch>
+i247 ci-status --project i247 --sha <full-head-sha> --pr <number> --ref <feature-branch>
 ```
 
 Read the returned `next` action:

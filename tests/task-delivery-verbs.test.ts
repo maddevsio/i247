@@ -69,7 +69,7 @@ it('records delivery before deferring a pending dependent and recovers on explic
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => String(args?.[1]).endsWith('/pulls/19')
     ? JSON.stringify({ head: { sha: data.candidateSha }, state: 'open', merged: false }) : transport(command, args, options));
   const result = run('deliver', { pr: 17 }, data.actors.coordinator);
-  expect(result).toMatchObject({ merged: true, closed: true, promoted: [], deferred: [{ issue: 11, reason: 'pending pending-decide', command: 'make task-ready PROJECT=example ROLE=coordinator SESSION=director ISSUE=11' }] });
+  expect(result).toMatchObject({ merged: true, closed: true, promoted: [], deferred: [{ issue: 11, reason: 'pending pending-decide', command: 'i247 task-ready --project example --role coordinator --session director --issue 11' }] });
   expect(result.next).toContain('promotion deferred: #11 (pending pending-decide)');
   expect(verbState.f.state().delivery).toMatchObject({ pr: 17, sha: data.candidateSha });
   const version = verbState.f.state().version;
@@ -90,8 +90,8 @@ it('recovers missing delivery records after merge and uncertain record writes', 
     return JSON.parse(output[0]);
   };
   expect(status().phase).toBe('Delivered (record pending)');
-  expect(status().next).toContain('ISSUE=8 PR=17');
-  expect(status().next).toContain('make deliver PROJECT=example ROLE=coordinator SESSION=<coordinator-thread> ISSUE=8 PR=17');
+  expect(status().next).toContain('--issue 8 --pr 17');
+  expect(status().next).toContain('i247 deliver --project example --role coordinator --session <coordinator-thread> --issue 8 --pr 17');
   verbState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/issues/8')) throw new Error('Record outage'); });
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Record outage');
   verbState.f.hook();
@@ -128,7 +128,7 @@ it('keeps delivery successful when dependent discovery is unavailable', () => {
   const result = run('deliver', { pr: 17 }, data.actors.coordinator);
   expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
   expect(result.next).toContain('dependent promotion discovery deferred: Discovery unavailable');
-  expect(result.next).toContain('make deliver PROJECT=example ROLE=coordinator SESSION=director ISSUE=8 PR=17');
+  expect(result.next).toContain('i247 deliver --project example --role coordinator --session director --issue 8 --pr 17');
   verbState.f.hook();
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ discoveryError: null });
 });
@@ -158,7 +158,7 @@ it.each([true, false])('handles post-delivery label failure with transient=%s', 
   }
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
   expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
-  expect(warning).toHaveBeenCalledWith(expect.stringContaining('make pr-status-update PROJECT=example ROLE=coordinator SESSION=director'));
+  expect(warning).toHaveBeenCalledWith(expect.stringContaining('i247 pr-status-update --project example --role coordinator --session director'));
   expect(warning.mock.calls.filter(call => String(call[0]).startsWith('warning:'))).toHaveLength(1);
 });
 

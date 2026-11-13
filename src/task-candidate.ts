@@ -57,7 +57,7 @@ function projectDeliveredCandidate(evidence: CandidateEvidence) {
     const recorded = status.delivery?.pr === candidate.number && status.delivery.sha === candidate.head.sha;
     projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
     projected.reason = 'GitHub reports the candidate merged and the issue closed.';
-    projected.next = recorded ? 'Report verified delivery to the coordinator' : `Retry: make deliver PROJECT=<project> ROLE=coordinator SESSION=<coordinator-thread> ISSUE=${status.issue} PR=${candidate.number}`;
+    projected.next = recorded ? 'Report verified delivery to the coordinator' : `Retry: i247 deliver --project <project> --role coordinator --session <coordinator-thread> --issue ${status.issue} --pr ${candidate.number}`;
     projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
   }
 }

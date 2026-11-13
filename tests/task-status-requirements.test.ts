@@ -24,7 +24,7 @@ import * as projection from '../src/task-status.js';
     observations.currentBody = 'header not authoritative\n'+body;
     expect(status().requirements).toContain('Matched');
     observations.currentBody += 'New requirements\n';
-    expect(status()).toMatchObject({ next: expect.stringContaining('make task-reconcile'), phase: '⛔ blocked — requirements changed', owner: 'github-pilot-worker', trigger: 'New matching owner/cycle requirements-reconcile record' });
+    expect(status()).toMatchObject({ next: expect.stringContaining('i247 task-reconcile'), phase: '⛔ blocked — requirements changed', owner: 'github-pilot-worker', trigger: 'New matching owner/cycle requirements-reconcile record' });
     expect(status().reason).toContain(digest(issueRequirements(observations.currentBody)));
     const snapshot = issueRequirements(observations.currentBody);
     observations.records.push(comment(3, { ...relation, kind: 'requirements-reconcile', requestId: 'explicit-reconciliation', requirements: { ...requirements, hash: digest(snapshot), snapshot } }));

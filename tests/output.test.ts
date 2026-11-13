@@ -73,7 +73,7 @@ it('defaults all read-only public projections to text and supports both legacy t
 
 it('shortens each long scalar independently, including Unicode, nested blockers and the final next action', () => {
   const long = '😀'.repeat(301);
-  const shortened = '😀'.repeat(300) + '… (full: FORMAT=json)';
+  const shortened = '😀'.repeat(300) + '… (full: --format json)';
   const output = rendering.text(long, { reason: 'r'.repeat(300), wait: long,
     decisions: [{ verdict: 'blocked', reason: long }], publication: [{ error: long }] }, long);
   expect(output.split('\n')[0]).toBe(shortened);
@@ -85,7 +85,7 @@ it('shortens each long scalar independently, including Unicode, nested blockers 
 
 it('keeps PR blockers and CI diagnostics plus their next actions when their fields exceed text display limits', async () => {
   const long = 'Await independent evidence. '.repeat(200);
-  const short = long.slice(0, 300) + '… (full: FORMAT=json)';
+  const short = long.slice(0, 300) + '… (full: --format json)';
   const f = githubFixture();
   const prObservation = await import('../src/pr-observation.js');
   const settings = prObservation.readinessForIssue(f.config.projects.example.githubReadiness!, 8);
@@ -143,8 +143,8 @@ it('keeps identity aliases stable across briefing, Make defaults and verb text a
   const context = JSON.parse((await import('../src/bootstrap.js')).startupContext(config, 'coordinator', 'example'));
   expect(context.threadTitles).toContain('task-assign alias');
   const briefing = (await import('../src/output/briefing.js')).renderBriefing(JSON.stringify(context));
-  for (const field of ['language: en', 'artifacts: Write issues', 'taskTemplate: .github/ISSUE_TEMPLATE/task.md', 'thread_titles:', 'make task-assign', 'taskCreation: Create tasks only with make task-new', 'make task-new', 'validation.local: Run make check', 'validation.ci:', 'validation.failure:']) expect(briefing).toContain(field);
-  expect(context.commands.map((c: {command:string}) => c.command)).toEqual(expect.arrayContaining(['make task-assign', 'make task-release', 'make deliver']));
+  for (const field of ['language: en', 'artifacts: Write issues', 'taskTemplate: .github/ISSUE_TEMPLATE/task.md', 'thread_titles:', 'i247 task-assign', 'taskCreation: Create tasks only with i247 task-new', 'i247 task-new', 'validation.local: Run make check', 'validation.ci:', 'validation.failure:']) expect(briefing).toContain(field);
+  expect(context.commands.map((c: {command:string}) => c.command)).toEqual(expect.arrayContaining(['i247 task-assign', 'i247 task-release', 'i247 deliver']));
   const outputs: string[] = [];
   const args = ['--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-start'];
   for (const format of ['text', 'brief', 'markdown']) await cli.runCli([...args, '--format', format], value => outputs.push(value));
@@ -193,7 +193,7 @@ it('shows every quota window on one provider line with concise duration, reset a
       ], credits: { has_credits: null, unlimited: true } },
       ...[true, false, null].map(has_credits => ({ windows: [], credits: { has_credits, unlimited: false } })) ] } }] };
   const original = JSON.stringify(snapshot);
-  expect(capacityOutput.renderCapacity(snapshot)).toBe('capacity available · fresh\ncodex unknown · 5h: 0% left, exhausted, resets 11-18 06:44Z · 7m: unknown, expired · window: 99% left · credits unlimited · credits available · credits none · credits unknown · last known age unknown\ngithub unknown\ngithub graphql unknown\nnext: Use advisory observations with configured role candidates; unknown capacity stays unknown. FORMAT=json for full facts.\n');
+  expect(capacityOutput.renderCapacity(snapshot)).toBe('capacity available · fresh\ncodex unknown · 5h: 0% left, exhausted, resets 11-18 06:44Z · 7m: unknown, expired · window: 99% left · credits unlimited · credits available · credits none · credits unknown · last known age unknown\ngithub unknown\ngithub graphql unknown\nnext: Use advisory observations with configured role candidates; unknown capacity stays unknown. --format json for full facts.\n');
   expect(JSON.stringify(snapshot)).toBe(original);
   snapshot.products[0].quota.pools = [];
   snapshot.products[0].quota.freshness = null;

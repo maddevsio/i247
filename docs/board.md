@@ -1,7 +1,7 @@
 # Project board
 
-`make board PROJECT=example` prints a read-only project overview. Select another
-configuration with `CONFIG=path`; `FORMAT=json` includes full titles, candidate
+`i247 board --project example` prints a read-only project overview. Select another
+configuration with `--config path`; `--format json` includes full titles, candidate
 SHAs, dependencies and the existing PR readiness projection.
 
 Each open issue has a row with its labels, canonical owner, execution phase,
