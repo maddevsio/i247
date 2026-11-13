@@ -56,7 +56,7 @@ export function limitResetPlans(buckets: ThrottleBucket[]): { provider: string; 
     try {
       observeWindow(bucket, store.state);
       const account = bucket.binding?.slice(provider.length + 1);
-      const last = store.state.attempts.findLast(item => item.account === account || item.binding === account);
+      const last = accountAttempts(store.state, account).at(-1);
       if (last && !operations.some(item => item.provider === provider)) operations.push({ provider, outcome: last.state });
       store.save();
     }
@@ -67,7 +67,7 @@ export function limitResetPlans(buckets: ThrottleBucket[]): { provider: string; 
 
 function observeWindow(bucket: ThrottleBucket, state: ResetLedger) {
   const account = bucket.binding?.slice(bucket.key.split('/')[0].length + 1);
-  const attempts = state.attempts.filter(attempt => (attempt.account === account || attempt.binding === account) && attempt.window === bucket.key + '/' + bucket.reset);
+  const attempts = accountAttempts(state, account).filter(attempt => attempt.window === bucket.key + '/' + bucket.reset);
   const previous = attempts.at(-1);
   if (previous && previous.state !== 'pending' && bucket.fresh && bucket.complete !== false && bucket.remaining !== null && bucket.levels.every(level => bucket.remaining! >= level.recoverPercent)) previous.recovered = true;
   if (!account || previous && !previous.recovered || resetWindowCount(attempts) >= (bucket.remedy!.max ?? 1)) bucket.remedy!.usable = false;
@@ -79,4 +79,8 @@ function resetDirectory() {
 
 export function resetWindowCount(attempts: ResetLedger['attempts']): number {
   return attempts.filter(attempt => ['pending', 'reset', 'alreadyRedeemed'].includes(attempt.state)).length;
+}
+
+function accountAttempts(state: ResetLedger, account: string | undefined) {
+  return account === undefined ? [] : state.attempts.filter(attempt => attempt.account === account || attempt.binding === account);
 }
