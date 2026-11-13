@@ -12,7 +12,7 @@ export function startupValidation(context: StartupInputs) {
       ci: 'Push; dispatch once per ci-status hint; i247 ci-status --sha <full-head-sha> --ref <branch> --pr N --wait; on success publish task-result immediately. Exact-SHA CI must pass make check. Never cancel running PR checks by hand unless hung for more than 10 minutes; a new dispatch supersedes the old run automatically.',
       failure: `Read ci-status brief, fix, run make ${project.ci.localCheck === 'quick' ? 'quick' : 'check'} in the project root and push.`,
       ...(role.permissions.includes('work.submit') ? { structure: structureGuidance } : {}),
-      ...(roleId === config.topology.coordinator ? { throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, prompt green-CI owners for results, assign review after results, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
+      ...(roleId === config.topology.coordinator ? { sinking: 'Sinking tasks come with a board hint; follow it once per signal.', throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, prompt green-CI owners for results, assign review after results, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
     communication: communicationGuidance(context),
     runtime: `${trusted} ${decision ? `decide --role ${roleId} --session <actual-T3-thread-id> --issue N --pr N --verdict ${decision.verdicts.positive} --notes /absolute/decision.txt --checkout <absolute-worker-worktree>` : role.permissions.includes('work.submit') ? `task-start --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : `briefing --role ${roleId}`}`,
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
@@ -70,6 +70,7 @@ export function workflowGuidance(context: StartupInputs) {
     cleanup: roleId === config.topology.coordinator ? 'After deliver, message every agent of the task: delivered — run task-cleanup and finish.' : decision || role.permissions.includes('work.submit') ? `After the task is delivered: i247 task-cleanup --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : null,
     supervision: roleId === 'supervisor' ? {
       ...supervisorGuidance,
+      sinking: 'Review sinking signals and triage notifications on the supervision tick; override with task-triage when needed.',
       maxActiveImplementers: project.supervision?.maxActiveImplementers ?? 'unknown — ask owner; do not infer capacity',
       featureFreeze: project.supervision?.featureFreeze ?? 'unknown — ask owner before new feature tickets',
     } : null,

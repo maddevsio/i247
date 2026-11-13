@@ -13,6 +13,7 @@ const required: Record<string, string[]> = {
   'task-new': ['repository', 'label', 'next'], 'task-edit': ['issue', 'body', 'labels', 'next', 'dryRun'],
   finding: ['number', 'html_url'], verify: ['passed'],
   'task-assign': ['command', 'alias', 'next'], 'task-reconcile': ['command', 'alias', 'next'],
+  'task-triage': ['command', 'alias', 'next'],
   'task-start': ['command', 'alias', 'next'], 'task-result': ['command', 'alias', 'next'],
   review: ['command', 'alias', 'next'], decide: ['command', 'alias', 'next'],
   'task-release': ['command', 'alias', 'next'], 'task-ready': ['command', 'alias', 'next'],
