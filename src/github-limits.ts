@@ -37,7 +37,7 @@ function completeResponse(value: unknown, request: GithubRequest, failed: boolea
   const observation = responses.githubRefusal(value, request, failed);
   const delay = limitsState.changeGithubLimits(state => {
     const now = Math.max(Date.now(), started);
-    if (observation.rate || observation.timeout) {
+    if (observation.rate) {
       const delay = responses.refusalDelay(observation.header, state.backoff, now);
       state.retryAfter = Math.max(state.retryAfter, now + delay);
       state.backoff = Math.min(state.backoff * 2, 900000);

@@ -96,3 +96,9 @@ export function deliveryCandidate() {
   run('task-result', { pr: 17, summary: 'Done' });
   verbState.f.pull.draft = false;
 }
+
+export function prepareDeliveryCandidate() {
+  run('task-result', { pr: 17, summary: 'Done' });
+  assign(); review();
+  verbState.f.pull.draft = false;
+}

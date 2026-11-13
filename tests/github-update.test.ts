@@ -70,7 +70,6 @@ it('retains recorded result on forced publisher failure and converges from store
 });
 
 it.each([
-  [Object.assign(new Error('Command failed: secret request body'), { stderr: Buffer.from('gh: Bad Gateway (HTTP 502) secret-token') }), 'GitHub API error (HTTP 502)'],
   [Object.assign(new Error('Command failed'), { stderr: 'gh: Forbidden (HTTP 403) private-body' }), 'GitHub API error (HTTP 403)'],
   [new Error('gh: Unprocessable Entity (HTTP 422) private-body'), 'GitHub API error (HTTP 422)'],
   [new Error('PR facts changed before publication: head, checks, reviews, issue; reconcile and explicitly retry'), 'Publication error: PR facts changed before publication: head, checks, reviews, issue'],
@@ -195,4 +194,14 @@ it('names the concurrent metadata version before a write and does not overwrite 
   });
   expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow('Issue changed before write: issue metadata version');
   expect(ownerGithubUpdateFixture.updateState.f.state().progress).toBeNull();
+});
+
+it('preserves the pending receipt through a sanitized transient publisher refusal', () => {
+  const failure = Object.assign(new Error('secret request body'), { stderr: Buffer.from('HTTP 502 secret-token') });
+  ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw failure; });
+  const input = ownerGithubUpdateFixture.result();
+  expect(() => ownerGithubUpdateFixture.update(input)).toThrow('GitHub temporarily unavailable');
+  expect(ownerGithubUpdateFixture.updateState.f.state().requests.at(-1)?.publication?.status).toBe('pending');
+  ownerGithubUpdateFixture.updateState.f.hook();
+  expect(ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' }).status).toBe('published');
 });

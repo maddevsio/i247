@@ -1,5 +1,8 @@
 import { commandAccounting } from './github-accounting.js';
 export { withGithubCommand } from './github-accounting.js';
+import { githubRequest } from './github-request.js';
+import { githubRefusal, refusalDelay } from './github-limit-response.js';
+import { GithubTransient } from './github-limit-error.js';
 import { VerbRefusal } from './verb-refusal.js';
 import type { ExecFileSyncOptionsWithStringEncoding, SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { githubNativeExec as execFileSync, githubNativeSpawn as spawnSync, githubNativeDownload } from './github-native.js';
@@ -29,7 +32,7 @@ export function githubCore() {
   return first.resets_at !== second.resets_at && first.remaining < second.remaining ? first : second;
 }
 
-export { GithubRateLimit } from './github-limit-error.js';
+export { GithubRateLimit, GithubTransient } from './github-limit-error.js';
 import { GithubRateLimit } from './github-limit-error.js';
 
 export function rethrowGithubRateLimit(error: unknown) {
@@ -47,15 +50,15 @@ export function githubExec(command: string, args: readonly string[], options: Ex
   const counts = commandAccounting();
   const viewer = command === 'gh' && args.length === 2 && args[0] === 'api' && args[1] === 'user';
   if (viewer && counts?.viewer !== undefined) return counts.viewer;
-  const method = args.indexOf('--method');
-  const read = command === 'gh' && args[0] === 'api' && (method === -1 || args[method + 1] === 'GET');
+  const request = githubRequest(args, String(options.input ?? ''));
+  const read = command === 'gh' && args[0] === 'api' && !request.mutation;
   for (let attempt = 0; ; attempt++) {
     try {
       const result = execFileSync(command, args, { ...options, stdio: ['pipe', 'pipe', 'pipe'] });
       if (viewer && counts) counts.viewer = result;
       return result;
     } catch (error) {
-      retryRead(error, read, attempt, args[1] === 'graphql');
+      retryRead(error, read, attempt, command === 'gh', request);
     }
   }
 }
@@ -66,14 +69,14 @@ export function githubSpawn(command: string, args: readonly string[], options: S
   return result;
 }
 
-function retryRead(error: unknown, read: boolean, attempt: number, graphql: boolean) {
-  const stderr = (error as { stderr?: unknown }).stderr;
-  if (!graphql) checkRateLimit(stderr);
-  const status = String(stderr).match(/HTTP (500|502|503|504)\b/)?.[1];
-  const timeout = /ETIMEDOUT|timed? out|timeout|TLS handshake/i.test(String(stderr) + String((error as Error).message));
-  if (!read || (!status && !timeout)) throw error;
-  if (attempt === 2) throw new VerbRefusal(`GitHub unavailable (${status ? `HTTP ${status}` : 'network timeout'}); retry the same command`);
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100 * (attempt + 1));
+function retryRead(error: unknown, read: boolean, attempt: number, github: boolean, request: ReturnType<typeof githubRequest>) {
+  if (request.transport !== 'GraphQL') checkRateLimit((error as { stderr?: unknown }).stderr);
+  const observation = githubRefusal(error, request, true);
+  if (!github || !observation.transient) throw error;
+  const backoff = 10000 * (attempt + 1);
+  const delay = refusalDelay(observation.header, read ? backoff : 30000, Date.now());
+  if (!read || attempt === 2 || delay > backoff) throw new GithubTransient(`GitHub temporarily unavailable; retry the same command after ${Math.ceil(delay / 1000)}s (observe the outcome before repeating a write)`);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
 }
 
 /** Binary attachments carry no GitHub API credentials or inferred core cost. */
