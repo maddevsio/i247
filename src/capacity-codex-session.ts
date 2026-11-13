@@ -82,7 +82,7 @@ function advanceResponse(session: Session, message: z.infer<typeof messageSchema
     if (account.type === 'apiKey') throw new QuotaFailure('api_key_auth_no_subscription_quota');
     session.identity = JSON.stringify(message.result);
     session.stage = 2;
-    send({ method: 'account/rateLimits/read', id: 2, params: { excludeResetCreditDetails: true } });
+    send({ method: 'account/rateLimits/read', id: 2, params: { excludeResetCreditDetails: false } });
   } else if (session.stage === 2) {
     session.limits = message.result;
     session.stage = 3;
