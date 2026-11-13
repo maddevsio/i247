@@ -10,6 +10,8 @@ export default defineConfig(() => {
   return defineConfig({
     test: {
       maxWorkers,
+      // Bundle third-party module graphs once; test files retain ordinary isolation.
+      deps: { optimizer: { ssr: { enabled: true, include: ['zod', 'yaml', 'graphql'] } } },
       setupFiles: ['tests/fixtures/cache-isolation.ts'],
       include: ['tests/**/*.test.ts'],
       exclude: ['tests/cli/cli.conformance.test.ts', 'tests/cli/cli.conformance-*.test.ts'],

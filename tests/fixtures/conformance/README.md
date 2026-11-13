@@ -105,3 +105,23 @@ GitHub mutation spacing, clocks, process timeouts and quality gates are unchange
 The triage recording uses an assignment timestamp ahead of the replay clock.
 This exercises the clock-skew clamp and keeps its observed age at zero without
 adding a production clock override; lifecycle tests cover nonzero counters.
+
+## Warm fixture responder (#401)
+
+Each CLI invocation still starts a fresh built executable with its own startup,
+stdin, stdout/stderr and exit status. The fake `gh` and optional process commands
+now use a POSIX shell client and a scenario-local FIFO to ask the test worker to
+interpret the same recorded response logic. This removes a Node startup for every
+fixture request. Arguments use NUL delimiters, stdin remains bytes in a file, and
+the client returns the responder's stdout, stderr and exit code. Ordered request,
+payload, cursor and process-argument checks remain unchanged. The responder never
+forwards a request; unknown requests still exit 99. Each scenario owns its files,
+watcher and FIFO descriptor, closed before its sandbox is removed, including on
+failure. Holding the FIFO read/write in the worker prevents a missing client from
+blocking the worker's event loop. One native `mkfifo` setup call replaces many Node
+startups; no server or network connection is used.
+
+Unit tests retain Vitest's default per-file isolation. The SSR dependency optimizer
+prebundles Zod, YAML and GraphQL so isolated workers import fewer third-party
+modules. Application source remains instrumented and transformed normally; the
+coverage scope and thresholds are unchanged.

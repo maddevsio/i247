@@ -1,7 +1,7 @@
 ---
-id: "available-credits-precede-resets-in-configured-remedy-order"
+id: available-credits-precede-resets-in-configured-remedy-order
 title: Available credits precede resets in configured remedy order
-status: accepted
+status: superseded
 date: 2026-11-13
 tags:
   - capacity
@@ -9,7 +9,7 @@ decided_by: Product owner
 issues:
   - https://github.com/maddevsio/i247/issues/389
 supersedes: []
-superseded_by: null
+superseded_by: notify-by-default-and-restrict-only-with-certain-capacity-evidence
 ---
 
 ## Context

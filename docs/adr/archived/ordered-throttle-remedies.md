@@ -1,7 +1,7 @@
 ---
-id: "ordered-throttle-remedies"
+id: ordered-throttle-remedies
 title: Ordered throttle remedies and explicit banked resets
-status: accepted
+status: superseded
 date: 2026-11-13
 tags:
   - capacity
@@ -9,8 +9,8 @@ decided_by: Product owner
 issues:
   - https://github.com/maddevsio/i247/issues/352
 supersedes:
-  - "read-only-capacity"
-superseded_by: null
+  - read-only-capacity
+superseded_by: notify-by-default-and-restrict-only-with-certain-capacity-evidence
 ---
 
 ## Context
