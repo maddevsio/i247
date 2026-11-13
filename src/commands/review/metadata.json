@@ -1,0 +1,9 @@
+{
+  "name": "review",
+  "inputs": "--project id --role id --session actual-thread-id --issue N --pr N --verdict approve|changes --notes path [--format json] [--checkout path]",
+  "description": "Publish canonical review comment and current-cycle decision",
+  "permission": "review.record",
+  "order": 20,
+  "releasedWriter": true,
+  "globalOptions": true
+}

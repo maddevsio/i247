@@ -29,7 +29,8 @@
       "**/organisation-main.ts",
       "**/vitest.conformance.config.ts",
       "**/tests/fixtures/conformance/transport.mjs",
-      "**/tests/fixtures/conformance/process.mjs"
+      "**/tests/fixtures/conformance/process.mjs",
+      "**/commands/*/entry.ts"
     ]
   },
   "output": "dist/code-quality/deadcode",
