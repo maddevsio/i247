@@ -162,7 +162,10 @@ Existing legacy storage is reused in place; new installations use i247. See
 `capacity` remains read-only. Threshold remedies use an ordered `onThreshold`
 list at provider or window scope: `[credits, reset, narrow]` or
 `[reset, credits, narrow]`. A restrictive remedy must be last when reset is
-configured. Credits require fresh evidence of available credit and allowed usage.
+configured. Credits require fresh evidence of available credit. Exhausted ordinary usage does not veto
+the separate credit pool. `onThreshold` alone controls remedy order; legacy
+`spendCredits` is ignored when that list is configured. Capacity text and JSON name
+the selected remedy and list reasons for skipping earlier entries.
 Legacy `spendCredits: true` retains its visibility-only behaviour; false retains
 the configured threshold strategy. Missing balances and counts remain unknown.
 

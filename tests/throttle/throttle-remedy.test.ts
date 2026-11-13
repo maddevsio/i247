@@ -34,7 +34,7 @@ it('plans only from usable, fresh, known reset and credit data; preserves legacy
   expect(observe().remedy?.credits).toBe(false);
   quota.pools[0].credits.balance = 1;
   expect(observe().remedy?.credits).toBe(true);
-  quota.ordinary_usage_allowed = false; expect(observe().remedy?.credits).toBe(false);
+  quota.ordinary_usage_allowed = false; expect(observe().remedy?.credits).toBe(true);
   quota.ordinary_usage_allowed = true;
   quota.pools[0].credits.balance = null;
   expect(observe().remedy?.credits).toBe(true);
@@ -66,4 +66,23 @@ it('retains a conservative cap when reset or narrow replaces a stop level', () =
   expect(planned.reasons.at(-1)).toMatchObject({ rule: 'empty', strategy: 'reset', cap: 1 });
   bucket.remedy.resets = 1;
   expect(evaluateThrottle([bucket], [], throttleNow).reasons.at(-1)).toMatchObject({ strategy: 'narrow', cap: 1 });
+});
+
+it('selects credits before reset despite legacy false and exhausted ordinary usage', () => {
+  const policy = throttlePolicy();
+  const provider = policy.providers.codex!;
+  provider.onThreshold = ['credits', 'reset', 'narrow'];
+  expect(provider.spendCredits).toBe(false);
+  const snapshot = throttleSnapshot(0);
+  const quota = snapshot.products[0].quota;
+  quota.ordinary_usage_allowed = false;
+  quota.resets = { available_count: 3, expires_at: [] };
+  quota.pools[0].credits = { has_credits: true, unlimited: false, balance: 35900 };
+  const status = evaluateThrottle(throttleBuckets(policy, snapshot, 100, throttleNow), [], throttleNow);
+  expect(status.mode).toBe('normal');
+  expect(status.reasons).toHaveLength(3);
+  for (const reason of status.reasons) {
+    expect(reason).toMatchObject({ selectedRemedy: 'credits', skippedRemedies: [], visibilityOnly: true });
+    expect(reason.strategy).not.toBe('reset');
+  }
 });

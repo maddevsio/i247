@@ -55,5 +55,5 @@ function reasonRemedy(bucket: ThrottleBucket, level: ThrottleLevel) {
   const remedy = thresholdRemedy(bucket.remedy, level.strategy);
   const cap = remedy.strategy === 'stop' ? null : level.maxImplementers ?? 1;
   return { strategy: remedy.strategy, cap, visibilityOnly: bucket.visibilityOnly || remedy.credits,
-    ...(bucket.remedy ? { bankedResets: bucket.remedy.resets } : {}) };
+    ...(bucket.remedy ? { bankedResets: bucket.remedy.resets, selectedRemedy: remedy.selected, skippedRemedies: remedy.skipped } : {}) };
 }
