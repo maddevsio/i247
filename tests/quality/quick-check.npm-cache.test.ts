@@ -145,7 +145,8 @@ async function createCacheScenario() {
 
   const address = registry.address() as { port: number };
 
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, GITHUB_SHA: 'c'.repeat(40), GITHUB_RUN_ID: 'cache-fixture', GITHUB_RUN_ATTEMPT: '1',
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GITHUB_'))),
+    PATH: `${bin}:${process.env.PATH}`, EXPECTED_MERGE: '', EXPECTED_BASE: '', GITHUB_EVENT_NAME: 'push', GITHUB_SHA: 'c'.repeat(40), GITHUB_RUN_ID: 'cache-fixture', GITHUB_RUN_ATTEMPT: '1',
     GITHUB_REF_NAME: 'probe', GITHUB_REPOSITORY: 'fixture/cache-probe', CANDIDATE_PR: '', HOME: scratch, RUNNER_TEMP: scratch, RUNNER_OS: 'Linux', RUNNER_ARCH: 'X64',
     GITHUB_REPOSITORY_ID: 'fixture', GITHUB_REF: 'refs/heads/probe', GITHUB_OUTPUT: paths.join(scratch, 'outputs'),
     NPM_CONFIG_REGISTRY: `http://127.0.0.1:${address.port}` };
