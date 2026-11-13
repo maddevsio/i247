@@ -1,0 +1,19 @@
+{
+  "health": 81.2,
+  "complexity": 79.6,
+  "denseFiles": {
+    "task-status.ts": "Projects ownership, cycle, evidence and execution into a single status contract.",
+    "github-body.ts": "Defines the versioned metadata schemas and current-cycle selectors together to preserve read/write compatibility.",
+    "task-edit.ts": "Validates the complete task header and atomic edit policy.",
+    "task-candidate.ts": "Projects exact-candidate evidence through ordered delivery, integration, CI and decision states.",
+    "task-cleanup.ts": "Checks checkout ownership and safe cleanup preconditions before resource release.",
+    "task-assignment-verbs.ts": "Keeps assignment and release lifecycle operations together.",
+    "config.ts": "Defines the full validated factory configuration contract in one schema module.",
+    "advisory.ts": "Derives independent wait, overdue, conflict and admission advisories from the same observed facts.",
+    "github-history.ts": "Bounds retained metadata history while protecting active assignment and publication references.",
+    "native-plan.ts": "Plans the complete native metadata migration and its consistency checks as one reviewable operation.",
+    "task-native.ts": "Validates native task edits and their graph, identity and priority invariants before publication.",
+    "native-write.ts": "Persists and resumes native migration operations with explicit ownership, retry and rollback boundaries.",
+    "task-new.ts": "Validates new task requirements and native dependencies before creating the task."
+  }
+}
