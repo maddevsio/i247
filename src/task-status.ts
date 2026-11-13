@@ -1,5 +1,6 @@
-import { taskPriority } from './task-priority.js';
-import { english, translations, taskInput, taskText } from './task-template.js';
+import type { NativeIssue } from './native-schema.js';
+import { readNativeIssue, nativeDependencies, nativePriority } from './native-read.js';
+import { english, translations, taskText } from './task-template.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { admissionRefusal } from './task-state.js';
@@ -9,7 +10,6 @@ import { resolvedDecision, decisionsFor } from './decisions.js';
 import { publicationOwner, pendingPublications } from './github-body.js';
 import { github, readinessForIssue, type PrObservation } from './pr-observation.js';
 import { supersedePublications } from './publication-state.js';
-import { observeDependencies } from './task-dependencies.js';
 import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
 
 /** Project canonical ownership and worker declarations; never infer acceptance or running from labels. */
@@ -55,13 +55,14 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   const config = readinessForIssue(input, number);
   const observation = observeTask(config, number, attachments);
   supersedePublications(config, observation.metadata, undefined, observation.issue.body ?? '');
-  return { ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, observeDependencies(config.repository, observation.issue.body ?? ''), now,
-    number => z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${number}`))) };
+  const native = readNativeIssue(config.repository, number);
+  return { native: { parent: native.parent, type: native.issueType, priority: nativePriority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, nativeDependencies(native), now,
+    number => z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType) };
 }
 
 /** Shared projection for single-task and project-wide observations. */
-export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, observation: TaskObservation, dependencies: ReturnType<typeof observeDependencies>, now: number,
-  observePull: (number: number) => Pick<PrObservation['pull'], 'head' | 'base'> | null) {
+export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, observation: TaskObservation, dependencies: ReturnType<typeof nativeDependencies>, now: number,
+  observePull: (number: number) => Pick<PrObservation['pull'], 'head' | 'base'> | null, nativeType?: NativeIssue['issueType']) {
   const parent = taskStatus(observation);
   const metadata = observation.metadata;
   const publicationPr = metadata?.requests.findLast(r => r.publication)?.publication?.pr;
@@ -70,7 +71,7 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
   const { publication, screen } = publicationScreen(metadata, parent);
   const execution = taskExecution(metadata);
   const advisory = taskAdvisory(config, metadata, observation, dependencies, now, execution);
-  const diagnostic = taskDiagnostic(config, observation, parent, advisory);
+  const diagnostic = taskDiagnostic(config, observation, parent, advisory, nativeType);
 
   return { ...screen, ...(diagnostic && parent.nativeState === 'open' ? { reason: diagnostic, next: diagnostic } : {}), ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory,
     commands: (metadata?.requests ?? []).flatMap(receipt => {
@@ -91,7 +92,7 @@ export function taskStatusMarkdown(status: ReturnType<typeof projectTaskStatus>)
   const lines = [`# Issue #${status.issue} — ${status.phase}`, '',
     `**Next:** ${short(status.next)}`, `**Owner:** ${escape(status.owner)}; cycle: ${status.cycle ?? 'unknown'}.`,
     `**Advisory:** ${status.advisory.admission.state} (${status.advisory.admission.reason}); overdue: ${status.advisory.overdue.state} (${status.advisory.overdue.reason}); ${short(status.advisory.admission.next)}`,
-    `**Depends:** ${status.dependencies.complete ? status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—' : 'unknown'}`,
+    `**Depends:** ${status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—'}`,
     ...status.commands.map(command => escape(command.summary)),
     `**Wait:** ${short(status.reason)}`, `**Trigger:** ${short(status.trigger)}`,
     ...(status.advisory.wait.detail ? [`**Owner wait:** ${short(status.advisory.wait.detail)}; **Next:** ${short(status.advisory.wait.next)}`] : []),
@@ -169,33 +170,31 @@ function taskExecution(metadata: TaskMetadata) {
   return  metadata?.assignment?.active && metadata.execution?.assignmentId === metadata.assignment.id && metadata.execution.workCycle === metadata.assignment.workCycle ? metadata.execution : null;
 }
 
-function taskAdvisory(config: StatusConfig, metadata: TaskMetadata, observation: TaskObservation, dependencies: ReturnType<typeof observeDependencies>, now: number, execution: ReturnType<typeof taskExecution>) {
+function taskAdvisory(config: StatusConfig, metadata: TaskMetadata, observation: TaskObservation, dependencies: ReturnType<typeof nativeDependencies>, now: number, execution: ReturnType<typeof taskExecution>) {
   const advisory = evaluateAdvisory({ reference: observation.issue.html_url, assignmentId: metadata?.assignment?.active ? metadata.assignment.id : null, owner: metadata?.assignment?.active ? metadata.assignment.owner : null,
     execution, progressLimitMs: config.progressLimitMs ?? null, dependencies, active: null }, now);
-  // Header admission is known independently of runtime resource/capacity advice.
-  if (dependencies.complete && dependencies.items.every(item => item.satisfied)) advisory.admission = { state: 'yes', reason: 'header_dependencies_closed', references: dependencies.items.map(item => item.reference), next: 'Header dependencies satisfied; verify ownership, resource conflicts and runtime capacity before assignment' };
+  // Native dependency admission is known independently of runtime resource/capacity advice.
+  if (dependencies.complete && dependencies.items.every(item => item.satisfied)) advisory.admission = { state: 'yes', reason: 'native_dependencies_closed', references: dependencies.items.map(item => item.reference), next: 'Native dependencies satisfied; verify ownership, resource conflicts and runtime capacity before assignment' };
   return advisory;
 }
 
-function taskDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>) {
+function taskDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>, nativeType?: NativeIssue['issueType']) {
   let diagnostic: string | null = null;
   // Existing canonical assignments retain their historical requirements contract.
   if (!observation.records.some(item => item.record.kind === 'assignment')) {
     try {
       const source = issueRequirements(observation.issue.body ?? '');
-      const locale = source.startsWith('| Поле |') ? translations.ru : english;
-      const input = taskInput(source, locale);
-      if (!input.links) throw new Error('Missing task header table: Parent, Depends on, Blocks');
-      taskText(input.text.trim(), locale);
+      const locale = source.startsWith('## Проблема / цель') ? translations.ru : english;
+      taskText(source.trim(), locale);
     } catch (error) {
       diagnostic = `not a factory task: ${(error as Error).message}; coordinator: task-edit to the template or relabel`;
     }
   }
-  if (!diagnostic && taskPriority([], parent.labels) === 'conflict') diagnostic = 'Priority label conflict; coordinator: task-edit PRIORITY=<configured-name>';
+  if (nativeType === null) diagnostic = 'not a factory task: native issue type missing; coordinator: migrate metadata or task-edit --type';
   const refusal = admissionRefusal(parent.labels, config.policy);
   if (diagnostic) advisory.admission = { state: 'no', reason: 'invalid_factory_task', references: [observation.issue.html_url], next: diagnostic };
   else if (refusal) {
-    diagnostic = refusal.startsWith('backlog') ? 'backlog — supervisor moves to ready with task-edit STATE=auto' : refusal.startsWith('ready') ? 'triage: label ready or backlog; coordinator verifies admission' : refusal;
+    diagnostic = refusal.startsWith('backlog') ? 'backlog — supervisor moves to ready with task-edit --state auto' : refusal.startsWith('ready') ? 'triage: label ready or backlog; coordinator verifies admission' : refusal;
     advisory.admission = { state: 'no', reason: 'state_label_blocks_assignment', references: [observation.issue.html_url], next: diagnostic };
   }
 

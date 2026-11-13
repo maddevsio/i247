@@ -7,6 +7,7 @@ export function cliInput(args: string[], write: (text: string) => void) {
 
     tag: { type: 'string' }, tags: { type: 'string' }, row: { type: 'string' }, status: { type: 'string' }, problem: { type: 'string' },
     class: { type: 'string' }, 'fixed-by': { type: 'string' }, 'found-in': { type: 'string' },
+    type: { type: 'string' }, plan: { type: 'string' }, digest: { type: 'string' }, apply: { type: 'boolean' }, rollback: { type: 'boolean' },
     priority: { type: 'string' }, state: { type: 'string' }, max: { type: 'string' }, title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
     'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, attachments: { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
     wait: { type: 'boolean' }, sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },

@@ -1,3 +1,4 @@
+import { nativeGithubFixture } from './native-github-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, vi } from 'vitest';
 import * as ci from '../src/ci.js';
@@ -6,7 +7,7 @@ import { readBodyState, replaceBodyState, type BodyState } from '../src/github-b
 import { actors, candidateSha, configuration, nativeCiEvidence } from './fixture.js';
 import { bodyTime, canonicalState, canonicalText, taskUrl } from './github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
-export const queueState = {} as { config: ReturnType<typeof configuration>; issues: Map<number, { number: number; body: string; html_url: string; state: string; labels: { name: string }[] }>; pulls: Map<number, { number: number; head: { sha: string; ref?: string; repo: { full_name: string } }; base: { sha: string; ref: string }; state: string; draft: boolean; mergeable: boolean; merged: boolean; merge_commit_sha: string | null; html_url: string; body: string; user: { login: string } }>; behind: Set<number>; branches: Set<string>; merged: number[]; failure: string; cleanBaseMerge: boolean; prepareMerge: boolean; rejectPush: boolean; currentPr: number; advanceBase: boolean; liveBase: string; parents: Map<string, string>; dispatches: string[] };
+export const queueState = {} as { config: ReturnType<typeof configuration>; native: ReturnType<typeof nativeGithubFixture>; issues: Map<number, { number: number; body: string; html_url: string; state: string; labels: { name: string }[] }>; pulls: Map<number, { number: number; head: { sha: string; ref?: string; repo: { full_name: string } }; base: { sha: string; ref: string }; state: string; draft: boolean; mergeable: boolean; merged: boolean; merge_commit_sha: string | null; html_url: string; body: string; user: { login: string } }>; behind: Set<number>; branches: Set<string>; merged: number[]; failure: string; cleanBaseMerge: boolean; prepareMerge: boolean; rejectPush: boolean; currentPr: number; advanceBase: boolean; liveBase: string; parents: Map<string, string>; dispatches: string[] };
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 
@@ -25,6 +26,7 @@ export function add(number: number, labels: string[] = [], at = bodyTime) {
   }
   state.requests = ['result', 'reviewer', 'acceptor'].map(id => ({ id, digest: 'a'.repeat(64), publication: { pr: number, sha: candidateSha, workCycle: 1, status: 'published', error: null } }));
   queueState.issues.set(number, { number, body: replaceBodyState(canonicalText, state), html_url: taskUrl(number), state: 'open', labels: labels.map(name => ({ name })) });
+  queueState.native.add(number);
   queueState.branches.add(`feature-${number}`);
   queueState.pulls.set(number, { number, head: { sha: candidateSha, ref: `feature-${number}`, repo: { full_name: 'maddevsio/project-24-7' } }, base: { sha: 'b'.repeat(40), ref: 'main' }, state: 'open', draft: false, mergeable: true, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/project-24-7/pull/${number}`, body: '', user: { login: 'author' } });
 }
@@ -47,8 +49,10 @@ afterEach(() => { vi.useRealTimers(); });
 
 beforeEach(() => {
   queueState.config = configuration(); queueState.issues = new Map(); queueState.pulls = new Map(); queueState.behind = new Set(); queueState.branches = new Set(); queueState.merged = []; queueState.failure = ''; queueState.cleanBaseMerge = false; queueState.prepareMerge = false; queueState.rejectPush = false; queueState.currentPr = 1; queueState.advanceBase = false; queueState.liveBase = 'b'.repeat(40); queueState.parents = new Map(); queueState.dispatches = [];
+  queueState.native = nativeGithubFixture('maddevsio/project-24-7', number => queueState.issues.get(number)?.state);
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
+    if (args?.includes('graphql')) { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: queueState.native.respond(request.query, request.variables) }); }
     if (_command === 'git') return gitResponse(args);
     if (args?.[0] === 'workflow') { queueState.dispatches.push(String(args.find(value => value.startsWith('expected_sha=')))); return ''; }
     if (args?.[0] === 'pr') return mergeResponse(args);

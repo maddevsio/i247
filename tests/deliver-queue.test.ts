@@ -1,3 +1,4 @@
+import { setNativePriority } from './native-fixture.js';
 import { add, edit, queueState, run } from './delivery-queue-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../src/ci.js';
@@ -9,8 +10,9 @@ import { canonicalText } from './github-fixture.js';
 
 
 it('delivers by priority and approval age with conflicting labels unprioritized; reruns are empty', async () => {
-  queueState.config.projects.example.priorities = ['urgent', 'high', 'medium', 'low'];
+  queueState.config.projects.example.priorities = [{ name: 'urgent', option: 'Urgent' }, 'high', 'medium', 'low'];
   add(1, [], '2026-11-01T00:00:00Z'); add(2, ['priority:high']); add(3, ['unrelated', 'priority:urgent', 'priority:low']); add(4, [], '2026-11-01T00:00:00Z');
+  setNativePriority(queueState.native.issues.get(2)!, 'High');
   const result = await run();
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(4);
   expect(queueState.merged).toEqual([2, 1, 4, 3]); expect(result.delivered).toBe(4);
@@ -20,8 +22,8 @@ it('delivers by priority and approval age with conflicting labels unprioritized;
 });
 
 it('bounds candidate attempts and reads configured priority names', async () => {
-  queueState.config.projects.example.priorities = ['first'];
-  add(1); add(2, ['priority:first']);
+  queueState.config.projects.example.priorities = [{ name: 'first', option: 'High' }];
+  add(1); add(2); setNativePriority(queueState.native.issues.get(2)!, 'High');
   expect(await run(1)).toMatchObject({ delivered: 1, remaining: 1 }); expect(queueState.merged).toEqual([2]);
   expect((await run()).delivered).toBe(1);
 });
@@ -62,8 +64,11 @@ it('enforces trusted coordinator identity, project contract and positive bounds'
 
 
 it('uses numeric rank before approval age, blocks ordinary delivery and lifts the gate after peers close', async () => {
-  queueState.config.projects.example.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', rank: 90 }, { name: 'high', rank: 80 }];
+  queueState.config.projects.example.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', option: 'Custom', rank: 90 }, { name: 'high', rank: 80 }];
   add(1, ['priority:high']); add(2, ['priority:critical']); add(3, ['priority:critical']); add(4, ['priority:custom']);
+  setNativePriority(queueState.native.issues.get(1)!, 'High');
+  for (const number of [2, 3]) setNativePriority(queueState.native.issues.get(number)!, 'Urgent');
+  setNativePriority(queueState.native.issues.get(4)!, 'Custom');
   expect((await run()).delivered).toBe(4);
   expect(queueState.merged).toEqual([2, 3, 4, 1]);
 });
@@ -72,6 +77,7 @@ it('uses numeric rank before approval age, blocks ordinary delivery and lifts th
 it('reports a live blocking issue before merge preparation or CI', async () => {
   queueState.config.projects.example.priorities = [{ name: 'critical', blocksOtherDeliveries: true }, 'high'];
   add(1, ['priority:high']); add(2, ['priority:critical']); edit(2, state => { state.progress = null; });
+  setNativePriority(queueState.native.issues.get(1)!, 'High'); setNativePriority(queueState.native.issues.get(2)!, 'Urgent');
   const result = await run();
   expect(result.entries).toContainEqual(expect.objectContaining({ issue: 1, status: 'skipped', next: 'Delivery blocked by priority: #2' }));
   expect(queueState.merged).toEqual([]); expect(queueState.dispatches).toEqual([]);

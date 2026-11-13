@@ -1,7 +1,10 @@
 import * as decisionAssignment from './github-decision-assignment.js';
 import type { VerbContext } from './task-verb-context.js';
 import { githubGraphqlQuota } from './github-graphql.js';
-import { priorityPolicy } from './task-priority.js';
+import * as nativePolicy from './native-policy.js';
+import { nativePriority, readNativeIssue } from './native-read.js';
+import { nativeCatalog } from './native-catalog.js';
+import { requireNativeDependencies } from './native-admission.js';
 
 import { agentAlias, assignmentAlias } from './agent-alias.js';
 import type { FactoryConfig } from './config.js';
@@ -13,12 +16,16 @@ import type { ReceiptContext } from './task-verb-receipt.js';
 
 type AssignmentInput = Extract<OwnedVerbInput, { command: 'task-assign' }>;
 
-function checkAssignmentReserve(context: ReceiptContext) {
-  const { config, input, labels } = context;
+function checkAssignmentReserve(context: ReceiptContext, input: AssignmentInput) {
+  const { config, settings } = context;
+  const native = readNativeIssue(settings.repository, input.issue);
+  if (!Object.values(context.policies).some(policy => policy.roles.includes(input.targetRole))) requireNativeDependencies(native);
+  const catalog = nativeCatalog(settings.repository);
+  nativePolicy.validatePriorityCatalog(config.projects[input.projectId].priorities, catalog);
   const core = githubProcess.githubCore();
   const { reserve, graphqlReserve } = config.projects[input.projectId].capacity.github;
   const graphql = githubGraphqlQuota();
-  const privileged = priorityPolicy(config.projects[input.projectId].priorities, labels.map(label => label.name))?.useCapacityReserve;
+  const privileged = nativePolicy.priorityPolicy(config.projects[input.projectId].priorities, nativePriority(native, catalog.field.id))?.useCapacityReserve;
   if (graphql && graphql.remaining < graphqlReserve && !privileged) throw new GithubReserve(`GitHub GraphQL reserve: ${graphql.remaining} left < ${graphqlReserve}, resets ${graphql.resets_at.slice(11, 16)}`);
   if (core && core.remaining < reserve && !privileged) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
 }
@@ -39,7 +46,7 @@ function assignmentScope(context: VerbContext, purpose: string | undefined) {
 
 export function assignOperation(context: ReceiptContext, input: AssignmentInput) {
   const { config, policies, state, common, requestId } = context;
-  checkAssignmentReserve(context);
+  checkAssignmentReserve(context, input);
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
   if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
   return { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,
