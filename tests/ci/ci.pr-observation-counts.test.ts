@@ -24,7 +24,7 @@ it('records bounded observations and uses one observation and a pull readback ac
   const attempt = 1;
   let requests: string[] = [];
   vi.mocked(spawnSync).mockImplementation((_command, args) => {
-    const path = String(args!.at(-1)); requests.push(path);
+    const path = String(args!.filter(value => value !== '--include').at(-1)); requests.push(path);
     const run = { ...evidence.run, run_attempt: attempt };
     const value = path.includes('/workflows/') ? { total_count: 1, workflow_runs: [run] }
       : path.includes('/jobs?') ? { total_count: 1, jobs: [{ ...evidence.jobs[0], run_attempt: attempt }] } : run;
@@ -92,7 +92,7 @@ it('only workflow_runs order changes: publication must pass', () => {
   const runs = [42, 43].map(id => ({ ...e.run, id, html_url: `https://github.com/run/${id}` }));
   let lists = 0;
   vi.mocked(spawnSync).mockImplementation((_cmd, args) => {
-    const path = String(args!.at(-1));
+    const path = String(args!.filter(value => value !== '--include').at(-1));
     const id = Number(/\/runs\/(\d+)/.exec(path)?.[1]);
     const value = path.includes('/workflows/') ? { total_count: 2, workflow_runs: ++lists % 2 ? runs : [...runs].reverse() }
       : path.includes('/jobs?') ? { total_count: 2, jobs: [101, 100].map(offset => ({ ...e.jobs[0], id: id + offset, run_id: id, html_url: `https://github.com/job/${id + offset}` })) }

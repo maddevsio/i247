@@ -13,6 +13,7 @@ vi.mock('node:child_process', async importOriginal => {
   const actual = await importOriginal<typeof import('node:child_process')>();
   return { ...actual, execFileSync: vi.fn(), spawn: vi.fn(), spawnSync: vi.fn() };
 });
+vi.mock('node:https', () => ({ get: vi.fn(() => { throw new Error('controlled HTTP unavailable'); }) }));
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 it('passes generated smoke argv through the owning CLI parser and real capacity decisions', async () => {
@@ -23,7 +24,7 @@ it('passes generated smoke argv through the owning CLI parser and real capacity 
   vi.mocked(execFileSync).mockImplementation(() => { throw boundary; });
   vi.mocked(spawn).mockImplementation(() => { throw new Error('controlled provider unavailable'); });
   vi.mocked(spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof spawnSync>);
-  for (const key of ['HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME']) vi.stubEnv(key, temp.path);
+  for (const key of ['HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME', 'XDG_DATA_HOME', 'OPENCODE_DB']) vi.stubEnv(key, temp.path);
   try {
     const config = configuration();
     const path = paths.join(temp.path, 'config.yaml');

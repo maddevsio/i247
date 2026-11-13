@@ -6,13 +6,13 @@ import { EventEmitter } from 'node:events';
 import { vi } from 'vitest';
 
 export function mockQuotaHttp(body: string) {
-  const reply: { status: number | undefined; body: string; error?: boolean; never?: boolean; beforeResponse?: () => void } = { status: 200, body };
+  const reply: { status: number | undefined; headers?: Record<string, string>; body: string; error?: boolean; never?: boolean; beforeResponse?: () => void } = { status: 200, body };
   const request = Object.assign(new EventEmitter(), { destroy: vi.fn((error: Error) => { request.emit('error', error); request.emit('close'); }) });
   const get = vi.spyOn(https, 'get').mockImplementation((...args: unknown[]) => {
     const callback = args[2] as (response: unknown) => void;
     queueMicrotask(() => {
       reply.beforeResponse?.();
-      const response = Object.assign(new EventEmitter(), { statusCode: reply.status });
+      const response = Object.assign(new EventEmitter(), { statusCode: reply.status, headers: reply.headers });
       callback(response);
       if (reply.never) return;
       if (reply.error) response.emit('error', new Error('PRIVATE'));

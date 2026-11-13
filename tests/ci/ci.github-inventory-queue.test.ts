@@ -13,7 +13,7 @@ it('binds a full queue delivery including actual native CI and bulk GraphQL labe
     queueState.config.projects.example.githubReadiness!.stateLabels = labelSettings().stateLabels;
     const evidence = nativeCiEvidence();
     vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
-      const endpoint = String(args!.at(-1));
+      const endpoint = String(args!.filter(value => value !== '--include').at(-1));
       const value = endpoint.endsWith('/pulls/1') ? queueState.pulls.get(1) : endpoint.includes('/workflows/') ? { total_count: 1, workflow_runs: [evidence.run] }
         : endpoint.includes('/jobs?') ? { total_count: 1, jobs: evidence.jobs } : evidence.run;
       return { status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof child.spawnSync>;
