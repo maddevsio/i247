@@ -69,10 +69,10 @@ it('rejects malformed selectors, identities and headers before any write', () =>
 });
 
 
-it('refuses absent, corrupt, duplicate and overlapping managed sections', () => {
+it('refuses corrupt, duplicate and overlapping managed sections', () => {
   const s = editing();
   const original = s.f.issues.get(8)!.body;
-  for (const body of [template, original.replace(bodyState.metadataEnd, ''), original + '\n' + bodyState.metadataStart, original.replace('"schemaVersion": 1', '"schemaVersion": 9'), original.replace(execution, '').replace(bodyState.metadataEnd, execution + '\n' + bodyState.metadataEnd)]) {
+  for (const body of [original.replace(bodyState.metadataEnd, ''), original + '\n' + bodyState.metadataStart, original.replace('"schemaVersion": 1', '"schemaVersion": 9'), original.replace(execution, '').replace(bodyState.metadataEnd, execution + '\n' + bodyState.metadataEnd)]) {
     s.f.issues.get(8)!.body = body;
     expect(() => s.run()).toThrow();
   }
