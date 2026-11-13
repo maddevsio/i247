@@ -8,6 +8,6 @@ import { withThrottleCommand } from './throttle-command.js';
 export function runCli(args: string[], write: (text: string) => void): void | Promise<void> {
   const context = cliInput(args, write, true);
   if (context.values.help || context.command === 'help' || context.command === undefined) { context.write(cliHelp(context.command)); return; }
-  if (context.values.schema) { context.write(JSON.stringify(schemaDocument(context.command), null, 2) + '\n'); return; }
+  if (context.values.schema) { context.write(JSON.stringify(schemaDocument(context.command, context.values), null, 2) + '\n'); return; }
   return withThrottleCommand(context, () => runContext(context));
 }

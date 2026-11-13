@@ -15,7 +15,7 @@ export function cliInput(args: string[], write: (text: string) => void, validate
   if ([values.role, values['target-role']].includes('root')) throw new VerbRefusal('Role root was renamed; use supervisor');
   if (values.project === 'sample') throw new VerbRefusal('--project sample was renamed; use --project i247');
   if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new VerbRefusal('Output format must be text or json (brief/markdown alias text)');
-  Object.assign(values, validatedRequest(validate, command, flags, positionals));
+  Object.assign(values, validatedRequest(validate, command, flags, positionals, defaultConfig));
   delete values.input;
   values.config ??= defaultConfig;
   const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());

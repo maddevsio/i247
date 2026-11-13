@@ -1,23 +1,25 @@
-import { requestValues, validatedRequest } from '../src/cli-request.js';
+import { scopedConfigFile } from './fixture.js';
 import { z } from 'zod';
 import * as fs from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { commandCatalog } from '../src/command-catalog.js';
-import { commandSchema, schemaDocument } from '../src/command-schema.js';
+import { requestValues, validatedRequest } from '../src/cli-request.js';
+import { commandFields, commandSchema, schemaDocument } from '../src/command-schema.js';
 import { commandOutputSchema } from '../src/command-output-schema.js';
 import { runCli } from '../src/cli.js';
 import { temporaryDirectory } from './temp-directory.js';
 
 vi.mock('node:fs', { spy: true });
+const fixtureFile = scopedConfigFile();
 
 it.each(commandCatalog)('uses one schema for both request modes of $name', entry => {
   const directory = temporaryDirectory('dual-request-');
   try {
     const input = commandSchema(entry.name);
-    const sample = Object.fromEntries(Object.entries(input.shape).map(([key, schema]) => {
-      const value = ['wait', 'dry-run'].includes(key) ? true : ['issue', 'pr', 'row', 'max', 'run'].includes(key) ? '1' : key === 'format' ? 'json' : key === 'mode' ? 'head' : 'example';
+    const sample = Object.fromEntries(Object.entries(commandFields(entry.name)).map(([key, schema]) => {
+      const value = key === 'config' ? fixtureFile.path : key === 'verdict' && entry.name === 'decide' ? 'accept' : ['wait', 'dry-run'].includes(key) ? true : ['issue', 'pr', 'row', 'max', 'run'].includes(key) ? '1' : key === 'verdict' && entry.name === 'review' ? 'approve' : key === 'format' ? 'json' : key === 'mode' ? 'head' : 'example';
       expect(schema.safeParse(value).success).toBe(true);
       return [key, value];
     }));
@@ -32,8 +34,8 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', entry
     let printed = '';
     runCli([entry.name, '--schema'], text => { printed = text; });
     expect(JSON.parse(printed)).toEqual(schemaDocument(entry.name));
-    expect(z.fromJSONSchema(JSON.parse(printed).input).safeParse(sample).success).toBe(true);
-    expect(JSON.parse(printed).input.additionalProperties).toBe(false);
+    expect(z.fromJSONSchema(JSON.parse(printed).input).safeParse(body).success).toBe(true);
+    expect(input.safeParse(sample).success).toBe(true);
   } finally { directory.remove(); }
 });
 

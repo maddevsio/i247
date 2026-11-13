@@ -2,7 +2,7 @@ import { VerbRefusal } from './verb-refusal.js';
 import commandMetadata from './commands.json' with { type: 'json' };
 import { z } from 'zod';
 import { capabilitySchema, type FactoryConfig } from './config.js';
-import { commandSchema, schemaDocument, schemaFlags } from './command-schema.js';
+import { commandFields, schemaDocument, schemaFlags } from './command-schema.js';
 
 export const decisionNotesGuidance = 'The command writes the header <marker>: <VERDICT> @ <sha> and the request marker. Write only the body in NOTES: findings / Checked / For a human, as required; do not repeat the header or request marker.';
 
@@ -31,8 +31,8 @@ export function commandHelp(config: FactoryConfig, role: string, command: string
   const entry = availableCommands(config, role).find(entry => entry.name === command);
   if (!entry) throw new VerbRefusal('Command unavailable for configured role');
   const selectors = `--project '${project.replaceAll("'", "'\\''")}' --config '${configPath.replaceAll("'", "'\\''")}'`;
-  const shape = commandSchema(command).shape;
+  const shape = commandFields(command);
   const selected = `${shape.project ? selectors : `--config '${configPath.replaceAll("'", "'\\''")}'`}${shape.role ? ` --role ${role}` : ''}${shape.session ? ' --session <actual-T3-thread-id>' : ''}`;
-  return { command: `i247 ${command} ${selected} --input request.json`, schema: schemaDocument(command),
+  return { command: `i247 ${command} ${selected} --input request.json`, schema: schemaDocument(command, { project, role }, config),
     flags: schemaFlags(command), next: `${decisionNotesGuidance} Read i247 task-status ${selectors} --issue N for canonical version, ownership, cycle, criteria and next action. Use JSON for writes with text.` };
 }

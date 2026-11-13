@@ -248,7 +248,9 @@ Use `--input -` to read a JSON object from stdin. JSON keys match flag names;
 number selectors use decimal strings, and switches use booleans. Keep trusted
 `--role` and `--session` in startup flags. Do not mix request flags with JSON;
 `--project`, `--config` and `--format` may remain startup flags if absent from the object.
-`i247 <verb> --schema` prints input and JSON output schemas without loading config;
+`i247 <verb> --schema` prints payload and JSON output schemas; trusted identity
+stays in startup flags. For configured decision verdict enums, include
+`--project`, `--role` and the selected `--config` when requesting the schema;
 `--help` and `command-help <verb>` derive parameters from the input schema.
 
 For reads: `i247 task-status --project i247 --issue 287 --format json`.
