@@ -1,5 +1,5 @@
 import { VerbRefusal } from './verb-refusal.js';
-import commandMetadata from '../commands/commands.json' with { type: 'json' };
+import { commandRegistrations } from '../commands/registry.js';
 import { z } from 'zod';
 import { capabilitySchema, type FactoryConfig } from '../config/config.js';
 import { commandFields, schemaDocument, schemaFlags } from './command-schema.js';
@@ -10,7 +10,7 @@ export const decisionNotesGuidance = 'The command writes the header <marker>: <V
 export const commandCatalog = z.array(z.strictObject({
   name: z.string().regex(/^[a-z][a-z-]*$/), inputs: z.string().min(1), description: z.string().min(1),
   permission: capabilitySchema.nullable(),
-})).min(1).parse(commandMetadata);
+})).min(1).parse(commandRegistrations.map(({ name, inputs, description, permission }) => ({ name, inputs, description, permission })));
 
 function availableCommands(config: FactoryConfig, role: string) {
   if (!Object.hasOwn(config.roles, role)) throw new Error(`Unknown role: ${role}`);

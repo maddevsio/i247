@@ -5,8 +5,6 @@ import { readFileSync } from 'node:fs';
 import { loadConfig } from '../config/config-file.js';
 import { runTaskVerb } from '../task/task-verbs.js';
 
-export const verbCommands = ['task-triage', 'task-assign', 'task-reconcile', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'task-cleanup', 'deliver'];
-
 export function runVerbCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void) {
   const input = meaningInput(command, values, positionals);
   const result = runTaskVerb(loadConfig(values.config!), { role: values.role!, sessionId: values.session! }, input, message => { if (!progressQuiet()) process.stderr.write(message); }, undefined, values.checkout);

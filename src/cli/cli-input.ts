@@ -7,6 +7,8 @@ import { VerbRefusal } from './verb-refusal.js';
 
 export function cliInput(args: string[], write: (text: string) => void, validate = false) {
   const options = { args, allowPositionals: true, options: cliOptions() } satisfies ParseArgsConfig;
+  const selected = parseArgs({ ...options, strict: false }).positionals[0];
+  options.options = cliOptions(selected ?? '');
   const { values: flags, positionals } = parseArgs(options);
   const [command] = positionals;
   const values = flags as CliFlags;
@@ -38,5 +40,5 @@ export function requireCliOptions<K extends keyof CliValues>(context: CliContext
   return values as CliValues & { [P in K]-?: NonNullable<CliValues[P]> };
 }
 
-type CliFlags = Partial<Record<
+type CliFlags = Record<string, string | boolean | undefined> & Partial<Record<
   'provider' | 'key' | 'value' | 'runtime' | 'target-role' | 'target-session' | 'summary' | 'verdict' | 'notes' | 'row' | 'status' | 'problem' | 'class' | 'fixed-by' | 'found-in' | 'priority' | 'state' | 'max' | 'title' | 'parent' | 'depends' | 'blocks' | 'prose-file' | 'expected-body-hash' | 'input-file' | 'attachments' | 'format' | 'issue' | 'sha' | 'run' | 'ref' | 'mode' | 'pr' | 'config' | 'db' | 'role' | 'session' | 'project' | 'task' | 'revision' | 'check' | 'checkout' | 'input' | 'input-format' | 'text' | 'default-config' | 'tag' | 'tags' | 'id' | 'replacement-id' | 'type' | 'plan' | 'digest', string>> & Partial<Record<'retry' | 'quiet' | 'help' | 'schema' | 'dry-run' | 'wait' | 'apply' | 'rollback', boolean>>;

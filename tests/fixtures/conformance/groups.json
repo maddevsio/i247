@@ -11,7 +11,8 @@
     "owner-report",
     "handover",
     "ci-status",
-    "config"
+    "config",
+    "conflict-hotspots"
   ],
   "lifecycle": [
     "task-assign",
