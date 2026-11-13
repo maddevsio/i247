@@ -41,6 +41,7 @@ it.each([
 
 it('retains published decisions and CI after merge refusal and retries without manual state repair', () => {
   prepareDeliveryCandidate();
+  verbState.f.pull.body = 'Refresh the current candidate presentation before delivery.';
   const before = verbState.f.state();
   const restore = rejectMerge(Object.assign(new Error('private stack'), { stderr: 'workflow without workflow scope' }));
   withGithubCommand(() => {
