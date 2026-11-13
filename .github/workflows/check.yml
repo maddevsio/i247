@@ -115,16 +115,22 @@ jobs:
           printf '%s\n' "$CACHE_KEY" > "$CACHE_ROOT/install-complete.next"
           mv "$CACHE_ROOT/install-complete.next" "$CACHE_ROOT/install-complete"
           printf 'npm ci duration_seconds=%s; successful-install hint recorded, gates still required\n' "$((SECONDS-started))"
-      - name: Required gate
-        shell: bash
-        env:
-          NAPI_RS_FORCE_WASI: error
-        run: |
-          set -euo pipefail
-          started=$SECONDS
-          make ci-check PHASE=gates
-          printf 'make check duration_seconds=%s\n' "$((SECONDS-started))"
-          cat dist/npm-cache-scenarios.json
+      - name: adr
+        run: make ci-check PHASE=adr
+      - name: typecheck
+        run: make ci-check PHASE=typecheck
+      - name: lint
+        run: make ci-check PHASE=lint
+      - name: duplicates
+        run: make ci-check PHASE=duplicates
+      - name: deadcode
+        run: make ci-check PHASE=deadcode
+      - name: healthgate
+        run: make ci-check PHASE=healthgate
+      - name: tests
+        run: make ci-check PHASE=tests
+      - name: build
+        run: make ci-check PHASE=build
       - name: Stage content backup after gates
         if: success() && steps.cloud.outputs.cache-hit != 'true'
         shell: bash

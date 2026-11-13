@@ -132,7 +132,7 @@ issue, PR and SHA values with your assigned task and candidate.
 
 For example, after bootstrap, read issue 65 and its assignment with
 `i247 task-status --project example --issue 65 --format json`. Create a feature branch,
-make the change, run `make check`, push and open a PR to main with `Closes #65`.
+make the change, run the configured local gate, push and open a PR to main with `Closes #65`.
 Use the [write command reference](docs/task-verbs.md) to publish your result under the current assignment, then observe CI for the full
 pushed SHA. Run the suggested CI command once if no run exists; reuse green CI
 or wait for an existing run. Request independent review of that SHA. The reviewer

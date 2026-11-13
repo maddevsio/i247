@@ -1,4 +1,5 @@
 import { commandWaiting } from './command-progress.js';
+import { reportCiFailure } from './ci-step-failure.js';
 import { defaultPolicy, type Policy } from './policy.js';
 import { ciSnapshot } from './ci.js';
 
@@ -15,7 +16,9 @@ export async function waitForCi(
     ? { ...snapshot, status: 'no-run' as const, run: null, jobs: [] } : snapshot;
   let snapshot = observe(options.initial ?? ciSnapshot(config, request));
   let selected = { ...request };
+  const reported = new Set<string>();
   for (;;) {
+    reportCiFailure(snapshot, progress, reported);
     const remaining = deadline - Date.now();
     if (remaining <= 0) return { ...snapshot, status: 'unavailable' as const, reason: 'wait_timeout' };
     if (snapshot.status !== 'pending' && snapshot.status !== 'no-run') return snapshot;
