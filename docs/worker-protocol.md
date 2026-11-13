@@ -28,7 +28,9 @@ conversation's language.
    pending CI. If no run exists, an authorized worker runs the suggested dispatch
    once. On failure read the `ci-status` brief, fix, run `make check` and push.
    Inspect failures before retrying. Status commands do not start CI.
-7. An independent reviewer publishes their own review and current-cycle decision
+7. An independent reviewer checks the PR against the active ADRs matched by
+   `i247 briefing --role reviewer --project example --issue N`, opening selected
+   decisions with `i247 adr show <id> --project example`, and publishes their own review and current-cycle decision
    through the linked command reference. Independent product acceptance uses `decide` with configured verdicts and
    guidance; assign acceptors after review passes. The author and coordinator
    cannot supply specialist verdicts.

@@ -1,13 +1,11 @@
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { validateAdrCatalog } from '../src/adr-catalog.ts';
 import { parseAdr } from '../src/adr-document.ts';
 import { adrDirectory, adrRecord, adrSource, saveAdr } from './adr-fixtures.ts';
 
-const roots: string[] = [];
-afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true }); });
-function catalog() { const root = adrDirectory(); roots.push(root); return root; }
+const catalog = adrDirectory;
 
 it('validates real seeds, an empty catalog and archival with and without replacement', () => {
   expect(validateAdrCatalog('docs/adr')).toBe(24);
