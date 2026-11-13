@@ -115,6 +115,8 @@ jobs:
           printf '%s\n' "$CACHE_KEY" > "$CACHE_ROOT/install-complete.next"
           mv "$CACHE_ROOT/install-complete.next" "$CACHE_ROOT/install-complete"
           printf 'npm ci duration_seconds=%s; successful-install hint recorded, gates still required\n' "$((SECONDS-started))"
+      - name: organisation
+        run: make ci-check PHASE=organisation
       - name: adr
         run: make ci-check PHASE=adr
       - name: typecheck

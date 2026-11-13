@@ -19,7 +19,7 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(steps[0].with?.['fetch-depth']).toBe(0);
   expect(steps.find(step => step.name === 'Verify candidate identity')?.run).toBe('make ci-check PHASE=identity');
   const install = steps.find(step => step.name === 'Install locked dependencies')!;
-  const gates = ['adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build'];
+  const gates = ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build'];
   expect(steps.filter(step => gates.includes(step.name ?? '')).map(step => step.name)).toEqual(gates);
   expect(install.if).toBeUndefined();
   for (const name of gates) expect(steps.find(step => step.name === name)?.if).toBeUndefined();
