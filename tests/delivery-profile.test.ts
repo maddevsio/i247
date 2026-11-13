@@ -17,7 +17,7 @@ it('profiles delivery phases at the controlled gh process boundary', () => {
     [
       "deliver: observe 2.0s; calls 2, writes 0, points 1
     ",
-      "deliver: readiness 13.0s; calls 13, writes 1, points 0
+      "deliver: readiness 5.0s; calls 5, writes 1, points 1
     ",
       "deliver: merge 5.0s; calls 5, writes 1, points unknown
     ",
@@ -25,7 +25,7 @@ it('profiles delivery phases at the controlled gh process boundary', () => {
     ",
       "deliver: issue-close 3.0s; calls 3, writes 1, points unknown
     ",
-      "deliver: delivery-record 4.0s; calls 4, writes 1, points unknown
+      "deliver: delivery-record 5.0s; calls 5, writes 1, points unknown
     ",
       "deliver: issue-label 0.0s; calls 0, writes 0, points unknown
     ",
@@ -33,7 +33,7 @@ it('profiles delivery phases at the controlled gh process boundary', () => {
     ",
       "deliver: dependents 1.0s; calls 1, writes 0, points unknown
     ",
-      "deliver: total 31.0s; calls 31, writes 5, points unknown
+      "deliver: total 24.0s; calls 24, writes 5, points unknown
     ",
     ]
   `);
