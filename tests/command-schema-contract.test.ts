@@ -28,7 +28,10 @@ it.each(proseCases)('requires text or file content for %s in both contracts', (c
   for (const content of [{}, { [file]: 'notes.md' }, { text: 'Evidence' }, { [file]: 'notes.md', text: 'Evidence' }]) {
     const valid = Object.keys(content).length > 0;
     expect(schema.safeParse({ ...payload, ...content }).success).toBe(valid);
-    expect(runtime.safeParse({ ...payload, ...content, role: 'implementer', session: 'trusted' }).success).toBe(valid);
+    const request = { ...payload, ...content, role: 'implementer', session: 'trusted' };
+    expect(runtime.safeParse(request).success).toBe(valid);
+    expect(schema.safeParse({ ...payload, ...content, unexpected: 'flag' }).success).toBe(false);
+    expect(runtime.safeParse({ ...request, unexpected: 'flag' }).success).toBe(false);
   }
   if (command === 'task-edit') for (const content of [{ state: 'auto' }, { priority: 'medium' }]) expect(schema.safeParse({ ...payload, ...content }).success).toBe(true);
 });

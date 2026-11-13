@@ -13,6 +13,5 @@ export function constrainCommand(command: string, schema: z.ZodObject) {
     : ['task-new', 'finding', 'task-update', 'task-decision'].includes(command) ? ['input-file', 'text']
       : command === 'task-edit' ? ['input-file', 'text', 'state', 'priority'] : [];
   if (!names.length) return schema;
-  const alternatives = names.map(name => z.object({ [name]: z.string().min(1) }));
-  return z.intersection(schema, z.union(alternatives));
+  return z.union(names.map(name => schema.extend({ [name]: schema.shape[name]!.nonoptional() })));
 }
