@@ -14,7 +14,7 @@ const temporary = temporaryDirectory('ci-runner-');
 const env = { RUNNER_TEMP: temporary.path, GITHUB_SHA: candidateSha, GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1',
   GITHUB_REF_NAME: 'main', GITHUB_REPOSITORY: 'owner/repo', GITHUB_EVENT_NAME: 'push', GITHUB_STEP_SUMMARY: join(temporary.path, 'summary.md') };
 const report = () => JSON.parse(readFileSync(join(temporary.path, 'ci-result.json'), 'utf8'));
-afterEach(() => { vi.restoreAllMocks(); vi.mocked(spawnSync).mockReset(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.mocked(spawnSync).mockReset(); });
 
 it('runs and persists phases, skips after failure, and always summarizes early or partial execution', () => {
   passingCommand();
@@ -59,10 +59,10 @@ it('rejects unsupported gate scripts without executing arbitrary commands', () =
   expect(() => runCiPhase('gates', env, () => 'echo arbitrary-command')).toThrow('Unsupported check command');
   expect(() => runCiPhase('conformance', { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ID: 'dispatch-run' })).toThrow('Unknown CI phase');
   expect(() => runCiPhase('conformance', { ...env, GITHUB_REF_NAME: 'feature', GITHUB_RUN_ID: 'feature-run' })).toThrow('Unknown CI phase');
-  vi.stubEnv('RUNNER_TEMP', temporary.path);
+  for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+  vi.stubEnv('CANDIDATE_PR', undefined);
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: 'wrong-sha' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('identity')).toBe(false);
-  vi.unstubAllEnvs();
 });
 
 it('requires and records the full matrix on main pushes, including failure', () => {
