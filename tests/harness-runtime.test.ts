@@ -133,7 +133,7 @@ function checkRuntimeRegressions(context: RuntimeScenario, first: string) {
     expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow(/Smoke regression: example issue #133 (task-status|pr-status)\./);
     expect(runtimePointer(root, 'current')).toBe(first);
     expect(existsSync(join(root, 'previous'))).toBe(false);
-    expect(actualFs.readdirSync(root)).toEqual(['current', first.split('/').at(-1)]);
+    expect(actualFs.readdirSync(root)).toEqual(['bin', 'current', first.split('/').at(-1)]);
   }
 
   for (const malformed of [null, { owner: 'ok', decisions: 'invalid' }]) {
@@ -152,7 +152,7 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   assertBudget('runtime update wrapper delegates smoke CLI', () => updateRuntime('harness-update', root, config, 'HEAD', run, log));
 
-  updateRuntime('harness-rollback', root, config, '', run, log);
+  assertBudget('runtime rollback wrapper restores previous release', () => updateRuntime('harness-rollback', root, config, '', run, log));
 
   scenarioState.baseline = { ...scenarioState.baseline, owner: '❔ unknown', decisions: [{ ...passed.decisions[0], decision: null }] };
 

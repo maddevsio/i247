@@ -42,7 +42,7 @@ it('persists the start before requirement edits and resumes the same receipt aft
   const s = edits.editing();
   const started = edits.interruptRequirementsPatch(s, () => {
     expect(s.f.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', finishedAt: null, exit: null });
-    expect(s.f.state().requests.at(-1)!.command!.recovery).toContain(`INPUT='${s.input}'`);
+    expect(s.f.state().requests.at(-1)!.command!.recovery).toContain(`--input-file '${s.input}'`);
     expect(s.f.issues.get(8)!.body).not.toContain('New requirements.');
   });
   s.run();

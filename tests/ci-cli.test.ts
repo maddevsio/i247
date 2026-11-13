@@ -11,14 +11,14 @@ const fixtureFile = scopedConfigFile();
 it('suggests explicit exact-ref/SHA commands without executing them and distinguishes cancellation from source failure', () => {
   for (const conclusion of ['failure', 'cancelled']) {
     const result = observe({ conclusion }, [{ ...job, conclusion }]);
-    expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `make ci-dispatch PROJECT='example' PR='4' SHA='${head}' REF='feature'`, inspect: expect.stringContaining('--log-failed') });
+    expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `i247 ci-dispatch --project 'example' --pr '4' --sha '${head}' --ref 'feature'`, inspect: expect.stringContaining('--log-failed') });
   }
   reply({ total_count: 0, workflow_runs: [] });
   const missing = ciSnapshot(config(), { project: 'example', sha: head });
   const suggestion = ciNext(missing, "feat/a'$(id)", '4');
   expect(suggestion).toMatchObject({ state: 'needs-ci', sha: head, ref: "feat/a'$(id)", inspect: null });
-  expect(suggestion.command).toContain(`make ci-dispatch PROJECT='example' PR='4' SHA='${head}'`);
-  expect(suggestion.command).toContain("REF='feat/a'\\''$(id)'");
+  expect(suggestion.command).toContain(`i247 ci-dispatch --project 'example' --pr '4' --sha '${head}'`);
+  expect(suggestion.command).toContain("--ref 'feat/a'\\''$(id)'");
   expect(suggestion.ref_url).toContain('feat%2Fa');
   expect(ciNext(missing, '')).toMatchObject({ state: 'unavailable', command: null, ref_url: null });
   reply({ ...run, head_sha: merge });
@@ -39,7 +39,7 @@ it('binds optional PR context to exact HEAD and generates its dispatch identity 
   cli.runCli(['--format', 'json', '--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
   const observed = JSON.parse(write.mock.calls[0][0]);
   expect(observed.brief.identity).toBe('PR #4 · aaaaaaa');
-  expect(observed.next.command).toContain("PR='4'");
+  expect(observed.next.command).toContain("--pr '4'");
 });
 
 
@@ -77,7 +77,7 @@ it('isolates identical PR and SHA observations across both configured targets', 
     cli.runCli(['--format', 'json', '--config', targets.path, '--project', project, 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
     const observed = JSON.parse(write.mock.calls.at(-1)![0]);
     expect(observed).toMatchObject({ repository: `example/${project}`, workflow: `${project}.yml`, candidate_sha: head, pr: '4', status: 'no-run' });
-    expect(observed.next.command).toContain(`PROJECT='${project}'`);
+    expect(observed.next.command).toContain(`--project '${project}'`);
     expect(vi.mocked(childProcess.spawnSync).mock.calls.every(call => call[1]?.some(value => value.includes(`repos/example/${project}/`)))).toBe(true);
   }
 });

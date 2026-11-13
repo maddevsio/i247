@@ -5,8 +5,8 @@ export default defineConfig(() => {
   const override = process.env.VITEST_MAX_WORKERS;
   const maxWorkers = override
     ? Number.parseInt(override)
-    : process.env.CI ? undefined : Math.max(1, Math.floor(availableParallelism() / 4));
-  if (maxWorkers !== undefined) console.log(`Vitest max workers: ${maxWorkers}`);
+    : Math.max(1, Math.floor(availableParallelism() / 4));
+  console.log(`Vitest max workers: ${maxWorkers}; available CPUs: ${availableParallelism()}`);
   return defineConfig({
     test: {
       maxWorkers,

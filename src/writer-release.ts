@@ -28,5 +28,5 @@ export function requireReleasedWriter(testFixture: boolean, config: string, proj
         && resolve(source, git('rev-parse', '--git-common-dir')) === join(source, '.git')) return;
     }
   } catch { /* Missing or invalid release evidence fails closed. */ }
-  throw new VerbRefusal(`Live writes require a verified release; use make -s -C ${runtimeRoot()}/current CONFIG=${resolve(config)} PROJECT=${project} <command>`);
+  throw new VerbRefusal(`Live writes require a verified release; use ${runtimeRoot()}/bin/i247 --config ${resolve(config)} --project ${project} <command>`);
 }

@@ -33,13 +33,13 @@ it('keeps cancelled, failing, skipped and malformed completion distinct from suc
 it('reports native run and job timeouts using existing failure and exact-run retry guidance', () => {
 for (const result of [observe({ conclusion: 'timed_out' }, [{ ...job, conclusion: 'timed_out' }]), observe({}, [{ ...job, conclusion: 'timed_out' }])]) {
   expect(result).toMatchObject({ status: 'failure', reason: 'timed_out' });
-  expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `make ci-dispatch PROJECT='example' PR='4' SHA='${head}' REF='feature'` });
+  expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `i247 ci-dispatch --project 'example' --pr '4' --sha '${head}' --ref 'feature'` });
 }
 const write = vi.fn();
 for (const format of ['json', 'text']) {
   reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [{ ...job, conclusion: 'timed_out' }] });
   runCli(['--format', format, '--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', head, '--run', '42', '--pr', '4', '--ref', 'feature'], write);
   expect(write.mock.calls.at(-1)![0]).toContain('timed_out');
-  expect(write.mock.calls.at(-1)![0]).toContain('make ci-dispatch');
+  expect(write.mock.calls.at(-1)![0]).toContain('i247 ci-dispatch');
 }
 });
