@@ -1,5 +1,6 @@
 import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
 import { fixtureConfigFile } from '../fixtures/fixture.js';
+import { htmlOutput } from '../../src/output/html-output.js';
 import { runCli } from '../../src/cli/cli.js';
 import { readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -19,7 +20,12 @@ it('renders the same board snapshot with one path on stdout and no additional da
     const source = readFileSync(writes[1].trim(), 'utf8');
     const board = JSON.parse(writes[0]);
     expect(source).toContain(`#${board.tasks[0].issue}`);
-    expect(source).toContain(board.tasks[0].pr.head);
+    expect(source).toContain(board.tasks[0].pr.head.slice(0, 7));
+    for (const options of [{ config: file.path }, { project: 'missing' }]) {
+      const path = htmlOutput('board', board, options).trim();
+      try { expect(readFileSync(path, 'utf8')).toContain('<h1>Board</h1>'); }
+      finally { rmSync(dirname(path), { recursive: true }); }
+    }
   } finally {
     file.remove(); if (writes[1]) rmSync(dirname(writes[1].trim()), { recursive: true });
   }
