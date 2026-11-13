@@ -1,5 +1,6 @@
 import { observePriorityPolicies } from './native-policy.js';
 import { z } from 'zod';
+import { throttleQueueLimit } from './throttle-runtime.js';
 import { authorize, type Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
 import { githubPages } from './pr-observation.js';
@@ -13,7 +14,7 @@ export function queueContext(config: FactoryConfig, projectId: string, actor: Ac
   if (actor.role !== config.topology.coordinator) throw new VerbRefusal('deliver-queue requires the configured coordinator');
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('deliver-queue requires project GitHub readiness');
-  const limit = max === undefined ? Infinity : positive.parse(max);
+  const limit = throttleQueueLimit(config, projectId, max === undefined ? Infinity : positive.parse(max));
   const settings = { ...project.githubReadiness, root: project.root, policy: project.policy };
   const root = `repos/${settings.repository}`;
   const issues = githubPages(`${root}/issues?state=open`, issueSchema);

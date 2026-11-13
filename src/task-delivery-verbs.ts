@@ -1,4 +1,5 @@
 import { observeDeliveryAdmission } from './native-admission.js';
+import { requireThrottle } from './throttle-runtime.js';
 
 import { agentAlias } from './agent-alias.js';
 import { refusePendingPublication } from './github-body.js';
@@ -20,6 +21,7 @@ export function markTaskReady(context: VerbContext) {
 
 export function deliverTask(context: VerbContext, input: Extract<ActiveVerbInput, { command: 'deliver' }>, observations: PublicationObservations) {
   const { config, state, actor, settings } = context;
+  requireThrottle(config, input.projectId);
   const blocker = observeDeliveryAdmission(config.projects[input.projectId], input.issue);
   if (blocker) throw new VerbRefusal(blocker);
   refusePendingPublication(state, undefined, actor);

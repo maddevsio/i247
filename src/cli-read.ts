@@ -1,4 +1,5 @@
 import * as boardOwner from './board.js';
+import { throttleBoard } from './throttle-board.js';
 import { startupContext } from './bootstrap.js';
 import * as commands from './command-catalog.js';
 import { loadConfig } from './config-file.js';
@@ -30,7 +31,8 @@ export function showCommandHelp(context: CliContext) {
 export function showBoard(context: CliContext) {
   const values = requireCliOptions(context, ['config', 'project'], ['config', 'project', 'format'], 'board requires config and project; no extra arguments');
   const { output } = context;
-  const board = boardOwner.projectBoard(loadConfig(values.config), values.project);
+  const config = loadConfig(values.config);
+  const board = throttleBoard(config, values.project, boardOwner.projectBoard(config, values.project));
   output(board, () => renderBoard(board));
   return;
 
@@ -51,7 +53,7 @@ export function showBriefing(invocation: CliContext) {
   if (positionals.length !== 1 || values.db !== undefined || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config, --role and --project; task context is optional separate input');
   const config = loadConfig(values.config);
   const context = JSON.parse(startupContext(config, values.role, values.project, values.config));
-  if (values.role === config.topology.coordinator && config.projects[values.project].githubReadiness) context.board = boardOwner.projectBoard(config, values.project);
+  if (values.role === config.topology.coordinator && config.projects[values.project].githubReadiness) context.board = throttleBoard(config, values.project, boardOwner.projectBoard(config, values.project));
   const source = JSON.stringify(context, null, 2) + '\n';
   write(values.format === 'json' ? source : cliOutput.renderBriefing(source));
   return;
