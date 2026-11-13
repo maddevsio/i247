@@ -14,8 +14,7 @@ export function prepare(root) {
   const hash = lockHash(root);
   const saved = savedStamp(dependencies);
   if (saved !== hash || !existsSync(join(root, 'node_modules/.package-lock.json'))) {
-    const mode = saved === null ? 'auto' : 'setup';
-    run(root, process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'src/runtime/install-dependencies-main.ts', mode], { stdio: ['ignore', 2, 2] });
+    run(root, process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'src/runtime/install-dependencies-main.ts', 'setup'], { stdio: ['ignore', 2, 2] });
     mkdirSync(join(root, '.state'), { recursive: true });
     writeFileSync(dependencies, JSON.stringify(hash));
   }

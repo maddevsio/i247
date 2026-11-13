@@ -71,7 +71,7 @@ it('checks dependencies once per lock hash and rebuilds stale output, preserving
   expect(fs.existsSync(report)).toBe(true);
   const installs = () => commands.filter(args => args.includes('--experimental-strip-types'));
   expect(installs()).toHaveLength(1);
-  expect(installs()[0].at(-1)).toBe('auto');
+  expect(installs()[0].at(-1)).toBe('setup');
   commands = [];
   prepare(temp.path);
   expect(installs()).toHaveLength(0);

@@ -15,6 +15,34 @@ phase only on pushes to main and before harness install/update. A failed matrix
 prevents runtime activation; the last delivered owner fixes a failure on main.
 The unit suite still enforces 100% source coverage on every mandatory check.
 
+CI records dependency hash evidence only after its real `npm ci` succeeds and the
+lockfile is verified unchanged. This prevents the launcher's required first
+admission from reinstalling dependencies under running test workers. An unknown
+stamp still forces a locked install; marker timestamps are never initial proof.
+
+## Packaged launcher adapter (#372)
+
+The package CI step tests the npm-created shim directly for help and a config
+read in an offline-installed temporary prefix. The full unchanged matrix then
+uses a small adapter, following the existing explicit-interpreter boundary:
+
+| Boundary | Before: `i247-built` | After: installed launcher adapter |
+| --- | --- | --- |
+| Initial interpreter | `$I247_CONFORMANCE_NODE` | `$I247_CONFORMANCE_NODE` |
+| Executed entry | Checkout `dist/main.js` | Installed package `bin/i247.mjs`, which imports shipped `dist/main.js` |
+| Caller cwd, arguments, stdin | Passed through | Passed through |
+| Child process environment | Fixture `PATH`, HOME, cache and runtime | Same fixture environment; no mock removed or bypassed |
+| Fake `git`, `npm`, `node` child commands | Consumed by runtime commands | Consumed by the same runtime commands |
+| Exit codes, stdout/stderr, JSON/schema and ordered requests | Existing matrix assertions | Identical assertions and recorded scenarios |
+| npm shim coverage | Outside the compiled-entry adapter | Separate real installed-shim help/read smoke before the matrix |
+
+The harness-install/update scenarios intentionally install a fake `node` on
+`PATH` for runtime smoke child commands. Invoking the npm env-node shim as the
+matrix's initial executable would hit that fake before i247 starts. The adapter
+selects the matrix's real Node only for the initial launcher process, exactly as
+`i247-built` already does. It leaves fixture `PATH` intact for application child
+commands. No scenario, recorded expectation, schema or assertion is changed.
+
 To test another executable, set `I247_CONFORMANCE_BINARY=/absolute/path/to/i247`.
 The executable receives normal CLI arguments, JSON stdin when specified, and a
 fresh working directory, HOME, cache and runtime for each scenario. No credentials
