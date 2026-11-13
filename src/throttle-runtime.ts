@@ -1,0 +1,86 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
+import { capacitySnapshot } from './capacity.js';
+import type { CapacitySnapshot } from './capacity-schema.js';
+import type { FactoryConfig } from './config.js';
+import { evaluateThrottle } from './throttle-evaluate.js';
+import { throttleBuckets } from './throttle-observation.js';
+import { throttleLines } from './throttle-output.js';
+import type { ThrottleStatus } from './throttle-schema.js';
+import { readThrottleState, saveThrottleState, withThrottleStore } from './throttle-store.js';
+import { VerbRefusal } from './verb-refusal.js';
+import { throttleSource } from './throttle-source.js';
+
+type Prepared = { snapshot: CapacitySnapshot; observedAt: number; identity: string };
+const observations = new AsyncLocalStorage<Map<string, Prepared>>();
+
+export function throttleKey(config: FactoryConfig, projectId: string): string {
+  return projectId + '/' + config.projects[projectId].githubReadiness?.repository;
+}
+
+function digest(config: FactoryConfig, projectId: string) {
+  return createHash('sha256').update(JSON.stringify([throttleKey(config, projectId), config.projects[projectId].capacity.throttle, config.capacitySource])).digest('hex');
+}
+
+/** One async observation prepares synchronous domain gates; no routing or background loop. */
+export function withThrottle<T>(config: FactoryConfig, projectId: string | undefined, operation: () => T | Promise<T>): T | Promise<T> {
+  const ids = projectId === undefined ? Object.keys(config.projects) : [projectId];
+  const selected = ids.filter(id => config.projects[id]?.capacity.throttle);
+  if (!selected.length) return operation();
+  return prepare(config, selected).then(prepared => observations.run(prepared, operation));
+}
+
+async function prepare(config: FactoryConfig, ids: string[]) {
+  const prepared = new Map<string, Prepared>();
+  for (const id of ids) {
+    const snapshot = await capacitySnapshot(config, id);
+    const identity = digest(config, id);
+    const observedAt = Date.now();
+    const entry = { snapshot, observedAt, identity };
+    evaluatePrepared(config, id, entry);
+    prepared.set(digest(config, id), entry);
+  }
+  return prepared;
+}
+
+export function currentThrottle(config: FactoryConfig, projectId: string): ThrottleStatus | undefined {
+  if (!config.projects[projectId].capacity.throttle) return undefined;
+  const prepared = observations.getStore()?.get(digest(config, projectId));
+  if (!prepared) throw new VerbRefusal('Throttle observation required; invoke this operation through withThrottle or the CLI');
+  return evaluatePrepared(config, projectId, prepared);
+}
+
+function evaluatePrepared(config: FactoryConfig, projectId: string, prepared: Prepared): ThrottleStatus {
+  const project = config.projects[projectId];
+  return withThrottleStore(throttleKey(config, projectId), path => {
+    const previous = readThrottleState(path, prepared.identity);
+    const buckets = throttleBuckets(project.capacity.throttle!, prepared.snapshot, project.policy.capacityFreshMs, Date.now(), prepared.observedAt);
+    const bindings = throttleSource(project.capacity.throttle!, prepared.snapshot);
+    for (const bucket of buckets) bucket.binding = bindings.find(binding => binding.startsWith(bucket.key.split('/')[0] + ':') && !binding.endsWith(':unbound'));
+    const status = evaluateThrottle(buckets, previous, Date.now());
+    saveThrottleState(path, prepared.identity, status.reasons);
+    return status;
+  });
+}
+
+export function requireThrottle(config: FactoryConfig, projectId: string): ThrottleStatus | undefined {
+  const status = currentThrottle(config, projectId);
+  if (status?.mode === 'stop') throw new VerbRefusal(throttleLines(status).join('; '));
+  return status;
+}
+
+export function throttleQueueLimit(config: FactoryConfig, projectId: string, limit: number): number {
+  return requireThrottle(config, projectId)?.mode === 'narrow' ? Math.min(limit, 1) : limit;
+}
+
+export async function throttleCapacity(config: FactoryConfig, projectId?: string): Promise<Awaited<ReturnType<typeof capacitySnapshot>> & { throttling?: Record<string, ThrottleStatus | undefined> }> {
+  if (!Object.values(config.projects).some(project => project.capacity.throttle)) return capacitySnapshot(config, projectId);
+  if (projectId === undefined) {
+    const snapshot = observations.getStore()?.values().next().value?.snapshot ?? await capacitySnapshot(config);
+    const throttling = Object.fromEntries(Object.keys(config.projects).filter(id => config.projects[id].capacity.throttle).map(id => [id, currentThrottle(config, id)]));
+    return { ...snapshot, throttling };
+  }
+  const prepared = observations.getStore()?.get(digest(config, projectId));
+  if (!prepared) return capacitySnapshot(config, projectId);
+  return { ...prepared.snapshot, throttling: { [projectId]: currentThrottle(config, projectId) } };
+}

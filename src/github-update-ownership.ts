@@ -1,4 +1,5 @@
 import { authorize, type Actor } from './authorization.js';
+import { withOwnershipThrottle } from './throttle-assignment.js';
 import type { FactoryConfig } from './config.js';
 import { decisionPermission, decisionsFor } from './decisions.js';
 import { type BodyState } from './github-body.js';
@@ -7,6 +8,10 @@ import type { Update } from './github-update-input.js';
 import { type ReadinessConfig } from './pr-observation.js';
 
 export function applyOwnership(config: FactoryConfig, actor: Actor, input: Update, state: BodyState, settings: ReadinessConfig, now: string): boolean {
+  return withOwnershipThrottle(config, input, () => ownershipOperation(config, actor, input, state, settings, now));
+}
+
+function ownershipOperation(config: FactoryConfig, actor: Actor, input: Update, state: BodyState, settings: ReadinessConfig, now: string): boolean {
   if (input.action === 'release') { releaseOwnership(config, actor, input, state, now); return true; }
   if (input.action === 'assign') { assignOwnership(config, actor, input, state, settings, now); return true; }
   if (input.action === 'assign-decision' || input.action === 'rework') {

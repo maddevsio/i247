@@ -11,6 +11,37 @@ projects:
     capacity:
       github:
         reserve: 1000
+      # Explicit policy for this factory; omitted elsewhere means unchanged admission.
+      throttle:
+        providers:
+          codex:
+            spendCredits: false
+            windows:
+              - windowMinutes: 300
+                thresholds:
+                  - { id: low, belowPercent: 20, recoverPercent: 25, strategy: narrow, maxImplementers: 2 }
+                  - { id: lower, belowPercent: 10, recoverPercent: 15, strategy: narrow, maxImplementers: 1 }
+                  - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
+              - windowMinutes: 10080
+                thresholds:
+                  - { id: low, belowPercent: 20, recoverPercent: 25, strategy: narrow, maxImplementers: 1 }
+                  - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
+          claude:
+            spendCredits: false
+            windows:
+              - windowMinutes: 300
+                thresholds:
+                  - { id: low, belowPercent: 20, recoverPercent: 25, strategy: narrow, maxImplementers: 1 }
+                  - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
+        github:
+          core:
+            thresholds:
+              - { id: low, belowPercent: 30, recoverPercent: 35, strategy: narrow, maxImplementers: 1 }
+              - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
+          graphql:
+            thresholds:
+              - { id: low, belowPercent: 30, recoverPercent: 35, strategy: narrow, maxImplementers: 1 }
+              - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
     operatingRules:
       - id: head-contains-main
         text: "Before deliver the PR head must contain origin/main; otherwise merge main, CI, task-result, then narrow re-check."

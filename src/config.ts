@@ -4,6 +4,7 @@ import { maximumMetadataBudgetBytes } from './body-budget.js';
 import { resolve } from 'node:path';
 import { statSync } from 'node:fs';
 import { z } from 'zod';
+import { throttleSchema } from './throttle-schema.js';
 
 export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record']);
 const identifier = z.string().regex(/^[a-z][a-z0-9_-]*$/);
@@ -50,7 +51,7 @@ export const configSchema = z.strictObject({
       target: identifier,
       timeoutMs: z.number().int().min(1).max(1200000),
     })).optional(),
-    capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500), graphqlReserve: z.number().int().nonnegative().default(1500) }).prefault({}) }).prefault({}),
+    capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500), graphqlReserve: z.number().int().nonnegative().default(1500) }).prefault({}), throttle: throttleSchema.optional() }).prefault({}),
     deliveryQueue: z.strictObject({
       priorityLabels: z.array(text).refine(unique, 'Priority labels must be unique').default(['priority:urgent', 'priority:high', 'priority:medium', 'priority:low']),
       stateDirectory: text.default('.state/delivery-queue'), gitTimeoutMs: z.number().int().positive().default(30000),
