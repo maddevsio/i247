@@ -3,8 +3,8 @@ import { vi } from 'vitest';
 import * as github from '../src/github-process.js';
 import * as graphql from '../src/github-graphql.js';
 import { config, directory, execute, external } from './capacity-command-fixture.js';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
 import { stringify } from 'yaml';
 import * as cli from '../src/cli.js';
@@ -37,4 +37,22 @@ it('binds capacity to both quota buckets without charging their quota-free core 
     stderr: '', pid: 1, output: [], signal: null }));
   const path = join(directory, 'factory.yaml'); writeFileSync(path, stringify(config));
   await assertBudget('capacity both quota buckets', () => cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'root', '--project', 'example'], () => {}));
+});
+
+it('writes HTML for the same capacity snapshot while stdout remains a single path', async () => {
+  const path = join(directory, 'factory.yaml'); writeFileSync(path, stringify(config));
+  const args = ['capacity', '--config', path, '--project', 'example'];
+  const writes: string[] = [];
+  await cli.runCli([...args, '--format', 'json'], text => writes.push(text));
+  await cli.runCli([...args, '--format', 'html'], text => writes.push(text));
+  expect(writes[1]).toMatch(/^\/[^\n]+\.html\n$/);
+  try {
+    const source = readFileSync(writes[1].trim(), 'utf8');
+    const snapshot = JSON.parse(writes[0]);
+    for (const product of snapshot.products) {
+      for (const pool of product.quota.pools) {
+        for (const window of pool.windows) expect(source).toContain(`${window.remaining_percent}% remaining`);
+      }
+    }
+  } finally { rmSync(dirname(writes[1].trim()), { recursive: true }); }
 });

@@ -109,6 +109,8 @@ use `I247_QUIET_PROGRESS=1 make setup`. Stdout and JSON results stay unchanged.
 Commands print compact text by default; use `--format json` for complete machine-readable facts.
 `--format brief` and `--format markdown` are text aliases. `briefing` replaces the former bootstrap command.
 
+Selected read-only commands also support `--format html`; stdout contains only a generated file path. See [HTML views and saved owner reports](docs/html-views.md).
+
 Generic command examples below use `--project example`. Set `CONFIG` to your own
 configuration with that key, or substitute your configured project id. For this
 repository, the default configuration uses `--project i247`. Replace example
