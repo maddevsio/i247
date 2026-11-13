@@ -18,18 +18,17 @@ GitHub progress operation; the runner does not create a local evidence database
 or assert GitHub ownership or acceptance. Independent review and acceptance still
 require their own assigned exact-revision/current-cycle decisions.
 
-## Real-process smoke tests
+## Entry-point tests
 
-The four Make/tsx smoke tests in `tests/runtime-make.test.ts` and
-`tests/bootstrap.test.ts` use an explicit 60-second per-test timeout and
-30-second child-process timeouts. Starting Make and loading TypeScript can take
-longer when several workers run `make check` on the same machine. This budget
-allows several sequential spawns per scenario under parallel load while keeping
-hung processes bounded. Unit tests retain
-Vitest's default timeout; smoke scenarios, parallel execution and all quality
-thresholds are unchanged.
+`npm test` builds the current source before Vitest starts. The small process suite
+in `tests/main.test.ts` runs `dist/main.js` to check real exit codes, stdout,
+stderr and retry behavior without paying for a TypeScript loader on every case.
+`tests/main-input.test.ts` calls the same production `runMain` function for the
+parameter/config matrix, capturing process output and restoring process state.
+For direct `npx vitest` runs that include process tests, run `make build` first.
 
-To verify parallel-load resilience, prepare three separate copies of the same
-revision with their own installed dependencies, then start `make check` in all
-three at once. Keep separate logs and confirm that every process exits zero,
-including coverage, duplication, dead-code and build gates.
+Source launcher behavior remains covered in `tests/cli-launcher.test.ts` and
+`tests/bootstrap-launcher.test.ts`. Executable handoff checks live in
+`tests/bootstrap-handoffs.test.ts` and `tests/bootstrap-repositories.test.ts` so
+Vitest can schedule them independently. Existing process and test timeouts and
+all quality thresholds are preserved.
