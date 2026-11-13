@@ -38,8 +38,9 @@ it('retains workflow identity and verifies exact attempt jobs independently', ()
   expect(snapshot.ci).toMatchObject({ status: 'success', tested_sha: f.pull.head.sha, run: { run_attempt: 1 } });
 });
 
-it.each(['writer', 'pr', 'issue', 'commit', 'comparison', 'identity', 'zero'])('refuses %s snapshot before effects', failure => {
+it.each(['writer', 'pr', 'issue', 'commit', 'comparison', 'identity', 'zero', 'schema'])('refuses %s snapshot before effects', failure => {
   const data = snapshotFixture(f);
+  if (failure === 'schema') data.repository.issue.body = null as unknown as string;
   if (failure === 'writer') data.viewer.login = 'other';
   if (failure === 'pr') data.repository.pullRequest.number++;
   if (failure === 'issue') data.repository.issue.number++;
