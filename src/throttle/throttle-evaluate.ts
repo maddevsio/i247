@@ -53,7 +53,7 @@ function retainReason(bucket: ThrottleBucket, prior: ThrottleReason | undefined,
 
 function reasonRemedy(bucket: ThrottleBucket, level: ThrottleLevel) {
   const remedy = thresholdRemedy(bucket.remedy, level.strategy);
-  const cap = remedy.strategy === 'stop' ? null : level.maxImplementers ?? 1;
+  const cap = remedy.strategy === 'narrow' ? level.maxImplementers ?? 1 : null;
   return { strategy: remedy.strategy, cap, visibilityOnly: bucket.visibilityOnly || remedy.credits,
     ...(bucket.remedy ? { bankedResets: bucket.remedy.resets, selectedRemedy: remedy.selected, skippedRemedies: remedy.skipped } : {}) };
 }

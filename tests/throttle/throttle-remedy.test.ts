@@ -50,20 +50,20 @@ it('plans only from usable, fresh, known reset and credit data; preserves legacy
   policy.providers.claude = provider; expect(throttleBuckets(policy, snapshot, 100, throttleNow)[1].remedy).toBeUndefined();
 });
 
-it('requires ordered unique remedies, reserves and a restrictive reset fallback', () => {
+it('requires ordered unique remedies, reserves and optional terminal strategies', () => {
   const provider = throttlePolicy().providers.codex!;
   const parse = (fields: object) => throttleSchema.parse({ providers: { codex: { ...provider, ...fields } } });
   for (const fields of [{ onThreshold: [] }, { onThreshold: ['credits', 'credits'] }, { onThreshold: ['narrow', 'reset'] },
-    { onThreshold: ['reset'] }, { keepResets: -1 }, { maxPerWindow: 0 }]) expect(() => parse(fields)).toThrow();
+    { keepResets: -1 }, { maxPerWindow: 0 }]) expect(() => parse(fields)).toThrow();
   expect(parse({ onThreshold: ['credits'], keepResets: 0, maxPerWindow: 2 }).providers.codex).toMatchObject({ keepResets: 0 });
 });
 
-it('retains a conservative cap when reset or narrow replaces a stop level', () => {
+it('only caps admission when an explicit narrow remedy replaces a stop level', () => {
   const bucket = throttleBucket(1);
   bucket.remedy = { order: ['reset', 'narrow'], resets: 3, keep: 1, usable: true, credits: false };
   const planned = evaluateThrottle([bucket], [], throttleNow);
-  expect(planned).toMatchObject({ mode: 'narrow', maxImplementers: 1 });
-  expect(planned.reasons.at(-1)).toMatchObject({ rule: 'empty', strategy: 'reset', cap: 1 });
+  expect(planned).toMatchObject({ mode: 'normal', maxImplementers: null });
+  expect(planned.reasons.at(-1)).toMatchObject({ rule: 'empty', strategy: 'reset', cap: null });
   bucket.remedy.resets = 1;
   expect(evaluateThrottle([bucket], [], throttleNow).reasons.at(-1)).toMatchObject({ strategy: 'narrow', cap: 1 });
 });

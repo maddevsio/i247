@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
 import { expect, it } from 'vitest';
 import { throttleSchema } from '../../src/throttle/throttle-schema.js';
 import { throttlePolicy } from '../fixtures/throttle-fixture.js';
@@ -13,11 +15,24 @@ it('rejects invalid, duplicate, non-descending and unsupported policies before a
   const base = throttlePolicy().providers.codex!.windows[0].thresholds[0];
   const parse = (thresholds: unknown[]) => throttleSchema.parse({ providers: { codex: { windows: [{ windowMinutes: 300, thresholds }] } } });
   for (const invalid of [{ ...base, recoverPercent: 20 }, { ...base, maxImplementers: undefined },
-    { ...base, strategy: 'stop' }, { ...base, strategy: 'notify' }, { ...base, belowPercent: -1 },
+    { ...base, strategy: 'stop' }, { ...base, strategy: 'invalid' }, { ...base, belowPercent: -1 },
     { ...base, recoverPercent: 101 }, { ...base, maxImplementers: 0 }]) expect(() => parse([invalid])).toThrow();
   expect(() => parse([base, base])).toThrow('unique');
   expect(() => parse([{ ...base, id: 'a' }, { ...base, id: 'b', belowPercent: 21 }])).toThrow('descend');
   const window = throttlePolicy().providers.codex!.windows[0];
   expect(() => throttleSchema.parse({ providers: { codex: { windows: [window, window] } } })).toThrow('unique');
   expect(() => throttleSchema.parse({ providers: { invented: { windows: [window] } } })).toThrow();
+});
+
+
+it.each(['config/i247.yaml', 'examples/factory.yaml'])('ships notices and a 1% stop without default narrowing in %s', path => {
+  const config = parse(readFileSync(path, 'utf8'));
+  const project = Object.values(config.projects)[0] as { capacity: { throttle: unknown } };
+  const policy = throttleSchema.parse(project.capacity.throttle);
+  const thresholds = [...Object.values(policy.providers).flatMap(provider => provider.windows.map(window => window.thresholds)),
+    ...Object.values(policy.github).map(bucket => bucket.thresholds)];
+  for (const levels of thresholds) {
+    expect(levels[0].strategy).toBe('notify');
+    expect(levels.at(-1)).toMatchObject({ strategy: 'stop', belowPercent: 1 });
+  }
 });
