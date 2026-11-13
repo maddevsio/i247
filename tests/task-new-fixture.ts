@@ -42,7 +42,7 @@ export function scenario() {
     if (args!.includes('--paginate')) return '';
     if (args!.includes('PATCH')) { const payload = JSON.parse(String((options as { input: string }).input)); savedBody = payload.body; labels = payload.labels.map((name: string) => ({ name })); return '{}'; }
     if (String(args![1]).endsWith('/issues/90')) return JSON.stringify({ body: savedBody, labels });
-    if (args!.includes('POST')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: savedBody }); }
+    if (args!.includes('POST')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/i247/issues/90', body: savedBody }); }
     const number = Number(String(args![1]).split('/').at(-1));
     return JSON.stringify({ number, state: 'closed' });
   });

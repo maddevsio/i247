@@ -83,7 +83,7 @@ function decisionComments(args: Parameters<typeof child.execFileSync>[1], option
   if (args?.includes('POST')) {
     const inFlight = verbState.f.state().requests.findLast(receipt => receipt.command?.verb === 'review' || receipt.command?.verb === 'decide');
     if (inFlight) expect(inFlight.command).toMatchObject({ finishedAt: null, exit: null });
-    verbState.comments.push({ html_url: `https://github.com/maddevsio/project-24-7/pull/17#issuecomment-${verbState.comments.length + 1}`, body: JSON.parse(String((options as { input: string }).input)).body, user: { login: 'blitz-1306' } });
+    verbState.comments.push({ html_url: `https://github.com/maddevsio/i247/pull/17#issuecomment-${verbState.comments.length + 1}`, body: JSON.parse(String((options as { input: string }).input)).body, user: { login: 'blitz-1306' } });
     if (verbState.uncertain === 'comment') throw new Error('Comment outcome uncertain');
   }
   return JSON.stringify(verbState.readback ? verbState.comments : []);

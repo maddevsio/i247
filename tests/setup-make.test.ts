@@ -10,7 +10,7 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     copyFileSync('Makefile', join(temp.path, 'Makefile'));
     mkdirSync(join(temp.path, 'scripts'));
     mkdirSync(join(temp.path, 'src'));
-    for (const name of ['progress-wait', 'command-progress-context', 'command-progress-wait', 'command-progress', 'progress-process', 'progress-process-main', 'install-dependencies', 'install-dependencies-main', 'github-auth-main', 'github-native', 'github-accounting', 'github-request', 'github-limits', 'github-limits-state', 'github-limits-policy', 'github-limit-response', 'github-limit-error', 'verb-refusal', 'node-lock']) copyFileSync('src/' + name + '.ts', join(temp.path, 'src', name + '.ts'));
+    for (const name of ['progress-wait', 'command-progress-context', 'command-progress-wait', 'command-progress', 'progress-process', 'progress-process-main', 'install-dependencies', 'install-dependencies-main', 'github-auth-main', 'github-native', 'github-accounting', 'github-request', 'github-limits', 'github-limits-state', 'storage-path', 'github-limits-policy', 'github-limit-response', 'github-limit-error', 'verb-refusal', 'node-lock']) copyFileSync('src/' + name + '.ts', join(temp.path, 'src', name + '.ts'));
     for (const script of ['install-dependencies', 'check-prerequisites']) copyFileSync(`scripts/${script}.sh`, join(temp.path, `scripts/${script}.sh`));
     for (const file of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, file), '{"type":"module"}');
     const bin = join(temp.path, 'bin');

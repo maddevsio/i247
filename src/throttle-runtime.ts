@@ -1,4 +1,5 @@
 import { commandPhase, commandWaiting } from './command-progress.js';
+import { repositoryStorageKey } from './repository-alias.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { capacitySnapshot } from './capacity.js';
@@ -16,7 +17,7 @@ type Prepared = { snapshot: CapacitySnapshot; observedAt: number; identity: stri
 const observations = new AsyncLocalStorage<Map<string, Prepared>>();
 
 export function throttleKey(config: FactoryConfig, projectId: string): string {
-  return projectId + '/' + config.projects[projectId].githubReadiness?.repository;
+  return projectId + '/' + repositoryStorageKey(config.projects[projectId].githubReadiness?.repository ?? 'undefined');
 }
 
 function digest(config: FactoryConfig, projectId: string) {

@@ -11,17 +11,17 @@ import { temporaryDirectory } from './temp-directory.js';
 vi.mock('../src/pr-observation.js', async original => ({ ...await original<typeof observation>(), github: vi.fn(), githubPages: vi.fn() }));
 vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
 vi.mock('../src/task-status.js', async original => ({ ...await original<typeof status>(), projectTaskStatus: vi.fn() }));
-it('rebuilds open-task inventory with bindings, pending publication and current PR head', () => {
+it.each(['i247', 'project-24-7'])('rebuilds open-task inventory with %s evidence, bindings and current PR head', repository => {
   const config = configuration();
   vi.mocked(observation.githubPages).mockReturnValue([{ number: 1 }, { number: 2, pull_request: {} }]);
-  const task = { decisions: [], nativeState: 'open', issue: 1, phase: 'pending', owner: 'implementer-1', thread: 't3-thread://worker', next: 'retry same request', progress: { revision: 'a'.repeat(40), refs: ['https://github.com/maddevsio/project-24-7/pull/17'] }, publication: [{ pr: 12, status: 'superseded' }, { pr: 17, status: 'pending' }] };
+  const task = { decisions: [], nativeState: 'open', issue: 1, phase: 'pending', owner: 'implementer-1', thread: 't3-thread://worker', next: 'retry same request', progress: { revision: 'a'.repeat(40), refs: [`https://github.com/maddevsio/${repository}/pull/17`] }, publication: [{ pr: 12, status: 'superseded' }, { pr: 17, status: 'pending' }] };
   vi.mocked(status.projectTaskStatus).mockReturnValue(task as unknown as ReturnType<typeof status.projectTaskStatus>);
   vi.mocked(observation.github).mockReturnValue({ number: 17, state: 'open', merged: false, head: { sha: 'a'.repeat(40) } });
   const result = handover(config, 'example', 'coordinator', 'bound');
   expect(result.tasks).toHaveLength(1);
   expect(result.tasks[0].candidate?.number).toBe(17);
   expect(result.tasks[0].pendingPublications).toEqual([{ pr: 17, status: 'pending' }]);
-  expect(observation.github).toHaveBeenCalledWith('repos/maddevsio/project-24-7/pulls/17');
+  expect(observation.github).toHaveBeenCalledWith('repos/maddevsio/i247/pulls/17');
   expect(renderHandover(result)).not.toContain('superseded');
   expect(renderHandover(result)).toContain('#17/' + 'a'.repeat(40));
   expect(renderHandover(result)).toContain('t3-thread://worker');
@@ -40,8 +40,12 @@ it('keeps missing candidates unknown and uses recorded PR evidence on restart', 
   vi.mocked(status.projectTaskStatus).mockReturnValue(task as unknown as ReturnType<typeof status.projectTaskStatus>);
   expect(renderHandover(handover(config, 'example', 'coordinator', 'bound'))).toContain('PR/head: unknown');
   expect(renderHandover(handover(config, 'example', 'coordinator', 'bound'))).toContain('permanent [active]');
-  vi.mocked(status.projectTaskStatus).mockReturnValue({ ...task, progress: { revision: 'a'.repeat(40), refs: ['https://example.com', 'https://github.com/maddevsio/project-24-7/pull/17'] } } as unknown as ReturnType<typeof status.projectTaskStatus>);
+  vi.mocked(status.projectTaskStatus).mockReturnValue({ ...task, progress: { revision: 'a'.repeat(40), refs: ['https://example.com', 'https://github.com/maddevsio/i247/pull/17'] } } as unknown as ReturnType<typeof status.projectTaskStatus>);
   expect(handover(config, 'example', 'coordinator', 'bound').tasks[0].candidate?.number).toBe(17);
+  vi.mocked(status.projectTaskStatus).mockReturnValue({ ...task, progress: { revision: 'a'.repeat(40), refs: ['https://github.com/other/project-24-7/pull/17'] } } as unknown as ReturnType<typeof status.projectTaskStatus>);
+  vi.mocked(observation.github).mockClear();
+  expect(handover(config, 'example', 'coordinator', 'bound').tasks[0].candidate).toBeNull();
+  expect(observation.github).not.toHaveBeenCalled();
 });
 it('routes CLI text and JSON with strict startup selectors', () => {
   const temp = temporaryDirectory('handover-');

@@ -1,3 +1,4 @@
+import * as aliases from './repository-alias.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from './github-graphql.js';
 import { githubConnection } from './github-graphql-pagination.js';
@@ -24,8 +25,8 @@ export function observeBoard(project: FactoryConfig['projects'][string]) {
   });
   const pulls = boardPages(settings.repository, 'pullRequests', `pullRequests(first:100,states:OPEN,after:$cursor){nodes{${query.boardPullFields}} pageInfo{hasNextPage endCursor}}`, schema.boardPullSource, repository.pullRequests)
     .map(pull => schema.boardPull.parse({ ...pull, labels: completeBoardLabels(pull.id, pull.labels) }));
-  const candidates = pulls.filter(pull => issues.some(issue => issue.state === 'open' && (issue.body?.includes(pull.html_url)
-    || new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${settings.repository}/issues/|#)${issue.number}\\b`, 'i').test(pull.body ?? ''))));
+  const candidates = pulls.filter(pull => issues.some(issue => issue.state === 'open' && (aliases.repositoryUrls(issue.body ?? '').includes(aliases.repositoryAlias(pull.html_url))
+    || aliases.closesIssue(pull.body ?? '', settings.repository, issue.number))));
   const heads = settings.taskDefaults!.outcomes.some(row => row.source === 'ci') ? [...new Set(candidates.map(pull => pull.head.sha))] : [];
   const ciByHead = new Map<string, ReturnType<typeof boardCi>>();
   if (heads.length) {

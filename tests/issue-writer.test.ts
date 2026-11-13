@@ -67,3 +67,11 @@ it.each(['{}', '{"owner":3,"startedAt":0}', '{"owner":"worker","startedAt":"bad"
   }));
   expect(output).toHaveBeenCalledWith(expect.stringContaining('owner unknown'));
 });
+
+it('shares exclusion across the repository rename and legacy cache fallback', () => {
+  fs.mkdirSync(directory.path + '/project-24-7');
+  withIssueWriter('maddevsio/project-24-7', 298, () => {
+    expect(() => withIssueWriter('maddevsio/i247', 298, () => undefined)).toThrow('Writer busy');
+  });
+  expect(withIssueWriter('maddevsio/i247', 298, () => 'retry')).toBe('retry');
+});

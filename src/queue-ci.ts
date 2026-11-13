@@ -1,4 +1,5 @@
 import { progressQuiet } from './command-progress.js';
+import { repositoryStorageKey } from './repository-alias.js';
 import { withIssueWriter } from './issue-writer.js';
 import { admitThrottleCi } from './throttle-ci.js';
 import { VerbRefusal } from './verb-refusal.js';
@@ -21,7 +22,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
   if ((initial.status === 'no-run' || retry) && ref) {
     const precedence = admitCiDispatch(config, projectId, pr);
     admitThrottleCi(config, projectId, pr, sha, initial);
-    const binding = { repository: initial.repository!, workflow: initial.workflow!, sha, ref, pr, ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
+    const binding = { repository: repositoryStorageKey(initial.repository!), workflow: initial.workflow!, sha, ref, pr, ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
     return withIssueWriter(binding.repository, pr, () => {
       const directory = resolve(project.root, settings.stateDirectory);
       mkdirSync(directory, { recursive: true });
@@ -31,7 +32,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
       catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
         const { phase, ...retained } = JSON.parse(readFileSync(path, 'utf8'));
-        if (JSON.stringify(retained) !== JSON.stringify(binding) || phase !== undefined && !['cancellation-pending', 'workflow-request-uncertain'].includes(phase)) throw new VerbRefusal('CI dispatch intent invalid; reconcile before retrying');
+        if (JSON.stringify({ ...retained, repository: repositoryStorageKey(String(retained.repository)) }) !== JSON.stringify(binding) || phase !== undefined && !['cancellation-pending', 'workflow-request-uncertain'].includes(phase)) throw new VerbRefusal('CI dispatch intent invalid; reconcile before retrying');
         // Legacy intents cannot establish whether the workflow request already happened.
         dispatch = phase === 'cancellation-pending';
       }
@@ -44,7 +45,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
         writeFileSync(pending, JSON.stringify({ ...binding, phase: 'workflow-request-uncertain' }), { mode: 0o600, flush: true });
         renameSync(pending, path);
         try {
-          githubExec('gh', ['workflow', 'run', binding.workflow, '--repo', binding.repository, '--ref', ref,
+          githubExec('gh', ['workflow', 'run', binding.workflow, '--repo', initial.repository!, '--ref', ref,
             ...Object.entries(fields).flatMap(([key, value]) => ['--field', `${key}=${value}`])],
           { encoding: 'utf8', timeout: settings.gitTimeoutMs, stdio: ['ignore', 'pipe', 'pipe'] });
         } catch (error) { rethrowGithubRateLimit(error); }

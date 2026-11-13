@@ -16,12 +16,12 @@ let repository: string;
 let draft: boolean;
 let observeCount: number;
 let settings: ReturnType<typeof configuration>['projects'][string]['deliveryQueue'];
-const run = (requestedBase = base) => prepareQueueMerge({ root: temp.path, repository: 'maddevsio/project-24-7', pr: 17, head: original, base: requestedBase, ref: 'feature', owner: 'implementer-8' }, settings);
+const run = (requestedBase = base) => prepareQueueMerge({ root: temp.path, repository: 'maddevsio/i247', pr: 17, head: original, base: requestedBase, ref: 'feature', owner: 'implementer-8' }, settings);
 const plans = () => fs.readdirSync(temp.path + '/.state/delivery-queue').filter(name => name.endsWith('.json'));
 const gitCalls = (operation: string) => vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'git' && call[1]?.[0] === operation);
 beforeEach(() => {
   vi.mocked(fs.linkSync).mockImplementation(actualFs.linkSync);
-  temp = temporaryDirectory('queue-merge-'); remote = original; problem = ''; repository = 'maddevsio/project-24-7'; draft = false; observeCount = 0;
+  temp = temporaryDirectory('queue-merge-'); remote = original; problem = ''; repository = 'maddevsio/i247'; draft = false; observeCount = 0;
   settings = configuration().projects.example.deliveryQueue;
   vi.mocked(execFileSync).mockReset().mockImplementation((command, args) => {
     if (command === 'gh') {
@@ -37,7 +37,7 @@ afterEach(() => { vi.restoreAllMocks(); temp.remove(); });
 it('prepares factory objects without a checkout and persists a complete bound plan before exact lease push', () => {
   expect(run()).toBe(merge);
   const plan = JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + plans()[0], 'utf8'));
-  expect(plan).toEqual({ version: 1, repository, pr: 17, head: original, base, ref: 'feature', merge });
+  expect(plan).toEqual({ version: 1, repository: 'maddevsio/project-24-7', pr: 17, head: original, base, ref: 'feature', merge });
   expect(fs.readdirSync(temp.path + '/.state/delivery-queue')).toEqual(plans());
   expect(gitCalls('push')[0][1]).toEqual(['push', `--force-with-lease=refs/heads/feature:${original}`, `https://github.com/${repository}.git`, `${merge}:refs/heads/feature`]);
   expect(gitCalls('fetch')[0][1]).toContain('--no-write-fetch-head');
@@ -68,7 +68,7 @@ it('fails closed on a changed remote head before creation or during recovery', (
 });
 it('validates same-repository open ready PR identity and retained plan contents', () => {
   repository = 'other/repository'; expect(run).toThrow(); expect(gitCalls('fetch')).toHaveLength(0);
-  repository = 'maddevsio/project-24-7'; draft = true; expect(run).toThrow();
+  repository = 'maddevsio/i247'; draft = true; expect(run).toThrow();
   draft = false; problem = 'push'; expect(run).toThrow(); problem = '';
   const path = temp.path + '/.state/delivery-queue/' + plans()[0];
   fs.writeFileSync(path, JSON.stringify({ merge })); expect(run).toThrow(); expect(gitCalls('commit-tree')).toHaveLength(1);
@@ -126,3 +126,15 @@ function gitResponse(args: Parameters<typeof execFileSync>[1]) {
   }
   return '';
 }
+
+it('reuses an old-slug immutable plan after cutover without creating another candidate', () => {
+  repository = 'maddevsio/project-24-7';
+  const candidate = { root: temp.path, repository, pr: 17, head: original, base, ref: 'feature', owner: 'implementer-8' };
+  expect(prepareQueueMerge(candidate, settings)).toBe(merge);
+  const saved = plans()[0];
+  repository = 'maddevsio/i247';
+  expect(run()).toBe(merge);
+  expect(plans()).toEqual([saved]);
+  expect(gitCalls('commit-tree')).toHaveLength(1);
+  expect(gitCalls('push')).toHaveLength(1);
+});

@@ -1,3 +1,4 @@
+import { repositoryAlias, repositoryStorageKey } from './repository-alias.js';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,11 +21,11 @@ export function prepareQueueMerge(candidate: Candidate, settings: Settings) {
       GIT_COMMITTER_NAME: settings.commitAuthorName, GIT_COMMITTER_EMAIL: settings.commitAuthorEmail }, stdio: ['pipe', 'pipe', 'pipe'] });
   git(['check-ref-format', '--branch', ref]);
   const observe = () => z.object({ number: z.literal(pr), state: z.literal('open'), draft: z.literal(false), merged: z.literal(false),
-    head: z.object({ sha, ref: z.literal(ref), repo: z.object({ full_name: z.literal(repository) }) }) }).parse(github(`repos/${repository}/pulls/${pr}`)).head.sha;
+    head: z.object({ sha, ref: z.literal(ref), repo: z.object({ full_name: z.string().transform(repositoryAlias).pipe(z.literal(repositoryAlias(repository))) }) }) }).parse(github(`repos/${repository}/pulls/${pr}`)).head.sha;
   const live = observe();
-  const binding = { version: 1 as const, repository, pr, head, base, ref };
+  const binding = { version: 1 as const, repository: repositoryStorageKey(repository), pr, head, base, ref };
   const directory = resolve(root, settings.stateDirectory);
-  const identitySchema = z.object({ version: z.literal(1), repository: z.literal(repository), pr: z.literal(pr), head: z.literal(head), ref: z.literal(ref) });
+  const identitySchema = z.object({ version: z.literal(1), repository: z.string().transform(repositoryStorageKey).pipe(z.literal(repositoryStorageKey(repository))), pr: z.literal(pr), head: z.literal(head), ref: z.literal(ref) });
   const schema = identitySchema.extend({ base: sha, merge: sha }).strict();
   // Discover legacy base-keyed plans too; main moving never retires a saved candidate.
   const retained = existsSync(directory) ? readdirSync(directory).find(name => name.endsWith('.json')

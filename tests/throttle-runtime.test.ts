@@ -71,7 +71,7 @@ it('projects identical text and JSON state in board and capacity, including visi
 
 it('fences confirmed credential switches without clearing a restriction when identity history is unavailable', async () => {
   const config = scenario.config;
-  const directory = scenario.directory + '/project-24-7/capacity';
+  const directory = scenario.directory + '/i247/capacity';
   files.mkdirSync(directory, { recursive: true });
   const path = directory + '/codex.json';
   files.writeFileSync(path, JSON.stringify({ binding: 'a'.repeat(64) }));
@@ -83,4 +83,14 @@ it('fences confirmed credential switches without clearing a restriction when ide
   files.writeFileSync(path, JSON.stringify({ binding: 'b'.repeat(64) }));
   await expectMode(config, 'narrow');
   await expect(runtime.throttleCapacity(config)).rejects.toThrow('observation required');
+});
+
+it('retains throttle history identity after repository rename and handles unconfigured repositories', () => {
+  const config = configuration();
+  const legacy = 'example/maddevsio/project-24-7';
+  expect(runtime.throttleKey(config, 'example')).toBe(legacy);
+  config.projects.example.githubReadiness!.repository = 'maddevsio/project-24-7';
+  expect(runtime.throttleKey(config, 'example')).toBe(legacy);
+  delete config.projects.example.githubReadiness;
+  expect(runtime.throttleKey(config, 'example')).toBe('example/undefined');
 });

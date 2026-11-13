@@ -13,7 +13,7 @@ const write = githubRequest(['api', 'graphql'], JSON.stringify({ query: 'mutatio
 const rest = githubRequest(['api', 'repos/example']);
 const quota = githubRequest(['api', 'rate_limit']);
 const statePath = () => join(githubLimitsDirectory(), 'state.json');
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 it('retains spacing and retry-after across independent module instances and explicit retries', async () => {
   let now = 1000000;
@@ -93,8 +93,9 @@ it('charges mutations five points, bounds hourly content and expires old write h
 
 it('uses a credential-free default cache path and refuses corrupt or inaccessible persistent state', () => {
   const original = process.env.XDG_CACHE_HOME;
+  vi.stubEnv('HOME', original);
   delete process.env.XDG_CACHE_HOME;
-  expect(githubLimitsDirectory()).toBe(join(homedir(), '.cache/project-24-7/github-requests'));
+  expect(githubLimitsDirectory()).toBe(join(homedir(), '.cache/i247/github-requests'));
   process.env.XDG_CACHE_HOME = original;
   changeGithubLimits(state => { state.nextMutationAt = 1; });
   const valid = JSON.parse(fs.readFileSync(statePath(), 'utf8'));

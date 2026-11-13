@@ -25,7 +25,7 @@ it('invalidates every mergeability value in two requests and preserves unrelated
   refresh();
   expect(requests).toHaveLength(2);
   expect(requests[0].query).toContain('headRefOid baseRefOid baseRefName mergeable mergeStateStatus');
-  expect(requests[0].variables).toEqual({ owner: 'maddevsio', name: 'project-24-7', label: 'state:needs-update' });
+  expect(requests[0].variables).toEqual({ owner: 'maddevsio', name: 'i247', label: 'state:needs-update' });
   expect(requests[1].query).toContain('add20:addLabelsToLabelable');
   expect(requests[1].query).toContain('add21:addLabelsToLabelable');
   expect(requests[1].query).toContain('remove22:removeLabelsFromLabelable');

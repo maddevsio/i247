@@ -40,7 +40,7 @@ it('retains intent before one dispatch, polls only at the configured interval an
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValueOnce({ ...green, status: 'pending' }).mockReturnValue(green);
   const waiting = run();
   expect(requests()).toHaveLength(1); expect(ci.ciSnapshot).toHaveBeenCalledTimes(1);
-  expect(requests()[0][1]).toEqual(['workflow', 'run', 'check.yml', '--repo', 'maddevsio/project-24-7', '--ref', 'feature', '--field', `expected_sha=${candidateSha}`, '--field', 'candidate_short_sha=aaaaaaa', '--field', 'candidate_ref=feature', '--field', 'candidate_pr=17']);
+  expect(requests()[0][1]).toEqual(['workflow', 'run', 'check.yml', '--repo', 'maddevsio/i247', '--ref', 'feature', '--field', `expected_sha=${candidateSha}`, '--field', 'candidate_short_sha=aaaaaaa', '--field', 'candidate_ref=feature', '--field', 'candidate_pr=17']);
   await vi.advanceTimersByTimeAsync(99); expect(ci.ciSnapshot).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(1); expect(ci.ciSnapshot).toHaveBeenCalledTimes(2);
   await vi.advanceTimersByTimeAsync(100); expect(await waiting).toEqual(green);
@@ -100,7 +100,7 @@ it('cancels only still-queued ordinary runs before dispatch and preserves intent
   config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
   const calls: string[] = [];
-  const native = nativeGithubFixture('maddevsio/project-24-7');
+  const native = nativeGithubFixture('maddevsio/i247');
   setNativePriority(native.add(8), 'High'); setNativePriority(native.add(9), 'Urgent');
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     if (_command === 'flock') return '';
@@ -116,7 +116,7 @@ it('cancels only still-queued ordinary runs before dispatch and preserves intent
   });
   const waiting = queueCi(config, 'example', 17, candidateSha, 'feature');
   await vi.advanceTimersByTimeAsync(100); expect(await waiting).toEqual(green);
-  expect(calls.filter(call => call.endsWith('/cancel'))).toEqual(['repos/maddevsio/project-24-7/actions/runs/1/cancel']);
+  expect(calls.filter(call => call.endsWith('/cancel'))).toEqual(['repos/maddevsio/i247/actions/runs/1/cancel']);
   expect(calls.at(-1)).toBe('run');
 });
 
@@ -201,4 +201,18 @@ it('retains legacy uncertainty and refuses corrupted binding or phase before ext
     expect(f.dispatch).toThrow('intent invalid');
   }
   expect(requests()).toHaveLength(1);
+});
+
+it('retains the same uncertain dispatch intent across a repository rename', () => {
+  const f = setup();
+  f.snapshot.mockReturnValue({ ...missing, repository: 'maddevsio/project-24-7' });
+  f.dispatch();
+  const path = f.intent();
+  const before = fs.readFileSync(path, 'utf8');
+  f.snapshot.mockReturnValue(missing);
+  f.dispatch();
+  expect(requests()).toHaveLength(1);
+  expect(intents()).toHaveLength(1);
+  expect(fs.readFileSync(path, 'utf8')).toBe(before);
+  expect(JSON.parse(before).repository).toBe('maddevsio/project-24-7');
 });
