@@ -63,7 +63,7 @@ function parentDelta(operations: NativeOperation[], issue: NativeIssue, intent: 
 }
 
 /** Remove obsolete edges before additions; hierarchy precedes dependencies, then scalar fields. */
-export function orderNativeOperations(operations: NativeOperation[]) {
+function orderNativeOperations(operations: NativeOperation[]) {
   const phase = (operation: NativeOperation) => {
     if ((operation.kind === 'parent' || operation.kind === 'dependency') && operation.to === null) return 0;
     return { parent: 1, dependency: 2, priority: 3, type: 3 }[operation.kind];

@@ -1,5 +1,5 @@
 import { repositoryAlias } from './repository-alias.js';
-import { nativeIssuePages, nativeIssueNode } from './native-pagination.js';
+import { nativeIssueNode } from './native-pagination.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from './github-graphql.js';
 import { nativeValueSelection, nativeConnection, nativeCost, nativeIssueSchema, nativeReference, nativeFieldValue, type NativeIssue } from './native-schema.js';
@@ -32,18 +32,6 @@ export function readNativeIssue(repository: string, number: number) {
   const issue = nativeIssueNode(repository, number, nativeIssueSelection, nativeIssueSchema);
   assertNativeIdentity(repository, number, issue);
   return completeNativeIssue(issue);
-}
-
-/** Bounded shallow pages; closed dependencies remain available to callers. */
-export function readNativeIssues(repository: string, openOnly = false) {
-  const issues = nativeIssuePages(repository, nativeIssueSelection, nativeIssueSchema, openOnly);
-  const ids = new Set<string>();
-  return issues.map(issue => {
-    assertNativeIdentity(repository, issue.number, issue);
-    if (ids.has(issue.id) || openOnly && issue.state !== 'OPEN') throw new VerbRefusal('Native issue inventory changed or duplicated; re-observe');
-    ids.add(issue.id);
-    return completeNativeIssue(issue);
-  });
 }
 
 export function nativeDependencies(issue: NativeIssue) {

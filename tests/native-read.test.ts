@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { readNativeIssue, readNativeIssues, nativeDependencies, nativePriority } from '../src/native-read.js';
+import { readNativeIssue, nativeDependencies, nativePriority } from '../src/native-read.js';
 import { nativeCatalog, nativeOption, nativeType } from '../src/native-catalog.js';
 import { nativeFixture, nativePage, nativeProcess, nativeRate } from './native-fixture.js';
 
@@ -27,24 +27,20 @@ it('observes native identity, directions and priority without parsing the body o
   expect(readNativeIssue('org/repo', 1).id).toBe(issue.id);
 });
 
-it('paginates outer lists and overflowing relations independently with small bounds', () => {
-  const first = nativeFixture();
-  first.blocking.pageInfo = { hasNextPage: true, endCursor: 'relations' };
-  first.issueFieldValues.pageInfo = { hasNextPage: true, endCursor: 'fields' };
-  const process = nativeProcess((query, variables) => {
+it('paginates overflowing relations independently with small bounds', () => {
+  const issue = nativeFixture();
+  issue.blocking.pageInfo = { hasNextPage: true, endCursor: 'relations' };
+  issue.issueFieldValues.pageInfo = { hasNextPage: true, endCursor: 'fields' };
+  const process = nativeProcess(query => {
     if (query.includes('node(id:')) return { node: query.includes('blocking(')
       ? { blocking: { nodes: [nativeFixture(3)], pageInfo: nativePage } }
       : { issueFieldValues: { nodes: [{ __typename: 'IssueFieldDateValue' }], pageInfo: nativePage } }, rateLimit: nativeRate };
-    return { repository: { issues: { nodes: variables.cursor ? [nativeFixture(2)] : [first], pageInfo: variables.cursor ? nativePage : { hasNextPage: true, endCursor: 'outer' } } }, rateLimit: nativeRate };
+    return { repository: { issue }, rateLimit: nativeRate };
   });
-  const result = readNativeIssues('org/repo', true);
-  expect(result.map(item => item.number)).toEqual([1, 2]);
-  expect(result[0].blocking.nodes[0].number).toBe(3);
-  expect(nativePriority(result[0])).toBeNull();
-  expect(process.calls).toHaveLength(4);
-  expect(process.calls[0].query).toContain('issues(first:10,states:OPEN)');
-  readNativeIssues('org/repo');
-  expect(process.calls[4].query).toContain('issues(first:10)');
+  const result = readNativeIssue('org/repo', 1);
+  expect(result.blocking.nodes[0].number).toBe(3);
+  expect(nativePriority(result)).toBeNull();
+  expect(process.calls).toHaveLength(3);
 });
 
 it('refuses cursor stalls, malformed values, incomplete observations and partial failures', () => {
@@ -52,9 +48,6 @@ it('refuses cursor stalls, malformed values, incomplete observations and partial
   issue.blockedBy.pageInfo.hasNextPage = true;
   const process = nativeProcess(() => ({ repository: { issue }, rateLimit: nativeRate }));
   expect(() => readNativeIssue('org/repo', 1)).toThrow('pagination stalled');
-  issue.blockedBy.pageInfo.endCursor = 'same';
-  process.execute.mockReturnValue(JSON.stringify({ data: { repository: { issues: { nodes: [], pageInfo: { hasNextPage: true, endCursor: 'same' } } }, rateLimit: nativeRate } }));
-  expect(() => readNativeIssues('org/repo')).toThrow('pagination stalled');
   process.execute.mockReturnValue('{"errors":[{"message":"permission"}],"data":{}}');
   expect(() => readNativeIssue('org/repo', 1)).toThrow('GraphQL request failed');
   process.execute.mockReturnValue('{"data":{"repository":null}}');
@@ -103,17 +96,6 @@ it('refuses unavailable catalog and malformed Priority definitions', () => {
   expect(() => nativeCatalog('org/repo')).toThrow('Priority field missing');
   target.id = 'p'; delete target.options;
   expect(() => nativeCatalog('org/repo')).toThrow('Priority field missing');
-});
-
-it('refuses duplicate, foreign or closed entries in an open native inventory', () => {
-  const issue = nativeFixture();
-  const response = { repository: { issues: { nodes: [issue, issue], pageInfo: nativePage } }, rateLimit: nativeRate };
-  nativeProcess(() => response);
-  expect(() => readNativeIssues('org/repo', true)).toThrow('changed or duplicated');
-  response.repository.issues.nodes = [{ ...issue, state: 'CLOSED' }];
-  expect(() => readNativeIssues('org/repo', true)).toThrow('changed or duplicated');
-  response.repository.issues.nodes = [{ ...issue, url: 'https://github.com/foreign/repo/issues/1' }];
-  expect(() => readNativeIssues('org/repo')).toThrow('identity mismatch');
 });
 
 it('paginates organization fields and types completely and refuses malformed subsequent pages', () => {

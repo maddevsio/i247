@@ -12,7 +12,7 @@ export type NativePriorityIssue = z.infer<typeof schema>;
 
 /** Priority-only consumers do not fetch unrelated hierarchy/dependency collections. */
 export function readNativePriorities(repository: string) {
-  const issues = nativeIssuePages(repository, fields, schema, true);
+  const issues = nativeIssuePages(repository, fields, schema);
   const seen = new Set<string>();
   return issues.map(issue => {
     if (seen.has(issue.id) || issue.state !== 'OPEN') throw new VerbRefusal('Native priority inventory changed or duplicated; re-observe');

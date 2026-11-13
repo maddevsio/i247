@@ -6,7 +6,7 @@ import { nativePlanSchema } from '../src/native-plan.js';
 import { nativeFixture, nativeProcess, nativeRate, nativePlanFixture } from './native-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 
-it.each(['parent', 'dependency'] as const)('verifies %s replacement as one final state and reverses it in rollback order', kind => {
+it.each(['parent', 'dependency'] as const)('verifies %s replacement as one final state after an interrupted write', kind => {
   const temp = temporaryDirectory('native-parent-replace-');
   try {
     const issue = nativeFixture(); issue.parent = nativeFixture(2); issue.blockedBy.nodes = [nativeFixture(2)];
@@ -33,18 +33,31 @@ it.each(['parent', 'dependency'] as const)('verifies %s replacement as one final
     expect(process.calls.filter(call => call.query.startsWith('mutation'))).toHaveLength(written);
     const current = () => kind === 'parent' ? issue.parent!.id : issue.blockedBy.nodes[0].id;
     expect(current()).toBe('issue-3');
-    publishNativeBatch(plan, true);
-    expect(current()).toBe('issue-2');
-    expect(process.calls.filter(call => call.query.startsWith('mutation')).map(call => removing(call.query))).toEqual([true, false, true, false]);
+    expect(process.calls.filter(call => call.query.startsWith('mutation')).map(call => removing(call.query))).toEqual([true, false]);
   } finally { temp.remove(); }
 });
 
-it('refuses a foreign approved-plan target before observing or publishing native metadata', () => {
-  const process = nativeProcess(() => { throw new Error('No foreign observation is authorized'); });
+it.each(['foreign', 'missing'])('refuses a %s approved-plan target before any native observation', kind => {
+  const process = nativeProcess(() => { throw new Error('No target is authorized'); });
   const plan = nativePlanFixture([{ kind: 'type', issue: 'issue-1', from: null, to: 'task' }]);
-  plan.targets['issue-1'].repository = 'foreign/repo';
-  expect(() => publishNativeBatch(plan)).toThrow('Native mutation target outside configured repository');
+  if (kind === 'foreign') plan.targets['issue-1'].repository = 'foreign/repo';
+  else delete plan.targets['issue-1'];
+  const message = kind === 'foreign' ? 'Native mutation target outside configured repository' : 'target missing from approved plan';
+  expect(() => publishNativeBatch(plan)).toThrow(message);
   expect(process.calls).toEqual([]);
+});
+
+it('rechecks completed operations and refuses drift during final verification', () => {
+  let reads = 0;
+  const process = nativeProcess(() => {
+    const issue = nativeFixture();
+    issue.issueType = reads++ === 0 ? { id: 'task', name: 'Task' } : null;
+    return { repository: { issue }, rateLimit: nativeRate };
+  });
+  const plan = nativePlanFixture([{ kind: 'type', issue: 'issue-1', from: null, to: 'task' }]);
+  expect(() => publishNativeBatch(plan)).toThrow('Native verification failed');
+  expect(process.calls).toHaveLength(2);
+  expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
 });
 
 it('retries old-repository plans against renamed native targets and peer scope', () => {

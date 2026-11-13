@@ -560,20 +560,6 @@
     "writes": 0
   },
   {
-    "verb": "metadata-migrate",
-    "fixture": "tests/metadata-command.test.ts",
-    "scenario": "native metadata migration dry run",
-    "REST": 0,
-    "GraphQL": 3,
-    "coreCost": 0,
-    "coreUnknown": false,
-    "graphqlCost": 3,
-    "graphqlUnknown": false,
-    "estimatedGraphqlCost": 3,
-    "secondaryCost": 3,
-    "writes": 0
-  },
-  {
     "verb": "harness-rollback",
     "fixture": "tests/harness-runtime.test.ts",
     "scenario": "runtime rollback wrapper restores previous release",
