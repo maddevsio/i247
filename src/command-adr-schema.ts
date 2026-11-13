@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export function adrCommandSchema(base: z.ZodObject) {
-  const common = base.pick({ config: true, project: true, format: true });
+  const common = base.pick({ config: true, project: true, format: true, quiet: true });
   const id = z.string().regex(/^[0-9]{4}$/);
   return z.discriminatedUnion('command', [
     common.extend({ command: z.literal('list'), tag: z.string().min(1).optional(), status: z.enum(['accepted', 'superseded', 'deprecated']).optional() }),
