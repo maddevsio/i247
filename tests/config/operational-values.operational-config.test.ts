@@ -30,7 +30,7 @@ function scenario(driver: 'file' | 'github-variables' = 'file') {
 it('derives allowed paths from schema metadata, validates whole config and refuses structural keys', () => {
   const config = configuration();
   expect(policy.operationalValues(config, 'example')).toEqual({
-    'supervision.maxActiveImplementers': 4, 'supervision.featureFreeze': true,
+    'supervision.maxActiveImplementers': 4, 'supervision.featureFreeze': false,
     'ci.runners': 1, 'ci.precedence': 'always', 'supervisor.threadId': config.projects.example.supervisor!.threadId,
     'deliveryAuthority.threadId': config.projects.example.deliveryAuthority!.threadId,
   });
@@ -229,14 +229,14 @@ it('persists supervisor policy overrides and refreshes the rendered briefing wit
   const { startupContext } = await import('../../src/bootstrap/bootstrap.js');
   const { renderBriefing } = await import('../../src/output/briefing.js');
   const tracked = fs.readFileSync(s.file, 'utf8');
-  for (const [key, value] of [['supervision.maxActiveImplementers', '3'], ['supervision.featureFreeze', 'false']]) {
+  for (const [key, value] of [['supervision.maxActiveImplementers', '3'], ['supervision.featureFreeze', 'true']]) {
     runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'supervisor',
       '--session', 'actual', '--key', key, '--value', value], () => {});
   }
   const effective = configFile.loadConfig(s.file);
-  expect(effective.projects.example.supervision).toEqual({ maxActiveImplementers: 3, featureFreeze: false });
+  expect(effective.projects.example.supervision).toEqual({ maxActiveImplementers: 3, featureFreeze: true });
   const text = renderBriefing(startupContext(effective, 'supervisor', 'example'));
   expect(text).toContain('supervision.maxActiveImplementers: 3');
-  expect(text).toContain('supervision.featureFreeze: false');
+  expect(text).toContain('supervision.featureFreeze: true');
   expect(fs.readFileSync(s.file, 'utf8')).toBe(tracked);
 });

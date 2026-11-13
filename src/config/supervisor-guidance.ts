@@ -8,6 +8,13 @@ export const supervisorGuidance = {
     recovery: 'If the handover log is missing, recover facts from the board and coordinator; never invent state.',
     tick: 'On each T3 supervision tick reread briefing and board; check active owners, stalled work, CI/review/acceptance blockers, findings, capacity and configured owner rules. Route actions through the coordinator; record facts and next triggers in the handover log.',
   },
+  loadCheck: {
+    cadence: 'On supervision ticks, run a load check about every 2 hours.',
+    coordinator: 'Check coordinator turn rate since the previous load check.',
+    conflicts: "Check conflict hotspots and top files with git show --remerge-diff --name-only over the last day's merges.",
+    ci: 'Check CI step times from the latest green main run and the slowest test files.',
+    record: 'Record the result in .state/root-handover.md, append saturation facts to finding #147 through i247 finding with evidence, and send the owner one reminder line.',
+  },
   findings: {
     command: 'Use i247 finding --help, then i247 finding --role supervisor --session <actual-T3-thread-id> --class <configured-class> --title <title> --text <evidence>. The board lists findings issues.',
     input: 'Supply the same project/config selectors as this briefing. Finding evidence requires four nonempty sections: Evidence, Impact, Immediate correction, Permanent fix (docs/task-verbs.md).',
@@ -17,6 +24,8 @@ export const supervisorGuidance = {
   slots: 'Observe maxActiveImplementers with the coordinator. When an implementer is delivered or paused, the next ready task by priority takes the slot; unknown capacity stays unknown.',
   freeze: 'When featureFreeze is true, put new feature tickets in backlog; work only the already approved ready/waiting scope. Tasks do not grow; extras go to a comment or backlog.',
   control: {
+    ticks: 'When owner decisions or the process change, the supervisor may change the coordinator tick and its own supervision tick (prompt, interval, on/off) through T3 schedule_task.',
+    tickRecord: 'Keep the coordinator tick consistent with the briefing and record every tick change in .state/root-handover.md.',
     stop: 'On owner stop, ask the coordinator to stop agents at safe points; disable coordinator and supervision ticks through T3, then save owners, exact revisions, blockers, next actions and tick identities/state in .state/root-handover.md.',
     resume: 'On owner resume, read briefing, handover and board; reconcile facts with the coordinator, re-enable the existing T3 ticks and wake the coordinator. Never revive stopped workers; release before replacement.',
   },
