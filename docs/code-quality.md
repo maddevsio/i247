@@ -32,10 +32,10 @@ be recomposed or have a one-line responsibility reason in the baseline's
 scoring. To ratchet after a pass, run `make health`, raise the two floors to the
 reported scores, assess newly complex files, then run `make check`.
 
-The #273 pass on `a30a3d3` changed health 79.4 → 79.8 and complexity
-73.7 → 78.7 (22.2% → 16.5% of lines in complex files). It separated CI result
+The #273 pass on `a30a3d3` changed health 79.4 → 80.9 and complexity
+73.7 → 79.6 after integrating main `c48034b` (including #281). It separated CI result
 parsing/rendering, decision policy/receipts, publication facts, Markdown comment
-masking and mutation receipt/retry responsibilities. Original exports and
+masking, mutation receipt/retry responsibilities and capacity freshness. Original exports and
 behavior remain compatible. The remaining dense modules and reasons are listed
 beside the floors.
 
