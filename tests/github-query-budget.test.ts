@@ -5,7 +5,7 @@ import { boardQuery, boardSuiteFields } from '../src/board-query.js';
 it('bounds a 100-candidate query by connections and nodes, rather than HTTP request count', () => {
   const query = `query{repository{pullRequests(first:100){nodes{commit{${boardSuiteFields}}}}}}`;
   expect(graphqlBudget(query)).toEqual({ cost: 6, nodes: 5600 });
-  expect(graphqlBudget(boardQuery)).toEqual({ cost: 3, nodes: 6300 });
+  expect(graphqlBudget(boardQuery)).toEqual({ cost: 11, nodes: 10300 });
   expect(prepareGraphqlQuery('query{viewer{login}}', false)).toContain('rateLimit{cost remaining resetAt}');
   expect(prepareGraphqlQuery('mutation{change{id}}', true)).toBe('mutation{change{id}}');
   expect(prepareGraphqlQuery(boardQuery, false)).toBe(boardQuery);

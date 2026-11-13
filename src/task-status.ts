@@ -194,7 +194,7 @@ function taskDiagnostic(config: StatusConfig, observation: TaskObservation, pare
   const refusal = admissionRefusal(parent.labels, config.policy);
   if (diagnostic) advisory.admission = { state: 'no', reason: 'invalid_factory_task', references: [observation.issue.html_url], next: diagnostic };
   else if (refusal) {
-    diagnostic = refusal.startsWith('backlog') ? 'backlog — supervisor moves to ready with task-edit STATE=auto' : refusal.startsWith('ready') ? 'triage: label ready or backlog; coordinator verifies admission' : refusal;
+    diagnostic = refusal.startsWith('backlog') ? 'backlog — supervisor moves to ready with task-edit --state auto' : refusal.startsWith('ready') ? 'triage: label ready or backlog; coordinator verifies admission' : refusal;
     advisory.admission = { state: 'no', reason: 'state_label_blocks_assignment', references: [observation.issue.html_url], next: diagnostic };
   }
 

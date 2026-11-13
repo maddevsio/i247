@@ -31,7 +31,7 @@ export const progress = () => ({ ...relation, kind: 'worker-progress', requestId
     { issue: 12, phase: 'implementing', reason: 'Read-only status under development; lifecycle not delivered.', next: 'Deliver read-only candidate.', trigger: 'Exact candidate gate' }] });
 export const settings = () => readinessForIssue(loadConfig('examples/factory.yaml').projects.i247.githubReadiness!, 8);
 export function install() {
-  const native = nativeGithubFixture('maddevsio/project-24-7', () => observations.nativeState); native.add(8);
+  const native = nativeGithubFixture('maddevsio/project-24-7', () => observations.nativeState); for (const number of [8, 11, 12]) native.add(number);
   vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
     if (args!.includes('graphql')) { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: native.respond(request.query, request.variables) }); }
     const endpoint = args![1];
