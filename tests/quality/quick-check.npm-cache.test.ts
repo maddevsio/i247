@@ -106,6 +106,7 @@ async function seedCacheProject(scratch: string) {
   const bin = paths.join(project, 'bin');
 
   await files.mkdir(bin);
+  await files.copyFile('bin/launcher-state.mjs', paths.join(bin, 'launcher-state.mjs'));
 
   await files.writeFile(paths.join(bin, 'gh'), '#!/bin/sh\nif [ "$1" = --version ]; then echo gh version 2.45.0; fi\n', { mode: 0o755 });
 
@@ -168,6 +169,8 @@ async function createCacheScenario() {
     await shell(command('Install locked dependencies'), { CACHE_ROOT: scenarioState.selected.root, CACHE_KEY: scenarioState.selected.key, LOCK_HASH: scenarioState.selected.lock, GITHUB_RUN_ATTEMPT: String(timings.length + 1) });
     expect((await files.readFile(paths.join(project, 'node_modules/cache-probe/index.js'), 'utf8')).trim()).toBe('module.exports = 42;');
     expect(await files.readFile(paths.join(scenarioState.selected.root, 'install-complete'), 'utf8')).toBe(`${scenarioState.selected.key}\n`);
+    const dependencyHash = createHash('sha256').update(await files.readFile(paths.join(project, 'package-lock.json'))).digest('hex');
+    expect(JSON.parse(await files.readFile(paths.join(project, '.state/dependencies-installed.json'), 'utf8'))).toBe(dependencyHash);
     timings.push({ scenario, duration_ms: Math.round(performance.now() - started), tarball_downloads: scenarioState.downloads });
   };
 
@@ -182,13 +185,14 @@ async function createCacheScenario() {
 }
 
 async function verifyFailedInstall(scenario: Awaited<ReturnType<typeof createCacheScenario>>) {
-  const { manifest, writeManifest, shell, scenarioState, scratch, select } = scenario;
+  const { manifest, writeManifest, shell, scenarioState, scratch, project, select } = scenario;
   manifest.dependencies['cache-probe'] = '2.0.0';
   await writeManifest();
   await expect(shell(command('Install locked dependencies'), { CACHE_ROOT: scenarioState.selected!.root, CACHE_KEY: scenarioState.selected!.key, LOCK_HASH: scenarioState.selected!.lock })).rejects.toMatchObject({ code: 2 });
   const failed = JSON.parse(await files.readFile(paths.join(scratch, 'ci-result.json'), 'utf8'));
   expect(failed.stages).toMatchObject([{ name: 'install', status: 'failed' }]);
   await expect(files.readFile(paths.join(scenarioState.selected!.root, 'install-complete'))).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(files.readFile(paths.join(project, '.state/dependencies-installed.json'))).rejects.toMatchObject({ code: 'ENOENT' });
   expect(await select()).toBe('false');
 }
 

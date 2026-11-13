@@ -1,0 +1,157 @@
+import * as fs from 'node:fs';
+import * as child from 'node:child_process';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { temporaryDirectory } from './fixtures/temp-directory.js';
+
+const buildPath = resolve('bin/build.mjs');
+const launcherPath = resolve('bin/i247.mjs');
+import { run, sourceStamp, savedStamp, lockHash } from '../bin/launcher-state.mjs';
+import { build } from '../bin/build.mjs';
+import { prepare } from '../bin/i247.mjs';
+vi.mock('node:child_process');
+vi.mock('node:fs', async original => ({ ...await original<typeof fs>() }));
+let temp: ReturnType<typeof temporaryDirectory>;
+let commands: string[][];
+beforeEach(() => {
+  temp = temporaryDirectory('launcher-');
+  fs.mkdirSync(join(temp.path, '.git'));
+  fs.writeFileSync(join(temp.path, 'package-lock.json'), '{}');
+  commands = [];
+  vi.spyOn(child, 'spawnSync').mockImplementation((command, args) => {
+    const parameters = args as string[];
+    commands.push([String(command), ...parameters]);
+    let stdout = '';
+    if (parameters[0] === 'rev-parse') stdout = 'a'.repeat(40);
+    if (parameters[0] === '--experimental-strip-types') {
+      fs.mkdirSync(join(temp.path, 'node_modules'), { recursive: true });
+      fs.writeFileSync(join(temp.path, 'node_modules/.package-lock.json'), '{}');
+      fs.mkdirSync(join(temp.path, '.state'), { recursive: true });
+      fs.writeFileSync(join(temp.path, '.state/dependencies-installed.json'), JSON.stringify(lockHash(temp.path)));
+    }
+    if (parameters[0] === 'node_modules/typescript/bin/tsc') {
+      const output = join(temp.path, '.i247-build-output');
+      fs.mkdirSync(output, { recursive: true });
+      fs.writeFileSync(join(output, 'main.js'), '// compiled');
+    }
+    return { status: 0, stdout } as ReturnType<typeof child.spawnSync>;
+  });
+});
+afterEach(() => { vi.restoreAllMocks(); temp.remove(); });
+
+it('binds builds to HEAD, binary dirty content, and untracked file names/content', () => {
+  const clean = sourceStamp(temp.path);
+  fs.writeFileSync(join(temp.path, 'untracked'), 'one');
+  vi.mocked(child.spawnSync).mockImplementation((_command, args) => {
+    const first = (args as string[])[0];
+    return { status: 0, stdout: first === 'ls-files' ? 'untracked\0' : 'changed' } as ReturnType<typeof child.spawnSync>;
+  });
+  const dirty = sourceStamp(temp.path);
+  expect(dirty).not.toEqual(clean);
+  fs.writeFileSync(join(temp.path, 'untracked'), 'two');
+  expect(sourceStamp(temp.path)).not.toEqual(dirty);
+});
+
+it('refuses failed and unavailable commands and malformed saved stamps', () => {
+  const path = join(temp.path, 'stamp');
+  expect(savedStamp(path)).toBeNull();
+  fs.writeFileSync(path, 'bad');
+  expect(() => savedStamp(path)).toThrow();
+  for (const result of [{ status: 1 }, { status: null, error: new Error('failed') }]) {
+    vi.mocked(child.spawnSync).mockReturnValue(result as ReturnType<typeof child.spawnSync>);
+    expect(() => run(temp.path, 'git', ['status'])).toThrow('Launcher command failed');
+  }
+});
+
+it('checks dependencies once per lock hash and rebuilds stale output, preserving reports', () => {
+  const report = join(temp.path, 'dist/code-quality');
+  fs.mkdirSync(report, { recursive: true });
+  fs.writeFileSync(join(temp.path, 'dist/obsolete.js'), 'stale');
+  prepare(temp.path);
+  expect(fs.existsSync(join(temp.path, 'dist/obsolete.js'))).toBe(false);
+  expect(fs.existsSync(report)).toBe(true);
+  const installs = () => commands.filter(args => args.includes('--experimental-strip-types'));
+  expect(installs()).toHaveLength(1);
+  expect(installs()[0].at(-1)).toBe('setup');
+  commands = [];
+  prepare(temp.path);
+  expect(installs()).toHaveLength(0);
+  expect(commands.some(args => args.includes('--outDir'))).toBe(false);
+  const previous = lockHash(temp.path);
+  fs.writeFileSync(join(temp.path, 'package-lock.json'), '{"changed":true}');
+  expect(lockHash(temp.path)).not.toBe(previous);
+  prepare(temp.path);
+  expect(installs()[0].at(-1)).toBe('setup');
+  fs.rmSync(join(temp.path, 'node_modules/.package-lock.json'));
+  prepare(temp.path);
+  expect(installs()).toHaveLength(2);
+  fs.rmSync(join(temp.path, 'dist/main.js'));
+  prepare(temp.path);
+  expect(fs.existsSync(join(temp.path, 'dist/main.js'))).toBe(true);
+});
+
+it('uses shipped dist outside a checkout and refuses incomplete packages', () => {
+  fs.rmSync(join(temp.path, '.git'), { recursive: true });
+  expect(() => prepare(temp.path)).toThrow('missing compiled');
+  fs.mkdirSync(join(temp.path, 'dist'));
+  fs.writeFileSync(join(temp.path, 'dist/main.js'), '// package');
+  prepare(temp.path);
+  expect(commands).toEqual([]);
+});
+
+it('never stamps a failed or changing build and releases its lock', () => {
+  const original = vi.mocked(child.spawnSync).getMockImplementation()!;
+  vi.mocked(child.spawnSync).mockImplementation((...args) => {
+    const result = original(...args);
+    if ((args[1] as string[])[0] === 'node_modules/typescript/bin/tsc') return { status: 1 } as ReturnType<typeof child.spawnSync>;
+    return result;
+  });
+  expect(() => build(temp.path)).toThrow('Launcher command failed');
+  expect(fs.existsSync(join(temp.path, '.state/build.lock'))).toBe(false);
+  let head = 0;
+  vi.mocked(child.spawnSync).mockImplementation((...args) => {
+    if ((args[1] as string[])[0] === 'rev-parse') return { status: 0, stdout: String(head++) } as ReturnType<typeof child.spawnSync>;
+    return original(...args);
+  });
+  expect(() => build(temp.path)).toThrow('Sources changed');
+  expect(fs.existsSync(join(temp.path, 'dist/.build-stamp.json'))).toBe(false);
+  fs.mkdirSync(join(temp.path, '.state/build.lock'));
+  expect(() => build(temp.path)).toThrow();
+});
+
+it('runs the build executable through the same guarded builder', async () => {
+  const argv = process.argv;
+  const cwd = process.cwd();
+  try {
+    process.argv = [process.execPath, buildPath];
+    process.chdir(temp.path);
+    vi.resetModules();
+    await import(pathToFileURL(buildPath).href);
+    expect(fs.existsSync(join(temp.path, 'dist/.build-stamp.json'))).toBe(true);
+  } finally { process.argv = argv; process.chdir(cwd); }
+});
+
+it.each([{ args: [] }, { args: ['--quiet'] }])('launches compiled main with source maps and caller arguments %j', async ({ args }) => {
+  const argv = process.argv;
+  const invoked = process.env.I247_INVOKED_LAUNCHER;
+  const quiet = process.env.I247_QUIET_PROGRESS;
+  const maps = process.sourceMapsEnabled;
+  const original = fs.existsSync;
+  vi.spyOn(fs, 'existsSync').mockImplementation(path => String(path) === resolve('.git') ? false : original(path));
+  vi.doMock('../dist/main.js', () => ({}));
+  try {
+    process.argv = [process.execPath, launcherPath, ...args];
+    vi.resetModules();
+    await import(pathToFileURL(launcherPath).href);
+    expect(process.sourceMapsEnabled).toBe(true);
+    expect(process.argv).toEqual([process.execPath, resolve('dist/main.js'), '--default-config', resolve('config/i247.yaml'), ...args]);
+    expect(process.env.I247_INVOKED_LAUNCHER).toBe(launcherPath);
+  } finally {
+    process.argv = argv;
+    process.setSourceMapsEnabled(maps);
+    if (invoked === undefined) delete process.env.I247_INVOKED_LAUNCHER; else process.env.I247_INVOKED_LAUNCHER = invoked;
+    if (quiet === undefined) delete process.env.I247_QUIET_PROGRESS; else process.env.I247_QUIET_PROGRESS = quiet;
+    vi.doUnmock('../dist/main.js');
+  }
+});

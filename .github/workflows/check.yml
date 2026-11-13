@@ -123,9 +123,16 @@ jobs:
           set -euo pipefail
           started=$SECONDS
           sh scripts/check-prerequisites.sh
-          rm -f "$CACHE_ROOT/install-complete"
+          rm -f "$CACHE_ROOT/install-complete" .state/dependencies-installed.json
           NPM_CONFIG_CACHE="$CACHE_ROOT" NPM_CONFIG_PREFER_OFFLINE=true make ci-check PHASE=install 2>&1 | tee "$RUNNER_TEMP/install.log"
           test "$(sha256sum package-lock.json | cut -d' ' -f1)" = "$LOCK_HASH"
+          # Record proven npm-ci evidence before tests can invoke the source launcher.
+          node --input-type=module <<'NODE'
+          import { mkdirSync, writeFileSync } from 'node:fs';
+          import { lockHash } from './bin/launcher-state.mjs';
+          mkdirSync('.state', { recursive: true });
+          writeFileSync('.state/dependencies-installed.json', JSON.stringify(lockHash(process.cwd())));
+          NODE
           printf '%s\n' "$CACHE_KEY" > "$CACHE_ROOT/install-complete.next"
           mv "$CACHE_ROOT/install-complete.next" "$CACHE_ROOT/install-complete"
           printf 'npm ci duration_seconds=%s; successful-install hint recorded, gates still required\n' "$((SECONDS-started))"
@@ -149,6 +156,11 @@ jobs:
         run: make ci-check PHASE=build
       - name: smoke
         run: make ci-check PHASE=smoke
+      - name: Launcher package and timing smoke
+        if: success() && steps.plan.outputs.selective != 'true'
+        env:
+          NPM_CONFIG_CACHE: ${{ steps.local.outputs.root }}
+        run: node tests/fixtures/launcher/package-smoke.mjs
       - name: conformance
         # Explicit exact-head dispatch is the factory's delivery-candidate run.
         # The plan records docs/ADR skips; main pushes always select the matrix.
