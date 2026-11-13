@@ -42,7 +42,7 @@ See [worker protocol](worker-protocol.md), [manual CI](manual-ci.md) and
 
 ## Creating tasks
 
-The configured coordinator creates tasks only through `task-new`:
+The supervisor and configured coordinator create tasks only through `task-new`:
 
 ```sh
 make task-new PROJECT=example ROLE=coordinator SESSION=actual-thread-id \
@@ -136,8 +136,8 @@ omit priority and then receives no priority label.
 Task editing accepts `STATE=auto|backlog`, default `auto`. Auto
 computes ready/waiting from header dependencies; backlog ignores readiness.
 Other values are refused before writes. Editing sets one state label and keeps
-unrelated labels. Only `ROLE=root` may move an existing backlog task to auto:
-`make task-edit PROJECT=example ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto`.
+unrelated labels. Only `ROLE=supervisor` may move an existing backlog task to auto:
+`make task-edit PROJECT=example ROLE=supervisor SESSION=actual-thread-id ISSUE=N STATE=auto`.
 Omit INPUT for a state-only edit retaining the current requirements.
 
 Make transports factory parameters as literal environment data. SUMMARY and TITLE

@@ -1,5 +1,6 @@
 import type { StartupInputs } from './bootstrap-project.js';
 import { decisionNotesGuidance, roleCommands } from './command-catalog.js';
+import { supervisorGuidance } from './supervisor-guidance.js';
 import { coordinatorPolicy } from './coordinator-policy.js';
 
 const structureGuidance = 'Structure limits: complexity 15; function 60 lines; depth 4; module 300 lines (blank lines and comments excluded). Extract a module rather than grow a function.';
@@ -20,10 +21,10 @@ export function startupValidation(context: StartupInputs) {
 export function taskHandoffs(context: StartupInputs) {
   const { roleId, config, role, project } = context;
   return {
-    taskTemplate: roleId === config.topology.coordinator ? '.github/ISSUE_TEMPLATE/task.md' : null,
-    taskCreation: roleId === config.topology.coordinator && role.permissions.includes('github.update')
+    taskTemplate: [config.topology.coordinator, 'supervisor'].includes(roleId) ? '.github/ISSUE_TEMPLATE/task.md' : null,
+    taskCreation: [config.topology.coordinator, 'supervisor'].includes(roleId) && role.permissions.includes('github.update')
       ? `Create tasks only with make task-new ROLE=${roleId} SESSION=<actual-T3-thread-id> TITLE=<title> INPUT=<sections.md> PRIORITY=<configured-name>. Do not create issues manually.` : null,
-    admission: 'Implementer assignment requires ready and forbids backlog or waiting. Only root may leave backlog with task-edit STATE=auto; coordinator uses task-ready after dependencies close.',
+    admission: 'Implementer assignment requires ready and forbids backlog or waiting. Only supervisor may leave backlog with task-edit STATE=auto; coordinator uses task-ready after dependencies close.',
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
     deliveryAuthority: project.deliveryAuthority ?? { kind: 'user' },
   };
@@ -66,7 +67,8 @@ export function workflowGuidance(context: StartupInputs) {
       next: 'Select the next ready task in board priority/dependency/age order, then make task-status ISSUE=N for its actual owner, criteria, version and next action.',
     } : null,
     cleanup: roleId === config.topology.coordinator ? 'After deliver, message every agent of the task: delivered — run task-cleanup and finish.' : decision || role.permissions.includes('work.submit') ? `After the task is delivered: make task-cleanup ROLE=${roleId} SESSION=<actual-T3-thread-id> ISSUE=N CHECKOUT=<absolute-worker-worktree>` : null,
-    next: roleId === config.topology.coordinator ? `On start or compaction run make handover ${selector} ROLE=${roleId} SESSION=<actual-T3-thread-id>; run make board first on every tick, then make task-status ISSUE=N and follow docs/task-verbs.md; private memory is not a factory rule source.` : `make task-status ISSUE=<approved-GitHub-task>; then follow docs/task-verbs.md for meaning-only writes`,
+    supervision: roleId === 'supervisor' ? supervisorGuidance : null,
+    next: roleId === 'supervisor' ? 'Read board and discuss product/technical questions with the owner; relay decisions to the coordinator.' : roleId === config.topology.coordinator ? `On start or compaction run make handover ${selector} ROLE=${roleId} SESSION=<actual-T3-thread-id>; run make board first on every tick, then make task-status ISSUE=N and follow docs/task-verbs.md; private memory is not a factory rule source.` : `make task-status ISSUE=<approved-GitHub-task>; then follow docs/task-verbs.md for meaning-only writes`,
     prReadiness: readinessHandoff(context),
     coordinationPolicy: roleId === config.topology.coordinator ? coordinatorPolicy : null,
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: 'make capacity', routing: 'make capacity shows current advisory provider observations'  },
@@ -79,6 +81,7 @@ function readinessHandoff(context: StartupInputs) {
 }
 
 function communicationGuidance({ roleId, config, project }: StartupInputs): string {
+  if (roleId === 'supervisor') return 'Discuss product/technical questions directly with the human owner; relay owner decisions to the coordinator. Route routine work through the coordinator.';
   if (roleId !== config.topology.coordinator) return 'Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.';
   return project.supervisor
     ? `Send blocking questions to the supervisor role via t3_thread_send, threadId: ${project.supervisor.threadId}.`

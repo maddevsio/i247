@@ -1,9 +1,9 @@
 # Worker protocol
 
-The configured coordinator creates tasks only through `make task-new`, which enforces
+The supervisor and configured coordinator create tasks only through `make task-new`, which enforces
 the [task template](../.github/ISSUE_TEMPLATE/task.md). See [creation inputs](interfaces.md#creating-tasks).
 Write issues, PRs, review comments, commits and docs in the project's configured
-`language` (default `en`), as shown by `briefing`. Chat with the root follows the
+`language` (default `en`), as shown by `briefing`. Chat with the supervisor follows the
 conversation's language.
 
 1. Run `make briefing ROLE=implementer PROJECT=example`, then

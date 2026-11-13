@@ -77,7 +77,7 @@ Merge the bootstrap PR through the repository's existing authorized process.
 
 ## 3. Write and validate project configuration
 
-Save this annotated YAML as `/srv/factory/notetaker.yaml`. Replace root,
+Save your factory configuration as `/srv/factory/notetaker.yaml`. Replace root,
 `bodyWriter` (the authenticated publishing GitHub login), workflow, provider models
 and smoke selectors with real values. `1` below means an existing readable issue
 and PR selected by the operator, not a request to create them. For an empty
@@ -90,9 +90,11 @@ root, repository, publishing login, role profiles, context, independent decision
 criteria and existing smoke selectors. Keep CONFIG and PROJECT consistent in
 all commands below; the example paths here remain illustrative.
 
+
 From the factory checkout, validate each role against the exact file:
 
 ```sh
+make -s briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=supervisor
 make -s briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=coordinator
 make -s briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=implementer
 make -s briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=reviewer
@@ -152,7 +154,7 @@ Open the coordinator dialog in that project. Record its actual T3 thread ID as
 the coordinator session, never `operator` or a guessed alias. The owner must
 explicitly authorize task scope and delivery authority. Optional
 `deliveryAuthority` config is described in [factory.yaml](../examples/factory.yaml);
-do not copy another project's root thread or authority.
+do not copy another project's supervisor thread or authority.
 
 ## 6. Create the first approved tasks
 
@@ -192,9 +194,33 @@ For epics, create a scoped parent task, then small children with `PARENT='#N'`;
 use `DEPENDS='#N,#M'` for real prerequisites and optionally `BLOCKS='#N'`.
 References must exist in the target repository. Auto state is `ready` with closed
 dependencies, otherwise `waiting`; `task-ready` recomputes dependencies later.
-Use `STATE=backlog` for unapproved future work. Only root can promote backlog
+Use `STATE=backlog` for unapproved future work. Only supervisor can promote backlog
 with `task-edit STATE=auto`; see [creation/editing](interfaces.md#creating-tasks).
 Do not assign a broad epic as though all children were one implementation change.
+
+## Start the supervisor thread
+
+Alongside the coordinator, open a separate T3 supervisor dialog using the
+`supervisor` profile: Claude / `claude-opus-5-5` in both examples. Select its
+configured effort/options when present. Start it with:
+
+```text
+Act as the supervising agent for PROJECT=notetaker, CONFIG=/srv/factory/notetaker.yaml.
+Use ROLE=supervisor and your actual T3 thread ID as SESSION on writes.
+Read the runtime principles and run:
+make -s -C /srv/factory/runtime/current briefing CONFIG=/srv/factory/notetaker.yaml PROJECT=notetaker ROLE=supervisor
+Oversee the factory and discuss product/technical questions with the human owner.
+Make scope/priority decisions only within delegated authority, file tasks/findings,
+curate ADRs and relay owner decisions to the coordinator.
+Do not merge PRs, launch specialists past the coordinator or do routine coordinator work.
+```
+
+Record this dialog's actual thread ID in `projects.notetaker.supervisor.threadId`
+for the existing coordinator question channel. Set `deliveryAuthority` separately
+only when the owner delegates that authority and scope. Start/resume the coordinator
+with its own briefing; it routes routine work and specialists. Supervisor briefing
+lists board, capacity, task-new/task-edit and finding. ADR curation uses reviewed
+repository changes; no ADR authoring command exists yet.
 
 ## 7. Launch the coordinator
 
@@ -212,7 +238,7 @@ make -s -C /srv/factory/runtime/current briefing CONFIG=/srv/factory/notetaker.y
 Read the returned route and the factory docs/coordinator-entry.md,
 docs/worker-protocol.md and docs/task-verbs.md in the runtime.
 Reconcile board, actual assignments, pending publications and PR facts first.
-Work only on owner-approved GitHub scope; ask root for missing product decisions.
+Work only on owner-approved GitHub scope; ask supervisor for missing product decisions.
 Use independent top-level T3 specialist dialogs with direct user contact.
 Coordinator: claude-opus-5-5 medium; implementer: gpt-6.1-sol high;
 reviewer and acceptor: gpt-6.1-sol medium, independently assigned.
@@ -259,7 +285,7 @@ for another observation before delivery; it never authorizes a merge.
 - Check ownership, revision and independent decisions before delivery. Use
   `deliver` through the runtime with trusted coordinator identity; never bypass
   guards with a direct merge. Verify merge and close only completed scope.
-- For factory defects, coordinator/root uses `finding` with `CLASS`, `TITLE`
+- For factory defects, coordinator/supervisor uses `finding` with `CLASS`, `TITLE`
   and `INPUT` containing Evidence, Impact, Immediate correction, Permanent fix.
   See [finding lifecycle](task-verbs.md); finding publication does not fix a defect.
 - On refusal inspect state. A wait for another publisher means its owner must
