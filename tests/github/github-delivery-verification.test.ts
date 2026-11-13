@@ -1,3 +1,4 @@
+import { githubCommitResponse } from '../fixtures/github-commit-response.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as child from 'node:child_process';
 import { githubFixture } from '../fixtures/github-fixture.js';
@@ -24,7 +25,7 @@ beforeEach(() => {
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (String(args?.[1]).includes('/commits/')) {
       if (unavailable) throw new Error('parent read unavailable');
-      return JSON.stringify({ sha: String(args![1]).split('/').at(-1), tree: { sha: head }, parents: [{ sha: parent }] });
+      return JSON.stringify(githubCommitResponse(String(args![1]).split('/').at(-1)!, [parent], head));
     }
     return transport(command, args, options);
   });
@@ -128,7 +129,7 @@ it('reports a delivered tree mismatch as a safety occurrence even when the base 
   prepare();
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
-    if (String(args?.[1]).endsWith(`/commits/${commit}`)) return JSON.stringify({ sha: commit, tree: { sha: commit }, parents: [{ sha: head }] });
+    if (String(args?.[1]).endsWith(`/commits/${commit}`)) return JSON.stringify(githubCommitResponse(commit, [head], commit));
     return transport(command, args, options);
   });
   const result = verify();
@@ -151,4 +152,18 @@ it('reobserves legacy matched records that lack tree proof and keeps missing tes
     return transport(command, args, options);
   });
   expect(verify()).toMatchObject({ status: 'unknown', actualTree: head, testedTree: null });
+});
+
+it('uses recorded REST commit.tree nesting and refuses a fabricated top-level tree', () => {
+  prepare();
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  let fabricated = false;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (!String(args?.[1]).includes('/commits/')) return transport(command, args, options);
+    const sha = String(args![1]).split('/').at(-1)!;
+    return JSON.stringify(fabricated ? { sha, tree: { sha: head }, parents: [{ sha: head }] } : githubCommitResponse(sha, [head]));
+  });
+  expect(verify()).toMatchObject({ status: 'matched', actualTree: '905e3c91ab87fe1f1165f945cd2f3191ac847e69', testedTree: '905e3c91ab87fe1f1165f945cd2f3191ac847e69' });
+  prepare(); fabricated = true;
+  expect(verify()).toMatchObject({ status: 'unknown', actualTree: null, testedTree: null });
 });

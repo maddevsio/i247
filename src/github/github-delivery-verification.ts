@@ -64,7 +64,7 @@ function verificationWarning(evidence: DeliveryVerification) {
 function observeCommit(settings: ReadinessConfig, commit: string | null) {
   if (!commit) return null;
   try {
-    const observed = z.object({ sha: z.literal(commit), tree: z.object({ sha }), parents: z.array(z.object({ sha })).min(1) })
+    const observed = z.object({ sha: z.literal(commit), commit: z.object({ tree: z.object({ sha }) }), parents: z.array(z.object({ sha })).min(1) })
       .parse(github(`repos/${settings.repository}/commits/${commit}`));
     return observed;
   } catch { return null; }
@@ -76,5 +76,5 @@ function verificationStatus(base: string | null, parent: string | null, actual: 
 }
 
 function commitTree(commit: ReturnType<typeof observeCommit>) {
-  return commit?.tree.sha ?? null;
+  return commit?.commit.tree.sha ?? null;
 }
