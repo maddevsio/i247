@@ -1,5 +1,5 @@
-import { boardCi } from './board-ci.js';
-import { rethrowGithubRateLimit } from './github-process.js';
+import { boardCi, BoardCiObservationError } from './board-ci.js';
+import { CiApiError } from './ci-api.js';
 import { z } from 'zod';
 import * as observation from './pr-observation.js';
 import { ciSnapshot } from './ci.js';
@@ -23,7 +23,7 @@ export function incompleteDeliverySnapshot(error: unknown) {
 export function deliveryCi(settings: observation.ReadinessConfig, sha: string, payload: unknown) {
   try { return boardCi(settings, sha, payload); }
   catch (error) {
-    rethrowGithubRateLimit(error);
+    if (!(error instanceof z.ZodError || error instanceof BoardCiObservationError || error instanceof CiApiError || error instanceof SyntaxError)) throw error;
     return ciSnapshot(settings, { sha });
   }
 }

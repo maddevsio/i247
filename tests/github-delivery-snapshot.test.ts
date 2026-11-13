@@ -126,3 +126,21 @@ it('propagates rate-limit refusals without trying another CI reader', () => {
   expect(() => githubDeliverySnapshot(settings(), 17)).toThrow('rate limited');
   expect(f.ciSpy).not.toHaveBeenCalled();
 });
+
+it('rethrows unexpected bulk CI errors without invoking the fallback', () => {
+  const error = new TypeError('unexpected programming error');
+  vi.mocked(bulkCi.boardCi).mockImplementation(() => { throw error; });
+  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  expect(() => githubDeliverySnapshot(settings(), 17)).toThrow(error);
+  expect(f.ciSpy).not.toHaveBeenCalled();
+});
+
+it.each(['validation', 'transport', 'json'])('falls back for expected %s observation errors', async kind => {
+  const { z } = await import('zod');
+  const { CiApiError } = await import('../src/ci-api.js');
+  const errors = { validation: new z.ZodError([]), transport: new CiApiError('github_unavailable'), json: new SyntaxError('Invalid JSON') };
+  vi.mocked(bulkCi.boardCi).mockImplementation(() => { throw errors[kind as keyof typeof errors]; });
+  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  expect(githubDeliverySnapshot(settings(), 17).ci?.status).toBe('success');
+  expect(f.ciSpy).toHaveBeenCalledOnce();
+});
