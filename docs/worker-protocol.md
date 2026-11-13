@@ -3,8 +3,8 @@
 The supervisor and configured coordinator create tasks only through `i247 task-new`, which enforces
 the [task template](../.github/ISSUE_TEMPLATE/task.md). See [creation inputs](interfaces.md#creating-tasks).
 Write issues, PRs, review comments, commits and docs in the project's configured
-`language` (default `en`), as shown by `briefing`. Chat with the supervisor follows the
-conversation's language.
+`language` (default `en`), as shown by `briefing`. Reply and agent-channel languages come from role configuration in the briefing; see
+[Communication](principles.md#communication).
 
 1. Run `i247 briefing --role implementer --project example`, then
    `i247 task-status --project example --issue N --format json`. Read the issue and current
