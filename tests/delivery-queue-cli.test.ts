@@ -34,6 +34,6 @@ it('preserves rate-limit refusals and validates priority configuration', async (
     return transport(command, args, options);
   });
   await expect(run()).rejects.toThrow('rate limited');
-  queueState.config.projects.example.deliveryQueue.priorityLabels = ['same', 'same'];
-  expect(() => parseConfig(queueState.config)).toThrow('Priority labels must be unique');
+  queueState.config.projects.example.priorities = ['same', 'same'];
+  expect(() => parseConfig(queueState.config)).toThrow('Priorities must be unique');
 });

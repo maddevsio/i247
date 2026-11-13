@@ -34,7 +34,7 @@ export const configSchema = z.strictObject({
     decisions: text.default('docs/adr'),
     policy: policySchema.partial().prefault({}),
 
-    priorities: z.array(z.union([identifier, z.strictObject({ name: identifier, rank: z.number().finite().optional(),
+    priorities: z.array(z.union([identifier, z.strictObject({ name: identifier, option: text.optional(), rank: z.number().finite().optional(),
       blocksOtherDeliveries: z.boolean().optional(), ciPrecedence: z.boolean().optional(), useCapacityReserve: z.boolean().optional(),
     })])).min(1).refine(values => unique(values.map(value => typeof value === 'string' ? value : value.name)), 'Priorities must be unique')
       .default([{ name: 'critical', rank: 100, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true },
@@ -54,7 +54,6 @@ export const configSchema = z.strictObject({
     })).optional(),
     capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500), graphqlReserve: z.number().int().nonnegative().default(1500) }).prefault({}), throttle: throttleSchema.optional() }).prefault({}),
     deliveryQueue: z.strictObject({
-      priorityLabels: z.array(text).refine(unique, 'Priority labels must be unique').default(['priority:urgent', 'priority:high', 'priority:medium', 'priority:low']),
       stateDirectory: text.default('.state/delivery-queue'), gitTimeoutMs: z.number().int().positive().default(30000),
       ciPollIntervalMs: z.number().int().positive().default(60000), ciWaitTimeoutMs: z.number().int().positive().default(1800000),
       commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory'),

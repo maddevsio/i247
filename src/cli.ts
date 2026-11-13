@@ -1,4 +1,5 @@
 import { showOwnerReport } from './owner-report.js';
+import { runMetadataMigration } from './metadata-command.js';
 import { runAdrCli } from './adr-cli.js';
 import { showGithubInventory } from './github-inventory.js';
 import * as findingOwner from './finding.js';
@@ -37,6 +38,7 @@ const handlers: Record<string, (context: CliContext) => void | Promise<void>> = 
 
 function runInputCommand(context: CliContext) {
   const { command, values, positionals, write } = context;
+  if (command === 'metadata-migrate') { runMetadataMigration(values, positionals, write); return true; }
   if (command === 'finding') { findingOwner.runFinding(values, positionals, write); return true; }
   if (command === 'task-edit') { taskEditOwner.runTaskEdit(values, positionals, write); return true; }
   if (command === 'task-new') { taskNewOwner.runTaskNew(values, positionals, write); return true; }

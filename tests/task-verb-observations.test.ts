@@ -1,3 +1,4 @@
+import { setNativePriority } from './native-fixture.js';
 import { assign, configured, data, mergeCalls, review, run, verbState } from './task-verb-fixture.js';
 import { assertBudget } from './github-budget.js';
 import * as graphql from '../src/github-graphql.js';
@@ -167,7 +168,7 @@ it('names conflicts explicitly when refusing delivery before merge or closure', 
 
 it('refuses ordinary delivery while multiple blocking tasks are open and admits peers and reserve use', () => {
   verbState.f.config.projects.example.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true, useCapacityReserve: true }, 'high'];
-  for (const number of [11, 12]) verbState.f.issues.get(number)!.labels = [{ name: 'priority:critical' }];
+  for (const number of [11, 12]) setNativePriority(verbState.f.native.issues.get(number)!, 'Urgent');
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => String(args?.[1]).includes('/issues?state=open') && !String(args?.[1]).includes('labels=')
     ? JSON.stringify([...verbState.f.issues.values()].filter(issue => issue.state === 'open')) : transport(command, args, options));
@@ -176,15 +177,15 @@ it('refuses ordinary delivery while multiple blocking tasks are open and admits 
   expect(mergeCalls()).toHaveLength(0);
   verbState.f.issues.get(11)!.state = 'closed';
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Delivery blocked by priority: #12');
-  verbState.f.issues.get(12)!.labels = [{ name: 'priority:high' }];
+  setNativePriority(verbState.f.native.issues.get(12)!, 'High');
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true });
 });
 
 
 it('allows two blocking peers to deliver independently and spend the reserve', () => {
   verbState.f.config.projects.example.priorities = [{ name: 'critical', blocksOtherDeliveries: true, useCapacityReserve: true }];
-  verbState.f.issues.get(8)!.labels.push({ name: 'priority:critical' });
-  verbState.f.issues.get(11)!.labels.push({ name: 'priority:critical' });
+  setNativePriority(verbState.f.native.issues.get(8)!, 'Urgent');
+  setNativePriority(verbState.f.native.issues.get(11)!, 'Urgent');
   vi.mocked(githubCore).mockReturnValue({ remaining: 1, limit: 5000, resets_at: '2026-11-12T14:33:00Z' });
   expect(() => assign()).not.toThrow();
   run('task-result', { pr: 17, summary: 'Critical done' }); verbState.f.pull.draft = false;
@@ -197,8 +198,9 @@ function observeLabelRefresh(count: number) {
   vi.mocked(child.execFileSync).mockImplementation((...args) => {
     const endpoint = String(args[1]?.[1]);
     if (endpoint === 'graphql') {
-      refreshCalls.push(endpoint);
       const query = JSON.parse(String(args[2]!.input)).query;
+      if (!query.includes('pullRequests(first:100,states:OPEN)') && !query.includes('addLabelsToLabelable') && !query.includes('removeLabelsFromLabelable')) return real(...args);
+      refreshCalls.push(endpoint);
       if (query.startsWith('query')) {
         expect(query).toContain('pullRequests(first:100,states:OPEN)');
         expect(query).toContain('labels(first:10)');

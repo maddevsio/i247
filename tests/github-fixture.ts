@@ -1,7 +1,11 @@
 import * as checkout from '../src/task-checkout.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { vi } from 'vitest';
+import { vi, afterEach } from 'vitest';
+import { nativeGithubFixture } from './native-github-fixture.js';
+import { temporaryDirectory } from './temp-directory.js';
+const cleanupFixtures: (() => void)[] = [];
+afterEach(() => cleanupFixtures.splice(0).forEach(cleanup => cleanup()));
 import * as ci from '../src/ci.js';
 import { readBodyState, replaceBodyState, type BodyState } from '../src/github-body.js';
 import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
@@ -20,6 +24,8 @@ export function canonicalState(number = 8): BodyState {
 export function githubFixture() {
   vi.spyOn(checkout, 'bindTaskCheckout').mockImplementation(() => {});
   const config = configuration();
+  const temp = temporaryDirectory('github-native-'); cleanupFixtures.push(temp.remove);
+  config.projects.example.root = temp.path; config.projects.example.context = {};
   config.projects.example.githubReadiness!.taskDefaults!.outcomes = [{ id: 'SCOPE', meaning: 'Bounded proof', source: 'result', next: 'Owner supplies proof', requiredForDelivery: true }];
   const issues = new Map<number, { number: number; body: string; html_url: string; title: string; updated_at: string; state: string; labels: { name: string }[] }>();
   const issue = (number: number, body: string) => ({ number, body, html_url: taskUrl(number), title: `Task ${number}`, updated_at: bodyTime, state: 'open', labels: [{ name: 'ready' }] });
@@ -38,8 +44,10 @@ export function githubFixture() {
   const calls: { endpoint: string; patch: boolean }[] = [];
   const controls: FixtureControls = {};
   const comments = new Map<number, unknown[]>();
-  installFixtureTransport({ issues, pull, checks, reviews, calls, comments, controls });
-  return { config, issues, pull, checks, reviews, calls, comments, ciSpy,
+  const native = nativeGithubFixture(config.projects.example.githubReadiness!.repository, number => issues.get(number)?.state);
+  for (const number of issues.keys()) native.add(number);
+  installFixtureTransport({ issues, native, pull, checks, reviews, calls, comments, controls });
+  return { config, issues, native, pull, checks, reviews, calls, comments, ciSpy,
     state: (number = 8) => readBodyState(issues.get(number)!.body, taskUrl(number))!,
     setState: (state: BodyState, body = canonicalText) => { issues.get(Number(state.issue.split('/').at(-1)))!.body = replaceBodyState(body, state); },
     hook: (value?: FixtureControls['hook']) => { controls.hook = value; }, afterWrite: (value?: FixtureControls['afterWrite']) => { controls.afterWrite = value; } };
@@ -71,11 +79,19 @@ type FixtureControls = {
   hook?: (endpoint: string, patch: boolean) => void;
   afterWrite?: (endpoint: string) => void;
 };
-type FixtureTransport = Pick<ReturnType<typeof githubFixture>, 'issues' | 'pull' | 'checks' | 'reviews' | 'calls' | 'comments'> & { controls: FixtureControls };
+type FixtureTransport = Pick<ReturnType<typeof githubFixture>, 'issues' | 'native' | 'pull' | 'checks' | 'reviews' | 'calls' | 'comments'> & { controls: FixtureControls };
 type ExecOptions = Parameters<typeof execFileSync>[2];
 
 function installFixtureTransport(context: FixtureTransport) {
-  vi.mocked(execFileSync).mockImplementation((_command, args, options) => fixtureResponse(context, args!, options));
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (command === 'git') return candidateSha;
+    if (args?.[1] === 'graphql') {
+      context.calls.push({ endpoint: 'graphql', patch: false }); context.controls.hook?.('graphql', false);
+      const request = JSON.parse(String((options as { input: string }).input));
+      return JSON.stringify({ data: context.native.respond(request.query, request.variables) });
+    }
+    return fixtureResponse(context, args!, options);
+  });
 }
 
 function fixtureResponse(context: FixtureTransport, args: readonly string[], options: ExecOptions) {

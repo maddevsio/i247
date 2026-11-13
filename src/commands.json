@@ -132,15 +132,21 @@
     "permission": "github.update"
   },
   {
+    "name": "metadata-migrate",
+    "inputs": "--project id --role coordinator --session actual-thread-id --plan path [--digest approved-digest --apply|--rollback --format text|json]",
+    "description": "Plan or explicitly apply approved native issue metadata migration",
+    "permission": "github.update"
+  },
+  {
     "name": "task-new",
-    "inputs": "--project id --role coordinator|supervisor --session actual-thread-id --title text --input-file file.md [--parent #N --depends #N,#M --found-in #N --blocks #N --priority name --state ready|auto|backlog --dry-run --format text|json]",
+    "inputs": "--project id --role coordinator|supervisor --session actual-thread-id --title text --input-file file.md [--priority name --type Task --parent #N --depends #N,#M --blocks #N --found-in #N --state ready|auto|backlog --dry-run --format text|json]",
     "description": "Create a task through the validated template (supervisor or coordinator)",
     "permission": "github.update"
   },
   {
     "name": "task-ready",
     "inputs": "--project id --role coordinator --session actual-thread-id --issue N [--config path] [--format json]",
-    "description": "Promote an open task outside backlog when all header dependencies are closed",
+    "description": "Promote an open task outside backlog when all native dependencies are closed",
     "permission": "github.update"
   },
   {
@@ -151,7 +157,7 @@
   },
   {
     "name": "task-edit",
-    "inputs": "--project id --role coordinator|supervisor --session actual-thread-id --issue N [--input-file file.md] [--priority name --state auto|backlog --dry-run --format text|json]",
+    "inputs": "--project id --role coordinator|supervisor --session actual-thread-id --issue N [--input-file file.md --priority name --type name --parent #N|\u2014 --depends #N,#M|\u2014 --blocks #N|\u2014 --state auto|backlog --dry-run --format text|json]",
     "description": "Edit requirements or state preserving metadata; only supervisor may leave backlog",
     "permission": "github.update"
   },
