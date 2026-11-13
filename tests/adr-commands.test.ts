@@ -1,0 +1,83 @@
+import { assertBudget } from './github-budget.js';
+import * as fs from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { stringify } from 'yaml';
+import { runCli } from '../src/cli.js';
+import { matchedAdrs } from '../src/adr-project.js';
+import * as adrWriter from '../src/adr-write.js';
+import { validateAdrCatalog } from '../src/adr-catalog.js';
+import { adrDirectory, adrRecord, saveAdr } from './adr-fixtures.js';
+import { configuration } from './config-fixture.js';
+
+function fixture() {
+  const root = adrDirectory();
+  fs.writeFileSync(join(root, 'template.md'), fs.readFileSync('docs/adr/template.md', 'utf8'));
+  const config = configuration();
+  config.projects.example.root = root;
+  config.projects.example.context = {};
+  config.projects.example.decisions = '.';
+  fs.writeFileSync(join(root, 'config.yaml'), stringify(config));
+  validateAdrCatalog(root, true);
+  const call = (...args: string[]) => {
+    let output = '';
+    runCli(['adr', '--config', join(root, 'config.yaml'), '--project', 'example', ...args], value => { output += value; });
+    return output;
+  };
+  return { root, config, call };
+}
+
+it('creates from the project template, lists, shows, supersedes and checks after restart', () => {
+  const { root, call } = fixture();
+  expect(JSON.parse(call('new', '--title', 'First decision', '--tags', 'cli', '--format', 'json')).id).toBe('0001');
+  expect(call('show', '0001')).toContain('## Context');
+  expect(JSON.parse(call('show', '0001', '--format', 'json'))).toContain('First decision');
+  expect(JSON.parse(call('list', '--tag', 'cli', '--status', 'accepted', '--format', 'json'))).toHaveLength(1);
+  expect(JSON.parse(call('list', '--tag', 'missing', '--format', 'json'))).toEqual([]);
+  expect(call('list')).toContain('First decision');
+  call('new', '--title', 'Replacement', '--tags', 'cli');
+  expect(JSON.parse(call('list', '--format', 'json')).map((row: { id: string }) => row.id)).toEqual(['0001', '0002']);
+  expect(call('supersede', '0001', '0002')).toContain('0002');
+  expect(JSON.parse(assertBudget('local ADR catalog validation', () => call('check', '--format', 'json')))).toEqual({ valid: 2 });
+  expect(JSON.parse(call('list', '--status', 'superseded', '--format', 'json'))).toHaveLength(1);
+  expect(() => adrWriter.supersedeAdr(root, '0001', '0002')).toThrow('active');
+  expect(() => adrWriter.supersedeAdr(root, '0002', '0002')).toThrow('distinct');
+  expect(() => adrWriter.supersedeAdr(root, '0002', '9999')).toThrow('active');
+  expect(() => adrWriter.supersedeAdr(root, '9999', '0002')).toThrow('active');
+});
+
+it('refuses malformed command selectors, unknown catalogs, metadata and tags', () => {
+  const { root, call } = fixture();
+  for (const args of [[], ['unknown'], ['show'], ['show', '../x'], ['check', 'extra'], ['list', '--title', 'x'], ['list', '--project', 'missing'], ['new'], ['new', '--title', 'x'], ['show', '9999'], ['list', '--status', 'draft']]) {
+    expect(() => call(...args)).toThrow();
+  }
+  expect(() => runCli(['adr', 'check'], () => {})).toThrow('requires');
+  expect(() => runCli(['adr', 'check', '--config', join(root, 'config.yaml')], () => {})).toThrow('requires');
+  expect(() => adrWriter.newAdr(root, 'Title', ['unknown'])).toThrow('Unknown ADR tag');
+  expect(() => adrWriter.newAdr(root, '!!!', ['cli'])).toThrow('ASCII');
+  expect(() => adrWriter.newAdr(root, 'Title', [''])).toThrow('schema');
+  fs.writeFileSync(join(root, 'active', 'bad.md'), 'bad');
+  expect(() => call('check')).toThrow('front matter');
+});
+
+it('matches only active vocabulary areas and exposes only ids and titles', () => {
+  const { root, config } = fixture();
+  const project = config.projects.example;
+  saveAdr(root, adrRecord({ id: '0043', tags: ['cli'] }));
+  saveAdr(root, adrRecord({ status: 'deprecated' }), 'archived');
+  expect(matchedAdrs(project, ['area:cli'])).toEqual([{ id: '0043', title: 'Fixture decision' }]);
+  expect(matchedAdrs(project, ['cli', 'area:cli'])).toHaveLength(1);
+  saveAdr(root, adrRecord({ id: '0041' }));
+  expect(matchedAdrs(project, ['cli']).map(adr => adr.id)).toEqual(['0041', '0043']);
+  expect(matchedAdrs(project, ['area:github'])).toEqual([]);
+  expect(matchedAdrs(project, [])).toEqual([]);
+  project.decisions = 'absent';
+  expect(matchedAdrs(project, ['cli'])).toEqual([]);
+});
+
+it('validates another repository issue URL in project ADRs and allocates ids across archives', () => {
+  const { root } = fixture();
+  saveAdr(root, adrRecord({ status: 'deprecated', issues: ['https://github.com/another/repository/issues/1'] }), 'archived');
+  expect(adrWriter.newAdr(root, 'Next', ['cli']).id).toBe('0043');
+  expect(validateAdrCatalog(root)).toBe(2);
+});

@@ -1,3 +1,6 @@
+import * as adrOwner from './adr-project.js';
+import * as githubContext from './github-cli-context.js';
+import * as taskStatus from './task-status.js';
 import * as boardOwner from './board.js';
 import { throttleBoard } from './throttle-board.js';
 import { startupContext } from './bootstrap.js';
@@ -47,6 +50,11 @@ export function showBriefing(invocation: CliContext) {
   const config = loadConfig(values.config);
   const context = JSON.parse(startupContext(config, values.role, values.project, values.config));
   if (values.role === config.topology.coordinator && config.projects[values.project].githubReadiness) context.board = throttleBoard(config, values.project, boardOwner.projectBoard(config, values.project));
+  if (values.issue) {
+    if (!/^[1-9][0-9]*$/.test(values.issue)) throw new VerbRefusal('Issue must be a positive integer');
+    const { settings } = githubContext.githubCommandContext(values as Record<string, string | undefined>, false);
+    context.adrs = adrOwner.matchedAdrs(config.projects[values.project], taskStatus.projectTaskStatus(settings, Number(values.issue)).labels);
+  }
   const source = JSON.stringify(context, null, 2) + '\n';
   write(values.format === 'json' ? source : cliOutput.renderBriefing(source));
   return;
