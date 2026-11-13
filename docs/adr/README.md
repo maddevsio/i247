@@ -29,3 +29,4 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0024 — Exact-candidate CI evidence — ci, verification
 - 0025 — Long commands report progress — cli, verification
 - 0026 — i247 rename preserves persisted identities — configuration, github
+- 0027 — Bind decisions to template requirement sections — github, verification
