@@ -52,7 +52,7 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
   supersedePublications(contract, observation.metadata, observePull, issue.body ?? '');
   const task = projectTaskFacts(contract, observation, nativeDependencies(issue.native), now, observePull, issue.native.issueType);
-  const candidates = pulls.filter(pull => task.progress?.refs.some(ref => repositoryAlias(ref) === repositoryAlias(pull.html_url))
+  const candidates = pulls.filter(pull => task.progress?.refs.map(repositoryAlias).includes(repositoryAlias(pull.html_url))
     || closesIssue(pull.body ?? '', settings.repository, issue.number));
   const listed = candidates.length === 1 ? candidates[0] : null;
   const pull = listed;
