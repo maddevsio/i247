@@ -1,3 +1,4 @@
+import { quotaResponse } from './quota-response.js';
 import { constants, openSync, fstatSync, readSync, closeSync } from 'node:fs';
 import { get } from 'node:https';
 import { z } from 'zod';
@@ -31,26 +32,12 @@ export function readQuotaUsage(provider: keyof typeof endpoints, token: string):
     const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: 'application/json' };
     if (provider === 'claude') Object.assign(headers, { 'anthropic-beta': 'oauth-2025-04-20', 'anthropic-version': '2023-06-01' });
     const request = get(endpoints[provider], { headers }, response => {
-      const chunks: Buffer[] = [];
-      let bytes = 0;
-      response.on('data', (chunk: Buffer) => {
-        bytes += chunk.length;
-        if (bytes > 65536) request.destroy(new QuotaFailure('output_limit'));
-        else chunks.push(chunk);
-      });
-      response.on('error', () => request.destroy(new QuotaFailure('network_error')));
-      response.on('end', () => {
-        const status = response.statusCode;
-        if (status !== 200) {
-          if (status === 429 || response.headers?.['retry-after'] !== undefined) {
-            try { providerBackoff(provider, token, providerDelay(response.headers ?? {})); }
-            catch { reject(new QuotaFailure('rate_limit_backoff')); return; }
-          }
-          reject(new QuotaFailure(status === 401 ? 'provider_unauthorized' : status === 403 ? 'provider_forbidden' : status === 429 ? 'provider_rate_limited' : 'provider_error'));
-          return;
+      quotaResponse(response, () => request, resolve, error => {
+        if (response.statusCode !== 200 && (response.statusCode === 429 || response.headers?.['retry-after'] !== undefined)) {
+          try { providerBackoff(provider, token, providerDelay(response.headers ?? {})); }
+          catch { reject(new QuotaFailure('rate_limit_backoff')); return; }
         }
-        try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
-        catch { reject(new QuotaFailure('invalid_response')); }
+        reject(error);
       });
     });
     const timer = setTimeout(() => request.destroy(new QuotaFailure('timeout')), 10000);

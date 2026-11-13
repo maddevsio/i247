@@ -49,6 +49,7 @@
   "delivery": [
     "deliver",
     "deliver-queue",
-    "ci-dispatch"
+    "ci-dispatch",
+    "capacity-reset"
   ]
 }
