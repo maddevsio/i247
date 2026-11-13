@@ -1,3 +1,4 @@
+import { assertBudget } from './github-budget.js';
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -17,7 +18,7 @@ beforeEach(()=>{
 });
 it('runs only configured Make checks with exact clean revision before and after, returning bounded evidence',()=>{
  process.env.MAKEFILES='untrusted';
- const result=verificationOwner.runVerification(config(),actors.implementer,input());
+ const result=assertBudget('local exact-revision verification', () => verificationOwner.runVerification(config(),actors.implementer,input()));
  expect(result).toMatchObject({passed:true,before:candidateSha,after:candidateSha,command:['make','--no-print-directory','check'],stdout:'passed'});
  const options=vi.mocked(spawnSync).mock.calls.find(c=>c[0]==='make')![2]!;
  expect(options).toMatchObject({cwd:'/checkout',timeout:1200000,maxBuffer:65536});expect(options.env).not.toHaveProperty('MAKEFILES');delete process.env.MAKEFILES;

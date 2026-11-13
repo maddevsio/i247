@@ -1,3 +1,5 @@
+import { boardGraphql } from './board-graphql-fixture.js';
+import * as boardCi from '../src/board-ci.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, vi } from 'vitest';
@@ -9,7 +11,7 @@ import * as ownerGithubFixture from './github-fixture.js';
 export const boardState = {} as { config: ReturnType<typeof ownerFixture.configuration>; issues: object[]; pulls: object[]; calls: string[] };
 
 
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 
 export const header = ownerDependencyFixture.dependencyHeader;
 
@@ -54,8 +56,10 @@ export function pull(number: number, draft = false) {
 beforeEach(() => {
   boardState.config = ownerFixture.configuration(); boardState.issues = []; boardState.pulls = []; boardState.calls = [];
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(ownerFixture.nativeCiEvidence());
-  vi.mocked(execFileSync).mockImplementation((_cmd, args) => {
+  vi.spyOn(boardCi, 'boardCi').mockImplementation(settings => ci.ciSnapshot(settings, { sha: ownerFixture.candidateSha }));
+  vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
     const endpoint = args![1]; boardState.calls.push(endpoint);
+    if (endpoint === 'graphql') return JSON.stringify({ data: boardGraphql(boardState.issues, boardState.pulls, JSON.parse(String(options?.input)).query) });
     if (/\/issues\/\d+$/.test(endpoint)) return JSON.stringify(boardState.issues.find(row => (row as { number: number }).number === Number(endpoint.split('/').at(-1))));
     if (endpoint.includes('/comments?')) return '[]';
     if (endpoint.includes('/issues?')) return JSON.stringify(boardState.issues);

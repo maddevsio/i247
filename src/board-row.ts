@@ -19,7 +19,6 @@ type BoardContext = {
   issues: z.infer<typeof issueSchema>[];
   pulls: (z.infer<typeof pullSchema> & { merged: boolean })[];
   states: Map<number, 'open' | 'closed'>;
-  detailByPr: Map<number, ReturnType<typeof readPull>>;
   ciByHead: Map<string, ReturnType<typeof observeCi>>;
   now: number;
 };
@@ -44,7 +43,7 @@ export function boardRow(issue: z.infer<typeof issueSchema>, context: BoardConte
 }
 
 function observeRow(issue: z.infer<typeof issueSchema>, context: BoardContext) {
-  const { settings, states, pulls, detailByPr, now, ciByHead } = context;
+  const { settings, states, pulls, now, ciByHead } = context;
   const contract = readinessForIssue(settings, issue.number);
   const observation = taskFromIssue(issue);
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
@@ -53,8 +52,7 @@ function observeRow(issue: z.infer<typeof issueSchema>, context: BoardContext) {
   const candidates = pulls.filter(pull => task.progress?.refs.includes(pull.html_url)
     || new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${settings.repository}/issues/|#)${issue.number}\\b`, 'i').test(pull.body ?? ''));
   const listed = candidates.length === 1 ? candidates[0] : null;
-  if (listed && !detailByPr.has(listed.number)) detailByPr.set(listed.number, readPull(contract, listed.number));
-  const pull = listed ? detailByPr.get(listed.number)! : null;
+  const pull = listed;
   const integration = pull ? prIntegration(pull, null, task.owner) : null;
   const readiness = rowReadiness(contract, task, observation, pull, issue, ciByHead);
   return { task, candidates, pull, integration, readiness, contract };
@@ -64,7 +62,6 @@ function rowReadiness(contract: ReturnType<typeof readinessForIssue>, task: Task
   if (!pull) return null;
   const facts = { pull, behind: null, checks: [], reviews: [], metadata: task.requirementsCurrent ? observation.metadata : null,
     issueBodyHash: createHash('sha256').update(issue.body ?? '').digest('hex') };
-  if (!ciByHead.has(pull.head.sha)) ciByHead.set(pull.head.sha, observeCi(contract, facts));
   return prStatus(contract, facts, ciByHead.get(pull.head.sha));
 
 }
