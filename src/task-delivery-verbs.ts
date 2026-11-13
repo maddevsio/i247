@@ -1,4 +1,4 @@
-import { observeDeliveryBlocker } from './task-priority.js';
+import { observeDeliveryAdmission } from './native-admission.js';
 
 import { agentAlias } from './agent-alias.js';
 import { refusePendingPublication } from './github-body.js';
@@ -19,8 +19,8 @@ export function markTaskReady(context: VerbContext) {
 }
 
 export function deliverTask(context: VerbContext, input: Extract<ActiveVerbInput, { command: 'deliver' }>, observations: PublicationObservations) {
-  const { config, labels, state, actor, settings } = context;
-  const blocker = observeDeliveryBlocker(config.projects[input.projectId], labels.map(label => label.name));
+  const { config, state, actor, settings } = context;
+  const blocker = observeDeliveryAdmission(config.projects[input.projectId], input.issue);
   if (blocker) throw new VerbRefusal(blocker);
   refusePendingPublication(state, undefined, actor);
   if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new VerbRefusal('Delivery requires a published candidate for this issue');

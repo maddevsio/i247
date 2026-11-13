@@ -66,6 +66,7 @@ it('preflights native cycles, explicit relation clears, type validation and admi
     ? { organization: { issueFields: { nodes: [{ __typename: 'IssueFieldSingleSelect', id: catalog.field.id, name: 'Priority', options: catalog.field.options }], pageInfo: nativePage }, issueTypes: { nodes: catalog.types, pageInfo: nativePage } }, rateLimit: nativeRate }
     : { repository: { issue: issues.get(Number(/issue\(number:(\d+)\)/.exec(query)![1])) }, rateLimit: nativeRate });
   expect(() => prepareTaskNative(project, { depends: '#2', blocks: '#3' })).toThrow('would create a cycle');
+  expect(prepareTaskNative(project, { depends: '#2,#3' }).ready).toBe(false);
   second.blockedBy.nodes = [];
   expect(prepareTaskNative(project, { depends: '#2' }).ready).toBe(false);
   expect(() => prepareTaskNative(project, {}, 1)).toThrow('Native issue type missing');

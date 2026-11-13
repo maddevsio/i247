@@ -50,19 +50,20 @@ make task-new PROJECT=example ROLE=coordinator SESSION=actual-thread-id \
 ```
 
 `INPUT` contains the four sections in the [task template](../.github/ISSUE_TEMPLATE/task.md),
-in order, without front matter or HTML comments. The header table is optional; when included,
-its references must match PARENT, DEPENDS and BLOCKS (omitted parameters mean —). All sections need content.
+in order, without front matter, header tables or HTML comments. All sections need content.
 Acceptance criteria are unchecked checklist items with sequential, unique `**AC-NN**`
 codes starting at `AC-01`. The last criterion requires `make check` and CI `check`
 to be green on the head SHA, with independent review.
 
-Optional `PARENT='#N'`, `DEPENDS='#N,#M'` and `BLOCKS='#N'` populate the three
-header rows; omitted references become `—`. References must resolve to issues in
-the configured repository. All validation and reference reads finish before creation.
+Optional `PARENT='#N'`, `DEPENDS='#N,#M'` and `BLOCKS='#N'` set native sub-issue
+and dependency relations. References must resolve to issues in the configured
+repository. `ISSUE_TYPE` selects an enabled organization type, default `Task`.
+Priority uses the organization field; see [native metadata](native-metadata.md).
+All validation and reference reads finish before creation.
 The label is `ready` when all dependencies are closed (including no dependencies),
 otherwise `waiting`. Later label promotion is outside this command.
 
-Header fields and section headings use the project's `language`: English for `en`,
+Section headings use the project's `language`: English for `en`,
 Russian for `ru`, English for other languages. Input accepts the selected headings
 or their English equivalents; prose remains as supplied in the project's language.
 Russian sections are `## Проблема / цель`, `## Входит в задачу`,
@@ -82,9 +83,10 @@ With `DRY_RUN=1 FORMAT=json`, the result omits `issue` and `url` and adds `dryRu
 {"dryRun":true,"label":"ready","repository":"owner/name","next":"Inspect the body below; run without DRY_RUN=1 to create the issue."}
 ```
 
-The label can be `ready`, `waiting` or `backlog` (with `STATE=backlog`). JSON
-contains no raw GitHub payload or rendered body; use text dry run to inspect the body.
-Creation is a single POST with no automatic retry: after an uncertain failure, inspect GitHub before invoking creation again.
+The label can be `ready`, `waiting` or `backlog` (with `STATE=backlog`). JSON dry
+run also includes `body` and `native` intent. Creation starts with a safe waiting
+or backlog label. Native metadata writes and their readback precede admission
+and receipt completion. After an uncertain failure, inspect GitHub before retrying.
 The creation POST includes a started command receipt in the managed metadata block.
 Until GitHub returns its issue number, the receipt uses issue `0`; readers accept
 that temporary binding only for an unfinished creation in the same repository.
@@ -102,9 +104,9 @@ make task-edit PROJECT=example ROLE=coordinator SESSION=actual-thread-id \
   ISSUE=117 INPUT=updated-task.md DRY_RUN=1
 ```
 
-Creation and editing use the same input format: four sections with an optional
-header table. Editing preserves the existing task header; an included input header
-must match it. Never-assigned tasks created by task-new can be edited before assignment.
+Creation and editing use the same four-section input format. Native metadata
+switches can be edited independently; omitted values are preserved, while `—`
+clears a relationship. Never-assigned tasks can be edited before assignment.
 The command preserves existing receipt values, assignments, cycle, results and
 decisions, and retains the execution section bytes. It adds a command receipt
 before editing requirements and records its end and exit 0 after edit readback.
@@ -121,7 +123,8 @@ managed metadata and invalid input produce a one-line refusal and exit 2.
 The command checks the configured body writer, re-reads before the PATCH, and
 verifies readback. These checks cannot make GitHub writes transactional; no write
 is retried automatically. Inspect the issue after an uncertain failure before retrying.
-Labels, comments and PR bodies are outside this operation.
+Native metadata is read back before completing the edit; state labels are recomputed
+from native dependencies. Comments and PR bodies are outside this operation.
 
 ## Advisory capacity command
 
@@ -131,10 +134,10 @@ observations stay unknown and never authorize a launch. See [capacity](capacity.
 Task creation accepts `STATE=ready|auto|backlog`; omitted state and `ready` use
 `auto` dependency readiness. Non-backlog creation requires explicit `PRIORITY=<name>`
 from the configured priorities; omission is refused before any write. Backlog may
-omit priority and then receives no priority label.
+omit priority and then leaves the native Priority field unset.
 
 Task editing accepts `STATE=auto|backlog`, default `auto`. Auto
-computes ready/waiting from header dependencies; backlog ignores readiness.
+computes ready/waiting from native dependencies; backlog ignores readiness.
 Other values are refused before writes. Editing sets one state label and keeps
 unrelated labels. Only `ROLE=root` may move an existing backlog task to auto:
 `make task-edit PROJECT=example ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto`.

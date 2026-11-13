@@ -5,7 +5,9 @@ import { VerbRefusal } from './verb-refusal.js';
 import { githubExec as execFileSync } from './github-process.js';
 import { z } from 'zod';
 import { markdownLines, managedSection, maskComments } from './markdown-source.js';
-import { github, githubPages, type ReadinessConfig } from './pr-observation.js';
+import { github, type ReadinessConfig } from './pr-observation.js';
+import { nativeDependencies, readNativeIssue } from './native-read.js';
+import { requireNativeDependencies } from './native-admission.js';
 
 /** Only the unmanaged header table supplies dependencies; prose and examples do not. */
 export function parseDependencies(body: string): number[] | null {
@@ -53,10 +55,7 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   supersedePublications(settings, metadata, undefined, issue.body ?? '');
   refusePendingPublication(metadata);
   if (issue.state !== 'open') throw new VerbRefusal('Only open tasks may become ready');
-  const dependencies = observeDependencies(settings.repository, issue.body ?? '');
-  if (!dependencies.complete) throw new VerbRefusal('Dependencies unknown: require one valid task header');
-  const open = dependencies.items.filter(item => !item.satisfied);
-  if (open.length) throw new VerbRefusal(`Open dependencies: ${open.map(item => '#' + item.number).join(', ')}`);
+  const dependencies = requireNativeDependencies(readNativeIssue(settings.repository, number));
   const retired = retirePublications(settings, number);
   const labels = issue.labels.map(label => label.name);
   const mutate = (args: string[]) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -75,15 +74,17 @@ export function readyDependents(settings: ReadinessConfig) {
   const policy = settings.policy ?? defaultPolicy;
   let issues: z.infer<typeof issueSchema>[];
   try {
-    issues = githubPages(`repos/${settings.repository}/issues?state=open&labels=${encodeURIComponent(policy.taskWaitingLabel)}`, issueSchema);
+    const native = readNativeIssue(settings.repository, settings.issue);
+    const dependents = native.blocking.nodes.filter(issue => issue.state === 'OPEN' && issue.url === `https://github.com/${settings.repository}/issues/${issue.number}`);
+    issues = dependents.map(issue => issueSchema.extend({ number: z.literal(issue.number) }).parse(github(`repos/${settings.repository}/issues/${issue.number}`)));
   } catch (error) {
     return { promoted: [], deferred: [], discoveryError: promotionError(error) };
   }
   const promoted: number[] = [];
   const deferred: { issue: number; reason: string }[] = [];
-  for (const issue of issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => taskLabelEqual(label.name, policy.taskBacklogLabel)) && issue.labels.some(label => taskLabelEqual(label.name, policy.taskWaitingLabel)) && parseDependencies(issue.body ?? '')?.includes(settings.issue))) {
+  for (const issue of issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => taskLabelEqual(label.name, policy.taskBacklogLabel)) && issue.labels.some(label => taskLabelEqual(label.name, policy.taskWaitingLabel)))) {
     try {
-      if (observeDependencies(settings.repository, issue.body!).items.every(item => item.satisfied)) promoted.push(readyTask(settings, issue.number).issue);
+      if (nativeDependencies(readNativeIssue(settings.repository, issue.number)).items.every(item => item.satisfied)) promoted.push(readyTask(settings, issue.number).issue);
     } catch (error) {
       const reason = promotionError(error);
       const pending = /^Publication pending: requestId=([^;]+)/.exec(reason);

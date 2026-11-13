@@ -9,6 +9,9 @@ import { nativeFixture, nativePage, nativeProcess, nativeRate } from './native-f
 import { newTaskState } from '../src/task-metadata.js';
 import { replaceBodyState } from '../src/github-body.js';
 import { temporaryDirectory } from './temp-directory.js';
+import { acquireLock } from '../src/node-lock.js';
+import { digest } from '../src/github-requirements.js';
+import { migrationManifest } from '../src/metadata-plan.js';
 
 function manifest(): MigrationManifest {
   return { version: 1, repository: 'org/repo', revision: 'a'.repeat(40), configDigest: 'config', catalogDigest: 'catalog',
@@ -134,5 +137,58 @@ it('refuses changed source and foreign body targets before native writes', () =>
     expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
     process.execute.mockReturnValue(JSON.stringify({ data: { node: { ...source, repository: { nameWithOwner: 'foreign/repo' } }, rateLimit: nativeRate } }));
     expect(() => observeMigrationSource(source.id, 'org/repo')).toThrow('repository mismatch');
+  } finally { temp.remove(); }
+});
+
+it('excludes concurrent apply and rollback and propagates invalid plan paths without replacing a plan', () => {
+  const temp = temporaryDirectory('native-exclusive-');
+  const path = `${temp.path}/plan`;
+  const release = acquireLock(path + '.lock.d')!;
+  try {
+    expect(() => executeMigration(path + '.apply', manifest(), 's')).toThrow('journal busy');
+    expect(() => executeMigration(path + '.rollback', manifest(), 's', true)).toThrow('journal busy');
+    expect(() => saveMigrationPlan(path + '\0invalid', manifest())).toThrow();
+  } finally { release(); temp.remove(); }
+});
+
+it('refuses foreign mutation targets and re-observes completed journals before accepting their native state', () => {
+  const temp = temporaryDirectory('native-final-proof-');
+  try {
+    const { process } = scenario();
+    const foreign = manifest(); foreign.targets['issue-1'].repository = 'other/repo';
+    expect(() => executeMigration(`${temp.path}/foreign`, foreign, 's')).toThrow('outside configured repository');
+    for (const targets of [{}, manifest().targets]) {
+      const plan = migrationManifest.parse({ ...manifest(), targets });
+      const path = `${temp.path}/complete-${Object.keys(targets).length}`;
+      writeFileSync(path, JSON.stringify({ manifest: plan, digest: digest(plan), mode: 'apply', session: 's', completed: [0, 1], pending: null }));
+      expect(() => executeMigration(path, plan, 's')).toThrow('native verification failed');
+    }
+    expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
+  } finally { temp.remove(); }
+});
+
+it.each(['parent', 'dependency'] as const)('verifies %s replacement as one final state and reverses it in rollback order', kind => {
+  const temp = temporaryDirectory('native-parent-replace-');
+  try {
+    const issue = nativeFixture(); issue.parent = nativeFixture(2); issue.blockedBy.nodes = [nativeFixture(2)];
+    const removing = (query: string) => query.includes('removeSubIssue') || query.includes('removeBlockedBy');
+    const process = nativeProcess((query, variables) => {
+      if (query.includes('NativePeerScope')) return { node: { id: variables.id, repository: { nameWithOwner: 'org/repo' } }, rateLimit: nativeRate };
+      if (!query.startsWith('mutation')) return { repository: { issue }, rateLimit: nativeRate };
+      const target = removing(query) ? null : nativeFixture(query.includes('"issue-3"') ? 3 : 2);
+      if (kind === 'parent') issue.parent = target;
+      else issue.blockedBy.nodes = target ? [target] : [];
+      return { change: { clientMutationId: null } };
+    });
+    const plan: MigrationManifest = { ...manifest(), items: [], operations: [
+      { kind, issue: issue.id, from: 'issue-2', to: null },
+      { kind, issue: issue.id, from: null, to: 'issue-3' },
+    ] };
+    expect(executeMigration(`${temp.path}/apply`, plan, 's').completed).toBe(2);
+    const current = () => kind === 'parent' ? issue.parent!.id : issue.blockedBy.nodes[0].id;
+    expect(current()).toBe('issue-3');
+    executeMigration(`${temp.path}/rollback`, plan, 's', true);
+    expect(current()).toBe('issue-2');
+    expect(process.calls.filter(call => call.query.startsWith('mutation')).map(call => removing(call.query))).toEqual([true, false, true, false]);
   } finally { temp.remove(); }
 });

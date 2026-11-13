@@ -71,13 +71,14 @@ export function prepareTaskNative(project: FactoryConfig['projects'][string], va
   const repository = project.githubReadiness!.repository;
   const intent = taskNativeIntent(repository, values, project.priorities, number === undefined);
   const catalog = nativeCatalog(repository);
-  if (intent.type !== undefined && intent.type !== null) nativeType(catalog, intent.type);
+  if (intent.type) nativeType(catalog, intent.type);
   if (intent.priority) nativeOption(catalog, intent.priority);
   const current = number === undefined ? null : readNativeIssue(repository, number);
   if (current && intent.type === undefined) requireNativeIssueType(current);
   if (!current) assertCreationDependencies(intent);
+  const dependencies = current ? intent.blockedBy ?? current.blockedBy.nodes : intent.blockedBy!;
   return { intent, changes: current ? planNative(current, intent, catalog) : [],
-    ready: (intent.blockedBy ?? current?.blockedBy.nodes ?? []).every(issue => issue.state === 'CLOSED') };
+    ready: dependencies.every(issue => issue.state === 'CLOSED') };
 }
 
 export function taskAdmissionLabels(project: FactoryConfig['projects'][string], number: number, labels: { name: string }[], requestedState: string) {
@@ -93,7 +94,7 @@ export function taskAdmissionLabels(project: FactoryConfig['projects'][string], 
 function assertCreationDependencies(intent: NativeIntent) {
   const blocked = new Set(intent.blocking?.map(reference => reference.id));
   const visited = new Set<string>();
-  const pending = [...intent.blockedBy ?? []];
+  const pending = [...intent.blockedBy!];
   for (const reference of pending) {
     if (blocked.has(reference.id)) throw new VerbRefusal('New task dependencies would create a cycle');
     if (visited.has(reference.id)) continue;

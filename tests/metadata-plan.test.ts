@@ -62,6 +62,8 @@ it('keeps empty unrelated open issues intact and treats matching native and lega
   const { issues } = scenario();
   const empty = source(); empty.body = null; empty.labels.nodes = [];
   expect(planMigration('org/repo', revision, 'c', [empty], {}).items[0]).toMatchObject({ beforeBody: '', afterBody: '', removeLabels: [] });
+  empty.labels.nodes = [{ id: 'old-high', name: 'priority:high' }];
+  expect(planMigration('org/repo', revision, 'c', [empty], { high: 'High' }).operations).toEqual([{ kind: 'priority', issue: 'issue-1', field: 'priority', from: null, to: 'high' }]);
   issues.get(1)!.issueType = { id: 'task', name: 'Task' };
   issues.get(1)!.issueFieldValues.nodes = [{ __typename: 'IssueFieldSingleSelectValue', field: { id: 'priority', name: 'Priority' }, optionId: 'high', value: 'High' }];
   expect(planMigration('org/repo', revision, 'c', [source()], { high: 'High' }).operations).toEqual([]);

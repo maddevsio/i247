@@ -9,7 +9,7 @@ import { resolvedDecision, decisionsFor } from './decisions.js';
 import { publicationOwner, pendingPublications } from './github-body.js';
 import { github, readinessForIssue, type PrObservation } from './pr-observation.js';
 import { supersedePublications } from './publication-state.js';
-import { observeDependencies } from './task-dependencies.js';
+import type { observeDependencies } from './task-dependencies.js';
 import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
 
 /** Project canonical ownership and worker declarations; never infer acceptance or running from labels. */

@@ -72,8 +72,8 @@ function prepareCreation(values: Parameters<TaskCommand>[0], positionals: string
   if (!title || title.length > 256 || Array.from(title).some(character => character.charCodeAt(0) < 32)) throw new VerbRefusal('Title must be non-empty, single-line and at most 256 characters');
   const locale = translations[project.language] ?? english;
   const repository = readiness.repository;
-  const { intent, ready } = nativeTasks.prepareTaskNative(project, { ...values, ...(priority === null ? {} : { priority }) });
   const body = creationBody(project, values, repository, locale);
+  const { intent, ready } = nativeTasks.prepareTaskNative(project, { ...values, ...(priority === null ? {} : { priority }) });
   const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
   const payload = { title, body, labels: [requestedState === 'backlog' ? project.policy.taskBacklogLabel : project.policy.taskWaitingLabel] };
   return { role, project, readiness, title, repository, body, label, payload, intent, requestedState };
@@ -84,8 +84,8 @@ function creationState(value: string | boolean | undefined) { return taskState(v
 function creationBody(project: Parameters<typeof nativeTasks.publishTaskNative>[0], values: Parameters<TaskCommand>[0], repository: string, locale: typeof english) {
   const foundIn = references(values['found-in'] as string | undefined, 'Found in');
   if (foundIn.length > 1) throw new VerbRefusal('Found in requires one finding');
-  for (const number of foundIn) readNativeIssue(repository, number);
   let body = taskText(readFileSync(String(values['input-file']), 'utf8'), locale, project.policy.taskInputBytes);
+  for (const number of foundIn) readNativeIssue(repository, number);
   if (foundIn.length) body = body.replace(/(## [^\n]+\n)/, '$1\nFound in: #' + foundIn[0] + '\n');
   return body;
 }
