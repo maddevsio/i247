@@ -83,6 +83,12 @@
           "args": [
             "ci"
           ]
+        },
+        {
+          "args": [
+            "run",
+            "conformance"
+          ]
         }
       ],
       "node": [
@@ -267,6 +273,12 @@
         {
           "args": [
             "ci"
+          ]
+        },
+        {
+          "args": [
+            "run",
+            "conformance"
           ]
         }
       ],

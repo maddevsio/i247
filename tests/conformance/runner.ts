@@ -1,10 +1,11 @@
 import { checkPayload } from './requests.js';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync, symlinkSync, statSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { z } from 'zod';
 import { afterAll, expect } from 'vitest';
+import recordedSchemas from './schemas.json' with { type: 'json' };
 
 export type Scenario = {
   verb: string; name: string; kind: 'success' | 'refusal' | 'retry';
@@ -20,11 +21,20 @@ const compilationCache = mkdtempSync(join(tmpdir(), 'i247-conformance-bytecode-'
 afterAll(() => rmSync(compilationCache, { recursive: true, force: true }));
 const binary = resolve(process.env.I247_CONFORMANCE_BINARY ?? 'tests/conformance/i247-built');
 
-function launch(args: string[], root: string, input?: unknown) {
+function processOptions(root: string) {
   const env = { PATH: `${root}/bin:${process.env.PATH}`, HOME: root, XDG_CACHE_HOME: `${root}/cache`,
     HARNESS_RUNTIME: `${root}/runtime`, NODE_COMPILE_CACHE: compilationCache, I247_CONFORMANCE_ROOT: root, I247_CONFORMANCE_NODE: process.execPath, LANG: 'C.UTF-8' };
-  return spawnSync(binary, args, { cwd: root, env, input: input === undefined ? '' : JSON.stringify(input),
-    encoding: 'utf8', timeout: 30000, maxBuffer: 8 * 1024 * 1024 });
+  return { cwd: root, env, encoding: 'utf8' as const, timeout: 30000, maxBuffer: 8 * 1024 * 1024 };
+}
+
+function launch(args: string[], root: string, input?: unknown) {
+  return new Promise<{ status: number | null; error?: Error; stdout: string; stderr: string }>(done => {
+    const child = execFile(binary, args, processOptions(root), (error, stdout, stderr) => {
+      const exited = typeof error?.code === 'number';
+      done({ status: exited ? error.code as number : error ? null : 0, error: exited ? undefined : error ?? undefined, stdout, stderr });
+    });
+    child.stdin!.end(input === undefined ? '' : JSON.stringify(input));
+  });
 }
 
 function prepare(root: string, scenario: Scenario) {
@@ -50,11 +60,11 @@ function prepare(root: string, scenario: Scenario) {
   for (const [name, target] of Object.entries(scenario.links ?? {})) symlinkSync(target, join(root, name));
 }
 
-export function runScenario(scenario: Scenario) {
+export async function runScenario(scenario: Scenario, schema?: z.ZodType) {
   const { root, remove } = sandbox();
   try {
     prepare(root, scenario);
-    for (const expected of scenario.attempts ?? [scenario.expected]) checkInvocation(scenario, expected, root);
+    for (const expected of scenario.attempts ?? [scenario.expected]) await checkInvocation(scenario, expected, root, schema);
     const requests = readFileSync(join(root, 'requests.jsonl'), 'utf8').trim();
     const actual = requests ? requests.split('\n').map(line => JSON.parse(line)) : [];
     expect(actual.map(request => request.args)).toEqual(scenario.transport.map(step => step.args));
@@ -69,23 +79,25 @@ export function runScenario(scenario: Scenario) {
 }
 
 const schemas = new Map<string, z.ZodType>();
-function outputSchema(verb: string, root: string) {
+async function outputSchema(verb: string, root: string) {
   if (!schemas.has(verb)) {
-    const result = launch([verb, '--schema'], root);
+    const result = await launch([verb, '--schema'], root);
     expect(result.status, result.stderr).toBe(0);
-    schemas.set(verb, z.fromJSONSchema(JSON.parse(result.stdout).output));
+    const declared = JSON.parse(result.stdout).output;
+    expect(declared).toEqual(recordedSchemas[verb as keyof typeof recordedSchemas]);
+    schemas.set(verb, z.fromJSONSchema(declared));
   }
   return schemas.get(verb)!;
 }
-function checkInvocation(scenario: Scenario, expected: Scenario['expected'], root: string) {
-  const result = launch([scenario.verb, ...scenario.args], root, scenario.input);
+async function checkInvocation(scenario: Scenario, expected: Scenario['expected'], root: string, schema?: z.ZodType) {
+  const result = await launch([scenario.verb, ...scenario.args], root, scenario.input);
   expect(result.error).toBeUndefined();
   expect(result.status, result.stderr).toBe(expected.exit);
   if (expected.stderr) expect(result.stderr).toContain(expected.stderr);
   if (expected.stderr?.startsWith('refused:')) expect(result.stderr.match(/^refused: [^\r\n]+$/gm)).toHaveLength(1);
   if (result.stdout.trim()) {
     const output = JSON.parse(result.stdout);
-    expect(outputSchema(scenario.verb, root).safeParse(output).success, result.stdout).toBe(true);
+    expect((schema ?? await outputSchema(scenario.verb, root)).safeParse(output).success, result.stdout).toBe(true);
     if (expected.output !== undefined) {
       expect(output).toMatchObject(JSON.parse(JSON.stringify(expected.output).replaceAll('$ROOT', root)) as object);
     }
@@ -96,7 +108,7 @@ export function binaryVerbs() {
   const { root, remove } = sandbox();
   try {
     prepare(root, { verb: 'help', name: 'catalog', kind: 'success', args: [], transport: [], expected: { exit: 0 } });
-    const result = launch(['help'], root);
+    const result = spawnSync(binary, ['help'], processOptions(root));
     expect(result.status, result.stderr).toBe(0);
     expect(readFileSync(join(root, 'requests.jsonl'), 'utf8')).toBe('');
     return [...result.stdout.matchAll(/^ {2}i247 ([a-z-]+)/gm)].map(match => match[1]).sort();

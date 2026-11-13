@@ -131,6 +131,9 @@ jobs:
         run: make ci-check PHASE=tests
       - name: build
         run: make ci-check PHASE=build
+      - name: conformance
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: make ci-check PHASE=conformance
       - name: Stage content backup after gates
         if: success() && steps.cloud.outputs.cache-hit != 'true'
         shell: bash

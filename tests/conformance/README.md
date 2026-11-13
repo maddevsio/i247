@@ -1,8 +1,18 @@
 # i247 conformance scenarios
 
-Run `make test TEST_ARGS='tests/conformance*.test.ts'`. The normal test pre-step builds
-`dist/main.js`; the suite executes that compiled CLI in child processes. It never
-loads application modules. `make check` and CI run this suite alongside unit tests.
+`make check` runs `tests/black-box-smoke.test.ts`: one successful invocation per
+verb plus one help invocation to verify catalog completeness. It validates output
+against `schemas.json`, recorded from the binary's `--schema`, and checks recorded
+requests. At most six isolated child processes overlap ordinary throttle waits; the target is
+30 seconds or less. `make quick` selects this smoke when related files change.
+
+`make conformance` runs the full success/refusal/retry matrix and verifies the
+recorded schemas against the executable's current `--schema` output. Both Make
+entry points build `dist/main.js` first. Tests execute only the compiled CLI and
+never load application modules. Automation runs the full matrix as a separate CI
+phase only on pushes to main and before harness install/update. A failed matrix
+prevents runtime activation; the last delivered owner fixes a failure on main.
+The unit suite still enforces 100% source coverage on every mandatory check.
 
 To test another executable, set `I247_CONFORMANCE_BINARY=/absolute/path/to/i247`.
 The executable receives normal CLI arguments, JSON stdin when specified, and a

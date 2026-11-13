@@ -23,6 +23,12 @@ function progressEntry(): string {
   return fileURLToPath(existsSync(built) ? built : new URL('./progress-process-main.ts', import.meta.url));
 }
 
+function runtimeConformance(release: string, env: NodeJS.ProcessEnv, run: typeof runtimeCommand): void {
+  commandPhase('conformance verification');
+  commandWaiting({ what: 'npm run conformance' });
+  run('npm', ['run', 'conformance'], release, { ...env, I247_CONFORMANCE_BINARY: join(release, 'tests/conformance/i247-built') });
+}
+
 export function runtimeRoot(): string {
   return resolve(process.env.HARNESS_RUNTIME ?? join(storagePath(join(homedir(), '.local/share')), 'runtime'));
 }
@@ -85,6 +91,7 @@ export function updateRuntime(action: string, root: string, configPath: string, 
       commandPhase('npm install');
       commandWaiting({ what: 'npm ci' });
       run('npm', ['ci'], release, env);
+      runtimeConformance(release, env, run);
       commandPhase('smoke verification');
       runtimeSmoke(manifest, release, action === 'harness-update' && current ? resolve(root, current) : null, env, run, log);
       commandPhase('activate');

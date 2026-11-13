@@ -13,7 +13,7 @@ export function conformanceGroup(group: keyof typeof groups) {
       scenarios: executed })}\n`));
     it.each(scenarios)('$verb / $kind / $name', scenario => {
       executed.push(`${scenario.verb} / ${scenario.kind} / ${scenario.name}`);
-      runScenario(scenario);
+      return runScenario(scenario);
     }, 60000);
   });
 }
