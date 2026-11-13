@@ -656,5 +656,19 @@
     "estimatedGraphqlCost": 0,
     "secondaryCost": 0,
     "writes": 0
+  },
+  {
+    "verb": "conflict-hotspots",
+    "fixture": "tests/quality/conflict-hotspots.cli.test.ts",
+    "scenario": "local conflict hotspots",
+    "REST": 0,
+    "GraphQL": 0,
+    "coreCost": 0,
+    "coreUnknown": false,
+    "graphqlCost": 0,
+    "graphqlUnknown": false,
+    "estimatedGraphqlCost": 0,
+    "secondaryCost": 0,
+    "writes": 0
   }
 ]

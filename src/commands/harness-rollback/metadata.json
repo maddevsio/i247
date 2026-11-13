@@ -1,0 +1,8 @@
+{
+  "name": "harness-rollback",
+  "inputs": "[--runtime path] --config path [--ref origin/main]",
+  "description": "Restore the previous verified runtime",
+  "permission": null,
+  "order": 34,
+  "globalOptions": true
+}

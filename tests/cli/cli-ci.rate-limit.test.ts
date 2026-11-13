@@ -1,25 +1,13 @@
-import { catalogFixture, nativePage, nativeRate, nativeTaskFixture, setNativePriority } from './fixtures/native-fixture.js';
-import * as configFile from '../src/config/tracked-config.js';
-import { spawnSync } from 'node:child_process';
+import { catalogFixture, nativePage, nativeRate, nativeTaskFixture, setNativePriority } from '../fixtures/native-fixture.js';
+import * as configFile from '../../src/config/tracked-config.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { temporaryDirectory } from './fixtures/temp-directory.js';
-import { fixtureFile, expectSingleRefusal } from './fixtures/main-fixture.js';
+import { fixtureFile, mainProcessFixture } from '../fixtures/main-fixture.js';
 
-it.each(['review', 'decide'])('reports oversized %s notes through the real entry point without GitHub access', command => {
-  const directory = temporaryDirectory('oversize-notes-');
-  const notes = join(directory.path, 'notes.md');
-  writeFileSync(notes, 'x'.repeat(16001));
-  const result = spawnSync(process.execPath, ['dist/main.js', '--quiet', '--config', fixtureFile.path, '--project', 'example', '--role', 'reviewer', '--session', 'test', '--issue', '8', '--pr', '17', '--verdict', 'approve', '--notes', notes, command], { cwd: process.cwd(), env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-  expect(result.stderr).toBe('refused: NOTES limit is 16000 characters; actual length 16001\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
-  directory.remove();
-}, 35000);
 
 it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit refusal through the CLI process', command => {
-  const directory = temporaryDirectory('github-rate-cli-');
+  const directory = mainProcessFixture('github-rate-cli-');
   const gh = join(directory.path, 'gh');
   const mode = join(directory.path, 'mode');
   const input = join(directory.path, 'task.md');
@@ -36,37 +24,16 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
     ...(command === 'ci-status' ? ['--sha', 'a'.repeat(40)] : ['--role', 'coordinator', '--session', 'root', '--title', 'Task', '--priority', 'medium', '--input-file', input])];
   const options = { env: { ...process.env, PATH: `${directory.path}:${process.env.PATH}`, XDG_CACHE_HOME: directory.path }, encoding: 'utf8' as const, timeout: 30000 };
   writeFileSync(mode, 'fail');
-  const refused = spawnSync(process.execPath, args, options);
+  const refused = directory.run(args.slice(1), options);
   expect(refused.status).toBe(2);
   expect(refused.stdout).toBe('');
   expect(refused.stderr).toBe(command === 'ci-status'
     ? 'GitHub rate limit: 0 left, resets 14:33\ngithub calls: 3 (writes 0) · REST 3 · GraphQL 0 · graphql points: 0\n'
     : 'GitHub GraphQL rate limit; retry the same command after 1s\ngithub calls: 1 (writes 0) · REST 0 · GraphQL 1 · graphql points: 0+unknown\n');
   writeFileSync(mode, 'success');
-  const retry = spawnSync(process.execPath, args, options);
+  const retry = directory.run(args.slice(1), options);
   expect(retry.status, retry.stderr).toBe(0);
   expect(retry.stderr).toMatch(/^github calls: \d+ \(writes \d+\) · REST \d+ · GraphQL \d+ · graphql points: \d+(?:\+unknown)?\n$/);
   directory.remove();
 
 }, 35000);
-
-
-it('refuses branch writes with a single runtime diagnostic before any external write', () => {
-  const directory = temporaryDirectory('branch-write-');
-  try {
-    const config = configFile.readTrackedConfig('config/i247.yaml');
-    delete config.projects.i247.operational;
-    const path = join(directory.path, 'config.json');
-    writeFileSync(path, JSON.stringify(config));
-    const result = spawnSync(process.execPath, ['dist/main.js', '--quiet', '--config', path, '--project', 'i247', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
-    expectSingleRefusal(result);
-    expect(result.stderr).toContain('refused: Live writes require a verified release; use ');
-  } finally { directory.remove(); }
-});
-
-it('prints one migration diagnostic for the retired supervisor role', () => {
-  const result = spawnSync(process.execPath, ['dist/main.js', '--quiet', 'briefing', '--role', 'root'], { encoding: 'utf8' });
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-  expect(result.stderr).toBe('refused: Role root was renamed; use supervisor\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
-});

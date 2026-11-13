@@ -4,7 +4,7 @@ import ts from 'typescript';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { expect, it } from 'vitest';
 import rows from '../../src/github/github-inventory.json' with { type: 'json' };
-import commands from '../../src/commands/commands.json' with { type: 'json' };
+import { commandCatalog as commands } from '../../src/cli/command-catalog.js';
 
 function bypasses(source: string) {
   const file = ts.createSourceFile('module.ts', source, ts.ScriptTarget.Latest, true);
