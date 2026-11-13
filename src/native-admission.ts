@@ -22,6 +22,6 @@ export function observeDeliveryAdmission(project: FactoryConfig['projects'][stri
 }
 
 export function requireNativeIssueType(issue: NativeIssue) {
-  if (issue.issueType === null) throw new VerbRefusal('Native issue type missing; migrate metadata or edit ISSUE_TYPE before admission');
+  if (issue.issueType === null) throw new VerbRefusal('Native issue type missing; migrate metadata or edit --type before admission');
   return issue.issueType;
 }

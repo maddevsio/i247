@@ -1,7 +1,7 @@
 # Native issue metadata
 
-Task hierarchy uses GitHub sub-issues. `PARENT='#12'` creates a parent relation;
-`DEPENDS='#13,#14'` means those issues block this task; `BLOCKS='#15'` means this
+Task hierarchy uses GitHub sub-issues. `--parent '#12'` creates a parent relation;
+`--depends '#13,#14'` means those issues block this task; `--blocks '#15'` means this
 task blocks #15. Parentage by itself does not block admission. Native mutation targets must remain
 in the configured repository; existing cross-repository relations are observed
 and retained until a separately authorized reconciliation. All prerequisites
@@ -9,8 +9,8 @@ must be observed closed before a task becomes ready. Incomplete native data or a
 refuses admission. Closed-task recovery still verifies the existing exact-revision
 delivery evidence; native closure grants no acceptance.
 
-`ISSUE_TYPE=Task|Bug|Feature` selects an enabled organization issue type.
-`PRIORITY=critical|high|medium|low` selects the organization's Priority field:
+`--type Task|Bug|Feature` selects an enabled organization issue type.
+`--priority critical|high|medium|low` selects the organization's Priority field:
 critical maps to Urgent. Configuration retains numeric ranks and the three policy
 switches; a custom name declares `option: Exact native option name`. Organization
 admins manage definitions; factory commands refuse missing definitions instead
@@ -18,8 +18,8 @@ of creating them. Ready, waiting, backlog, ownership and PR state remain labels.
 
 New task INPUT contains the four task sections only. Native relationship switches
 replace the header table. For edits, omission preserves a native value;
-`PARENT=—`, `DEPENDS=—` and `BLOCKS=—` explicitly clear that relation. Read-only
-previews use `DRY_RUN=1`. Found in remains discovery provenance, separate from
+`--parent —`, `--depends —` and `--blocks —` explicitly clear that relation. Read-only
+previews use `--dry-run`. Found in remains discovery provenance, separate from
 hierarchy and blocking relations. Native task publications retain owner-bound plans under
 `.state/native-metadata`; keep that directory across retries and restarts and out of Git.
 
@@ -31,8 +31,8 @@ with the same trusted config, project and coordinator session throughout. Store
 the plan and journal outside Git and retain them across restarts.
 
 ```sh
-make -s metadata-migrate PROJECT=i247 ROLE=coordinator SESSION=actual-thread \
-  PLAN=/absolute/private/metadata-plan.json
+i247 metadata-migrate --project i247 --role coordinator --session actual-thread \
+  --plan /absolute/private/metadata-plan.json
 ```
 
 This is a dry run: it inventories every open issue, validates legacy source and
@@ -43,8 +43,8 @@ a new dry run. Unknown references, ambiguous priority/kind labels and conflictin
 native values require explicit reconciliation. Do not edit a signed-off plan.
 
 ```sh
-make -s metadata-migrate PROJECT=i247 ROLE=coordinator SESSION=actual-thread \
-  PLAN=/absolute/private/metadata-plan.json DIGEST=approved-digest APPLY=1
+i247 metadata-migrate --project i247 --role coordinator --session actual-thread \
+  --plan /absolute/private/metadata-plan.json --digest approved-digest --apply
 ```
 
 The immutable plan and shared command receipt are flushed before external operations. Writes are
@@ -60,7 +60,7 @@ On interruption or uncertain execution, inspect the reported state and explicitl
 repeat the same command, plan, digest and session. Already completed native
 operations are observed instead of blindly replayed. No external exactly-once or
 cross-issue transaction guarantee is made. A new dry run after successful apply,
-using a fresh PLAN path, must report zero operations and zero cleanup. Retain the
+using a fresh --plan path, must report zero operations and zero cleanup. Retain the
 original immutable plan for rollback. Verify native status, board order,
 admission and the critical gate before resuming factory writers.
 
@@ -68,8 +68,8 @@ Rollback is a separate approved compensation, first reviewed against the retaine
 before/after plan. Coordinate the reader/runtime cutover with the coordinator.
 
 ```sh
-make -s metadata-migrate PROJECT=i247 ROLE=coordinator SESSION=actual-thread \
-  PLAN=/absolute/private/metadata-plan.json DIGEST=approved-digest ROLLBACK=1
+i247 metadata-migrate --project i247 --role coordinator --session actual-thread \
+  --plan /absolute/private/metadata-plan.json --digest approved-digest --rollback
 ```
 
 Rollback restores original source before reversing migration-added native changes.

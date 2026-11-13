@@ -84,8 +84,8 @@ it('preflights native cycles, explicit relation clears, type validation and admi
   expect(taskAdmissionLabels(project, 1, [], 'auto')).toEqual(['ready']);
   expect(taskAdmissionLabels(project, 1, [], 'backlog')).toEqual(['backlog']);
   expect(() => taskNativeIntent('org/repo', { parent: true }, ['high'], false)).toThrow('text references');
-  expect(() => taskNativeIntent('org/repo', { type: false }, ['high'], false)).toThrow('ISSUE_TYPE');
-  expect(() => taskNativeIntent('org/repo', { type: '' }, ['high'], false)).toThrow('ISSUE_TYPE');
+  expect(() => taskNativeIntent('org/repo', { type: false }, ['high'], false)).toThrow('--type');
+  expect(() => taskNativeIntent('org/repo', { type: '' }, ['high'], false)).toThrow('--type');
   expect(() => prepareTaskNative(project, { type: 'Missing' })).toThrow('issue type Missing');
   expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
 });

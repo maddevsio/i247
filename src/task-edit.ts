@@ -67,7 +67,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const requirements = template.taskText(input, locale, project.policy.taskInputBytes) + '\n';
   const { intent, ready, changes: nativeChanges } = nativeTasks.prepareTaskNative(project, values, number);
   const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
-  if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto' && actor.role !== 'supervisor') throw new VerbRefusal('Only supervisor may leave backlog with task-edit STATE=auto');
+  if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto' && actor.role !== 'supervisor') throw new VerbRefusal('Only supervisor may leave backlog with task-edit --state auto');
   const labels = [...original.labels.map(l => l.name).filter(name => ![project.policy.taskReadyLabel, project.policy.taskWaitingLabel, project.policy.taskBacklogLabel].some(configured => taskLabelEqual(name, configured))), label];
   const body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
   return { ...context, endpoint, schema, original, state, source: state ? source : body, requirements, labels, body, intent, nativeChanges };
@@ -79,7 +79,7 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   verifyBodyWriter(settings);
   if (JSON.stringify(schema.parse(github(endpoint))) !== JSON.stringify(original)) throw new VerbRefusal('Issue changed before edit; read again before retry');
   const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
-  const recovery = 'make -s task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'].filter(key => values[key] !== undefined).map(key => `${key === 'input-file' ? 'INPUT' : key.toUpperCase()}=${quote(values[key]!)}`).join(' ');
+  const recovery = 'i247 task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'].filter(key => values[key] !== undefined).map(key => `--${key} ${quote(values[key]!)}`).join(' ');
   const now = new Date().toISOString();
   state ??= newTaskState(original.html_url, requirementsText(source), now);
   const protection = historyProtection(settings, state);
@@ -135,7 +135,7 @@ function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: 
   let edit = observeEdit(context);
   if (!context.values['dry-run']) edit = completeEdit(prepareEdit(edit));
   const { state, body, labels, values, number } = edit;
-  const next = state?.assignment ? `Owner must run make task-reconcile PROJECT=${values.project} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${number}` : `Coordinator may assign task #${number}`;
+  const next = state?.assignment ? `Owner must run i247 task-reconcile --project ${values.project} --role <owner-role> --session <assigned-thread> --issue ${number}` : `Coordinator may assign task #${number}`;
   write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, native: nativeTasks.taskNativeKey(edit.intent), changes: edit.nativeChanges, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);
 }
 

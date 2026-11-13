@@ -13,7 +13,7 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
 
   const { images, ...observed } = projectTaskStatus(settings, Number(selector), undefined, true);
   const status = taskCandidate(settings, observed);
-  status.next = status.next.replace('PROJECT=<project>', `PROJECT=${values.project}`);
+  status.next = status.next.replace('--project <project>', `--project ${values.project}`);
   const finish = (attachments: Awaited<ReturnType<typeof downloadAttachments>>) => {
     write(values.format === 'json' ? `${JSON.stringify({ ...status, attachments }, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project!, config: values.config!, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci).replace('\nnext:', () => `\nattachments: ${attachments.count}\n${attachments.files.map(file => `${file.path} · ${file.source}\n`).join('')}next:`));
   };
@@ -26,5 +26,5 @@ export function showGithubPr(context: GithubCliContext, selector: string, values
 
   const facts = observePr(settings, Number(selector));
   const status = prStatus(settings, facts, observeCi(settings, facts));
-  if (status.stateLabel) status.stateLabel.fix = status.stateLabel.fix.replace('PROJECT=<project>', `PROJECT=${values.project}`).replace('ROLE=<body-writer-role>', `ROLE=${config.topology.coordinator}`);
+  if (status.stateLabel) status.stateLabel.fix = status.stateLabel.fix.replace('--project <project>', `--project ${values.project}`).replace('--role <body-writer-role>', `--role ${config.topology.coordinator}`);
   write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : prOutput.renderPr(status, facts.metadata));}

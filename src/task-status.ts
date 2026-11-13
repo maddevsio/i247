@@ -24,7 +24,7 @@ function executionStatus(facts: TaskObservation) {
   const { common, expected, observed, reported } = executionEvidence(facts, assigned, assignment, baseline);
   if (observed !== expected.hash) return { ...common, phase: '⛔ blocked — requirements changed',
     reason: `MAIN requirements hash ${observed} differs from assigned/reconciled ${expected.hash}.`,
-    next: `${assignment.owner} runs make task-reconcile PROJECT=<project> ROLE=${assignment.role} SESSION=<assigned-thread> ISSUE=${facts.issue.number}`,
+    next: `${assignment.owner} runs i247 task-reconcile --project <project> --role ${assignment.role} --session <assigned-thread> --issue ${facts.issue.number}`,
     trigger: 'New matching owner/cycle requirements-reconcile record', requirements: 'Changed — reconciliation required' };
   if (reported?.record.kind !== 'worker-progress') return { ...common, phase: '⏳ pending — assigned; execution unverified',
     reason: 'Assignment exists; no current owner/cycle progress record proves execution started.',
@@ -190,7 +190,7 @@ function taskDiagnostic(config: StatusConfig, observation: TaskObservation, pare
       diagnostic = `not a factory task: ${(error as Error).message}; coordinator: task-edit to the template or relabel`;
     }
   }
-  if (nativeType === null) diagnostic = 'not a factory task: native issue type missing; coordinator: migrate metadata or task-edit ISSUE_TYPE';
+  if (nativeType === null) diagnostic = 'not a factory task: native issue type missing; coordinator: migrate metadata or task-edit --type';
   const refusal = admissionRefusal(parent.labels, config.policy);
   if (diagnostic) advisory.admission = { state: 'no', reason: 'invalid_factory_task', references: [observation.issue.html_url], next: diagnostic };
   else if (refusal) {

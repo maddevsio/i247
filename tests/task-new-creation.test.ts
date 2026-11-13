@@ -43,7 +43,7 @@ it('publishes literal title and body text from the environment and input file', 
   try {
     files.writeFileSync(s.input, source.replace('Create bounded tasks.', literalText));
     const at = s.args.indexOf('--title');
-    s.run(['--make-env'], s.args.filter((_, i) => i !== at && i !== at + 1));
+    s.run(['--title', title], s.args.filter((_, i) => i !== at && i !== at + 1));
     const created = s.gh.mock.calls.find(([, args]) => (args!.includes('POST') && !args!.includes('graphql')))!;
     const payload = JSON.parse(String((created[2] as { input: string }).input));
     expect(payload.title).toBe(title);

@@ -16,7 +16,7 @@ it('keeps state transitions distinct and retries an interrupted backlog request 
   });
   expect(() => run('backlog')).toThrow('State PATCH interrupted');
   const started = s.f.state().requests.at(-1)!;
-  expect(started.command!.recovery).toContain("STATE='backlog'");
+  expect(started.command!.recovery).toContain("--state 'backlog'");
   s.f.hook();
   run('backlog');
   expect(s.f.state().requests.at(-1)!.id).toBe(started.id);

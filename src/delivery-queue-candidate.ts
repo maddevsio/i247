@@ -25,7 +25,7 @@ export function prepareQueueCandidate(context: QueueContext, item: QueueCandidat
           base: base.sha, ref: facts.pull.head.ref, owner: status.owner }, project.deliveryQueue);
       } catch (error) {
         if (error instanceof VerbRefusal) throw error;
-        throw new VerbRefusal(`${status.owner}: merge preparation or push rejected or uncertain for PR #${item.pr}; make -s task-status PROJECT=${projectId} ISSUE=${item.issue}; reconcile the live head and retained plan before retrying deliver-queue`);
+        throw new VerbRefusal(`${status.owner}: merge preparation or push rejected or uncertain for PR #${item.pr}; i247 task-status --project ${projectId} --issue ${item.issue}; reconcile the live head and retained plan before retrying deliver-queue`);
       }
       facts = observePr(contract, item.pr);
       requireQueueEvidence(context, item, contract, facts);

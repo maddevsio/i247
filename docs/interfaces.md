@@ -5,17 +5,17 @@ for entry points, inputs and the existing task-update/task-decision schemas.
 The [write-command reference](task-verbs.md) retains trusted identity and lifecycle
 behavior until #287 provides shared metadata.
 
-`make help` lists supported commands and required inputs. `briefing` reads
+`i247 help` lists supported commands and required inputs. `briefing` reads
 configured role/project guidance without claiming work. Use explicit PROJECT
 and consistent CONFIG; task JSON projectId must match. SESSION is the assigned
 T3 thread ID, selected at trusted startup rather than inside operation input.
 
 Every command defaults to compact text: summary first, one line per fact, and `next:` last.
-Use `FORMAT=json` for complete machine-readable results, history and evidence.
-`FORMAT=brief` and `FORMAT=markdown` are aliases for text. Long text fields retain
-up to 300 Unicode characters with `… (full: FORMAT=json)`; reasons, blockers and
+Use `--format json` for complete machine-readable results, history and evidence.
+`--format brief` and `--format markdown` are aliases for text. Long text fields retain
+up to 300 Unicode characters with `… (full: --format json)`; reasons, blockers and
 the final `next:` remain visible. Text has no serialized size rejection.
-`make briefing ROLE=id PROJECT=id` shows role, project, allowed commands and context pointers. Missing facts remain unknown. `command-help` for task-update or
+`i247 briefing --role id --project id` shows role, project, allowed commands and context pointers. Missing facts remain unknown. `command-help` for task-update or
 task-decision returns the executable input fields when composing those operations.
 Writes check current ownership, version, requirements, candidate and work cycle.
 One writer owns each conflicting body. Retain request identity for explicit retry;
@@ -32,7 +32,7 @@ and its diagnostic artifact are observed once per verb call; each explicit retry
 gets fresh observations. PR head and publication facts are still rechecked.
 Replacement assignments within a cycle append an ordinal, such as reviewer-8-2
 or reviewer-8-c2-2. Use the recorded task-assign alias for the thread title.
-Verb schema help refuses on one line with exit 2; make help lists verb parameters.
+Verb schema help refuses on one line with exit 2; i247 help lists verb parameters.
 Workers direct questions to their coordinator via t3_thread_send.
 
 PR commands need both PR and ISSUE. CI observations must match the exact SHA,
@@ -45,19 +45,19 @@ See [worker protocol](worker-protocol.md), [manual CI](manual-ci.md) and
 The supervisor and configured coordinator create tasks only through `task-new`:
 
 ```sh
-make task-new PROJECT=example ROLE=coordinator SESSION=actual-thread-id \
-  TITLE="Bounded task" INPUT=task.md PRIORITY=medium DEPENDS='#12,#14' DRY_RUN=1
+i247 task-new --project example --role coordinator --session actual-thread-id \
+  --title "Bounded task" --input-file task.md --priority medium --depends '#12,#14' --dry-run
 ```
 
-`INPUT` contains the four sections in the [task template](../.github/ISSUE_TEMPLATE/task.md),
+`--input-file` contains the four sections in the [task template](../.github/ISSUE_TEMPLATE/task.md),
 in order, without front matter, header tables or HTML comments. All sections need content.
 Acceptance criteria are unchecked checklist items with sequential, unique `**AC-NN**`
 codes starting at `AC-01`. The last criterion requires `make check` and CI `check`
 to be green on the head SHA, with independent review.
 
-Optional `PARENT='#N'`, `DEPENDS='#N,#M'` and `BLOCKS='#N'` set native sub-issue
+Optional `--parent '#N'`, `--depends '#N,#M'` and `--blocks '#N'` set native sub-issue
 and dependency relations. References must resolve to issues in the configured
-repository. `ISSUE_TYPE` selects an enabled organization type, default `Task`.
+repository. `--type` selects an enabled organization type, default `Task`.
 Priority uses the organization field; see [native metadata](native-metadata.md).
 All validation and reference reads finish before creation.
 The label is `ready` when all dependencies are closed (including no dependencies),
@@ -69,21 +69,22 @@ or their English equivalents; prose remains as supplied in the project's languag
 Russian sections are `## Проблема / цель`, `## Входит в задачу`,
 `## Не входит в задачу`, `## Критерии готовности`, in that order.
 
-`DRY_RUN=1` validates without a GitHub write; text output includes the complete
+`--dry-run` validates without a GitHub write; text output includes the complete
 rendered body. Remove it to create the issue; text reports the issue URL and label.
-`FORMAT=json` returns only the creation facts and existing next guidance:
+`--format json` returns only the creation facts and existing next guidance:
 
 ```json
 {"issue":90,"url":"https://github.com/owner/name/issues/90","label":"ready","repository":"owner/name","next":"Read task-status for the created issue before assigning work."}
 ```
 
-With `DRY_RUN=1 FORMAT=json`, the result omits `issue` and `url` and adds `dryRun`:
+With `--dry-run --format json`, the result omits `issue` and `url`, adds `dryRun`,
+and includes the reviewed body and native intent:
 
 ```json
-{"dryRun":true,"label":"ready","repository":"owner/name","next":"Inspect the body below; run without DRY_RUN=1 to create the issue."}
+{"dryRun":true,"label":"ready","repository":"owner/name","body":"...","native":{"type":"Task"},"next":"Inspect the body below; run without --dry-run to create the issue."}
 ```
 
-The label can be `ready`, `waiting` or `backlog` (with `STATE=backlog`). JSON dry
+The label can be `ready`, `waiting` or `backlog` (with `--state backlog`). JSON dry
 run also includes `body` and `native` intent. Creation starts with a safe waiting
 or backlog label. Native metadata writes and their readback precede admission
 and receipt completion. After an uncertain failure, inspect GitHub before retrying.
@@ -100,8 +101,8 @@ repeats the POST automatically. Requirement edits preserve these receipt bytes.
 The coordinator can replace an existing managed task's requirements:
 
 ```sh
-make task-edit PROJECT=example ROLE=coordinator SESSION=actual-thread-id \
-  ISSUE=117 INPUT=updated-task.md DRY_RUN=1
+i247 task-edit --project example --role coordinator --session actual-thread-id \
+  --issue 117 --input-file updated-task.md --dry-run
 ```
 
 Creation and editing use the same four-section input format. Native metadata
@@ -117,8 +118,8 @@ receipt instead of reusing an earlier completed edit. The receipt includes the
 original shell-quoted recovery command. The requirements snapshot stays unchanged,
 so `task-status` reports previous-requirements evidence until supported reconciliation.
 
-Dry run prints the resulting body without writing. Remove `DRY_RUN` to edit;
-`FORMAT=json` includes the complete body and dry-run flag. Missing or malformed
+Dry run prints the resulting body without writing. Remove `--dry-run` to edit;
+`--format json` includes the complete body and dry-run flag. Missing or malformed
 managed metadata and invalid input produce a one-line refusal and exit 2.
 The command checks the configured body writer, re-reads before the PATCH, and
 verifies readback. These checks cannot make GitHub writes transactional; no write
@@ -128,28 +129,26 @@ from native dependencies. Comments and PR bodies are outside this operation.
 
 ## Advisory capacity command
 
-`make capacity [CONFIG=path]` is factory-wide and advisory. Unavailable or missing
+`i247 capacity [--config path]` is factory-wide and advisory. Unavailable or missing
 observations stay unknown and never authorize a launch. See [capacity](capacity.md).
 
-Task creation accepts `STATE=ready|auto|backlog`; omitted state and `ready` use
-`auto` dependency readiness. Non-backlog creation requires explicit `PRIORITY=<name>`
+Task creation accepts `--state ready|auto|backlog`; omitted state and `ready` use
+`auto` dependency readiness. Non-backlog creation requires explicit `--priority <name>`
 from the configured priorities; omission is refused before any write. Backlog may
 omit priority and then leaves the native Priority field unset.
 
-Task editing accepts `STATE=auto|backlog`, default `auto`. Auto
+Task editing accepts `--state auto|backlog`, default `auto`. Auto
 computes ready/waiting from native dependencies; backlog ignores readiness.
 Other values are refused before writes. Editing sets one state label and keeps
-unrelated labels. Only `ROLE=supervisor` may move an existing backlog task to auto:
-`make task-edit PROJECT=example ROLE=supervisor SESSION=actual-thread-id ISSUE=N STATE=auto`.
-Omit INPUT for a state-only edit retaining the current requirements.
+unrelated labels. Only `--role supervisor` may move an existing backlog task to auto:
+`i247 task-edit --project example --role supervisor --session actual-thread-id --issue N --state auto`.
+Omit --input-file for a state-only edit retaining the current requirements.
 
-Make transports factory parameters as literal environment data. SUMMARY and TITLE
-are read by the CLI through the internal `--make-env` switch; NOTES and INPUT
-remain file paths and their contents are read by the owning command. Shell
-metacharacters and Make dollar expressions in these values are not evaluated.
-Existing command validation still applies, including single-line task titles.
-Quote values when invoking Make so the calling shell also treats them as data;
-for multiline content, prefer an environment variable or the existing input file.
+i247 reads literal flag values directly, with no Make or shell interpolation inside
+the launcher. Quote values for your calling shell. Use `--summary 'text'` and
+`--title 'text'`; `--notes` and `--input-file` remain paths read by their owning
+commands. Single-line title validation still applies. For multiline content use
+the existing input files. Whole-request JSON input belongs to #287.
 
 ## In-flight command receipts
 
@@ -175,15 +174,15 @@ delivery identity propagation are tracked separately in #161.
 project's `findingClasses` allowlist. It matches open `finding` issues by exact
 title and class; otherwise it creates a new issue. See the
 [finding command and publication recovery rules](task-verbs.md).
-`task-new FOUND_IN='#N'` adds a `Found in` reference; `task-edit` accepts and retains
+`task-new --found-in '#N'` adds a `Found in` reference; `task-edit` accepts and retains
 that optional row after `Blocks`. Finding references do not change dependency
 readiness.
 
 ### Issue images
 
-`make task-status PROJECT=example ISSUE=N` reports `attachments: N` from the
+`i247 task-status --project example --issue N` reports `attachments: N` from the
 issue and all observed comments using GitHub's `full+json` HTML. To inspect
-images, rerun immediately with `ATTACHMENTS=/absolute/worktree/.state/attachments`.
+images, rerun immediately with `--attachments /absolute/worktree/.state/attachments`.
 The read-only command downloads signed image URLs with Node and prints each
 local path with its body/comment ID, author and creation time. JSON output has
 an `attachments` object with `count` and `files` (path and source); signed URLs

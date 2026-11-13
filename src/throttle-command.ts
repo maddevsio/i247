@@ -11,7 +11,6 @@ export function withThrottleCommand<T>(context: CliContext, operation: () => T |
   if (command === 'board' && (!values.project || context.positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'format'].includes(key)))) return operation();
   const config = loadConfig(values.config);
   if (command === 'briefing' && values.role !== config.topology.coordinator) return operation();
-  if (command === 'capacity' && (!values.role || !values.session)) return operation();
-  if (command === 'capacity' && values.role && values.session) authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
+  if (command === 'capacity') authorize(config, { role: values.role ?? config.topology.coordinator, sessionId: values.session ?? 'operator' }, 'capacity.snapshot');
   return withThrottle(config, values.project, operation);
 }

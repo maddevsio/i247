@@ -17,13 +17,13 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   const { role, project, readiness, title, repository, body, label, payload, intent, requestedState } = prepareCreation(values, positionals);
   if (values['dry-run']) {
     const preview = { dryRun: true, repository, language: project.language, native: nativeTasks.taskNativeKey(intent), ...payload, labels: [label] };
-    write(values.format === 'json' ? `${JSON.stringify({ dryRun: true, label, repository, body, native: nativeTasks.taskNativeKey(intent), next: 'Inspect the body below; run without DRY_RUN=1 to create the issue.' })}\n` : renderTaskNew(preview));
+    write(values.format === 'json' ? `${JSON.stringify({ dryRun: true, label, repository, body, native: nativeTasks.taskNativeKey(intent), next: 'Inspect the body below; run without --dry-run to create the issue.' })}\n` : renderTaskNew(preview));
     return;
   }
   const now = new Date().toISOString();
   let command = commandReceipt({ role, sessionId: String(values.session) }, {
     verb: 'task-new', issue: 0, pr: null, head: null, alias: role,
-    recovery: `Inspect GitHub for the created issue before explicitly repeating the original task-new request (INPUT=${String(values['input-file'])})`,
+    recovery: `Inspect GitHub for the created issue before explicitly repeating the original task-new request (--input-file ${String(values['input-file'])})`,
   }, { title, body, requestedState, native: nativeTasks.taskNativeKey(intent) }, now);
   let state = newTaskState(`https://github.com/${repository}/issues/0`, body, now);
   state.requests.push(command);

@@ -31,7 +31,7 @@ it('returns JSON only after the current-head review permits acceptor assignment'
 
 
 
-it('publishes literal environment summaries and file notes through the owning CLI', () => {
+it('publishes literal flag summaries and file notes through the owning CLI', () => {
   const temp = temporaryDirectory('literal-verbs-');
   try {
     const config = path.join(temp.path, 'config.json');
@@ -41,7 +41,7 @@ it('publishes literal environment summaries and file notes through the owning CL
     fs.writeFileSync(notes, checked);
     const argv = ['--config', config, '--project', 'example', '--issue', '8', '--pr', '17', '--checkout', '/worker/selected'];
     vi.stubEnv('SUMMARY', literalText);
-    runCli([...argv, '--role', 'implementer', '--session', data.actors.implementer.sessionId, '--make-env', 'task-result'], () => {});
+    runCli([...argv, '--role', 'implementer', '--session', data.actors.implementer.sessionId, '--summary', literalText, 'task-result'], () => {});
     expect(verbState.f.state().progress!.reason).toBe(literalText);
     assign();
     runCli([...argv, '--role', 'reviewer', '--session', data.actors.reviewer.sessionId, '--verdict', 'approve', '--notes', notes, 'review'], () => {});

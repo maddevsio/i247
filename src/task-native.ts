@@ -111,6 +111,6 @@ function assertCreationDependencies(intent: nativePlans.NativeIntent) {
 
 function requestedNativeType(value: string | boolean | undefined) {
   if (value === undefined) return 'Task';
-  if (typeof value !== 'string' || !value.trim()) throw new VerbRefusal('ISSUE_TYPE must name an enabled native issue type');
+  if (typeof value !== 'string' || !value.trim()) throw new VerbRefusal('--type must name an enabled native issue type');
   return value;
 }

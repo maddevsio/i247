@@ -36,7 +36,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     return { status: 0, stdout } as ReturnType<typeof processes.spawnSync>;
   });
   const check = () => requireReleasedWriter(false, 'examples/factory.yaml', 'example');
-  const refused = () => expect(check).toThrow('Live writes require a verified release; use make');
+  const refused = () => expect(check).toThrow('Live writes require a verified release; use ');
   try {
     requireReleasedWriter(true, '', 'example'); expect(spawn).not.toHaveBeenCalled();
     refused(); branch = 'main'; check();

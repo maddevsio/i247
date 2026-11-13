@@ -35,7 +35,7 @@ function desiredPrStateLabel(config: ReadinessConfig, pr: number, labels: { name
   const current = observed.filter(name => managed.has(name));
   return { state, ...desired, current, drift: current.length !== 1 || current[0] !== desired.name,
     labels: [...observed.filter(name => !managed.has(name)), desired.name],
-    fix: `make pr-status-update PROJECT=<project> ROLE=<body-writer-role> SESSION=<bound-session> PR=${pr} ISSUE=${config.issue}` };
+    fix: `i247 pr-status-update --project <project> --role <body-writer-role> --session <bound-session> --pr ${pr} --issue ${config.issue}` };
 }
 
 /** One label write using already observed labels; first-use creation has no existence read. */

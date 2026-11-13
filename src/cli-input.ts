@@ -1,10 +1,9 @@
 import { parseArgs } from 'node:util';
-import * as makeInput from './make-input.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 export function cliInput(args: string[], write: (text: string) => void) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
-    'make-env': { type: 'boolean' }, 'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
+    help: { type: 'boolean' }, runtime: { type: 'string' }, 'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
 
     row: { type: 'string' }, status: { type: 'string' }, problem: { type: 'string' },
     class: { type: 'string' }, 'fixed-by': { type: 'string' }, 'found-in': { type: 'string' },
@@ -15,17 +14,16 @@ export function cliInput(args: string[], write: (text: string) => void) {
     config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
     task: { type: 'string' }, revision: { type: 'string' }, check: { type: 'string' }, checkout: { type: 'string' },
   } });
-  const [command, name] = positionals;
-  if (values['make-env']) {
-    Object.assign(values, makeInput.makeTextValues(command, process.env));
-    delete values['make-env'];
+  const [command] = positionals;
+  if (!values.help && (command === 'task-update' || command === 'task-decision')) {
+    positionals.splice(0, 1, 'github-call', command === 'task-update' ? 'github.update' : 'github.decision');
   }
   if ([values.role, values['target-role']].includes('root')) throw new VerbRefusal('Role root was renamed; use supervisor');
-  if (values.project === 'sample') throw new VerbRefusal('PROJECT=sample was renamed; use PROJECT=i247');
+  if (values.project === 'sample') throw new VerbRefusal('--project sample was renamed; use --project i247');
   if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new VerbRefusal('Output format must be text or json (brief/markdown alias text)');
   const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
   if (values.wait && command !== 'ci-status') throw new VerbRefusal('--wait requires ci-status');
-  return { values, positionals, command, name, write, output };
+  return { values, positionals, command: positionals[0], name: positionals[1], write, output };
 }
 export type CliContext = ReturnType<typeof cliInput>;
 

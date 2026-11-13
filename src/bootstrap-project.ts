@@ -15,11 +15,11 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
 
   const project = config.projects[projectId];
 
-  const trusted = `make -s -C '${runtimeRoot().replaceAll("'", "'\\''")}/current' CONFIG='${resolve(configPath).replaceAll("'", "'\\''")}' PROJECT='${projectId.replaceAll("'", "'\\''")}'`;
+  const trusted = `'${runtimeRoot().replaceAll("'", "'\\''")}/bin/i247' --config '${resolve(configPath).replaceAll("'", "'\\''")}' --project '${projectId.replaceAll("'", "'\\''")}'`;
 
-  const selector = `PROJECT='${projectId.replaceAll("'", "'\\''")}' CONFIG='${configPath.replaceAll("'", "'\\''")}'`;
+  const selector = `--project '${projectId.replaceAll("'", "'\\''")}' --config '${configPath.replaceAll("'", "'\\''")}'`;
 
-  const selected = (text: string) => text.replace(/make (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-result|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, `make $1 ${selector}`);
+  const selected = (text: string) => text.replace(/i247 (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-result|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, `i247 $1 ${selector}`);
 
   const decision = project.githubReadiness ? Object.values(decisionPolicy.decisionsFor(project.githubReadiness)).find(p => p.roles.includes(roleId)) : undefined;
   return { config, roleId, projectId, configPath, role, project, trusted, selector, selected, decision };
