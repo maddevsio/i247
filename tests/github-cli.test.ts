@@ -70,8 +70,8 @@ it('scopes ordinary PR render, publication and delivery to ISSUE without a new c
     expect(JSON.parse(output.pop()!).ready).toBe(false);
   }
   expect(() => runCli(['--format', 'json', ...args, '--contract', 'ci-cache', '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('Unknown option');
-  expect(() => runCli(args.filter(value => value !== '--issue' && value !== '29').concat('pr-status'), write)).toThrow('explicit ISSUE');
-  for (const value of ['0', '9007199254740992', 'bad']) expect(() => runCli(['--format', 'json', ...args, '--issue', value, 'pr-status'], write)).toThrow('positive safe integer');
+  expect(() => runCli(args.filter(value => value !== '--issue' && value !== '29').concat('pr-status'), write)).toThrow('schema-valid input');
+  for (const value of ['0', '9007199254740992', 'bad']) expect(() => runCli(['--format', 'json', ...args, '--issue', value, 'pr-status'], write)).toThrow(/positive integer|safe integer/);
 });
 
 

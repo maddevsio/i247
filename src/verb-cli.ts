@@ -20,16 +20,12 @@ function commandFields(command: string) {
 
 function meaningInput(command: string, values: Record<string, string | undefined>, positionals: string[]) {
   const fields = commandFields(command);
-  const allowed = ['config', 'project', 'role', 'session', 'issue', 'format', ...(checkoutCommands.includes(command) ? ['checkout'] : []), ...fields];
-  if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || ['config', 'project', 'role', 'session', 'issue', ...fields].some(key => !values[key])) throw new VerbRefusal('Verb requires configured project, trusted role/session, issue and meaning arguments only');
-  const number = (value: string) => {
-    if (!/^[1-9][0-9]*$/.test(value)) throw new VerbRefusal('Issue/PR must be a positive integer');
-    return Number(value);
-  };
-  const input: Record<string, unknown> = { command, projectId: values.project, issue: number(values.issue!) };
+  const allowed = ['config', 'project', 'role', 'session', 'issue', 'format', 'text', ...(checkoutCommands.includes(command) ? ['checkout'] : []), ...fields];
+  if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || ['config', 'project', 'role', 'session', 'issue', ...fields].some(key => !(key === 'notes' ? values.notes || values.text : values[key]))) throw new VerbRefusal('Verb requires configured project, trusted role/session, issue and meaning arguments only');
+  const input: Record<string, unknown> = { command, projectId: values.project, issue: Number(values.issue!) };
   for (const field of fields) {
     const value = values[field]!;
-    input[field === 'target-role' ? 'targetRole' : field === 'target-session' ? 'targetSession' : field] = field === 'pr' ? number(value) : field === 'notes' ? readFileSync(value, 'utf8') : value;
+    input[field === 'target-role' ? 'targetRole' : field === 'target-session' ? 'targetSession' : field] = field === 'pr' ? Number(value) : field === 'notes' ? values.text ?? readFileSync(value, 'utf8') : value;
   }
   return input;
 }

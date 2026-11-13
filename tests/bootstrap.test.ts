@@ -95,10 +95,12 @@ it('shares execution schemas, rejects forbidden/inherited identities and keeps c
     expect(()=>startupContext(config,role,'example')).toThrow('Unknown role');
     expect(()=>startupContext(config,'reviewer',role)).toThrow('Unknown project');
   }
-  expect(commandHelp(config,'coordinator','task-update','example','examples/factory.yaml').schema).toHaveProperty('oneOf');
+  expect(commandHelp(config,'coordinator','task-update','example','examples/factory.yaml').schema).toHaveProperty('input');
   expect(commandHelp(config,'reviewer','task-decision','example','examples/factory.yaml').command).toContain('--session <actual-T3-thread-id>');
   expect(()=>commandHelp(config,'reviewer','task-update','example','examples/factory.yaml')).toThrow('unavailable');
-  expect(()=>commandHelp(config,'reviewer','pr-status','example','examples/factory.yaml')).toThrow('supports');
+  expect(commandHelp(config,'reviewer','pr-status','example','examples/factory.yaml').schema).toHaveProperty('input');
+  const inventoryHelp = commandHelp(config, 'reviewer', 'github-inventory', 'example', 'examples/factory.yaml');
+  expect(inventoryHelp.command).toBe("i247 github-inventory --config 'examples/factory.yaml' --input request.json");
   config.projects.example.context.product='я'.repeat(10000);
   expect(JSON.parse(startupContext(config,'reviewer','example')).project.context.product).toBe(config.projects.example.context.product);
   expect(()=>authorize(config,{role:'constructor',sessionId:'x'},'github.update')).toThrow('Forbidden');

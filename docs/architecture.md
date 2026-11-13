@@ -9,8 +9,9 @@ for current source owners and their dependencies, the
 [configuration reference](reference/configuration.md) for fields and examples.
 
 See the [worker protocol](worker-protocol.md) and [quality rules](../AGENTS.md)
-when changing the implementation. Command lifecycle descriptions remain in the
-[write-command reference](task-verbs.md) until shared metadata is available in #287.
+when changing the implementation. Per-verb Zod schemas derive from the verb table
+in `src/commands.json`; flags and JSON share validation, help and schema generation.
+Command lifecycle descriptions remain in the [write-command reference](task-verbs.md).
 
 `command-progress.ts` provides invocation-scoped progress on stderr without
 changing command results. `withPhaseProgress(command, action, options)` accepts

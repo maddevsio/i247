@@ -179,3 +179,11 @@ it('rejects an empty problem and sets supplied fixes during status changes', () 
   s.run(['--row','1','--status','fixing','--fixed-by','#2']);
   expect(rows.findingRows(s.issue().body)[0].fix).toBe('#2');
 });
+
+it('publishes inline evidence through the same finding decisions as file input', () => {
+  const s = scenario();
+  const base = s.args.slice(0, -2);
+  s.run(['--text', text, '--format', 'json'], base);
+  expect(JSON.parse(s.output[0])).toMatchObject({ number: 142 });
+  expect(s.issue().body).toContain('Live path verified');
+});

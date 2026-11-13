@@ -238,7 +238,7 @@ The board preserves unknown facts and refuses incomplete GraphQL collections.
 Generated references: [commands](docs/reference/commands.md),
 [configuration](docs/reference/configuration.md), [workflow](docs/reference/workflow.md)
 and [implementation imports](docs/reference/implementation.md). Regenerate with
-`make references`; lifecycle prose remains in the linked guides pending #287.
+`make references`; lifecycle prose remains in the linked guides.
 
 Migration for running agents (#286): factory Make targets have been removed.
 Use `<checkout>/bin/i247 <verb> --flag value` or the package-installed `i247`.
@@ -251,3 +251,27 @@ Markdown/operation file inputs use `--input-file`. Caller cwd is preserved, and
 
 Existing legacy storage is reused in place; new installations use i247. See
 [rename compatibility](docs/adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.
+
+Each verb accepts the same request through flags or `--input request.json`.
+Use `--input -` to read a JSON object from stdin. JSON keys match flag names;
+number selectors use decimal strings, and switches use booleans. Keep trusted
+`--role` and `--session` in startup flags. Do not mix request flags or positionals with JSON; project belongs in the payload.
+`--config` and `--format` may remain startup flags if absent from the object.
+`i247 <verb> --schema` prints payload and JSON output schemas; trusted identity
+stays in startup flags. For configured decision verdict enums, include
+`--project`, `--role` and the selected `--config` when requesting the schema;
+`--help` and `command-help <verb>` derive parameters from the input schema.
+
+For reads: `i247 task-status --project i247 --issue 287 --format json`.
+For text writes:
+
+```sh
+printf '%s\n' '{"project":"i247","issue":"287","pr":"123","summary":"Verified result"}' |
+  i247 task-result --role implementer --session "$T3CODE_THREAD_ID" --input -
+```
+
+`review` and `decide` accept inline `text` instead of a `notes` path.
+`task-new`, `task-edit`, `finding`, `task-update` and `task-decision` accept
+inline `text` instead of `input-file` (operation JSON is a string for the latter two).
+Existing file flags remain supported. Text is the default output; `--format json`
+selects machine output (`brief` and `markdown` remain text aliases).
