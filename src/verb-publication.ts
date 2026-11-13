@@ -51,15 +51,12 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   if (issue().state !== 'closed') githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   const closed = issue();
   if (closed.state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
-  progress.commandPhase('issue-label');
-  syncIssueStateLabel(settings);
   progress.commandPhase('delivery-record');
   recordDelivery(settings, pr, after.head.sha, root, closed.body);
-  progress.commandPhase('base-labels');
-  refreshOtherPrStateLabels(settings, pr, after.base.ref);
+  const refreshError = refreshDeliveredLabels(settings, pr, after.base.ref);
   progress.commandPhase('dependents');
   const { promoted, deferred, discoveryError } = readyDependents(settings);
-  return { promoted, deferred, discoveryError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
+  return { promoted, deferred, discoveryError, refreshError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }
 
 function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, root: string, beforeBody: string) {
@@ -91,4 +88,19 @@ function prepareDelivery(settings: ReadinessConfig, pr: number, observations?: P
   writePrStateLabel(settings, pr, checked.stateLabel);
   if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);
   return before;
+}
+
+function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: string) {
+  let target: 'issue' | 'prs' = 'issue';
+  try {
+    progress.commandPhase('issue-label');
+    syncIssueStateLabel(settings);
+    target = 'prs';
+    progress.commandPhase('base-labels');
+    refreshOtherPrStateLabels(settings, pr, base);
+    return null;
+  } catch (error) {
+    if (!(error instanceof githubProcess.GithubTransient)) throw error;
+    return { target, message: error.message };
+  }
 }

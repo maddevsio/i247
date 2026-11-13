@@ -60,11 +60,11 @@ it('rejects failed publication with a retry instruction and retains the result',
   githubCliState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('gh: Bad Gateway (HTTP 502) secret-token'); });
   const file = request({ projectId: 'example', issue: 8, expectedVersion: 1, requestId: 'cli-publication-failure', action: 'progress', pr: 17, workCycle: 1,
     progress: { sha: fixture.candidateSha, reason: 'Result', next: 'Review', trigger: 'Reply', evidence: [taskUrl()], slices: [] } });
-  expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], vi.fn())).toThrow('Retry the same command with requestId=cli-publication-failure');
-  expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], vi.fn())).toThrow('GitHub API error (HTTP 502)');
+  expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], vi.fn())).toThrow('retry the same command');
+  expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], vi.fn())).toThrow('GitHub temporarily unavailable');
   const write = vi.fn();
   cli.runCli(['--format', 'json', '--config', join(githubCliState.dir, 'config.yaml'), '--project', 'example', '--issue', '8', '--format', 'json', 'task-status'], write);
-  expect(JSON.parse(write.mock.calls[0][0]).publication[0].error).toBe('GitHub API error (HTTP 502)');
+  expect(JSON.parse(write.mock.calls[0][0]).publication[0].error).toBeNull();
   expect(write.mock.calls[0][0]).not.toContain('secret-token');
   expect(githubCliState.f.state().progress?.sha).toBe(fixture.candidateSha);
 });

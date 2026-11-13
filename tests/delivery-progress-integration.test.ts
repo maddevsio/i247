@@ -26,6 +26,6 @@ it.each(['json', 'text'])('streams i247 deliver phases with unchanged %s stdout'
   expect(stdout).toHaveBeenCalledOnce();
   expect(stderr.mock.calls.map(call => String(call[0]))).toContainEqual(expect.stringMatching(/^deliver: total [\d.]+s; calls \d+, writes \d+, points unknown\n$/));
   const starts = stderr.mock.calls.map(call => String(call[0])).filter(line => line.endsWith(' started\n'));
-  expect(starts).toEqual(['observe', 'readiness', 'merge', 'branch-cleanup', 'issue-close', 'issue-label', 'delivery-record', 'base-labels', 'dependents'].map(name => `deliver: ${name} started\n`));
+  expect(starts).toEqual(['observe', 'readiness', 'merge', 'branch-cleanup', 'issue-close', 'delivery-record', 'issue-label', 'base-labels', 'dependents'].map(name => `deliver: ${name} started\n`));
   stderr.mockRestore();
 });

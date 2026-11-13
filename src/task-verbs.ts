@@ -1,3 +1,4 @@
+import { alreadyAssigned } from './task-assignment-verbs.js';
 import type { Actor } from './authorization.js';
 import type { FactoryConfig } from './config.js';
 import type { PublicationObservations } from './pr-status.js';
@@ -13,7 +14,7 @@ import { prepareVerbPublication, publishVerb } from './task-verb-publication.js'
 import { verbReceipt } from './task-verb-receipt.js';
 
 type Result = ReturnType<typeof taskCleanup.cleanupTask> | ReturnType<typeof markTaskReady>
-  | ReturnType<typeof deliverTask> | ReturnType<typeof publishVerb>;
+  | ReturnType<typeof deliverTask> | ReturnType<typeof publishVerb> | NonNullable<ReturnType<typeof alreadyAssigned>>;
 type ResultKeys<T> = T extends unknown ? keyof T : never;
 type CommonResult<T, Whole = T> = T extends unknown
   ? T & { [K in Exclude<ResultKeys<Whole>, keyof T>]?: undefined } : never;
@@ -30,6 +31,8 @@ function executeTaskVerb(config: FactoryConfig, actor: Actor, input: ActiveVerbI
   const context = observeVerb(config, actor, input);
   if (input.command === 'task-ready') return markTaskReady(context);
   if (input.command === 'deliver') return deliverTask(context, input, observations);
+  const existing = alreadyAssigned(context);
+  if (existing) return existing;
   const receipt = verbReceipt(prepareVerbCandidate(context, input, checkout, progress));
   prepareVerbPublication(receipt, observations);
   const operation = verbOperation(receipt, observations);
