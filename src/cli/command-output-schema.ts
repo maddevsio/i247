@@ -4,8 +4,10 @@ const fields: Record<string, z.ZodType> = {
   command: z.string(), alias: z.string(), next: z.string(), issue: z.number(),
   url: z.string(), label: z.string(), repository: z.string(), number: z.number(), html_url: z.string(),
   role: z.string(), schema: z.json(), flags: z.string(), dryRun: z.boolean(),
+  runtime: z.string(), status: z.literal('verified'),
   body: z.string(), labels: z.array(z.string()), passed: z.boolean(),
 };
+const runtimeFields = ['command', 'runtime', 'status'];
 const required: Record<string, string[]> = {
   briefing: ['role'], 'command-help': ['command', 'schema', 'next'],
   'task-new': ['repository', 'label', 'next'], 'task-edit': ['issue', 'body', 'labels', 'next', 'dryRun'],
@@ -15,6 +17,9 @@ const required: Record<string, string[]> = {
   review: ['command', 'alias', 'next'], decide: ['command', 'alias', 'next'],
   'task-release': ['command', 'alias', 'next'], 'task-ready': ['command', 'alias', 'next'],
   'task-cleanup': ['command', 'alias', 'next'],
+  'harness-install': runtimeFields,
+  'harness-update': runtimeFields,
+  'harness-rollback': runtimeFields,
 };
 
 /** Facts may gain fields as the domain evolves; arbitrary JSON is never executable input. */

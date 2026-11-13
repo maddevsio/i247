@@ -3,9 +3,15 @@
 Follow the [live-runtime decision](adr/active/0021-verified-live-runtime.md).
 Each explicit `harness-install`
 or `harness-update --ref origin/main` resolves a commit, clones it into a unique
-release directory, installs its locked dependencies and runs read-only smoke
+release directory, installs its locked dependencies, runs `npm run conformance`
+against the candidate's built executable, then runs read-only smoke
 commands before atomically renaming the `current` symlink. Releases have their
 own node_modules.
+
+With `--format json`, install, update and rollback print one schema-validated
+result (`command`, `runtime`, `status: verified`) on stdout after completion.
+Runtime logs and smoke progress go to stderr. Text mode keeps the existing log
+output; a failed activation emits no JSON success result.
 
 Configure smoke targets in the factory YAML passed as CONFIG:
 
@@ -45,7 +51,7 @@ and wording changes are allowed. Invalid comparison JSON fails closed. First ins
 has no baseline and retains command-success smoke behavior. Both releases use the
 candidate's isolated smoke environment; the current release is never modified.
 
-A failed clone, dependency install or smoke removes the candidate and leaves
+A failed clone, dependency install, conformance matrix or smoke removes the candidate and leaves
 current unchanged. `i247 harness-rollback --runtime /path` restores the
 previous release without reinstalling or rerunning commands. Keep release
 folders while referenced by current or previous. Updates serialize using an

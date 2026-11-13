@@ -27,7 +27,10 @@
       "**/install-dependencies-main.ts",
       "**/quick-check-main.ts",
       "**/reference-main.ts",
-      "**/organisation-main.ts"
+      "**/organisation-main.ts",
+      "**/vitest.conformance.config.ts",
+      "**/tests/fixtures/conformance/transport.mjs",
+      "**/tests/fixtures/conformance/process.mjs"
     ]
   },
   "output": "dist/code-quality/deadcode",

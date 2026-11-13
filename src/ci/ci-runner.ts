@@ -20,7 +20,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
   }
   const reportPath = join(directory, 'ci-result.json');
   const base: CheckResult = { version: 1, sha: env.GITHUB_SHA!, run: env.GITHUB_RUN_ID!, attempt: env.GITHUB_RUN_ATTEMPT!,
-    expected_stages: ['identity', 'install', ...gateCommands(script())], ref: env.GITHUB_REF_NAME!, pr: '', stages: [],
+    expected_stages: expectedStages(script(), env), ref: env.GITHUB_REF_NAME!, pr: '', stages: [],
     links: [`https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/attempts/${env.GITHUB_RUN_ATTEMPT}`] };
   let result = base;
   if (phase !== 'identity') {
@@ -29,7 +29,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
   const persist = (value: CheckResult) => persistCheck(reportPath, value);
   if (phase === 'identity') return verifyCiIdentity(result, env, persist);
   if (phase === 'summary') {
-    for (const name of ['identity', 'install', ...gateCommands(script())]) {
+    for (const name of result.expected_stages) {
       if (!result.stages.some(stage => stage.name === name)) result.stages.push({ name, status: 'unknown', duration_ms: null, diagnostic: null, metrics: {} });
     }
     collectMetrics(result, directory);
@@ -37,7 +37,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     appendFileSync(env.GITHUB_STEP_SUMMARY!, checkMarkdown(checkBrief(result)));
     return true;
   }
-  const commands = phaseCommands(phase, script(), directory);
+  const commands = phaseCommands(phase, script(), directory, base.expected_stages.includes('conformance'));
   return executeStages(result, commands, persist, (command, args) => {
     const observed = spawnSync(command, args, { encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024,
       env: { ...env, GITHUB_STEP_SUMMARY: '' } });
@@ -46,6 +46,12 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     appendFileSync(join(directory, 'check.log'), output);
     return observed;
   });
+}
+
+function expectedStages(script: string, env: NodeJS.ProcessEnv): string[] {
+  const stages = ['identity', 'install', ...gateCommands(script)];
+  if (env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF_NAME === 'main') stages.push('conformance');
+  return stages;
 }
 
 function gateCommands(script: string): string[] {
@@ -70,9 +76,10 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
   return diagnostic === null;
 }
 
-function phaseCommands(phase: string, script: string, directory: string) {
+function phaseCommands(phase: string, script: string, directory: string, conformance: boolean) {
   const gates = gateCommands(script);
-  if (!['install', 'gates', ...gates].includes(phase)) throw new Error('Unknown CI phase');
+  if (!['install', 'gates', ...gates, ...(conformance ? ['conformance'] : [])].includes(phase)) throw new Error('Unknown CI phase');
+  if (phase === 'conformance') return [{ name: phase, command: 'npm', args: ['run', 'conformance'] }];
   if (phase === 'gates' || phase === gates[0]) {
     for (const path of ['coverage/coverage-summary.json', join(directory, 'tests.json'), 'dist/code-quality/duplicates/jscpd-report.json', 'dist/code-quality/deadcode/basta-report.json']) rmSync(path, { force: true });
   }

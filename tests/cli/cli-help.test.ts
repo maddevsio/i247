@@ -28,9 +28,9 @@ it('routes explicit runtime actions with runtime and revision defaults', () => {
   const root = vi.spyOn(runtime, 'runtimeRoot').mockReturnValue('/tmp/default-runtime');
   expect(() => runCli(['harness-install'], () => {})).toThrow('require --config');
   runCli(['harness-install', '--config', 'example.yaml'], () => {});
-  expect(update).toHaveBeenLastCalledWith('harness-install', '/tmp/default-runtime', 'example.yaml', 'origin/main');
+  expect(update).toHaveBeenLastCalledWith('harness-install', '/tmp/default-runtime', 'example.yaml', 'origin/main', undefined, expect.any(Function));
   runCli(['harness-update', '--config', 'example.yaml', '--runtime', '/tmp/selected', '--ref', 'HEAD'], () => {});
-  expect(update).toHaveBeenLastCalledWith('harness-update', '/tmp/selected', 'example.yaml', 'HEAD');
+  expect(update).toHaveBeenLastCalledWith('harness-update', '/tmp/selected', 'example.yaml', 'HEAD', undefined, expect.any(Function));
   expect(root).toHaveBeenCalledOnce();
   update.mockImplementation(() => { throw new Error('runtime failed'); });
   expect(() => runCli(['harness-update', '--config', 'example.yaml'], () => {})).toThrow('runtime failed');
