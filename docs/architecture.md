@@ -72,7 +72,7 @@ budget does not create a new refusal condition. Already verified exact-head CI i
 same command is reused. Publication mutations and their safety readbacks remain
 separate from this read snapshot.
 
-`i247 conflict-hotspots --since 1d` reads local Git merge history and counts each
+`i247 conflict-hotspots --since 1d` reads Git merge history across all local refs and counts each
 file with a manual merge resolution once per merge, ordered by count then path.
 Durations accept positive integer seconds, minutes, hours, days or weeks (`s/m/h/d/w`).
 Use `--format json` for the same counts as structured data.

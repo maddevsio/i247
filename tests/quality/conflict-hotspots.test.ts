@@ -43,6 +43,6 @@ it.each(['0d', '-1d', 'today', '99999999999999999w', '1w'])('rejects invalid or 
 
 it('propagates an unavailable Git repository', () => {
   const directory = temporaryDirectory('not-git-');
-  try { expect(() => conflictHotspots('1d', directory.path)).toThrow(); }
+  try { expect(() => conflictHotspots('1d', directory.path)).toThrow('Cannot read local Git history'); }
   finally { directory.remove(); }
 });

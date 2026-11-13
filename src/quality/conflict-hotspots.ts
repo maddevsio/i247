@@ -8,10 +8,13 @@ export function conflictHotspots(since: string, cwd = process.cwd(), now = Date.
   const duration = /^([1-9][0-9]*)([smhdw])$/.exec(since);
   const milliseconds = duration ? Number(duration[1]) * units[duration[2]] : NaN;
   if (!Number.isSafeInteger(milliseconds) || milliseconds > now) throw new VerbRefusal('--since requires a positive duration such as 1d or 12h');
-  const git = (args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const git = (args: string[]) => {
+    try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); }
+    catch { throw new VerbRefusal('Cannot read local Git history'); }
+  };
   const counts = new Map<string, number>();
   const start = new Date(now - milliseconds).toISOString();
-  const merges = git(['log', '--merges', `--since=${start}`, '--format=%H']).trim().split('\n').filter(Boolean);
+  const merges = git(['log', '--all', '--merges', `--since=${start}`, '--format=%H']).trim().split('\n').filter(Boolean);
   for (const merge of merges) {
     const files = git(['show', '--format=', '--remerge-diff', '--name-only', '-z', merge]).split('\0').filter(Boolean);
     for (const file of new Set(files)) counts.set(file, (counts.get(file) ?? 0) + 1);
