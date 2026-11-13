@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { githubGraphqlRequest } from './github-graphql.js';
 import { readNativeIssue } from './native-read.js';
 import type { NativeOperation, NativePlan } from './native-plan.js';
+import { nativeTarget } from './native-plan.js';
 import { nativeCost } from './native-schema.js';
 import type { NativeIssue } from './native-schema.js';
 import { VerbRefusal } from './verb-refusal.js';
@@ -79,8 +80,7 @@ function batchOperations(plan: NativePlan, rollback: boolean) { return rollback 
 function operationKey(operation: NativeOperation) { return `${operation.issue}/${operation.kind}/${operation.kind === 'dependency' ? operation.to ?? operation.from : operation.field ?? ''}`; }
 function finalOperations(operations: NativeOperation[]) { return new Map(operations.map(operation => [operationKey(operation), operation])); }
 function mutationTarget(plan: NativePlan, operation: NativeOperation) {
-  const target = plan.targets[operation.issue];
-  if (!target) throw new VerbRefusal('Native operation target missing from approved plan');
+  const target = nativeTarget(plan, operation.issue);
   if (target.repository.toLowerCase() !== plan.repository.toLowerCase()) throw new VerbRefusal('Native mutation target outside configured repository');
   return target;
 }

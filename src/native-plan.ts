@@ -13,6 +13,12 @@ const operationSchema = z.object({ kind: z.enum(['priority', 'type', 'parent', '
 export const nativePlanSchema = z.object({ version: z.literal(1), repository: z.string(), revision: z.string().regex(/^[a-f0-9]{40}$/), configDigest: z.string(), catalogDigest: z.string(), operations: z.array(operationSchema), targets: z.record(z.string(), z.object({ repository: z.string(), number: z.number().int().positive() })) });
 export type NativePlan = z.infer<typeof nativePlanSchema>;
 
+export function nativeTarget(plan: NativePlan, issue: string) {
+  const target = plan.targets[issue];
+  if (!target) throw new VerbRefusal('Native operation target missing from approved plan');
+  return target;
+}
+
 /** A pure deterministic delta. Omitted properties preserve; explicit null/[] clear. */
 export function planNative(issue: NativeIssue, intent: NativeIntent, catalog: ReturnType<typeof nativeCatalog>): NativeOperation[] {
   const operations: NativeOperation[] = [];

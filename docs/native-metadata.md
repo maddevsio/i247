@@ -38,7 +38,10 @@ i247 metadata-migrate --project i247 --role coordinator --session actual-thread 
 This is a dry run: it inventories every open issue, validates legacy source and
 native definitions, checks conflicts and graph cycles, and writes an immutable
 plan. Review the full plan, affected relation targets (including closed issues),
-source cleanup and returned digest before approving it. A changed config requires
+source cleanup and returned digest before approving it. The plan retains native
+before/after facts, including values and relations that already match and need no
+mutation. Apply and completed retries refuse drift in those approved facts;
+only progress explicitly represented by the approved operations is allowed. A changed config requires
 a new dry run. Unknown references, ambiguous priority/kind labels and conflicting
 native values require explicit reconciliation. Do not edit a signed-off plan.
 

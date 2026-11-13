@@ -12,10 +12,12 @@ import { temporaryDirectory } from './temp-directory.js';
 import { acquireLock } from '../src/node-lock.js';
 import { commandReceipt, finishCommand } from '../src/command-receipt.js';
 import { migrationManifest } from '../src/metadata-plan.js';
+import { migrationNativeFacts } from '../src/metadata-native.js';
 
 function manifest(): MigrationManifest {
+  const operations = [{ kind: 'type' as const, issue: 'issue-1', from: null, to: 'task' }];
   return { version: 1, repository: 'org/repo', revision: 'a'.repeat(40), configDigest: 'config', catalogDigest: 'catalog',
-    targets: { 'issue-1': { repository: 'org/repo', number: 1 } }, operations: [{ kind: 'type', issue: 'issue-1', from: null, to: 'task' }],
+    targets: { 'issue-1': { repository: 'org/repo', number: 1 } }, operations, native: migrationNativeFacts([nativeFixture()], operations, 'priority'),
     items: [{ id: 'issue-1', number: 1, beforeBody: 'Legacy.', afterBody: 'Native.', beforeLabels: [{ id: 'high', name: 'priority:high' }, { id: 'other', name: 'other' }], removeLabels: ['priority:high'] }] };
 }
 function scenario() {
@@ -156,7 +158,7 @@ it('refuses foreign mutation targets and re-observes completed journals before a
   try {
     const { process } = scenario();
     const foreign = manifest(); foreign.targets['issue-1'].repository = 'other/repo';
-    expect(() => executeMigration(`${temp.path}/foreign`, foreign, 's')).toThrow('outside configured repository');
+    expect(() => executeMigration(`${temp.path}/foreign`, foreign, 's')).toThrow('identity mismatch');
     for (const targets of [{}, manifest().targets]) {
       const plan = migrationManifest.parse({ ...manifest(), targets });
       const path = `${temp.path}/complete-${Object.keys(targets).length}`;

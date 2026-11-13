@@ -9,6 +9,7 @@ import { migrationManifest, type MigrationManifest } from './metadata-plan.js';
 import { publishNativeBatch, verifyNativeBatch } from './native-write.js';
 import { cleanupMigration, verifyMigrationCleanup, preflightMigrationSource } from './metadata-cleanup.js';
 import { acquireLock } from './node-lock.js';
+import { verifyMigrationNative } from './metadata-native.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 const journalSchema = z.object({ manifest: migrationManifest, mode: z.enum(['apply', 'rollback']), receipt: bodyStateSchema.shape.requests.element.refine(receipt => receipt.command !== undefined) });
@@ -34,14 +35,18 @@ function executeJournal(path: string, manifest: MigrationManifest, actor: Actor,
   }
   if (journal.receipt.digest !== receipt.digest || JSON.stringify(journal.manifest) !== JSON.stringify(manifest) || journal.mode !== mode) throw new VerbRefusal('Migration journal binding mismatch');
   if (journal.receipt.command!.finishedAt !== null) {
-    verifyNativeBatch(manifest, rollback);
-    for (const item of manifest.items) verifyMigrationCleanup(item, rollback, manifest.repository);
+    verifyCompletedMigration(manifest, rollback);
     return { mode, completed: manifest.operations.length + manifest.items.length, digest: digest(manifest) };
   }
   preflightSources(manifest);
+  verifyMigrationNative(manifest, 'progress');
   if (rollback) for (const item of manifest.items) cleanupMigration(item, manifest.repository, true);
   publishNativeBatch(manifest, rollback);
-  if (!rollback) for (const item of manifest.items) cleanupMigration(item, manifest.repository, false);
+  if (!rollback) for (const item of manifest.items) {
+    verifyMigrationNative(manifest, 'after', item.id);
+    cleanupMigration(item, manifest.repository, false);
+  }
+  verifyMigrationNative(manifest, rollback ? 'before' : 'after');
   for (const item of manifest.items) verifyMigrationCleanup(item, rollback, manifest.repository);
   finishCommand(journal.receipt, new Date().toISOString(), 0);
   writeFileSync(path + '.tmp', JSON.stringify(journal), { mode: 0o600, flush: true });
@@ -55,4 +60,10 @@ function preflightSources(manifest: MigrationManifest) {
   for (const item of manifest.items) {
     if (affected.has(item.id) || item.beforeBody !== item.afterBody || item.removeLabels.length) preflightMigrationSource(item, manifest.repository);
   }
+}
+
+function verifyCompletedMigration(manifest: MigrationManifest, rollback: boolean) {
+  verifyNativeBatch(manifest, rollback);
+  verifyMigrationNative(manifest, rollback ? 'before' : 'after');
+  for (const item of manifest.items) verifyMigrationCleanup(item, rollback, manifest.repository);
 }

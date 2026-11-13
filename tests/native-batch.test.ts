@@ -38,3 +38,11 @@ it.each(['parent', 'dependency'] as const)('verifies %s replacement as one final
     expect(process.calls.filter(call => call.query.startsWith('mutation')).map(call => removing(call.query))).toEqual([true, false, true, false]);
   } finally { temp.remove(); }
 });
+
+it('refuses a foreign approved-plan target before observing or publishing native metadata', () => {
+  const process = nativeProcess(() => { throw new Error('No foreign observation is authorized'); });
+  const plan = nativePlanFixture([{ kind: 'type', issue: 'issue-1', from: null, to: 'task' }]);
+  plan.targets['issue-1'].repository = 'foreign/repo';
+  expect(() => publishNativeBatch(plan)).toThrow('Native mutation target outside configured repository');
+  expect(process.calls).toEqual([]);
+});

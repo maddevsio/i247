@@ -1,17 +1,18 @@
-import { requireMigrationBodyWritable } from './metadata-authority.js';
-import { nativeGraph } from './native-graph.js';
-import { digest } from './github-requirements.js';
 import { z } from 'zod';
+import { digest } from './github-requirements.js';
+import { requireMigrationBodyWritable } from './metadata-authority.js';
+import type { MigrationSource } from './metadata-source.js';
 import { legacyMetadata } from './metadata-legacy.js';
+import * as migrationNative from './metadata-native.js';
 import * as nativePlans from './native-plan.js';
+import { nativeGraph } from './native-graph.js';
+import type { NativeIssue } from './native-schema.js';
 import { readNativeIssue, nativePriority } from './native-read.js';
 import { nativeCatalog, nativeOption } from './native-catalog.js';
-import type { NativeIssue } from './native-schema.js';
-import type { MigrationSource } from './metadata-source.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 const migrationItem = z.object({ number: z.number().int().positive(), id: z.string(), beforeBody: z.string(), afterBody: z.string(), beforeLabels: z.array(z.object({ id: z.string(), name: z.string() })), removeLabels: z.array(z.string()) });
-export const migrationManifest = nativePlans.nativePlanSchema.extend({ items: z.array(migrationItem) });
+export const migrationManifest = nativePlans.nativePlanSchema.extend({ items: z.array(migrationItem), native: migrationNative.migrationNativeSchema });
 export type MigrationManifest = z.infer<typeof migrationManifest>;
 
 /** Planning resolves all references first. No source cleanup is planned before conflicts are checked. */
@@ -38,7 +39,8 @@ export function planMigration(repository: string, revision: string, configDigest
   const unique = nativePlans.orderNativeOperations([...new Map(operations.map(operation => [JSON.stringify(operation), operation])).values()]);
   const graph = nativeGraph([...issues.values()], unique);
   const targets = Object.fromEntries(graph.map(issue => [issue.id, { repository: issue.url.slice('https://github.com/'.length).split('/issues/')[0], number: issue.number }]));
-  return migrationManifest.parse({ version: 1, repository, revision, configDigest, catalogDigest: digest(catalog), operations: unique, items, targets });
+  const native = migrationNative.migrationNativeFacts(graph, unique, catalog.field.id);
+  return migrationManifest.parse({ version: 1, repository, revision, configDigest, catalogDigest: digest(catalog), operations: unique, items, targets, native });
 }
 
 function migrationIntent(issue: NativeIssue, legacy: ReturnType<typeof legacyMetadata>, options: Record<string, string>, observe: (number: number) => NativeIssue, fieldId: string) {
