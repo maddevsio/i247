@@ -1,6 +1,6 @@
 # Manual candidate CI
 
-The [exact-candidate CI decision](adr/active/0024-exact-candidate-ci.md)
+The [exact-candidate CI decision](adr/active/exact-candidate-ci.md)
 records trigger and evidence policy. Use the following observation workflow.
 
 For this repository's default configuration:
@@ -61,7 +61,7 @@ explicitly; it does not satisfy merge-result delivery policy.
 
 The required `check` job always runs. Its dependency-free `plan` phase diffs HEAD
 against the merge base with `origin/main`. The repository's project policy lives
-in `.ci-plan.json`: documentation and ADR entries are exact paths or directory
+in `.ci-plan.json`: documentation and decision entries are exact paths or directory
 prefixes ending in `/`. Only Markdown paths qualify. Configuration, examples,
 source, tests, workflow and unclassified paths select all gates.
 
@@ -80,7 +80,7 @@ the integrated revision, rather than reusing either branch's earlier green.
 includes uncommitted and untracked paths; its code path uses related tests without
 coverage, while hosted code runs retain full coverage and all quality gates.
 
-Verified docs/ADR changes run organisation, ADR and changed local Markdown link
+Verified docs/ADR changes run organisation, decision validation and changed local Markdown link
 validation. They skip typecheck, lint, duplicates, deadcode, healthgate, coverage
 tests, build, dist smoke and full conformance. Each omitted phase is recorded as
 `skipped: documentation` or `skipped: adr` in the structured exact-head result and
@@ -91,4 +91,4 @@ compares the PR head, without a base-SHA compare-and-swap. The adapter persists
 the checked base before merge and compares it with the actual squash commit's
 first parent afterward. A mismatch or unavailable proof is warned about and
 recorded; the merge has already happened. Full main-push CI runs on that actual
-commit. See the [delivery freshness decision](adr/active/0037-validate-delivery-freshness-on-the-merge-result.md).
+commit. See the [delivery freshness decision](adr/active/validate-delivery-freshness-on-the-merge-result.md).

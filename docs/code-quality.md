@@ -32,7 +32,7 @@ shares and percentages are informational. Main `40172ec` seeds the counts at
 no raw-count ceilings; the new contract is introduced once, then ratchets.
 
 The dead-code configuration declares the actual external launchers in
-`deadCode.entry`: ADR checking, CI phases, GitHub authentication preflight,
+`deadCode.entry`: Decision checking, CI phases, GitHub authentication preflight,
 health reports, dependency installation, quick checks and reference generation.
 Their callers live in package scripts, Make or shell launchers. Per-verb
 `src/commands/*/entry.ts` modules are dynamic entry roots: the CLI discovers and

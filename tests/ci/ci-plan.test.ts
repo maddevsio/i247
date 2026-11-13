@@ -8,7 +8,7 @@ const base = 'a'.repeat(40);
 const green = { head_sha: base, conclusion: 'success', event: 'push', head_branch: 'main' };
 
 it('allows only configured Markdown documentation and ADRs over a green base', () => {
-  for (const files of [['README.md'], ['docs/nested/a.md'], ['docs/adr/active/0030.md']]) {
+  for (const files of [['README.md'], ['docs/nested/a.md'], ['docs/adr/active/example-decision.md']]) {
     const plan = classifyChanges(files, true, rules);
     expect(plan).toMatchObject({ selective: true, reason: files[0].includes('/adr/') ? 'adr' : 'documentation' });
     expect(selectedPhase(plan, 'tests')).toBe(false);

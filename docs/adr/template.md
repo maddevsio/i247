@@ -1,5 +1,5 @@
 ---
-id: "0000"
+id: "decision-title"
 title: "Decision title"
 status: accepted
 date: "2026-11-12"

@@ -30,5 +30,5 @@ export const supervisorGuidance = {
     resume: 'On owner resume, read briefing, handover and board; reconcile facts with the coordinator, re-enable the existing T3 ticks and wake the coordinator. Never revive stopped workers; release before replacement.',
   },
   checkout: 'The main checkout is read-only for the supervisor. Route repository changes through the coordinator to an assigned specialist and reviewed feature PR.',
-  adr: 'Use i247 adr list/show/new/check for docs/adr; route authored ADR changes through the coordinator and a reviewed feature PR.',
+  adr: 'Use i247 adr list/show/new/check for docs/adr; route authored decision changes through the coordinator and a reviewed feature PR.',
 };
