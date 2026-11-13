@@ -104,3 +104,13 @@ it('shows optional task criteria and native merge disposition without inventing 
   expect(prStatus(ownerGithubUpdateFixture.settings(), ownerPrObservation.observePr(ownerGithubUpdateFixture.settings(), 17)).owner).toContain('Unknown');
   expect(() => replaceBodyState(metadataStart+'\n'+metadataEnd, state)).toThrow('Missing');
 });
+
+it('bounds guarded prose while allowing cleanup of an existing long legacy body', () => {
+  const config = ownerGithubUpdateFixture.settings();
+  ownerGithubUpdateFixture.updateState.f.pull.body = 'x'.repeat(1000);
+  const observed = prStatus(config, ownerPrObservation.observePr(config, 17));
+  const prose = { text: '## Summary\n\nShort result.\n\n## Notes\n\nA limit.', expectedBodyHash: observed.bodyHash };
+  expect(publishReadiness(config, 17, undefined, prose).changed).toBe(true);
+  expect(() => publishReadiness(config, 17, undefined, { ...prose, text: 'x'.repeat(601) })).toThrow('Summary limit is 600');
+  expect(() => publishReadiness(config, 17, undefined, { ...prose, text: '## Summary\nShort.\n## Notes\n' + 'x'.repeat(401) })).toThrow('Notes limit is 400');
+});

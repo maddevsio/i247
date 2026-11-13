@@ -21,7 +21,7 @@ it('renders current AC evidence and clears verification when the candidate chang
   verbState.f.setState(state, snapshot);
   run('task-impl', { pr: 17, summary: 'Fixed.', acEvidence: [
     { id: 'AC-01', status: 'verified', evidence: ['https://github.com/org/repo/commit/' + data.candidateSha], remaining: '' },
-    { id: 'AC-02', status: 'failed', evidence: [], remaining: 'Owner: <script>|x\ny&z' },
+    { id: 'AC-02', status: 'failed', evidence: [], remaining: 'Owner: <script>|x\ny&z ' + data.candidateSha },
     { id: 'AC-03', status: 'in-progress', evidence: [], remaining: 'Review pending' },
   ] });
   const body = verbState.f.pull.body;

@@ -10,7 +10,8 @@ export function markdownEncoding(command: string) {
     : command === 'finding' ? 'title: Example finding\nclass: defect\n'
       : `issue: "289"\n${['review', 'decide', 'task-impl'].includes(command) ? 'pr: "123"\n' : ''}`;
   const verdict = command === 'review' ? 'verdict: approve\n' : command === 'decide' ? 'verdict: accept\n' : '';
-  return { bodyField: field, example: `---\nproject: i247\n${selectors}${verdict}---\n## Evidence\nMarkdown with "quotes" and \`code\`.\n` };
+  const body = command === 'task-impl' ? 'Implemented the assigned criteria with linked AC evidence.\n' : '## Evidence\nMarkdown with "quotes" and `code`.\n';
+  return { bodyField: field, example: `---\nproject: i247\n${selectors}${verdict}---\n${body}` };
 }
 
 export function markdownRequest(command: string, source: string): Record<string, unknown> {

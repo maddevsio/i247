@@ -21,7 +21,7 @@ it.each(['review', 'decide', 'task-impl', 'task-new', 'task-edit', 'finding'])('
     const file = `${temp.path}/request.md`;
     fs.writeFileSync(file, JSON.stringify(parsed));
     const json = requestValues(command, { input: file, ...identity }, [command]);
-    const source = encoding.example.slice(0, encoding.example.indexOf('## Evidence')) + body;
+    const source = encoding.example.slice(0, encoding.example.indexOf('\n---\n') + 5) + body;
     fs.writeFileSync(file, source);
     expect(requestValues(command, { input: file, ...identity }, [command])).toEqual(json);
     expect(requestValues(command, { input: file, 'input-format': 'markdown', ...identity }, [command])[encoding.bodyField]).toBe(body);

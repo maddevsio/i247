@@ -315,8 +315,7 @@ project: i247
 issue: "289"
 pr: "123"
 ---
-## Checked
-Quotes, `code` and multiline evidence need no JSON escaping.
+Verified the assigned criteria with current evidence.
 ```
 
 Save this as `result.md` and run `i247 task-impl --role implementer
