@@ -1,14 +1,13 @@
 import { defaultPolicy } from './policy.js';
 import { VerbRefusal } from './verb-refusal.js';
-import { githubExec as execFileSync, rethrowGithubRateLimit } from './github-process.js';
 import { markdownLines } from './markdown-source.js';
 
 export type TaskCommand = (values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void) => void;
 
-export const english = { columns: ['Field', 'Value'], rows: ['Parent', 'Depends on', 'Blocks'], sections: ['Problem / goal', 'In scope', 'Out of scope', 'Acceptance criteria'] };
+export const english = { sections: ['Problem / goal', 'In scope', 'Out of scope', 'Acceptance criteria'] };
 export const translations: Record<string, typeof english> = {
   en: english,
-  ru: { columns: ['Поле', 'Значение'], rows: ['Родитель', 'Зависит от', 'Блокирует'], sections: ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'] },
+  ru: { sections: ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'] },
 };
 
 export function references(value: string | undefined, field: string): number[] {
@@ -18,27 +17,6 @@ export function references(value: string | undefined, field: string): number[] {
   const numbers = parts.map(part => Number(part.slice(1)));
   if (new Set(numbers).size !== numbers.length || (field === 'Parent' && numbers.length > 1)) throw new VerbRefusal(`${field}: duplicate references or multiple parents`);
   return numbers;
-}
-
-/** Parse the optional header once; callers supply the authoritative references. */
-export function taskInput(source: string, locale: typeof english, links?: number[][]) {
-  const lines = source.replaceAll('\r\n', '\n').trim().split('\n');
-  let header: number[][] | undefined;
-  if (lines[0].startsWith('|')) {
-    if (lines[0] !== `| ${locale.columns.join(' | ')} |` || lines[1] !== '| --- | --- |') throw new VerbRefusal('Expected task header table in project language; copy the template header or omit it');
-    header = locale.rows.map((row, index) => {
-      const prefix = `| ${row} | `;
-      const line = lines[index + 2];
-      if (!line?.startsWith(prefix) || !line.endsWith(' |')) throw new VerbRefusal(`Expected header row: ${row}; copy all three template rows`);
-      const value = line.slice(prefix.length, -2);
-      return references(value === '—' ? undefined : value.replaceAll(', ', ','), english.rows[index]);
-    });
-    const found = /^\| Found in \| (#[1-9][0-9]*) \|$/.exec(lines[5]);
-    if (found) header.push(references(found[1], 'Found in'));
-    lines.splice(0, found ? 6 : 5);
-  }
-  if (links && header && JSON.stringify(header) !== JSON.stringify(links)) throw new VerbRefusal('Task header references must match parameters or existing header; correct or omit the input header');
-  return { text: lines.join('\n'), links: header ?? links };
 }
 
 export function taskText(source: string, locale: typeof english, limit = defaultPolicy.taskInputBytes): string {
@@ -61,22 +39,6 @@ export function taskText(source: string, locale: typeof english, limit = default
     rendered = rendered.slice(0, headings[index].offset) + `## ${sections[index]}` + rendered.slice(headings[index].offset + headings[index].line.length);
   }
   return rendered;
-}
-
-export function renderTaskTemplate(repository: string, locale: typeof english, text: string, links: number[][]) {
-  let ready = true;
-  for (const number of new Set(links.flat())) {
-    let issue: { number: number; state: string; pull_request?: unknown };
-    try {
-      issue = JSON.parse(execFileSync('gh', ['api', `repos/${repository}/issues/${number}`], { encoding: 'utf8' })) as typeof issue;
-    } catch (error) { rethrowGithubRateLimit(error); throw new Error(`Cannot resolve issue #${number} in ${repository}`, { cause: error }); }
-    if (issue.number !== number || issue.pull_request || !['open', 'closed'].includes(issue.state)) throw new VerbRefusal(`Invalid issue reference #${number} in ${repository}`);
-    if (links[1].includes(number) && issue.state !== 'closed') ready = false;
-  }
-  const names = links.length > 3 ? [...locale.rows, 'Found in'] : locale.rows;
-  const rows = names.map((name, index) => `| ${name} | ${links[index].map(number => `#${number}`).join(', ') || '—'} |`);
-  const body = [`| ${locale.columns.join(' | ')} |`, '| --- | --- |', ...rows, '', text, ''].join('\n');
-  return { body, ready };
 }
 
 function requireTaskSections(text: string, headings: ReturnType<typeof markdownLines>, sections: string[]) {

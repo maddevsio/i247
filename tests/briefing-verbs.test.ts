@@ -10,7 +10,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
   const config = configuration();
   const reads = ['briefing', 'task-status', 'pr-status', 'ci-status'];
   const roles = {
-    coordinator: [...reads, 'capacity', 'task-assign', 'task-reconcile', 'task-release', 'deliver', 'task-new', 'task-ready', 'task-edit', 'handover', 'deliver-queue'],
+    coordinator: [...reads, 'capacity', 'task-assign', 'task-reconcile', 'task-release', 'deliver', 'metadata-migrate', 'task-new', 'task-ready', 'task-edit', 'handover', 'deliver-queue'],
     implementer: [...reads, 'task-reconcile', 'task-start', 'task-result'],
     reviewer: [...reads, 'review', 'decide'],
     acceptor: [...reads, 'decide'],

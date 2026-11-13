@@ -5,6 +5,7 @@ import * as cli from '../src/cli.js';
 import * as creation from '../src/task-new.js';
 import { configuration } from './fixture.js';
 import { bodyTime } from './github-fixture.js';
+import { nativeGithubFixture } from './native-github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 
 const cleanups: (() => void)[] = [];
@@ -20,6 +21,10 @@ export function scenario() {
   const input = `${temp.path}/task.md`;
   const configPath = `${temp.path}/config.json`;
   const config = configuration();
+  config.projects.example.root = temp.path; config.projects.example.context = {};
+  const native = nativeGithubFixture(config.projects.example.githubReadiness!.repository);
+  for (const number of [1, 2, 3, 90]) native.add(number).state = number === 90 ? 'OPEN' : 'CLOSED';
+  native.issues.get(90)!.issueType = null;
   files.writeFileSync(configPath, JSON.stringify(config));
   files.writeFileSync(input, source);
   const output: string[] = [];
@@ -30,13 +35,16 @@ export function scenario() {
   const gh = vi.mocked(execFileSync);
   gh.mockReset();
   let savedBody = '';
-  gh.mockImplementation((_cmd, args, options) => {
+  let labels: { name: string }[] = [];
+  gh.mockImplementation((command, args, options) => {
+    if (command === 'git') return 'a'.repeat(40);
+    if (args!.includes('graphql')) { const payload = JSON.parse(String((options as { input: string }).input)); return JSON.stringify({ data: native.respond(payload.query, payload.variables) }); }
     if (args!.includes('--paginate')) return '';
-    if (args!.includes('PATCH')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return '{}'; }
-    if (String(args![1]).endsWith('/issues/90')) return JSON.stringify({ body: savedBody });
+    if (args!.includes('PATCH')) { const payload = JSON.parse(String((options as { input: string }).input)); savedBody = payload.body; labels = payload.labels.map((name: string) => ({ name })); return '{}'; }
+    if (String(args![1]).endsWith('/issues/90')) return JSON.stringify({ body: savedBody, labels });
     if (args!.includes('POST')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/project-24-7/issues/90', body: savedBody }); }
     const number = Number(String(args![1]).split('/').at(-1));
     return JSON.stringify({ number, state: 'closed' });
   });
-  return { input, configPath, config, output, args, textArgs, run, own, gh };
+  return { input, configPath, config, native, output, args, textArgs, run, own, gh };
 }

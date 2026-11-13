@@ -1,9 +1,10 @@
 import { admissionRefusal } from '../src/task-state.js';
 import { dependencyHeader as header } from './dependency-fixture.js';
 import { readinessForIssue } from '../src/pr-observation.js';
-import { parseDependencies, observeDependencies, readyDependents, readyTask } from '../src/task-dependencies.js';
+import { readyDependents, readyTask } from '../src/task-dependencies.js';
 import { execFileSync } from 'node:child_process';
 import { configuration } from './fixture.js';
+import { nativeFixture, nativeRate } from './native-fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -15,12 +16,28 @@ type Issue = { number: number; body: string | null; state: string; labels: { nam
 let issues: Map<number, Issue>;
 let failure: string;
 let writes: string[];
+let nativeIssues: Map<number, ReturnType<typeof nativeFixture>>;
 beforeEach(() => {
   issues = new Map(); failure = ''; writes = [];
+  nativeIssues = new Map();
   for (const [number, deps, state] of [[8, '—', 'closed'], [9, '#8', 'open'], [10, '#8, #11', 'open'], [11, '—', 'open']] as const) {
     issues.set(number, { number, body: header(deps), state, labels: [{ name: 'waiting' }, { name: 'custom' }] });
+    const native = nativeFixture(number); native.url = `https://github.com/${settings().repository}/issues/${number}`; native.issueType = { id: 'task', name: 'Task' };
+    nativeIssues.set(number, native);
   }
-  vi.mocked(execFileSync).mockReset().mockImplementation((_command, args) => {
+  nativeIssues.get(9)!.blockedBy.nodes = [nativeIssues.get(8)!];
+  nativeIssues.get(10)!.blockedBy.nodes = [nativeIssues.get(8)!, nativeIssues.get(11)!];
+  nativeIssues.get(8)!.blocking.nodes = [nativeIssues.get(9)!, nativeIssues.get(10)!];
+  vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');
+  vi.mocked(execFileSync).mockReset().mockImplementation((_command, args, options) => {
+    if (args!.includes('graphql')) {
+      const query = JSON.parse(String((options as { input: string }).input)).query;
+      const number = Number(/issue\(number:(\d+)\)/.exec(query)![1]);
+      for (const [id, native] of nativeIssues) native.state = issues.get(id)?.state === 'closed' ? 'CLOSED' : 'OPEN';
+      const native = nativeIssues.get(number);
+      const projected = native && { ...native, blockedBy: { ...native.blockedBy, nodes: native.blockedBy.nodes.map(({ id, number, url, state }) => ({ id, number, url, state })) }, blocking: { ...native.blocking, nodes: native.blocking.nodes.map(({ id, number, url, state }) => ({ id, number, url, state })) } };
+      return JSON.stringify({ data: { repository: { issue: projected }, rateLimit: nativeRate } });
+    }
     const endpoint = args![1];
     if (endpoint.includes('/issues?')) return JSON.stringify([...issues.values()]);
     const number = Number(/\/issues\/(\d+)/.exec(endpoint)![1]);
@@ -41,22 +58,8 @@ beforeEach(() => {
   });
 });
 
-it('parses only a unique localized header with safe bare local issue references', () => {
-  expect(parseDependencies(header('#2, #4 #2', 'Зависит от'))).toEqual([2, 4]);
-  expect(parseDependencies(header('—'))).toEqual([]);
-  expect(parseDependencies(header('#1'))).toEqual([1]);
-  expect(parseDependencies('| Depends on | #3 |')).toEqual([3]);
-  for (const value of ['', '#0', '#9007199254740992', 'org/repo#2', 'https://github.com/org/repo/issues/2', '#2 prose']) expect(parseDependencies(header(value))).toBeNull();
-  expect(parseDependencies(header('#2') + '\n| Depends on | #3 |')).toEqual([2]);
-  expect(parseDependencies('| Depends on | #2 |\n| Зависит от | #3 |')).toBeNull();
-  expect(parseDependencies('```md\n| Depends on | #2 |\n```\n<!--\n| Depends on | #3 |\n-->\n' + header('—'))).toEqual([]);
-  expect(parseDependencies('<!-- project-24-7:metadata:start -->\n| Depends on | #2 |\n<!-- project-24-7:metadata:end -->\n' + header('—'))).toEqual([]);
-  expect(observeDependencies(settings().repository, 'No header')).toEqual({ complete: false, items: [] });
-  issues.get(8)!.number = 99;
-  expect(() => observeDependencies(settings().repository, header('#8'))).toThrow();
-});
-
 it('promotes only eligible waiting open dependents and preserves unrelated labels', () => {
+  nativeIssues.get(9)!.url = nativeIssues.get(9)!.url.replace('/maddevsio/project-24-7/', '/MadDevsIO/Project-24-7/');
   issues.set(12, { number: 12, body: null, state: 'open', labels: [{ name: 'waiting' }] });
   issues.set(13, { number: 13, body: header('#8'), state: 'open', labels: [] });
   expect(readyDependents(settings())).toEqual({ promoted: [9], deferred: [], discoveryError: null });
@@ -65,8 +68,8 @@ it('promotes only eligible waiting open dependents and preserves unrelated label
   expect(readyTask(settings(), 9).changed).toBe(false);
   expect(writes).toHaveLength(2);
   expect(() => readyTask(settings(), 8)).toThrow('open tasks');
-  expect(() => readyTask(settings(), 10)).toThrow('Open dependencies: #11');
-  expect(() => readyTask(settings(), 12)).toThrow('Dependencies unknown');
+  expect(() => readyTask(settings(), 10)).toThrow('Open native dependencies:');
+  expect(() => readyTask(settings(), 12)).toThrow();
   issues.get(11)!.state = 'closed';
   expect(readyDependents(settings())).toEqual({ promoted: [10], deferred: [], discoveryError: null });
 });
@@ -96,7 +99,7 @@ it('rejects failed readbacks and handles no waiting label and missing body safel
   failure = ''; issues.get(9)!.labels = [];
   expect(readyTask(settings(), 9).changed).toBe(true);
   issues.get(9)!.body = null;
-  expect(() => readyTask(settings(), 9)).toThrow('Dependencies unknown');
+  expect(readyTask(settings(), 9).changed).toBe(false);
 });
 
 
@@ -105,6 +108,26 @@ it('never automatically promotes backlog even with closed dependencies and a wai
   expect(() => readyTask(settings(), 9)).toThrow('Only supervisor may leave backlog');
   expect(readyDependents(settings())).toEqual({ promoted: [], deferred: [], discoveryError: null });
   expect(writes).toEqual([]);
+});
+
+it('discovers native dependents by full identity and never follows a foreign issue with a colliding number', () => {
+  const closed = nativeIssues.get(8)!;
+  closed.blocking.nodes = [{ ...nativeFixture(9), id: 'foreign-9', url: 'https://github.com/foreign/repo/issues/9' }];
+  expect(readyDependents(settings())).toEqual({ promoted: [], deferred: [], discoveryError: null });
+  expect(writes).toEqual([]);
+  const execute = vi.mocked(execFileSync);
+  expect(execute.mock.calls).toHaveLength(1);
+  execute.mockImplementation(() => { throw new Error('Native discovery unavailable'); });
+  expect(readyDependents(settings())).toEqual({ promoted: [], deferred: [], discoveryError: 'Native discovery unavailable' });
+});
+
+it('admits header-free native tasks and refuses missing native types before label writes', () => {
+  issues.get(9)!.body = 'Native requirements without a legacy table.';
+  nativeIssues.get(9)!.issueType = null;
+  expect(() => readyTask(settings(), 9)).toThrow('Native issue type missing');
+  expect(writes).toEqual([]);
+  nativeIssues.get(9)!.issueType = { id: 'task', name: 'Task' };
+  expect(readyTask(settings(), 9).changed).toBe(true);
 });
 
 it.each([new Error('Promotion unavailable'), 'Transport interrupted'])('defers a failed promotion and continues other dependents: %s', error => {
@@ -130,7 +153,7 @@ it('promotes and admits using resolved label policy, with encoded transport and 
   expect(admissionRefusal(['ready'], policy)).toContain('ready label required');
   expect(admissionRefusal(['available', 'needs / dependency'], policy)).toContain('waiting blocks');
   expect(admissionRefusal(['later'], policy)).toContain('backlog blocks');
-  expect(vi.mocked(execFileSync).mock.calls.some(call => call[1]?.some(arg => String(arg).includes('labels=needs%20%2F%20dependency')))).toBe(true);
+  expect(vi.mocked(execFileSync).mock.calls.some(call => call[1]?.some(arg => String(arg).includes('labels/needs%20%2F%20dependency')))).toBe(true);
 });
 
 it('accepts canonical GitHub casing in promotion, readback and admission', () => {
@@ -139,6 +162,7 @@ it('accepts canonical GitHub casing in promotion, readback and admission', () =>
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
     if (command === 'flock') return '';
+    if (args!.includes('graphql')) return transport(command, args, options);
     transport(command, args, options);
     for (const issue of issues.values()) for (const label of issue.labels) label.name = label.name.toLowerCase();
     if (String(args![1]).includes('/issues?')) return JSON.stringify([...issues.values()]);
