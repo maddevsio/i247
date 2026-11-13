@@ -11,18 +11,18 @@ function replaceMetadata(source: string, record: Adr) {
 
 export function newAdr(root: string, title: string, tags: string[]) {
   const records = readAdrCatalog(root);
-  const id = String(Math.max(0, ...records.map(record => Number(record.id))) + 1).padStart(4, '0');
+  const id = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (!/^[a-z]/.test(id)) throw new Error('Title must start with an ASCII letter for the filename');
+  if (records.some(record => record.id === id)) throw new Error('Decision slug already exists');
   const template = readFileSync(join(root, 'template.md'), 'utf8');
   const record = { ...parseAdr(template), id, title, tags, date: new Date().toISOString().slice(0, 10) };
   const source = replaceMetadata(template, record);
   parseAdr(source);
   const vocabulary: string[] = JSON.parse(readFileSync(join(root, 'tags.json'), 'utf8'));
-  if (tags.some(tag => !vocabulary.includes(tag))) throw new Error('Unknown ADR tag');
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  if (!slug) throw new Error('Title must contain an ASCII letter or digit for the filename');
-  const file = join(root, 'active', `${id}-${slug}.md`);
+  if (tags.some(tag => !vocabulary.includes(tag))) throw new Error('Unknown decision tag');
+  const file = join(root, 'active', `${id}.md`);
   writeFileSync(file, source, { flag: 'wx' });
-  validateAdrCatalog(root, true);
+  validateAdrCatalog(root);
   return { id, title, file };
 }
 
@@ -38,6 +38,16 @@ export function supersedeAdr(root: string, oldId: string, newId: string) {
   writeFileSync(newFile, replaceMetadata(newSource, { ...newRecord, supersedes: [...newRecord.supersedes, oldId] }));
   writeFileSync(oldFile, replaceMetadata(oldSource, { ...oldRecord, status: 'superseded', superseded_by: newId }));
   renameSync(oldFile, join(root, 'archived', basename(oldFile)));
-  validateAdrCatalog(root, true);
+  validateAdrCatalog(root);
   return { superseded: oldId, replacement: newId };
+}
+
+export function archiveAdr(root: string, id: string) {
+  const record = readAdrCatalog(root).find(record => record.id === id);
+  if (!record || record.status !== 'accepted') throw new Error('Archive requires an active ADR');
+  const { file, ...metadata } = record;
+  writeFileSync(file, replaceMetadata(readFileSync(file, 'utf8'), { ...metadata, status: 'deprecated' }));
+  renameSync(file, join(root, 'archived', basename(file)));
+  validateAdrCatalog(root);
+  return { archived: id };
 }

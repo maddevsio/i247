@@ -118,7 +118,7 @@ Supervisor startup and operating guidance comes from
 Optional `projects.<project>.supervision.maxActiveImplementers` (positive integer)
 and `featureFreeze` (boolean) declare owner policy for that briefing; omitted
 values remain unknown. They guide supervision and do not add assignment enforcement.
-The [supervisor briefing decision](docs/adr/active/0035-supervisor-briefing-owns-startup-and-supervision-guidance.md)
+The [supervisor briefing decision](docs/adr/active/supervisor-briefing-owns-startup-and-supervision-guidance.md)
 records the single source and delivery requirement.
 
 Long commands report phases, elapsed time and wait heartbeats on stderr. Use
@@ -275,7 +275,7 @@ Markdown/operation file inputs use `--input-file`. Caller cwd is preserved, and
 `--checkout` remains available for an explicit worker checkout.
 
 Existing legacy storage is reused in place; new installations use i247. See
-[rename compatibility](docs/adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.
+[rename compatibility](docs/adr/active/i247-compatible-rename.md) for runtime, cache and lock fallback.
 
 Each verb accepts the same request through flags or `--input request.json`.
 Use `--input -` to read a JSON object from stdin. JSON keys match flag names;

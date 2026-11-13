@@ -1,6 +1,6 @@
 # Architecture
 
-The [ADR catalog](adr/README.md) records accepted decisions and their reasons;
+The [Architecture decision catalog](adr/README.md) records accepted decisions and their reasons;
 acceptance does not imply implementation has shipped.
 
 Use `i247 <verb> --help` / `--schema` for available entry points and the
