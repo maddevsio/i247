@@ -32,6 +32,8 @@ projects:
       - name: low
         rank: 20
     language: en
+    # Allowed finding categories; choose stable ids for recurring operational defects.
+    findingClasses: [race, stall, status-lie, contract, env, process, safety]
     # GitHub reserves and opt-in throttle policy.
     capacity:
       # GitHub REST/core and GraphQL observation reserves and thresholds.
