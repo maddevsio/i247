@@ -17,6 +17,7 @@ export function cliInput(args: string[], write: (text: string) => void) {
   if (!values.help && (command === 'task-update' || command === 'task-decision')) {
     positionals.splice(0, 1, 'github-call', command === 'task-update' ? 'github.update' : 'github.decision');
   }
+  if ([values.role, values['target-role']].includes('root')) throw new VerbRefusal('Role root was renamed; use supervisor');
   if (values.project === 'sample') throw new VerbRefusal('--project sample was renamed; use --project i247');
   if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new VerbRefusal('Output format must be text or json (brief/markdown alias text)');
   const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());

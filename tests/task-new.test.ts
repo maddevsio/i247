@@ -153,3 +153,11 @@ it.each(['en', 'ru'])('assigns a generated %s task through the owning harness an
   expect(fixture.state(18).requirements).toEqual(before);
   fixture.ciSpy.mockRestore();
 });
+
+it('lets the supervisor file tasks with its own trusted identity', () => {
+  const s = scenario();
+  s.run([], s.args.map((arg, index) => index === s.args.indexOf('--role') + 1 ? 'supervisor' : arg));
+  const post = s.gh.mock.calls.find(call => call[1]!.includes('POST'))!;
+  const body = JSON.parse(String((post[2] as { input: string }).input)).body;
+  expect(readBodyState(body, 'https://github.com/maddevsio/project-24-7/issues/0')!.requests[0].command!.role).toBe('supervisor');
+});

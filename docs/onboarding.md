@@ -13,7 +13,7 @@ Install and authenticate the tools in the [README prerequisites](../README.md#pr
 From a clean factory checkout whose HEAD matches `origin/main`:
 
 ```sh
-make setup
+make -s setup
 export PATH="$PWD/bin:$PATH"
 gh auth status
 node --version
@@ -78,7 +78,7 @@ Merge the bootstrap PR through the repository's existing authorized process.
 
 ## 3. Write and validate project configuration
 
-Save this annotated YAML as `/srv/factory/notetaker.yaml`. Replace root,
+Save your factory configuration as `/srv/factory/notetaker.yaml`. Replace root,
 `bodyWriter` (the authenticated publishing GitHub login), workflow, provider models
 and smoke selectors with real values. `1` below means an existing readable issue
 and PR selected by the operator, not a request to create them. For an empty
@@ -91,9 +91,11 @@ root, repository, publishing login, role profiles, context, independent decision
 criteria and existing smoke selectors. Keep CONFIG and PROJECT consistent in
 all commands below; the example paths here remain illustrative.
 
+
 From the factory checkout, validate each role against the exact file:
 
 ```sh
+i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role supervisor
 i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role coordinator
 i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role implementer
 i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role reviewer
@@ -122,7 +124,7 @@ For multiple targets use [two-target.yaml](../examples/two-target.yaml).
 From clean factory main, with the smoke issue/PR selected above:
 
 ```sh
-i247 harness-install --config /srv/factory/notetaker.yaml --ref origin/main --runtime /srv/factory/runtime
+i247 harness-install --config /srv/factory/notetaker.yaml --ref origin/main HARNESS_RUNTIME=/srv/factory/runtime
 /srv/factory/runtime/bin/i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role coordinator
 ```
 
@@ -132,7 +134,7 @@ Smoke's unavailable provider quotas stay unknown. See [runtime details](harness-
 for isolation, comparison and recovery. Explicit updates use the same selectors:
 
 ```sh
-i247 harness-update --config /srv/factory/notetaker.yaml --ref origin/main --runtime /srv/factory/runtime
+i247 harness-update --config /srv/factory/notetaker.yaml --ref origin/main HARNESS_RUNTIME=/srv/factory/runtime
 ```
 
 No automatic update follows a merge. Preserve release/state directories and use
@@ -153,7 +155,7 @@ Open the coordinator dialog in that project. Record its actual T3 thread ID as
 the coordinator session, never `operator` or a guessed alias. The owner must
 explicitly authorize task scope and delivery authority. Optional
 `deliveryAuthority` config is described in [factory.yaml](../examples/factory.yaml);
-do not copy another project's root thread or authority.
+do not copy another project's supervisor thread or authority.
 
 ## 6. Create the first approved tasks
 
@@ -193,9 +195,33 @@ For epics, create a scoped parent task, then small children with `--parent '#N'`
 use `--depends '#N,#M'` for real prerequisites and optionally `--blocks '#N'`.
 References must exist in the target repository. Auto state is `ready` with closed
 dependencies, otherwise `waiting`; `task-ready` recomputes dependencies later.
-Use `--state backlog` for unapproved future work. Only root can promote backlog
+Use `--state backlog` for unapproved future work. Only supervisor can promote backlog
 with `task-edit --state auto`; see [creation/editing](interfaces.md#creating-tasks).
 Do not assign a broad epic as though all children were one implementation change.
+
+## Start the supervisor thread
+
+Alongside the coordinator, open a separate T3 supervisor dialog using the
+`supervisor` profile: Claude / `claude-opus-5-5` in both examples. Select its
+configured effort/options when present. Start it with:
+
+```text
+Act as the supervising agent for --project notetaker, --config /srv/factory/notetaker.yaml.
+Use --role supervisor and your actual T3 thread ID as SESSION on writes.
+Read the runtime principles and run:
+/srv/factory/runtime/bin/i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role supervisor
+Oversee the factory and discuss product/technical questions with the human owner.
+Make scope/priority decisions only within delegated authority, file tasks/findings,
+curate ADRs and relay owner decisions to the coordinator.
+Do not merge PRs, launch specialists past the coordinator or do routine coordinator work.
+```
+
+Record this dialog's actual thread ID in `projects.notetaker.supervisor.threadId`
+for the existing coordinator question channel. Set `deliveryAuthority` separately
+only when the owner delegates that authority and scope. Start/resume the coordinator
+with its own briefing; it routes routine work and specialists. Supervisor briefing
+lists board, capacity, task-new/task-edit and finding. ADR curation uses reviewed
+repository changes; no ADR authoring command exists yet.
 
 ## 7. Launch the coordinator
 
@@ -213,7 +239,7 @@ Start and resume with:
 Read the returned route and the factory docs/coordinator-entry.md,
 docs/worker-protocol.md and docs/task-verbs.md in the runtime.
 Reconcile board, actual assignments, pending publications and PR facts first.
-Work only on owner-approved GitHub scope; ask root for missing product decisions.
+Work only on owner-approved GitHub scope; ask supervisor for missing product decisions.
 Use independent top-level T3 specialist dialogs with direct user contact.
 Coordinator: claude-opus-5-5 medium; implementer: gpt-6.1-sol high;
 reviewer and acceptor: gpt-6.1-sol medium, independently assigned.
@@ -260,7 +286,7 @@ for another observation before delivery; it never authorizes a merge.
 - Check ownership, revision and independent decisions before delivery. Use
   `deliver` through the runtime with trusted coordinator identity; never bypass
   guards with a direct merge. Verify merge and close only completed scope.
-- For factory defects, coordinator/root uses `finding` with `CLASS`, `TITLE`
+- For factory defects, coordinator/supervisor uses `finding` with `CLASS`, `TITLE`
   and `INPUT` containing Evidence, Impact, Immediate correction, Permanent fix.
   See [finding lifecycle](task-verbs.md); finding publication does not fix a defect.
 - On refusal inspect state. A wait for another publisher means its owner must

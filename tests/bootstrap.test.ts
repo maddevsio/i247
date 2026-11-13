@@ -26,8 +26,8 @@ it('shows configured artifact language to every role in JSON and text, and route
       const text = renderBriefing(source);
       expect(text).toContain(`language: ${language}`);
       expect(text).toContain(instruction);
-      if (role === 'dispatcher') {
-        expect(context.taskCreation).toContain("Create tasks only with i247 task-new --project 'example' --config 'examples/factory.yaml' --role dispatcher");
+      if (['dispatcher', 'supervisor'].includes(role)) {
+        expect(context.taskCreation).toContain(`Create tasks only with i247 task-new --project 'example' --config 'examples/factory.yaml' --role ${role}`);
         expect(text).toContain('taskCreation: Create tasks only with i247 task-new');
         expect(context.taskCreation).toContain('--priority <configured-name>');
         expect(context.commands).toContainEqual(expect.objectContaining({ command: 'i247 task-new' }));
@@ -72,7 +72,7 @@ it('publishes supported role commands and scoped authority without ghost endpoin
     expect(context).not.toHaveProperty('tools');
     expect(context).not.toHaveProperty('stages');
     expect(context.project.root).toBe(process.cwd());
-    expect(context.next).toContain('task-status');
+    expect(context.next).toContain(role === 'supervisor' ? 'discuss product/technical questions with the owner' : 'task-status');
   }
   const coordinator = JSON.parse(startupContext(config, 'coordinator', 'example'));
   expect(coordinator.commands.some((c: {command:string}) => c.command==='i247 task-update')).toBe(false);
@@ -157,6 +157,22 @@ it('preserves literal Make commands in nested profile and launch options', () =>
       for (const launch of context.launch) expect(launch.options).toEqual(options);
     }
     expect(context.next).toContain("--project 'example'");
+  }
+});
+
+it.each(['factory', 'two-target'])('configures an independent supervisor profile in %s', name => {
+  const config = loadConfig(name === 'factory' ? 'examples/factory.yaml' : targetExample);
+  expect(config.roles.supervisor.profile).toBe('supervisor');
+  expect(config.profiles.supervisor).toEqual({ provider: 'claude', model: 'claude-opus-5-5', effort: 'medium' });
+  const project = Object.keys(config.projects)[0];
+  const source = startupContext(config, 'supervisor', project);
+  const context = JSON.parse(source);
+  const commands = context.commands.map((c: { command: string }) => c.command);
+  for (const name of ['board', 'capacity', 'task-new', 'task-edit', 'finding']) expect(commands).toContain(`i247 ${name}`);
+  for (const name of ['deliver', 'deliver-queue', 'task-assign', 'task-start', 'review', 'decide']) expect(commands).not.toContain(`i247 ${name}`);
+  for (const output of [source, renderBriefing(source)]) {
+    for (const phrase of ['Owner (human)', 'Supervisor (supervising agent)', 'product/technical questions', 'scope and priority decisions within delegated authority', 'file tasks and findings', 'curate ADRs', 'relay owner decisions', 'Do not merge PRs, launch specialists past the coordinator or do routine coordinator work']) expect(output).toContain(phrase);
+    expect(output).not.toContain('never ask the user');
   }
 });
 

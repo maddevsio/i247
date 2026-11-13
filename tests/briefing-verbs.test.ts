@@ -89,9 +89,9 @@ it('keeps product briefing within ten lines and makes human handoff explicit onl
   expect(renderBriefing(startupContext(config, 'coordinator', 'example'))).toContain('Assign acceptors after review passed');
 });
 
-it('advertises finding to a configured root with publication authority', () => {
+it('advertises finding to a configured supervisor with publication authority', () => {
   const config = configuration();
-  config.roles.root = { profile: config.roles.coordinator.profile, permissions: ['github.update'] };
-  const source = startupContext(config, 'root', 'example');
+  config.roles.supervisor = { profile: config.roles.coordinator.profile, permissions: ['github.update'] };
+  const source = startupContext(config, 'supervisor', 'example');
   expect(JSON.parse(source).commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
 });

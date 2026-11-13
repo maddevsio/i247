@@ -14,11 +14,11 @@ it.each([1, 2])('refuses concurrent label changes at write %s', failAt => {
 });
 
 
-it('promotes a newly created backlog issue without managed assignment metadata using state-only root edit', () => {
+it('promotes a newly created backlog issue without managed assignment metadata using state-only supervisor edit', () => {
   const s = edits.editing();
   s.f.issues.get(8)!.body = edits.execution + '\n\n' + edits.template;
   s.f.issues.get(8)!.labels = [{ name: 'backlog' }];
-  const args = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'root' : a)
+  const args = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'supervisor' : a)
     .filter((_, i) => i !== s.args.indexOf('--input-file') && i !== s.args.indexOf('--input-file') + 1);
   s.run(['--state', 'auto', '--dry-run', '--format', 'json'], args);
   expect(JSON.parse(s.output.at(-1)!).next).toBe('Coordinator may assign task #8');

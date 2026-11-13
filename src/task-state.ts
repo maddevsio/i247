@@ -10,7 +10,7 @@ export function taskState(value: string | boolean | undefined): 'auto' | 'backlo
 
 /** Shared assignment and status gate; native labels never prove execution. */
 export function admissionRefusal(labels: string[], policy = defaultPolicy): string | null {
-  if (labels.some(name => taskLabelEqual(name, policy.taskBacklogLabel))) return 'backlog blocks assignment; only root may leave backlog with task-edit STATE=auto';
+  if (labels.some(name => taskLabelEqual(name, policy.taskBacklogLabel))) return 'backlog blocks assignment; only supervisor may leave backlog with task-edit STATE=auto';
   if (labels.some(name => taskLabelEqual(name, policy.taskWaitingLabel))) return 'waiting blocks assignment; coordinator may run task-ready after dependencies close';
   if (!labels.some(name => taskLabelEqual(name, policy.taskReadyLabel))) return 'ready label required; coordinator may run task-ready after checking dependencies';
   return null;

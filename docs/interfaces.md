@@ -42,7 +42,7 @@ See [worker protocol](worker-protocol.md), [manual CI](manual-ci.md) and
 
 ## Creating tasks
 
-The configured coordinator creates tasks only through `task-new`:
+The supervisor and configured coordinator create tasks only through `task-new`:
 
 ```sh
 i247 task-new --project example --role coordinator --session actual-thread-id \
@@ -125,7 +125,7 @@ Labels, comments and PR bodies are outside this operation.
 
 ## Advisory capacity command
 
-`i247 capacity --role coordinator --session <thread> [--config path]` is factory-wide and advisory. Unavailable or missing
+`i247 capacity [--config path]` is factory-wide and advisory. Unavailable or missing
 observations stay unknown and never authorize a launch. See [capacity](capacity.md).
 
 Task creation accepts `--state ready|auto|backlog`; omitted state and `ready` use
@@ -136,8 +136,8 @@ omit priority and then receives no priority label.
 Task editing accepts `--state auto|backlog`, default `auto`. Auto
 computes ready/waiting from header dependencies; backlog ignores readiness.
 Other values are refused before writes. Editing sets one state label and keeps
-unrelated labels. Only `--role root` may move an existing backlog task to auto:
-`i247 task-edit --project example --role root --session actual-thread-id --issue N --state auto`.
+unrelated labels. Only `--role supervisor` may move an existing backlog task to auto:
+`i247 task-edit --project example --role supervisor --session actual-thread-id --issue N --state auto`.
 Omit INPUT for a state-only edit retaining the current requirements.
 
 i247 reads literal flag values directly, with no Make or shell interpolation inside

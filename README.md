@@ -79,7 +79,7 @@ roles and profiles. Roots are relative to the config file. Pass `--config path`
 and the same `PROJECT` to each project command. The
 [two-target example](examples/two-target.yaml) shows separate projects.
 Both examples use `claude` / `claude-opus-5-5` for the coordinator profile.
-The factory root role shares that profile.
+Both examples define a separate `supervisor` profile on the same provider/model.
 Bootstrap lists the role's commands and context; it does not claim an assignment.
 
 Project `context` accepts optional reserved keys and named documents:
@@ -181,7 +181,7 @@ provider-level observation and freshness, and a next action. It does not infer
 candidates from the role's default profile or authorize a launch. A provider
 observation does not establish model-specific availability. Missing checks or observations stay unknown. Read JSON status as the CI result;
 command exit success alone does not prove CI success. Configured contract selectors
-and required checks govern readiness. Root handles current user-approved GitHub
+and required checks govern readiness. Supervisor handles current user-approved GitHub
 tasks and explicit manual reconciliation within the delegated product scope.
 See [coordinator entry](docs/coordinator-entry.md) for routing policy.
 

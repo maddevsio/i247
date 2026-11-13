@@ -2,7 +2,7 @@ import { markdownLines } from './markdown-source.js';
 
 export const rowStates = ['open', 'fixing', 'verifying', 'closed'] as const;
 const columns = '| # | Problem | Seen | Fix | Status |';
-const findingLifecycle = '**Owner:** root.\n\n**Lifecycle of a row:** open → fixing → verifying → closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.\n**This issue** stays open while any row is not closed and reopens on recurrence.\n\n';
+const findingLifecycle = '**Owner:** supervisor.\n\n**Lifecycle of a row:** open → fixing → verifying → closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.\n**This issue** stays open while any row is not closed and reopens on recurrence.\n\n';
 
 /** Keep source spans so updates preserve every other row and all historical evidence. */
 export function findingRows(body: string) {
@@ -33,7 +33,7 @@ export function newFindingTable(problem: string, seen: string, fix: string): str
   return `${findingLifecycle}${columns}\n| --- | --- | --- | --- | --- |\n${renderFindingRow(1, problem, seen, fix, 'open')}\n`;
 }
 
-/** Status changes are explicit root assertions; closure requires runtime evidence and a quiet day. */
+/** Status changes are explicit supervisor assertions; closure requires runtime evidence and a quiet day. */
 export function updateFindingRow(body: string, rowId: number | undefined, status: string | undefined, problem: string, evidence: string, fixes: string[], now: string) {
   const rows = findingRows(body);
   const row = rows.find(item => item.id === rowId);

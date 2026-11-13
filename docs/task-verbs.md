@@ -1,11 +1,11 @@
 # Meaning-only write commands
 
-These examples use `--project example`; set `--config` to your target config and
+These examples use `--project example`; set `CONFIG` to your target config and
 substitute its project key. They do not select the factory repository.
 
 The compatibility publishers `pr-status-update`, `pr-check` and `task-deliver`
-also require explicit trusted `--role` and `--session` (with `github.update` permission).
-Environment variables do not establish that identity; pass both flags explicitly.
+also require explicit trusted `ROLE` and `SESSION` (with `github.update` permission).
+Make's default coordinator/operator values do not establish that identity.
 Missing identity refuses before any GitHub observation or write, with exit 2 and
 one stderr diagnostic containing the command to run:
 
@@ -16,7 +16,7 @@ i247 task-deliver --project example --role coordinator --session actual-thread-i
 ```
 
 Use the configured project and the actual bound thread as trusted startup
-`--role` and `--session` on every write. Select a target with `--target-role` and
+`ROLE` and `SESSION` on every write. Select a target with `TARGET_ROLE` and
 `TARGET_SESSION`; those arguments never change the caller's identity.
 
 ```sh
@@ -41,6 +41,9 @@ repeat the validation chain. WAIT polls read-only for up to 30 minutes, shows
 queued duration on stderr, and prints the normal result (including JSON when
 requested); it exits 0 for success and 2 for failure, cancellation, timeout or
 unavailable/stale evidence. It never dispatches CI.
+
+The supervisor and configured coordinator can file approved tasks with `task-new`;
+use trusted ROLE/SESSION selectors and the configured task template.
 
 The harness derives the assignment, version, cycle, PR head SHA and request ID.
 It publishes using the existing BODY protocol and reads back. `task-result`
@@ -223,10 +226,10 @@ for `auto`. Both `task-new` and `task-edit` accept `--state auto|backlog` (defau
 enumeration, not a flag). Auto computes ready/waiting from dependencies; backlog
 sets only backlog. Edits preserve unrelated labels and set exactly one state label.
 Backlog is never promoted by `task-ready` or delivery of a dependency.
-Only the configured `root` role with `github.update` permission may leave backlog:
+Only the configured `supervisor` role with `github.update` permission may leave backlog:
 
 ```sh
-i247 task-edit --project example --role root --session actual-thread-id --issue N --state auto
+i247 task-edit --project example --role supervisor --session actual-thread-id --issue N --state auto
 ```
 
 Malformed external issues without managed metadata require `--input-file <full-template.md>` containing the complete template header and all four sections. The edit creates unassigned metadata and preserves unrelated labels; subsequent retries reuse its command receipt.
@@ -244,7 +247,7 @@ one host. Writers on different
 hosts or external GitHub clients still require operational single-writer routing;
 GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
 
-`i247 deliver-queue --project id --role coordinator --session actual-thread-id [--max n]`
+`i247 deliver-queue --project id --role coordinator --session actual-thread-id [MAX=n]`
 processes published approved candidates in `projects.<id>.deliveryQueue.priorityLabels`
 order (default: `priority:urgent`, `priority:high`, `priority:medium`, `priority:low`).
 Unlabelled tasks follow labelled tasks; ties use oldest completed approval and then
@@ -296,7 +299,7 @@ Reruns observe existing merge and closure results before repeating delivery effe
 goes to stderr. Follow the [owned-evidence decision](adr/active/0020-owned-exact-revision-evidence.md)
 for resource ownership and explicit recovery.
 
-Root and the configured coordinator can record factory defects:
+Supervisor and the configured coordinator can record factory defects:
 
 ```sh
 i247 finding --project example --role coordinator --session actual-thread-id \
@@ -317,7 +320,7 @@ Every operation requires INPUT with the same four evidence sections. Cells escap
 pipes and line breaks so evidence cannot create extra table rows. Existing rows
 and surrounding evidence remain intact. FIXED_BY supplies fix references.
 
-Setting verifying is the root assertion that the fix is in every runtime and the
+Setting verifying is the supervisor assertion that the fix is in every runtime and the
 triggering path has run live; INPUT must document that evidence. The timestamp is
 retained in the row. Closing requires a full 24 hours since that assertion and the
 last occurrence. A verifying row can be attested again with --status verifying, including legacy
