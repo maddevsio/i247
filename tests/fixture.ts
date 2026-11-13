@@ -16,6 +16,7 @@ export const actors = {
 export function configuration(): FactoryConfig {
   const config = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname);
   config.projects = { example: config.projects.i247 ?? config.projects.example };
+  config.projects.example.ci = { runners: 1, precedence: 'always', localCheck: 'full' };
   config.projects.example.priorities = ['high', 'medium', 'low'];
   config.projects.example.githubReadiness!.testFixture = true;
   config.projects.example.githubReadiness!.taskDefaults!.outcomes = [

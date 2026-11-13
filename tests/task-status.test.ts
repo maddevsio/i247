@@ -122,3 +122,11 @@ import * as githubFixtures from './github-fixture.js';
     expect(result.decisions).toEqual([]);
     expect(taskStatusMarkdown(result)).toContain('**Decisions:** ❔ unknown');
   });
+
+it('recognizes quick-check task requirements without changing historical assignment contracts', () => {
+  scenario.observations.records = [];
+  const template = readFileSync('.github/ISSUE_TEMPLATE/task.md', 'utf8');
+  scenario.observations.currentBody = template.slice(template.indexOf('## Problem / goal')).replace('make check', 'make quick');
+  const result = projectTaskStatus(scenario.settings(), 8);
+  expect(result.advisory.admission.reason).not.toBe('invalid_factory_task');
+});

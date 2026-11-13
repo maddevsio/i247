@@ -16,7 +16,7 @@ conversation's language.
    independent reviews, assignments, releases and guarded delivery. That guide is
    the command reference, including trusted identity, aliases and retry behavior.
    These are owner reports, not independent acceptance; missing facts stay unknown.
-4. Implement, run `make check` locally in the project root, push
+4. Implement, run the configured local gate (`make quick` for `ci.localCheck: quick`, otherwise `make check`) locally in the project root, push
    and open a PR to main with `Closes #N`. CI runs the same `make check`
    on the exact SHA; report the local result for that SHA. The gate requires 100% statements/branches/functions/lines,
    zero duplicates and zero dead code. No threshold changes or suppressions.

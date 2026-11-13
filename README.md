@@ -128,7 +128,7 @@ issue, PR and SHA values with your assigned task and candidate.
 
 For example, after bootstrap, read issue 65 and its assignment with
 `i247 task-status --project example --issue 65 --format json`. Create a feature branch,
-make the change, run `make check`, push and open a PR to main with `Closes #65`.
+make the change, run the configured local gate, push and open a PR to main with `Closes #65`.
 Use the [write command reference](docs/task-verbs.md) to publish your result under the current assignment, then observe CI for the full
 pushed SHA. Run the suggested CI command once if no run exists; reuse green CI
 or wait for an existing run. Request independent review of that SHA. The reviewer
@@ -275,3 +275,29 @@ printf '%s\n' '{"project":"i247","issue":"287","pr":"123","summary":"Verified re
 inline `text` instead of `input-file` (operation JSON is a string for the latter two).
 Existing file flags remain supported. Text is the default output; `--format json`
 selects machine output (`brief` and `markdown` remain text aliases).
+
+Long-text verbs (`review`, `decide`, `task-result`, `task-new`, `task-edit`,
+`finding`) also accept YAML front matter followed by a Markdown body:
+
+```markdown
+---
+project: i247
+issue: "289"
+pr: "123"
+---
+## Checked
+Quotes, `code` and multiline evidence need no JSON escaping.
+```
+
+Save this as `result.md` and run `i247 task-result --role implementer
+--session "$T3CODE_THREAD_ID" --input result.md`. The body maps to `summary`
+for `task-result`, and `text` for the other verbs; `--help` and `--schema`
+include each verb's body field and example. Body bytes after the closing
+`---` line are preserved, including leading/trailing whitespace and line endings.
+Front matter accepts scalar values only; quote numeric IDs because the shared
+schema requires decimal strings. Boolean switches use YAML booleans. Duplicate
+keys, aliases, all explicit YAML tags, nested values and body fields in front matter refuse.
+Keep role/session in startup flags. File extensions do not select the encoding:
+a leading `---` line detects Markdown; otherwise input is JSON. Use
+`--input-format json|markdown` to select explicitly, including with `--input -`.
+Prefer front matter + Markdown for long text and JSON for short requests.

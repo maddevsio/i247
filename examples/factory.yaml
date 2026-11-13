@@ -1,6 +1,7 @@
 version: 1
 projects:
   i247:
+    ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
     root: ..
     priorities:
       - { name: critical, rank: 100, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true }
@@ -15,7 +16,7 @@ projects:
       throttle:
         providers:
           codex:
-            spendCredits: false
+            spendCredits: true
             windows:
               - windowMinutes: 10080
                 thresholds:

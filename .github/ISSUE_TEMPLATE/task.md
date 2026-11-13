@@ -5,6 +5,7 @@ labels: needs-analysis
 ---
 <!-- For task-new and task-edit INPUT, use the four sections below.
 Set parent, dependencies, priority and type through native metadata switches.
+For ci.localCheck: quick, replace make check in the final AC with make quick.
 Omit front matter and comments from INPUT. -->
 
 ## Problem / goal
