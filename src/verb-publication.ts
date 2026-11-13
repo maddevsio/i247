@@ -76,12 +76,14 @@ function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, root
 }
 
 function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: string) {
+  let target: 'issue' | 'prs' = 'issue';
   try {
     syncIssueStateLabel(settings);
+    target = 'prs';
     refreshOtherPrStateLabels(settings, pr, base);
     return null;
   } catch (error) {
     if (!(error instanceof githubProcess.GithubTransient)) throw error;
-    return error.message;
+    return { target, message: error.message };
   }
 }

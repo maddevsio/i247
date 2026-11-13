@@ -100,5 +100,7 @@ mergeability. Their next own publication recomputes exact readiness. No checks,
 decisions, comparisons or PR bodies are observed or published by this refresh.
 Transient refresh failures after merge and closure preserve successful delivery and
 its durable record, and print a one-line warning with the pr-status-update recovery
-command for affected open PRs. Explicit delivery retries also reobserve labels
+command for affected open PRs. An issue-label synchronization failure instead names
+the same deliver command, which repairs the closed issue label before refreshing
+other PRs. Explicit delivery retries also reobserve labels
 and repair drift. Other partial GraphQL failures retain their diagnostic.

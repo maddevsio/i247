@@ -183,3 +183,22 @@ function failAfterApplied(matches: (args: readonly string[]) => boolean) {
     return result;
   });
 }
+
+it('repairs a transient closed-issue label failure through the warned deliver command', async () => {
+  deliveryCandidate();
+  const labels = await import('../src/pr-state-label.js');
+  const { GithubTransient } = await import('../src/github-limit-error.js');
+  verbState.f.config.projects.example.githubReadiness!.issueStateLabels = {
+    'in-progress': { name: 'in-progress', color: 'ededed' },
+  };
+  verbState.f.issues.get(8)!.labels.push({ name: 'in-progress' });
+  vi.spyOn(labels, 'syncIssueStateLabel').mockImplementationOnce(() => { throw new GithubTransient('GitHub temporarily unavailable'); });
+  const warning = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true, refreshError: { target: 'issue' } });
+  expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
+  expect(verbState.f.issues.get(8)!.labels).toContainEqual({ name: 'in-progress' });
+  expect(warning).toHaveBeenCalledWith(expect.stringContaining('i247 deliver --project example --role coordinator --session director --issue 8 --pr 17'));
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ refreshError: null });
+  expect(verbState.f.issues.get(8)!.labels).not.toContainEqual({ name: 'in-progress' });
+  expect(mergeCalls()).toHaveLength(1);
+});

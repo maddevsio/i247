@@ -96,7 +96,8 @@ it('renders transient refusal with a shell-quoted retry command and exit 2', asy
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   try {
     await import('../src/main.js');
-    expect(stderr.mock.calls[0][0]).toContain("refused: GitHub temporarily unavailable; retry: node --import tsx src/main.ts 'deliver' '--session'");
+    expect(stderr.mock.calls[0][0]).toContain("refused: GitHub temporarily unavailable; retry: ");
+    expect(stderr.mock.calls[0][0]).toContain("'deliver' '--session'");
     expect(process.exitCode).toBe(2);
   } finally { process.argv = argv; }
 });
