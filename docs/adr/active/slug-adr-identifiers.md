@@ -12,7 +12,7 @@ superseded_by: null
 
 ## Context
 
-- Sequential identifiers and a committed generated list caused collisions between parallel ADR additions (#380).
+- Sequential identifiers and a committed generated list caused collisions between parallel `ADR` additions (#380).
 
 ## Decision
 

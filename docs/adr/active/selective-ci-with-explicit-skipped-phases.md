@@ -21,7 +21,7 @@ superseded_by: null
 ## Decision
 
 - Plan — diff HEAD against its merge base with origin/main using Git.
-- Policy — `.ci-plan.json` lists documentation and ADR paths; only Markdown qualifies.
+- Policy — `.ci-plan.json` lists documentation and `ADR` paths; only Markdown qualifies.
 - Base — require successful main-push CI for that exact merge base before skipping.
 - Fallback — config/examples, unknown paths and observation failures select every gate.
 - Main — pushes run all gates and the full conformance matrix.

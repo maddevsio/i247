@@ -3,9 +3,9 @@ import { join } from 'node:path';
 
 /** Explicit ADR mentions and links are identities, not title searches. */
 export function validateAdrReferences(file: string, ids: Set<string>, local = false) {
-  const source = readFileSync(file, 'utf8');
-  const mentions = /\bADR (?:`([a-z0-9]+(?:-[a-z0-9]+)*)`|([a-z0-9]+(?:-[a-z0-9]+)+|[0-9]+))/g;
-  const links = local ? /\]\((?:(?:active|archived)\/)?([^/) ]+)\.md\)/g : /\badr\/(?:active|archived)\/([^/) ]+)\.md/g;
+  const source = readFileSync(file, 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
+  const mentions = local ? /(?<![/\w])ADR (?:`([a-z0-9]+(?:-[a-z0-9]+)*)`|([a-z0-9]+(?:-[a-z0-9]+)*))/g : /\bADR (?:`([a-z0-9]+(?:-[a-z0-9]+)*)`|([a-z0-9]+(?:-[a-z0-9]+)+|[0-9]+))/g;
+  const links = local ? /\]\((?:(?:\.\.\/)?(?:active|archived)\/)?([^/) ]+)\.md\)/g : /\badr\/(?:active|archived)\/([^/) ]+)\.md/g;
   for (const match of source.matchAll(mentions)) requireId(file, ids, match[1] ?? match[2]);
   for (const match of source.matchAll(links)) requireId(file, ids, match[1]);
 }

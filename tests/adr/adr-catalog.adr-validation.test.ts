@@ -106,7 +106,7 @@ it.each(['Decision', 'Consequences'])('rejects a whitespace-only checklist item 
   }
 });
 
-it.each(['ADR missing-slug', 'ADR `missing`', '[missing](missing-slug.md)'])('rejects an unknown reference: %s', reference => {
+it.each(['ADR missing-slug', 'ADR missing', 'ADR `missing`', '[missing](missing-slug.md)', '[missing](../archived/missing-slug.md)'])('rejects an unknown reference: %s', reference => {
   const root = catalog();
   saveAdr(root, adrRecord());
   const path = join(root, 'active', 'fixture.md');
@@ -117,7 +117,7 @@ it.each(['ADR missing-slug', 'ADR `missing`', '[missing](missing-slug.md)'])('re
 it('validates a known filename reference', () => {
   const root = catalog();
   saveAdr(root, adrRecord());
-  writeFileSync(join(root, 'active', 'fixture.md'), adrSource(adrRecord()).replace('Evidence — Context.', 'ADR `fixture` and [self](fixture.md)'));
+  writeFileSync(join(root, 'active', 'fixture.md'), adrSource(adrRecord()).replace('Evidence — Context.', 'ADR fixture and ADR `fixture` and [self](fixture.md)'));
   expect(validateAdrCatalog(root)).toBe(1);
 });
 
@@ -128,4 +128,13 @@ it('checks project references outside the catalog as well', () => {
   expect(validateAdrCatalog(root, root)).toBe(1);
   writeFileSync(join(root, 'README.md'), '[decision](docs/adr/active/missing.md)');
   expect(() => validateAdrCatalog(root, root)).toThrow('unknown ADR reference missing');
+});
+
+it('validates catalog-relative links against archived decision identities', () => {
+  const root = catalog();
+  saveAdr(root, adrRecord({ id: 'retired', status: 'deprecated' }), 'archived');
+  writeFileSync(join(root, 'active', 'fixture.md'), adrSource(adrRecord()).replace('Evidence — Context.', '[retired](../archived/retired.md)'));
+  expect(validateAdrCatalog(root)).toBe(2);
+  rmSync(join(root, 'archived', 'retired.md'));
+  expect(() => validateAdrCatalog(root)).toThrow('unknown ADR reference retired');
 });
