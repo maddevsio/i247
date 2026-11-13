@@ -1,6 +1,6 @@
 # Subscription capacity
 
-`make capacity` uses the factory's TypeScript collectors by default. No Fleet
+`i247 capacity` uses the factory's TypeScript collectors by default. No Fleet
 checkout or Python executable is needed. Fleet's
 [`agent_capacity.py`](https://example.invalid/fleet-reference/tools/agents/agent_capacity.py)
 is a reference for protocol and normalization, not a runtime dependency.
@@ -92,7 +92,7 @@ retry after failures. No live provider calls are made by these tests.
 For a live check from another directory:
 
 ```sh
-cd /tmp && make -C <checkout> capacity
+cd /tmp && <checkout>/bin/i247 capacity --role coordinator --session capacity-reader
 ```
 
 The first built-in smoke on 2026-11-11 returned `source: builtin`, `cached: false`

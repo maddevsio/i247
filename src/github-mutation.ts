@@ -85,7 +85,7 @@ function resumeMutation(input: Update | Decision, state: BodyState, previous: Bo
   const { settings, endpoint, before } = context;
   if (previous.publication?.status === 'superseded') {
     retirePublications(settings, input.issue);
-    throw new VerbRefusal(`Publication superseded; re-check current requirements and run make task-reconcile PROJECT=${input.projectId} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${input.issue}`);
+    throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile --project ${input.projectId} --role <owner-role> --session <assigned-thread> --issue ${input.issue}`);
   }
   if (previous.digest !== hash) throw new Error('Request ID already has a different actor or payload');
   if (input.action === 'assign-decision') requireDecisionAssignment(settings, state, input.purpose);

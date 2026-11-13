@@ -8,7 +8,7 @@ it('skips behind-main and stale decisions with named owners without stalling', a
   queueState.pulls.get(1)!.head.sha = 'c'.repeat(40);
   add(2);
   expect(await run()).toMatchObject({ skipped: 1, delivered: 1, entries: [
-    { next: expect.stringMatching(/ROLE=reviewer SESSION=reviewer.*VERDICT=approve/) },
+    { next: expect.stringMatching(/--role reviewer --session reviewer.*--verdict approve/) },
     { status: 'delivered' },
   ] });
 });
@@ -21,7 +21,7 @@ it('refuses drafts and closed unmerged PRs, then continues on the next candidate
 it('reports exact CI failure and unavailable guidance without dispatching', async () => {
   add(1);
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
-  expect((await run()).entries[0].next).toContain('make ci-dispatch');
+  expect((await run()).entries[0].next).toContain('i247 ci-dispatch');
   delete queueState.pulls.get(1)!.head.ref;
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'no-run', run: null });
   expect((await run()).entries[0].next).toContain('Reconcile unavailable CI observation');
@@ -67,7 +67,7 @@ it.each([false, true])('retains earlier approvals after a new task-result and re
   } else {
     const next = result.entries[0].next;
     for (const [role, verdict] of [['reviewer', 'approve'], ['acceptor', 'accept']]) {
-      expect(next).toContain(`${role}: re-check ${head}; make decide PROJECT=example ROLE=${role} SESSION=${role} ISSUE=1 PR=1 VERDICT=${verdict} NOTES=decision.txt`);
+      expect(next).toContain(`${role}: re-check ${head}; i247 decide --project example --role ${role} --session ${role} --issue 1 --pr 1 --verdict ${verdict} --notes decision.txt`);
     }
     expect(result).toMatchObject({ skipped: 1, delivered: 1 });
     expect(queueState.merged).toEqual([2]);

@@ -15,7 +15,7 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     for (const file of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, file), '{"type":"module"}');
     const bin = join(temp.path, 'bin');
     mkdirSync(bin);
-    writeFileSync(join(bin, 'npm'), '#!/bin/sh\necho "$*" >> installs\necho npm-output\nif [ "$INSTALL_FAIL" = 1 ]; then exit 1; fi\nmkdir -p node_modules\n', { mode: 0o755 });
+    writeFileSync(join(bin, 'npm'), '#!/bin/sh\nif [ "$1" != ci ]; then echo npm-output; exit 0; fi\necho "$*" >> installs\necho npm-output\nif [ "$INSTALL_FAIL" = 1 ]; then exit 1; fi\nmkdir -p node_modules\n', { mode: 0o755 });
     writeFileSync(join(bin, 'node'), `#!/bin/sh\nif [ "$1" = --version ]; then echo v22.13.0; exit 0; fi\nif [ "$1" = --experimental-strip-types ] && [ "$2" != src/ci-runner-main.ts ]; then exec '${process.execPath}' "$@"; fi\necho harness-output\n`, { mode: 0o755 });
     for (const [tool, banner] of [['git', 'git version 2.36.0'], ['gh', 'gh version 2.45.0']]) {
       writeFileSync(join(bin, tool!), `#!/bin/sh\necho '${banner}'\n`, { mode: 0o755 });
@@ -23,12 +23,12 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     const run = (args: string[], fail = false) => spawnSync('make', ['-s', '--no-print-directory', ...args], {
       cwd: temp.path, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, INSTALL_FAIL: fail ? '1' : '0' },
     });
-    const args = ['briefing', 'ROLE=implementer', 'PROJECT=example'];
+    const args = ['check'];
     const cold = run(args);
     expect(cold.status).toBe(0);
-    expect(cold.stdout).toBe('harness-output\n');
+    expect(cold.stdout).toContain('npm-output\n');
     expect(cold.stderr).toBe('Installing locked dependencies (missing or stale node_modules).\nnpm-output\n');
-    expect(run(['help', 'capacity']).stderr).toBe('');
+    expect(run(['build', 'typecheck']).stderr).toBe('');
     expect(readFileSync(join(temp.path, 'installs'), 'utf8')).toBe('ci\n');
     const marker = join(temp.path, 'node_modules/.package-lock.json');
     for (const file of ['package-lock.json', 'package.json']) {
@@ -181,3 +181,10 @@ process.stdin.once('data', complete);
   };
   return { checkout, run };
 }
+
+it('lists repository entry points with make help', () => {
+  const result = spawnSync('make', ['-s', 'help'], { encoding: 'utf8' });
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain('make setup | check');
+  expect(result.stdout).toContain('i247 --help');
+});

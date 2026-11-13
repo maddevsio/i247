@@ -89,7 +89,7 @@ it.each(['review', 'decide'])('retires a stale pending %s after a historical req
   expect(edit).toThrow(/wait for|Publication pending/);
   directory.remove();
   verbState.f.issues.get(8)!.body += '\nRequirements narrowed by the historical task-edit.\n';
-  expect(retry).toThrow(/Publication superseded;.*make task-reconcile/);
+  expect(retry).toThrow(/Publication superseded;.*i247 task-reconcile/);
   expect(verbState.f.state().requests.filter(r => pending.includes(r.id)).every(r => r.publication?.status === 'superseded')).toBe(true);
   const contract = readinessForIssue(settings, 8);
   expect(prStatus(contract, observePr(contract, 17)).rows.find(r => r.id === 'REVIEW')!.verdict).not.toBe('passed');

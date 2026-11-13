@@ -4,7 +4,7 @@ type Values = Record<string, string | undefined>;
 
 function requirePublicationIdentity(command: string, values: Values, publishing: boolean, gate: boolean) {
   if (publishing && (!values.role?.trim() || !values.session?.trim())) {
-    throw new VerbRefusal(`Run make ${command} PROJECT=${values.project || '<project>'} ROLE=<role> SESSION=<thread> PR=${values.pr || '<pr>'} ISSUE=${values.issue || '<issue>'}${gate ? ' SHA=<full-sha>' : ''}`);
+    throw new VerbRefusal(`Run i247 ${command} --project ${values.project || '<project>'} --role <role> --session <thread> --pr ${values.pr || '<pr>'} --issue ${values.issue || '<issue>'}${gate ? ' --sha <full-sha>' : ''}`);
   }
  }
 
