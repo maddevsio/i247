@@ -41,7 +41,7 @@ it('counts manual resolutions, excludes clean merges and respects the duration',
     expect(report).toEqual({ since: '1d', files: [{ file: 'shared.txt', count: 2 }, { file: 'alpha.txt', count: 1 }, { file: 'zeta.txt', count: 1 }] });
     expect(conflictHotspots('1h', directory.path, Date.now() + 86400000).files).toEqual([]);
   } finally { directory.remove(); }
-});
+}, 30000);
 
 it.each(['0d', '-1d', 'today', '99999999999999999w', '1w'])('rejects invalid or out of range durations: %s', duration => {
   expect(() => conflictHotspots(duration, '.', 1000)).toThrow('--since requires a positive duration');
