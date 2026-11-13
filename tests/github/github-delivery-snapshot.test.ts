@@ -186,3 +186,16 @@ it.each(['success', 'pending', 'failure'])('matches legacy %s readiness when ext
     expect(commandAccounting()).toMatchObject({ graphql: 1, rest: status === 'success' ? 1 : 2 });
   });
 });
+
+it('retains merge-result PR identity when a large connection requires legacy transport', () => {
+  f.config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
+  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Merge CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  const data = snapshotFixture(f);
+  data.repository.pullRequest.reviews.pageInfo.hasNextPage = true;
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => args?.[1] === 'graphql' ? JSON.stringify({ data }) : transport(command, args, options));
+  const ci = { ...nativeCiEvidence(), identity: 'merge-result' as const, pr: '17', base_sha: f.pull.base.sha };
+  f.ciSpy.mockReturnValue(ci);
+  expect(githubDeliverySnapshot(settings(), 17).ci).toBe(ci);
+  expect(f.ciSpy).toHaveBeenCalledWith(settings(), { sha: f.pull.head.sha, pr: '17' });
+});
