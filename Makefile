@@ -1,7 +1,7 @@
 .PHONY: help setup dependencies build typecheck lint test duplicates deadcode health quick check ci-check references
 
 help:
-	@printf '%s\n' 'Repository: make setup | quick | check | build | typecheck | lint | test | duplicates | deadcode | health | references' 'Hosted CI: make ci-check PHASE=identity|install|gates|summary' 'Factory commands: i247 --help'
+	@printf '%s\n' 'Repository: make setup | check | quick | build | typecheck | lint | test | duplicates | deadcode | health | references' 'Hosted CI: make ci-check PHASE=identity|install|gates|summary' 'Factory commands: i247 --help'
 
 setup:
 	@sh scripts/check-prerequisites.sh

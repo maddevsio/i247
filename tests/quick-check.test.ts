@@ -10,7 +10,7 @@ it('runs static checks then related tests including tracked and untracked paths'
   execute.mockReturnValueOnce({ status: 0, stdout: 'base\n' }).mockReturnValueOnce({ status: 0, stdout: 'src/a.ts\0' }).mockReturnValueOnce({ status: 0, stdout: 'src/a.ts\0tests/new.test.ts\0' });
   expect(quickCheck(execute)).toBe(true);
   expect(execute.mock.calls.slice(3, 9).map(call => call[1][1])).toEqual(['adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate']);
-  expect(execute.mock.calls.at(-1)).toEqual(['npm', ['exec', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', 'src/a.ts', 'tests/new.test.ts']]);
+  expect(execute.mock.calls.at(-1)).toEqual(['npm', ['exec', '--', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', 'src/a.ts', 'tests/new.test.ts']]);
 });
 it('fails closed at git and static boundaries and omits tests for no changes', () => {
   const execute = vi.fn().mockReturnValue({ status: 0, stdout: '', stderr: '' });
