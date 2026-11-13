@@ -1,3 +1,4 @@
+import * as nativeCi from '../src/ci.js';
 import { assertBudget } from './github-budget.js';
 import * as child from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -88,7 +89,9 @@ it('reobserves after durable retirement and refuses a draft before retiring rece
   expect(() => githubDelivery(settings(), 17, observations).readiness()).toThrow('Delivery blocked');
 });
 
-it.each(['reviews', 'labels', 'suites', 'checks'])('retains existing paginated readers for large %s connections', field => {
+it.each(['reviews', 'labels', 'suites', 'checks'].flatMap(field => ['success', 'failure', 'pending'].map(status => ({ field, status }))))('preserves $status readiness for large $field connections', ({ field, status }) => {
+  f.checks[0].status = status === 'pending' ? 'in_progress' : 'completed';
+  f.checks[0].conclusion = status === 'failure' ? 'failure' : 'success';
   const data = snapshotFixture(f);
   const pull = data.repository.pullRequest;
   const suites = pull.commits.nodes[0].commit.checkSuites;
@@ -99,7 +102,10 @@ it.each(['reviews', 'labels', 'suites', 'checks'])('retains existing paginated r
   f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => args?.[1] === 'graphql' ? JSON.stringify({ data }) : transport(command, args, options));
-  expect(githubDeliverySnapshot(settings(), 17).ci?.status).toBe('success');
+  const expected = prStatus(settings(), observePr(settings(), 17), nativeCi.ciSnapshot(settings(), { sha: f.pull.head.sha }));
+  const snapshot = githubDeliverySnapshot(settings(), 17);
+  expect(snapshot.ci?.status).toBe(status);
+  expect(prStatus(settings(), snapshot.facts, snapshot.ci)).toEqual(expected);
   const cache = new Map([[f.pull.head.sha, nativeCiEvidence()]]);
   expect(githubDeliverySnapshot(settings(), 17, cache).ci).toBe(cache.get(f.pull.head.sha));
   f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.pop();
@@ -143,4 +149,40 @@ it.each(['validation', 'transport', 'json'])('falls back for expected %s observa
   f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   expect(githubDeliverySnapshot(settings(), 17).ci?.status).toBe('success');
   expect(f.ciSpy).toHaveBeenCalledOnce();
+});
+
+it.each(['success', 'pending', 'failure'])('matches legacy %s readiness when extra workflow runs require more reads', status => {
+  f.boardCiSpy.mockRestore(); f.ciSpy.mockRestore();
+  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  const evidence = nativeCiEvidence();
+  evidence.run.status = status === 'pending' ? 'in_progress' : 'completed';
+  evidence.run.conclusion = status === 'success' ? 'success' : 'failure';
+  evidence.jobs[0].status = evidence.run.status; evidence.jobs[0].conclusion = evidence.run.conclusion;
+  const newerRun = { ...evidence.run, id: 99, status: 'completed', conclusion: 'failure', html_url: 'https://github.com/run/99' };
+  const newerJob = { ...evidence.jobs[0], id: 199, run_id: 99, status: 'completed', conclusion: 'failure', html_url: 'https://github.com/job/199' };
+  const data = snapshotFixture(f);
+  const suites = data.repository.pullRequest.commits.nodes[0].commit.checkSuites.nodes;
+  suites[0].status = evidence.run.status.toUpperCase(); suites[0].conclusion = evidence.run.conclusion.toUpperCase();
+  suites[0].checkRuns.nodes[0].status = evidence.jobs[0].status.toUpperCase();
+  suites[0].checkRuns.nodes[0].conclusion = evidence.jobs[0].conclusion.toUpperCase();
+  const newerSuite = structuredClone(suites[0]);
+  newerSuite.workflowRun.url = newerRun.html_url; newerSuite.status = 'COMPLETED'; newerSuite.conclusion = 'FAILURE';
+  Object.assign(newerSuite.checkRuns.nodes[0], { status: 'COMPLETED', conclusion: 'FAILURE', url: newerJob.html_url, detailsUrl: newerJob.html_url });
+  suites.push(newerSuite);
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => args?.[1] === 'graphql' ? JSON.stringify({ data }) : transport(command, args, options));
+  vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
+    const endpoint = String(args!.at(-1));
+    const job = endpoint.includes('/99/') ? newerJob : evidence.jobs[0];
+    const value = endpoint.includes('/workflows/') ? { total_count: 2, workflow_runs: [newerRun, evidence.run] }
+      : endpoint.includes('/jobs?') ? { total_count: 1, jobs: [job] } : endpoint.endsWith('/99') ? newerRun : evidence.run;
+    return { status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof child.spawnSync>;
+  });
+  const legacy = prStatus(settings(), observePr(settings(), 17), nativeCi.ciSnapshot(settings(), { sha: f.pull.head.sha }));
+  withGithubCommand(() => {
+    const snapshot = githubDeliverySnapshot(settings(), 17);
+    expect(snapshot.ci?.status).toBe(status);
+    expect(prStatus(settings(), snapshot.facts, snapshot.ci)).toEqual(legacy);
+    expect(commandAccounting()).toMatchObject({ graphql: 1, rest: status === 'success' ? 1 : 2 });
+  });
 });

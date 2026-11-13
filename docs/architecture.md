@@ -49,6 +49,10 @@ one GraphQL request (176 bounded connection nodes, estimated one primary point).
 Large connections fall back to the previous paginated readers and their existing
 refusals; inconsistent candidate identities refuse. Native CI
 retains the independent REST job-attempt membership verification used by the board;
-GraphQL CheckRun does not expose an attempt. Already verified exact-head CI in the
+GraphQL CheckRun does not expose an attempt. The normal candidate snapshot therefore
+uses at most two calls: one GraphQL query and one REST attempt-membership check.
+Pagination and additional workflow runs are exceptional paths that make extra
+reads while preserving existing readiness verdicts and refusals; the normal-path
+budget does not create a new refusal condition. Already verified exact-head CI in the
 same command is reused. Publication mutations and their safety readbacks remain
 separate from this read snapshot.

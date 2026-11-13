@@ -5,7 +5,7 @@ import * as graphql from './github-graphql.js';
 import { decodeDeliverySnapshot } from './github-delivery-schema.js';
 import type { ReadinessConfig } from './pr-observation.js';
 
-/** One owned query for candidate facts; incomplete collections always refuse. */
+/** One owned candidate query; large collections use the legacy complete readers. */
 export function deliverySnapshotQuery(pr: number, number: number) {
   return `query($owner:String!,$name:String!){viewer{login} repository(owner:$owner,name:$name){
     issue(number:${number}){number body url}
