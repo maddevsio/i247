@@ -296,7 +296,7 @@ include each verb's body field and example. Body bytes after the closing
 `---` line are preserved, including leading/trailing whitespace and line endings.
 Front matter accepts scalar values only; quote numeric IDs because the shared
 schema requires decimal strings. Boolean switches use YAML booleans. Duplicate
-keys, aliases, custom tags, nested values and body fields in front matter refuse.
+keys, aliases, all explicit YAML tags, nested values and body fields in front matter refuse.
 Keep role/session in startup flags. File extensions do not select the encoding:
 a leading `---` line detects Markdown; otherwise input is JSON. Use
 `--input-format json|markdown` to select explicitly, including with `--input -`.

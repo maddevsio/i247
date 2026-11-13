@@ -46,6 +46,16 @@ it.each([
   expect(() => markdown.markdownRequest('task-result', source)).toThrow();
 });
 
+it.each([
+  'project: !!str i247', 'project: !<tag:yaml.org,2002:str> i247',
+  '!!str project: i247', '!<tag:yaml.org,2002:str> project: i247',
+  '!!map\nproject: i247', 'project: ! i247',
+])('refuses explicit YAML tags at the request boundary: %s', front => {
+  const read = vi.spyOn(fs, 'readFileSync').mockReturnValue(`---\n${front}\n---\nbody`);
+  try { expect(() => requestValues('task-result', { input: '-' }, ['task-result'])).toThrow('Explicit YAML tags'); }
+  finally { read.mockRestore(); }
+});
+
 it('supports closing delimiter at EOF and rejects unsupported verbs', () => {
   expect(markdown.markdownRequest('task-result', '---\nproject: i247\n---')).toEqual({ project: 'i247', summary: '' });
   expect(() => markdown.markdownRequest('board', '---\nproject: i247\n---\nbody')).toThrow('not supported');
@@ -72,7 +82,7 @@ it('enforces schema types, selectors, identity and format options at the shared 
 
 it('prints one refusal line for front matter type errors through the real CLI', async () => {
   const { spawnSync } = await import('node:child_process');
-  for (const front of ['issue: 289', 'project: !unsafe value', 'unknown: false', '? [complex]\n: key']) {
+  for (const front of ['issue: 289', 'project: !unsafe value', 'project: !!str i247', 'project: !<tag:yaml.org,2002:str> i247', 'unknown: false', '? [complex]\n: key']) {
     const result = spawnSync('bin/i247', ['task-result', '--input', '-'], { input: `---\n${front}\n---\n"body"\n`, encoding: 'utf8' });
     expect(result).toMatchObject({ status: 2, stdout: '' });
     expect(result.stderr).toMatch(/^refused: [^\n]+\ngithub calls: [^\n]+\n$/);
