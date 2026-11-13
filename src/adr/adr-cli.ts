@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { loadConfig } from '../config/config-file.js';
 import * as catalog from './adr-catalog.js';
 import { projectAdrRoot } from './adr-project.js';
-import { newAdr, supersedeAdr } from './adr-write.js';
+import { archiveAdr, newAdr, supersedeAdr } from './adr-write.js';
 import { facts } from '../output/text.js';
 import type { CliContext } from '../cli/cli-input.js';
 
@@ -13,12 +13,13 @@ export function runAdrCli(context: CliContext) {
   const config = loadConfig(values.config);
   if (!Object.hasOwn(config.projects, values.project!)) throw new Error('Unknown project');
   const root = projectAdrRoot(config.projects[values.project!]);
-  const result = execute(root, command, ids, values);
+  const result = execute(root, command, ids, values, config.projects[values.project!].root);
   output(result, () => typeof result === 'string' ? result : facts({ result }).join('\n') + '\n');
 }
 
-function execute(root: string, command: string, ids: string[], values: CliContext['values']) {
-  if (command === 'check') return { valid: catalog.validateAdrCatalog(root) };
+function execute(root: string, command: string, ids: string[], values: CliContext['values'], projectRoot: string) {
+  if (command === 'check') return { valid: catalog.validateAdrCatalog(root, projectRoot) };
+  if (command === 'archive') return archiveAdr(root, ids[0]);
   if (command === 'supersede') return supersedeAdr(root, ids[0], ids[1]);
   if (command === 'new') {
     return newAdr(root, values.title!, values.tags!.split(',').map(tag => tag.trim()));

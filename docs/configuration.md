@@ -64,7 +64,7 @@ adding a network request. No installation assumes the default is `main`.
 
 Use `i247 config reference` for schema keys, types, defaults and operational flags,
 `i247 config show` for effective operational values, and the
-[commented example](../examples/factory.yaml) for installation structure. The [operating-policy ADR](adr/active/0023-operating-policy-and-protocol.md)
+[commented example](../examples/factory.yaml) for installation structure. The [operating-policy ADR](adr/active/operating-policy-and-protocol.md)
 records the invariant boundary and deferred migration areas under #174.
 
 # Task priorities

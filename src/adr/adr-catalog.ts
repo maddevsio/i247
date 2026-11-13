@@ -1,8 +1,8 @@
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { adrIndex } from './adr-index.ts';
 import { parseAdr } from './adr-document.ts';
+import { validateAdrReferences, validateProjectAdrReferences } from './adr-references.ts';
 import type { Adr } from './adr-schema.ts';
 
 function readCatalog(root: string, catalog: string, tags: string[]) {
@@ -10,7 +10,7 @@ function readCatalog(root: string, catalog: string, tags: string[]) {
     const file = join(root, catalog, name);
     try {
       const adr = parseAdr(readFileSync(file, 'utf8'));
-      if (!new RegExp(`^${adr.id}-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$`).test(name)) throw new Error('1: invalid ADR filename');
+      if (name !== `${adr.id}.md`) throw new Error('1: invalid ADR filename');
       if ((adr.status === 'accepted') !== (catalog === 'active')) throw new Error('1: status/catalog mismatch');
       if (adr.tags.some(tag => !tags.includes(tag))) throw new Error('1: unknown tag');
       if ((adr.status === 'superseded') !== (adr.superseded_by !== null)) throw new Error('1: invalid superseded_by for status');
@@ -41,14 +41,13 @@ export function readAdrCatalog(root: string) {
   const tags = z.array(z.string().min(1)).min(1).parse(JSON.parse(readFileSync(join(root, 'tags.json'), 'utf8')));
   const records = ['active', 'archived'].flatMap(catalog => readCatalog(root, catalog, tags));
   validateLinks(records);
+  const ids = new Set(records.map(record => record.id));
+  for (const record of records) validateAdrReferences(record.file, ids, true);
   return records;
 }
 
-export function validateAdrCatalog(root: string, writeIndex = false) {
+export function validateAdrCatalog(root: string, projectRoot?: string) {
   const records = readAdrCatalog(root);
-  const index = adrIndex(records);
-  const path = join(root, 'README.md');
-  if (writeIndex) writeFileSync(path, index);
-  if (readFileSync(path, 'utf8') !== index) throw new Error(`${path}:1: stale index list`);
+  if (projectRoot) validateProjectAdrReferences(projectRoot, new Set(records.map(record => record.id)));
   return records.length;
 }
