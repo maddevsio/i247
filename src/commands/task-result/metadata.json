@@ -4,5 +4,6 @@
   "description": "Publish your result for the current PR head",
   "permission": "work.submit",
   "order": 19,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

@@ -9,6 +9,7 @@ export interface Registration {
   order: number;
   fields?: Record<string, z.ZodType>;
   releasedWriter?: boolean;
+  globalOptions?: boolean;
   load: () => Promise<(context: CliContext) => void | Promise<void>>;
 }
 

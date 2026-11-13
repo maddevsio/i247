@@ -4,5 +4,6 @@
   "description": "Assign current issue work or independent decision",
   "permission": "github.update",
   "order": 16,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

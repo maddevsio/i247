@@ -3,5 +3,6 @@
   "inputs": "--project id [--config path] --role id --session actual-thread-id --input-file operation.json",
   "description": "Publish authorized assignment, reconciliation, progress or retry",
   "permission": "github.update",
-  "order": 9
+  "order": 9,
+  "globalOptions": true
 }

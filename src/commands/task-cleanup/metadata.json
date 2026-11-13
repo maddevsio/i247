@@ -4,5 +4,6 @@
   "description": "Remove your own worktree and branch after verified delivery",
   "permission": null,
   "order": 26,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

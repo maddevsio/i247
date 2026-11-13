@@ -3,5 +3,6 @@
   "inputs": "--project id [--config path] --role id --session actual-thread-id --input-file decision.json",
   "description": "Publish your assigned independent decision or revoke it",
   "permission": "github.decision",
-  "order": 10
+  "order": 10,
+  "globalOptions": true
 }

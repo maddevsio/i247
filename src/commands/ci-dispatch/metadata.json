@@ -4,5 +4,6 @@
   "description": "Request exact-head CI through the shared recoverable dispatch",
   "permission": null,
   "order": 7,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

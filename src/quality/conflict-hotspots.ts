@@ -14,7 +14,7 @@ export function conflictHotspots(since: string, cwd = process.cwd(), now = Date.
   };
   const counts = new Map<string, number>();
   const start = new Date(now - milliseconds).toISOString();
-  const merges = git(['log', '--all', '--merges', `--since=${start}`, '--format=%H']).trim().split('\n').filter(Boolean);
+  const merges = git(['log', '--all', '--merges', '--max-parents=2', `--since=${start}`, '--format=%H']).trim().split('\n').filter(Boolean);
   for (const merge of merges) {
     const files = git(['show', '--format=', '--remerge-diff', '--name-only', '-z', merge]).split('\0').filter(Boolean);
     for (const file of new Set(files)) counts.set(file, (counts.get(file) ?? 0) + 1);

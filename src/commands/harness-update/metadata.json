@@ -3,5 +3,6 @@
   "inputs": "[--runtime path] --config path [--ref origin/main]",
   "description": "Activate a verified runtime update",
   "permission": null,
-  "order": 33
+  "order": 33,
+  "globalOptions": true
 }

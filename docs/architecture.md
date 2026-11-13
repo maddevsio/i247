@@ -76,3 +76,9 @@ separate from this read snapshot.
 file with a manual merge resolution once per merge, ordered by count then path.
 Durations accept positive integer seconds, minutes, hours, days or weeks (`s/m/h/d/w`).
 Use `--format json` for the same counts as structured data.
+
+New verb flags are scoped to that verb; existing registrations explicitly retain
+the legacy global option vocabulary for compatibility. Command entry modules
+only register side effects and cannot export symbols; the organisation gate
+enforces this boundary. The hotspot report skips octopus merges because Git
+cannot produce remerge diffs for them.

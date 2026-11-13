@@ -28,6 +28,12 @@ it('counts manual resolutions, excludes clean merges and respects the duration',
     git('checkout', '-qb', 'clean'); writeFileSync(join(directory.path, 'clean.txt'), 'clean');
     git('add', '.'); git('commit', '-qm', 'clean');
     git('checkout', '-q', 'main'); git('merge', '--no-ff', 'clean', '-m', 'clean merge');
+    for (const side of ['octopus-one', 'octopus-two']) {
+      git('checkout', '-qb', side, 'main');
+      writeFileSync(join(directory.path, side), side); git('add', '.'); git('commit', '-qm', side);
+    }
+    git('checkout', '-q', 'main'); git('merge', '--no-ff', 'octopus-one', 'octopus-two', '-m', 'octopus');
+    expect(git('show', '--format=', '--remerge-diff', '--name-only', '-z', 'HEAD')).toContain('Skipping remerge-diff for octopus merges');
     const previous = process.cwd();
     process.chdir(directory.path);
     let report;

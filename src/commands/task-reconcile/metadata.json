@@ -4,5 +4,6 @@
   "description": "Acknowledge changed requirements as the current owner",
   "permission": "github.update",
   "order": 17,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

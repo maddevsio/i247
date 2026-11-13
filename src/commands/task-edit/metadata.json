@@ -4,5 +4,6 @@
   "description": "Edit requirements or state preserving metadata; only supervisor may leave backlog",
   "permission": "github.update",
   "order": 27,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

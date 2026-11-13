@@ -83,10 +83,11 @@ export function schemaFlags(command: string) {
     .map(([key, schema]) => `${schema.isOptional() ? '[' : ''}--${key}${booleanField(schema) ? '' : ' value'}${schema.isOptional() ? ']' : ''}`).join(' ');
 }
 
-export function cliOptions(): Record<string, { type: 'string' | 'boolean' }> {
-  const names = new Set(['help', 'schema', 'input', 'input-format', 'default-config', 'db', 'task', ...Object.values(definitions).flatMap(schema => Object.keys(schema.shape))]);
+export function cliOptions(command?: string): Record<string, { type: 'string' | 'boolean' }> {
+  const selected = metadata.filter(entry => command === undefined || entry.globalOptions || entry.name === command).map(entry => definitions[entry.name]);
+  const names = new Set(['help', 'schema', 'input', 'input-format', 'default-config', 'db', 'task', ...selected.flatMap(schema => Object.keys(schema.shape))]);
   names.delete('command');
-  const booleanNames = new Set(Object.values(definitions).flatMap(schema => Object.entries(schema.shape).filter(([, field]) => booleanField(field)).map(([name]) => name)));
+  const booleanNames = new Set(selected.flatMap(schema => Object.entries(schema.shape).filter(([, field]) => booleanField(field)).map(([name]) => name)));
   return Object.fromEntries([...names].map(name => [name, { type: booleanNames.has(name) || ['help', 'schema'].includes(name) ? 'boolean' : 'string' }]));
 }
 

@@ -4,5 +4,6 @@
   "description": "Guarded merge and verified issue closure",
   "permission": "github.update",
   "order": 23,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

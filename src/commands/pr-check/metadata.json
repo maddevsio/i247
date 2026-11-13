@@ -4,5 +4,6 @@
   "description": "Check delivery prerequisites",
   "permission": "github.update",
   "order": 8,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

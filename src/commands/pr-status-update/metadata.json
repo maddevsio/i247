@@ -4,5 +4,6 @@
   "description": "Publish managed readiness as the configured sole body writer",
   "permission": "github.update",
   "order": 14,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

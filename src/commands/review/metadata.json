@@ -4,5 +4,6 @@
   "description": "Publish canonical review comment and current-cycle decision",
   "permission": "review.record",
   "order": 20,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

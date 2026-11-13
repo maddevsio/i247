@@ -3,5 +3,6 @@
   "inputs": "--project id [--config path] [--format text|json|html]",
   "description": "Read project tasks and next actions in one overview",
   "permission": null,
-  "order": 30
+  "order": 30,
+  "globalOptions": true
 }

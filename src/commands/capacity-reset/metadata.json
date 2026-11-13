@@ -3,5 +3,6 @@
   "inputs": "--project id --provider name --role id --session id [--retry]",
   "description": "Coordinator consumes one banked quota reset with durable intent and explicit retry",
   "permission": "capacity.snapshot",
-  "order": 13
+  "order": 13,
+  "globalOptions": true
 }

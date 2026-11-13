@@ -3,5 +3,6 @@
   "inputs": "--project id [--config path] --issue N [--attachments dir] [--format text|json]",
   "description": "Read current owner and next action; JSON has full details",
   "permission": null,
-  "order": 4
+  "order": 4,
+  "globalOptions": true
 }

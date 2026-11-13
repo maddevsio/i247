@@ -4,5 +4,6 @@
   "description": "Start your current assignment",
   "permission": "work.submit",
   "order": 18,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

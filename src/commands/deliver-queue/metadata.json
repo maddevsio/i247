@@ -4,5 +4,6 @@
   "description": "Prepare clean base merges and deliver approved candidates in priority order; report blocked items",
   "permission": "github.update",
   "order": 29,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

@@ -4,5 +4,6 @@
   "description": "Record the configured independent decision",
   "permission": "github.decision",
   "order": 21,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

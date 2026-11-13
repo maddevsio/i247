@@ -3,5 +3,6 @@
   "inputs": "<command> [--role id] --project id [--config path]",
   "description": "Read executable input schema",
   "permission": null,
-  "order": 3
+  "order": 3,
+  "globalOptions": true
 }

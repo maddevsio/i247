@@ -3,5 +3,6 @@
   "inputs": "[--format text|json|html]",
   "description": "Print reviewed per-verb REST/GraphQL request and cost fixtures",
   "permission": null,
-  "order": 35
+  "order": 35,
+  "globalOptions": true
 }

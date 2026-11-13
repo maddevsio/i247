@@ -4,5 +4,6 @@
   "description": "Release current role assignment",
   "permission": "github.update",
   "order": 22,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }

@@ -4,5 +4,6 @@
   "description": "Evaluate scoped exact-candidate delivery gate",
   "permission": "github.update",
   "order": 15,
-  "releasedWriter": true
+  "releasedWriter": true,
+  "globalOptions": true
 }
