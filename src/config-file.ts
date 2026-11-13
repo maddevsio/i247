@@ -18,7 +18,9 @@ export function loadConfig(path: string): FactoryConfig {
   const cached = snapshots.getStore()?.get(key);
   if (cached) return structuredClone(cached);
   let config = readTrackedConfig(path);
-  for (const id of Object.keys(config.projects)) config = applyOperational(config, id, store.readOperational(config, id, path));
+  for (const id of Object.keys(config.projects)) {
+    if (config.projects[id].operational) config = applyOperational(config, id, store.readOperational(config, id, path));
+  }
   snapshots.getStore()?.set(key, structuredClone(config));
   return config;
 }
