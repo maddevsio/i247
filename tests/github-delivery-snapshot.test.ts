@@ -84,6 +84,8 @@ it('reobserves after durable retirement and refuses a draft before retiring rece
   f.pull.draft = false;
   expect(() => githubDelivery(settings(), 17).readiness()).toThrow('Delivery blocked');
   expect(f.state().requests[0].publication!.status).toBe('superseded');
+  const observations = { ci: new Map(), briefs: new Map(), candidate: observePr(settings(), 17) };
+  expect(() => githubDelivery(settings(), 17, observations).readiness()).toThrow('Delivery blocked');
 });
 
 it.each(['reviews', 'labels', 'suites', 'checks'])('retains existing paginated readers for large %s connections', field => {
