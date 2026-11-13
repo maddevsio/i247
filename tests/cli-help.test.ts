@@ -39,7 +39,7 @@ it.each(commandCatalog)('parses the advertised $name usage', entry => {
   const args = entry.inputs.replaceAll('[', '').replaceAll(']', '').split(/\s+/)
     .map(token => token.split('|')[0]!).map(token => token === '<command>' ? 'task-update' : token);
   const parsed = cliInput([entry.name, ...args], () => {});
-  const positionals = entry.name === 'command-help' ? ['command-help', 'task-update']
+  const positionals = entry.name === 'adr' ? ['adr', '<subcommand>', '<id>', '<replacement-id>'] : entry.name === 'command-help' ? ['command-help', 'task-update']
     : ['task-update', 'task-decision'].includes(entry.name) ? ['github-call', entry.name === 'task-update' ? 'github.update' : 'github.decision'] : [entry.name];
   expect(parsed.positionals).toEqual(positionals);
 });

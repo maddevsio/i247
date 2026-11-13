@@ -9,7 +9,7 @@ export const adrSchema = z.strictObject({
   date: z.iso.date(),
   tags: z.array(text).min(1),
   decided_by: text,
-  issues: z.array(z.url().regex(/^https:\/\/github\.com\/maddevsio\/project-24-7\/issues\/\d+$/)).min(1),
+  issues: z.array(z.url().regex(/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/issues\/\d+$/)).min(1),
   supersedes: z.array(identifier),
   superseded_by: identifier.nullable(),
 });
