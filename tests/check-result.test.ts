@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { checkBrief, checkMarkdown, parseCheckResult } from '../src/check-result.js';
 import { checkFixture, checkStage } from './check-fixture.js';
 
-it('renders one coherent result for agents and humans including stats and escaped diagnostics', () => {
+it('renders one coherent result for agents and humans including stats and fenced diagnostics', () => {
   const report = checkFixture();
   report.stages[4].metrics = { tests: 20, statements: 100, branches: 100, functions: 100, lines: 100 };
   const brief = checkBrief(report);
@@ -19,7 +19,7 @@ it('renders one coherent result for agents and humans including stats and escape
   report.stages[1] = { ...checkStage('install', 'failed'), duration_ms: null, diagnostic: '<bad> & | `code`\ntry again' };
   report.stages[2].status = 'skipped'; report.stages[3].status = 'unknown';
   expect(checkBrief(report)).toMatchObject({ status: 'failure', identity: 'feature · aaaaaaa', failed_stage: 'install', next: expect.stringContaining('Fix install') });
-  expect(checkMarkdown(checkBrief(report))).toContain('&lt;bad&gt; &amp; &#124; &#96;code&#96;<br>try again');
+  expect(checkMarkdown(checkBrief(report))).toContain('Failed stage: install.\n\n```\n<bad> & | `code`\ntry again\n```\n');
   report.stages = [checkStage('install')];
   expect(checkBrief(report).status).toBe('unknown');
   report.expected_stages = [];
@@ -46,4 +46,19 @@ it('rejects missing, stale and malformed untrusted reports rather than presentin
   }
   expect(parseCheckResult({ ...base, stages: [checkStage('same'), checkStage('same')] }, base)).toBeNull();
   expect(parseCheckResult({ ...base, stages: [{ ...checkStage('tests'), diagnostic: 'bad', duration_ms: null, metrics: { tests: 2, report: 'partial' } }] }, base)).not.toBeNull();
+});
+
+it.each([
+  ['plain failure', '```'],
+  ['- Expected\n+ Received\n  50| <value> & `code` > 0\n     | ^', '```'],
+  ['before\n```\n````` trailing\n```\nafter', '``````'],
+  ['', '```'],
+  ['ends in a newline\n', '```'],
+])('preserves the diagnostic %j inside a fence longer than every backtick run', (diagnostic, fence) => {
+  const report = checkFixture();
+  report.stages[4] = { ...checkStage('tests', 'failed'), diagnostic };
+  const markdown = checkMarkdown(checkBrief(report));
+  const expected = `Failed stage: tests.\n\n${fence}\n${diagnostic}\n${fence}\n\n`;
+  expect(markdown).toContain(expected);
+  expect(markdown.slice(markdown.indexOf(expected) + expected.length)).toMatch(/^\| Stage \|/);
 });
