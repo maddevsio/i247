@@ -1,0 +1,54 @@
+{
+  "observations": [
+    "adr",
+    "briefing",
+    "command-help",
+    "task-status",
+    "pr-status",
+    "capacity",
+    "board",
+    "github-inventory",
+    "owner-report",
+    "handover",
+    "ci-status"
+  ],
+  "lifecycle": [
+    "task-assign",
+    "task-reconcile",
+    "task-start",
+    "task-release",
+    "task-ready",
+    "task-cleanup"
+  ],
+  "creation-runtime": [
+    "task-new",
+    "task-edit",
+    "finding",
+    "metadata-migrate",
+    "verify",
+    "harness-install",
+    "harness-update",
+    "harness-rollback"
+  ],
+  "results": [
+    "task-update",
+    "task-result"
+  ],
+  "review": [
+    "review",
+    "task-decision"
+  ],
+  "acceptance": [
+    "decide"
+  ],
+  "readiness": [
+    "pr-status-update",
+    "pr-check",
+    "task-deliver"
+  ],
+  "delivery": [
+    "deliver",
+    "deliver-queue",
+    "ci-dispatch"
+  ]
+}

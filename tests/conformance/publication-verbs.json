@@ -16,5 +16,6 @@
   "pr-status-update",
   "ci-dispatch",
   "pr-check",
-  "task-deliver"
+  "task-deliver",
+  "deliver-queue"
 ]

@@ -1,7 +1,8 @@
+import groups from './conformance/groups.json' with { type: 'json' };
 import { readScenarios } from './conformance/data.js';
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import { runScenario, binaryVerbs } from './conformance/runner.js';
+import { binaryVerbs } from './conformance/runner.js';
 
 const scenarios = readScenarios();
 describe('built i247 black-box conformance', () => {
@@ -12,6 +13,7 @@ describe('built i247 black-box conformance', () => {
     const verbs = binaryVerbs();
     const publications = JSON.parse(readFileSync('tests/conformance/publication-verbs.json', 'utf8')) as string[];
     expect(verbs.length).toBeGreaterThan(0);
+    expect(Object.values(groups).flat().sort()).toEqual(verbs);
     expect([...new Set(scenarios.map(s => s.verb))].sort()).toEqual(verbs);
     for (const verb of verbs) {
       for (const kind of ['success', 'refusal', ...(publications.includes(verb) ? ['retry'] : [])]) {
@@ -19,5 +21,4 @@ describe('built i247 black-box conformance', () => {
       }
     }
   });
-  it.each(scenarios)('$verb / $kind / $name', runScenario, 60000);
 });

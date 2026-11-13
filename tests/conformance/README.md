@@ -1,6 +1,6 @@
 # i247 conformance scenarios
 
-Run `make test TEST_ARGS=tests/conformance.test.ts`. The normal test pre-step builds
+Run `make test TEST_ARGS='tests/conformance*.test.ts'`. The normal test pre-step builds
 `dist/main.js`; the suite executes that compiled CLI in child processes. It never
 loads application modules. `make check` and CI run this suite alongside unit tests.
 
@@ -40,3 +40,13 @@ input, isolated from the live repository by the fake transport. Do not update
 persisted evidence/digests by global text replacement after a repository rename.
 Add new recordings as data with explicit expected requests and meaningful outputs;
 never import `src` or add production test hooks to make a scenario pass.
+
+Scenarios are partitioned by verb into eight test files using `groups.json`. The
+catalog test verifies this is a complete, nonoverlapping partition. Each group
+prints its elapsed wall time and scenario names, so CI exposes the longest file
+without a separate reporter. Vitest retains its configured worker cap.
+
+Child Node processes share Node's ordinary compilation cache within a group;
+this avoids repeatedly compiling the built CLI's modules. The cache is disposable
+and removed after the file. Other executables can ignore that environment setting.
+GitHub mutation spacing, clocks, process timeouts and quality gates are unchanged.

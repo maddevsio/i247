@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync,
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { z } from 'zod';
-import { expect } from 'vitest';
+import { afterAll, expect } from 'vitest';
 
 export type Scenario = {
   verb: string; name: string; kind: 'success' | 'refusal' | 'retry';
@@ -15,11 +15,14 @@ export type Scenario = {
   attempts?: { exit: number; stderr?: string; output?: unknown }[];
   expected: { exit: number; stderr?: string; output?: unknown };
 };
+// Reuse Node's ordinary module bytecode across binary invocations in this file.
+const compilationCache = mkdtempSync(join(tmpdir(), 'i247-conformance-bytecode-'));
+afterAll(() => rmSync(compilationCache, { recursive: true, force: true }));
 const binary = resolve(process.env.I247_CONFORMANCE_BINARY ?? 'tests/conformance/i247-built');
 
 function launch(args: string[], root: string, input?: unknown) {
   const env = { PATH: `${root}/bin:${process.env.PATH}`, HOME: root, XDG_CACHE_HOME: `${root}/cache`,
-    HARNESS_RUNTIME: `${root}/runtime`, I247_CONFORMANCE_ROOT: root, I247_CONFORMANCE_NODE: process.execPath, LANG: 'C.UTF-8' };
+    HARNESS_RUNTIME: `${root}/runtime`, NODE_COMPILE_CACHE: compilationCache, I247_CONFORMANCE_ROOT: root, I247_CONFORMANCE_NODE: process.execPath, LANG: 'C.UTF-8' };
   return spawnSync(binary, args, { cwd: root, env, input: input === undefined ? '' : JSON.stringify(input),
     encoding: 'utf8', timeout: 30000, maxBuffer: 8 * 1024 * 1024 });
 }
