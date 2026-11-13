@@ -31,6 +31,11 @@ export const configSchema = z.strictObject({
   t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/) }).optional(),
   projects: dictionary(z.strictObject({
     root: text,
+    ci: z.strictObject({
+      runners: z.number().int().positive().default(1),
+      precedence: z.enum(['always', 'cancel-when-saturated', 'never']).default('always'),
+      localCheck: z.enum(['full', 'quick']).default('full'),
+    }).prefault({}),
     decisions: text.default('docs/adr'),
     policy: policySchema.partial().prefault({}),
 

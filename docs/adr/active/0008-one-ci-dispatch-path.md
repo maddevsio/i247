@@ -5,7 +5,7 @@ status: "accepted"
 date: "2026-11-12"
 tags: ["ci"]
 decided_by: "product owner"
-issues: ["https://github.com/maddevsio/project-24-7/issues/246"]
+issues: ["https://github.com/maddevsio/project-24-7/issues/337", "https://github.com/maddevsio/project-24-7/issues/246"]
 supersedes: []
 superseded_by: null
 ---
@@ -19,7 +19,10 @@ superseded_by: null
 
 - CI dispatch — share queue dispatch through ci-dispatch.
 - Status guidance — suggest that path instead of raw workflow dispatch.
-- CI precedence — enforce in the shared path.
+- CI precedence — enforce in the shared path using projects.ci.precedence.
+- Default mode — always preserves existing precedence; never disables it.
+- Saturation mode — cancel-when-saturated applies precedence at queued plus running workflow count >= projects.ci.runners (default 1).
+- Missing observations — refuse incomplete capacity; never infer free capacity.
 
 ## Why
 
