@@ -16,7 +16,7 @@ type Prepared = { snapshot: CapacitySnapshot; observedAt: number; identity: stri
 const observations = new AsyncLocalStorage<Map<string, Prepared>>();
 
 export function throttleKey(config: FactoryConfig, projectId: string): string {
-  return projectId + '/' + repositoryStorageKey(config.projects[projectId].githubReadiness?.repository ?? '');
+  return projectId + '/' + repositoryStorageKey(config.projects[projectId].githubReadiness?.repository ?? 'undefined');
 }
 
 function digest(config: FactoryConfig, projectId: string) {

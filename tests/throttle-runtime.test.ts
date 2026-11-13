@@ -84,3 +84,13 @@ it('fences confirmed credential switches without clearing a restriction when ide
   await expectMode(config, 'narrow');
   await expect(runtime.throttleCapacity(config)).rejects.toThrow('observation required');
 });
+
+it('retains throttle history identity after repository rename and handles unconfigured repositories', () => {
+  const config = configuration();
+  const legacy = 'example/maddevsio/project-24-7';
+  expect(runtime.throttleKey(config, 'example')).toBe(legacy);
+  config.projects.example.githubReadiness!.repository = 'maddevsio/project-24-7';
+  expect(runtime.throttleKey(config, 'example')).toBe(legacy);
+  delete config.projects.example.githubReadiness;
+  expect(runtime.throttleKey(config, 'example')).toBe('example/undefined');
+});
