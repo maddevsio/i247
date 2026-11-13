@@ -57,5 +57,5 @@ i247 config reference --format html
 HTML prints the saved view path. Wildcards name dictionary members; `[]` names
 array items. Operational flags reflect schema metadata; array policies are
 replaced as whole values by `config set`.
-The [commented example](../examples/factory.yaml) and [schema](../src/config.ts)
+The [commented example](../examples/factory.yaml) and [schema](../src/config/config.ts)
 remain the owning sources.

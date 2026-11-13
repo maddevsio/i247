@@ -1,8 +1,8 @@
-import type { ciSnapshot } from '../ci.js';
-import { taskBrief } from '../task-brief.js';
-import { taskSummary } from '../task-candidate.js';
+import type { ciSnapshot } from '../ci/ci.js';
+import { taskBrief } from '../task/task-brief.js';
+import { taskSummary } from '../task/task-candidate.js';
 import { aliasText } from './agent-identity.js';
-import type { projectTaskStatus } from '../task-status.js';
+import type { projectTaskStatus } from '../task/task-status.js';
 import { text } from './text.js';
 export function renderTask(status: ReturnType<typeof projectTaskStatus> & { adrs?: { id: string; title: string }[] }, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
   const threadId = status.threadId;

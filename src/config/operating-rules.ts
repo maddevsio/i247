@@ -1,0 +1,22 @@
+import { z } from 'zod';
+import type { FactoryConfig } from './config.js';
+import { github } from '../pr/pr-observation.js';
+
+/** Expiry is observed from GitHub; failed observations never imply expiration. */
+export function operatingRules(project: FactoryConfig['projects'][string], role: string) {
+  return (project.operatingRules ?? []).filter(rule => rule.appliesTo.includes(role)).map(rule => {
+    let state: 'active' | 'expired' | 'unknown' = 'active';
+    if (rule.until) {
+      const [repository, number] = rule.until.split('#');
+      const repo = repository || project.githubReadiness?.repository;
+      state = 'unknown';
+      if (repo) {
+        try {
+          const issue = z.object({ state: z.enum(['open', 'closed']) }).parse(github(`repos/${repo}/issues/${number}`));
+          state = issue.state === 'closed' ? 'expired' : 'active';
+        } catch { /* Keep unavailable expiry unknown and the rule visible. */ }
+      }
+    }
+    return { ...rule, state, guidance: state === 'expired' ? 'remove from config' : 'follow rule; expiry must be observed before removal' };
+  });
+}

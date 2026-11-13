@@ -1,4 +1,4 @@
-import type { startupContext } from '../bootstrap.js';
+import type { startupContext } from '../bootstrap/bootstrap.js';
 import { renderBoard } from './board.js';
 import { facts, text } from './text.js';
 export function renderBriefing(source: ReturnType<typeof startupContext>): string {

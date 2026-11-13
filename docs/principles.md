@@ -39,7 +39,7 @@ See the [worker protocol](worker-protocol.md), [write commands](task-verbs.md),
 
 ## Communication
 
-The [canonical rule catalog](../src/communication-rules.json) owns communication
+The [canonical rule catalog](../src/bootstrap/communication-rules.json) owns communication
 text and applicability (`all`, `coordinator`, `supervisor`). `i247 briefing`
 selects the applicable rules for the caller; custom coordinator role names use
 the configured topology. Read the briefing at startup and from tick prompts.

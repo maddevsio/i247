@@ -1,0 +1,35 @@
+import { z } from 'zod';
+import { githubGraphqlRequest } from '../github/github-graphql.js';
+import type { ReadinessConfig } from './pr-observation.js';
+
+const page = { pageInfo: z.object({ hasNextPage: z.boolean().refine(value => !value, 'GraphQL label refresh exceeds the PR or label page limit; narrow the repository before retrying') }) };
+const schema = z.object({ repository: z.object({ label: z.object({ id: z.string() }), pullRequests: z.object({ ...page, nodes: z.array(z.object({
+  id: z.string(), number: z.number().int().positive(), baseRefName: z.string(), baseRefOid: z.string(), headRefOid: z.string(),
+  mergeable: z.string(), mergeStateStatus: z.string(), labels: z.object({ ...page, nodes: z.array(z.object({ id: z.string(), name: z.string() })) }),
+})) }) }) });
+
+/** One bounded bulk query and at most one aliased mutation; no readiness or body publication. */
+export function refreshOtherPrStateLabels(settings: ReadinessConfig, delivered: number, base: string) {
+  if (!settings.stateLabels) return;
+  const [owner, name] = settings.repository.split('/');
+  const desired = settings.stateLabels['needs-update'].name;
+  const query = `query($owner:String!,$name:String!,$label:String!){repository(owner:$owner,name:$name){label(name:$label){id} pullRequests(first:100,states:OPEN){pageInfo{hasNextPage} nodes{id number headRefOid baseRefOid baseRefName mergeable mergeStateStatus labels(first:10){pageInfo{hasNextPage} nodes{id name}}}}}}`;
+  const { repository } = schema.parse(githubGraphqlRequest(query, { owner: owner!, name: name!, label: desired }));
+  const managed = new Set(Object.values(settings.stateLabels).map(label => label.name));
+  const mutations: string[] = [];
+  for (const pull of repository.pullRequests.nodes) {
+    if (pull.number === delivered || pull.baseRefName !== base) continue;
+    // Delivery creates a new base commit absent from every other PR head at that
+    // instant, even with clean or unknown mergeability. Each PR's next own
+    // publication recomputes exact readiness; here only base labels are invalidated.
+    const labels = pull.labels.nodes;
+    const mutation = (operation: 'add' | 'remove', labelIds: string[]) => {
+      const input = `{labelableId:${JSON.stringify(pull.id)},labelIds:${JSON.stringify(labelIds)}}`;
+      mutations.push(`${operation}${pull.number}:${operation}Labels${operation === 'add' ? 'To' : 'From'}Labelable(input:${input}){clientMutationId}`);
+    };
+    if (!labels.some(label => label.name === desired)) mutation('add', [repository.label.id]);
+    const remove = labels.filter(label => managed.has(label.name) && label.name !== desired).map(label => label.id);
+    if (remove.length) mutation('remove', remove);
+  }
+  if (mutations.length) githubGraphqlRequest(`mutation{${mutations.join(' ')}}`, {});
+}
