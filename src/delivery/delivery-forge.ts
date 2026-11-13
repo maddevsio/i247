@@ -6,7 +6,7 @@ export type DeliveryPull = {
 };
 export interface DeliveryForge {
   readiness(): DeliveryPull;
-  compareBase(head: string): { ref: string; behind: number };
+  freshness(head: string): void;
   merge(head: string): void;
   pull(): DeliveryPull;
   cleanup(head: DeliveryPull['head']): string;

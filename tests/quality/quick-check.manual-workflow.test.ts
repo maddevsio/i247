@@ -15,7 +15,10 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(workflow['run-name']).toContain('PR #{0}');
   const steps = workflow.jobs.check.steps as { name?: string; uses?: string; if?: string; id?: string; with?: Record<string, string>; env?: Record<string, string>; run?: string }[];
   expect(workflow.jobs.check['runs-on']).toBe("${{ fromJSON(vars.CI_RUNS_ON || '[\"ubuntu-latest\"]') }}");
-  expect(steps[0].with?.ref).toBe('${{ github.sha }}');
+  expect(steps[0].with?.ref).toBe("${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}");
+  expect(workflow.on.workflow_dispatch.inputs.expected_merge.type).toBe('string');
+  expect(workflow.on.workflow_dispatch.inputs.expected_base.type).toBe('string');
+  expect(steps.find(step => step.name === 'conformance')?.if).toContain("inputs.expected_merge != ''");
   expect(steps[0].with?.['fetch-depth']).toBe(0);
   expect(steps.find(step => step.name === 'Verify candidate identity')?.run).toBe('make ci-check PHASE=identity');
   const install = steps.find(step => step.name === 'Install locked dependencies')!;

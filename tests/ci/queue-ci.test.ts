@@ -216,3 +216,19 @@ it('retains the same uncertain dispatch intent across a repository rename', () =
   expect(fs.readFileSync(path, 'utf8')).toBe(before);
   expect(JSON.parse(before).repository).toBe('maddevsio/project-24-7');
 });
+
+it('persists merge/base binding across restarts and dispatches only CI after base movement', () => {
+  const merge = 'c'.repeat(40), base = 'b'.repeat(40);
+  const initial = { ...missing, identity: 'merge-result' as const, tested_sha: merge, base_sha: base };
+  dispatchCi(config, 'example', 17, candidateSha, 'feature', initial);
+  expect(requests()).toHaveLength(1);
+  expect(requests()[0][1]).toEqual(expect.arrayContaining(['--field', `expected_merge=${merge}`, `expected_base=${base}`]));
+  const intent = JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + intents()[0], 'utf8'));
+  expect(intent).toMatchObject({ merge, base, sha: candidateSha, phase: 'workflow-request-uncertain' });
+  dispatchCi(config, 'example', 17, candidateSha, 'feature', initial);
+  expect(requests()).toHaveLength(1);
+  vi.mocked(execFileSync).mockReturnValue('');
+  dispatchCi(config, 'example', 17, candidateSha, 'feature', { ...initial, tested_sha: 'd'.repeat(40), base_sha: 'e'.repeat(40) });
+  expect(requests()).toHaveLength(2);
+  expect(intents()).toHaveLength(2);
+});

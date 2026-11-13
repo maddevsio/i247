@@ -22,7 +22,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
   if ((initial.status === 'no-run' || retry) && ref) {
     const precedence = admitCiDispatch(config, projectId, pr);
     admitThrottleCi(config, projectId, pr, sha, initial);
-    const binding = { repository: repositoryStorageKey(initial.repository!), workflow: initial.workflow!, sha, ref, pr, ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
+    const binding = { repository: repositoryStorageKey(initial.repository!), workflow: initial.workflow!, sha, ref, pr, ...(initial.identity === 'merge-result' ? { merge: initial.tested_sha, base: initial.base_sha } : {}), ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
     return withIssueWriter(binding.repository, pr, () => {
       const directory = resolve(project.root, settings.stateDirectory);
       mkdirSync(directory, { recursive: true });
@@ -40,7 +40,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
         if (precedence) {
           cancelPriorityRuns(config, projectId, pr);
         }
-        const fields = { expected_sha: sha, ...candidateTitle(sha, ref, String(pr)) };
+        const fields = { expected_sha: sha, ...candidateTitle(sha, ref, String(pr)), ...(initial.identity === 'merge-result' ? { expected_merge: initial.tested_sha!, expected_base: initial.base_sha! } : {}) };
         const pending = path + '.request';
         writeFileSync(pending, JSON.stringify({ ...binding, phase: 'workflow-request-uncertain' }), { mode: 0o600, flush: true });
         renameSync(pending, path);

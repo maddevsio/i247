@@ -58,7 +58,7 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
     || closesIssue(pull.body ?? '', settings.repository, issue.number));
   const listed = candidates.length === 1 ? candidates[0] : null;
   const pull = listed;
-  const integration = pull ? prIntegration(pull, null, task.owner) : null;
+  const integration = pull ? prIntegration(pull, null, task.owner, contract.delivery.freshness) : null;
   const readiness = rowReadiness(contract, task, observation, pull, issue, ciByHead);
   return { task, candidates, pull, integration, readiness, contract };
 }
@@ -67,7 +67,7 @@ function rowReadiness(contract: ReturnType<typeof readinessForIssue>, task: Task
   if (!pull) return null;
   const facts = { pull, behind: null, checks: [], reviews: [], metadata: task.requirementsCurrent ? observation.metadata : null,
     issueBodyHash: createHash('sha256').update(issue.body ?? '').digest('hex') };
-  return prStatus(contract, facts, ciByHead.get(pull.head.sha));
+  return prStatus(contract, facts, ciByHead.get(contract.delivery.freshness === 'head-contains-base' ? pull.head.sha : `${pull.head.sha}:${pull.number}`));
 
 }
 

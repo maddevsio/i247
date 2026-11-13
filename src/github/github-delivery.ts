@@ -10,10 +10,11 @@ import { readyDependents } from '../task/task-dependencies.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import * as githubProcess from './github-process.js';
 import { z } from 'zod';
-import { github, liveBaseComparison, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 import { confirmPrCheck, prCheck } from '../pr/pr-status.js';
 
+import { verifyDeliveryFreshness } from '../delivery/delivery-freshness.js';
 import type { DeliveryForge } from '../delivery/delivery-forge.js';
 
 /** GitHub operations retain their independent observation/write/readback boundaries. */
@@ -21,7 +22,7 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
   const root = `repos/${settings.repository}`;
   return {
     readiness: () => prepareGithubDelivery(settings, pr, observations),
-    compareBase: head => liveBaseComparison(settings, head),
+    freshness: head => verifyDeliveryFreshness(settings, pr, head),
     merge: head => { githubProcess.githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', head], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
     pull: () => observeDeliveryPull(settings, pr),
     cleanup: head => deleteDeliveredBranch(settings.repository, head),
@@ -57,6 +58,7 @@ function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observatio
   observations = { ci: new Map(), briefs: new Map(), ...observations, candidate: snapshot.facts, writerVerified: true };
   if (snapshot.ci) observations.ci.set(snapshot.facts.pull.head.sha, snapshot.ci);
   const before = { ...snapshot.facts.pull, base: { ref: snapshot.facts.pull.base!.ref! }, head: snapshot.head };
+  if (before.merged && settings.delivery.freshness !== 'head-contains-base') return before;
   let checked = prCheck(settings, pr, before.head.sha, observations);
   if (checked.criteriaReady && checked.published && checked.changed) checked = confirmPrCheck(settings, pr, checked);
   writePrStateLabel(settings, pr, checked.stateLabel);

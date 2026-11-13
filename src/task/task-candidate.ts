@@ -44,7 +44,7 @@ function observeCandidate(config: ReadinessConfig, status: Status) {
   const current = candidate?.head.sha === status.progress?.revision;
   if (ci && candidate && ci.candidate_sha !== candidate.head.sha) ci = { ...ci, status: 'stale', reason: 'pr_identity_changed' };
   const behind = candidate ? baseBehind(config, candidate) : null;
-  const integration = candidate ? prIntegration(candidate, behind, status.owner) : null;
+  const integration = candidate ? prIntegration(candidate, behind, status.owner, config.delivery.freshness) : null;
   const decisions = candidateDecisions(status, candidate);
   const projected = { ...status, decisions };
   return { status, candidate, ci, current, behind, integration, decisions, projected };
@@ -74,14 +74,14 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
     projected.reason = integration.criterion;
     projected.next = `${integration.owner}: ${integration.next}`;
     projected.trigger = 'Current base integration and mergeability verified';
-  } else if (behind === null) {
+  } else if (behind === null && config.delivery.freshness === 'head-contains-base') {
     projected.phase = '⏳ pending — base ancestry unknown';
     projected.reason = 'Current base integration must be verified before delivery.';
     projected.next = 'Implementer: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-result';
     projected.trigger = 'Current base integrated and exact-head evidence published';
   } else if (ci?.status !== 'success') {
-    projected.phase = '⏳ pending — exact-head CI required';
-    projected.next = 'Obtain green CI for this exact head, then verify the recorded decisions';
+    projected.phase = `⏳ pending — ${config.delivery.freshness === 'head-contains-base' ? 'exact-head' : 'merge-result'} CI required`;
+    projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : 'CI operator: obtain green merge-result CI for the current base; retain task-result, review and acceptance';
   } else {
     projectCandidateDecisions(config, evidence);
   }

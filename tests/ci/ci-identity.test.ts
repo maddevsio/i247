@@ -37,3 +37,24 @@ it('checks full SHA, title inputs and actual PR before installing, with honest n
     expect(() => verifyCandidate(env, candidateSha)).toThrow('PR identity observation unavailable');
   }
 });
+
+it('checks out and validates the merge candidate without confusing it with the run head', () => {
+  const merge = 'c'.repeat(40), base = 'b'.repeat(40);
+  const env = { GITHUB_SHA: candidateSha, GITHUB_EVENT_NAME: 'workflow_dispatch', EXPECTED_SHA: candidateSha,
+    EXPECTED_MERGE: merge, EXPECTED_BASE: base, GITHUB_REF_NAME: 'feature', GITHUB_REPOSITORY: 'owner/repo',
+    CANDIDATE_PR: '39', CANDIDATE_SHORT_SHA: 'aaaaaaa', CANDIDATE_REF: 'feature' };
+  const pull = { number: 39, state: 'open', base: { sha: base }, merge_commit_sha: merge,
+    head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'owner/repo' } } };
+  verifyCandidate(env, merge, () => pull);
+  for (const change of [{ EXPECTED_SHA: '' }, { EXPECTED_BASE: '' }, { EXPECTED_MERGE: candidateSha },
+    { GITHUB_SHA: base }, { GITHUB_EVENT_NAME: 'push' }]) {
+    expect(() => verifyCandidate({ ...env, ...change }, merge, () => pull)).toThrow('SHA mismatch');
+  }
+  for (const change of [{ CANDIDATE_PR: '' }, { CANDIDATE_REF: 'other' }, { CANDIDATE_SHORT_SHA: 'wrong' }]) {
+    expect(() => verifyCandidate({ ...env, ...change }, merge, () => pull)).toThrow('title mismatch');
+  }
+  for (const change of [{ number: 40 }, { state: 'closed' }, { base: { sha: candidateSha } }, { merge_commit_sha: base },
+    { head: { ...pull.head, sha: base } }, { head: { ...pull.head, ref: 'other' } }, { head: { ...pull.head, repo: { full_name: 'fork/repo' } } }]) {
+    expect(() => verifyCandidate(env, merge, () => ({ ...pull, ...change }))).toThrow('PR mismatch');
+  }
+});

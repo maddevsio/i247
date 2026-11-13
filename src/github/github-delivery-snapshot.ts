@@ -1,3 +1,4 @@
+import { ciSnapshot } from '../ci/ci.js';
 import { deliveryCi, incompleteDeliverySnapshot, legacyDeliverySnapshot } from './github-delivery-fallback.js';
 import type { PublicationObservations } from '../pr/pr-publication-types.js';
 import * as fields from '../board/board-query.js';
@@ -29,6 +30,6 @@ export function githubDeliverySnapshot(settings: ReadinessConfig, pr: number, kn
 
 function decodeSnapshot(settings: ReadinessConfig, pr: number, payload: unknown, knownCi?: PublicationObservations['ci']) {
   const snapshot = decodeDeliverySnapshot(settings, pr, payload);
-  const ci = settings.outcomes.some(row => row.source === 'ci') ? knownCi?.get(snapshot.facts.pull.head.sha) ?? deliveryCi(settings, snapshot.facts.pull.head.sha, snapshot.commit) : null;
+  const ci = settings.outcomes.some(row => row.source === 'ci') ? knownCi?.get(snapshot.facts.pull.head.sha) ?? (settings.delivery.freshness === 'head-contains-base' ? deliveryCi(settings, snapshot.facts.pull.head.sha, snapshot.commit) : ciSnapshot(settings, { sha: snapshot.facts.pull.head.sha, pr: String(pr) })) : null;
   return { facts: snapshot.facts, head: snapshot.head, ci };
 }

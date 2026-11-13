@@ -44,3 +44,15 @@ precedence. Only identified queued ordinary runs can be cancelled; running work
 is never interrupted. i247 uses two dedicated ARM64 runners with saturation
 precedence and quick local verification. Repository runner variables are managed
 separately by administrators.
+
+Project `delivery.freshness` defaults to `merge-result`. With a PR selector,
+`ci-status` discovers the exact generated merge, head and base tuple. A dispatch
+runs the branch workflow with `expected_merge` and `expected_base`, checks out
+`refs/pull/N/merge`, and verifies identity before installation. The run title and
+readiness evidence name all three revisions. Final conformance runs on that
+candidate. A moved base needs only another CI run; the PR head and its task result,
+review and acceptance stay unchanged. Conflicts still require an implementer.
+
+Choose `delivery: { freshness: head-contains-base }` to retain head CI and the
+requirement to merge the base into the branch. `--mode head` can inspect head CI
+explicitly; it does not satisfy merge-result delivery policy.

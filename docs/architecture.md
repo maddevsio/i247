@@ -55,8 +55,11 @@ one GraphQL request (176 bounded connection nodes, estimated one primary point).
 Large connections fall back to the previous paginated readers and their existing
 refusals; inconsistent candidate identities refuse. Native CI
 retains the independent REST job-attempt membership verification used by the board;
-GraphQL CheckRun does not expose an attempt. The normal candidate snapshot therefore
-uses at most two calls: one GraphQL query and one REST attempt-membership check.
+GraphQL CheckRun does not expose an attempt. With `head-contains-base`, the normal candidate snapshot uses at most two
+calls: one GraphQL query and one REST attempt-membership check. The default
+`merge-result` strategy additionally observes the generated merge and its ordered
+parents, current base, and tuple-bound workflow run/jobs. Immediately before merge,
+the forge rechecks current-base merge CI without changing the PR head.
 Pagination and additional workflow runs are exceptional paths that make extra
 reads while preserving existing readiness verdicts and refusals; the normal-path
 budget does not create a new refusal condition. Already verified exact-head CI in the

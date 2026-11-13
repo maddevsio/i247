@@ -102,3 +102,19 @@ it('appends health output through the same safe fence renderer without interpret
     '<details><summary>jscpd report</summary>', '', '``````', output, '``````', '</details>', ''].join('\n'));
   expect(spawnSync).not.toHaveBeenCalled();
 });
+
+it('runs final conformance on the merge candidate and records its tested SHA', () => {
+  const merge = 'c'.repeat(40);
+  const dispatch = { ...env, EXPECTED_MERGE: merge, EXPECTED_BASE: 'b'.repeat(40), EXPECTED_SHA: candidateSha,
+    GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF_NAME: 'feature', CANDIDATE_PR: '39',
+    CANDIDATE_REF: 'feature', CANDIDATE_SHORT_SHA: 'aaaaaaa' };
+  vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: merge } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ number: 39, state: 'open', base: { sha: dispatch.EXPECTED_BASE },
+      merge_commit_sha: merge, head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'owner/repo' } } }) } as ReturnType<typeof spawnSync>);
+  expect(runCiPhase('identity', dispatch)).toBe(true);
+  expect(report()).toMatchObject({ sha: merge, expected_stages: expect.arrayContaining(['conformance']) });
+  vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'matrix green' } as ReturnType<typeof spawnSync>);
+  expect(runCiPhase('conformance', dispatch)).toBe(true);
+  expect(report().stages.at(-1)).toMatchObject({ name: 'conformance', status: 'passed' });
+});
