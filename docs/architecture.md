@@ -25,3 +25,9 @@ caller's initial age plus the injected clock's elapsed time. Each invocation and
 nested command keeps its own phases and waits. Callers must supply public
 identifiers rather than credentials or raw subprocess errors. Delivery is the
 current integration; further verb integration belongs to #304.
+
+`githubAccountingSnapshot()` returns a detached, deeply frozen observation of
+command calls and writes by REST/core and GraphQL bucket. It reports GraphQL
+points as unknown while charged cost is pending or unavailable, and all counters
+as unknown outside a command. `github-progress.ts` adapts these observations for
+the reporter; opaque merge/close CLI operations keep their points unknown.
