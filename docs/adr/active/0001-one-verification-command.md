@@ -5,7 +5,7 @@ status: "accepted"
 date: "2026-11-11"
 tags: ["verification", "ci"]
 decided_by: "product owner"
-issues: ["https://github.com/maddevsio/i247/issues/207"]
+issues: ["https://github.com/maddevsio/i247/issues/337", "https://github.com/maddevsio/i247/issues/207"]
 supersedes: []
 superseded_by: null
 ---
@@ -17,8 +17,10 @@ superseded_by: null
 
 ## Decision
 
-- Verification command — use make check locally and in CI on the exact SHA.
-- Subset command — remove it and its guidance.
+- Full verification — make check in exact-SHA CI remains mandatory.
+- Local verification — projects.ci.localCheck defaults to full (make check); quick requires make quick before pushing.
+- Quick verification — static gates followed by tests related to changed files; full-suite coverage remains required in CI.
+- Gate order — adr, typecheck, lint, duplicates, deadcode, healthgate, tests, build. Failures stop before later gates.
 
 ## Why
 
