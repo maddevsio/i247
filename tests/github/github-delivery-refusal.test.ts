@@ -1,7 +1,7 @@
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
+import { data, fixtureFile, prepareDeliveryCandidate, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as child from 'node:child_process';
-import { data, fixtureFile, prepareDeliveryCandidate, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { mergeGithubDelivery, requireWorkflowScope } from '../../src/github/github-delivery-refusal.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { withGithubCommand } from '../../src/github/github-accounting.js';
@@ -65,6 +65,7 @@ it('preserves a shared transient merge refusal and scope observations use bounde
 it('renders a recorded gh merge refusal as exit 2 with one public line and no stack', async () => {
   prepareDeliveryCandidate();
   rejectMerge(Object.assign(new Error('private stack'), { stderr: 'GraphQL: workflow without workflow scope (mergePullRequest)' }));
+  writeFileSync(fixtureFile.path, JSON.stringify(verbState.f.config));
   const result = await invokeMain(['deliver', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'director', '--issue', '8', '--pr', '17']);
   expect(result.status).toBe(2);
   expect(result.stderr).toContain('gh auth refresh -h github.com -s workflow');

@@ -1,7 +1,5 @@
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
+import { fixtureFile, assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { runCli } from '../../src/cli/cli.js';
-import { fixtureFile } from '../fixtures/task-verb-fixture.js';
-import { assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as api from '../../src/ci/ci-api.js';
