@@ -19,24 +19,29 @@ export async function collectCodex(historyMs = defaultPolicy.capacityHistoryMs):
     const reading = await readCodexLimits();
     const quota = await quotaHistory('codex', reading.identity, async () => {
       if (reading.failure) throw reading.failure;
-      const limits = limitsSchema.parse(reading.limits);
-      const raw = Object.values(limits.rateLimitsByLimitId ?? {});
-      if (!raw.some(pool => JSON.stringify(pool) === JSON.stringify(limits.rateLimits))) raw.push(limits.rateLimits);
-      if (raw.length > 32) throw new QuotaFailure('schema_mismatch');
-      const pools = raw.map(pool => ({
-        windows: [pool.primary, pool.secondary].filter(window => window != null).map(window => quotaWindow(window.windowDurationMins ?? null, window.usedPercent,
-          window.resetsAt == null ? null : new Date(window.resetsAt * 1000).toISOString())),
-        credits: pool.credits == null ? null : { has_credits: pool.credits.hasCredits ?? null, unlimited: pool.credits.unlimited ?? null, balance: pool.credits.balance ?? null },
-      }));
-      if (!pools.some(pool => pool.windows.length > 0)) throw new QuotaFailure('schema_mismatch');
-      const resets = limits.rateLimitResetCredits;
-      return { ...observedQuota('codex.app_server.account_rate_limits_read', pools, limits.ordinaryUsageAllowed ?? null),
-        resets: resets == null ? null : { available_count: resets.availableCount ?? null,
-          expires_at: (resets.credits ?? []).filter(credit => credit.status === 'available' && credit.expiresAt != null)
-            .map(credit => new Date(credit.expiresAt! * 1000).toISOString()).sort() } };
+      return codexQuota(reading.limits);
     }, undefined, historyMs);
     return { product: 'codex', quota };
   } catch (error) {
     return { product: 'codex', quota: failedQuota(quotaReason(error)) };
   }
+}
+
+/** Normalize a fresh app-server reading without account identifiers. */
+export function codexQuota(rawLimits: unknown) {
+  const limits = limitsSchema.parse(rawLimits);
+  const raw = Object.values(limits.rateLimitsByLimitId ?? {});
+  if (!raw.some(pool => JSON.stringify(pool) === JSON.stringify(limits.rateLimits))) raw.push(limits.rateLimits);
+  if (raw.length > 32) throw new QuotaFailure('schema_mismatch');
+  const pools = raw.map(pool => ({
+    windows: [pool.primary, pool.secondary].filter(window => window != null).map(window => quotaWindow(window.windowDurationMins ?? null, window.usedPercent,
+      window.resetsAt == null ? null : new Date(window.resetsAt * 1000).toISOString())),
+    credits: pool.credits == null ? null : { has_credits: pool.credits.hasCredits ?? null, unlimited: pool.credits.unlimited ?? null, balance: pool.credits.balance ?? null },
+  }));
+  if (!pools.some(pool => pool.windows.length > 0)) throw new QuotaFailure('schema_mismatch');
+  const resets = limits.rateLimitResetCredits;
+  return { ...observedQuota('codex.app_server.account_rate_limits_read', pools, limits.ordinaryUsageAllowed ?? null),
+    resets: resets == null ? null : { available_count: resets.availableCount ?? null,
+      expires_at: (resets.credits ?? []).filter(credit => credit.status === 'available' && credit.expiresAt != null)
+    .map(credit => new Date(credit.expiresAt! * 1000).toISOString()).sort() } };
 }

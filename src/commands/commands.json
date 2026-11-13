@@ -78,6 +78,12 @@
     "permission": "capacity.snapshot"
   },
   {
+    "name": "capacity-reset",
+    "inputs": "--project id --provider name --role id --session id [--retry]",
+    "description": "Coordinator consumes one banked quota reset with durable intent and explicit retry",
+    "permission": "capacity.snapshot"
+  },
+  {
     "name": "pr-status-update",
     "inputs": "--project id --role id --session actual-thread-id [--config path] --pr N --issue N [--prose-file path --expected-body-hash sha256]",
     "description": "Publish managed readiness as the configured sole body writer",

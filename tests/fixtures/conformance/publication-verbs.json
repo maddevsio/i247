@@ -18,5 +18,6 @@
   "pr-check",
   "task-deliver",
   "deliver-queue",
-  "config"
+  "config",
+  "capacity-reset"
 ]
