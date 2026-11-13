@@ -26,9 +26,7 @@ it('executes the shipped cache scripts with real locked npm installs, refetch an
     await install('cold-archive-miss-registry');
     expect(scenarioState.downloads).toBe(1);
     expect(await select()).toBe('true');
-    await files.rename(paths.join(scratch, '.cache/i247'), paths.join(scratch, '.cache/project-24-7'));
-    expect(await select()).toBe('true');
-    expect(scenarioState.selected!.root).toContain('/project-24-7/');
+    await verifyLegacyCache(scenario);
     await files.writeFile(paths.join(project, 'node_modules/cache-probe/index.js'), 'stale node_modules');
     await install('warm-hint-still-reinstalls');
     expect(scenarioState.downloads).toBe(1);
@@ -190,4 +188,10 @@ async function verifyFailedInstall(scenario: Awaited<ReturnType<typeof createCac
   expect(failed.stages).toMatchObject([{ name: 'install', status: 'failed' }]);
   await expect(files.readFile(paths.join(scenarioState.selected!.root, 'install-complete'))).rejects.toMatchObject({ code: 'ENOENT' });
   expect(await select()).toBe('false');
+}
+
+async function verifyLegacyCache(scenario: Awaited<ReturnType<typeof createCacheScenario>>) {
+  await files.rename(paths.join(scenario.scratch, '.cache/i247'), paths.join(scenario.scratch, '.cache/project-24-7'));
+  expect(await scenario.select()).toBe('true');
+  expect(scenario.scenarioState.selected!.root).toContain('/project-24-7/');
 }
