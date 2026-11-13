@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -31,7 +31,18 @@ try {
   console.log(JSON.stringify({ launcher_benchmark: { before, after } }));
   const packed = JSON.parse(execute('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', temp]));
   const prefix = join(temp, 'prefix');
-  execute('npm', ['install', '--offline', '--ignore-scripts', '--omit=dev', '--prefix', prefix, join(temp, packed[0].filename)]);
+  mkdirSync(prefix);
+  const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+  const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+  const archive = `file:${join(temp, packed[0].filename)}`;
+  const consumer = { name: 'launcher-smoke', version: '1.0.0', dependencies: { i247: archive } };
+  const packages = Object.fromEntries(Object.entries(lock.packages).filter(([path, value]) => path && !value.dev));
+  packages[''] = consumer;
+  packages['node_modules/i247'] = { version: manifest.version, resolved: archive, integrity: packed[0].integrity,
+    dependencies: manifest.dependencies, bin: manifest.bin };
+  writeFileSync(join(prefix, 'package.json'), JSON.stringify(consumer));
+  writeFileSync(join(prefix, 'package-lock.json'), JSON.stringify({ ...consumer, lockfileVersion: 3, requires: true, packages }));
+  execute('npm', ['ci', '--offline', '--ignore-scripts', '--omit=dev', '--prefix', prefix]);
   const binary = join(prefix, 'node_modules/.bin/i247');
   if (!execute(binary, ['--help'], temp).includes('i247')) throw new Error('Package help missing');
   if (!execute(binary, ['config', 'reference', '--format', 'text'], temp)) throw new Error('Package read returned no output');

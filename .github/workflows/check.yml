@@ -141,6 +141,8 @@ jobs:
         run: make ci-check PHASE=smoke
       - name: Launcher package and timing smoke
         if: success() && steps.plan.outputs.selective != 'true'
+        env:
+          NPM_CONFIG_CACHE: ${{ steps.local.outputs.root }}
         run: node tests/fixtures/launcher/package-smoke.mjs
       - name: conformance
         # Explicit exact-head dispatch is the factory's delivery-candidate run.
