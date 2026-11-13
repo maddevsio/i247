@@ -314,3 +314,38 @@ new commands or work authorized by this guide:
   every remaining gap before declaring onboarding accepted.
 - A scope/authority handoff checklist so approval, backlog promotion and delivery
   authorization are durable rather than inferred from chat history.
+
+## Project architecture decisions
+
+Set `projects.<id>.decisions` to a catalog path relative to the project root
+(default `docs/adr`). Copy this repository's `docs/adr/template.md` and `tags.json`,
+and create `active/` and `archived/` directories and an empty generated README
+using the same catalog format. Keep project issue URLs and evidence in the template.
+The vocabulary in `tags.json` is shared by ADR tags and task area labels:
+`area:cli` matches tag `cli` (bare vocabulary labels also match). Unknown areas
+match nothing; matching is exact, without semantic search.
+
+Use the project's configured selector with each command:
+
+```sh
+i247 adr list --project example --tag cli --status accepted
+i247 adr show 0001 --project example
+i247 adr new --project example --title 'Decision title' --tags cli,verification
+i247 adr supersede 0001 0002 --project example
+i247 adr check --project example
+```
+
+`new` copies the local template, chooses the next id across both directories,
+and updates the index. Edit the generated decision and evidence before committing.
+`supersede` requires two active decisions, records both links, archives the old
+record and updates the index. Run commands with one catalog writer; commit all
+changed catalog files together. All commands support `--format json`.
+Add `i247 adr check --config /path/to/factory.yaml --project example` to the
+project's own `make check`. The validator checks metadata, vocabulary, body,
+status directories, links and the generated index, including other repositories'
+GitHub issue URLs.
+
+`task-status --issue N` and `briefing --role implementer --issue N` show matching
+active ADR ids and titles only. Reviewer and acceptor briefings accept the same
+issue selector. Without a task, briefing does not load an ADR list. Open individual
+records with `adr show` when needed. Projects without a catalog have no matches.
