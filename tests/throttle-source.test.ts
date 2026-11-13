@@ -20,6 +20,7 @@ it('uses collector-owned opaque bindings and strips private or corrupt history',
   snapshot.products[0].quota.reason = 'credential_changed';
   expect(throttleSource(policy, snapshot)).toEqual(['codex:changed']);
   snapshot.products = []; read.mockReturnValue('{}');
+  vi.stubEnv('HOME', process.env.XDG_CACHE_HOME);
   vi.stubEnv('XDG_CACHE_HOME', 'relative');
   expect(throttleSource(policy, snapshot)).toEqual(['codex:unbound']);
   expect(read).toHaveBeenLastCalledWith(expect.stringContaining('/.cache/i247/capacity/codex.json'), 'utf8');

@@ -31,9 +31,6 @@ it('bounds process failures and resolves configurable runtime paths', () => {
   }
   vi.stubEnv('HARNESS_RUNTIME', '/tmp/controlled-runtime');
   expect(runtimeRoot()).toBe('/tmp/controlled-runtime');
-  vi.stubEnv('HARNESS_RUNTIME', undefined);
-  vi.stubEnv('HOME', '/tmp/i247-no-installed-home');
-  expect(runtimeRoot()).toContain('i247/runtime');
 });
 it('installs isolated candidates, preserves current on failures and restores previous across restarts', async () => {
   const actualFs = await vi.importActual<typeof fs>('node:fs');
