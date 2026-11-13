@@ -62,7 +62,11 @@ Large connections fall back to the previous paginated readers and their existing
 refusals; inconsistent candidate identities refuse. Native CI
 retains the independent REST job-attempt membership verification used by the board;
 GraphQL CheckRun does not expose an attempt. With `head-contains-base`, the normal candidate snapshot uses at most two
-calls: one GraphQL query and one REST attempt-membership check. The default
+calls for its readiness snapshot: one GraphQL query and one REST attempt-membership check.
+Delivery also reads the complete PR file list before publication; workflow changes
+add a read of the active token OAuth scope header. Known missing workflow scope
+refuses before writes. Merge refusals report invocation write requests and whether
+each completed or has an unknown outcome. The default
 `merge-result` strategy additionally observes the generated merge and its ordered
 parents, current base, and tuple-bound workflow run/jobs. Immediately before merge,
 the forge rechecks current-base merge CI without changing the PR head.

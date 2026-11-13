@@ -110,3 +110,18 @@ command for affected open PRs. An issue-label synchronization failure instead na
 the same deliver command, which repairs the closed issue label before refreshing
 other PRs. Explicit delivery retries also reobserve labels
 and repair drift. Other partial GraphQL failures retain their diagnostic.
+
+A refused merge reports completed write requests and the uncertain merge attempt
+for that invocation. Read `task-status` and the PR before retrying `deliver`;
+completed readiness publication and pending merge-verification intent are not
+proof of a merge or issue closure. Missing OAuth `workflow` scope is refused
+before delivery writes when workflow files change. Refresh the credentials as
+instructed and retry the same command. Tokens without OAuth scope headers still
+rely on GitHub's permission enforcement at merge time.
+
+GitHub can regenerate its merge commit after a refused merge, even with unchanged
+head and base. Exact merge-result CI then correctly requires a new observation;
+the previous tested commit does not prove the regenerated commit. Keep the
+head-bound result and independent decisions. Run `ci-status` with `--sha`, `--pr`
+and `--ref`, follow its explicit `ci-dispatch` suggestion if needed, then retry
+`deliver` after green. Do not repair managed metadata manually.

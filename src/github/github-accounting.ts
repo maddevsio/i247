@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { githubRequest } from './github-request.ts';
 
-const commands = new AsyncLocalStorage<{ calls: number; rest: number; graphql: number; writes: number; coreWrites: number; graphqlWrites: number; pendingCosts: number; points: number; unknown: boolean; coreCost: number; coreUnknown: boolean; estimatedPoints: number; secondaryCost: number; viewer?: string }>();
+const commands = new AsyncLocalStorage<{ calls: number; rest: number; graphql: number; writes: number; coreWrites: number; graphqlWrites: number; pendingCosts: number; points: number; unknown: boolean; coreCost: number; coreUnknown: boolean; estimatedPoints: number; secondaryCost: number; writeLog: { operation: string; outcome: string }[]; viewer?: string }>();
 
 export function commandAccounting() { return commands.getStore(); }
 
@@ -23,7 +23,11 @@ export function countGithubCall(command: string, args: readonly string[], input?
     else if (!request.quotaFree) counts.coreCost++;
   }
   counts.secondaryCost += request.mutation ? 5 : 1;
-  if (request.mutation) counts.writes++;
+  if (!request.mutation) return;
+  counts.writes++;
+  const entry = { operation: args[0] === 'api' ? `${args[args.indexOf('--method') + 1]} ${args[1]}` : args.slice(0, 3).join(' '), outcome: 'attempted (outcome unknown)' };
+  counts.writeLog.push(entry);
+  return entry;
 }
 
 export function recordGraphqlCost(cost: unknown) {
@@ -36,7 +40,7 @@ export function recordGraphqlCost(cost: unknown) {
 
 /** Each invocation owns counters and viewer reuse, including asynchronous completion. */
 export function withGithubCommand(action: () => void | Promise<void>) {
-  return commands.run({ calls: 0, rest: 0, graphql: 0, writes: 0, coreWrites: 0, graphqlWrites: 0, pendingCosts: 0, points: 0, unknown: false, coreCost: 0, coreUnknown: false, estimatedPoints: 0, secondaryCost: 0 }, () => {
+  return commands.run({ calls: 0, rest: 0, graphql: 0, writes: 0, coreWrites: 0, graphqlWrites: 0, pendingCosts: 0, points: 0, unknown: false, coreCost: 0, coreUnknown: false, estimatedPoints: 0, secondaryCost: 0, writeLog: [] }, () => {
     const report = () => {
       const c = commands.getStore()!;
       process.stderr.write(`github calls: ${c.calls} (writes ${c.writes}) · REST ${c.rest} · GraphQL ${c.graphql} · graphql points: ${c.points}${c.unknown ? '+unknown' : ''}\n`);

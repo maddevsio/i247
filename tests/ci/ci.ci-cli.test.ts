@@ -96,3 +96,7 @@ expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'success', re
 it('requires configuration before observing hosted CI', () => {
   expect(() => cli.runCli(['ci-status', '--project', 'example', '--sha', head], () => {})).toThrow('requires config');
 });
+
+it('names the required ref flag before dispatching', () => {
+  expect(() => cli.runCli(['ci-dispatch', '--project', 'example', '--pr', '4', '--sha', head], vi.fn())).toThrow('ci-dispatch requires --ref <branch>');
+});
