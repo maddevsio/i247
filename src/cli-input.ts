@@ -1,3 +1,4 @@
+import { htmlOutput } from './output/html-output.js';
 import { parseArgs } from 'node:util';
 import { VerbRefusal } from './verb-refusal.js';
 
@@ -20,8 +21,9 @@ export function cliInput(args: string[], write: (text: string) => void) {
   }
   if ([values.role, values['target-role']].includes('root')) throw new VerbRefusal('Role root was renamed; use supervisor');
   if (values.project === 'sample') throw new VerbRefusal('--project sample was renamed; use --project i247');
-  if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new VerbRefusal('Output format must be text or json (brief/markdown alias text)');
-  const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
+  if (values.format !== undefined && !['text', 'json', 'brief', 'markdown', 'html'].includes(values.format)) throw new VerbRefusal('Output format must be text or json (brief/markdown alias text); selected views also support html');
+  if (values.format === 'html' && !['capacity', 'board', 'owner-report', 'github-inventory'].includes(command)) throw new VerbRefusal('HTML output supports capacity, board, owner-report and github-inventory only');
+  const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'html' ? htmlOutput(command, result) : values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
   if (values.wait && command !== 'ci-status') throw new VerbRefusal('--wait requires ci-status');
   return { values, positionals, command: positionals[0], name: positionals[1], write, output };
 }
