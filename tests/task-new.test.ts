@@ -161,3 +161,9 @@ it('lets the supervisor file tasks with its own trusted identity', () => {
   const body = JSON.parse(String((post[2] as { input: string }).input)).body;
   expect(readBodyState(body, 'https://github.com/maddevsio/project-24-7/issues/0')!.requests[0].command!.role).toBe('supervisor');
 });
+
+it('accepts inline prose through the same task creation path', () => {
+  const s = scenario();
+  s.own({ 'input-file': undefined, text: source, 'dry-run': true });
+  expect(JSON.parse(s.output[0])).toMatchObject({ dryRun: true, label: 'ready' });
+});

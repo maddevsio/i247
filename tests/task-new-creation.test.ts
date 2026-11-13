@@ -24,7 +24,7 @@ it('defaults to compact text for creation and includes the complete body in dry-
 
 it('creates backlog regardless of dependency readiness and rejects state outside the enumeration before reads', () => {
   const s = scenario();
-  for (const value of ['', 'true']) expect(() => s.run(['--state', value])).toThrow('STATE must be auto or backlog');
+  for (const value of ['', 'true']) expect(() => s.run(['--state', value])).toThrow(/schema-valid input|STATE must be auto or backlog/);
   expect(s.gh).not.toHaveBeenCalled();
   s.run(['--state', 'backlog']);
   expect(JSON.parse(s.output[0]).label).toBe('backlog');

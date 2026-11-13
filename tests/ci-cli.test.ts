@@ -92,3 +92,7 @@ cli.runCli(['--format', 'json', '--config', fixtureFile.path, '--project', 'exam
 expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'success', required_jobs: ['check'], jobs: [job, optional],
   next: { state: 'verified-green', command: null } });
 });
+
+it('requires configuration before observing hosted CI', () => {
+  expect(() => cli.runCli(['ci-status', '--project', 'example', '--sha', head], () => {})).toThrow('requires config');
+});

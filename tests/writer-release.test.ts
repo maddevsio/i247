@@ -5,6 +5,7 @@ import * as paths from 'node:path';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { requireReleasedWriter } from '../src/writer-release.js';
 import { temporaryDirectory } from './temp-directory.js';
+import { schemaDocument } from '../src/command-schema.js';
 import { runCli } from '../src/cli.js';
 import { configuration } from './fixture.js';
 
@@ -65,7 +66,9 @@ it('blocks every publishing CLI route before GitHub access and leaves reads avai
   const delivery = vi.spyOn(queue, 'deliverQueue').mockResolvedValue({ kind: 'deliver-queue', project: 'example', entries: [], delivered: 0, skipped: 0, remaining: 0 });
   try {
     for (const command of ['deliver-queue', 'task-assign', 'task-reconcile', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'deliver', 'task-edit', 'task-new', 'github-call', 'pr-status-update', 'pr-check', 'task-deliver']) {
-      expect(() => runCli([command, '--config', path, '--project', 'example', '--role', 'coordinator', '--session', 'probe'], () => {})).toThrow('Live writes require');
+      const required = command === 'github-call' ? [] : schemaDocument(command).input.required as string[];
+      const fields = required.filter(key => !['config', 'project', 'role', 'session'].includes(key)).flatMap(key => [`--${key}`, '1']);
+      expect(() => runCli([command, ...fields, '--config', path, '--project', 'example', '--role', 'coordinator', '--session', 'probe'], () => {})).toThrow('Live writes require');
     }
     expect(delivery).not.toHaveBeenCalled();
     const write = vi.fn();
@@ -73,6 +76,6 @@ it('blocks every publishing CLI route before GitHub access and leaves reads avai
     expect(write).toHaveBeenCalled();
     config.projects.example.githubReadiness = undefined;
     fs.writeFileSync(path, JSON.stringify(config));
-    expect(() => runCli(['task-start', '--config', path, '--project', 'example'], write)).toThrow('Verb requires');
+    expect(() => runCli(['task-start', '--config', path, '--project', 'example'], write)).toThrow('schema-valid input');
   } finally { temp.remove(); }
 });

@@ -83,3 +83,14 @@ it('preserves unexpected failures inside the JSON parser', () => {
     expect(() => cli.runCli([...startup(), '--input-file', input, 'github-call', 'github.update'], vi.fn())).toThrow(failure);
   } finally { mocked.mockRestore(); }
 });
+
+it('uses inline JSON text for compatibility publication without selecting identity in the operation', () => {
+  const output: string[] = [];
+  const text = JSON.stringify({ projectId: 'example', issue: 8, requestId: 'inline-reconcile', expectedVersion: 1, action: 'reconcile' });
+  cli.runCli(['task-update', ...startup(), '--text', text, '--format', 'json'], value => output.push(value));
+  expect(JSON.parse(output[0])).toMatchObject({ status: 'recorded' });
+});
+
+it('refuses malformed inline operations through the same concise JSON boundary', () => {
+  expect(() => cli.runCli(['task-update', ...startup(), '--text', '{invalid'], () => {})).toThrow('Invalid JSON input in <inline>');
+});

@@ -1,0 +1,64 @@
+import { commandOutputSchema } from './command-output-schema.js';
+import { z } from 'zod';
+import metadata from './commands.json' with { type: 'json' };
+import { VerbRefusal } from './verb-refusal.js';
+
+const booleans = new Set(['wait', 'dry-run']);
+const integers = new Set(['issue', 'pr', 'row', 'max', 'run']);
+const enums: Record<string, readonly [string, ...string[]]> = {
+  format: ['text', 'json', 'brief', 'markdown'], mode: ['head', 'merge'],
+};
+
+function fieldSchema(name: string): z.ZodType {
+  if (booleans.has(name)) return z.boolean();
+  if (integers.has(name)) return z.string().regex(/^[1-9][0-9]*$/, 'must be a positive integer').refine(value => Number.isSafeInteger(Number(value)), 'must be a safe integer');
+  if (['role', 'session'].includes(name)) return z.string().regex(/\S/, 'trusted identity must be non-empty');
+  if (enums[name]) return z.enum(enums[name]);
+  return z.string().min(1);
+}
+
+function makeSchema(entry: typeof metadata[number]) {
+  const shape: Record<string, z.ZodType> = {};
+  let optional = false;
+  for (const token of entry.inputs.split(/\s+/)) {
+    if (token.includes('[')) optional = true;
+    const match = /--([a-z-]+)/.exec(token);
+    if (match) shape[match[1]] = optional ? fieldSchema(match[1]).optional() : fieldSchema(match[1]);
+    if (token.includes(']')) optional = false;
+  }
+  shape.config = z.string().min(1).optional();
+  shape.format = fieldSchema('format').optional();
+  if (['task-start', 'task-result', 'review', 'decide', 'task-cleanup'].includes(entry.name)) shape.checkout = z.string().min(1).optional();
+  if (entry.name === 'command-help') shape.command = z.string().min(1);
+  if (['task-new', 'task-edit', 'finding', 'review', 'decide', 'task-update', 'task-decision'].includes(entry.name)) {
+    const file = ['review', 'decide'].includes(entry.name) ? 'notes' : 'input-file';
+    shape[file] = z.string().min(1).optional();
+    shape.text = z.string().min(1).optional();
+  }
+  return z.strictObject(shape).describe(entry.description);
+}
+
+export const commandSchemas = Object.fromEntries(metadata.map(entry => [entry.name, makeSchema(entry)]));
+
+export function commandSchema(command: string) {
+  const schema = commandSchemas[command];
+  if (!Object.hasOwn(commandSchemas, command)) throw new VerbRefusal('Unknown command; use i247 help');
+  return schema;
+}
+
+/** The output contract permits additive facts, including preserved future metadata. */
+export function schemaDocument(command: string) {
+  return { input: z.toJSONSchema(commandSchema(command)), output: z.toJSONSchema(commandOutputSchema(command)) };
+}
+
+export function schemaFlags(command: string) {
+  const shape = commandSchema(command).shape;
+  return (Object.hasOwn(shape, 'command') ? '<command> ' : '') + Object.entries(shape).filter(([key]) => key !== 'command')
+    .map(([key, schema]) => `${schema.isOptional() ? '[' : ''}--${key}${booleans.has(key) ? '' : ' value'}${schema.isOptional() ? ']' : ''}`).join(' ');
+}
+
+export function cliOptions(): Record<string, { type: 'string' | 'boolean' }> {
+  const names = new Set(['help', 'schema', 'input', 'default-config', 'db', 'task', ...Object.values(commandSchemas).flatMap(schema => Object.keys(schema.shape))]);
+  names.delete('command');
+  return Object.fromEntries([...names].map(name => [name, { type: booleans.has(name) || ['help', 'schema'].includes(name) ? 'boolean' : 'string' }]));
+}

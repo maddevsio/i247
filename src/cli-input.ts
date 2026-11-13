@@ -1,25 +1,23 @@
+import { cliOptions } from './command-schema.js';
 import { parseArgs } from 'node:util';
+import { validatedRequest }  from './cli-request.js';
 import { VerbRefusal } from './verb-refusal.js';
 
-export function cliInput(args: string[], write: (text: string) => void) {
-  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
-    help: { type: 'boolean' }, runtime: { type: 'string' }, 'target-role': { type: 'string' }, 'target-session': { type: 'string' }, summary: { type: 'string' }, verdict: { type: 'string' }, notes: { type: 'string' },
-
-    row: { type: 'string' }, status: { type: 'string' }, problem: { type: 'string' },
-    class: { type: 'string' }, 'fixed-by': { type: 'string' }, 'found-in': { type: 'string' },
-    priority: { type: 'string' }, state: { type: 'string' }, max: { type: 'string' }, title: { type: 'string' }, parent: { type: 'string' }, depends: { type: 'string' }, blocks: { type: 'string' }, 'dry-run': { type: 'boolean' },
-    'prose-file': { type: 'string' }, 'expected-body-hash': { type: 'string' }, 'input-file': { type: 'string' }, attachments: { type: 'string' }, format: { type: 'string' }, issue: { type: 'string' },
-    wait: { type: 'boolean' }, sha: { type: 'string' }, run: { type: 'string' }, ref: { type: 'string' }, mode: { type: 'string' }, pr: { type: 'string' },
-    config: { type: 'string' }, db: { type: 'string' }, role: { type: 'string' }, session: { type: 'string' }, project: { type: 'string' },
-    task: { type: 'string' }, revision: { type: 'string' }, check: { type: 'string' }, checkout: { type: 'string' },
-  } });
+export function cliInput(args: string[], write: (text: string) => void, validate = false) {
+  const { values: flags, positionals } = parseArgs({ args, allowPositionals: true, options: cliOptions() });
   const [command] = positionals;
-  if (!values.help && (command === 'task-update' || command === 'task-decision')) {
+  const values = flags as CliFlags;
+  const defaultConfig = values['default-config'];
+  delete values['default-config'];
+  if (!values.help && !values.schema && (command === 'task-update' || command === 'task-decision')) {
     positionals.splice(0, 1, 'github-call', command === 'task-update' ? 'github.update' : 'github.decision');
   }
   if ([values.role, values['target-role']].includes('root')) throw new VerbRefusal('Role root was renamed; use supervisor');
   if (values.project === 'sample') throw new VerbRefusal('--project sample was renamed; use --project i247');
   if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new VerbRefusal('Output format must be text or json (brief/markdown alias text)');
+  Object.assign(values, validatedRequest(validate, command, flags, positionals));
+  delete values.input;
+  values.config ??= defaultConfig;
   const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
   if (values.wait && command !== 'ci-status') throw new VerbRefusal('--wait requires ci-status');
   return { values, positionals, command: positionals[0], name: positionals[1], write, output };
@@ -33,3 +31,6 @@ export function requireCliOptions<K extends keyof CliValues>(context: CliContext
   if (required.some(key => !values[key]) || positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key))) throw new VerbRefusal(message);
   return values as CliValues & { [P in K]-?: NonNullable<CliValues[P]> };
 }
+
+type CliFlags = Partial<Record<
+  'runtime' | 'target-role' | 'target-session' | 'summary' | 'verdict' | 'notes' | 'row' | 'status' | 'problem' | 'class' | 'fixed-by' | 'found-in' | 'priority' | 'state' | 'max' | 'title' | 'parent' | 'depends' | 'blocks' | 'prose-file' | 'expected-body-hash' | 'input-file' | 'attachments' | 'format' | 'issue' | 'sha' | 'run' | 'ref' | 'mode' | 'pr' | 'config' | 'db' | 'role' | 'session' | 'project' | 'task' | 'revision' | 'check' | 'checkout' | 'input' | 'text' | 'default-config', string>> & Partial<Record<'help' | 'schema' | 'dry-run' | 'wait', boolean>>;

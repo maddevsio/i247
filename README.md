@@ -232,7 +232,7 @@ The board preserves unknown facts and refuses incomplete GraphQL collections.
 Generated references: [commands](docs/reference/commands.md),
 [configuration](docs/reference/configuration.md), [workflow](docs/reference/workflow.md)
 and [implementation imports](docs/reference/implementation.md). Regenerate with
-`make references`; lifecycle prose remains in the linked guides pending #287.
+`make references`; lifecycle prose remains in the linked guides.
 
 Migration for running agents (#286): factory Make targets have been removed.
 Use `<checkout>/bin/i247 <verb> --flag value` or the package-installed `i247`.
@@ -242,3 +242,25 @@ For live writes use `<runtime>/bin/i247`; continue using `make setup`,
 travels directly in flags (`--summary 'text'`, `--title 'text'`); existing
 Markdown/operation file inputs use `--input-file`. Caller cwd is preserved, and
 `--checkout` remains available for an explicit worker checkout.
+
+Each verb accepts the same request through flags or `--input request.json`.
+Use `--input -` to read a JSON object from stdin. JSON keys match flag names;
+number selectors use decimal strings, and switches use booleans. Keep trusted
+`--role` and `--session` in startup flags. Do not mix request flags with JSON;
+`--project`, `--config` and `--format` may remain startup flags if absent from the object.
+`i247 <verb> --schema` prints input and JSON output schemas without loading config;
+`--help` and `command-help <verb>` derive parameters from the input schema.
+
+For reads: `i247 task-status --project i247 --issue 287 --format json`.
+For text writes:
+
+```sh
+printf '%s\n' '{"project":"i247","issue":"287","pr":"123","summary":"Verified result"}' |
+  i247 task-result --role implementer --session "$T3CODE_THREAD_ID" --input -
+```
+
+`review` and `decide` accept inline `text` instead of a `notes` path.
+`task-new`, `task-edit`, `finding`, `task-update` and `task-decision` accept
+inline `text` instead of `input-file` (operation JSON is a string for the latter two).
+Existing file flags remain supported. Text is the default output; `--format json`
+selects machine output (`brief` and `markdown` remain text aliases).

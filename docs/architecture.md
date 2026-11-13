@@ -9,5 +9,6 @@ for current source owners and their dependencies, the
 [configuration reference](reference/configuration.md) for fields and examples.
 
 See the [worker protocol](worker-protocol.md) and [quality rules](../AGENTS.md)
-when changing the implementation. Command lifecycle descriptions remain in the
-[write-command reference](task-verbs.md) until shared metadata is available in #287.
+when changing the implementation. Per-verb Zod schemas derive from the verb table in `src/commands.json`. Flags and
+JSON requests share validation; help and JSON Schema derive from those schemas.
+Command lifecycle descriptions remain in the [write-command reference](task-verbs.md).

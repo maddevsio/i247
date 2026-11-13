@@ -1,0 +1,109 @@
+import { requestValues, validatedRequest } from '../src/cli-request.js';
+import { z } from 'zod';
+import * as fs from 'node:fs';
+import { expect, it, vi } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { commandCatalog } from '../src/command-catalog.js';
+import { commandSchema, schemaDocument } from '../src/command-schema.js';
+import { commandOutputSchema } from '../src/command-output-schema.js';
+import { runCli } from '../src/cli.js';
+import { temporaryDirectory } from './temp-directory.js';
+
+vi.mock('node:fs', { spy: true });
+
+it.each(commandCatalog)('uses one schema for both request modes of $name', entry => {
+  const directory = temporaryDirectory('dual-request-');
+  try {
+    const input = commandSchema(entry.name);
+    const sample = Object.fromEntries(Object.entries(input.shape).map(([key, schema]) => {
+      const value = ['wait', 'dry-run'].includes(key) ? true : ['issue', 'pr', 'row', 'max', 'run'].includes(key) ? '1' : key === 'format' ? 'json' : key === 'mode' ? 'head' : 'example';
+      expect(schema.safeParse(value).success).toBe(true);
+      return [key, value];
+    }));
+    const { role, session, ...body } = sample;
+    const identity = { ...(role ? { role } : {}), ...(session ? { session } : {}) };
+    const path = join(directory.path, 'request.json');
+    writeFileSync(path, JSON.stringify(body));
+    const positionals = [entry.name];
+    const flags = requestValues(entry.name, sample, positionals);
+    const json = requestValues(entry.name, { input: path, ...identity }, [entry.name]);
+    expect(json).toEqual(flags);
+    let printed = '';
+    runCli([entry.name, '--schema'], text => { printed = text; });
+    expect(JSON.parse(printed)).toEqual(schemaDocument(entry.name));
+    expect(z.fromJSONSchema(JSON.parse(printed).input).safeParse(sample).success).toBe(true);
+    expect(JSON.parse(printed).input.additionalProperties).toBe(false);
+  } finally { directory.remove(); }
+});
+
+it('refuses malformed JSON, invalid types, unknown fields, mixed input and forged identity', () => {
+  const directory = temporaryDirectory('dual-refusals-');
+  const file = join(directory.path, 'input.json');
+  try {
+    for (const body of ['{', 'null', '[]', '1', '{"role":"coordinator"}', '{"session":"other"}', '{"project":false}', '{"unknown":1}']) {
+      writeFileSync(file, body);
+      expect(() => requestValues('board', { input: file }, ['board'])).toThrow();
+    }
+    writeFileSync(file, '{"project":"example","config":"test.yaml"}');
+    expect(() => requestValues('board', { input: file, issue: '1' }, ['board'])).toThrow('OR JSON');
+    expect(() => requestValues('board', { input: file, config: 'other' }, ['board'])).toThrow('Duplicate');
+    expect(() => requestValues('board', { input: '/missing/request' }, ['board'])).toThrow('readable');
+    writeFileSync(file, '{"format":"json"}');
+    expect(requestValues('board', { input: file, project: 'example' }, ['board'])).toEqual({ project: 'example', format: 'json' });
+    for (const value of ['0', '-1', '2.2', '9007199254740992']) expect(commandSchema('task-status').safeParse({ project: 'example', issue: value }).success).toBe(false);
+    for (const command of ['missing', 'constructor', '__proto__']) expect(() => commandSchema(command)).toThrow('Unknown command');
+  } finally { directory.remove(); }
+});
+
+it('skips request validation only for discovery, compatibility tools and parse-only callers', () => {
+  for (const [enabled, command, flags] of [[false, 'board', {}], [true, undefined, {}], [true, 'help', {}], [true, 'github-call', {}], [true, 'board', { help: true }], [true, 'board', { schema: true }]] as const) {
+    expect(validatedRequest(enabled, command, flags, [])).toBe(flags);
+  }
+  expect(() => validatedRequest(true, 'board', {}, [])).toThrow('requires');
+});
+
+it('declares object outputs with additive facts, required result fields and inventory rows', () => {
+  expect(commandOutputSchema('task-result').safeParse({ command: 'task-result', alias: 'worker', next: 'inspect', future: { fact: true } }).success).toBe(true);
+  expect(commandOutputSchema('task-result').safeParse({}).success).toBe(false);
+  expect(commandOutputSchema('board').safeParse({ tasks: [] }).success).toBe(true);
+  expect(commandOutputSchema('github-inventory').safeParse([{ verb: 'board', REST: 1 }]).success).toBe(true);
+});
+
+it('produces identical read output through flags, JSON files and stdin without external reads', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const directory = temporaryDirectory('dual-stdin-');
+  try {
+    const path = join(directory.path, 'request.json');
+    writeFileSync(path, '{"format":"json"}');
+    const outputs: string[] = [];
+    runCli(['github-inventory', '--format', 'json'], text => outputs.push(text));
+    runCli(['github-inventory', '--input', path], text => outputs.push(text));
+    outputs.push(execFileSync('bin/i247', ['github-inventory', '--input', '-'], { input: '{"format":"json"}', encoding: 'utf8' }));
+    expect(outputs[1]).toBe(outputs[0]);
+    expect(outputs[2]).toBe(outputs[0]);
+    expect(commandOutputSchema('github-inventory').safeParse(JSON.parse(outputs[0])).success).toBe(true);
+  } finally { directory.remove(); }
+}, 30000);
+
+it('reads stdin through the controlled filesystem boundary and honors fallback configuration', () => {
+  const read = vi.spyOn(fs, 'readFileSync').mockReturnValue('{"format":"json"}');
+  try {
+    expect(requestValues('github-inventory', { input: '-' }, ['github-inventory'])).toEqual({ format: 'json' });
+    expect(read).toHaveBeenCalledWith(0, 'utf8');
+  } finally { read.mockRestore(); }
+  const output: string[] = [];
+  runCli(['github-inventory', '--default-config', '/fallback'], text => output.push(text));
+  expect(output[0]).toContain('REST');
+});
+
+it('returns one sanitized refusal line for malformed stdin and schema violations', async () => {
+  const { spawnSync } = await import('node:child_process');
+  for (const input of ['{\ninvalid', '{"format":42}', '{"unknown\\nfield":true}']) {
+    const result = spawnSync('bin/i247', ['github-inventory', '--input', '-'], { input, encoding: 'utf8' });
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr.split('\n').filter(line => line.startsWith('refused:'))).toHaveLength(1);
+    expect(result.stderr).not.toContain(' at ');
+  }
+}, 30000);

@@ -2,6 +2,7 @@ import { expect, it, vi, afterEach } from 'vitest';
 import { runCli } from '../src/cli.js';
 import { commandCatalog } from '../src/command-catalog.js';
 import * as runtime from '../src/harness-runtime.js';
+import { schemaFlags } from '../src/command-schema.js';
 import { cliInput } from '../src/cli-input.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -12,14 +13,14 @@ it('shows every catalog verb and its flags without loading configuration or admi
     expect(output[0]).toContain(entry.name);
     expect(entry.inputs).not.toMatch(/\b[A-Z][A-Z_]*=/);
     runCli([entry.name, '--help'], text => output.push(text));
-    expect(output.at(-1)).toContain(entry.inputs);
+    expect(output.at(-1)).toContain(schemaFlags(entry.name));
   }
   expect(() => runCli(['invalid', '--help'], () => {})).toThrow('Unknown command');
 });
 it('routes compatibility publication verbs through the existing trusted tool handlers', () => {
   for (const [verb, tool] of [['task-update', 'github.update'], ['task-decision', 'github.decision']]) {
     expect(cliInput([verb!], () => {}).positionals).toEqual(['github-call', tool]);
-    expect(() => runCli([verb!], () => {})).toThrow('configured immutable startup');
+    expect(() => runCli([verb!], () => {})).toThrow('schema-valid input');
   }
 });
 it('routes explicit runtime actions with runtime and revision defaults', () => {

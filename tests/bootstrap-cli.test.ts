@@ -33,9 +33,9 @@ it('exposes CLI help/schema and rejects retired runtime or malformed startup', (
     } else expect(()=>cli.runCli(['--format', 'json', ...missing,'command-help','task-decision'],write)).toThrow('requires');
   }
   expect(()=>cli.runCli(['--format', 'json', ...args,'command-help'],write)).toThrow('requires');
-  expect(()=>cli.runCli(['--format', 'json', ...args,'--session','x','briefing'],write)).toThrow('accepts only');
+  expect(()=>cli.runCli(['--format', 'json', ...args,'--session','x','briefing'],write)).toThrow('schema-valid input');
   expect(()=>cli.runCli(['--format', 'json', ...args,'briefing','extra'],write)).toThrow('accepts only');
-  expect(()=>cli.runCli(['--format', 'json', ...args,'--revision','x','briefing'],write)).toThrow('selectors');
+  expect(()=>cli.runCli(['--format', 'json', ...args,'--revision','x','briefing'],write)).toThrow('schema-valid input');
   for(const command of ['serve','call','tools','github-serve'])expect(()=>cli.runCli(['--format', 'json', command],write)).toThrow('Unknown command');
 });
 

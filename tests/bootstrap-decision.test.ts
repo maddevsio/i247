@@ -21,8 +21,9 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
     }
     for (const command of role === 'reviewer' ? ['review', 'decide'] : ['decide']) {
       const help = commandHelp(config, role, command, 'example', 'examples/factory.yaml');
-      expect(help.command).toContain(`i247 ${command} --project id --role id --session actual-thread-id`);
-      expect(help.command).toContain('--notes path');
+      expect(help.command).toContain(`i247 ${command} --project 'example'`);
+      expect(help.command).toContain('--input request.json');
+      expect(help.flags).toContain('--text');
       for (const format of ['text', 'json']) {
         const output: string[] = [];
         runCli(['--config', fixtureFile.path, '--project', 'example', '--role', role, '--format', format, 'command-help', command], value => output.push(value));
