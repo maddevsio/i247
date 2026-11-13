@@ -2,30 +2,39 @@
 id: "0013"
 title: "Enforce structure with tools rather than prose"
 status: "accepted"
-date: "2026-11-12"
+date: "2026-11-13"
 tags: ["structure", "verification"]
 decided_by: "product owner"
-issues: ["https://github.com/maddevsio/project-24-7/issues/167", "https://github.com/maddevsio/project-24-7/issues/273", "https://github.com/maddevsio/project-24-7/issues/291"]
+issues: ["https://github.com/maddevsio/project-24-7/issues/167", "https://github.com/maddevsio/project-24-7/issues/273", "https://github.com/maddevsio/project-24-7/issues/291", "https://github.com/maddevsio/project-24-7/issues/316"]
 supersedes: []
 superseded_by: null
 ---
 
 ## Context
 
-- Structure degradation — existing gates did not prevent it (#167).
-- Report-only health metric — drives no gate (#273).
+- Existing gates did not prevent structure degradation (#167).
+- #273 introduced aggregate health and complexity floors.
+- Removing the #316 importer reduced absolute complex lines but lowered relative scores.
 
 ## Decision
 
-- Structure — enforce with ESLint, duplicate and dead-code checkers.
+- Owner decision, 2026-11-13 (#316) — ratchet four absolute raw counts.
+- Counts — clone count, cloned lines, dead-code finding count and dead-code lines.
+- Each ceiling — may only decrease or stay equal against the candidate's main ancestor.
+- Scores, shares and percentages — informational only; never enforce them.
+- Complexity — keep reporting its score and files with CX > 50; do not require `denseFiles` reasons.
+- First PR breaking a defect gate — fixes it in that PR; no exceptions, debt or relaxed ceilings.
+- Initial ceilings from main `a503830` — 0 clones, 0 cloned lines, 19 dead-code findings, 391 dead-code lines.
+- Structure — retain ESLint limits and the separate zero-duplicate and zero-dead-code repository gates.
 - Prose SOLID/DRY/KISS instructions — do not treat as enforcement.
 
 ## Why
 
 - Prose instructions get compacted away during long tasks (#291).
-- Report-only metrics get ignored (#273).
+- Relative and smoothed metrics can regress when code is deleted despite no added defects (#316).
 
 ## Consequences
 
-- Gates — keep executable and test-covered.
-- Health baseline — leave #273 implementation to its own task.
+- Gates — keep executable and test-covered; missing raw reports or history fail closed.
+- Raw defect ceilings — store in `contracts/health-baseline.json`; tighten each independently.
+- Historical aggregate contracts — permit initial introduction of the four new count ceilings.

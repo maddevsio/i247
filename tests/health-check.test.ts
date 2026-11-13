@@ -4,11 +4,16 @@ import { execFileSync } from 'node:child_process';
 import { runHealthCheck } from '../src/health-check.ts';
 vi.mock('node:fs', () => ({ readFileSync: vi.fn() }));
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-const floor = { health: 80, complexity: 76, denseFiles: {} };
+const floor = { clones: 0, clonedLines: 0, deadCodeFindings: 1, deadCodeLines: 3 };
+const measured = { health: { score: 81, dimensions: [{ id: 'complexity', score: 77 }] } };
 beforeEach(() => {
-  vi.mocked(readFileSync).mockImplementation(path => JSON.stringify(String(path).includes('health-baseline') ? floor
-    : String(path).includes('jscpd-health') ? { health: { score: 81, dimensions: [{ id: 'complexity', score: 77 }] } }
-      : { summary: { totalFiles: 0, files: [] } }));
+  vi.mocked(readFileSync).mockImplementation(path => {
+    const name = String(path);
+    return JSON.stringify(name.includes('health-baseline') ? floor : name.includes('jscpd-health') ? measured
+      : name.includes('health-duplicates') ? { statistics: { total: { clones: 0, duplicatedLines: 0 } } }
+        : name.includes('health-deadcode') ? { findings: [{ lines: 3 }], statistics: { deadLines: 3 } }
+          : { summary: { totalFiles: 0, files: [] } });
+  });
   vi.mocked(execFileSync).mockImplementation((_command, args) => args![0] === 'merge-base' ? 'abc\n' : args![0] === 'ls-tree' ? 'entry' : JSON.stringify(floor));
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -37,10 +42,11 @@ it('fails closed on missing history, invalid files, score regression and a lower
   vi.mocked(readFileSync).mockReturnValueOnce('invalid');
   runHealthCheck(false);
   expect(console.error).toHaveBeenCalledTimes(2);
-  vi.mocked(execFileSync).mockReturnValueOnce('abc').mockReturnValueOnce('entry').mockReturnValueOnce(JSON.stringify({ ...floor, health: 81 }));
+  vi.mocked(execFileSync).mockReturnValueOnce('abc').mockReturnValueOnce('entry').mockReturnValueOnce(JSON.stringify({ ...floor, deadCodeLines: 2 }));
   runHealthCheck(true);
-  expect(console.error).toHaveBeenLastCalledWith('Health baseline may only tighten');
-  vi.mocked(readFileSync).mockReturnValueOnce(JSON.stringify({ health: { score: 79, dimensions: [{ id: 'complexity', score: 77 }] } }));
+  expect(console.error).toHaveBeenLastCalledWith('deadCodeLines baseline may only tighten');
+  vi.mocked(readFileSync).mockReturnValueOnce(JSON.stringify(measured)).mockReturnValueOnce(JSON.stringify({ summary: { totalFiles: 0, files: [] } }))
+    .mockReturnValueOnce(JSON.stringify({ ...floor, deadCodeLines: 2 }));
   runHealthCheck(true);
-  expect(console.error).toHaveBeenLastCalledWith('Health score below committed baseline');
+  expect(console.error).toHaveBeenLastCalledWith('deadCodeLines count above committed baseline');
 });
