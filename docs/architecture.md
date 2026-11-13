@@ -40,6 +40,13 @@ points as unknown while charged cost is pending or unavailable, and all counters
 as unknown outside a command. `github-progress.ts` adapts these observations for
 the reporter; opaque merge/close CLI operations keep their points unknown.
 
+Operational configuration uses schema metadata (`operational: true`) to select
+project-relative keys. `loadConfig` combines tracked structure with the selected
+store and validates the complete result on every invocation. `config show`
+reports each effective operational value and its source. `config set` requires
+trusted coordinator/supervisor identity and released code; invalid keys and
+values refuse before any store write. See the operational configuration ADR.
+
 Delivery ordering is owned by `delivery.ts` through the narrow `DeliveryForge`
 interface. The GitHub adapter keeps publication guards, merge/readback, branch
 cleanup, issue closure, durable delivery recording, label refresh and dependent

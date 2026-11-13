@@ -31,9 +31,13 @@ export const configSchema = z.strictObject({
   t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/) }).optional(),
   projects: dictionary(z.strictObject({
     root: text,
+    operational: z.discriminatedUnion('driver', [
+      z.strictObject({ driver: z.literal('file'), path: text }),
+      z.strictObject({ driver: z.literal('github-variables') }),
+    ]).optional(),
     ci: z.strictObject({
-      runners: z.number().int().positive().default(1),
-      precedence: z.enum(['always', 'cancel-when-saturated', 'never']).default('always'),
+      runners: z.number().int().positive().default(1).meta({ operational: true }),
+      precedence: z.enum(['always', 'cancel-when-saturated', 'never']).default('always').meta({ operational: true }),
       localCheck: z.enum(['full', 'quick']).default('full'),
     }).prefault({}),
     decisions: text.default('docs/adr'),
