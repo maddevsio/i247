@@ -14,8 +14,9 @@ import { positive, type ActiveVerbInput } from './task-verb-input.js';
 function authorizeVerb(config: FactoryConfig, actor: Actor, input: ActiveVerbInput) {
   const decision = (input.command === 'review' || input.command === 'decide');
   authorize(config, actor, decision ? 'github.decision' : 'github.update');
-  const coordinator = ['task-assign', 'task-release', 'deliver', 'task-ready'].includes(input.command);
-  if (coordinator && actor.role !== config.topology.coordinator) throw new VerbRefusal('Only coordinator may assign, release, deliver or mark ready');
+  if (input.command === 'task-triage' && ![config.topology.coordinator, 'supervisor'].includes(actor.role)) throw new VerbRefusal('Only coordinator or supervisor may triage');
+  const coordinator = ['task-triage', 'task-assign', 'task-release', 'deliver', 'task-ready'].includes(input.command);
+  if (coordinator && input.command !== 'task-triage' && actor.role !== config.topology.coordinator) throw new VerbRefusal('Only coordinator may assign, release, deliver or mark ready');
   if (input.command === 'task-start' || input.command === 'task-result') authorize(config, actor, 'work.submit');
   return { decision, coordinator };
 }
@@ -25,7 +26,7 @@ function verbProject(config: FactoryConfig, actor: Actor, input: ActiveVerbInput
   if (!contract) throw new Error('Project has no GitHub BODY contract');
   const project = config.projects[input.projectId];
   if ('notes' in input) validateNotesLength(input.notes, project.policy.decisionNotesCharacters);
-  const settings = githubObservation.readinessForIssue({ ...contract, root: project.root, policy: project.policy }, input.issue);
+  const settings = githubObservation.readinessForIssue({ ...contract, root: project.root, policy: project.policy, sinking: project.sinking }, input.issue);
   const policies = decisionPolicy.decisionsFor(settings);
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(actor.role));
   const policy = purpose ? policies[purpose] : undefined;

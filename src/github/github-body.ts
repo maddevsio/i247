@@ -34,13 +34,18 @@ const executionSchema = checkpointFactsSchema.loose().extend({ input: text.nulla
 const decisionSchema = z.looseObject({ id: text, pr: z.number().int().positive(), assignmentId: text, purpose: z.string().regex(/^[a-z][a-z0-9_-]*$/), role: text, sessionId: text,
   sha, requirementsHash: z.string().regex(/^[a-f0-9]{64}$/), workCycle: z.number().int().positive(), scope: z.array(text).min(1).max(30), verdict: z.enum(['passed', 'failed', 'blocked']),
   evidence: z.array(reference).min(1).max(20), reason: decisionNotesSchema, at: z.iso.datetime(), revokedAt: z.iso.datetime().nullable() });
+export const triageAction = z.enum(['reprioritize', 'restart', 'split', 'keep']);
+const countsSchema = z.strictObject({ ownReturns: z.number().int().nonnegative(), externalReturns: z.number().int().nonnegative(), ageHours: z.number().nonnegative() });
+export const triageSchema = z.looseObject({ requestId: z.string(), assignmentId: z.string(), at: z.iso.datetime(),
+  action: triageAction, reason: z.string(), role: z.string(), sessionId: z.string(), counts: countsSchema });
+
 export const bodyStateSchema = z.looseObject({ schemaVersion: z.number().int().positive(), version: z.number().int().positive(), issue: reference, updatedAt: z.iso.datetime(),
   requirements: requirementsSchema, assignment: assignmentSchema.nullable(), decisionAssignments: z.array(assignmentSchema).max(10),
   assignmentHistory: z.array(z.looseObject({ assignment: assignmentSchema,
     binding: z.looseObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(),
     progress: progressSchema.loose().nullable(), execution: executionSchema.nullable().optional(), disposition: z.enum(['stopped', 'completed']), reason: text, reference, at: z.iso.datetime() })).max(30).optional(),
   binding: z.looseObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(), progress: progressSchema.loose().nullable(),
-  execution: executionSchema.nullable().optional(),
+  execution: executionSchema.nullable().optional(), triage: triageSchema.optional(),
   deliveryVerification: z.looseObject({ pr: z.number().int().positive(), head: sha, expectedBase: sha.nullable(), testedMerge: sha.nullable(),
     mergeCommit: sha.nullable(), actualParent: sha.nullable(), status: z.enum(['pending', 'matched', 'mismatch', 'unknown']), warning: text.nullable(), at: z.iso.datetime() }).optional(),
   delivery: z.looseObject({ pr: z.number().int().positive(), sha, at: z.iso.datetime() }).optional(),

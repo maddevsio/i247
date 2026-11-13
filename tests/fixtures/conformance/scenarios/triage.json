@@ -1,0 +1,549 @@
+[
+  {
+    "verb": "task-triage",
+    "name": "main path",
+    "kind": "success",
+    "args": [
+      "--config",
+      "file-0.json",
+      "--project",
+      "example",
+      "--role",
+      "coordinator",
+      "--session",
+      "coordinator",
+      "--issue",
+      "8",
+      "--action",
+      "keep",
+      "--reason",
+      "Deliver the bounded scope",
+      "--format",
+      "json"
+    ],
+    "files": {
+      "$fixture": "260727fe6487e302"
+    },
+    "transport": [
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 1,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-10T20:00:00Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": []\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "user",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "login": "blitz-1306"
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 1,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-10T20:00:00Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": []\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--method",
+          "PATCH",
+          "--input",
+          "-",
+          "--include"
+        ],
+        "input": "{\"body\":\"<!-- project-24-7:execution:start -->\\n| Field | Current slice status |\\n| --- | --- |\\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\\n| Owner | worker |\\n| Wait | Current owner result/decision pending |\\n| Next | Assigned owner supplies current scoped evidence |\\n| Publication | No pending publication operation |\\n| Source | 2026-11-13T20:03:47.228Z; historical GitHub report, not live T3 alarm state |\\n<!-- project-24-7:execution:end -->\\n\\n<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 2,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T20:03:47.228Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"snapshot\\\": \\\"## Outcome and problem\\\\n\\\\nA bounded, verifiable result.\\\\n\\\"\\n  },\\n  \\\"assignment\\\": {\\n    \\\"id\\\": \\\"owned-work\\\",\\n    \\\"owner\\\": \\\"worker\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"scope\\\": [\\n      \\\"SCOPE\\\"\\n    ],\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"at\\\": \\\"2099-01-01T00:00:00.000Z\\\",\\n    \\\"active\\\": true\\n  },\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": {\\n    \\\"threadId\\\": \\\"builder\\\",\\n    \\\"link\\\": \\\"t3-thread://v2/environment/worker\\\",\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n  },\\n  \\\"progress\\\": null,\\n  \\\"triage\\\": {\\n    \\\"requestId\\\": \\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\n    \\\"assignmentId\\\": \\\"owned-work\\\",\\n    \\\"at\\\": \\\"2026-11-13T20:03:47.228Z\\\",\\n    \\\"action\\\": \\\"keep\\\",\\n    \\\"reason\\\": \\\"Deliver the bounded scope\\\",\\n    \\\"role\\\": \\\"coordinator\\\",\\n    \\\"sessionId\\\": \\\"coordinator\\\",\\n    \\\"counts\\\": {\\n      \\\"ownReturns\\\": 0,\\n      \\\"externalReturns\\\": 0,\\n      \\\"ageHours\\\": 0\\n    }\\n  },\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\n      \\\"digest\\\": \\\"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":1,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"triage\\\\\\\",\\\\\\\"decision\\\\\\\":\\\\\\\"keep\\\\\\\",\\\\\\\"reason\\\\\\\":\\\\\\\"Deliver the bounded scope\\\\\\\"}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-triage\\\",\\n        \\\"issue\\\": 8,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"coordinator-8\\\",\\n        \\\"role\\\": \\\"coordinator\\\",\\n        \\\"sessionId\\\": \\\"coordinator\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T20:03:47.228Z\\\",\\n        \\\"finishedAt\\\": null,\\n        \\\"exit\\\": null,\\n        \\\"recovery\\\": \\\"Repeat the original task-triage command with requestId=verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\"\\n      },\\n      \\\"publication\\\": null\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"}",
+        "stdout": {},
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:execution:start -->\n| Field | Current slice status |\n| --- | --- |\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\n| Owner | worker |\n| Wait | Current owner result/decision pending |\n| Next | Assigned owner supplies current scoped evidence |\n| Publication | No pending publication operation |\n| Source | 2026-11-13T20:03:47.228Z; historical GitHub report, not live T3 alarm state |\n<!-- project-24-7:execution:end -->\n\n<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 2,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-13T20:03:47.228Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"triage\": {\n    \"requestId\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n    \"assignmentId\": \"owned-work\",\n    \"at\": \"2026-11-13T20:03:47.228Z\",\n    \"action\": \"keep\",\n    \"reason\": \"Deliver the bounded scope\",\n    \"role\": \"coordinator\",\n    \"sessionId\": \"coordinator\",\n    \"counts\": {\n      \"ownReturns\": 0,\n      \"externalReturns\": 0,\n      \"ageHours\": 0\n    }\n  },\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": [\n    {\n      \"id\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n      \"digest\": \"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\",\n      \"tool\": \"github.update\",\n      \"operation\": \"{\\\"projectId\\\":\\\"example\\\",\\\"issue\\\":8,\\\"expectedVersion\\\":1,\\\"requestId\\\":\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\\"action\\\":\\\"triage\\\",\\\"decision\\\":\\\"keep\\\",\\\"reason\\\":\\\"Deliver the bounded scope\\\"}\",\n      \"command\": {\n        \"verb\": \"task-triage\",\n        \"issue\": 8,\n        \"pr\": null,\n        \"head\": null,\n        \"alias\": \"coordinator-8\",\n        \"role\": \"coordinator\",\n        \"sessionId\": \"coordinator\",\n        \"startedAt\": \"2026-11-13T20:03:47.228Z\",\n        \"finishedAt\": null,\n        \"exit\": null,\n        \"recovery\": \"Repeat the original task-triage command with requestId=verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\"\n      },\n      \"publication\": null\n    }\n  ]\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:execution:start -->\n| Field | Current slice status |\n| --- | --- |\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\n| Owner | worker |\n| Wait | Current owner result/decision pending |\n| Next | Assigned owner supplies current scoped evidence |\n| Publication | No pending publication operation |\n| Source | 2026-11-13T20:03:47.228Z; historical GitHub report, not live T3 alarm state |\n<!-- project-24-7:execution:end -->\n\n<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 2,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-13T20:03:47.228Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"triage\": {\n    \"requestId\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n    \"assignmentId\": \"owned-work\",\n    \"at\": \"2026-11-13T20:03:47.228Z\",\n    \"action\": \"keep\",\n    \"reason\": \"Deliver the bounded scope\",\n    \"role\": \"coordinator\",\n    \"sessionId\": \"coordinator\",\n    \"counts\": {\n      \"ownReturns\": 0,\n      \"externalReturns\": 0,\n      \"ageHours\": 0\n    }\n  },\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": [\n    {\n      \"id\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n      \"digest\": \"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\",\n      \"tool\": \"github.update\",\n      \"operation\": \"{\\\"projectId\\\":\\\"example\\\",\\\"issue\\\":8,\\\"expectedVersion\\\":1,\\\"requestId\\\":\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\\"action\\\":\\\"triage\\\",\\\"decision\\\":\\\"keep\\\",\\\"reason\\\":\\\"Deliver the bounded scope\\\"}\",\n      \"command\": {\n        \"verb\": \"task-triage\",\n        \"issue\": 8,\n        \"pr\": null,\n        \"head\": null,\n        \"alias\": \"coordinator-8\",\n        \"role\": \"coordinator\",\n        \"sessionId\": \"coordinator\",\n        \"startedAt\": \"2026-11-13T20:03:47.228Z\",\n        \"finishedAt\": null,\n        \"exit\": null,\n        \"recovery\": \"Repeat the original task-triage command with requestId=verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\"\n      },\n      \"publication\": null\n    }\n  ]\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--method",
+          "PATCH",
+          "--input",
+          "-",
+          "--include"
+        ],
+        "input": "{\"body\":\"<!-- project-24-7:execution:start -->\\n| Field | Current slice status |\\n| --- | --- |\\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\\n| Owner | worker |\\n| Wait | Current owner result/decision pending |\\n| Next | Assigned owner supplies current scoped evidence |\\n| Publication | No pending publication operation |\\n| Source | 2026-11-13T20:03:47.449Z; historical GitHub report, not live T3 alarm state |\\n<!-- project-24-7:execution:end -->\\n\\n<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 3,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T20:03:47.449Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"snapshot\\\": \\\"## Outcome and problem\\\\n\\\\nA bounded, verifiable result.\\\\n\\\"\\n  },\\n  \\\"assignment\\\": {\\n    \\\"id\\\": \\\"owned-work\\\",\\n    \\\"owner\\\": \\\"worker\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"scope\\\": [\\n      \\\"SCOPE\\\"\\n    ],\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"at\\\": \\\"2099-01-01T00:00:00.000Z\\\",\\n    \\\"active\\\": true\\n  },\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": {\\n    \\\"threadId\\\": \\\"builder\\\",\\n    \\\"link\\\": \\\"t3-thread://v2/environment/worker\\\",\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n  },\\n  \\\"progress\\\": null,\\n  \\\"triage\\\": {\\n    \\\"requestId\\\": \\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\n    \\\"assignmentId\\\": \\\"owned-work\\\",\\n    \\\"at\\\": \\\"2026-11-13T20:03:47.228Z\\\",\\n    \\\"action\\\": \\\"keep\\\",\\n    \\\"reason\\\": \\\"Deliver the bounded scope\\\",\\n    \\\"role\\\": \\\"coordinator\\\",\\n    \\\"sessionId\\\": \\\"coordinator\\\",\\n    \\\"counts\\\": {\\n      \\\"ownReturns\\\": 0,\\n      \\\"externalReturns\\\": 0,\\n      \\\"ageHours\\\": 0\\n    }\\n  },\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\n      \\\"digest\\\": \\\"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":1,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"triage\\\\\\\",\\\\\\\"decision\\\\\\\":\\\\\\\"keep\\\\\\\",\\\\\\\"reason\\\\\\\":\\\\\\\"Deliver the bounded scope\\\\\\\"}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-triage\\\",\\n        \\\"issue\\\": 8,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"coordinator-8\\\",\\n        \\\"role\\\": \\\"coordinator\\\",\\n        \\\"sessionId\\\": \\\"coordinator\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T20:03:47.228Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T20:03:47.449Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": null\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"}",
+        "stdout": {},
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:execution:start -->\n| Field | Current slice status |\n| --- | --- |\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\n| Owner | worker |\n| Wait | Current owner result/decision pending |\n| Next | Assigned owner supplies current scoped evidence |\n| Publication | No pending publication operation |\n| Source | 2026-11-13T20:03:47.449Z; historical GitHub report, not live T3 alarm state |\n<!-- project-24-7:execution:end -->\n\n<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 3,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-13T20:03:47.449Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"triage\": {\n    \"requestId\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n    \"assignmentId\": \"owned-work\",\n    \"at\": \"2026-11-13T20:03:47.228Z\",\n    \"action\": \"keep\",\n    \"reason\": \"Deliver the bounded scope\",\n    \"role\": \"coordinator\",\n    \"sessionId\": \"coordinator\",\n    \"counts\": {\n      \"ownReturns\": 0,\n      \"externalReturns\": 0,\n      \"ageHours\": 0\n    }\n  },\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": [\n    {\n      \"id\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n      \"digest\": \"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\",\n      \"tool\": \"github.update\",\n      \"operation\": \"{\\\"projectId\\\":\\\"example\\\",\\\"issue\\\":8,\\\"expectedVersion\\\":1,\\\"requestId\\\":\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\\"action\\\":\\\"triage\\\",\\\"decision\\\":\\\"keep\\\",\\\"reason\\\":\\\"Deliver the bounded scope\\\"}\",\n      \"command\": {\n        \"verb\": \"task-triage\",\n        \"issue\": 8,\n        \"pr\": null,\n        \"head\": null,\n        \"alias\": \"coordinator-8\",\n        \"role\": \"coordinator\",\n        \"sessionId\": \"coordinator\",\n        \"startedAt\": \"2026-11-13T20:03:47.228Z\",\n        \"finishedAt\": \"2026-11-13T20:03:47.449Z\",\n        \"exit\": 0\n      },\n      \"publication\": null\n    }\n  ]\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      }
+    ],
+    "expected": {
+      "exit": 0,
+      "output": {
+        "command": "task-triage",
+        "alias": "coordinator-8",
+        "next": "Notify supervisor: #8: 0 own, 0 external, 0.0h; keep: Deliver the bounded scope",
+        "result": {
+          "status": "recorded"
+        }
+      }
+    }
+  },
+  {
+    "verb": "task-triage",
+    "name": "uncertain canonical write recovery",
+    "kind": "retry",
+    "args": [
+      "--config",
+      "file-0.json",
+      "--project",
+      "example",
+      "--role",
+      "coordinator",
+      "--session",
+      "coordinator",
+      "--issue",
+      "8",
+      "--action",
+      "keep",
+      "--reason",
+      "Deliver the bounded scope",
+      "--format",
+      "json"
+    ],
+    "files": {
+      "$fixture": "260727fe6487e302"
+    },
+    "transport": [
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 1,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-10T20:00:00Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": []\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "user",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "login": "blitz-1306"
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 1,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-10T20:00:00Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": []\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--method",
+          "PATCH",
+          "--input",
+          "-",
+          "--include"
+        ],
+        "input": "{\"body\":\"<!-- project-24-7:execution:start -->\\n| Field | Current slice status |\\n| --- | --- |\\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\\n| Owner | worker |\\n| Wait | Current owner result/decision pending |\\n| Next | Assigned owner supplies current scoped evidence |\\n| Publication | No pending publication operation |\\n| Source | 2026-11-13T20:03:49.415Z; historical GitHub report, not live T3 alarm state |\\n<!-- project-24-7:execution:end -->\\n\\n<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 2,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T20:03:49.415Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"snapshot\\\": \\\"## Outcome and problem\\\\n\\\\nA bounded, verifiable result.\\\\n\\\"\\n  },\\n  \\\"assignment\\\": {\\n    \\\"id\\\": \\\"owned-work\\\",\\n    \\\"owner\\\": \\\"worker\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"scope\\\": [\\n      \\\"SCOPE\\\"\\n    ],\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"at\\\": \\\"2099-01-01T00:00:00.000Z\\\",\\n    \\\"active\\\": true\\n  },\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": {\\n    \\\"threadId\\\": \\\"builder\\\",\\n    \\\"link\\\": \\\"t3-thread://v2/environment/worker\\\",\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n  },\\n  \\\"progress\\\": null,\\n  \\\"triage\\\": {\\n    \\\"requestId\\\": \\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\n    \\\"assignmentId\\\": \\\"owned-work\\\",\\n    \\\"at\\\": \\\"2026-11-13T20:03:49.415Z\\\",\\n    \\\"action\\\": \\\"keep\\\",\\n    \\\"reason\\\": \\\"Deliver the bounded scope\\\",\\n    \\\"role\\\": \\\"coordinator\\\",\\n    \\\"sessionId\\\": \\\"coordinator\\\",\\n    \\\"counts\\\": {\\n      \\\"ownReturns\\\": 0,\\n      \\\"externalReturns\\\": 0,\\n      \\\"ageHours\\\": 0\\n    }\\n  },\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\n      \\\"digest\\\": \\\"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":1,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"triage\\\\\\\",\\\\\\\"decision\\\\\\\":\\\\\\\"keep\\\\\\\",\\\\\\\"reason\\\\\\\":\\\\\\\"Deliver the bounded scope\\\\\\\"}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-triage\\\",\\n        \\\"issue\\\": 8,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"coordinator-8\\\",\\n        \\\"role\\\": \\\"coordinator\\\",\\n        \\\"sessionId\\\": \\\"coordinator\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T20:03:49.415Z\\\",\\n        \\\"finishedAt\\\": null,\\n        \\\"exit\\\": null,\\n        \\\"recovery\\\": \\\"Repeat the original task-triage command with requestId=verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\"\\n      },\\n      \\\"publication\\\": null\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"}",
+        "stdout": {},
+        "exit": 1,
+        "stderr": "gh: outage (HTTP 503)"
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:execution:start -->\n| Field | Current slice status |\n| --- | --- |\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\n| Owner | worker |\n| Wait | Current owner result/decision pending |\n| Next | Assigned owner supplies current scoped evidence |\n| Publication | No pending publication operation |\n| Source | 2026-11-13T20:03:49.415Z; historical GitHub report, not live T3 alarm state |\n<!-- project-24-7:execution:end -->\n\n<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 2,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-13T20:03:49.415Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"triage\": {\n    \"requestId\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n    \"assignmentId\": \"owned-work\",\n    \"at\": \"2026-11-13T20:03:49.415Z\",\n    \"action\": \"keep\",\n    \"reason\": \"Deliver the bounded scope\",\n    \"role\": \"coordinator\",\n    \"sessionId\": \"coordinator\",\n    \"counts\": {\n      \"ownReturns\": 0,\n      \"externalReturns\": 0,\n      \"ageHours\": 0\n    }\n  },\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": [\n    {\n      \"id\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n      \"digest\": \"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\",\n      \"tool\": \"github.update\",\n      \"operation\": \"{\\\"projectId\\\":\\\"example\\\",\\\"issue\\\":8,\\\"expectedVersion\\\":1,\\\"requestId\\\":\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\\"action\\\":\\\"triage\\\",\\\"decision\\\":\\\"keep\\\",\\\"reason\\\":\\\"Deliver the bounded scope\\\"}\",\n      \"command\": {\n        \"verb\": \"task-triage\",\n        \"issue\": 8,\n        \"pr\": null,\n        \"head\": null,\n        \"alias\": \"coordinator-8\",\n        \"role\": \"coordinator\",\n        \"sessionId\": \"coordinator\",\n        \"startedAt\": \"2026-11-13T20:03:49.415Z\",\n        \"finishedAt\": null,\n        \"exit\": null,\n        \"recovery\": \"Repeat the original task-triage command with requestId=verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\"\n      },\n      \"publication\": null\n    }\n  ]\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:execution:start -->\n| Field | Current slice status |\n| --- | --- |\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\n| Owner | worker |\n| Wait | Current owner result/decision pending |\n| Next | Assigned owner supplies current scoped evidence |\n| Publication | No pending publication operation |\n| Source | 2026-11-13T20:03:49.415Z; historical GitHub report, not live T3 alarm state |\n<!-- project-24-7:execution:end -->\n\n<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 2,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-13T20:03:49.415Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"triage\": {\n    \"requestId\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n    \"assignmentId\": \"owned-work\",\n    \"at\": \"2026-11-13T20:03:49.415Z\",\n    \"action\": \"keep\",\n    \"reason\": \"Deliver the bounded scope\",\n    \"role\": \"coordinator\",\n    \"sessionId\": \"coordinator\",\n    \"counts\": {\n      \"ownReturns\": 0,\n      \"externalReturns\": 0,\n      \"ageHours\": 0\n    }\n  },\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": [\n    {\n      \"id\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n      \"digest\": \"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\",\n      \"tool\": \"github.update\",\n      \"operation\": \"{\\\"projectId\\\":\\\"example\\\",\\\"issue\\\":8,\\\"expectedVersion\\\":1,\\\"requestId\\\":\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\\"action\\\":\\\"triage\\\",\\\"decision\\\":\\\"keep\\\",\\\"reason\\\":\\\"Deliver the bounded scope\\\"}\",\n      \"command\": {\n        \"verb\": \"task-triage\",\n        \"issue\": 8,\n        \"pr\": null,\n        \"head\": null,\n        \"alias\": \"coordinator-8\",\n        \"role\": \"coordinator\",\n        \"sessionId\": \"coordinator\",\n        \"startedAt\": \"2026-11-13T20:03:49.415Z\",\n        \"finishedAt\": null,\n        \"exit\": null,\n        \"recovery\": \"Repeat the original task-triage command with requestId=verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\"\n      },\n      \"publication\": null\n    }\n  ]\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:execution:start -->\n| Field | Current slice status |\n| --- | --- |\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\n| Owner | worker |\n| Wait | Current owner result/decision pending |\n| Next | Assigned owner supplies current scoped evidence |\n| Publication | No pending publication operation |\n| Source | 2026-11-13T20:03:49.415Z; historical GitHub report, not live T3 alarm state |\n<!-- project-24-7:execution:end -->\n\n<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 2,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-13T20:03:49.415Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"triage\": {\n    \"requestId\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n    \"assignmentId\": \"owned-work\",\n    \"at\": \"2026-11-13T20:03:49.415Z\",\n    \"action\": \"keep\",\n    \"reason\": \"Deliver the bounded scope\",\n    \"role\": \"coordinator\",\n    \"sessionId\": \"coordinator\",\n    \"counts\": {\n      \"ownReturns\": 0,\n      \"externalReturns\": 0,\n      \"ageHours\": 0\n    }\n  },\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": [\n    {\n      \"id\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n      \"digest\": \"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\",\n      \"tool\": \"github.update\",\n      \"operation\": \"{\\\"projectId\\\":\\\"example\\\",\\\"issue\\\":8,\\\"expectedVersion\\\":1,\\\"requestId\\\":\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\\"action\\\":\\\"triage\\\",\\\"decision\\\":\\\"keep\\\",\\\"reason\\\":\\\"Deliver the bounded scope\\\"}\",\n      \"command\": {\n        \"verb\": \"task-triage\",\n        \"issue\": 8,\n        \"pr\": null,\n        \"head\": null,\n        \"alias\": \"coordinator-8\",\n        \"role\": \"coordinator\",\n        \"sessionId\": \"coordinator\",\n        \"startedAt\": \"2026-11-13T20:03:49.415Z\",\n        \"finishedAt\": null,\n        \"exit\": null,\n        \"recovery\": \"Repeat the original task-triage command with requestId=verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\"\n      },\n      \"publication\": null\n    }\n  ]\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--method",
+          "PATCH",
+          "--input",
+          "-",
+          "--include"
+        ],
+        "input": "{\"body\":\"<!-- project-24-7:execution:start -->\\n| Field | Current slice status |\\n| --- | --- |\\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\\n| Owner | worker |\\n| Wait | Current owner result/decision pending |\\n| Next | Assigned owner supplies current scoped evidence |\\n| Publication | No pending publication operation |\\n| Source | 2026-11-13T20:03:49.808Z; historical GitHub report, not live T3 alarm state |\\n<!-- project-24-7:execution:end -->\\n\\n<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 3,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T20:03:49.808Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"snapshot\\\": \\\"## Outcome and problem\\\\n\\\\nA bounded, verifiable result.\\\\n\\\"\\n  },\\n  \\\"assignment\\\": {\\n    \\\"id\\\": \\\"owned-work\\\",\\n    \\\"owner\\\": \\\"worker\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"scope\\\": [\\n      \\\"SCOPE\\\"\\n    ],\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"at\\\": \\\"2099-01-01T00:00:00.000Z\\\",\\n    \\\"active\\\": true\\n  },\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": {\\n    \\\"threadId\\\": \\\"builder\\\",\\n    \\\"link\\\": \\\"t3-thread://v2/environment/worker\\\",\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n  },\\n  \\\"progress\\\": null,\\n  \\\"triage\\\": {\\n    \\\"requestId\\\": \\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\n    \\\"assignmentId\\\": \\\"owned-work\\\",\\n    \\\"at\\\": \\\"2026-11-13T20:03:49.415Z\\\",\\n    \\\"action\\\": \\\"keep\\\",\\n    \\\"reason\\\": \\\"Deliver the bounded scope\\\",\\n    \\\"role\\\": \\\"coordinator\\\",\\n    \\\"sessionId\\\": \\\"coordinator\\\",\\n    \\\"counts\\\": {\\n      \\\"ownReturns\\\": 0,\\n      \\\"externalReturns\\\": 0,\\n      \\\"ageHours\\\": 0\\n    }\\n  },\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\n      \\\"digest\\\": \\\"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":1,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"triage\\\\\\\",\\\\\\\"decision\\\\\\\":\\\\\\\"keep\\\\\\\",\\\\\\\"reason\\\\\\\":\\\\\\\"Deliver the bounded scope\\\\\\\"}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-triage\\\",\\n        \\\"issue\\\": 8,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"coordinator-8\\\",\\n        \\\"role\\\": \\\"coordinator\\\",\\n        \\\"sessionId\\\": \\\"coordinator\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T20:03:49.415Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T20:03:49.808Z\\\",\\n        \\\"exit\\\": 2\\n      },\\n      \\\"publication\\\": null\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"}",
+        "stdout": {},
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:execution:start -->\n| Field | Current slice status |\n| --- | --- |\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\n| Owner | worker |\n| Wait | Current owner result/decision pending |\n| Next | Assigned owner supplies current scoped evidence |\n| Publication | No pending publication operation |\n| Source | 2026-11-13T20:03:49.808Z; historical GitHub report, not live T3 alarm state |\n<!-- project-24-7:execution:end -->\n\n<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 3,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-13T20:03:49.808Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"triage\": {\n    \"requestId\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n    \"assignmentId\": \"owned-work\",\n    \"at\": \"2026-11-13T20:03:49.415Z\",\n    \"action\": \"keep\",\n    \"reason\": \"Deliver the bounded scope\",\n    \"role\": \"coordinator\",\n    \"sessionId\": \"coordinator\",\n    \"counts\": {\n      \"ownReturns\": 0,\n      \"externalReturns\": 0,\n      \"ageHours\": 0\n    }\n  },\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": [\n    {\n      \"id\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n      \"digest\": \"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\",\n      \"tool\": \"github.update\",\n      \"operation\": \"{\\\"projectId\\\":\\\"example\\\",\\\"issue\\\":8,\\\"expectedVersion\\\":1,\\\"requestId\\\":\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\\"action\\\":\\\"triage\\\",\\\"decision\\\":\\\"keep\\\",\\\"reason\\\":\\\"Deliver the bounded scope\\\"}\",\n      \"command\": {\n        \"verb\": \"task-triage\",\n        \"issue\": 8,\n        \"pr\": null,\n        \"head\": null,\n        \"alias\": \"coordinator-8\",\n        \"role\": \"coordinator\",\n        \"sessionId\": \"coordinator\",\n        \"startedAt\": \"2026-11-13T20:03:49.415Z\",\n        \"finishedAt\": \"2026-11-13T20:03:49.808Z\",\n        \"exit\": 2\n      },\n      \"publication\": null\n    }\n  ]\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:execution:start -->\n| Field | Current slice status |\n| --- | --- |\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\n| Owner | worker |\n| Wait | Current owner result/decision pending |\n| Next | Assigned owner supplies current scoped evidence |\n| Publication | No pending publication operation |\n| Source | 2026-11-13T20:03:49.808Z; historical GitHub report, not live T3 alarm state |\n<!-- project-24-7:execution:end -->\n\n<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 3,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-13T20:03:49.808Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"triage\": {\n    \"requestId\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n    \"assignmentId\": \"owned-work\",\n    \"at\": \"2026-11-13T20:03:49.415Z\",\n    \"action\": \"keep\",\n    \"reason\": \"Deliver the bounded scope\",\n    \"role\": \"coordinator\",\n    \"sessionId\": \"coordinator\",\n    \"counts\": {\n      \"ownReturns\": 0,\n      \"externalReturns\": 0,\n      \"ageHours\": 0\n    }\n  },\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": [\n    {\n      \"id\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n      \"digest\": \"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\",\n      \"tool\": \"github.update\",\n      \"operation\": \"{\\\"projectId\\\":\\\"example\\\",\\\"issue\\\":8,\\\"expectedVersion\\\":1,\\\"requestId\\\":\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\\"action\\\":\\\"triage\\\",\\\"decision\\\":\\\"keep\\\",\\\"reason\\\":\\\"Deliver the bounded scope\\\"}\",\n      \"command\": {\n        \"verb\": \"task-triage\",\n        \"issue\": 8,\n        \"pr\": null,\n        \"head\": null,\n        \"alias\": \"coordinator-8\",\n        \"role\": \"coordinator\",\n        \"sessionId\": \"coordinator\",\n        \"startedAt\": \"2026-11-13T20:03:49.415Z\",\n        \"finishedAt\": \"2026-11-13T20:03:49.808Z\",\n        \"exit\": 2\n      },\n      \"publication\": null\n    }\n  ]\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:execution:start -->\n| Field | Current slice status |\n| --- | --- |\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\n| Owner | worker |\n| Wait | Current owner result/decision pending |\n| Next | Assigned owner supplies current scoped evidence |\n| Publication | No pending publication operation |\n| Source | 2026-11-13T20:03:49.808Z; historical GitHub report, not live T3 alarm state |\n<!-- project-24-7:execution:end -->\n\n<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 3,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-13T20:03:49.808Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"triage\": {\n    \"requestId\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n    \"assignmentId\": \"owned-work\",\n    \"at\": \"2026-11-13T20:03:49.415Z\",\n    \"action\": \"keep\",\n    \"reason\": \"Deliver the bounded scope\",\n    \"role\": \"coordinator\",\n    \"sessionId\": \"coordinator\",\n    \"counts\": {\n      \"ownReturns\": 0,\n      \"externalReturns\": 0,\n      \"ageHours\": 0\n    }\n  },\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": [\n    {\n      \"id\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n      \"digest\": \"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\",\n      \"tool\": \"github.update\",\n      \"operation\": \"{\\\"projectId\\\":\\\"example\\\",\\\"issue\\\":8,\\\"expectedVersion\\\":1,\\\"requestId\\\":\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\\"action\\\":\\\"triage\\\",\\\"decision\\\":\\\"keep\\\",\\\"reason\\\":\\\"Deliver the bounded scope\\\"}\",\n      \"command\": {\n        \"verb\": \"task-triage\",\n        \"issue\": 8,\n        \"pr\": null,\n        \"head\": null,\n        \"alias\": \"coordinator-8\",\n        \"role\": \"coordinator\",\n        \"sessionId\": \"coordinator\",\n        \"startedAt\": \"2026-11-13T20:03:49.415Z\",\n        \"finishedAt\": \"2026-11-13T20:03:49.808Z\",\n        \"exit\": 2\n      },\n      \"publication\": null\n    }\n  ]\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "user",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "login": "blitz-1306"
+        },
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/issues/8",
+          "--include"
+        ],
+        "input": "",
+        "stdout": {
+          "number": 8,
+          "body": "<!-- project-24-7:execution:start -->\n| Field | Current slice status |\n| --- | --- |\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\n| Owner | worker |\n| Wait | Current owner result/decision pending |\n| Next | Assigned owner supplies current scoped evidence |\n| Publication | No pending publication operation |\n| Source | 2026-11-13T20:03:49.808Z; historical GitHub report, not live T3 alarm state |\n<!-- project-24-7:execution:end -->\n\n<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 3,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n  \"updatedAt\": \"2026-11-13T20:03:49.808Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\",\n    \"snapshot\": \"## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"\n  },\n  \"assignment\": {\n    \"id\": \"owned-work\",\n    \"owner\": \"worker\",\n    \"role\": \"implementer\",\n    \"sessionId\": \"builder\",\n    \"workCycle\": 1,\n    \"scope\": [\n      \"SCOPE\"\n    ],\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\",\n    \"at\": \"2099-01-01T00:00:00.000Z\",\n    \"active\": true\n  },\n  \"decisionAssignments\": [],\n  \"binding\": {\n    \"threadId\": \"builder\",\n    \"link\": \"t3-thread://v2/environment/worker\",\n    \"reference\": \"https://github.com/maddevsio/project-24-7/issues/8\"\n  },\n  \"progress\": null,\n  \"triage\": {\n    \"requestId\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n    \"assignmentId\": \"owned-work\",\n    \"at\": \"2026-11-13T20:03:49.415Z\",\n    \"action\": \"keep\",\n    \"reason\": \"Deliver the bounded scope\",\n    \"role\": \"coordinator\",\n    \"sessionId\": \"coordinator\",\n    \"counts\": {\n      \"ownReturns\": 0,\n      \"externalReturns\": 0,\n      \"ageHours\": 0\n    }\n  },\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": [\n    {\n      \"id\": \"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\",\n      \"digest\": \"1dcbcea94b41b0844a765c07e3f219a6ce1fd06deaf8a08960fea7e3b8fc6002\",\n      \"tool\": \"github.update\",\n      \"operation\": \"{\\\"projectId\\\":\\\"example\\\",\\\"issue\\\":8,\\\"expectedVersion\\\":1,\\\"requestId\\\":\\\"verb-bc93c398c1d6acd1427eaf3b75378a9b40ef5ae736f8ca9de8f6f17a1767a657-6b86b273ff34\\\",\\\"action\\\":\\\"triage\\\",\\\"decision\\\":\\\"keep\\\",\\\"reason\\\":\\\"Deliver the bounded scope\\\"}\",\n      \"command\": {\n        \"verb\": \"task-triage\",\n        \"issue\": 8,\n        \"pr\": null,\n        \"head\": null,\n        \"alias\": \"coordinator-8\",\n        \"role\": \"coordinator\",\n        \"sessionId\": \"coordinator\",\n        \"startedAt\": \"2026-11-13T20:03:49.415Z\",\n        \"finishedAt\": \"2026-11-13T20:03:49.808Z\",\n        \"exit\": 2\n      },\n      \"publication\": null\n    }\n  ]\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Outcome and problem\n\nA bounded, verifiable result.\n",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+          "title": "Task 8",
+          "updated_at": "2026-11-10T20:00:00Z",
+          "state": "open",
+          "labels": [
+            {
+              "name": "ready"
+            }
+          ]
+        },
+        "exit": 0,
+        "stderr": ""
+      }
+    ],
+    "expected": {
+      "exit": 0,
+      "output": {
+        "command": "task-triage",
+        "alias": "coordinator-8",
+        "next": "Notify supervisor: #8: 0 own, 0 external, 0.0h; keep: Deliver the bounded scope",
+        "result": {
+          "status": "recorded"
+        }
+      }
+    },
+    "attempts": [
+      {
+        "exit": 2,
+        "stderr": "refused: GitHub temporarily unavailable; retry the same command"
+      },
+      {
+        "exit": 0,
+        "output": {
+          "command": "task-triage",
+          "alias": "coordinator-8",
+          "next": "Notify supervisor: #8: 0 own, 0 external, 0.0h; keep: Deliver the bounded scope",
+          "result": {
+            "status": "recorded"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "verb": "task-triage",
+    "name": "specialist cannot triage",
+    "kind": "refusal",
+    "args": [
+      "--config",
+      "file-0.json",
+      "--project",
+      "example",
+      "--role",
+      "implementer",
+      "--session",
+      "implementer",
+      "--issue",
+      "8",
+      "--action",
+      "keep",
+      "--reason",
+      "Deliver the bounded scope",
+      "--format",
+      "json"
+    ],
+    "files": {
+      "$fixture": "260727fe6487e302"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "Only coordinator or supervisor may triage"
+    }
+  }
+]

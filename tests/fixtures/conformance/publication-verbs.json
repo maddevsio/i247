@@ -19,5 +19,6 @@
   "task-deliver",
   "deliver-queue",
   "config",
-  "capacity-reset"
+  "capacity-reset",
+  "task-triage"
 ]

@@ -1,0 +1,91 @@
+import { expect, it } from 'vitest';
+import { canonicalState, bodyTime } from '../fixtures/github-fixture.js';
+import { sinkingSignal, recordTriage, triageNotification } from '../../src/task/task-sinking.js';
+import { configuration, actors } from '../fixtures/fixture.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { sinkingThresholds } from '../../src/config/config.js';
+import type { BodyState } from '../../src/github/github-body.js';
+
+const later = '2026-11-10T21:00:00.000Z';
+const after = '2026-11-10T22:00:00.000Z';
+const limits = { ownReturns: 2, externalReturns: 2, ageHours: 6 };
+function decision(state: BodyState, id: string, verdict: 'passed' | 'failed' | 'blocked', at = later, sha = 'a'.repeat(40)) {
+state.decisions.push({ id, pr: 17, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer', sessionId: 'reviewer', sha,
+  requirementsHash: state.requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict, evidence: [state.issue], reason: 'Review', at, revokedAt: null });
+state.requests.push({ id, digest: 'b'.repeat(64), publication: { pr: 17, sha, workCycle: 1, status: 'published', error: null },
+  command: { verb: 'review', issue: 8, alias: 'reviewer-8', role: 'reviewer', startedAt: at, finishedAt: at, exit: 0 } });
+}
+
+it('keeps unknown or inactive ownership quiet and validates thresholds', () => {
+  expect(sinkingSignal(null)).toBeNull();
+  const state = canonicalState(); state.assignment!.active = false;
+  expect(sinkingSignal(state)).toBeNull();
+  expect(sinkingThresholds.parse({})).toEqual({ ownReturns: 3, externalReturns: 3, ageHours: 6 });
+  for (const value of [0, -1, Infinity]) expect(() => sinkingThresholds.parse({ ageHours: value })).toThrow();
+});
+it('counts published own returns separately and ignores pending/failed publications and old assignments', () => {
+  const state = canonicalState();
+  decision(state, 'one', 'failed'); decision(state, 'two', 'failed'); decision(state, 'blocked', 'blocked');
+  decision(state, 'missing-publication', 'failed'); state.requests.at(-1)!.publication = null;
+  decision(state, 'unpublished', 'failed'); state.requests.at(-1)!.publication!.status = 'pending';
+  decision(state, 'error', 'failed'); state.requests.at(-1)!.publication!.error = 'uncertain';
+  decision(state, 'old', 'failed', '2026-11-09T20:00:00Z');
+  expect(sinkingSignal(state, limits, Date.parse(after))).toMatchObject({ ownReturns: 2, externalReturns: 0, ageHours: 2, line: expect.stringContaining('2 returns') });
+  expect(sinkingSignal(state, undefined, Date.parse(after))!.line).toBeNull();
+});
+it('counts passed decisions requiring re-check on another head, excluding answers to own returns', () => {
+  const state = canonicalState();
+  decision(state, 'passed', 'passed');
+  expect(sinkingSignal(state, limits, Date.parse(after))!.externalReturns).toBe(0);
+  decision(state, 'rechecked', 'passed', after, 'c'.repeat(40));
+  expect(sinkingSignal(state, limits, Date.parse(after))!.externalReturns).toBe(1);
+  state.decisions[0].revokedAt = after;
+  expect(sinkingSignal(state, limits, Date.parse(after))!.externalReturns).toBe(1);
+  decision(state, 'own', 'failed');
+  expect(sinkingSignal(state, limits, Date.parse(after))!.externalReturns).toBe(0);
+});
+it('counts a revoked approval only with published different-head evidence at revocation', () => {
+  const state = canonicalState();
+  decision(state, 'approved', 'passed');
+  state.decisions[0].revokedAt = after;
+  const receipt = { id: 'revoke', digest: 'b'.repeat(64), publication: { pr: 17, sha: 'c'.repeat(40), workCycle: 1, status: 'published' as const, error: null },
+    command: { verb: 'task-update', issue: 8, alias: 'reviewer-8', role: 'reviewer', startedAt: after, finishedAt: after, exit: 0 } };
+  state.requests.push({ id: 'no-publication', digest: 'b'.repeat(64), publication: null }, { ...receipt, id: 'unknown-clock', command: undefined }, receipt);
+  expect(sinkingSignal(state, { ...limits, externalReturns: 1 }, Date.parse(after))!.line).toContain('1 external');
+  state.triage = { requestId: 'triaged', assignmentId: state.assignment!.id, at: after, action: 'keep', reason: 'Continue', role: 'coordinator', sessionId: 'director', counts: { ownReturns: 0, externalReturns: 1, ageHours: 2 } };
+  decision(state, 'after-triage-recheck', 'passed', '2026-11-10T23:00:00Z', 'c'.repeat(40));
+  expect(sinkingSignal(state, limits, Date.parse(after))!.externalReturns).toBe(0);
+  state.decisions.pop();
+  receipt.publication.sha = 'a'.repeat(40);
+  expect(sinkingSignal(state, limits, Date.parse(after))!.externalReturns).toBe(0);
+  state.assignment = null;
+  expect(sinkingSignal(state)).toBeNull();
+});
+it('signals at the age threshold and clamps future timestamps', () => {
+  const state = canonicalState();
+  expect(sinkingSignal(state, limits, Date.parse(bodyTime) - 1000)!.ageHours).toBe(0);
+  expect(sinkingSignal(state, limits, Date.parse(bodyTime) + 6 * 3600000)!.line).toContain('6.0h');
+});
+it('records each triage action, resets every counter and allows the next crossing', () => {
+  const config = configuration(); const settings = readinessForIssue(config.projects.example.githubReadiness!, 8);
+  for (const action of ['keep', 'split', 'restart', 'reprioritize'] as const) {
+    const state = canonicalState(); decision(state, 'passed', 'passed'); decision(state, 'new-head', 'passed', after, 'c'.repeat(40));
+    decision(state, 'own', 'failed', after, 'd'.repeat(40));
+    recordTriage(config, actors.coordinator, { requestId: action, decision: action, reason: 'Scope too wide' }, state, settings, after);
+    expect(state.triage).toMatchObject({ action, reason: 'Scope too wide', counts: { ownReturns: 1, externalReturns: 1, ageHours: 2 } });
+    expect(sinkingSignal(state, limits, Date.parse(after))).toMatchObject({ ownReturns: 0, externalReturns: 0, ageHours: 0, line: null });
+    expect(sinkingSignal(state, limits, Date.parse(after) + 6 * 3600000)!.line).not.toBeNull();
+    state.assignment!.id = 'replacement';
+    expect(sinkingSignal(state, limits, Date.parse(after))!.ageHours).toBe(2);
+  }
+});
+it('enforces triage role and active assignment and prints the supervisor line', () => {
+  const config = configuration(); const state = canonicalState(); const settings = readinessForIssue(config.projects.example.githubReadiness!, 8);
+  expect(() => recordTriage(config, actors.implementer, { requestId: 'x', decision: 'keep', reason: 'x' }, state, settings, after)).toThrow('Only coordinator or supervisor');
+  recordTriage(config, { role: 'supervisor', sessionId: 'supervisor' }, { requestId: 's', decision: 'keep', reason: 'x' }, state, settings, after);
+  expect(triageNotification(8, { ...state.triage!, action: 'split', reason: 'one\ntwo' })).toMatch(/Notify supervisor: #8: 0 own, 0 external, .*h; split: one two/);
+  state.assignment!.active = false;
+  expect(() => recordTriage(config, actors.coordinator, { requestId: 'stopped', decision: 'keep', reason: 'x' }, state, settings, after)).toThrow('Active implementer');
+  state.assignment = null;
+  expect(() => recordTriage(config, actors.coordinator, { requestId: 'x', decision: 'keep', reason: 'x' }, state, settings, after)).toThrow('Active implementer');
+});

@@ -25,6 +25,11 @@ const outcomeRows = z.array(z.strictObject({
 })).min(1).refine(rows => unique(rows.map(row => row.id)), 'Outcome IDs must be unique')
   .refine(rows => rows.some(row => row.requiredForDelivery), 'At least one delivery criterion required');
 
+export const sinkingThresholds = z.strictObject({
+  ownReturns: z.number().int().positive().default(3),
+  externalReturns: z.number().int().positive().default(3),
+  ageHours: z.number().positive().finite().default(6),
+});
 export const configSchema = z.strictObject({
   version: z.literal(1).describe('Configuration format version.'),
   policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),
@@ -41,6 +46,7 @@ export const configSchema = z.strictObject({
       precedence: z.enum(['always', 'cancel-when-saturated', 'never']).default('always').meta({ operational: true, description: 'When priority CI may displace queued ordinary runs.' }),
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
+    sinking: sinkingThresholds.optional().describe('Task return and age thresholds; defaults to 3 own returns, 3 external returns and 6 hours.'),
     decisions: text.default('docs/adr').describe("Independent decision policies or architecture decision directory."),
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),
 

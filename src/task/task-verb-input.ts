@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { triageAction } from '../github/github-body.js';
 import { z } from 'zod';
 
 const text = z.string().trim().min(1).max(4096);
@@ -8,6 +9,7 @@ export const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('task-assign'), targetRole: text, targetSession: text }),
   z.strictObject({ ...base, command: z.literal('task-release'), targetRole: text }),
   z.strictObject({ ...base, command: z.literal('task-reconcile') }),
+  z.strictObject({ ...base, command: z.literal('task-triage'), action: triageAction, reason: text }),
   z.strictObject({ ...base, command: z.literal('task-start') }),
   z.strictObject({ ...base, command: z.literal('task-ready') }),
   z.strictObject({ ...base, command: z.literal('task-cleanup') }),

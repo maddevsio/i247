@@ -1,3 +1,4 @@
+import * as sinking from '../task/task-sinking.js';
 import { type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { runMutation } from './github-mutation.js';
@@ -12,6 +13,7 @@ export function recordGithubDecision(config: FactoryConfig, actor: Actor, raw: u
 }
 export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unknown, clock?: () => Date, observations?: PublicationObservations): unknown {
   return runMutation(config, actor, raw, 'github.update', githubUpdateInput, (input, state, settings, now) => {
+    if (input.action === 'triage') { sinking.recordTriage(config, actor, input, state, settings, now); return; }
     if (applyOwnership(config, actor, input, state, settings, now)) return;
     applyWorkerUpdate(config, actor, input, state, settings, now);
   }, clock, observations);
