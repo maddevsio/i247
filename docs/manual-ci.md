@@ -55,12 +55,21 @@ source, tests, workflow and unclassified paths select all gates.
 
 Selection requires a successful `check.yml` main-push run for that exact base.
 Missing or failed observations select all gates. Pushes to main always run all
-phases, including the full conformance matrix. `make quick` shares this plan and
+phases, including the full conformance matrix. Explicit exact-head `ci-dispatch`
+also runs the matrix for a full plan whose head contains current `origin/main`, including code, configuration and
+CLI-visible output changes. This is the factory's final candidate verification;
+ordinary PR pushes do not automatically dispatch the matrix. Before delivery the
+head must contain current main, and the existing delivery guard requires green CI
+for that exact head. Heads proven behind main record conformance as skipped with
+that reason. Unknown ancestry selects the matrix conservatively. After a base merge, rerun candidate CI so conformance tests
+the integrated revision, rather than reusing either branch's earlier green.
+
+`make quick` shares the phase-selection plan and
 includes uncommitted and untracked paths; its code path uses related tests without
 coverage, while hosted code runs retain full coverage and all quality gates.
 
 Verified docs/ADR changes run organisation, ADR and changed local Markdown link
 validation. They skip typecheck, lint, duplicates, deadcode, healthgate, coverage
-tests, build and dist smoke. Each omitted phase is recorded as
+tests, build, dist smoke and full conformance. Each omitted phase is recorded as
 `skipped: documentation` or `skipped: adr` in the structured exact-head result and
 CI summary. `ci-status` preserves those statuses; they are never called passed.

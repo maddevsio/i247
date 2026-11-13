@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
-export type CiPlan = { reason: string; selective: boolean; files: string[] };
+export type CiPlan = { reason: string; selective: boolean; files: string[]; behindMain?: boolean };
 type Rules = { documentation: string[]; adr: string[] };
 type Execute = (command: string, args: string[]) => { status: number | null; stdout: string };
 
@@ -36,10 +36,13 @@ export function computeCiPlan(env: NodeJS.ProcessEnv, local = false,
     const runs = JSON.parse(run('gh', ['api', `repos/${repository}/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=${base}&status=success&per_page=100`]));
     const green = runs.workflow_runs.some((item: { head_sha: string; conclusion: string; event: string; head_branch: string }) =>
       item.head_sha === base && item.conclusion === 'success' && item.event === 'push' && item.head_branch === 'main');
-    return classifyChanges(changed, green, rules());
+    const ancestry = execute('git', ['merge-base', '--is-ancestor', 'origin/main', 'HEAD']);
+    if (ancestry.status !== 0 && ancestry.status !== 1) throw new Error('main ancestry unavailable');
+    return { ...classifyChanges(changed, green, rules()), behindMain: ancestry.status === 1 };
   } catch { return { reason: 'plan unavailable', selective: false, files: changed }; }
 }
 
 export function selectedPhase(plan: CiPlan, phase: string): boolean {
-  return !plan.selective || !['typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build', 'smoke'].includes(phase);
+  if (phase === 'conformance' && plan.behindMain) return false;
+  return !plan.selective || !['typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build', 'smoke', 'conformance'].includes(phase);
 }

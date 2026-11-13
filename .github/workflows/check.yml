@@ -140,7 +140,8 @@ jobs:
       - name: smoke
         run: make ci-check PHASE=smoke
       - name: conformance
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # Explicit exact-head dispatch is the factory's delivery-candidate run.
+        # The plan records docs/ADR skips; main pushes always select the matrix.
         run: make ci-check PHASE=conformance
       - name: Stage content backup after gates
         if: success() && steps.cloud.outputs.cache-hit != 'true'

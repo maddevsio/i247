@@ -38,7 +38,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     appendFileSync(env.GITHUB_STEP_SUMMARY!, checkMarkdown(checkBrief(result)));
     return true;
   }
-  const commands = phaseCommands(phase, script(), directory, base.expected_stages.includes('conformance'))
+  const commands = phaseCommands(phase, script(), directory, result.expected_stages.includes('conformance'))
     .filter(command => !plannedSkip(result, command.name));
   return executeStages(result, commands, persist, (command, args) => {
     const observed = spawnSync(command, args, { encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024,

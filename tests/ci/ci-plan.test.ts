@@ -14,6 +14,7 @@ it('allows only configured Markdown documentation and ADRs over a green base', (
     expect(selectedPhase(plan, 'tests')).toBe(false);
     expect(selectedPhase(plan, 'build')).toBe(false);
     expect(selectedPhase(plan, 'smoke')).toBe(false);
+    expect(selectedPhase(plan, 'conformance')).toBe(false);
     expect(selectedPhase(plan, 'organisation')).toBe(true);
     expect(selectedPhase(plan, 'install')).toBe(true);
   }
@@ -21,7 +22,9 @@ it('allows only configured Markdown documentation and ADRs over a green base', (
     expect(classifyChanges([path], true, rules).selective).toBe(false);
   }
   expect(classifyChanges([], true, rules).reason).toBe('no changed paths');
-  expect(selectedPhase(classifyChanges(['README.md'], false, rules), 'tests')).toBe(true);
+  const uncertain = classifyChanges(['README.md'], false, rules);
+  expect(selectedPhase(uncertain, 'tests')).toBe(true);
+  expect(selectedPhase(uncertain, 'conformance')).toBe(true);
 });
 
 it('observes merge base and exact green main push; includes uncommitted and untracked local changes', () => {
@@ -64,4 +67,16 @@ it('falls back on malformed policy and preserves Git path bytes without trimming
   expect(computeCiPlan({}, false, execute, () => { throw new Error('bad policy'); }).reason).toBe('plan unavailable');
   seed(' README.md\0');
   expect(computeCiPlan({}, false, execute, () => rules)).toMatchObject({ selective: false, files: [' README.md'] });
+});
+
+it.each([0, 1, 2])('checks current-main ancestry, with git exit %s', status => {
+  const execute = vi.fn().mockReturnValue({ status: 0, stdout: '' });
+  execute.mockReturnValueOnce({ status: 0, stdout: base }).mockReturnValueOnce({ status: 0, stdout: 'src/cli/cli.ts\0' })
+    .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ workflow_runs: [green] }) })
+    .mockReturnValueOnce({ status, stdout: '' });
+  const plan = computeCiPlan({ GITHUB_REPOSITORY: 'o/r' }, false, execute, () => rules);
+  expect(selectedPhase(plan, 'conformance')).toBe(status !== 1);
+  expect(selectedPhase(plan, 'tests')).toBe(true);
+  if (status === 2) expect(plan.reason).toBe('plan unavailable');
+  else expect(plan.behindMain).toBe(status === 1);
 });

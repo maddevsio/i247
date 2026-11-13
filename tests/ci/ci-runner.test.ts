@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import * as checkResults from '../../src/quality/check-result.js';
 import { runCiPlan } from '../../src/ci/ci-plan-runner.js';
 import { runCiPhase } from '../../src/ci/ci-runner.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -56,8 +57,8 @@ it('runs and persists phases, skips after failure, and always summarizes early o
 
 it('rejects unsupported gate scripts without executing arbitrary commands', () => {
   expect(() => runCiPhase('gates', env, () => 'echo arbitrary-command')).toThrow('Unsupported check command');
-  expect(() => runCiPhase('conformance', { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch' })).toThrow('Unknown CI phase');
-  expect(() => runCiPhase('conformance', { ...env, GITHUB_REF_NAME: 'feature' })).toThrow('Unknown CI phase');
+  expect(() => runCiPhase('conformance', { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ID: 'dispatch-run' })).toThrow('Unknown CI phase');
+  expect(() => runCiPhase('conformance', { ...env, GITHUB_REF_NAME: 'feature', GITHUB_RUN_ID: 'feature-run' })).toThrow('Unknown CI phase');
   vi.stubEnv('RUNNER_TEMP', temporary.path);
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: 'wrong-sha' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('identity')).toBe(false);
@@ -117,7 +118,7 @@ it('plans selective documentation runs with visible skips and preserves exact re
   expect(readFileSync(output, 'utf8')).toContain('selective=true');
   const planned = report();
   expect(planned).toMatchObject({ sha: candidateSha, run: '42', attempt: '1' });
-  for (const name of ['tests', 'build', 'smoke', 'healthgate', 'duplicates', 'deadcode']) {
+  for (const name of ['tests', 'build', 'smoke', 'healthgate', 'duplicates', 'deadcode', 'conformance']) {
     expect(planned.stages.find((stage: { name: string }) => stage.name === name)).toMatchObject({ status: 'skipped', diagnostic: 'skipped: documentation' });
     vi.mocked(spawnSync).mockClear();
     expect(runCiPhase(name, plannedEnv)).toBe(true);
@@ -133,6 +134,7 @@ it('plans full on main and executes the built-verb smoke', () => {
   passingCommand();
   runCiPhase('identity', env);
   expect(runCiPlan(env)).toBe(true);
+  expect(report().expected_stages.filter((name: string) => name === 'conformance')).toEqual(['conformance']);
   expect(report().stages.at(-1)).toMatchObject({ name: 'plan', diagnostic: 'push to main' });
   expect(runCiPhase('smoke', env)).toBe(true);
   expect(spawnSync).toHaveBeenLastCalledWith('npm', ['exec', '--', 'vitest', 'run', 'tests/main.black-box-smoke.test.ts', '--coverage=false'], expect.anything());
@@ -141,4 +143,44 @@ it('plans full on main and executes the built-verb smoke', () => {
 it('refuses planning against a stale or malformed identity report', () => {
   writeFileSync(join(temporary.path, 'ci-result.json'), JSON.stringify({ version: 0 }));
   expect(() => runCiPlan(env)).toThrow('CI plan requires verified candidate identity');
+});
+
+it.each(['src/cli/cli.ts', 'config/i247.yaml', 'tests/fixtures/conformance/scenarios/observations.json'])('requires the full matrix for a dispatched delivery candidate changing %s', path => {
+  passingCommand();
+  const dispatch = { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF_NAME: 'feature', EXPECTED_SHA: candidateSha,
+    CANDIDATE_SHORT_SHA: candidateSha.slice(0, 7), CANDIDATE_REF: 'feature' };
+  expect(runCiPhase('identity', dispatch)).toBe(true);
+  expect(report().expected_stages).not.toContain('conformance');
+  const base = 'a'.repeat(40);
+  vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: base } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: `${path}\0` } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ workflow_runs: [{ head_sha: base, conclusion: 'success', event: 'push', head_branch: 'main' }] }) } as ReturnType<typeof spawnSync>);
+  expect(runCiPlan(dispatch)).toBe(true);
+  expect(report().expected_stages.filter((name: string) => name === 'conformance')).toEqual(['conformance']);
+  runCiPhase('install', dispatch);
+  runCiPhase('gates', dispatch);
+  runCiPhase('smoke', dispatch);
+  expect(checkResults.checkBrief(report()).status).toBe('unknown');
+  // A passing unit suite and dist smoke do not establish a passing full matrix.
+  vi.mocked(spawnSync).mockReturnValue({ status: 1, stderr: 'semantic output mismatch' } as ReturnType<typeof spawnSync>);
+  expect(runCiPhase('conformance', dispatch)).toBe(false);
+  expect(report().stages.at(-1)).toMatchObject({ name: 'conformance', status: 'failed', diagnostic: 'semantic output mismatch' });
+  expect(spawnSync).toHaveBeenLastCalledWith('npm', ['run', 'conformance'], expect.anything());
+  expect(checkResults.checkBrief(report()).status).toBe('failure');
+});
+
+it('records the matrix omission explicitly for a full-plan head proven behind current main', () => {
+  passingCommand();
+  runCiPhase('identity', env);
+  const base = 'a'.repeat(40);
+  const dispatch = { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch' };
+  vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: base } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: 'src/cli/cli.ts\0' } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ workflow_runs: [] }) } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 1, stdout: '' } as ReturnType<typeof spawnSync>);
+  expect(runCiPlan(dispatch)).toBe(true);
+  expect(report().stages.find((stage: { name: string }) => stage.name === 'conformance')).toMatchObject({ status: 'skipped', diagnostic: 'skipped: head behind main' });
+  vi.mocked(spawnSync).mockClear();
+  expect(runCiPhase('conformance', dispatch)).toBe(true);
+  expect(spawnSync).not.toHaveBeenCalled();
 });
