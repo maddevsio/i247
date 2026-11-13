@@ -72,7 +72,7 @@ it('starts a supervisor from rendered guidance without worker validation', () =>
     expect(text.split(instruction)).toHaveLength(2);
   }
   expect(context.validation).toEqual({ identity: expect.stringContaining('--role supervisor') });
-  for (const phrase of ['make quick', 'ci-status --sha', 'validation.attachments', 'no ADR authoring command']) {
+  for (const phrase of ['make quick', 'ci-status --sha', 'validation.attachments', 'no decision authoring command']) {
     expect(text).not.toContain(phrase);
   }
   expect(context.supervision.maxActiveImplementers).toContain('unknown');

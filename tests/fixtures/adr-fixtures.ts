@@ -6,7 +6,7 @@ import type { Adr } from '../../src/adr/adr-schema.ts';
 
 export function adrRecord(overrides: Partial<Adr> = {}): Adr {
   return {
-    id: '0042', title: 'Fixture decision', status: 'accepted', date: '2026-11-12',
+    id: 'fixture', title: 'Fixture decision', status: 'accepted', date: '2026-11-12',
     tags: ['cli'], decided_by: 'owner',
     issues: ['https://github.com/maddevsio/i247/issues/291'],
     supersedes: [], superseded_by: null, ...overrides,
@@ -30,6 +30,6 @@ export function adrDirectory() {
   return root;
 }
 
-export function saveAdr(root: string, record: Adr, catalog = 'active', filename = `${record.id}-fixture.md`) {
+export function saveAdr(root: string, record: Adr, catalog = 'active', filename = `${record.id}.md`) {
   writeFileSync(join(root, catalog, filename), adrSource(record));
 }

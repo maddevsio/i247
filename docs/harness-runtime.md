@@ -1,6 +1,6 @@
 # Verified harness runtime
 
-Follow the [live-runtime decision](adr/active/0021-verified-live-runtime.md).
+Follow the [live-runtime decision](adr/active/verified-live-runtime.md).
 Each explicit `harness-install`
 or `harness-update --ref origin/main` resolves a commit, clones it into a unique
 release directory, installs its locked dependencies, runs `npm run conformance`
@@ -74,7 +74,7 @@ claim an issue assignment. These arguments are exercised through the real CLI
 parser in tests; only provider and GitHub process boundaries are controlled.
 
 Existing legacy storage is reused in place; new installations use i247. See
-[rename compatibility](adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.
+[rename compatibility](adr/active/i247-compatible-rename.md) for runtime, cache and lock fallback.
 
 ## Migrating across the domain-directory cutover (#302)
 

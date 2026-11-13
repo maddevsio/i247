@@ -56,7 +56,7 @@ carry decisions. When a merge has a nonempty remerge diff, status provides the e
 `git range-diff` and `git show --remerge-diff` commands naming every non-clean merge for a narrow independent
 re-check. Pending or superseded publications never become published decisions.
 
-Follow the [verified live-runtime decision](adr/active/0021-verified-live-runtime.md)
+Follow the [verified live-runtime decision](adr/active/verified-live-runtime.md)
 for fixture isolation and trusted live publication. Use the verified runtime
 command shown by briefing or the permitted clean primary checkout.
 Pass `--checkout /absolute/worker-worktree` to checkout-bound verbs when running
