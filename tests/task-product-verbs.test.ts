@@ -16,6 +16,8 @@ it('delivers with configured verbs only after both independent product acceptors
   expect(readiness().rows.find(row => row.id === 'SCOPE')!.status).toBe('❔ unknown — independent decision required');
   for (const id of ['REVIEW', 'ACCEPTANCE']) expect(readiness().rows.find(row => row.id === id)!.status).toBe('❔ unknown — configured independent decisions missing');
   expect(readiness().blockers.some(blocker => blocker.criterion.startsWith('TASK-CHECK:'))).toBe(false);
+  verbState.f.native.issues.get(8)!.blocking.nodes = [verbState.f.native.issues.get(11)!];
+  verbState.f.native.issues.get(11)!.blockedBy.nodes = [verbState.f.native.issues.get(8)!];
   const dependent = verbState.f.issues.get(11)!; dependent.body = data.header('#8'); dependent.labels = [{ name: 'waiting' }];
   run('task-start'); run('task-result', { pr: 17, summary: 'Verified candidate' });
   assign(); decide('reviewer', 'approve', 'Independent review');

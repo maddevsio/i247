@@ -21,7 +21,7 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus> & { adrs
   const rendered = text(`#${status.issue} ${status.nativeState} · owner ${status.owner}`, {
     adrs: status.adrs?.map(adr => `${adr.id} — ${adr.title}`),
     commands: status.commands.map(command => command.summary),
-    summary, depends: status.dependencies.complete ? status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—' : 'unknown', cycle: brief.cycle, version: brief.version, phase: brief.phase, reason: brief.reason,
+    summary, depends: status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—', cycle: brief.cycle, version: brief.version, phase: brief.phase, reason: brief.reason,
     wait: brief.wait, trigger: brief.trigger,
     recheck: status.decisions.flatMap(d => d.recheck ? [`${d.purpose}: ${d.recheck}`] : []),
     decisions: status.decisions.filter(d => d.decision).map(d => `${d.scope} ${d.decision!.reason}`),

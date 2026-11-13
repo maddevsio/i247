@@ -56,6 +56,8 @@ it('refuses delivery of green reviewed heads behind the current base before any 
 
 
 it('records delivery before deferring a pending dependent and recovers on explicit retry', () => {
+  verbState.f.native.issues.get(8)!.blocking.nodes = [verbState.f.native.issues.get(11)!];
+  verbState.f.native.issues.get(11)!.blockedBy.nodes = [verbState.f.native.issues.get(8)!];
   deliveryCandidate();
   const dependent = data.canonicalState(11);
   dependent.requirements.snapshot = ownerTaskObservation.issueRequirements(data.header('#8'));
@@ -124,12 +126,16 @@ it('refuses conflicting delivery record writes and recovers uncertain readback',
 it('keeps delivery successful when dependent discovery is unavailable', () => {
   run('task-result', { pr: 17, summary: 'Discovery outage candidate' });
   verbState.f.pull.draft = false;
-  verbState.f.hook(endpoint => { if (endpoint.includes('/issues?')) throw new Error('Discovery unavailable'); });
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (args?.includes('graphql') && verbState.f.issues.get(8)!.state === 'closed') throw new Error('Discovery unavailable');
+    return transport(command, args, options);
+  });
   const result = run('deliver', { pr: 17 }, data.actors.coordinator);
   expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
   expect(result.next).toContain('dependent promotion discovery deferred: Discovery unavailable');
   expect(result.next).toContain('i247 deliver --project example --role coordinator --session director --issue 8 --pr 17');
-  verbState.f.hook();
+  vi.mocked(child.execFileSync).mockImplementation(transport);
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ discoveryError: null });
 });
 
@@ -148,7 +154,7 @@ it.each([true, false])('handles post-delivery label failure with transient=%s', 
   settings.stateLabels = loadConfig(new URL('../examples/factory.yaml', import.meta.url).pathname).projects.i247.githubReadiness!.stateLabels;
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
-    if (args?.includes('graphql')) throw Object.assign(new Error('private'), { stderr: transient ? 'HTTP 502' : 'invalid request' });
+    if (args?.includes('graphql') && verbState.f.pull.merged) throw Object.assign(new Error('private'), { stderr: transient ? 'HTTP 502' : 'invalid request' });
     return transport(command, args, options);
   });
   const warning = vi.spyOn(process.stderr, 'write').mockReturnValue(true);

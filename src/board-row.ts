@@ -7,29 +7,31 @@ import { prIntegration } from './pr-integration.js';
 import { pullSchema, readinessForIssue, observePull as readPull } from './pr-observation.js';
 import { observeCi, prStatus } from './pr-status.js';
 import { supersedePublications } from './publication-state.js';
-import { dependencyFacts } from './task-dependencies.js';
+import { nativeDependencies, nativePriority } from './native-read.js';
+import { boardIssue } from './board-graphql-schema.js';
 import { issueSchema, taskFromIssue } from './task-observation.js';
-import { deliveryBlocker, taskPriority } from './task-priority.js';
+import { deliveryBlocker, taskPriority, priorityPolicy } from './native-policy.js';
 import { projectTaskFacts } from './task-status.js';
 
 type Task = ReturnType<typeof projectTaskFacts>;
 type BoardContext = {
   project: FactoryConfig['projects'][string];
   settings: NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { policy: FactoryConfig['projects'][string]['policy'] };
-  issues: z.infer<typeof issueSchema>[];
+  issues: z.infer<typeof boardIssue>[];
   pulls: (z.infer<typeof pullSchema> & { merged: boolean })[];
-  states: Map<number, 'open' | 'closed'>;
+  fieldId: string;
   ciByHead: Map<string, ReturnType<typeof observeCi>>;
   now: number;
 };
 
-export function boardRow(issue: z.infer<typeof issueSchema>, context: BoardContext) {
-  const { project, issues } = context;
+export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
+  const { project, issues, fieldId } = context;
+  const option = nativePriority(issue.native, fieldId);
   const facts = observeRow(issue, context);
   const { task, pull, readiness, contract } = facts;
   const marks = Object.fromEntries(contract.outcomes.map(outcome => [outcome.id, readiness?.rows.find(row => row.id === outcome.id)?.verdict ?? 'unknown']));
   const action = rowAction(facts, marks, project);
-  const gate = pull ? deliveryBlocker(project.priorities, task.labels, issues) : null;
+  const gate = pull ? deliveryBlocker(project.priorities, option, issues.map(issue => issue.native), fieldId) : null;
   if (gate) {
     readiness!.wait = gate;
     readiness!.next = gate;
@@ -37,18 +39,18 @@ export function boardRow(issue: z.infer<typeof issueSchema>, context: BoardConte
     readiness!.blockers.unshift({ criterion: 'Priority delivery gate', owner: 'coordinator', next: gate });
     action.next = gate + '; implementation, review and acceptance may continue';
   }
-  return { issue: task.issue, title: task.title, priority: taskPriority(project.priorities, task.labels), labels: task.labels, owner: task.owner, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
+  return { issue: task.issue, title: task.title, priority: taskPriority(project.priorities, option), priorityPolicy: priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
     pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor: action.actor, action: action.next }, actionable: action.actionable,
     dependencies: task.dependencies, readiness, source: task.source };
 }
 
-function observeRow(issue: z.infer<typeof issueSchema>, context: BoardContext) {
-  const { settings, states, pulls, now, ciByHead } = context;
+function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
+  const { settings, pulls, now, ciByHead } = context;
   const contract = readinessForIssue(settings, issue.number);
   const observation = taskFromIssue(issue);
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
   supersedePublications(contract, observation.metadata, observePull, issue.body ?? '');
-  const task = projectTaskFacts(contract, observation, dependencyFacts(settings.repository, issue.body ?? '', number => states.get(number) ?? 'unknown'), now, observePull);
+  const task = projectTaskFacts(contract, observation, nativeDependencies(issue.native), now, observePull, issue.native.issueType);
   const candidates = pulls.filter(pull => task.progress?.refs.includes(pull.html_url)
     || new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:https://github\\.com/${settings.repository}/issues/|#)${issue.number}\\b`, 'i').test(pull.body ?? ''));
   const listed = candidates.length === 1 ? candidates[0] : null;
