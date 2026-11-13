@@ -39,7 +39,7 @@ it('backs off increasingly on repeated secondary responses, including HTTP-succe
   expect(() => request('query{second}', {})).toThrow('after 120s');
   execute.mockReturnValue(JSON.stringify({ errors: [{ message: 'secondary rate limit' }] }));
   expect(() => request('query{third}', {})).toThrow('after 240s');
-  expect(wait.mock.calls.map(call => call[3])).toEqual([60000, 120000]);
+  expect(wait.mock.calls.map(call => call[3])).toEqual(Array(18).fill(10000));
 });
 it('propagates ordinary transport failures and partial errors without interpreting them as limits', async () => {
   const { githubGraphqlRequest: request, execute } = await client();

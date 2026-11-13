@@ -11,7 +11,7 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
   const directory = temporaryDirectory('oversize-notes-');
   const notes = join(directory.path, 'notes.md');
   writeFileSync(notes, 'x'.repeat(16001));
-  const result = spawnSync(process.execPath, ['dist/main.js', '--config', fixtureFile.path, '--project', 'example', '--role', 'reviewer', '--session', 'test', '--issue', '8', '--pr', '17', '--verdict', 'approve', '--notes', notes, command], { cwd: process.cwd(), env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+  const result = spawnSync(process.execPath, ['dist/main.js', '--quiet', '--config', fixtureFile.path, '--project', 'example', '--role', 'reviewer', '--session', 'test', '--issue', '8', '--pr', '17', '--verdict', 'approve', '--notes', notes, command], { cwd: process.cwd(), env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expect(result.status).toBe(2);
   expect(result.stdout).toBe('');
   expect(result.stderr).toBe('refused: NOTES limit is 16000 characters; actual length 16001\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
@@ -32,7 +32,7 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   const issue = { repository: { issue: setNativePriority(nativeTaskFixture(99), 'Medium') }, rateLimit: nativeRate };
   writeFileSync(input, '## Problem / goal\n\nGoal.\n\n## In scope\n\nScope.\n\n## Out of scope\n\nOther work.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review.\n');
   writeFileSync(gh, `#!${process.execPath}\nconst fs = require('node:fs');\nif (process.argv.includes('rate_limit')) console.log(JSON.stringify({resources:{core:{remaining:0,limit:5000,reset:1794407580}}}));\nelse if (fs.readFileSync(${JSON.stringify(mode)}, 'utf8') === 'fail') { process.stdout.write('HTTP/2 403\\r\\nRetry-After: 1\\r\\n\\r\\n{}'); console.error('gh: API rate limit exceeded (HTTP 403)'); process.exitCode=1; }\nelse if (process.argv.includes('graphql')) { const request = JSON.parse(fs.readFileSync(0, 'utf8')); console.log(JSON.stringify({data:request.query.includes('organization(')?${JSON.stringify(definitions)}:${JSON.stringify(issue)}})); }\nelse if (process.argv.includes('--paginate')) process.stdout.write('');\nelse if (process.argv.includes('POST')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log(JSON.stringify({number:99,html_url:'https://github.com/maddevsio/i247/issues/99'})); }\nelse if (process.argv.includes('PATCH')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log('{}'); }\nelse if (process.argv.some(arg => arg.endsWith('/issues/99'))) { const payload = JSON.parse(fs.readFileSync(${JSON.stringify(join(directory.path, 'body'))}, 'utf8')); console.log(JSON.stringify({...payload,labels:payload.labels.map(name=>({name}))})); }\nelse console.log(JSON.stringify(process.argv.includes('POST') ? {number:99,html_url:'https://github.com/maddevsio/i247/issues/99'} : {total_count:0,workflow_runs:[]}));\n`, { mode: 0o700 });
-  const args = ['dist/main.js', '--config', configPath, '--project', 'example', command,
+  const args = ['dist/main.js', '--quiet', '--config', configPath, '--project', 'example', command,
     ...(command === 'ci-status' ? ['--sha', 'a'.repeat(40)] : ['--role', 'coordinator', '--session', 'root', '--title', 'Task', '--priority', 'medium', '--input-file', input])];
   const options = { env: { ...process.env, PATH: `${directory.path}:${process.env.PATH}`, XDG_CACHE_HOME: directory.path }, encoding: 'utf8' as const, timeout: 30000 };
   writeFileSync(mode, 'fail');
@@ -52,13 +52,13 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
 
 
 it('refuses branch writes with a single runtime diagnostic before any external write', () => {
-  const result = spawnSync(process.execPath, ['dist/main.js', '--config', 'examples/factory.yaml', '--project', 'i247', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+  const result = spawnSync(process.execPath, ['dist/main.js', '--quiet', '--config', 'examples/factory.yaml', '--project', 'i247', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expectSingleRefusal(result);
   expect(result.stderr).toContain('refused: Live writes require a verified release; use ');
 });
 
 it('prints one migration diagnostic for the retired supervisor role', () => {
-  const result = spawnSync(process.execPath, ['dist/main.js', 'briefing', '--role', 'root'], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, ['dist/main.js', '--quiet', 'briefing', '--role', 'root'], { encoding: 'utf8' });
   expect(result.status).toBe(2);
   expect(result.stdout).toBe('');
   expect(result.stderr).toBe('refused: Role root was renamed; use supervisor\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { commandPhase, withPhaseProgress } from '../src/command-progress.js';
+import { commandPhase, progressOwner, withPhaseProgress } from '../src/command-progress.js';
 
 it('reports live phase boundaries, elapsed times and counter deltas without changing the result', () => {
   let now = 0;
@@ -49,4 +49,17 @@ it('keeps an unavailable observation unknown when accounting becomes available m
     counters: () => ({ calls: available ? 1 : null, writes: 0, points: null }),
   });
   expect(write.mock.calls.at(-1)![0]).toBe('deliver: total 0.0s; calls unknown, writes 0, points unknown\n');
+});
+
+it('reuses internal dispatch without closing its CLI reporter and keeps other commands separate', () => {
+  const write = vi.fn();
+  withPhaseProgress('deliver', () => {
+    withPhaseProgress('deliver', () => commandPhase('merge'), { reuse: true, owner: 'implementer/session' });
+    expect(progressOwner()).toBe('implementer/session');
+    expect(write.mock.calls.some(call => String(call[0]).includes('total'))).toBe(false);
+    withPhaseProgress('nested', () => commandPhase('work'), { reuse: true, write });
+  }, { clock: () => 0, write });
+  expect(write.mock.calls.filter(call => String(call[0]).startsWith('deliver: total'))).toHaveLength(1);
+  expect(write.mock.calls.filter(call => String(call[0]).startsWith('deliver: observe started'))).toHaveLength(1);
+  expect(write.mock.calls.some(call => String(call[0]).startsWith('nested: total'))).toBe(true);
 });
