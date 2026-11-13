@@ -1,3 +1,4 @@
+import { showOwnerReport } from './owner-report.js';
 import { runMetadataMigration } from './metadata-command.js';
 import { runAdrCli } from './adr-cli.js';
 import { showGithubInventory } from './github-inventory.js';
@@ -21,6 +22,7 @@ import { withThrottleCommand } from './throttle-command.js';
 
 const handlers: Record<string, (context: CliContext) => void | Promise<void>> = {
   adr: runAdrCli,
+  'owner-report': showOwnerReport,
   'command-help': showCommandHelp,
   'github-inventory': showGithubInventory,
   'github-call': callGithubTool,
