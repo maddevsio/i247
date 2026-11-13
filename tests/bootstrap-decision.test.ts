@@ -21,8 +21,8 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
     }
     for (const command of role === 'reviewer' ? ['review', 'decide'] : ['decide']) {
       const help = commandHelp(config, role, command, 'example', 'examples/factory.yaml');
-      expect(help.command).toContain(`make ${command} PROJECT=id ROLE=id SESSION=actual-thread-id`);
-      expect(help.command).toContain('NOTES=path');
+      expect(help.command).toContain(`i247 ${command} --project id --role id --session actual-thread-id`);
+      expect(help.command).toContain('--notes path');
       for (const format of ['text', 'json']) {
         const output: string[] = [];
         runCli(['--config', fixtureFile.path, '--project', 'example', '--role', role, '--format', format, 'command-help', command], value => output.push(value));
@@ -43,7 +43,7 @@ it('directs every specialist to download and inspect task-status attachments imm
   const config = configuration();
   for (const role of ['implementer', 'reviewer', 'acceptor']) {
     const source = bootstrapOwner.startupContext(config, role, 'example');
-    expect(source).toContain('ATTACHMENTS=<your-worktree>/.state/attachments');
+    expect(source).toContain('--attachments <your-worktree>/.state/attachments');
     expect(briefingOutput.renderBriefing(source)).toContain('look at the images');
   }
 });

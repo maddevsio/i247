@@ -25,8 +25,8 @@ export function deliverTask(context: VerbContext, input: Extract<ActiveVerbInput
   refusePendingPublication(state, undefined, actor);
   if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new VerbRefusal('Delivery requires a published candidate for this issue');
   const delivery = deliverCandidate(settings, input.pr, observations);
-  const deferred = delivery.deferred.map(item => ({ ...item, command: `make task-ready PROJECT=${input.projectId} ROLE=${actor.role} SESSION=${actor.sessionId} ISSUE=${item.issue}` }));
-  return { ...delivery, deferred, next: delivery.next + deferred.map(item => `; promotion deferred: #${item.issue} (${item.reason}); retry: ${item.command}`).join('') + (delivery.discoveryError ? `; dependent promotion discovery deferred: ${delivery.discoveryError}; retry: make deliver PROJECT=${input.projectId} ROLE=${actor.role} SESSION=${actor.sessionId} ISSUE=${input.issue} PR=${input.pr}` : ''), alias: agentAlias(actor.role, input.issue, state.assignment!.workCycle) };
+  const deferred = delivery.deferred.map(item => ({ ...item, command: `i247 task-ready --project ${input.projectId} --role ${actor.role} --session ${actor.sessionId} --issue ${item.issue}` }));
+  return { ...delivery, deferred, next: delivery.next + deferred.map(item => `; promotion deferred: #${item.issue} (${item.reason}); retry: ${item.command}`).join('') + (delivery.discoveryError ? `; dependent promotion discovery deferred: ${delivery.discoveryError}; retry: i247 deliver --project ${input.projectId} --role ${actor.role} --session ${actor.sessionId} --issue ${input.issue} --pr ${input.pr}` : ''), alias: agentAlias(actor.role, input.issue, state.assignment!.workCycle) };
 
 }
 

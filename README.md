@@ -37,25 +37,26 @@ From the repository checkout:
 
 ```sh
 make -s setup
+export PATH="$PWD/bin:$PATH"
 gh auth status
-make -s briefing ROLE=implementer PROJECT=i247
-make -s help
+i247 briefing --role implementer --project i247
+i247 help
 ```
 
 The factory config targets this repository. For your own target, copy
 `examples/factory.yaml`, set its project root, GitHub repository, body writer,
-CI workflow/checks and agent profiles, then pass `CONFIG=path/to/config.yaml`
+CI workflow/checks and agent profiles, then pass `--config path/to/config.yaml`
 and its project key as `PROJECT` to each command. Roots resolve relative to
 the config file; see the [two-target example](examples/two-target.yaml).
 
 Open the target repository's GitHub Issues list as the work board:
 [ factory issues ](https://github.com/maddevsio/project-24-7/issues).
-`make -s board PROJECT=i247` provides the read-only CLI overview; use
-`FORMAT=json` for full facts. Read an assigned issue with
-`make -s task-status PROJECT=i247 ISSUE=140` (replace 140 with your issue).
+`i247 board --project i247` provides the read-only CLI overview; use
+`--format json` for full facts. Read an assigned issue with
+`i247 task-status --project i247 --issue 140` (replace 140 with your issue).
 Follow the [worker protocol](docs/worker-protocol.md) before starting work.
 
-Make targets install pinned dependencies automatically when `node_modules` is missing
+The i247 launcher and Make repository targets install pinned dependencies automatically when `node_modules` is missing
 or older than `package.json` or `package-lock.json`. Installation notices and npm
 output go to stderr; command output stays on stdout. `make setup` checks the
 minimum tool versions and `gh auth status` before forcing a fresh install.
@@ -74,7 +75,7 @@ CI keeps its explicit installation flow.
 
 The default config is [examples/factory.yaml](examples/factory.yaml). For another
 repository, copy it and set the project root, repository, body writer, CI workflow,
-roles and profiles. Roots are relative to the config file. Pass `CONFIG=path`
+roles and profiles. Roots are relative to the config file. Pass `--config path`
 and the same `PROJECT` to each project command. The
 [two-target example](examples/two-target.yaml) shows separate projects.
 Both examples use `claude` / `claude-opus-5-5` for the coordinator profile.
@@ -101,30 +102,30 @@ unconfigured channel explicitly; delivery authority remains configured separatel
 A cancelled or denied tool call is not an owner STOP instruction: retry once,
 then ask the supervisor through that channel. Explicit owner pause/stop still applies.
 
-Commands print compact text by default; use `FORMAT=json` for complete machine-readable facts.
-`FORMAT=brief` and `FORMAT=markdown` are text aliases. `briefing` replaces the former bootstrap command.
+Commands print compact text by default; use `--format json` for complete machine-readable facts.
+`--format brief` and `--format markdown` are text aliases. `briefing` replaces the former bootstrap command.
 
-Generic command examples below use `PROJECT=example`. Set `CONFIG` to your own
+Generic command examples below use `--project example`. Set `CONFIG` to your own
 configuration with that key, or substitute your configured project id. For this
-repository, the default configuration uses `PROJECT=i247`. Replace example
+repository, the default configuration uses `--project i247`. Replace example
 issue, PR and SHA values with your assigned task and candidate.
 
 | Command | Purpose |
 | --- | --- |
-| `make briefing ROLE=implementer PROJECT=example` | Read role and project context |
-| `make finding PROJECT=example ROLE=coordinator SESSION=actual-thread-id CLASS=race TITLE="Defect" INPUT=finding.md` | Record a factory finding or append an occurrence |
-| `make task-new PROJECT=example ROLE=coordinator SESSION=actual-thread-id TITLE="Bounded task" INPUT=task.md PRIORITY=medium` | Create a task through the validated template |
-| `make task-status PROJECT=example ISSUE=65` | Read owner, blockers and next action |
+| `i247 briefing --role implementer --project example` | Read role and project context |
+| `i247 finding --project example --role coordinator --session actual-thread-id --class race --title "Defect" --input-file finding.md` | Record a factory finding or append an occurrence |
+| `i247 task-new --project example --role coordinator --session actual-thread-id --title "Bounded task" --input-file task.md --priority medium` | Create a task through the validated template |
+| `i247 task-status --project example --issue 65` | Read owner, blockers and next action |
 | [Meaning-only write commands](docs/task-verbs.md) | Assign, start, report, review, release and deliver |
-| `make decide PROJECT=example ROLE=acceptor SESSION=thread ISSUE=65 PR=123 VERDICT=accept NOTES=notes.md` | Publish the role’s configured independent decision |
-| `make pr-status PROJECT=example PR=123 ISSUE=65` | Read PR readiness |
-| `make ci-status PROJECT=example SHA=full-sha PR=123 REF=feature-branch` | Observe candidate CI and suggested action |
-| `make pr-check PROJECT=example ROLE=coordinator SESSION=actual-thread-id PR=123 ISSUE=65 SHA=full-sha` | Check delivery prerequisites |
-| `make task-deliver PROJECT=example ROLE=coordinator SESSION=actual-thread-id PR=123 ISSUE=65 SHA=full-sha` | Evaluate the delivery gate |
+| `i247 decide --project example --role acceptor --session thread --issue 65 --pr 123 --verdict accept --notes notes.md` | Publish the role’s configured independent decision |
+| `i247 pr-status --project example --pr 123 --issue 65` | Read PR readiness |
+| `i247 ci-status --project example --sha full-sha --pr 123 --ref feature-branch` | Observe candidate CI and suggested action |
+| `i247 pr-check --project example --role coordinator --session actual-thread-id --pr 123 --issue 65 --sha full-sha` | Check delivery prerequisites |
+| `i247 task-deliver --project example --role coordinator --session actual-thread-id --pr 123 --issue 65 --sha full-sha` | Evaluate the delivery gate |
 | `make check` | Run all quality gates |
 
 For example, after bootstrap, read issue 65 and its assignment with
-`make task-status PROJECT=example ISSUE=65 FORMAT=json`. Create a feature branch,
+`i247 task-status --project example --issue 65 --format json`. Create a feature branch,
 make the change, run `make check`, push and open a PR to main with `Closes #65`.
 Use the [write command reference](docs/task-verbs.md) to publish your result under the current assignment, then observe CI for the full
 pushed SHA. Run the suggested CI command once if no run exists; reuse green CI
@@ -137,7 +138,7 @@ Keep one writer per conflicting checkout, file set and PR body. Do not restart
 stopped workers. Use the actual assigned T3 thread ID as `SESSION`; role selection
 is a trusted local operator boundary, not authentication against shell users.
 
-`make capacity` also shows GitHub REST core and independent GraphQL remaining/limit and their UTC reset times,
+`i247 capacity` also shows GitHub REST core and independent GraphQL remaining/limit and their UTC reset times,
 using the quota-free `gh api rate_limit` endpoint. Failed observations stay unknown.
 GitHub rate-limit refusals exit 2 with one sanitized stderr line; retry the same
 command after the reset. Core quota observations use the same gh credentials for
@@ -145,7 +146,7 @@ capacity and assignment; differing reset windows use the smaller remaining count
 Transient GitHub reads retry at most three times with bounded backoff, then refuse
 with a sanitized diagnostic. Writes still require explicit same-command retry.
 
-`make capacity` collects subscription quotas in TypeScript by default, without Fleet or Python.
+`i247 capacity` collects subscription quotas in TypeScript by default, without Fleet or Python.
 Codex uses the local `codex app-server` account/rate-limit read endpoints; Claude uses
 read-only OAuth usage with credentials from `$CLAUDE_CONFIG_DIR/.credentials.json`
 or `~/.claude/.credentials.json`. Tokens are never refreshed, logged or cached.
@@ -175,7 +176,7 @@ candidates:
     model: configured-in-t3
 ```
 
-`make capacity` includes each role's configured candidates, their advisory
+`i247 capacity` includes each role's configured candidates, their advisory
 provider-level observation and freshness, and a next action. It does not infer
 candidates from the role's default profile or authorize a launch. A provider
 observation does not establish model-specific availability. Missing checks or observations stay unknown. Read JSON status as the CI result;
@@ -206,14 +207,23 @@ See [architecture](docs/architecture.md), [CLI details](docs/interfaces.md),
 [npm cache](docs/npm-cache.md).
 
 Live coordinators must use a verified runtime, never a development checkout.
-Run `make -s harness-install CONFIG=/absolute/factory.yaml REF=origin/main` once;
+Run `i247 harness-install --config /absolute/factory.yaml --ref origin/main` once;
 subsequent explicit updates use `harness-update` with the same arguments. These
 commands default to `~/.local/share/project-24-7/runtime`; override
 `HARNESS_RUNTIME` for another location. Invoke live commands with
-`make -s -C <runtime>/current CONFIG=/absolute/factory.yaml ...`.
+`<runtime>/bin/i247 --config /absolute/factory.yaml ...`.
 See [runtime updates](docs/harness-runtime.md).
 
 Generated references: [commands](docs/reference/commands.md),
 [configuration](docs/reference/configuration.md), [workflow](docs/reference/workflow.md)
 and [implementation imports](docs/reference/implementation.md). Regenerate with
 `make references`; lifecycle prose remains in the linked guides pending #287.
+
+Migration for running agents (#286): factory Make targets have been removed.
+Use `<checkout>/bin/i247 <verb> --flag value` or the package-installed `i247`.
+For live writes use `<runtime>/bin/i247`; continue using `make setup`,
+`make check` and the hosted `make ci-check` entry point. Pass `--role` and
+`--session` explicitly; environment variables do not select identity. Text now
+travels directly in flags (`--summary 'text'`, `--title 'text'`); existing
+Markdown/operation file inputs use `--input-file`. Caller cwd is preserved, and
+`--checkout` remains available for an explicit worker checkout.

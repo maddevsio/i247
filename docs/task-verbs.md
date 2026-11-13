@@ -1,31 +1,31 @@
 # Meaning-only write commands
 
-These examples use `PROJECT=example`; set `CONFIG` to your target config and
+These examples use `--project example`; set `--config` to your target config and
 substitute its project key. They do not select the factory repository.
 
 The compatibility publishers `pr-status-update`, `pr-check` and `task-deliver`
-also require explicit trusted `ROLE` and `SESSION` (with `github.update` permission).
-Make's default coordinator/operator values do not establish that identity.
+also require explicit trusted `--role` and `--session` (with `github.update` permission).
+Environment variables do not establish that identity; pass both flags explicitly.
 Missing identity refuses before any GitHub observation or write, with exit 2 and
 one stderr diagnostic containing the command to run:
 
 ```sh
-make pr-status-update PROJECT=example ROLE=implementer SESSION=actual-thread-id PR=17 ISSUE=8
-make pr-check PROJECT=example ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
-make task-deliver PROJECT=example ROLE=coordinator SESSION=actual-thread-id PR=17 ISSUE=8 SHA=full-head-sha
+i247 pr-status-update --project example --role implementer --session actual-thread-id --pr 17 --issue 8
+i247 pr-check --project example --role coordinator --session actual-thread-id --pr 17 --issue 8 --sha full-head-sha
+i247 task-deliver --project example --role coordinator --session actual-thread-id --pr 17 --issue 8 --sha full-head-sha
 ```
 
 Use the configured project and the actual bound thread as trusted startup
-`ROLE` and `SESSION` on every write. Select a target with `TARGET_ROLE` and
+`--role` and `--session` on every write. Select a target with `--target-role` and
 `TARGET_SESSION`; those arguments never change the caller's identity.
 
 ```sh
-make task-assign PROJECT=example ROLE=coordinator SESSION=coordinator-thread ISSUE=8 TARGET_ROLE=implementer TARGET_SESSION=worker-thread
-make task-start PROJECT=example ROLE=implementer SESSION=worker-thread ISSUE=8
-make task-result PROJECT=example ROLE=implementer SESSION=worker-thread ISSUE=8 PR=17 SUMMARY='Implemented and verified the assigned criteria'
-make task-assign PROJECT=example ROLE=coordinator SESSION=coordinator-thread ISSUE=8 TARGET_ROLE=reviewer TARGET_SESSION=review-thread
-make review PROJECT=example ROLE=reviewer SESSION=review-thread ISSUE=8 PR=17 VERDICT=approve NOTES=review.txt
-make deliver PROJECT=example ROLE=coordinator SESSION=coordinator-thread ISSUE=8 PR=17
+i247 task-assign --project example --role coordinator --session coordinator-thread --issue 8 --target-role implementer --target-session worker-thread
+i247 task-start --project example --role implementer --session worker-thread --issue 8
+i247 task-result --project example --role implementer --session worker-thread --issue 8 --pr 17 --summary 'Implemented and verified the assigned criteria'
+i247 task-assign --project example --role coordinator --session coordinator-thread --issue 8 --target-role reviewer --target-session review-thread
+i247 review --project example --role reviewer --session review-thread --issue 8 --pr 17 --verdict approve --notes review.txt
+i247 deliver --project example --role coordinator --session coordinator-thread --issue 8 --pr 17
 ```
 
 `task-status` and `handover` share a result/CI/decision summary and derive the next
@@ -35,7 +35,7 @@ Historical worker instructions remain in JSON as `reported`; they do not overrid
 current evidence. A ready phase does not bypass the delivery gate.
 
 After push, read `ci-status` and dispatch its suggested command once if needed,
-then run `make ci-status PROJECT=example SHA=<full-head-sha> REF=<branch> PR=N WAIT=1`.
+then run `i247 ci-status --project example --sha <full-head-sha> --ref <branch> --pr N --wait`.
 On success publish `task-result` immediately; on failure read the brief, fix and
 repeat the validation chain. WAIT polls read-only for up to 30 minutes, shows
 queued duration on stderr, and prints the normal result (including JSON when
@@ -49,7 +49,7 @@ records an owner declaration for owned result criteria; CI evidence comes from
 Independent decisions use one configured verb:
 
 ```sh
-make decide PROJECT=example ROLE=acceptor SESSION=acceptor-thread ISSUE=8 PR=17 VERDICT=accept NOTES=acceptance.txt
+i247 decide --project example --role acceptor --session acceptor-thread --issue 8 --pr 17 --verdict accept --notes acceptance.txt
 ```
 
 `githubReadiness.decisions.<purpose>` selects roles, criterion, comment marker,
@@ -83,7 +83,7 @@ Decision assignment scopes come from configured outcomes: `review` sources for
 reviewers and `decision` sources for acceptance, independently of the primary scope.
 `review` requires a published current-cycle decision covering a review criterion.
 For an older reviewer assignment with the wrong scope, the coordinator releases
-it with `task-release TARGET_ROLE=reviewer`, then assigns it again before review.
+it with `task-release --target-role reviewer`, then assigns it again before review.
 
 If publication fails, repeat the same command with the same notes and arguments.
 It recovers the saved receipt and observes an existing matching comment before
@@ -115,7 +115,7 @@ t3:
 To release the current assignment of a role, use:
 
 ```sh
-make task-release PROJECT=example ROLE=coordinator SESSION=coordinator-thread ISSUE=8 TARGET_ROLE=reviewer
+i247 task-release --project example --role coordinator --session coordinator-thread --issue 8 --target-role reviewer
 ```
 
 Release requires exactly one active assignment of the selected role. Reassign
@@ -131,12 +131,12 @@ The implementer must merge the base, rerun CI and publish task-result; status
 prioritizes this action. Missing base ancestry stays unknown and blocks delivery.
 It never bypasses GitHub guards.
 
-Successful verbs exit zero with one `next:` line. Pass `FORMAT=json` for their
+Successful verbs exit zero with one `next:` line. Pass `--format json` for their
 structured result. Expected role, ownership, argument and delivery refusals print one stderr line and
 exit 2 without a stack trace. Unexpected failures retain their stack trace. The JSON
 `task-update` and `task-decision` commands remain available for compatibility.
 
-`make task-ready PROJECT=id ROLE=coordinator SESSION=actual-thread-id ISSUE=N`
+`i247 task-ready --project id --role coordinator --session actual-thread-id --issue N`
 recomputes an open task's header dependencies (`Depends on` or `Зависит от`,
 with bare `#N` references or `—`). It refuses unknown headers and lists open
 dependencies. When all dependencies are closed, it adds `ready` before removing
@@ -161,21 +161,21 @@ runtime capacity remain separate checks before assignment.
 After verified delivery, implementers, reviewers and acceptors run:
 
 ```sh
-make task-cleanup PROJECT=example ROLE=implementer SESSION=actual-thread-id ISSUE=8
+i247 task-cleanup --project example --role implementer --session actual-thread-id --issue 8
 ```
 
 The owner's `task-start` or `task-result` records an ownership-bound checkout;
 independent decision roles record theirs through `decide` or `review`. Run these
-from the assigned linked worktree, or pass `CHECKOUT=<absolute-worker-worktree>`
+from the assigned linked worktree, or pass `--checkout <absolute-worker-worktree>`
 when invoking trusted code from the verified runtime or clean main checkout.
 `task-start`, `task-result`, `review`, `decide` and `task-cleanup` accept the same
-`CHECKOUT=path` selector as `verify`, defaulting to the current directory.
+`--checkout path` selector as `verify`, defaulting to the current directory.
 The selected path is checked against Git’s linked worktree list and must have its
 own branch; `review` and `decide` also allow a detached linked worktree at the exact PR head being decided, whose cleanup removes only the worktree; selecting a path never changes assignment ownership. For example:
 
 ```sh
-make -s -C <verified-runtime>/current CONFIG=/absolute/factory.yaml task-start PROJECT=example ROLE=implementer SESSION=actual-thread-id ISSUE=8 CHECKOUT=/absolute/worker-worktree
-make -s -C <clean-main-checkout> CONFIG=/absolute/factory.yaml decide PROJECT=example ROLE=acceptor SESSION=actual-thread-id ISSUE=8 PR=17 VERDICT=accept NOTES=/absolute/acceptance.txt CHECKOUT=/absolute/worker-worktree
+<verified-runtime>/bin/i247 --config /absolute/factory.yaml task-start --project example --role implementer --session actual-thread-id --issue 8 --checkout /absolute/worker-worktree
+<clean-main-checkout>/bin/i247 --config /absolute/factory.yaml decide --project example --role acceptor --session actual-thread-id --issue 8 --pr 17 --verdict accept --notes /absolute/acceptance.txt --checkout /absolute/worker-worktree
 ```
 
 The main checkout must have clean tracked files and HEAD equal to origin/main. The binding includes repository, issue,
@@ -196,7 +196,7 @@ both outcomes. A failure requires an explicit retry of the same command from
 the surviving main checkout (use an accessible CONFIG path). The persisted plan
 selects the original checkout and branch; retries refuse reused paths, changed
 branches or a different delivered candidate. Completed retries print
-`nothing to remove`, exit zero. `FORMAT=json` lists what this attempt removed.
+`nothing to remove`, exit zero. `--format json` lists what this attempt removed.
 The command removes the selected worktree, so run it last. After a partial
 removal, omit CHECKOUT (or select the surviving main checkout) when retrying.
 Git operations are not transactional and may complete before an error is seen;
@@ -212,27 +212,27 @@ Coordinator launch settings come from the coordinator briefing’s launch table 
 
 The factory configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.
 After requirements change, the current owner acknowledges them with
-`make task-reconcile PROJECT=example ROLE=implementer SESSION=actual-thread-id ISSUE=N`.
+`i247 task-reconcile --project example --role implementer --session actual-thread-id --issue N`.
 Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
 
 Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
 `ready` before any write. Decision assignments retain their existing rules.
-`task-new` requires explicit `PRIORITY=<configured-name>` unless `STATE=backlog`;
-backlog without priority gets no priority label. `STATE=ready` is a creation alias
-for `auto`. Both `task-new` and `task-edit` accept `STATE=auto|backlog` (default `auto`, an
+`task-new` requires explicit `--priority <configured-name>` unless `--state backlog`;
+backlog without priority gets no priority label. `--state ready` is a creation alias
+for `auto`. Both `task-new` and `task-edit` accept `--state auto|backlog` (default `auto`, an
 enumeration, not a flag). Auto computes ready/waiting from dependencies; backlog
 sets only backlog. Edits preserve unrelated labels and set exactly one state label.
 Backlog is never promoted by `task-ready` or delivery of a dependency.
 Only the configured `root` role with `github.update` permission may leave backlog:
 
 ```sh
-make task-edit PROJECT=example ROLE=root SESSION=actual-thread-id ISSUE=N STATE=auto
+i247 task-edit --project example --role root --session actual-thread-id --issue N --state auto
 ```
 
-Malformed external issues without managed metadata require `INPUT=<full-template.md>` containing the complete template header and all four sections. The edit creates unassigned metadata and preserves unrelated labels; subsequent retries reuse its command receipt.
+Malformed external issues without managed metadata require `--input-file <full-template.md>` containing the complete template header and all four sections. The edit creates unassigned metadata and preserves unrelated labels; subsequent retries reuse its command receipt.
 
 For state-only edits omit INPUT to keep the existing requirements. Requirements
-edits still use INPUT. A coordinator editing backlog must pass STATE=backlog.
+edits still use INPUT. A coordinator editing backlog must pass --state backlog.
 
 Canonical BODY persistence and compatibility publication hold a nonblocking Node directory
 lock per repository and issue, shared across checkouts through the account cache.
@@ -244,13 +244,13 @@ one host. Writers on different
 hosts or external GitHub clients still require operational single-writer routing;
 GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
 
-`make deliver-queue PROJECT=id ROLE=coordinator SESSION=actual-thread-id [MAX=n]`
+`i247 deliver-queue --project id --role coordinator --session actual-thread-id [--max n]`
 processes published approved candidates in `projects.<id>.deliveryQueue.priorityLabels`
 order (default: `priority:urgent`, `priority:high`, `priority:medium`, `priority:low`).
 Unlabelled tasks follow labelled tasks; ties use oldest completed approval and then
 issue number. `MAX` limits candidate attempts, including skipped candidates; pending
 publications are always reported separately with their owner and exact retry input.
-The command prints one line per item and a summary; `FORMAT=json` exposes the same facts.
+The command prints one line per item and a summary; `--format json` exposes the same facts.
 
 The queue prepares behind-base candidates with Git object commands, without changing
 the working tree or index. It fetches the observed head and default-branch revision,
@@ -292,15 +292,15 @@ delivery publishers without repeated CI discovery in the same operation. Readine
 publication records carried decisions with their original SHA and evidence owners.
 Reruns observe existing merge and closure results before repeating delivery effects.
 
-`FORMAT=json` retains the same per-item outcomes and summary; queued CI progress
+`--format json` retains the same per-item outcomes and summary; queued CI progress
 goes to stderr. Follow the [owned-evidence decision](adr/active/0020-owned-exact-revision-evidence.md)
 for resource ownership and explicit recovery.
 
 Root and the configured coordinator can record factory defects:
 
 ```sh
-make -s finding PROJECT=example ROLE=coordinator SESSION=actual-thread-id \
-  CLASS=race TITLE='Concurrent publication' INPUT=finding.md FIXED_BY='#123'
+i247 finding --project example --role coordinator --session actual-thread-id \
+  --class race --title 'Concurrent publication' --input-file finding.md --fixed-by '#123'
 ```
 
 Input contains the four nonempty sections from
@@ -311,8 +311,8 @@ contract, env, process and safety. The verb matches findings of the same title a
 issues. A title without a class prefix is stored as Finding [class]: title.
 
 Without ROW, the command adds a problem row; PROBLEM defaults to TITLE. With
-ROW=N it appends an occurrence and evidence to that row and reopens it in fixing.
-With ROW=N STATUS=fixing|verifying|closed it advances exactly one lifecycle step.
+--row N it appends an occurrence and evidence to that row and reopens it in fixing.
+With --row N --status fixing|verifying|closed it advances exactly one lifecycle step.
 Every operation requires INPUT with the same four evidence sections. Cells escape
 pipes and line breaks so evidence cannot create extra table rows. Existing rows
 and surrounding evidence remain intact. FIXED_BY supplies fix references.
@@ -320,7 +320,7 @@ and surrounding evidence remain intact. FIXED_BY supplies fix references.
 Setting verifying is the root assertion that the fix is in every runtime and the
 triggering path has run live; INPUT must document that evidence. The timestamp is
 retained in the row. Closing requires a full 24 hours since that assertion and the
-last occurrence. A verifying row can be attested again with STATUS=verifying, including legacy
+last occurrence. A verifying row can be attested again with --status verifying, including legacy
 rows without a verification timestamp; this starts a fresh quiet day. The class issue stays open while any row is not
 closed, closes when the final row closes, and reopens on recurrence. Historical
 manual row evidence remains unchanged.
@@ -329,7 +329,7 @@ Updates persist body and issue state together, check the original body before
 writing, and verify readback. They never post occurrence comments or automatically
 retry uncertain writes. Inspect GitHub before explicitly retrying after a failure.
 
-`make -s task-new ... FOUND_IN='#142'` adds a validated Found in header row.
+`i247 task-new ... --found-in '#142'` adds a validated Found in header row.
 Board lists open findings with their problem rows and counts. A closing suggestion
 requires every row to be closed and a quiet day; closed fix tasks alone do not
 establish runtime verification. No live findings are modified by tests.
@@ -354,7 +354,7 @@ each other. Implementation, review and acceptance can continue. Board and
 briefing show this gate first on ordinary PRs. Delivery re-observes open tasks;
 there is no timeout that lifts the gate.
 
-`make ci-dispatch PROJECT=id PR=N SHA=full-sha REF=branch` exposes the existing
+`i247 ci-dispatch --project id --pr N --sha full-sha --ref branch` exposes the existing
 queue dispatch without waiting. `ci-status` prints this command for missing CI;
 `deliver-queue` calls the same function and then waits. Both reuse exact-head
 green or pending evidence and persist a durable dispatch intent before writes.

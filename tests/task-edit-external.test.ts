@@ -30,7 +30,7 @@ it('requires full valid input to normalize external issues before any write', ()
   const s = editing();
   s.f.issues.get(8)!.body = 'External issue';
   const withoutInput = s.args.filter((_, i) => i !== s.args.indexOf('--input-file') && i !== s.args.indexOf('--input-file') + 1);
-  expect(() => s.run(['--state', 'auto'], withoutInput)).toThrow('INPUT=<full-template.md>');
+  expect(() => s.run(['--state', 'auto'], withoutInput)).toThrow('--input-file <full-template.md>');
   files.writeFileSync(s.input, template.slice(template.indexOf('## ')));
   expect(() => s.run()).toThrow('complete template header');
   files.writeFileSync(s.input, template.replace('| Parent |', '| Unknown |'));

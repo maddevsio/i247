@@ -64,7 +64,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
     }).sort((a, b) => a.start - b.start);
   if (sections.length === 2 && sections[0].end > sections[1].start) throw new VerbRefusal('Overlapping managed sections');
   const existing = template.taskInput(editHeaderSource(state, original.body, input, values), locale);
-  if (!existing.links) throw new VerbRefusal('Task lacks header references; run task-edit INPUT=<full-template.md> with the complete template header');
+  if (!existing.links) throw new VerbRefusal('Task lacks header references; run task-edit --input-file <full-template.md> with the complete template header');
   const { text } = template.taskInput(input, locale, existing.links);
   const { body: requirements, ready } = template.renderTaskTemplate(settings.repository, locale, template.taskText(text, locale, project.policy.taskInputBytes), existing.links);
   const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
@@ -80,7 +80,7 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   verifyBodyWriter(settings);
   if (JSON.stringify(schema.parse(github(endpoint))) !== JSON.stringify(original)) throw new VerbRefusal('Issue changed before edit; read again before retry');
   const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
-  const recovery = 'make -s task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'state', 'priority'].filter(key => values[key] !== undefined).map(key => `${key === 'input-file' ? 'INPUT' : key.toUpperCase()}=${quote(values[key]!)}`).join(' ');
+  const recovery = 'i247 task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'state', 'priority'].filter(key => values[key] !== undefined).map(key => `--${key} ${quote(values[key]!)}`).join(' ');
   const now = new Date().toISOString();
   state ??= newTaskState(original.html_url, requirementsText(source), now);
   const protection = historyProtection(settings, state);
@@ -131,7 +131,7 @@ function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: 
   let edit = observeEdit(context);
   if (!context.values['dry-run']) edit = completeEdit(prepareEdit(edit));
   const { state, body, labels, values, number } = edit;
-  const next = state?.assignment ? `Owner must run make task-reconcile PROJECT=${values.project} ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=${number}` : `Coordinator may assign task #${number}`;
+  const next = state?.assignment ? `Owner must run i247 task-reconcile --project ${values.project} --role <owner-role> --session <assigned-thread> --issue ${number}` : `Coordinator may assign task #${number}`;
   write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);
 }
 

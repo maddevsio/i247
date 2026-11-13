@@ -3,6 +3,8 @@ import { runGithubCommand } from './github-cli.js';
 import * as taskEditOwner from './task-edit.js';
 import * as taskNewOwner from './task-new.js';
 import { runVerbCommand, verbCommands } from './verb-cli.js';
+import { cliHelp } from './cli-help.js';
+import { runCliRuntime } from './cli-runtime.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 import { admitCliWriter, validateCliSelectors } from './cli-admission.js';
@@ -11,7 +13,7 @@ import { deliverCliQueue } from './cli-delivery-queue.js';
 import { showCliCapacity, verifyCliRevision } from './cli-execution.js';
 import { callGithubTool } from './cli-github-call.js';
 import { cliInput, type CliContext } from './cli-input.js';
-import { showBoard, showBriefing, showCommandHelp, showHandover, showHelp } from './cli-read.js';
+import { showBoard, showBriefing, showCommandHelp, showHandover } from './cli-read.js';
 
 const handlers: Record<string, (context: CliContext) => void | Promise<void>> = {
   'command-help': showCommandHelp,
@@ -38,7 +40,8 @@ function runInputCommand(context: CliContext) {
 export function runCli(args: string[], write: (text: string) => void): void | Promise<void> {
   const context = cliInput(args, write);
   const { command, values, positionals } = context;
-  if (command === 'help') return showHelp(context);
+  if (values.help || command === 'help' || command === undefined) { context.write(cliHelp(command)); return; }
+  if (command.startsWith('harness-')) return runCliRuntime(context);
   admitCliWriter(context);
   if (runInputCommand(context)) return;
   validateCliSelectors(context);
@@ -50,5 +53,5 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     return runGithubCommand(command, values as Record<string, string | undefined>, positionals, write);
   }
   if (Object.hasOwn(handlers, command)) return handlers[command](context);
-  throw new VerbRefusal('Unknown command; use make help');
+  throw new VerbRefusal('Unknown command; use i247 help');
 }

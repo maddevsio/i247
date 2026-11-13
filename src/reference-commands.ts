@@ -9,7 +9,7 @@ export function commandReference(root: string): string {
     .map(([name, schema]) => `## ${name} input\n\n${jsonBlock(z.toJSONSchema(schema))}`);
   return referencePage(root, 'Command catalog and available operation schemas',
     ['src/commands.json', 'src/command-catalog.ts', 'src/github-update-input.ts'],
-    ['The catalog describes the shipped Make interface. Full per-verb schemas await #287.', '',
+    ['The catalog describes the shipped i247 interface. Full per-verb schemas await #287.', '',
       '| Command | Inputs | Purpose |', '| --- | --- | --- |', ...rows, '',
       '## Decision notes', '', decisionNotesGuidance, '', ...schemas].join('\n'));
 }

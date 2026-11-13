@@ -42,7 +42,7 @@ it('dry runs validate references without writes and print the entire resulting b
   s.run(['--dry-run']);
   s.run(['--dry-run', '--format', 'json']);
   expect(s.output[0]).toContain('validated (dry run) #8');
-  expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true, next: expect.stringContaining('make task-reconcile PROJECT=example ROLE=<owner-role> SESSION=<assigned-thread> ISSUE=8') });
+  expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true, next: expect.stringContaining('i247 task-reconcile --project example --role <owner-role> --session <assigned-thread> --issue 8') });
   expect(s.output[0]).toContain(JSON.parse(s.output[1]).body);
   expect(s.f.calls.every(call => !call.patch)).toBe(true);
 });

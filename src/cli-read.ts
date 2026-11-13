@@ -9,13 +9,6 @@ import { VerbRefusal } from './verb-refusal.js';
 
 import { requireCliOptions, type CliContext } from './cli-input.js';
 
-export function showHelp(context: CliContext) {
-  const { write } = context;
-  write(['project-24-7 commands', ...commands.commandCatalog.map(entry => `  make ${entry.name} ${entry.inputs}  ${entry.description}`), '  make setup | check | test | duplicates | deadcode | build'].join('\n') + '\n');
-  return;
-
-}
-
 export function showCommandHelp(context: CliContext) {
   const { values, positionals, name, output } = context;
   if (!values.config || !values.role || !values.project || positionals.length !== 2) throw new VerbRefusal('command-help requires config, role, project and command');

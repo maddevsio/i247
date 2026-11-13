@@ -25,21 +25,21 @@ it('advertises read commands and only permitted role verbs in both briefing form
     }
     if (['implementer', 'reviewer', 'acceptor'].includes(role)) {
       for (const output of [source, renderBriefing(source)]) {
-        expect(output).toContain('make -s -C');
-        expect(output).toContain('CHECKOUT=<absolute-worker-worktree>');
+        expect(output).toContain('/bin/i247');
+        expect(output).toContain('--checkout <absolute-worker-worktree>');
       }
       expect(context.runtime).toContain(role === 'implementer' ? 'task-start' : 'decide');
     }
     if (context.decisionGuidance) expect(renderBriefing(source)).toContain('16000 characters');
-    expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual([...names, ...(role === 'coordinator' ? ['board', 'finding'] : [])].map(name => `make ${name}`));
+    expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual([...names, ...(role === 'coordinator' ? ['board', 'finding'] : [])].map(name => `i247 ${name}`));
     for (const output of [source, renderBriefing(source)]) {
       if (role === 'coordinator') expect(output).toContain('message every agent of the task: delivered — run task-cleanup and finish');
       else if (role !== 'observer') {
-        expect(output).toContain('After the task is delivered: make task-cleanup');
-        expect(output).toContain(`ROLE=${role} SESSION=<actual-T3-thread-id> ISSUE=N`);
+        expect(output).toContain('After the task is delivered: i247 task-cleanup');
+        expect(output).toContain(`--role ${role} --session <actual-T3-thread-id> --issue N`);
       } else expect(context.cleanup).toBeNull();
       for (const legacy of ['task-update', 'task-decision', 'command-help', 'pr-check', 'pr-status-update', 'task-deliver', 'ci-check', 'verify']) {
-        expect(output).not.toMatch(new RegExp(`make ${legacy}\\b`));
+        expect(output).not.toMatch(new RegExp(`i247 ${legacy}\\b`));
       }
       if (!context.decisionGuidance || output === source) {
         expect(output).toContain('pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION');
@@ -81,8 +81,8 @@ it('keeps product briefing within ten lines and makes human handoff explicit onl
   expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
   expect(brief()).toContain('every AC-NN');
   expect(brief()).not.toContain('NOTES must contain ## For a human');
-  expect(brief()).toContain('make decide');
-  expect(brief()).not.toContain('make review');
+  expect(brief()).toContain('i247 decide');
+  expect(brief()).not.toContain('i247 review');
   policy.humanHandoff = true;
   expect(brief()).toContain('NOTES must contain ## For a human');
   expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
@@ -93,5 +93,5 @@ it('advertises finding to a configured root with publication authority', () => {
   const config = configuration();
   config.roles.root = { profile: config.roles.coordinator.profile, permissions: ['github.update'] };
   const source = startupContext(config, 'root', 'example');
-  expect(JSON.parse(source).commands.map((entry: { command: string }) => entry.command)).toContain('make finding');
+  expect(JSON.parse(source).commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
 });

@@ -24,7 +24,7 @@ function executionStatus(facts: TaskObservation) {
   const { common, expected, observed, reported } = executionEvidence(facts, assigned, assignment, baseline);
   if (observed !== expected.hash) return { ...common, phase: '⛔ blocked — requirements changed',
     reason: `MAIN requirements hash ${observed} differs from assigned/reconciled ${expected.hash}.`,
-    next: `${assignment.owner} runs make task-reconcile PROJECT=<project> ROLE=${assignment.role} SESSION=<assigned-thread> ISSUE=${facts.issue.number}`,
+    next: `${assignment.owner} runs i247 task-reconcile --project <project> --role ${assignment.role} --session <assigned-thread> --issue ${facts.issue.number}`,
     trigger: 'New matching owner/cycle requirements-reconcile record', requirements: 'Changed — reconciliation required' };
   if (reported?.record.kind !== 'worker-progress') return { ...common, phase: '⏳ pending — assigned; execution unverified',
     reason: 'Assignment exists; no current owner/cycle progress record proves execution started.',

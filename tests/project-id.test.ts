@@ -8,8 +8,8 @@ import { checkpointRequest } from './github-fixture.js';
 
 
 it('refuses the retired CLI selector before config or GitHub access, including Make environment input', () => {
-  expect(() => cli.runCli(['briefing', '--project', 'sample'], () => {})).toThrow('PROJECT=sample was renamed; use PROJECT=i247');
-  expect(() => cli.runCli(['task-result', '--project', 'sample', '--make-env'], () => {})).toThrow('use PROJECT=i247');
+  expect(() => cli.runCli(['briefing', '--project', 'sample'], () => {})).toThrow('--project sample was renamed; use --project i247');
+  expect(() => cli.runCli(['task-result', '--project', 'sample'], () => {})).toThrow('use --project i247');
   expect(updateState.f.calls).toHaveLength(0);
 });
 

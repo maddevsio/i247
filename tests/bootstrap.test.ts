@@ -19,24 +19,24 @@ it('shows configured artifact language to every role in JSON and text, and route
       const source = startupContext(config, role, 'example');
       const context = JSON.parse(source);
       const instruction = `Write issues, PRs, review comments, commits and docs in ${language}.`;
-      expect(context.runtime).toContain('/current');
-      expect(context.runtime).toContain('make -s -C');
+      expect(context.runtime).toContain('/bin/i247');
+      expect(context.runtime).toContain('/bin/i247');
       expect(context.project.language).toBe(language);
       expect(context.artifactGuidance).toBe(instruction);
       const text = renderBriefing(source);
       expect(text).toContain(`language: ${language}`);
       expect(text).toContain(instruction);
       if (role === 'dispatcher') {
-        expect(context.taskCreation).toContain("Create tasks only with make task-new PROJECT='example' CONFIG='examples/factory.yaml' ROLE=dispatcher");
-        expect(text).toContain('taskCreation: Create tasks only with make task-new');
-        expect(context.taskCreation).toContain('PRIORITY=<configured-name>');
-        expect(context.commands).toContainEqual(expect.objectContaining({ command: 'make task-new' }));
+        expect(context.taskCreation).toContain("Create tasks only with i247 task-new --project 'example' --config 'examples/factory.yaml' --role dispatcher");
+        expect(text).toContain('taskCreation: Create tasks only with i247 task-new');
+        expect(context.taskCreation).toContain('--priority <configured-name>');
+        expect(context.commands).toContainEqual(expect.objectContaining({ command: 'i247 task-new' }));
         expect(context.taskTemplate).toBe('.github/ISSUE_TEMPLATE/task.md');
         expect(text).toContain('taskTemplate: .github/ISSUE_TEMPLATE/task.md');
       } else {
         expect(context.taskCreation).toBeNull();
         expect(text).not.toContain('taskCreation:');
-        expect(context.commands).not.toContainEqual(expect.objectContaining({ command: 'make task-new' }));
+        expect(context.commands).not.toContainEqual(expect.objectContaining({ command: 'i247 task-new' }));
         expect(context.taskTemplate).toBeNull();
         expect(text).not.toContain('taskTemplate:');
       }
@@ -55,8 +55,8 @@ it('shows configured artifact language to every role in JSON and text, and route
 it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
   const config = configuration();
   const context = JSON.parse(startupContext(config, 'coordinator', 'example'));
-  expect(context.queue.command).toBe("make board PROJECT='example' CONFIG='examples/factory.yaml'");
-  expect(context.next).toContain('make board');
+  expect(context.queue.command).toBe("i247 board --project 'example' --config 'examples/factory.yaml'");
+  expect(context.next).toContain('i247 board');
   expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
   expect(JSON.parse(startupContext(config, 'implementer', 'example')).queue).toBeNull();
   delete config.projects.example.githubReadiness;
@@ -75,8 +75,8 @@ it('publishes supported role commands and scoped authority without ghost endpoin
     expect(context.next).toContain('task-status');
   }
   const coordinator = JSON.parse(startupContext(config, 'coordinator', 'example'));
-  expect(coordinator.commands.some((c: {command:string}) => c.command==='make task-update')).toBe(false);
-  expect(coordinator.commands.some((c: {command:string}) => c.command==='make task-decision')).toBe(false);
+  expect(coordinator.commands.some((c: {command:string}) => c.command==='i247 task-update')).toBe(false);
+  expect(coordinator.commands.some((c: {command:string}) => c.command==='i247 task-decision')).toBe(false);
   expect(coordinator.deliveryAuthority.scope).toContain('GitHub');
   expect(coordinator.coordinationPolicy.events.join(' ')).not.toContain('production.overview');
   expect(coordinator.profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
@@ -96,7 +96,7 @@ it('shares execution schemas, rejects forbidden/inherited identities and keeps c
     expect(()=>startupContext(config,'reviewer',role)).toThrow('Unknown project');
   }
   expect(commandHelp(config,'coordinator','task-update','example','examples/factory.yaml').schema).toHaveProperty('oneOf');
-  expect(commandHelp(config,'reviewer','task-decision','example','examples/factory.yaml').command).toContain('SESSION=<actual-T3-thread-id>');
+  expect(commandHelp(config,'reviewer','task-decision','example','examples/factory.yaml').command).toContain('--session <actual-T3-thread-id>');
   expect(()=>commandHelp(config,'reviewer','task-update','example','examples/factory.yaml')).toThrow('unavailable');
   expect(()=>commandHelp(config,'reviewer','pr-status','example','examples/factory.yaml')).toThrow('supports');
   config.projects.example.context.product='я'.repeat(10000);
@@ -148,7 +148,7 @@ it('shows every configured launch profile only to the coordinator in text and JS
 
 it('preserves literal Make commands in nested profile and launch options', () => {
   const config = configuration();
-  const options = { prompt: 'make review', nested: { args: ['make task-status', 'make decide'] } };
+  const options = { prompt: 'i247 review', nested: { args: ['i247 task-status', 'i247 decide'] } };
   for (const profile of Object.values(config.profiles)) profile.options = options;
   for (const role of ['coordinator', 'implementer']) {
     const context = JSON.parse(startupContext(config, role, 'example'));
@@ -156,7 +156,7 @@ it('preserves literal Make commands in nested profile and launch options', () =>
     if (role === 'coordinator') {
       for (const launch of context.launch) expect(launch.options).toEqual(options);
     }
-    expect(context.next).toContain("PROJECT='example'");
+    expect(context.next).toContain("--project 'example'");
   }
 });
 
