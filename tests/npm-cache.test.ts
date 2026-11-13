@@ -88,11 +88,11 @@ async function seedCacheProject(scratch: string) {
   // Execute the shipped dependency-free install adapter inside the isolated consumer.
   await files.mkdir(paths.join(project, 'src'));
 
-  for (const name of ['ci-runner-main', 'ci-runner', 'ci-identity', 'check-result', 'check-execution']) {
+  for (const name of ['ci-runner-main', 'ci-runner', 'ci-identity', 'check-result', 'check-result-parse', 'check-markdown', 'check-execution']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
 
-  for (const name of ['command-progress', 'progress-wait', 'github-auth-main', 'github-native', 'github-accounting', 'github-request', 'github-limits', 'github-limits-state', 'github-limits-policy', 'github-limit-response', 'github-limit-error', 'verb-refusal', 'node-lock']) {
+  for (const name of ['command-progress-context', 'command-progress-wait', 'command-progress', 'progress-wait', 'github-auth-main', 'github-native', 'github-accounting', 'github-request', 'github-limits', 'github-limits-state', 'github-limits-policy', 'github-limit-response', 'github-limit-error', 'verb-refusal', 'node-lock']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
   await files.copyFile('Makefile', paths.join(project, 'Makefile'));
