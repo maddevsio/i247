@@ -16,7 +16,7 @@ export function planNative(issue: NativeIssue, intent: NativeIntent, catalog: Re
   parentDelta(operations, issue, intent);
   if (intent.blockedBy !== undefined) edgeDelta(operations, issue, intent.blockedBy, false);
   if (intent.blocking !== undefined) edgeDelta(operations, issue, intent.blocking, true);
-  return operations;
+  return orderNativeOperations(operations);
 }
 
 function edgeDelta(operations: NativeOperation[], issue: NativeIssue, desired: NativeReference[], inverse: boolean) {
@@ -29,7 +29,7 @@ function edgeDelta(operations: NativeOperation[], issue: NativeIssue, desired: N
 
 function scalarDelta(operations: NativeOperation[], issue: NativeIssue, intent: NativeIntent, catalog: ReturnType<typeof nativeCatalog>) {
   if (intent.priority !== undefined) {
-    nativePriority(issue);
+    nativePriority(issue, catalog.field.id);
     const current = issue.issueFieldValues.nodes.find(value => value.field?.id === catalog.field.id)?.optionId ?? null;
     const target = intent.priority === null ? null : nativeOption(catalog, intent.priority);
     if (current !== target) operations.push({ kind: 'priority', issue: issue.id, field: catalog.field.id, from: current, to: target });
@@ -49,5 +49,22 @@ function parentDelta(operations: NativeOperation[], issue: NativeIssue, intent: 
       if (current) operations.push({ kind: 'parent', issue: issue.id, from: current, to: null });
       if (target) operations.push({ kind: 'parent', issue: issue.id, from: null, to: target });
     }
+  }
+}
+
+/** Remove obsolete edges before additions; hierarchy precedes dependencies, then scalar fields. */
+export function orderNativeOperations(operations: NativeOperation[]) {
+  const phase = (operation: NativeOperation) => {
+    if ((operation.kind === 'parent' || operation.kind === 'dependency') && operation.to === null) return 0;
+    return { parent: 1, dependency: 2, priority: 3, type: 3 }[operation.kind];
+  };
+  return [...operations].sort((a, b) => phase(a) - phase(b));
+}
+
+/** Plan payloads cannot expand native writes to Effort, dates or foreign type definitions. */
+export function requireCatalogPlan(operations: NativeOperation[], catalog: ReturnType<typeof nativeCatalog>) {
+  for (const operation of operations) {
+    if (operation.kind === 'priority' && (operation.field !== catalog.field.id || operation.to !== null && !catalog.field.options.some(option => option.id === operation.to))) throw new VerbRefusal('Native mutation outside the configured Priority field/options');
+    if (operation.kind === 'type' && operation.to !== null && !catalog.types.some(type => type.id === operation.to)) throw new VerbRefusal('Native mutation uses an unavailable issue type');
   }
 }

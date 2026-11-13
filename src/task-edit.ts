@@ -29,7 +29,7 @@ type EditValues = Parameters<template.TaskCommand>[0];
 function requireEditValues(values: EditValues, positionals: string[]) {
   const allowed = ['config', 'project', 'role', 'session', 'issue', 'input-file', 'dry-run', 'format', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
-      !values.config || !values.project || !values.role || !values.session || !['input-file', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'].some(key => values[key] !== undefined)) throw new VerbRefusal('task-edit requires config, project, trusted role/session, issue and input-file, state or priority; no extra arguments');
+      !values.config || !values.project || !values.role || !values.session || (!values['input-file'] && !['state', 'priority', 'type', 'parent', 'depends', 'blocks'].some(key => values[key] !== undefined))) throw new VerbRefusal('task-edit requires config, project, trusted role/session, issue and input-file, state or priority; no extra arguments');
 }
 
 function editInputs(values: EditValues, positionals: string[]) {

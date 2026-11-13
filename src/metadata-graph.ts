@@ -21,7 +21,10 @@ export function migrationGraph(initial: NativeIssue[], operations: NativeOperati
   }
   for (const kind of ['parent', 'dependency'] as const) {
     const edges = new Map([...issues.values()].map(issue => [issue.id, kind === 'parent' ? issue.parent ? [issue.parent.id] : [] : issue.blockedBy.nodes.map(value => value.id)]));
-    for (const operation of operations.filter(op => op.kind === kind && op.to)) edges.set(operation.issue, [...edges.get(operation.issue)!, operation.to!]);
+    for (const operation of operations.filter(op => op.kind === kind)) {
+      const retained = edges.get(operation.issue)!.filter(id => id !== operation.from);
+      edges.set(operation.issue, operation.to === null ? retained : [...retained, operation.to]);
+    }
     rejectCycles(edges);
   }
   return [...issues.values()];

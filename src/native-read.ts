@@ -1,11 +1,11 @@
-import { nativeIssuePages } from './native-pagination.js';
+import { nativeIssuePages, nativeIssueNode } from './native-pagination.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from './github-graphql.js';
-import { nativeConnection, nativeCost, nativeIssueSchema, nativeReference, nativeFieldValue, type NativeIssue } from './native-schema.js';
+import { nativeValueSelection, nativeConnection, nativeCost, nativeIssueSchema, nativeReference, nativeFieldValue, type NativeIssue } from './native-schema.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 const reference = 'id number url state';
-const value = '__typename ... on IssueFieldSingleSelectValue { optionId value field { ... on IssueFieldSingleSelect { id name } } }';
+const value = nativeValueSelection;
 const connections = { blockedBy: reference, blocking: reference, subIssues: reference, issueFieldValues: value };
 const page = 'pageInfo { hasNextPage endCursor }';
 const selection = `${reference} parent { ${reference} } issueType { id name } ` + Object.entries(connections).map(([key, fields]) => `${key}(first:5) { nodes { ${fields} } ${page} }`).join(' ');
@@ -31,15 +31,14 @@ function completeIssue(issue: NativeIssue): NativeIssue {
       cursor = nextCursor(issue[key].pageInfo, seen);
     }
   }
+  validateRelationCollections(issue);
   return issue;
 }
 
 export function readNativeIssue(repository: string, number: number) {
-  const [owner, name] = repository.split('/');
-  const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issue(number:${z.number().int().positive().safe().parse(number)}){${selection}}} rateLimit{cost remaining resetAt}}`;
-  const result = z.object({ repository: z.object({ issue: nativeIssueSchema }), rateLimit: nativeCost }).parse(githubGraphqlRequest(query, { owner, name }));
-  assertNativeIdentity(repository, number, result.repository.issue);
-  return completeIssue(result.repository.issue);
+  const issue = nativeIssueNode(repository, number, selection, nativeIssueSchema);
+  assertNativeIdentity(repository, number, issue);
+  return completeIssue(issue);
 }
 
 /** Bounded shallow pages; closed dependencies remain available to callers. */
@@ -58,12 +57,19 @@ export function nativeDependencies(issue: NativeIssue) {
   return { complete: true, items: issue.blockedBy.nodes.map(item => ({ number: item.number, state: item.state === 'CLOSED' ? 'closed' as const : 'open' as const, reference: item.url, satisfied: item.state === 'CLOSED' })) };
 }
 
-export function nativePriority(issue: NativeIssue): string | null {
+export function nativePriority(issue: Pick<NativeIssue, 'issueFieldValues'>, fieldId?: string): string | null {
   const values = issue.issueFieldValues.nodes.filter(field => field.field?.name === 'Priority');
+  if (fieldId && issue.issueFieldValues.nodes.some(value => value.field?.name === 'Priority' && value.field.id !== fieldId || value.field?.id === fieldId && value.field.name !== 'Priority')) throw new VerbRefusal('Native Priority field identity mismatch');
   if (values.length > 1 || values.some(field => field.__typename !== 'IssueFieldSingleSelectValue' || !field.optionId || !field.value)) throw new VerbRefusal('Native Priority value is ambiguous or invalid');
   return values[0]?.value ?? null;
 }
 
 function assertNativeIdentity(repository: string, number: number, issue: NativeIssue) {
   if (issue.number !== number || issue.url !== `https://github.com/${repository}/issues/${number}`) throw new VerbRefusal('Native issue identity mismatch');
+}
+
+function validateRelationCollections(issue: NativeIssue) {
+  for (const relation of [issue.blockedBy, issue.blocking, issue.subIssues]) {
+    if (new Set(relation.nodes.map(node => node.id)).size !== relation.nodes.length) throw new VerbRefusal('Native relation collection duplicated; re-observe');
+  }
 }

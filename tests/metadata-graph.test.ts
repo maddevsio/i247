@@ -31,3 +31,22 @@ it('maps config names to native options and refuses absent or colliding custom m
   expect(() => priorityOptions([{ name: 'unknown' }])).toThrow('native option mapping');
   expect(() => priorityOptions([{ name: 'one', option: 'High' }, { name: 'two', option: 'High' }])).toThrow('must be unique');
 });
+
+it('resolves inverse-operation targets and rejects unknown targets instead of inventing empty graph nodes', () => {
+  const first = nativeFixture(); const second = nativeFixture(2);
+  first.blocking.nodes = [second];
+  nativeProcess(() => ({ repository: { issue: second }, rateLimit: nativeRate }));
+  expect(migrationGraph([first], [{ kind: 'dependency', issue: second.id, from: first.id, to: null }])).toHaveLength(2);
+  expect(() => migrationGraph([first], [{ kind: 'dependency', issue: 'missing', from: null, to: first.id }])).toThrow('unknown issue');
+  expect(() => migrationGraph([first], [{ kind: 'dependency', issue: first.id, from: null, to: 'missing' }])).toThrow('target is unknown');
+});
+
+it('validates the final directed graph when an edit reverses a dependency', () => {
+  const first = nativeFixture(); const second = nativeFixture(2);
+  second.blockedBy.nodes = [{ id: first.id, number: first.number, url: first.url, state: first.state }];
+  const operations = [
+    { kind: 'dependency' as const, issue: second.id, from: first.id, to: null },
+    { kind: 'dependency' as const, issue: first.id, from: null, to: second.id },
+  ];
+  expect(migrationGraph([first, second], operations)).toHaveLength(2);
+});

@@ -29,4 +29,13 @@ it('refuses malformed, unsafe or ambiguous legacy metadata before generating a p
   for (const body of [header().replace('| --- | --- |', '| xx | --- |'), header().replace('| Blocks | — |', ''), header('#1, #2'), header('—', '#0'), header('—', '#9007199254740992'), header('—', '#1 #1')]) expect(() => legacyMetadata(body, [])).toThrow('Migration:');
   expect(() => legacyMetadata(header(), ['priority:high', 'priority:low'])).toThrow('conflicting priority');
   expect(() => legacyMetadata(header(), ['bug', 'kind:feature'])).toThrow('conflicting issue kind');
+  expect(() => legacyMetadata(header(), ['kind:unknown'])).toThrow('unknown legacy issue kind');
+});
+
+it('refuses incomplete separators and provenance with no section, while tolerating table indentation', () => {
+  expect(() => legacyMetadata('| Field | Value |', [])).toThrow('separator');
+  expect(() => legacyMetadata(header().replace('Field | Value', 'Field | Wrong'), [])).toThrow('header columns');
+  expect(() => legacyMetadata(header() + '\n| Found in | #0 |', [])).toThrow('invalid Found in');
+  expect(() => legacyMetadata(header() + '\n| Found in | #2 |', [])).toThrow('provenance requires a task section');
+  expect(legacyMetadata(header().split('\n').map(line => '  ' + line).join('\n'), []).links).toEqual([[], [], []]);
 });

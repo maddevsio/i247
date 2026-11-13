@@ -27,7 +27,7 @@ it('edits type and requirements using native metadata, and dry-runs remain read-
     const write = (text: string) => s.output.push(text);
     runTaskNew(s.values, ['task-new'], write);
     const before = s.issue.body;
-    const values = { config: s.values.config, project: 'sample', role: 'coordinator', session: 'coordinator-session', issue: '90', type: 'Bug', format: 'json' };
+    const values = { config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', type: 'Bug', format: 'json' };
     runTaskEdit({ ...values, 'dry-run': true }, ['task-edit'], write);
     expect(s.issue.body).toBe(before);
     expect(s.native.issueType?.name).toBe('Task');
@@ -39,4 +39,29 @@ it('edits type and requirements using native metadata, and dry-runs remain read-
     runTaskEdit({ ...values, 'input-file': s.input }, ['task-edit'], write);
     expect(s.issue.body).toContain('Changed result.');
     expect(readBodyState(s.issue.body, s.issue.html_url)!.requirements.snapshot).toContain('Result.');
+}));
+
+it('retains an uncertain native creation and resumes the same intent without another issue or duplicate scalar write', () => nativeTaskCase(s => {
+  const execute = s.execute.getMockImplementation()!;
+  let failed = false;
+  s.execute.mockImplementation((command, args, options) => {
+    const result = execute(command, args, options);
+    const query = args!.includes('graphql') ? JSON.parse(String((options as { input: string }).input)).query : '';
+    if (!failed && query.includes('mutation') && query.includes('setIssueFieldValue')) { failed = true; throw new Error('Uncertain native response'); }
+    return result;
+  });
+  const write = (text: string) => s.output.push(text);
+  expect(() => runTaskNew(s.values, ['task-new'], write)).toThrow('Uncertain native response');
+  expect(s.issue.labels).toEqual([{ name: 'waiting' }]);
+  expect(readBodyState(s.issue.body, s.issue.html_url)!.requests[0].command?.finishedAt).toBeNull();
+  runTaskNew(s.values, ['task-new'], write);
+  expect(s.issue.labels).toEqual([{ name: 'ready' }]);
+  expect(s.calls.filter(call => call.includes('--method POST repos/'))).toHaveLength(1);
+  const scalarMutations = s.execute.mock.calls.filter(call => call[1]!.includes('graphql') && JSON.parse(String((call[2] as { input: string }).input)).query.includes('setIssueFieldValue'));
+  expect(scalarMutations).toHaveLength(1);
+}));
+
+it('refuses an empty edit request before observing or changing task metadata', () => nativeTaskCase(s => {
+  expect(() => runTaskEdit({ config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', 'input-file': '' }, ['task-edit'], () => undefined)).toThrow('task-edit requires');
+  expect(s.calls).toHaveLength(0);
 }));

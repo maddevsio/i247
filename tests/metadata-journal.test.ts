@@ -6,10 +6,12 @@ import { cleanupMigration, observeMigrationSource } from '../src/metadata-cleanu
 import { migrationSources, type MigrationSource } from '../src/metadata-source.js';
 import type { MigrationManifest } from '../src/metadata-plan.js';
 import { nativeFixture, nativePage, nativeProcess, nativeRate } from './native-fixture.js';
+import { newTaskState } from '../src/task-metadata.js';
+import { replaceBodyState } from '../src/github-body.js';
 import { temporaryDirectory } from './temp-directory.js';
 
 function manifest(): MigrationManifest {
-  return { version: 1, repository: 'org/repo', revision: 'a'.repeat(40), configDigest: 'config',
+  return { version: 1, repository: 'org/repo', revision: 'a'.repeat(40), configDigest: 'config', catalogDigest: 'catalog',
     targets: { 'issue-1': { repository: 'org/repo', number: 1 } }, operations: [{ kind: 'type', issue: 'issue-1', from: null, to: 'task' }],
     items: [{ id: 'issue-1', number: 1, beforeBody: 'Legacy.', afterBody: 'Native.', beforeLabels: [{ id: 'high', name: 'priority:high' }, { id: 'other', name: 'other' }], removeLabels: ['priority:high'] }] };
 }
@@ -24,7 +26,7 @@ function scenario() {
       if (uncertain) { uncertain = false; throw new Error('Uncertain response'); }
       return { change: { clientMutationId: null } };
     }
-    return query.includes('node(id:') ? { node: source, rateLimit: nativeRate } : { repository: { issue }, rateLimit: nativeRate };
+    return query.includes('node(id:') ? { node: { ...source, repository: { nameWithOwner: 'org/repo' } }, rateLimit: nativeRate } : { repository: { issue }, rateLimit: nativeRate };
   });
   return { issue, source, process, failNext: () => { uncertain = true; } };
 }
@@ -37,7 +39,7 @@ it('pins immutable dry-run plans and refuses digest or journal binding changes',
     const digest = saveMigrationPlan(path, plan);
     expect(loadMigrationPlan(path, digest)).toEqual(plan);
     expect(() => loadMigrationPlan(path, 'other')).toThrow('digest mismatch');
-    expect(() => saveMigrationPlan(path, plan)).toThrow();
+    expect(saveMigrationPlan(path, plan)).toBe(digest);
     writeFileSync(path, JSON.stringify({ manifest: { ...plan, configDigest: 'changed' }, digest }));
     expect(() => loadMigrationPlan(path, digest)).toThrow('digest mismatch');
   } finally { temp.remove(); }
@@ -75,14 +77,18 @@ it('refuses source drift, incomplete labels, readback mismatch and corrupt or mi
   const item = manifest().items[0];
   source.body = 'Concurrent change';
   expect(() => cleanupMigration(item, 'org/repo', false)).toThrow('source changed');
-  source.body = 'Legacy.'; source.number = 2;
+  source.body = 'Legacy.'; source.labels.nodes[0].name = 'renamed';
+  expect(() => cleanupMigration(item, 'org/repo', false)).toThrow('source changed');
+  source.labels.nodes[0].name = 'priority:high'; source.state = 'CLOSED';
+  expect(() => cleanupMigration(item, 'org/repo', false)).toThrow('source changed');
+  source.state = 'OPEN'; source.number = 2;
   expect(() => cleanupMigration(item, 'org/repo', false)).toThrow('source changed');
   source.number = 1; source.id = 'other';
-  expect(() => cleanupMigration(item, 'org/repo', false)).toThrow('source changed');
+  expect(() => cleanupMigration(item, 'org/repo', false)).toThrow('identity mismatch');
   source.id = item.id; source.labels.pageInfo.hasNextPage = true;
-  expect(() => observeMigrationSource(item.id)).toThrow('labels pagination stalled');
+  expect(() => observeMigrationSource(item.id, 'org/repo')).toThrow('labels pagination stalled');
   source.labels.pageInfo.hasNextPage = false;
-  process.execute.mockReturnValue(JSON.stringify({ data: { node: source, change: { clientMutationId: null }, rateLimit: nativeRate } }));
+  process.execute.mockReturnValue(JSON.stringify({ data: { node: { ...source, repository: { nameWithOwner: 'org/repo' } }, change: { clientMutationId: null }, rateLimit: nativeRate } }));
   expect(() => cleanupMigration(item, 'org/repo', false)).toThrow('readback mismatch');
   const temp = temporaryDirectory('native-bad-journal-');
   try {
@@ -105,4 +111,28 @@ it('inventories paginated open sources and labels and refuses pagination stalls'
   source.labels.pageInfo = { ...nativePage };
   nativeProcess(() => ({ repository: { issues: { nodes: [], pageInfo: { hasNextPage: true, endCursor: 'same' } } }, rateLimit: nativeRate }));
   expect(() => migrationSources('org/repo')).toThrow('pagination stalled');
+});
+
+it('refuses cleanup of newer canonical metadata while keeping its source intact', () => {
+  const { source, process } = scenario();
+  const state = newTaskState('https://github.com/org/repo/issues/1', 'Legacy.', '2026-11-13T00:00:00Z');
+  const body = replaceBodyState('Legacy.', state).replace('"schemaVersion": 1', '"schemaVersion": 2');
+  source.body = body;
+  const item = { ...manifest().items[0], beforeBody: body, afterBody: body.replace('Legacy.', 'Native.') };
+  expect(() => cleanupMigration(item, 'org/repo', false)).toThrow('metadata written by a newer factory');
+  expect(source.body).toBe(body);
+  expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
+});
+
+it('refuses changed source and foreign body targets before native writes', () => {
+  const temp = temporaryDirectory('native-preflight-');
+  try {
+    const { issue, source, process } = scenario();
+    source.body = 'Concurrent requirements';
+    expect(() => executeMigration(`${temp.path}/apply.json`, manifest(), 'session')).toThrow('source changed since planning');
+    expect(issue.issueType).toBeNull();
+    expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
+    process.execute.mockReturnValue(JSON.stringify({ data: { node: { ...source, repository: { nameWithOwner: 'foreign/repo' } }, rateLimit: nativeRate } }));
+    expect(() => observeMigrationSource(source.id, 'org/repo')).toThrow('repository mismatch');
+  } finally { temp.remove(); }
 });

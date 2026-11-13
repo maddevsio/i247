@@ -2,8 +2,6 @@ import { configuredDecision, decisionsFor } from './decisions.js';
 import { pendingPublications, publicationOwner, readBodyState } from './github-body.js';
 import { readinessForIssue, type ReadinessConfig } from './pr-observation.js';
 import { rankedPriorities } from './task-priority.js';
-import { taskPriority } from './native-policy.js';
-import { nativePriority } from './native-read.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 import type { QueueContext } from './delivery-queue-context.js';
@@ -48,7 +46,7 @@ export function queueCandidates(context: QueueContext) {
     const priorities = rankedPriorities(project.priorities);
     const metadata = native.get(issue.number);
     if (!metadata) throw new VerbRefusal('Delivery queue native issue inventory incomplete; re-observe before retry');
-    const rank = priorities.findIndex(value => value.name === taskPriority(project.priorities, nativePriority(metadata)));
+    const rank = metadata.policy ? priorities.findIndex(value => value.name === metadata.policy!.name) : -1;
     candidates.push({ issue: issue.number, pr, at, priority: rank < 0 ? priorities.length : rank });
   }
   candidates.sort((a, b) => a.priority - b.priority || a.at.localeCompare(b.at) || a.issue - b.issue);

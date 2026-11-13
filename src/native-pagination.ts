@@ -4,7 +4,7 @@ import { nativeConnection, nativeCost } from './native-schema.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 /** Reusable connection traversal; duplicate/null cursors must never look like a complete list. */
-function nativePages<T>(fetch: (cursor: string | null) => { nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } }) {
+export function nativePages<T>(fetch: (cursor: string | null) => { nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } }) {
   const nodes: T[] = [];
   const seen = new Set<string>();
   let cursor: string | null = null;
@@ -26,4 +26,11 @@ export function nativeIssuePages<T extends z.ZodType>(repository: string, fields
     const result = z.object({ repository: z.object({ issues: nativeConnection(schema) }), rateLimit: nativeCost }).parse(githubGraphqlRequest(query, { owner, name, ...(cursor ? { cursor } : {}) }));
     return result.repository.issues;
   });
+}
+
+export function nativeIssueNode<T extends z.ZodType>(repository: string, number: number, fields: string, schema: T) {
+  const [owner, name] = repository.split('/');
+  const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issue(number:${z.number().int().positive().safe().parse(number)}){${fields}}} rateLimit{cost remaining resetAt}}`;
+  const result = z.object({ repository: z.record(z.string(), z.unknown()), rateLimit: nativeCost }).parse(githubGraphqlRequest(query, { owner, name }));
+  return schema.parse(result.repository.issue);
 }

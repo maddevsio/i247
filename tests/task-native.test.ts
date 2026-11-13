@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { writeFileSync, readFileSync, readdirSync } from 'node:fs';
-import { taskNativeIntent, taskNativeKey, publishTaskNative } from '../src/task-native.js';
+import { taskNativeIntent, taskNativeKey, publishTaskNative, prepareTaskNative, taskAdmissionLabels } from '../src/task-native.js';
 import { configuration } from './fixture.js';
 import { catalogFixture, nativeFixture, nativePage, nativeProcess, nativeRate } from './native-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
@@ -30,23 +30,57 @@ function scenario() {
   // Git is reached after native observation; handle it without changing the GraphQL boundary.
   const graphql = process.execute.getMockImplementation()!;
   process.execute.mockImplementation((command, args, options) => command === 'git' ? 'a'.repeat(40) : graphql(command, args, options));
-  return { issue, process };
+  return { issue, process, catalog };
 }
 
 it('persists native plans, verifies retries and refuses changed intent or corrupt saved state', () => {
   const temp = temporaryDirectory('task-native-');
   try {
-    const project = configuration().projects.sample;
+    const project = configuration().projects.example;
     project.root = temp.path; project.githubReadiness!.repository = 'org/repo';
-    const { issue } = scenario();
+    const { issue, catalog } = scenario();
     expect(publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session').completed).toBe(1);
     expect(issue.issueType?.id).toBe('task');
     expect(publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session').completed).toBe(1);
     expect(() => publishTaskNative(project, 1, { type: 'Bug' }, 'request', 'session')).toThrow('intent changed');
+    expect(() => publishTaskNative(project, 2, { type: 'Task' }, 'request', 'session')).toThrow('intent changed');
+    catalog.field.options[1].name = 'Renamed High';
+    expect(() => publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session')).toThrow('definitions changed since planning');
+    catalog.field.options[1].name = 'High';
     const directory = `${temp.path}/.state/native-metadata`;
     const path = `${directory}/${readdirSync(directory).find(name => name.endsWith('.json'))!}`;
     const saved = JSON.parse(readFileSync(path, 'utf8')); saved.manifest.repository = 'different/repo';
     writeFileSync(path, JSON.stringify(saved));
     expect(() => publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session')).toThrow('digest mismatch');
   } finally { temp.remove(); }
+});
+
+it('preflights native cycles, explicit relation clears, type validation and admission labels', () => {
+  const project = configuration().projects.example;
+  project.githubReadiness!.repository = 'org/repo';
+  const first = nativeFixture(); const second = nativeFixture(2); const third = nativeFixture(3);
+  second.blockedBy.nodes = [third];
+  const issues = new Map([first, second, third].map(issue => [issue.number, issue]));
+  const catalog = catalogFixture();
+  const process = nativeProcess(query => query.includes('organization(')
+    ? { organization: { issueFields: { nodes: [{ __typename: 'IssueFieldSingleSelect', id: catalog.field.id, name: 'Priority', options: catalog.field.options }], pageInfo: nativePage }, issueTypes: { nodes: catalog.types, pageInfo: nativePage } }, rateLimit: nativeRate }
+    : { repository: { issue: issues.get(Number(/issue\(number:(\d+)\)/.exec(query)![1])) }, rateLimit: nativeRate });
+  expect(() => prepareTaskNative(project, { depends: '#2', blocks: '#3' })).toThrow('would create a cycle');
+  second.blockedBy.nodes = [];
+  expect(prepareTaskNative(project, { depends: '#2' }).ready).toBe(false);
+  expect(() => prepareTaskNative(project, {}, 1)).toThrow('Native issue type missing');
+  first.issueType = { id: 'task', name: 'Task' };
+  first.blockedBy.nodes = [second]; first.parent = third;
+  const cleared = prepareTaskNative(project, { depends: '—' }, 1);
+  expect(cleared.ready).toBe(true);
+  expect(cleared.changes).toEqual([{ kind: 'dependency', issue: first.id, from: second.id, to: null }]);
+  expect(taskAdmissionLabels(project, 1, [{ name: 'ready' }, { name: 'other' }], 'auto')).toEqual(['other', 'waiting']);
+  second.state = 'CLOSED'; first.blockedBy.nodes[0].state = 'CLOSED';
+  expect(taskAdmissionLabels(project, 1, [], 'auto')).toEqual(['ready']);
+  expect(taskAdmissionLabels(project, 1, [], 'backlog')).toEqual(['backlog']);
+  expect(() => taskNativeIntent('org/repo', { parent: true }, ['high'], false)).toThrow('text references');
+  expect(() => taskNativeIntent('org/repo', { type: false }, ['high'], false)).toThrow('ISSUE_TYPE');
+  expect(() => taskNativeIntent('org/repo', { type: '' }, ['high'], false)).toThrow('ISSUE_TYPE');
+  expect(() => prepareTaskNative(project, { type: 'Missing' })).toThrow('issue type Missing');
+  expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
 });

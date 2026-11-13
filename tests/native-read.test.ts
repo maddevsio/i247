@@ -10,7 +10,10 @@ it('observes native identity, directions and priority without parsing the body o
   issue.issueFieldValues.nodes.push({ __typename: 'IssueFieldSingleSelectValue', field: { id: 'priority', name: 'Priority' }, optionId: 'high', value: 'High' });
   const process = nativeProcess(() => ({ repository: { issue }, rateLimit: nativeRate }));
   const result = readNativeIssue('org/repo', 1);
-  expect(nativePriority(result)).toBe('High');
+  expect(nativePriority(result, 'priority')).toBe('High');
+  expect(() => nativePriority(result, 'another-field')).toThrow('field identity mismatch');
+  const renamed = structuredClone(result); renamed.issueFieldValues.nodes[0].field!.name = 'Renamed';
+  expect(() => nativePriority(renamed, 'priority')).toThrow('field identity mismatch');
   expect(nativeDependencies(result)).toEqual({ complete: true, items: [
     { number: 2, state: 'closed', reference: 'https://github.com/org/repo/issues/2', satisfied: true },
     { number: 3, state: 'open', reference: 'https://github.com/org/repo/issues/3', satisfied: false },
@@ -76,10 +79,10 @@ it('discovers admin-owned catalog and refuses missing, disabled and ambiguous se
   catalog.field.options.push(catalog.field.options[0]);
   expect(() => nativeOption(catalog, 'Urgent')).toThrow('ambiguous');
   response.organization.issueFields.pageInfo.hasNextPage = true;
-  expect(() => nativeCatalog('org/repo')).toThrow('page limit');
+  expect(() => nativeCatalog('org/repo')).toThrow('pagination stalled');
   response.organization.issueFields.pageInfo.hasNextPage = false;
   response.organization.issueTypes.pageInfo.hasNextPage = true;
-  expect(() => nativeCatalog('org/repo')).toThrow('page limit');
+  expect(() => nativeCatalog('org/repo')).toThrow('pagination stalled');
   response.organization.issueTypes.pageInfo.hasNextPage = false;
   response.organization.issueFields.nodes = [];
   expect(() => nativeCatalog('org/repo')).toThrow('Priority field missing');
@@ -98,4 +101,43 @@ it('refuses unavailable catalog and malformed Priority definitions', () => {
   expect(() => nativeCatalog('org/repo')).toThrow('Priority field missing');
   target.id = 'p'; delete target.options;
   expect(() => nativeCatalog('org/repo')).toThrow('Priority field missing');
+});
+
+it('refuses duplicate, foreign or closed entries in an open native inventory', () => {
+  const issue = nativeFixture();
+  const response = { repository: { issues: { nodes: [issue, issue], pageInfo: nativePage } }, rateLimit: nativeRate };
+  nativeProcess(() => response);
+  expect(() => readNativeIssues('org/repo', true)).toThrow('changed or duplicated');
+  response.repository.issues.nodes = [{ ...issue, state: 'CLOSED' }];
+  expect(() => readNativeIssues('org/repo', true)).toThrow('changed or duplicated');
+  response.repository.issues.nodes = [{ ...issue, url: 'https://github.com/foreign/repo/issues/1' }];
+  expect(() => readNativeIssues('org/repo')).toThrow('identity mismatch');
+});
+
+it('paginates organization fields and types completely and refuses malformed subsequent pages', () => {
+  const response = catalogResponse();
+  response.organization.issueFields.pageInfo = { hasNextPage: true, endCursor: 'fields' };
+  response.organization.issueTypes.pageInfo = { hasNextPage: true, endCursor: 'types' };
+  let malformed = false;
+  const process = nativeProcess((_query, variables) => {
+    if (!variables.cursor) return response;
+    if (malformed) return { organization: null, rateLimit: nativeRate };
+    return { organization: variables.cursor === 'fields'
+      ? { issueFields: { nodes: [{ __typename: 'IssueFieldText' }], pageInfo: nativePage } }
+      : { issueTypes: { nodes: [{ id: 'feature', name: 'Feature', isEnabled: true }], pageInfo: nativePage } }, rateLimit: nativeRate };
+  });
+  expect(nativeType(nativeCatalog('org/repo'), 'Feature')).toBe('feature');
+  expect(process.calls).toHaveLength(3);
+  malformed = true;
+  expect(() => nativeCatalog('org/repo')).toThrow('fields/types unavailable');
+});
+
+it('rejects duplicate native relations and unavailable single-select field identity', () => {
+  const issue = nativeFixture();
+  issue.blockedBy.nodes = [nativeFixture(2), nativeFixture(2)];
+  nativeProcess(() => ({ repository: { issue }, rateLimit: nativeRate }));
+  expect(() => readNativeIssue('org/repo', 1)).toThrow('relation collection duplicated');
+  issue.blockedBy.nodes = [];
+  issue.issueFieldValues.nodes = [{ __typename: 'IssueFieldSingleSelectValue' }];
+  expect(() => readNativeIssue('org/repo', 1)).toThrow('field identity unavailable');
 });

@@ -39,9 +39,10 @@ it('preserves native values when legacy is absent and rejects conflicts before a
   expect(() => planMigration('org/repo', revision, 'c', [one], { high: 'High' })).toThrow('type conflict');
   issues.get(1)!.issueType = null;
   issues.get(1)!.issueFieldValues.nodes = [{ __typename: 'IssueFieldSingleSelectValue', field: { id: 'priority', name: 'Priority' }, optionId: 'urgent', value: 'Urgent' }];
-  expect(() => planMigration('org/repo', revision, 'c', [one], { high: 'High' })).toThrow('priority conflict');
+  expect(() => planMigration('org/repo', revision, 'c', [one], { high: 'High', critical: 'Urgent' })).toThrow('priority conflict');
   one.labels.nodes = []; one.body = 'Already native.';
-  expect(planMigration('org/repo', revision, 'c', [one], {}).operations).toEqual([]);
+  expect(() => planMigration('org/repo', revision, 'c', [one], {})).toThrow('native priority has no configured mapping');
+  expect(planMigration('org/repo', revision, 'c', [one], { critical: 'Urgent' }).operations).toEqual([]);
 });
 
 it('refuses changed identity, self-links, conflicting parents and dependency cycles', () => {
@@ -55,4 +56,13 @@ it('refuses changed identity, self-links, conflicting parents and dependency cyc
   issues.get(1)!.parent = { ...nativeFixture(3) };
   one.body = one.body!.replace('| Parent | — |', '| Parent | #2 |');
   expect(() => planMigration('org/repo', revision, 'c', [one], { high: 'High' })).toThrow('parent conflict');
+});
+
+it('keeps empty unrelated open issues intact and treats matching native and legacy values as no-ops', () => {
+  const { issues } = scenario();
+  const empty = source(); empty.body = null; empty.labels.nodes = [];
+  expect(planMigration('org/repo', revision, 'c', [empty], {}).items[0]).toMatchObject({ beforeBody: '', afterBody: '', removeLabels: [] });
+  issues.get(1)!.issueType = { id: 'task', name: 'Task' };
+  issues.get(1)!.issueFieldValues.nodes = [{ __typename: 'IssueFieldSingleSelectValue', field: { id: 'priority', name: 'Priority' }, optionId: 'high', value: 'High' }];
+  expect(planMigration('org/repo', revision, 'c', [source()], { high: 'High' }).operations).toEqual([]);
 });

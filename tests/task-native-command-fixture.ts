@@ -25,7 +25,7 @@ export function taskCommandScenario() {
     if (args!.includes('PATCH')) { const payload = JSON.parse(String((options as { input: string }).input)); issue.body = payload.body; if (payload.labels) issue.labels = payload.labels.map((name: string) => ({ name })); }
     return JSON.stringify(issue);
   });
-  const values = { config: path, project: 'sample', role: 'coordinator', session: 'coordinator-session', title: 'Native task', priority: 'high', format: 'json', 'input-file': input };
+  const values = { config: path, project: 'example', role: 'coordinator', session: 'coordinator-session', title: 'Native task', priority: 'high', format: 'json', 'input-file': input };
   const output: string[] = [];
   return { temp, config, input, native, issue, values, output, execute, calls };
 }

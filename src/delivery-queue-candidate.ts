@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { github, observePr, type ReadinessConfig } from './pr-observation.js';
 import { prStatus } from './pr-status.js';
 import { prepareQueueMerge } from './queue-merge.js';
-import { observeDeliveryBlocker } from './native-policy.js';
+import { observeDeliveryAdmission } from './native-admission.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 import type { QueueContext } from './delivery-queue-context.js';
@@ -11,7 +11,7 @@ import type { QueueCandidate } from './delivery-queue-selection.js';
 
 export function prepareQueueCandidate(context: QueueContext, item: QueueCandidate, contract: ReadinessConfig) {
   const { root, project, settings, projectId } = context;
-  const blocker = observeDeliveryBlocker(project, item.issue);
+  const blocker = observeDeliveryAdmission(project, item.issue);
   if (blocker) throw new VerbRefusal(blocker);
   let facts = observePr(contract, item.pr);
   const status = prStatus(contract, facts);

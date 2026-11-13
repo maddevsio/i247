@@ -2,9 +2,12 @@
 
 Task hierarchy uses GitHub sub-issues. `PARENT='#12'` creates a parent relation;
 `DEPENDS='#13,#14'` means those issues block this task; `BLOCKS='#15'` means this
-task blocks #15. Parentage by itself does not block admission. All prerequisites
-must be observed closed before a task becomes ready. Incomplete native data
-refuses admission.
+task blocks #15. Parentage by itself does not block admission. Native mutation targets must remain
+in the configured repository; existing cross-repository relations are observed
+and retained until a separately authorized reconciliation. All prerequisites
+must be observed closed before a task becomes ready. Incomplete native data or a missing native issue type
+refuses admission. Closed-task recovery still verifies the existing exact-revision
+delivery evidence; native closure grants no acceptance.
 
 `ISSUE_TYPE=Task|Bug|Feature` selects an enabled organization issue type.
 `PRIORITY=critical|high|medium|low` selects the organization's Priority field:
@@ -17,7 +20,8 @@ New task INPUT contains the four task sections only. Native relationship switche
 replace the header table. For edits, omission preserves a native value;
 `PARENT=—`, `DEPENDS=—` and `BLOCKS=—` explicitly clear that relation. Read-only
 previews use `DRY_RUN=1`. Found in remains discovery provenance, separate from
-hierarchy and blocking relations.
+hierarchy and blocking relations. Native task publications retain owner-bound plans under
+`.state/native-metadata`; keep that directory across retries and restarts and out of Git.
 
 ## One-time cutover
 
@@ -27,7 +31,7 @@ with the same trusted config, project and coordinator session throughout. Store
 the plan and journal outside Git and retain them across restarts.
 
 ```sh
-make -s metadata-migrate PROJECT=sample ROLE=coordinator SESSION=actual-thread \
+make -s metadata-migrate PROJECT=i247 ROLE=coordinator SESSION=actual-thread \
   PLAN=/absolute/private/metadata-plan.json
 ```
 
@@ -39,7 +43,7 @@ a new dry run. Unknown references, ambiguous priority/kind labels and conflictin
 native values require explicit reconciliation. Do not edit a signed-off plan.
 
 ```sh
-make -s metadata-migrate PROJECT=sample ROLE=coordinator SESSION=actual-thread \
+make -s metadata-migrate PROJECT=i247 ROLE=coordinator SESSION=actual-thread \
   PLAN=/absolute/private/metadata-plan.json DIGEST=approved-digest APPLY=1
 ```
 
@@ -63,7 +67,7 @@ Rollback is a separate approved compensation, first reviewed against the retaine
 before/after plan. Coordinate the reader/runtime cutover with the coordinator.
 
 ```sh
-make -s metadata-migrate PROJECT=sample ROLE=coordinator SESSION=actual-thread \
+make -s metadata-migrate PROJECT=i247 ROLE=coordinator SESSION=actual-thread \
   PLAN=/absolute/private/metadata-plan.json DIGEST=approved-digest ROLLBACK=1
 ```
 

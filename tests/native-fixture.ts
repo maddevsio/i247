@@ -7,14 +7,14 @@ import type { NativeIssue } from '../src/native-schema.js';
 afterEach(() => vi.restoreAllMocks());
 
 export const nativeRate = { cost: 1, remaining: 4999, resetAt: '2026-11-13T01:00:00Z' };
-export const nativePage = { hasNextPage: false, endCursor: null };
+export const nativePage: { hasNextPage: boolean; endCursor: string | null } = { hasNextPage: false, endCursor: null };
 export function nativeFixture(number = 1): NativeIssue {
   const connection = { nodes: [], pageInfo: { ...nativePage } };
   return { id: `issue-${number}`, number, url: `https://github.com/org/repo/issues/${number}`, state: 'OPEN', parent: null, issueType: null,
     blockedBy: structuredClone(connection), blocking: structuredClone(connection), subIssues: structuredClone(connection), issueFieldValues: structuredClone(connection) };
 }
 export function catalogFixture() {
-  return { field: { id: 'priority', options: [{ id: 'urgent', name: 'Urgent' }, { id: 'high', name: 'High' }] }, types: [{ id: 'task', name: 'Task', isEnabled: true }, { id: 'bug', name: 'Bug', isEnabled: true }] };
+  return { field: { id: 'priority', options: [{ id: 'urgent', name: 'Urgent' }, { id: 'high', name: 'High' }, { id: 'medium', name: 'Medium' }, { id: 'low', name: 'Low' }] }, types: [{ id: 'task', name: 'Task', isEnabled: true }, { id: 'bug', name: 'Bug', isEnabled: true }] };
 }
 export function nativeProcess(respond: (query: string, variables: Record<string, string>) => unknown) {
   vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');
@@ -31,9 +31,9 @@ export function nativeProcess(respond: (query: string, variables: Record<string,
 export function nativeProjectFixture(prefix: string) {
   const temp = temporaryDirectory(prefix);
   const config = configuration();
-  config.projects.sample.root = temp.path; config.projects.sample.context = {};
-  config.projects.sample.githubReadiness!.repository = 'org/repo';
-  config.projects.sample.githubReadiness!.ciSource!.repository = 'org/repo';
+  config.projects.example.root = temp.path; config.projects.example.context = {};
+  config.projects.example.githubReadiness!.repository = 'org/repo';
+  config.projects.example.githubReadiness!.ciSource!.repository = 'org/repo';
   const configPath = `${temp.path}/factory.json`;
   writeFileSync(configPath, JSON.stringify(config));
   return { temp, config, configPath };

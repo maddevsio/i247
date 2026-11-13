@@ -5,7 +5,7 @@ import { digest } from './github-requirements.js';
 import { migrationManifest, type MigrationManifest } from './metadata-plan.js';
 import { readNativeIssue } from './native-read.js';
 import { nativeOperationState, applyNativeOperation } from './native-write.js';
-import { cleanupMigration, verifyMigrationCleanup } from './metadata-cleanup.js';
+import { cleanupMigration, verifyMigrationCleanup, preflightMigrationSource } from './metadata-cleanup.js';
 import { acquireLock } from './node-lock.js';
 import { VerbRefusal } from './verb-refusal.js';
 
@@ -14,8 +14,13 @@ const journalSchema = z.object({ manifest: migrationManifest, digest: z.string()
 export function saveMigrationPlan(path: string, manifest: MigrationManifest) {
   manifest = migrationManifest.parse(manifest);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify({ manifest, digest: digest(manifest) }, null, 2) + '\n', { flag: 'wx', flush: true });
-  return digest(manifest);
+  const expected = digest(manifest);
+  try { writeFileSync(path, JSON.stringify({ manifest, digest: expected }, null, 2) + '\n', { flag: 'wx', mode: 0o600, flush: true }); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    loadMigrationPlan(path, expected);
+  }
+  return expected;
 }
 
 export function loadMigrationPlan(path: string, expectedDigest: string) {
@@ -42,14 +47,16 @@ function executeJournal(path: string, manifest: MigrationManifest, session: stri
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     mkdirSync(dirname(path), { recursive: true });
     journal = { ...binding, completed: [] as number[], pending: null as number | null };
-    writeFileSync(path, JSON.stringify(journal), { flag: 'wx', flush: true });
+    writeFileSync(path, JSON.stringify(journal), { flag: 'wx', mode: 0o600, flush: true });
   }
   if (journal.digest !== binding.digest || journal.mode !== mode || journal.session !== session || JSON.stringify(journal.manifest) !== JSON.stringify(manifest)) throw new VerbRefusal('Migration journal binding mismatch');
   const operations = rollback ? [...manifest.operations].reverse().map(operation => ({ ...operation, from: operation.to, to: operation.from })) : manifest.operations;
+  preflightSources(manifest);
   const steps = [
     ...operations.map(operation => () => {
       const target = manifest.targets[operation.issue];
       if (!target) throw new VerbRefusal('Migration operation target missing from approved plan');
+      if (target.repository !== manifest.repository) throw new VerbRefusal('Migration mutation target outside configured repository');
       return applyNativeOperation(target.repository, target.number, operation);
     }),
     ...manifest.items.map(item => () => cleanupMigration(item, manifest.repository, rollback)),
@@ -66,7 +73,7 @@ function executeJournal(path: string, manifest: MigrationManifest, session: stri
     saveJournal(path, journal);
   }
   verifyNative(operations, manifest);
-  for (const item of manifest.items) verifyMigrationCleanup(item, rollback);
+  for (const item of manifest.items) verifyMigrationCleanup(item, rollback, manifest.repository);
   return { mode, completed: journal.completed.length, digest: journal.digest };
 }
 
@@ -85,4 +92,12 @@ function verifyNative(operations: MigrationManifest['operations'], manifest: Mig
 function saveJournal(path: string, journal: unknown) {
   writeFileSync(path + '.tmp', JSON.stringify(journal), { mode: 0o600, flush: true });
   renameSync(path + '.tmp', path);
+}
+
+function preflightSources(manifest: MigrationManifest) {
+  const affected = new Set(manifest.operations.flatMap(operation => operation.kind === 'parent' || operation.kind === 'dependency'
+    ? [operation.issue, operation.from, operation.to] : [operation.issue]));
+  for (const item of manifest.items) {
+    if (affected.has(item.id) || item.beforeBody !== item.afterBody || item.removeLabels.length) preflightMigrationSource(item, manifest.repository);
+  }
 }

@@ -9,6 +9,7 @@ it('keeps ranks and switches configured while native options alone select policy
   expect(taskPriority(priorities, 'Urgent')).toBe('critical');
   expect(taskPriority(priorities, 'Custom')).toBe('custom');
   expect(taskPriority(priorities, null)).toBe('unprioritized');
+  expect(priorityPolicy([{ name: 'unprioritized', blocksOtherDeliveries: true }], null)).toBeUndefined();
   expect(priorityPolicy(priorities, 'Urgent')?.blocksOtherDeliveries).toBe(true);
   expect(() => taskPriority(priorities, 'High')).toThrow('no configured policy');
   expect(() => validatePriorityCatalog(priorities, catalogFixture())).toThrow('Priority option Custom');
@@ -22,7 +23,7 @@ it('keeps ranks and switches configured while native options alone select policy
 });
 
 it('freshly observes native critical gate and refuses incomplete or unmapped policy data', () => {
-  const project = configuration().projects.sample;
+  const project = configuration().projects.example;
   project.githubReadiness!.repository = 'org/repo';
   project.priorities = [{ name: 'critical', blocksOtherDeliveries: true }, 'high'];
   const issue = nativeFixture(); const blocker = nativeFixture(2);

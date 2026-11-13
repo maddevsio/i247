@@ -1,9 +1,9 @@
 import type { FactoryConfig } from './config.js';
 import { rankedPriorities } from './task-priority.js';
-import { nativePriority, readNativeIssue, readNativeIssues } from './native-read.js';
+import { nativePriority } from './native-read.js';
 import { nativeCatalog, nativeOption } from './native-catalog.js';
 import { priorityOptions } from './native-priority.js';
-import type { NativeIssue } from './native-schema.js';
+import { readNativePriorityIssue, readNativePriorities, type NativePriorityIssue } from './native-priority-read.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 type Priorities = FactoryConfig['projects'][string]['priorities'];
@@ -18,13 +18,14 @@ export function taskPriority(priorities: Priorities, option: string | null) {
 }
 
 export function priorityPolicy(priorities: Priorities, option: string | null) {
+  if (option === null) return undefined;
   const name = taskPriority(priorities, option);
   return rankedPriorities(priorities).find(priority => priority.name === name);
 }
 
-export function deliveryBlocker(priorities: Priorities, option: string | null, issues: NativeIssue[]) {
+export function deliveryBlocker(priorities: Priorities, option: string | null, issues: NativePriorityIssue[], fieldId?: string) {
   if (priorityPolicy(priorities, option)?.blocksOtherDeliveries) return null;
-  const blockers = issues.filter(issue => issue.state === 'OPEN' && priorityPolicy(priorities, nativePriority(issue))?.blocksOtherDeliveries);
+  const blockers = issues.filter(issue => issue.state === 'OPEN' && priorityPolicy(priorities, nativePriority(issue, fieldId))?.blocksOtherDeliveries);
   return blockers.length ? `Delivery blocked by priority: ${blockers.map(issue => '#' + issue.number).join(', ')}` : null;
 }
 
@@ -33,11 +34,20 @@ export function validatePriorityCatalog(priorities: Priorities, catalog: ReturnT
 }
 
 /** Re-observe exact native priority and all open blockers immediately before guarded delivery. */
-export function observeDeliveryBlocker(project: FactoryConfig['projects'][string], number: number) {
+export function observeDeliveryBlocker(project: FactoryConfig['projects'][string], number: number, observed?: NativePriorityIssue) {
   if (!rankedPriorities(project.priorities).some(priority => priority.blocksOtherDeliveries)) return null;
   const repository = project.githubReadiness!.repository;
-  validatePriorityCatalog(project.priorities, nativeCatalog(repository));
-  const option = nativePriority(readNativeIssue(repository, number));
+  const catalog = nativeCatalog(repository);
+  validatePriorityCatalog(project.priorities, catalog);
+  const option = nativePriority(observed ?? readNativePriorityIssue(repository, number), catalog.field.id);
   if (priorityPolicy(project.priorities, option)?.blocksOtherDeliveries) return null;
-  return deliveryBlocker(project.priorities, option, readNativeIssues(repository, true));
+  return deliveryBlocker(project.priorities, option, readNativePriorities(repository), catalog.field.id);
+}
+
+/** A shared observation boundary supplies validated native policies to CI and the queue. */
+export function observePriorityPolicies(project: FactoryConfig['projects'][string]) {
+  const repository = project.githubReadiness!.repository;
+  const catalog = nativeCatalog(repository);
+  validatePriorityCatalog(project.priorities, catalog);
+  return readNativePriorities(repository).map(issue => ({ ...issue, policy: priorityPolicy(project.priorities, nativePriority(issue, catalog.field.id)) }));
 }
