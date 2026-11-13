@@ -12,7 +12,7 @@
   {
     "id": "queue",
     "appliesTo": "all",
-    "text": "Send messages to running threads in queue mode; use steer only to stop harm because it interrupts in-flight tool calls."
+    "text": "Send messages to running threads in queue mode; use steer only when justified as URGENT (owner stop, stop harm, time-critical correction, or unloading a clogged recipient queue). Everything else uses queue; steer interrupts in-flight tool calls."
   },
   {
     "id": "verify",

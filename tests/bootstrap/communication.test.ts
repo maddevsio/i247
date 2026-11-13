@@ -82,3 +82,19 @@ it('keeps canonical rule text out of other documents, scripts and prompt templat
     for (const rule of catalog) expect(content, `${rule.id} copied into ${path}`).not.toContain(rule.text);
   }
 });
+
+it('reserves steer for justified urgent cases and renders the canonical rule exactly once per role', () => {
+  const rules = catalog.filter(rule => rule.id === 'queue');
+  expect(rules).toHaveLength(1);
+  const [rule] = rules;
+  expect(rule.appliesTo).toBe('all');
+  for (const phrase of ['justified as URGENT', 'owner stop', 'stop harm', 'time-critical correction',
+    'unloading a clogged recipient queue', 'Everything else uses queue', 'interrupts in-flight tool calls']) {
+    expect(rule.text).toContain(phrase);
+  }
+  const config = configuration();
+  for (const role of Object.keys(config.roles)) {
+    const source = bootstrap.startupContext(config, role, 'example');
+    for (const output of [source, rendered(source)]) expect(output.split(rule.text)).toHaveLength(2);
+  }
+});
