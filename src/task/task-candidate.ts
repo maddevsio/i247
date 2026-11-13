@@ -7,6 +7,9 @@ import type { projectTaskStatus } from './task-status.js';
 import { decisionsFor } from '../config/decisions.js';
 import { verdictText } from '../output/status-summary.js';
 
+import type { FactoryConfig } from '../config/config.js';
+import { submissionRoles } from '../board/action-roles.js';
+
 type Status = ReturnType<typeof projectTaskStatus>;
 
 /** One summary shared by task status and coordinator restart inventory. */
@@ -18,11 +21,11 @@ export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> |
 }
 
 /** Replace historical worker instructions only when current candidate evidence permits it. */
-export function taskCandidate(config: ReadinessConfig, status: Status) {
+export function taskCandidate(config: ReadinessConfig, status: Status, factory: FactoryConfig) {
   const evidence = observeCandidate(config, status);
   const { candidate, ci, projected } = evidence;
-  projectDeliveredCandidate(evidence);
-  if (status.nativeState === 'open' && status.progress && !status.publication.some(p => p.status === 'pending')) projectOpenCandidate(config, evidence);
+  projectDeliveredCandidate(evidence, factory);
+  if (status.nativeState === 'open' && status.progress && !status.publication.some(p => p.status === 'pending')) projectOpenCandidate(config, evidence, factory);
   return { ...projected, pull: candidate, ci, summary: taskSummary(projected, ci) };
 }
 
@@ -52,18 +55,18 @@ function observeCandidate(config: ReadinessConfig, status: Status) {
 
 type CandidateEvidence = ReturnType<typeof observeCandidate>;
 
-function projectDeliveredCandidate(evidence: CandidateEvidence) {
+function projectDeliveredCandidate(evidence: CandidateEvidence, factory: FactoryConfig) {
   const { status, candidate, projected } = evidence;
   if (status.nativeState === 'closed' && candidate?.merged) {
     const recorded = status.delivery?.pr === candidate.number && status.delivery.sha === candidate.head.sha;
     projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
     projected.reason = 'GitHub reports the candidate merged and the issue closed.';
-    projected.next = recorded ? 'Report verified delivery to the coordinator' : `Retry: i247 deliver --project <project> --role coordinator --session <coordinator-thread> --issue ${status.issue} --pr ${candidate.number}`;
+    projected.next = recorded ? `Report verified delivery to the ${factory.topology.coordinator}` : `Retry: i247 deliver --project <project> --role ${factory.topology.coordinator} --session <coordinator-thread> --issue ${status.issue} --pr ${candidate.number}`;
     projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
   }
 }
 
-function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEvidence) {
+function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
   const { candidate, current, projected, integration, behind, ci } = evidence;
 
   if (!candidate || !current || candidate.state !== 'open' || candidate.merged) {
@@ -77,8 +80,10 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
   } else if (behind === null && config.delivery.freshness === 'head-contains-base') {
     projected.phase = '⏳ pending — base ancestry unknown';
     projected.reason = 'Current base integration must be verified before delivery.';
-    projected.next = 'Implementer: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-result';
+    projected.next = `${submissionRoles(factory).replace(/^./, character => character.toUpperCase())}: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-result`;
     projected.trigger = 'Current base integrated and exact-head evidence published';
+  } else if (decisionBeforeCi(config, evidence)) {
+    projectCandidateDecisions(config, evidence);
   } else if (ci?.status !== 'success') {
     projected.phase = `⏳ pending — ${config.delivery.freshness === 'head-contains-base' ? 'exact-head' : 'merge-result'} CI required`;
     projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : 'CI operator: obtain green merge-result CI for the current base; retain task-result, review and acceptance';
@@ -92,6 +97,16 @@ function projectCandidateDecisions(config: ReadinessConfig, evidence: CandidateE
   const missing = decisions.filter(d => (config.outcomes.some(row => row.id === d.scope && row.requiredForDelivery) || Object.values(config.decisions ?? {}).some(policy => policy.criterion === d.scope)) && d.decision?.verdict !== 'passed');
   projected.phase = missing.length ? '⏳ pending — independent decisions required' : '✅ ready — candidate evidence complete';
   projected.reason = missing.length ? 'Required current-head decisions are missing or not passed.' : 'Current result, exact-head CI and required independent decisions passed.';
-  projected.next = missing.length ? missing.map(d => `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].roles.join(', ')}) for this head${d.recheck ? `: ${d.recheck}` : ''}`).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
+  projected.next = missing.length ? missing.filter(d => evidence.ci?.status === 'success' || beforeCi(config, d.scope)).map(d => `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].kind === 'human' ? 'human' : decisionsFor(config)[d.purpose].roles.join(', ')}) for this head${d.recheck ? `: ${d.recheck}` : ''}`).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
   projected.trigger = missing.length ? 'Missing current-head decisions published and passed' : 'Guarded delivery for this exact head';
+}
+
+function beforeCi(config: ReadinessConfig, scope: string) {
+  const ci = config.outcomes.findIndex(row => row.source === 'ci' && row.requiredForDelivery);
+  return ci < 0 || config.outcomes.findIndex(row => row.id === scope) < ci;
+}
+
+function decisionBeforeCi(config: ReadinessConfig, evidence: CandidateEvidence) {
+  return evidence.decisions.some(decision => beforeCi(config, decision.scope) && decision.decision?.verdict !== 'passed'
+    && config.outcomes.some(row => row.id === decision.scope && (row.requiredForDelivery || Object.values(config.decisions ?? {}).some(policy => policy.criterion === row.id))));
 }

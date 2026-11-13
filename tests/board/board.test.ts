@@ -71,7 +71,7 @@ it('respects configured decisions that make an otherwise optional criterion requ
   settings.decisions = { audit: { roles: ['reviewer'], criterion: 'TASK-REVIEW', marker: 'Audit',
     verdicts: { positive: 'approve', negative: 'changes' }, humanHandoff: false, required: 'any', kind: 'agent', guidance: 'code-review' } };
   boardState.issues = [issue(1, owned(1, 1))]; boardState.pulls = [pull(1)];
-  expect(projectBoard(boardState.config, 'example').tasks[0].next.action).toContain('review');
+  expect(projectBoard(boardState.config, 'example').tasks[0].next.action).toContain('audit');
 });
 
 it('routes an otherwise complete conflicting candidate to its implementer before delivery', () => {

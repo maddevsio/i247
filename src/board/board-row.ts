@@ -17,6 +17,7 @@ import { projectTaskFacts } from '../task/task-status.js';
 
 export type Task = ReturnType<typeof projectTaskFacts>;
 type BoardContext = {
+  config: FactoryConfig;
   project: FactoryConfig['projects'][string];
   settings: NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { policy: FactoryConfig['projects'][string]['policy'] };
   issues: z.infer<typeof boardIssue>[];
@@ -33,7 +34,7 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
   const { task, pull, readiness, contract } = facts;
   const marks = Object.fromEntries(contract.outcomes.map(outcome => [outcome.id, readiness?.rows.find(row => row.id === outcome.id)?.verdict ?? 'unknown']));
   const epic = epicAction(issue, issues);
-  const action = epic ?? rowAction(facts, marks, project);
+  const action = epic ?? rowAction(facts, marks, project, context.config);
   const gate = pull && !epic ? nativePolicy.deliveryBlocker(project.priorities, option, issues.map(issue => issue.native), fieldId) : null;
   if (gate) {
     readiness!.wait = gate;
