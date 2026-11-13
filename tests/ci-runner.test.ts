@@ -1,3 +1,4 @@
+import * as budgetFixtures from './github-budget.js';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,7 +23,7 @@ it('runs and persists phases, skips after failure, and always summarizes early o
     CANDIDATE_PR: '39', CANDIDATE_SHORT_SHA: candidateSha.slice(0, 7), CANDIDATE_REF: 'feature' };
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: candidateSha } as ReturnType<typeof spawnSync>)
     .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ number: 39, state: 'open', head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'owner/repo' } } }) } as ReturnType<typeof spawnSync>);
-  expect(runCiPhase('identity', dispatch)).toBe(true);
+  expect(budgetFixtures.assertBudget('preinstall dispatch identity', () => runCiPhase('identity', dispatch))).toBe(true);
   expect(report().pr).toBe('39');
   runCiPhase('identity', env);
   expect(runCiPhase('install', env)).toBe(true);

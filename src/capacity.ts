@@ -64,7 +64,9 @@ export async function capacitySnapshot(config: FactoryConfig, projectId?: string
   const policy = projectId === undefined ? config.policy : config.projects[projectId].policy;
   const core = githubCore();
   const reserve = Math.max(...Object.values(config.projects).map(project => project.capacity.github.reserve));
-  return { ...await subscriptionCapacity(config, policy), githubGraphql: githubGraphqlQuota(), github: core ? { ...core, reserve, status: core.remaining < reserve ? 'low' as const : 'available' as const } : null };
+  const graphql = githubGraphqlQuota();
+  const graphqlReserve = Math.max(...Object.values(config.projects).map(project => project.capacity.github.graphqlReserve));
+  return { ...await subscriptionCapacity(config, policy), githubGraphql: graphql ? { ...graphql, reserve: graphqlReserve, status: graphql.remaining < graphqlReserve ? 'low' as const : 'available' as const } : null, github: core ? { ...core, reserve, status: core.remaining < reserve ? 'low' as const : 'available' as const } : null };
 }
 
 async function subscriptionCapacity(config: FactoryConfig, policy: Policy): Promise<Snapshot> {
