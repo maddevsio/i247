@@ -6,7 +6,7 @@ import type { GithubLimits, RequestSlot } from './github-limits-state.ts';
 export function requestAdmission(state: GithubLimits, request: GithubRequest, now: number, timeout: number): RequestSlot {
   state.slots = state.slots.filter(slot => liveSlot(slot, now));
   state.history = state.history.filter(row => now - row.at < (row.mutation ? 3600000 : 60000));
-  if (!request.quotaFree && state.retryAfter > now) refuseUntil(state.retryAfter, now);
+  if (state.retryAfter > now) refuseUntil(state.retryAfter, now);
   if (state.slots.length >= 100) throw new GithubRateLimit('GitHub client concurrency limit; retry the same command');
   if (request.mutation) {
     const uncertain = state.slots.find(slot => slot.mutation);

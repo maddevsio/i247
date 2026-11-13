@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
 import { afterEach, beforeEach, vi, type MockInstance } from 'vitest';
 import * as ownerQuotaFixture from './quota-fixture.js';
-export const nativeState = {} as { directory: string; credentialPath: string; child: EventEmitter & { stdout: PassThrough; stdin: Writable; kill: ReturnType<typeof vi.fn> }; sent: Record<string, unknown>[]; reply: (message: Record<string, unknown>) => unknown; httpReply: { status: number | undefined; body: string; error?: boolean; never?: boolean; beforeResponse?: () => void }; request: EventEmitter & { destroy: ReturnType<typeof vi.fn> }; get: MockInstance<typeof https.get> };
+export const nativeState = {} as { directory: string; credentialPath: string; child: EventEmitter & { stdout: PassThrough; stdin: Writable; kill: ReturnType<typeof vi.fn> }; sent: Record<string, unknown>[]; reply: (message: Record<string, unknown>) => unknown; httpReply: { status: number | undefined; headers?: Record<string, string>; body: string; error?: boolean; never?: boolean; beforeResponse?: () => void }; request: EventEmitter & { destroy: ReturnType<typeof vi.fn> }; get: MockInstance<typeof https.get> };
 
 
 vi.mock('node:child_process', { spy: true });
