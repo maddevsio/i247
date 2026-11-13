@@ -130,13 +130,13 @@ test.it('replays the saved pair when another grant becomes next', async () => {
   await replaySavedPair(original);
 });
 
-test.it.each(['exhausted', 'removed'])('replays an uncertain saved grant after it is %s', async kind => {
+test.it.each(['exhausted', 'removed', 'removed-eligible'])('replays an uncertain saved grant after it is %s', async kind => {
   response = {}; await consume();
   const original = JSON.parse(sent[0]);
   const block = usage.cedar_ember as { eligible: boolean; grants: { resets_left: number }[]; next_grant_id: string | null };
-  block.eligible = false; block.next_grant_id = null;
+  block.eligible = kind === 'removed-eligible'; block.next_grant_id = null;
   usage.five_hour = { utilization: 0, resets_at: new Date(boundary.now + 10800000).toISOString() };
-  if (kind === 'removed') block.grants = []; else block.grants[0].resets_left = 0;
+  if (kind.startsWith('removed')) block.grants = []; else block.grants[0].resets_left = 0;
   boundary.nativeState.httpReply.body = JSON.stringify(usage); response = { result: 'already_used', resets_left: 0 };
   test.expect(await consume(true)).toMatchObject({ outcome: 'alreadyRedeemed', remainingBankedResets: null });
   test.expect(JSON.parse(sent[1])).toEqual(original);

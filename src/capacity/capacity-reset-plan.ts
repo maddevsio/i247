@@ -44,8 +44,11 @@ function freshQuota(observed: ProductQuota['quota']) {
 
 function retryReset(pending: Attempt, buckets: ReturnType<typeof throttleBuckets>, provider: string, retry: boolean): Attempt {
   const bucket = buckets.find(bucket => pending.window.startsWith(bucket.key + '/') && knownBucket(bucket, provider));
-  if (!bucket || bucket.remedy?.resets == null) throw new VerbRefusal('Fresh known quota required before retry');
-  if (provider !== 'claude' && bucket.remedy.resets <= bucket.remedy.keep) throw new VerbRefusal('Reset reserve forbids retry; apply fallback');
+  if (!bucket) throw new VerbRefusal('Fresh known quota required before retry');
+  if (provider !== 'claude') {
+    if (bucket.remedy?.resets == null) throw new VerbRefusal('Fresh known quota required before retry');
+    if (bucket.remedy.resets <= bucket.remedy.keep) throw new VerbRefusal('Reset reserve forbids retry; apply fallback');
+  }
   if (!retry) throw new VerbRefusal('Reset outcome pending; retry explicitly with --retry and the persisted key');
   return pending;
 }

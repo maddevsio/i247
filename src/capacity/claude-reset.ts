@@ -42,7 +42,7 @@ export async function readClaudeReset() {
     if (!result.success) throw new VerbRefusal('Claude reset response unknown; apply fallback');
     const consumed = grants.find(item => item.id === grantId);
     return { outcome: result.data.result === 'reset' ? 'reset' as const : result.data.result === 'already_used' ? 'alreadyRedeemed' as const : 'nothingToReset' as const,
-      remaining: result.data.resets_left == null || !consumed ? null : quota.resets!.available_count - consumed.resets_left + result.data.resets_left };
+      remaining: result.data.resets_left == null || quota.resets == null || !consumed ? null : quota.resets.available_count - consumed.resets_left + result.data.resets_left };
   } };
 }
 

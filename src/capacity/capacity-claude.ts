@@ -47,7 +47,7 @@ export function claudeUsage(raw: unknown) {
   if (base.length > 8 || base.length + scoped.length === 0) throw new QuotaFailure('schema_mismatch');
   const pools = base.length > 0 ? [{ windows: base }, ...scoped] : scoped;
   const bank = claudeGrants(raw);
-  return { ...observedQuota('claude.oauth_usage', pools, null), resets: bank === null ? null : {
+  return { ...observedQuota('claude.oauth_usage', pools, null), resets: bank === null || !bank.eligible && bank.grants.length === 0 ? null : {
     available_count: bank.grants.reduce((count, grant) => count + grant.resets_left, 0),
     expires_at: bank.grants.flatMap(grant => grant.ends_at == null ? [] : [new Date(grant.ends_at).toISOString()]).sort(),
   } };
@@ -64,7 +64,7 @@ export async function collectClaude(historyMs = defaultPolicy.capacityHistoryMs)
     const quota = await quotaHistory('claude', credential.accessToken, async () => {
       return claudeUsage(await readQuotaUsage('claude', credential.accessToken));
     }, () => credentials(path).accessToken, historyMs);
-    return { product: 'claude', quota };
+    return { product: 'claude', quota: { ...quota, resets: quota.freshness === 'live' ? quota.resets : null } };
   } catch (error) {
     return { product: 'claude', quota: failedQuota(quotaReason(error)) };
   }

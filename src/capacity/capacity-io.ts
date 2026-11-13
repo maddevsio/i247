@@ -30,7 +30,7 @@ export function readQuotaUsage(provider: keyof typeof endpoints, token: string):
   providerBackoff(provider, token);
   return new Promise((resolve, reject) => {
     const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: 'application/json' };
-    if (provider === 'claude') Object.assign(headers, { 'anthropic-beta': 'oauth-2025-04-20', 'anthropic-version': '2023-06-01' });
+    if (provider === 'claude') Object.assign(headers, { 'anthropic-beta': 'oauth-2025-04-20', 'anthropic-version': '2023-06-01', 'user-agent': 'claude-cli/2.1.323 (external, cli)', 'x-app': 'cli' });
     const request = get(endpoints[provider], { headers }, response => {
       quotaResponse(response, () => request, resolve, error => {
         if (response.statusCode !== 200 && (response.statusCode === 429 || response.headers?.['retry-after'] !== undefined)) {
