@@ -9,7 +9,7 @@ import { VerbRefusal } from './verb-refusal.js';
 
 import { markdownEncoding } from './markdown-input.js';
 
-const booleans = new Set(['wait', 'dry-run', 'apply', 'rollback']);
+const booleans = new Set(['quiet', 'wait', 'dry-run', 'apply', 'rollback']);
 const integers = new Set(['issue', 'pr', 'row', 'max', 'run']);
 const enums: Record<string, readonly [string, ...string[]]> = {
   mode: ['head', 'merge'],
@@ -36,6 +36,7 @@ function makeSchema(entry: typeof metadata[number]) {
     if (token.includes(']')) optional = false;
   }
   shape.config = z.string().min(1).optional();
+  shape.quiet = z.boolean().optional();
   shape.format = fieldSchema('format', entry.name).optional();
   if (['task-start', 'task-result', 'review', 'decide', 'task-cleanup'].includes(entry.name)) shape.checkout = z.string().min(1).optional();
   if (entry.name === 'adr') {

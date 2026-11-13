@@ -77,7 +77,7 @@ it.each(['503', '500', '502', '504', 'timeout'])('retries transient read %s thre
   const failure = Object.assign(new Error('private'), { stderr: code === 'timeout' ? 'TLS handshake timeout\nprivate' : `HTTP ${code}\nprivate` });
   vi.mocked(child.execFileSync).mockImplementationOnce(() => { throw failure; }).mockImplementationOnce(() => { throw failure; }).mockReturnValueOnce('ok');
   expect(githubExec('gh', ['api', '--method', 'GET', 'repos/test'], options)).toBe('ok');
-  expect(wait.mock.calls.map(call => call[3])).toEqual([10000, 20000]);
+  expect(wait.mock.calls.map(call => call[3])).toEqual([10000, 10000, 10000]);
   vi.mocked(child.execFileSync).mockImplementation(() => { throw failure; });
   expect(() => githubExec('gh', ['api', 'repos/test'], options)).toThrow('GitHub temporarily unavailable');
   expect(() => githubExec('gh', ['api', '--method', 'POST', 'repos/test'], options)).toThrow('GitHub temporarily unavailable');

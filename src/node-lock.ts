@@ -1,3 +1,4 @@
+import { commandHeartbeat, commandWaiting } from './command-progress.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -58,11 +59,17 @@ export function acquireLock(directory: string, pid = process.pid): (() => void) 
 export function waitForLock(directory: string, pid = process.pid): { release: () => void; waited: boolean } {
   let delay = 10;
   let waited = false;
+  let heartbeatAt = Date.now() + 10000;
   for (;;) {
     const release = acquireLock(directory, pid);
-    if (release) return { release, waited };
+    if (release) {
+      if (waited) commandWaiting(null);
+      return { release, waited };
+    }
+    if (!waited) commandWaiting({ what: `local lock ${directory}` });
     waited = true;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
+    if (Date.now() >= heartbeatAt) { commandHeartbeat(); heartbeatAt = Date.now() + 10000; }
     delay = Math.min(delay * 2, 250);
   }
 }
