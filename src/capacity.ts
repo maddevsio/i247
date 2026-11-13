@@ -1,4 +1,3 @@
-import { current } from './capacity-freshness.js';
 import { githubGraphqlQuota } from './github-graphql.js';
 import type { Policy } from './policy.js';
 import { githubCore } from './github-process.js';
@@ -10,6 +9,7 @@ import { dirname } from 'node:path';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 import { capacityResultSchema, externalCapacitySchema, type CapacitySnapshot } from './capacity-schema.js';
+import { current } from './capacity-freshness.js';
 
 type Snapshot = CapacitySnapshot & { detail?: string };
 
