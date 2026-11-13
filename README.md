@@ -228,7 +228,11 @@ for the rule boundaries and the dead-code analysis scope.
 Vitest runs locally and in CI, including `make check`, default to one
 quarter of the available CPUs, rounded down with a minimum of one worker. Set
 `VITEST_MAX_WORKERS` to override this cap; runs print the selected value in one
-line. The cap is defined only in `vitest.config.ts`.
+line. The cap is defined only in `vitest.config.ts`. The hosted unit step explicitly
+sets two workers on the observed two-CPU runner; other phases retain the default.
+Forks remain the default because executable/runtime tests require process-level
+working-directory changes. See the [suite review](docs/test-suite-review.md) for
+measurements.
 
 See [architecture](docs/architecture.md), [CLI details](docs/interfaces.md),
 [coordinator entry](docs/coordinator-entry.md), [verification](docs/verification.md),

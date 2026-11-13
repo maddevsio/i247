@@ -4,6 +4,7 @@ import { requestValues } from '../../src/cli/cli-request.js';
 import { cliHelp } from '../../src/cli/cli-help.js';
 import { schemaDocument } from '../../src/cli/command-schema.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { invokeMainInput } from '../fixtures/main-fixture.js';
 
 import { expect, it, vi } from 'vitest';
 
@@ -83,7 +84,10 @@ it('enforces schema types, selectors, identity and format options at the shared 
 it('prints one refusal line for front matter type errors through the real CLI', async () => {
   const { spawnSync } = await import('node:child_process');
   for (const front of ['issue: 289', 'project: !unsafe value', 'project: !!str i247', 'project: !<tag:yaml.org,2002:str> i247', 'unknown: false', '? [complex]\n: key']) {
-    const result = spawnSync(process.execPath, ['dist/main.js', 'task-result', '--quiet', '--input', '-'], { input: `---\n${front}\n---\n"body"\n`, encoding: 'utf8' });
+    const input = `---\n${front}\n---\n"body"\n`;
+    const result = front === 'issue: 289'
+      ? spawnSync(process.execPath, ['dist/main.js', 'task-result', '--quiet', '--input', '-'], { input, encoding: 'utf8' })
+      : await invokeMainInput('task-result', input);
     expect(result).toMatchObject({ status: 2, stdout: '' });
     expect(result.stderr).toMatch(/^refused: [^\n]+\ngithub calls: [^\n]+\n$/);
   }
