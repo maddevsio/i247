@@ -81,3 +81,17 @@ it('validates another repository issue URL in project ADRs and allocates ids acr
   expect(adrWriter.newAdr(root, 'Next', ['cli']).id).toBe('0043');
   expect(validateAdrCatalog(root)).toBe(2);
 });
+
+it.each(['$&', '$`', "$'", '$$'])('preserves literal replacement sequence %s in ADR metadata', token => {
+  const { root, call } = fixture();
+  const title = `Handle ${token} substitution`;
+  const first = JSON.parse(call('new', '--title', title, '--tags', 'cli', '--format', 'json'));
+  expect(first.title).toBe(title);
+  expect(call('show', first.id)).toContain(title);
+  const next = adrWriter.newAdr(root, `Replace ${token} substitution`, ['cli']);
+  adrWriter.supersedeAdr(root, first.id, next.id);
+  expect(validateAdrCatalog(root)).toBe(2);
+  const records = JSON.parse(call('list', '--format', 'json'));
+  expect(records.map((record: { title: string }) => record.title)).toEqual([title, next.title]);
+  expect(records[0].status).toBe('superseded');
+});

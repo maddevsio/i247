@@ -6,7 +6,7 @@ import { parseAdr } from './adr-document.js';
 import type { Adr } from './adr-schema.js';
 
 function replaceMetadata(source: string, record: Adr) {
-  return source.replace(/^---\r?\n[\s\S]*?\r?\n---/, `---\n${stringify(record).trimEnd()}\n---`);
+  return source.replace(/^---\r?\n[\s\S]*?\r?\n---/, () => `---\n${stringify(record).trimEnd()}\n---`);
 }
 
 export function newAdr(root: string, title: string, tags: string[]) {
