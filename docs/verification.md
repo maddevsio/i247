@@ -33,6 +33,20 @@ Source launcher behavior remains covered in `tests/cli-launcher.test.ts` and
 Vitest can schedule them independently. Existing process and test timeouts and
 all quality thresholds are preserved.
 
+The [black-box checks](../tests/conformance/README.md) run only the built executable
+against JSON scenarios and recorded GitHub process replies. Every `make check`
+includes one successful invocation per verb, validates its recorded response schema
+and checks its request trace (target at most 30 seconds). `make quick` includes that
+smoke when related files change. Schemas are recorded from `--schema`; the full
+matrix also validates responses against the executable's current `--schema` output.
+`I247_CONFORMANCE_BINARY` selects a replacement executable without changing data.
+
+`make conformance` runs the full success/refusal/retry matrix, including live verb
+catalog and `--schema` checks. Automation runs this separate phase only on CI push
+to main and before harness install/update. It is omitted from ordinary candidate
+checks while all unit tests, 100% source coverage and static gates remain mandatory.
+The last delivered change's owner fixes a failed main conformance phase.
+
 ## Configured local verification
 
 Project `ci.localCheck` selects `full` (default: `make check`) or `quick`

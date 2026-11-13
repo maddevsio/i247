@@ -38,6 +38,12 @@ Their callers live in package scripts, Make or shell launchers. Transitive
 imports remain analyzed; no finding category, export check or source path is
 excluded. Main archives and candidates use the same entry declarations.
 
+Conformance adds three external entry roots: `vitest.conformance.config.ts` is
+loaded by `npm run conformance`; `tests/conformance/transport.mjs` and `process.mjs`
+are copied into disposable PATH directories by the test runner and executed as
+recorded GitHub, Git, npm and runtime-smoke process boundaries. Their imports and
+entry exports remain analyzed.
+
 The health script collects source-only raw JSON reports without applying a
 percentage threshold; `healthgate` validates and enforces all four raw counts.
 Repository-wide duplicate and dead-code scans remain separate required checks
