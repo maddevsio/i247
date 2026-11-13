@@ -39,6 +39,23 @@ it('binds capacity to both quota buckets without charging their quota-free core 
   await assertBudget('capacity both quota buckets', () => cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'root', '--project', 'example'], () => {}));
 });
 
+it('preserves v2 recovery observations through CLI JSON and cached restart without leaking metadata', async () => {
+  const raw = external(); raw.schema_version = 2;
+  Object.assign(raw.local_cli[0].quota, { resets: { available_count: 2, expires_at: ['2026-11-30T20:30:14Z'], id: 'PRIVATE_RESET' } });
+  Object.assign(raw.local_cli[0].quota.pools[0], { credits: { has_credits: true, unlimited: false, balance: 35921.130636, id: 'PRIVATE_CREDIT' } });
+  execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+  const path = join(directory, 'recovery.yaml'); writeFileSync(path, stringify(config));
+  const output: string[] = [];
+  for (let invocation = 0; invocation < 2; invocation++) {
+    await cli.runCli(['capacity', '--config', path, '--format', 'json'], value => output.push(value));
+    const snapshot = JSON.parse(output[invocation]);
+    expect(snapshot.products[0].quota).toMatchObject({ resets: { available_count: 2, expires_at: ['2026-11-30T20:30:14Z'] }, pools: [{ credits: { balance: 35921.130636 } }] });
+    expect(snapshot.cached).toBe(invocation === 1);
+    expect(output[invocation]).not.toContain('PRIVATE');
+  }
+  expect(execute).toHaveBeenCalledOnce();
+});
+
 it('writes HTML for the same capacity snapshot while stdout remains a single path', async () => {
   const path = join(directory, 'factory.yaml'); writeFileSync(path, stringify(config));
   const args = ['capacity', '--config', path, '--project', 'example'];

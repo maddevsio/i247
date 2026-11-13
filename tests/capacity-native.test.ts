@@ -24,7 +24,7 @@ it('collects both subscriptions without Fleet, retaining credits and separate wi
   expect(ownerNativeQuotaFixture.nativeState.sent).toEqual([
     { method: 'initialize', id: 0, params: { clientInfo: { name: 'project_24_7_capacity', version: '1' } } },
     { method: 'initialized', params: {} }, { method: 'account/read', id: 1, params: { refreshToken: false } },
-    { method: 'account/rateLimits/read', id: 2, params: { excludeResetCreditDetails: true } },
+    { method: 'account/rateLimits/read', id: 2, params: { excludeResetCreditDetails: false } },
     { method: 'account/read', id: 3, params: { refreshToken: false } },
   ]);
   expect(ownerNativeQuotaFixture.nativeState.child.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL');
