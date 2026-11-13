@@ -92,6 +92,9 @@ async function seedCacheProject(scratch: string) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
 
+  for (const name of ['github-auth-main', 'github-native', 'github-accounting', 'github-request', 'github-limits', 'github-limits-state', 'github-limits-policy', 'github-limit-response', 'github-limit-error', 'verb-refusal', 'node-lock']) {
+    await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
+  }
   await files.copyFile('Makefile', paths.join(project, 'Makefile'));
 
   await files.mkdir(paths.join(project, 'scripts'));

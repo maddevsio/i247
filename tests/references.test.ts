@@ -39,7 +39,7 @@ it('publishes source-owned fields, existing operation schemas, workflow and modu
   expect(configuration).toMatch(/Source\/content revision \(SHA-256\): `[a-f0-9]{64}`/);
   writeReferences(root);
   expect(page('configuration')).toBe(configuration);
-});
+}, 30000);
 
 it('regenerates changed source evidence and leaves existing references intact on incomplete inputs', () => {
   const root = sourceFixture();

@@ -1,3 +1,4 @@
+import { assertBudget } from './github-budget.js';
 import { mkdirSync, writeFileSync, readlinkSync, existsSync, rmSync, symlinkSync } from 'node:fs';
 
 import * as fs from 'node:fs';
@@ -104,7 +105,7 @@ function installRuntimeScenario(context: RuntimeScenario) {
 
   writeFileSync(config, source + manifest);
 
-  updateRuntime('harness-install', root, config, 'HEAD', run, log);
+  assertBudget('runtime install wrapper delegates smoke CLI', () => updateRuntime('harness-install', root, config, 'HEAD', run, log));
 
   const first = runtimePointer(root, 'current');
 
@@ -149,9 +150,9 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   scenarioState.baseline = { owner: 'Unassigned', decisions: [{ ...passed.decisions[0], decision: { verdict: 'unknown' } }], rows: [{ id: 'RESULT', verdict: 'failed' }] };
 
-  updateRuntime('harness-update', root, config, 'HEAD', run, log);
+  assertBudget('runtime update wrapper delegates smoke CLI', () => updateRuntime('harness-update', root, config, 'HEAD', run, log));
 
-  updateRuntime('harness-rollback', root, config, '', run, log);
+  assertBudget('runtime rollback wrapper restores previous release', () => updateRuntime('harness-rollback', root, config, '', run, log));
 
   scenarioState.baseline = { ...scenarioState.baseline, owner: '❔ unknown', decisions: [{ ...passed.decisions[0], decision: null }] };
 

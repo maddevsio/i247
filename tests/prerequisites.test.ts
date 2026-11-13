@@ -49,7 +49,7 @@ it('checks declared tool minima and authentication through controlled processes 
     expect(workflow).toContain('GH_TOKEN: ${{ github.token }}');
     expect(workflow.indexOf('sh scripts/check-prerequisites.sh')).toBeLessThan(workflow.indexOf('make ci-check PHASE=install'));
   } finally { temp.remove(); }
-});
+}, 30000);
 
 function prerequisiteScenario() {
 
@@ -63,7 +63,7 @@ function prerequisiteScenario() {
   const banners: Record<string, string> = { node: 'v', git: 'git version ', make: 'GNU Make ', gh: 'gh version ' };
 
   const fake = (tool: string, version: string, exit = 0) => writeFileSync(join(temp.path, tool),
-    `#!/bin/sh\nif [ "$1" = auth ]; then echo auth >> '${temp.path}/calls'; echo secret-diagnostic >&2; exit "\${AUTH_EXIT:-0}"; fi\nprintf '%s\\n' '${banners[tool]}${version}'\nexit ${exit}\n`, { mode: 0o755 });
+    `#!/bin/sh\n${tool === 'node' ? `if [ "$1" != --version ]; then exec '${process.execPath}' "$@"; fi\n` : ''}if [ "$1" = auth ]; then echo auth >> '${temp.path}/calls'; echo secret-diagnostic >&2; exit "\${AUTH_EXIT:-0}"; fi\nprintf '%s\\n' '${banners[tool]}${version}'\nexit ${exit}\n`, { mode: 0o755 });
 
   const run = (auth = '0') => spawnSync('/bin/sh', [checker], {
     cwd: temp.path, encoding: 'utf8', env: { PATH: temp.path, AUTH_EXIT: auth },

@@ -50,3 +50,9 @@ it('propagates ordinary transport failures and partial errors without interpreti
     expect(() => request('query{read}', {})).toThrow('GitHub GraphQL request failed');
   }
 });
+
+it('does not invent zero cost after a malformed charged response', async () => {
+  const { githubGraphqlRequest: request, execute } = await client();
+  execute.mockReturnValue('invalid JSON');
+  expect(() => request('query{viewer{login}}', {})).toThrow('charged cost unknown');
+});

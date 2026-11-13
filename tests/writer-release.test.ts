@@ -27,9 +27,10 @@ it('admits only clean primary main at origin/main or activated verified runtime 
   let branch = 'feature', dirty = '', remote = 'a', common = '.git', marker = false, activated = false, saved = 'a';
   vi.spyOn(fs, 'existsSync').mockImplementation(path => String(path).endsWith('.verified-runtime.json') ? marker : activated);
   vi.spyOn(fs, 'realpathSync').mockReturnValue(source);
-  vi.spyOn(fs, 'readFileSync').mockImplementation(() => JSON.stringify({ sha: saved }));
+  const readFilesystem = vi.mocked(fs.readFileSync).getMockImplementation()!;
+  vi.spyOn(fs, 'readFileSync').mockImplementation((path, options) => String(path).endsWith('.verified-runtime.json') ? JSON.stringify({ sha: saved }) : readFilesystem(path, options));
   const spawn = vi.mocked(processes.spawnSync).mockImplementation((_cmd, args) => {
-    if (_cmd === 'gh') return repositoryResult ?? { status: 0, stdout: JSON.stringify({ defaultBranchRef: { name: defaultBranch } }) } as ReturnType<typeof processes.spawnSync>;
+    if (_cmd === 'gh') return repositoryResult ?? { status: 0, stdout: JSON.stringify({ default_branch: defaultBranch }) } as ReturnType<typeof processes.spawnSync>;
     const command = (args as string[]).join(' ');
     const stdout = command === 'rev-parse HEAD' ? 'a' : command.startsWith('status') ? dirty : command.startsWith('symbolic-ref') ? branch : command === `rev-parse origin/${defaultBranch}` ? remote : common;
     return { status: 0, stdout } as ReturnType<typeof processes.spawnSync>;
@@ -50,7 +51,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     saved = 'b'; refused(); saved = 'a';
     vi.mocked(fs.realpathSync).mockReturnValue('/another'); refused();
     vi.mocked(fs.realpathSync).mockReturnValue(source);
-    vi.mocked(fs.readFileSync).mockReturnValue('invalid'); refused();
+    vi.mocked(fs.readFileSync).mockImplementation((path, options) => String(path).endsWith('.verified-runtime.json') ? 'invalid' : readFilesystem(path, options)); refused();
     spawn.mockReturnValue({ error: new Error('missing git'), status: null } as ReturnType<typeof processes.spawnSync>); refused();
     spawn.mockReturnValue({ status: 1 } as ReturnType<typeof processes.spawnSync>); refused();
   } finally { temp.remove(); }

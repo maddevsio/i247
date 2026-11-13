@@ -214,6 +214,21 @@ commands default to `~/.local/share/project-24-7/runtime`; override
 `<runtime>/bin/i247 --config /absolute/factory.yaml ...`.
 See [runtime updates](docs/harness-runtime.md).
 
+`i247 github-inventory` lists the reviewed per-verb request budgets by REST and
+GraphQL transport (`--format json` for fixture data). Each row names a tested
+scenario; pagination, retries and CI attempt verification can add work. Commands
+print REST/GraphQL request counts and observed GraphQL primary points; `+unknown`
+means a charged request did not return a usable cost. GraphQL admission uses
+`projects.<project>.capacity.github.graphqlReserve` (default 1500), independently
+of the existing core reserve. Configured priority reserve authority applies to
+both buckets. `capacity` reports each bucket's reserve and low/available status.
+
+The board bulk reader uses the shared GraphQL client, small nested connections,
+complete-page guards and an explicit query cost/node calculation. CI identifies
+workflow/head/event/run attempt through GraphQL. Since CheckRun has no attempt
+field, candidate jobs retain a REST attempt-membership check; that fallback adds
+one request per inspected run, rather than rediscovering CI for unrelated PRs.
+The board preserves unknown facts and refuses incomplete GraphQL collections.
 Generated references: [commands](docs/reference/commands.md),
 [configuration](docs/reference/configuration.md), [workflow](docs/reference/workflow.md)
 and [implementation imports](docs/reference/implementation.md). Regenerate with

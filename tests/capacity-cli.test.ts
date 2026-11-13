@@ -1,4 +1,8 @@
-import { config, directory } from './capacity-command-fixture.js';
+import { assertBudget } from './github-budget.js';
+import { vi } from 'vitest';
+import * as github from '../src/github-process.js';
+import * as graphql from '../src/github-graphql.js';
+import { config, directory, execute, external } from './capacity-command-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -24,4 +28,13 @@ it('provides a concise authorized CLI command with JSON only and no database', a
     expect(() => cli.runCli(invalid.length === 0 ? ['capacity'] : invalid, () => {})).toThrow('capacity requires');
   }
   expect(() => cli.runCli(['--format', 'json', '--config', path, '--role', 'implementer', '--session', 'worker', 'capacity'], () => {})).toThrow('Forbidden');
+});
+
+it('binds capacity to both quota buckets without charging their quota-free core observations', async () => {
+  vi.mocked(github.githubCore).mockRestore(); vi.mocked(graphql.githubGraphqlQuota).mockRestore();
+  execute.mockImplementation((command) => ({ status: 0, stdout: JSON.stringify(command === 'gh'
+    ? { resources: { core: { remaining: 4000, limit: 5000, reset: 2000000000 }, graphql: { remaining: 3000, limit: 5000, reset: 2000000000 } } } : external()),
+    stderr: '', pid: 1, output: [], signal: null }));
+  const path = join(directory, 'factory.yaml'); writeFileSync(path, stringify(config));
+  await assertBudget('capacity both quota buckets', () => cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'root', '--project', 'example'], () => {}));
 });
