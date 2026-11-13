@@ -13,7 +13,7 @@ export function ciSnapshot(config: CiConfig, request: CiRequest, completedJobs =
   const root = `repos/${source.repository}`;
   try {
     const testedSha = candidateRevision(root, input, evidence);
-    if (testedSha === null) return finish('stale', 'pr_identity_changed');
+    if (testedSha === null) return finish('stale', evidence.base_sha ? 'merge_result_base_stale' : 'pr_identity_changed');
     evidence.tested_sha = testedSha;
     const observation = { source, root, input, testedSha, evidence, required, completedJobs };
     if (input.run) return inspectRun(observation, input.run);
@@ -33,6 +33,7 @@ export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr 
   if (evidence.status === 'success') return { ...base, state: 'verified-green', command: null, inspect: null, next: 'Reuse existing current-SHA green; no CI request needed' };
   if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: 'Wait for this existing run; do not dispatch a duplicate' };
   const dispatch = dispatchSuggestion(evidence, ref, pr);
+  if (evidence.reason === 'merge_result_base_stale') return { ...base, state: 'stale-merge-base', command: dispatch, inspect: null, next: 'Explicitly dispatch a factory merge for the current base and unchanged PR head; retain task-result, review and acceptance' };
   if (evidence.status === 'failure' || evidence.status === 'cancelled') return { ...base, state: 'manual-retry',
     command: dispatch,
     inspect: `gh run view ${evidence.run!.id} --repo ${quote(evidence.repository!)} --log-failed`,
@@ -55,5 +56,6 @@ function candidateRevision(root: string, input: ReturnType<typeof requestSchema.
   if (input.mode !== 'merge-result') return testedCandidateSha(root, input);
   const candidate = observeMergeResult(root, input);
   evidence.base_sha = candidate?.base ?? null;
+  evidence.base_ref = candidate?.ref;
   return candidate?.merge ?? null;
 }

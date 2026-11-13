@@ -1,3 +1,5 @@
+import { githubMergeArtifacts } from '../github/github-merge-result.js';
+import { mergeResultRef } from '../delivery/merge-result.js';
 import { z } from 'zod';
 import { ciApi } from './ci-api.js';
 import { sha, type CiInput } from './ci-evidence.js';
@@ -9,9 +11,12 @@ export function observeMergeResult(root: string, input: CiInput) {
   if (pull.state !== 'open' || pull.head.sha !== input.sha || pull.mergeable !== true || !pull.merge_commit_sha) return null;
   const branch = z.object({ commit: z.object({ sha }) }).parse(ciApi(`${root}/branches/${encodeURIComponent(pull.base.ref)}`));
   const commit = z.object({ sha, parents: z.array(z.object({ sha })) }).parse(ciApi(`${root}/commits/${pull.merge_commit_sha}`));
-  if (branch.commit.sha !== pull.base.sha || commit.sha !== pull.merge_commit_sha || commit.parents.length !== 2
-    || commit.parents[0].sha !== branch.commit.sha || commit.parents[1].sha !== input.sha) return null;
-  return { merge: commit.sha, head: input.sha, base: branch.commit.sha };
+  if (commit.sha !== pull.merge_commit_sha || commit.parents.length !== 2 || commit.parents[1].sha !== input.sha) return null;
+  const pair = { ref: pull.base.ref, pr: Number(input.pr), head: input.sha, base: branch.commit.sha };
+  const retained = githubMergeArtifacts(root.slice('repos/'.length), ciApi).find(item => item.ref === mergeResultRef(pair));
+  if (!retained) return { ...pair, merge: commit.parents[0].sha === pair.base ? commit.sha : null };
+  const generated = z.object({ sha: z.literal(retained.object.sha), parents: z.array(z.object({ sha })) }).parse(ciApi(`${root}/commits/${retained.object.sha}`));
+  return generated.parents.length === 2 && generated.parents[0].sha === pair.base && generated.parents[1].sha === pair.head ? { ...pair, merge: generated.sha } : null;
 }
 
 export function mergeResultTitle(pr: string, merge: string, head: string, base: string) {

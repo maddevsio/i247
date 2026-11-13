@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@v4
         timeout-minutes: 5
         with:
-          ref: ${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}
+          ref: ${{ inputs.expected_merge || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         timeout-minutes: 5

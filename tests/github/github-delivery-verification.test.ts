@@ -24,7 +24,7 @@ beforeEach(() => {
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (String(args?.[1]).includes('/commits/')) {
       if (unavailable) throw new Error('parent read unavailable');
-      return JSON.stringify({ sha: String(args![1]).split('/').at(-1), parents: [{ sha: parent }] });
+      return JSON.stringify({ sha: String(args![1]).split('/').at(-1), tree: { sha: head }, parents: [{ sha: parent }] });
     }
     return transport(command, args, options);
   });
@@ -122,4 +122,33 @@ it('rejects malformed parent evidence and unmanaged recovery state', () => {
   f.issues.get(8)!.body = 'Unmanaged issue';
   expect(verify).toThrow('managed issue metadata');
   expect(f.issues.get(8)!.body).toBe('Unmanaged issue');
+});
+
+it('reports a delivered tree mismatch as a safety occurrence even when the base parent matches', () => {
+  prepare();
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (String(args?.[1]).endsWith(`/commits/${commit}`)) return JSON.stringify({ sha: commit, tree: { sha: commit }, parents: [{ sha: head }] });
+    return transport(command, args, options);
+  });
+  const result = verify();
+  expect(result).toMatchObject({ status: 'mismatch', actualParent: head, testedTree: head, actualTree: commit });
+  expect(result.warning).toContain('#148');
+  expect(result.warning).toContain(`delivered tree ${commit}, tested tree ${head}`);
+  expect(result.warning).toContain('no auto-revert');
+  expect(verify()).toEqual(result);
+});
+
+it('reobserves legacy matched records that lack tree proof and keeps missing tested objects unknown', () => {
+  prepare(); const state = f.state();
+  Object.assign(state.deliveryVerification!, { status: 'matched', mergeCommit: commit });
+  f.setState(state);
+  expect(verify()).toMatchObject({ status: 'matched', actualTree: head, testedTree: head });
+  prepare();
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (String(args?.[1]).endsWith(`/commits/${merge}`)) throw new Error('tested object unavailable');
+    return transport(command, args, options);
+  });
+  expect(verify()).toMatchObject({ status: 'unknown', actualTree: head, testedTree: null });
 });

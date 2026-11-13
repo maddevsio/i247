@@ -32,7 +32,7 @@ export function inspectRun(context: RunObservation, runId: string) {
     .parse(ciApi(`${root}/actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`));
   evidence.jobs = [...collection.jobs].sort((a, b) => a.id - b.id);
   if (collection.total_count !== collection.jobs.length) return finish('unavailable', 'incomplete_jobs');
-  if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== (input.mode === 'merge-result' ? input.sha : testedSha))) return finish('stale', 'job_identity_mismatch');
+  if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== (input.mode === 'merge-result' ? run.head_sha : testedSha))) return finish('stale', 'job_identity_mismatch');
   if (run.status === 'completed' && collection.jobs.every(job => job.status === 'completed')) completedJobs.set(key, evidence.jobs);
   return requiredJobResult(evidence, run, collection.jobs, required);
 }

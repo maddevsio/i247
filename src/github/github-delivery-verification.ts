@@ -39,30 +39,42 @@ export function verifyDeliveryMerge(settings: ReadinessConfig, pr: number, pull:
 }
 
 function cachedEvidence(saved: BodyState['deliveryVerification'] | null, commit: string | null): DeliveryVerification | null {
-  if (!saved || saved.mergeCommit !== commit || saved.status === 'pending' || saved.status === 'unknown' && saved.expectedBase !== null) return null;
-  const { pr, head, expectedBase, testedMerge, mergeCommit, actualParent, status, warning } = saved;
-  return { pr, head, expectedBase, testedMerge, mergeCommit, actualParent, status, warning };
+  if (!saved || saved.mergeCommit !== commit || saved.status === 'pending' || saved.actualTree === undefined || saved.status === 'unknown' && saved.expectedBase !== null) return null;
+  const { pr, head, expectedBase, testedMerge, mergeCommit, actualParent, status, warning, actualTree, testedTree } = saved;
+  return { pr, head, expectedBase, testedMerge, mergeCommit, actualParent, status, warning, actualTree, testedTree };
 }
 
 function observeVerification(settings: ReadinessConfig, pr: number, pull: DeliveryPull, saved: BodyState['deliveryVerification'] | null): DeliveryVerification {
   const mergeCommit = pull.mergeCommit ?? null;
-  const actualParent = observeParent(settings, mergeCommit);
+  const actual = observeCommit(settings, mergeCommit);
+  const actualParent = actual?.parents[0].sha ?? null;
+  const tested = observeCommit(settings, saved?.testedMerge ?? null);
   const expectedBase = saved?.expectedBase ?? null;
-  const status = expectedBase && actualParent ? expectedBase === actualParent ? 'matched' : 'mismatch' : 'unknown';
-  const evidence: DeliveryVerification = { pr, head: pull.head.sha, expectedBase, testedMerge: saved?.testedMerge ?? null, mergeCommit, actualParent, status, warning: null };
+  const actualTree = commitTree(actual), testedTree = commitTree(tested);
+  const status = verificationStatus(expectedBase, actualParent, actualTree, testedTree);
+  const evidence: DeliveryVerification = { pr, head: pull.head.sha, expectedBase, testedMerge: saved?.testedMerge ?? null, mergeCommit, actualParent, testedTree, actualTree, status, warning: null };
   evidence.warning = status === 'matched' ? null : verificationWarning(evidence);
   return evidence;
 }
 
 function verificationWarning(evidence: DeliveryVerification) {
-  return `WARNING: merged PR #${evidence.pr}: merge-parent verification ${evidence.status}; expected base ${evidence.expectedBase ?? 'unknown'}, actual parent ${evidence.actualParent ?? 'unknown'}, commit ${evidence.mergeCommit ?? 'unknown'}. Full main-push CI runs; inspect that run before further delivery.`;
+  return `WARNING: merged PR #${evidence.pr}: merge-parent verification ${evidence.status}; expected base ${evidence.expectedBase ?? 'unknown'}, actual parent ${evidence.actualParent ?? 'unknown'}, commit ${evidence.mergeCommit ?? 'unknown'}. Report safety occurrence to #148 (https://github.com/maddevsio/i247/issues/148), delivered tree ${evidence.actualTree ?? 'unknown'}, tested tree ${evidence.testedTree ?? 'unknown'}; no auto-revert. Full main-push CI runs; inspect that run before further delivery.`;
 }
 
-function observeParent(settings: ReadinessConfig, commit: string | null) {
+function observeCommit(settings: ReadinessConfig, commit: string | null) {
   if (!commit) return null;
   try {
-    const observed = z.object({ sha: z.literal(commit), parents: z.array(z.object({ sha })).min(1) })
+    const observed = z.object({ sha: z.literal(commit), tree: z.object({ sha }), parents: z.array(z.object({ sha })).min(1) })
       .parse(github(`repos/${settings.repository}/commits/${commit}`));
-    return observed.parents[0].sha;
+    return observed;
   } catch { return null; }
+}
+
+function verificationStatus(base: string | null, parent: string | null, actual: string | null, tested: string | null) {
+  if (!base || !parent || !tested) return 'unknown' as const;
+  return base === parent && actual === tested ? 'matched' as const : 'mismatch' as const;
+}
+
+function commitTree(commit: ReturnType<typeof observeCommit>) {
+  return commit?.tree.sha ?? null;
 }
