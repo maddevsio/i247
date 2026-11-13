@@ -23,7 +23,7 @@ it.each([
   expect(board.tasks[0].next.action).not.toContain('Run guarded deliver');
   expect(renderBoard(board)).toContain(message);
   expect(board.tasks[0].readiness?.wait).toContain(message);
-  expect(ownerBoardFixture.boardState.calls).toHaveLength(3);
+  expect(ownerBoardFixture.boardState.calls).toHaveLength(2);
 });
 
 

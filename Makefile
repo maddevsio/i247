@@ -145,7 +145,7 @@ make_role_origin := $(origin ROLE)
 make_session_origin := $(origin SESSION)
 $(foreach name,$(make_inputs),$(if $(filter file default undefined,$(origin $(name))),,$(eval override $(name) := $$(value $(name)))))
 # Keep defaults out of unrelated build/test processes and their nested Make calls.
-make_factory_targets := briefing capacity ci-status ci-dispatch verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver task-new task-edit handover deliver-queue board finding
+make_factory_targets := github-inventory briefing capacity ci-status ci-dispatch verify pr-status pr-status-update task-status task-update task-decision pr-check task-deliver command-help task-assign task-reconcile task-start task-result review decide task-release task-ready task-cleanup deliver task-new task-edit handover deliver-queue board finding
 $(foreach name,$(filter-out HARNESS_RUNTIME,$(make_inputs)),$(eval $(make_factory_targets): export $(name) := $$(value $(name))))
 harness-install harness-update harness-rollback: export HARNESS_RUNTIME := $(HARNESS_RUNTIME)
 
@@ -158,6 +158,9 @@ finding:
 	@test "$(make_role_origin)" != file && test "$(make_session_origin)" != file && test -n "$$ROLE" && test -n "$$SESSION" || { echo 'requires explicit trusted startup ROLE and SESSION' >&2; exit 1; }
 	@node --import tsx src/main.ts --config "$$CONFIG" --project "$$PROJECT" --role "$$ROLE" --session "$$SESSION" finding --format "$$FORMAT" --class "$$CLASS" --title "$$TITLE" --input-file "$$INPUT" $(if $(FIXED_BY),--fixed-by "$$FIXED_BY") $(if $(ROW),--row "$$ROW") $(if $(STATUS),--status "$$STATUS") $(if $(PROBLEM),--problem "$$PROBLEM")
 
+.PHONY: github-inventory
+github-inventory: node_modules/.package-lock.json
+	@node --import tsx src/main.ts --format "$$FORMAT" github-inventory
 # Generate references explicitly; semantic reconciliation belongs to #300.
 .PHONY: references
 references: node_modules/.package-lock.json

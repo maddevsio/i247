@@ -1,4 +1,5 @@
 import { editing, execution, template } from './task-edit-fixture.js';
+import { assertBudget } from './github-budget.js';
 import { execFileSync } from 'node:child_process';
 import * as files from 'node:fs';
 import { expect, it, vi } from 'vitest';
@@ -21,7 +22,7 @@ it('preserves existing receipts and evidence while recording task-edit across re
   expect(s.f.calls.some(c => c.patch)).toBe(false);
   commandLifecycle.finishCommand(state.requests[0], state.updatedAt, 0);
   s.f.issues.get(8)!.body = bodyState.replaceBodyState(s.f.issues.get(8)!.body, state);
-  s.run(['--format', 'json']);
+  assertBudget('edit assigned requirements', () => s.run(['--format', 'json']));
   const body = JSON.parse(s.output[0]).body;
   const completed = bodyState.readBodyState(body, state.issue)!;
   const edit = completed.requests.at(-1)!;
