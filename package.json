@@ -22,7 +22,6 @@
     "check": "npm run adr && npm run typecheck && npm run lint && npm run duplicates && npm run deadcode && npm run healthgate && npm test && npm run build",
     "health": "jscpd src --config .jscpd.json --health --reporters console,json,markdown --no-colors --output dist/code-quality/health && jscpd src --config .jscpd.json --complexity --summary-top 1000 --reporters console,json --no-colors --output dist/code-quality/complexity && jscpd src --config .jscpd.json --threshold 100 --reporters json --output dist/code-quality/health-duplicates && jscpd src --config .jscpd-deadcode.json --dead-code --threshold 100 --reporters json --output dist/code-quality/health-deadcode && node --import tsx src/health-main.ts",
     "adr": "node --import tsx src/adr-check-main.ts",
-    "references": "node --import tsx src/reference-main.ts",
     "healthgate": "npm run health && node --import tsx src/health-main.ts --check",
     "quick": "node --import tsx src/quick-check-main.ts"
   },

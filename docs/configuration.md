@@ -41,7 +41,7 @@ contain commas or line breaks.
 values. Durations are milliseconds, NOTES limits count raw JavaScript string
 characters before trimming, and task input limits count UTF-8 bytes.
 
-See the generated [configuration schema and defaults](reference/configuration.md)
+See the [configuration schema](../src/config.ts)
 for fields, local bounds and an executable configuration example.
 
 Capacity without `PROJECT` uses factory policy and retains its factory-wide quota
@@ -62,12 +62,12 @@ adding a network request. No installation assumes the default is `main`.
 
 ## Configuration owners
 
-The generated [configuration reference](reference/configuration.md) owns field,
-default and example inventories. Use the [implementation import index](reference/implementation.md)
-for source relationships. The [operating-policy ADR](adr/active/0023-operating-policy-and-protocol.md)
+Use `i247 config reference` for schema keys, types, defaults and operational flags,
+`i247 config show` for effective operational values, and the
+[commented example](../examples/factory.yaml) for installation structure. The [operating-policy ADR](adr/active/0023-operating-policy-and-protocol.md)
 records the invariant boundary and deferred migration areas under #174.
 
 # Task priorities
 
 See [priority ranking and switches](task-verbs.md) for the current behavior and
-the [generated schema](reference/configuration.md) for accepted configuration.
+the [schema](../src/config.ts) for accepted configuration.

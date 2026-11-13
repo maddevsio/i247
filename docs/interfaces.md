@@ -1,7 +1,7 @@
 # CLI details
 
-Use the generated [command catalog and available operation schemas](reference/commands.md)
-for entry points, inputs and the existing task-update/task-decision schemas.
+Use `i247 <verb> --help` / `--schema` for entry points, inputs and
+the existing task-update/task-decision schemas.
 The [write-command reference](task-verbs.md) retains trusted identity and lifecycle
 behavior until #287 provides shared metadata.
 
