@@ -1,0 +1,83 @@
+import { expect, it, vi } from 'vitest';
+import { run, verbState, data } from '../fixtures/task-verb-fixture.js';
+import { readBodyState } from '../../src/github/github-body.js';
+import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
+import { renderTask } from '../../src/output/task-status.js';
+import * as fs from 'node:fs';
+import { join } from 'node:path';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { runCli } from '../../src/cli/cli.js';
+import * as configFile from '../../src/config/config-file.js';
+
+it('records triage through flags and JSON, preserves it on restart and retries without another reset', () => {
+  vi.spyOn(configFile, 'loadConfig').mockImplementation(() => verbState.f.config);
+  const output: string[] = [];
+  const argv = ['task-triage', '--config', 'fixture', '--project', 'example', '--role', 'coordinator', '--session', 'director', '--issue', '8'];
+  runCli([...argv, '--action', 'keep', '--reason', 'Deliver this scope'], value => output.push(value));
+  expect(output.join('')).toContain('Notify supervisor: #8:');
+  const state = verbState.f.state();
+  expect(state.triage).toMatchObject({ action: 'keep', reason: 'Deliver this scope', role: 'coordinator', sessionId: 'director' });
+  const retried = run('task-triage', { action: 'keep', reason: 'Deliver this scope' }, data.actors.coordinator);
+  expect(retried.requestId).toBe(state.triage!.requestId);
+  expect(verbState.f.state().triage).toEqual(state.triage);
+  expect(readBodyState(verbState.f.issues.get(8)!.body, state.issue)!.triage).toEqual(state.triage);
+  const legacy = verbState.f.state();
+  delete legacy.requests.find(receipt => receipt.id === retried.requestId)!.command;
+  verbState.f.setState(legacy);
+  expect(run('task-triage', { action: 'keep', reason: 'Deliver this scope' }, data.actors.coordinator).requestId).toBe(retried.requestId);
+  const json: string[] = [];
+  const temp = temporaryDirectory('triage-input-');
+  const input = join(temp.path, 'request.json');
+  fs.writeFileSync(input, JSON.stringify({ project: 'example', config: 'fixture', issue: '8', action: 'split', reason: 'Narrow scope', format: 'json' }));
+  runCli(['task-triage', '--role', 'coordinator', '--session', 'director', '--input', input], value => json.push(value));
+  temp.remove();
+  expect(JSON.parse(json.join(''))).toMatchObject({ command: 'task-triage', next: expect.stringContaining('split: Narrow scope') });
+  const override = run('task-triage', { action: 'keep', reason: 'Deliver this scope' }, data.actors.coordinator);
+  expect(override.requestId).not.toBe(retried.requestId);
+  expect(verbState.f.state().triage!.action).toBe('keep');
+});
+
+it('allows the supervisor, refuses a specialist or missing assignment, and admits the next crossing', () => {
+  const fields = { action: 'keep', reason: 'Still justified' };
+  expect(() => run('task-triage', fields)).toThrow('Only coordinator or supervisor');
+  run('task-triage', fields, { role: 'supervisor', sessionId: 'supervisor' });
+  const first = verbState.f.state().triage!;
+  const state = verbState.f.state(); state.triage!.at = '2026-11-01T00:00:00.000Z'; verbState.f.setState(state);
+  run('task-triage', fields, { role: 'supervisor', sessionId: 'supervisor' });
+  expect(verbState.f.state().triage!.requestId).not.toBe(first.requestId);
+  const unassigned = verbState.f.state(); unassigned.assignment = null; verbState.f.setState(unassigned);
+  expect(() => run('task-triage', { ...fields, reason: 'Unassigned' }, data.actors.coordinator)).toThrow('Active implementer');
+  verbState.f.issues.get(8)!.body = data.header('—');
+  expect(() => run('task-triage', { ...fields, reason: 'No managed state' }, data.actors.coordinator)).toThrow('Reconcile/migrate BODY');
+});
+
+it('recovers uncertain canonical writes after another age crossing with the same receipt and notification', () => {
+  vi.useFakeTimers();
+  try {
+    let once = true;
+    verbState.f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8') && once) { once = false; throw new Error('lost response'); } });
+    expect(() => run('task-triage', { action: 'restart', reason: 'Quality' }, data.actors.coordinator)).toThrow('Canonical write failed');
+    verbState.f.afterWrite();
+    const recorded = verbState.f.state().triage!;
+    vi.setSystemTime(Date.now() + 7 * 3600000);
+    const result = run('task-triage', { action: 'restart', reason: 'Quality' }, data.actors.coordinator);
+    expect(result.requestId).toBe(recorded.requestId);
+    expect(result.next).toContain(`${recorded.counts.ageHours.toFixed(1)}h; restart: Quality`);
+  } finally { vi.useRealTimers(); }
+});
+
+it('projects exactly one status signal without adding transport reads and suppresses closed tasks', () => {
+  const settings = verbState.f.config.projects.example.githubReadiness!;
+  const now = Date.parse(data.canonicalState().assignment!.at);
+  const before = verbState.f.calls.length;
+  const quiet = projectTaskStatus(settings, 8, now);
+  const count = verbState.f.calls.length - before;
+  const second = verbState.f.calls.length;
+  const sinking = projectTaskStatus(settings, 8, now + 6 * 3600000);
+  expect(verbState.f.calls.length - second).toBe(count);
+  expect(renderTask(quiet, { project: 'example', config: 'fixture' })).not.toContain('⚠ sinking');
+  expect(renderTask(sinking, { project: 'example', config: 'fixture' }).match(/⚠ sinking/g)).toHaveLength(1);
+  expect(taskStatusMarkdown(sinking).split('<details>')[0].match(/⚠ sinking/g)).toHaveLength(1);
+  verbState.f.issues.get(8)!.state = 'closed';
+  expect(projectTaskStatus(settings, 8, now + 7 * 3600000).sinking).toBeNull();
+});

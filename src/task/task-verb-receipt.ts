@@ -1,3 +1,4 @@
+import { sinkingSignal } from './task-sinking.js';
 import { createHash } from 'node:crypto';
 import { retirePublications } from '../publication/publication-state.js';
 import { issueRequirements } from './task-observation.js';
@@ -6,8 +7,18 @@ import { VerbRefusal } from '../cli/verb-refusal.js';
 import type { CandidateContext } from './task-verb-candidate.js';
 import { hash } from './task-verb-input.js';
 
-function retainedRequest(context: CandidateContext, candidate: NonNullable<CandidateContext['state']>['requests'][number] | undefined) {
+type Request = NonNullable<CandidateContext['state']>['requests'][number];
+
+function triageRequest(context: CandidateContext, candidate: Request | undefined) {
+  const { state, settings } = context;
+  if (candidate?.command?.finishedAt === null) return candidate;
+  if (state?.triage?.requestId !== candidate?.id || sinkingSignal(state, settings.sinking, Date.now())?.line) return undefined;
+  return candidate;
+}
+
+function retainedRequest(context: CandidateContext, candidate: Request | undefined) {
   const { input, state } = context;
+  if (input.command === 'task-triage') return triageRequest(context, candidate);
   const target = 'targetRole' in input ? [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.active && a.role === input.targetRole) : null;
   return input.command === 'task-assign' && (!target || target.id !== candidate?.id) ? undefined : input.command === 'task-release' && target ? undefined : candidate;
 }

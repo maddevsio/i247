@@ -11,7 +11,7 @@ import { validatePriorityCatalog } from '../native/native-policy.js';
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-  const settings = { ...project.githubReadiness, policy: project.policy };
+  const settings = { ...project.githubReadiness, policy: project.policy, sinking: project.sinking };
   const { issues, pulls, ciByHead } = observeBoard(project);
   const catalog = nativeCatalog(settings.repository);
   validatePriorityCatalog(project.priorities, catalog);

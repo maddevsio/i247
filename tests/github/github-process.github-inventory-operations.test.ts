@@ -16,6 +16,7 @@ it('binds task status and handover to owned assigned issue reads without a candi
   assertBudget('one assigned task handover', () => handover(verbState.f.config, 'example', 'coordinator', 'root'));
 });
 it('binds assignment, release, start, reconciliation and readiness publications', () => {
+  assertBudget('triage sinking task', () => run('task-triage', { action: 'keep', reason: 'Deliver this scope' }, data.actors.coordinator));
   assertBudget('start assigned task', () => run('task-start'));
   verbState.f.issues.get(8)!.body += '\nChanged requirements.\n';
   assertBudget('reconcile changed requirements', () => run('task-reconcile'));

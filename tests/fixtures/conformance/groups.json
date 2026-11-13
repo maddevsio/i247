@@ -20,7 +20,8 @@
     "task-start",
     "task-release",
     "task-ready",
-    "task-cleanup"
+    "task-cleanup",
+    "task-triage"
   ],
   "creation-runtime": [
     "task-new",
