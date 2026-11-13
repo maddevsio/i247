@@ -9,6 +9,7 @@ import { commandFields, commandSchema, schemaDocument } from '../../src/cli/comm
 import { commandOutputSchema } from '../../src/cli/command-output-schema.js';
 import { runCli } from '../../src/cli/cli.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { invokeMainInput } from '../fixtures/main-fixture.js';
 
 vi.mock('node:fs', { spy: true });
 const fixtureFile = scopedConfigFile();
@@ -103,7 +104,9 @@ it('reads stdin through the controlled filesystem boundary and honors fallback c
 it('returns one sanitized refusal line for malformed stdin and schema violations', async () => {
   const { spawnSync } = await import('node:child_process');
   for (const input of ['{\ninvalid', '{"format":42}', '{"unknown\\nfield":true}']) {
-    const result = spawnSync('bin/i247', ['github-inventory', '--input', '-'], { input, encoding: 'utf8' });
+    const result = input.startsWith('{\n')
+      ? spawnSync('bin/i247', ['github-inventory', '--input', '-'], { input, encoding: 'utf8' })
+      : await invokeMainInput('github-inventory', input);
     expect(result.status).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr.split('\n').filter(line => line.startsWith('refused:'))).toHaveLength(1);

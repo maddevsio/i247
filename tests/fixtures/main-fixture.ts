@@ -1,3 +1,4 @@
+import * as fs from 'node:fs';
 import * as childProcess from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,13 +13,18 @@ afterAll(fixtureFile.remove);
 export async function invokeMain(args: string[]) {
   const previous = process.exitCode;
   const path = process.env.PATH;
-  const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = { stdout: [] as string[], stderr: [] as string[] };
+  const capture = function (this: NodeJS.WriteStream, chunk: unknown) {
+    output[this === process.stdout ? 'stdout' : 'stderr'].push(String(chunk));
+    return true;
+  };
+  const stdout = vi.spyOn(process.stdout, 'write').mockImplementation(capture);
+  const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(capture);
   process.exitCode = undefined;
   process.env.PATH = '';
   try {
     await runMain(['--quiet', ...args], new URL('../../src/main.ts', import.meta.url).href);
-    return { status: process.exitCode ?? 0, stdout: stdout.mock.calls.map(call => String(call[0])).join(''), stderr: stderr.mock.calls.map(call => String(call[0])).join('') };
+    return { status: process.exitCode ?? 0, stdout: output.stdout.join(''), stderr: output.stderr.join('') };
   } finally {
     process.exitCode = previous;
     process.env.PATH = path;
@@ -32,6 +38,12 @@ export function expectSingleRefusal(result: { status: number | null; stdout: unk
   expect(result.stdout).toBe('');
   expect(String(result.stderr).trim().split('\n')).toHaveLength(2);
   expect(result.stderr).toContain('github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
+}
+
+export async function invokeMainInput(command: string, input: string) {
+  const read = vi.spyOn(fs, 'readFileSync').mockReturnValueOnce(input);
+  try { return await invokeMain([command, '--input', '-']); }
+  finally { read.mockRestore(); }
 }
 
 /** A real CLI subprocess with a private filesystem boundary. */

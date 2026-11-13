@@ -30,9 +30,16 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
   if (phase === 'identity') return verifyCiIdentity(result, env, persist);
   if (plannedSkip(result, phase)) return true;
   if (phase === 'summary') {
+    const workflow = [...readFileSync('.github/workflows/check.yml', 'utf8').matchAll(/\bmake ci-check PHASE=([a-z-]+)/g)]
+      .map(match => match[1]).filter(name => !['summary', 'health-summary'].includes(name));
+    const expected = ['identity', 'plan', 'install', ...gateCommands(script()), 'smoke', 'launcher', 'conformance'];
+    if (JSON.stringify(workflow) !== JSON.stringify(expected)) throw new Error('Workflow gate stages do not match CI summary stages');
+    result.expected_stages = expected;
     for (const name of result.expected_stages) {
       if (!result.stages.some(stage => stage.name === name)) result.stages.push({ name, status: 'unknown', duration_ms: null, diagnostic: null, metrics: {} });
     }
+    result.stages.sort((a, b) => result.expected_stages.indexOf(a.name) - result.expected_stages.indexOf(b.name));
+    if (result.stages.some(stage => !result.expected_stages.includes(stage.name))) throw new Error('Unexpected CI summary stage');
     collectMetrics(result, directory);
     persist(result);
     appendFileSync(env.GITHUB_STEP_SUMMARY!, checkMarkdown(checkBrief(result)));
@@ -80,7 +87,8 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
 
 function phaseCommands(phase: string, script: string, directory: string, conformance: boolean) {
   const gates = gateCommands(script);
-  if (!['install', 'gates', 'smoke', ...gates, ...(conformance ? ['conformance'] : [])].includes(phase)) throw new Error('Unknown CI phase');
+  if (!['install', 'gates', 'smoke', 'launcher', ...gates, ...(conformance ? ['conformance'] : [])].includes(phase)) throw new Error('Unknown CI phase');
+  if (phase === 'launcher') return [{ name: phase, command: process.execPath, args: ['tests/fixtures/launcher/package-smoke.mjs'] }];
   if (phase === 'smoke') return [{ name: phase, command: 'npm', args: ['exec', '--', 'vitest', 'run', 'tests/main.black-box-smoke.test.ts', '--coverage=false'] }];
   if (phase === 'conformance') return [{ name: phase, command: 'npm', args: ['run', 'conformance'] }];
   if (phase === 'gates' || phase === gates[0]) {
