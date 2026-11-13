@@ -1,3 +1,4 @@
+import { withConfigSnapshot } from './config-file.js';
 import { runContext } from './cli-dispatch.js';
 import { cliHelp } from './cli-help.js';
 import { schemaDocument } from './command-schema.js';
@@ -10,5 +11,5 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   const context = cliInput(args, write, true);
   if (context.values.help || context.command === 'help' || context.command === undefined) { context.write(cliHelp(context.command)); return; }
   if (context.values.schema) { context.write(JSON.stringify(schemaDocument(context.command, context.values), null, 2) + '\n'); return; }
-  return cliProgress.withCliProgress(context, () => withThrottleCommand(context, () => runContext(context)));
+  return withConfigSnapshot(() => cliProgress.withCliProgress(context, () => withThrottleCommand(context, () => runContext(context))));
 }

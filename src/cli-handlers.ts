@@ -1,3 +1,4 @@
+import { runConfigCli } from './config-cli.js';
 import { showOwnerReport } from './owner-report.js';
 import { runAdrCli } from './adr-cli.js';
 import type { CliContext } from './cli-input.js';
@@ -10,6 +11,7 @@ import { showBoard, showBriefing, showCommandHelp, showHandover } from './cli-re
 
 export const cliHandlers: Record<string, (context: CliContext) => void | Promise<void>> = {
   adr: runAdrCli,
+  config: runConfigCli,
   'owner-report': showOwnerReport,
   'command-help': showCommandHelp,
   'github-inventory': showGithubInventory,

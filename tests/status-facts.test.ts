@@ -75,7 +75,7 @@ it('shows ready and deliver only with current result, CI and all required decisi
   expect(c.project()).toMatchObject({ phase: expect.stringContaining('ready'), next: expect.stringContaining('deliver') });
   const result = c.project();
   expect(result.summary).toBe('result ✅ verified aaaaaaa · CI ✅ · review ✅ · acceptance ✅');
-  const taskText = renderTask(result, { project: 'example', config: 'examples/factory.yaml' }, result.ci);
+  const taskText = renderTask(result, { project: 'example', config: 'config/i247.yaml' }, result.ci);
   const handoverText = inventory.renderHandover({ kind: 'handover', project: 'example', tasks: [{ ...result, candidate: result.pull, pendingPublications: [] }], operatingRules: [], next: 'Use recorded actions' });
   expect(handoverText).toContain(taskText.split('\n').find(line => line.startsWith('summary:'))!);
   for (const purpose of ['review', 'acceptance']) {

@@ -1,17 +1,24 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { VerbRefusal } from './verb-refusal.js';
-import { parse, YAMLParseError } from 'yaml';
-import { parseConfig } from './config.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { resolve } from 'node:path';
+import { readTrackedConfig } from './tracked-config.js';
 import type { FactoryConfig } from './config.js';
+import { applyOperational } from './operational-values.js';
+import * as store from './operational-store.js';
 
-/** Read a YAML configuration with project roots resolved against its location. */
+const snapshots = new AsyncLocalStorage<Map<string, FactoryConfig>>();
+
+/** Keep capacity preparation and admission on the same invocation's policy. */
+export function withConfigSnapshot<T>(operation: () => T): T {
+  return snapshots.run(new Map(), operation);
+}
+
+/** Every runtime consumer receives freshly validated effective policy. */
 export function loadConfig(path: string): FactoryConfig {
-  try {
-    return parseConfig(parse(readFileSync(path, 'utf8')), dirname(resolve(path)));
-  } catch (error) {
-    if (error instanceof YAMLParseError) throw new VerbRefusal(`Invalid config: ${error.message}; fix YAML in ${path}`);
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') throw new VerbRefusal(`Config file not found: ${path}; set CONFIG to an existing configuration file`);
-    throw error;
-  }
+  const key = resolve(path);
+  const cached = snapshots.getStore()?.get(key);
+  if (cached) return structuredClone(cached);
+  let config = readTrackedConfig(path);
+  for (const id of Object.keys(config.projects)) config = applyOperational(config, id, store.readOperational(config, id, path));
+  snapshots.getStore()?.set(key, structuredClone(config));
+  return config;
 }

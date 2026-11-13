@@ -87,7 +87,7 @@ it('projects English and Russian dependency states in status JSON, text and mark
     const status = projection.projectTaskStatus(settings(), 8);
     expect(status.dependencies.items.map(item => item.state)).toEqual(['closed', 'open']);
     expect(status.advisory.admission.state).toBe('no');
-    expect(taskOutput.renderTask(status, { project: 'example', config: 'examples/factory.yaml' })).toContain('depends: #11 ✅ closed · #12 ❌ open');
+    expect(taskOutput.renderTask(status, { project: 'example', config: 'config/i247.yaml' })).toContain('depends: #11 ✅ closed · #12 ❌ open');
     expect(projection.taskStatusMarkdown(status)).toContain('#11 ✅ closed');
     f.issues.get(12)!.state = 'closed';
     expect(projection.projectTaskStatus(settings(), 8).advisory.admission).toMatchObject({ state: 'yes', reason: 'native_dependencies_closed' });
@@ -111,13 +111,13 @@ it('projects command starts and completion in task-status JSON, text and markdow
   const project = f.config.projects.example.githubReadiness!;
   const running = projection.projectTaskStatus(project, 8);
   expect(running.commands).toEqual([expect.objectContaining({ requestId: receipt.id, summary: 'in flight: implementer-8 task-result since 14:12', finishedAt: null, exit: null })]);
-  expect(taskOutput.renderTask(running, { project: 'example', config: 'examples/factory.yaml' })).toContain('in flight: implementer-8 task-result since 14:12');
+  expect(taskOutput.renderTask(running, { project: 'example', config: 'config/i247.yaml' })).toContain('in flight: implementer-8 task-result since 14:12');
   expect(projection.taskStatusMarkdown(running)).toContain('in flight: implementer-8 task-result since 14:12');
   finishCommand(receipt, '2026-11-11T14:13:02.000Z', 2);
   f.setState(state);
   const finished = projection.projectTaskStatus(project, 8);
   expect(finished.commands[0]).toMatchObject({ startedAt: receipt.command!.startedAt, finishedAt: '2026-11-11T14:13:02.000Z', exit: 2 });
-  expect(taskOutput.renderTask(finished, { project: 'example', config: 'examples/factory.yaml' })).toContain('finished: implementer-8 task-result since 14:12; end 2026-11-11T14:13:02.000Z; exit 2');
+  expect(taskOutput.renderTask(finished, { project: 'example', config: 'config/i247.yaml' })).toContain('finished: implementer-8 task-result since 14:12; end 2026-11-11T14:13:02.000Z; exit 2');
   expect(projection.taskStatusMarkdown(finished)).not.toContain('in flight:');
 });
 

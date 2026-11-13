@@ -49,7 +49,7 @@ it('carries review and acceptance into status and delivery only with new-head CI
   expect(status.blockers).toEqual([]);
   expect(status.rows.find(r => r.id === 'REVIEW')!.status).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
   const task = projectTaskStatus(settings(), 8);
-  expect(renderTask(task, { project: 'example', config: 'examples/factory.yaml' })).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
+  expect(renderTask(task, { project: 'example', config: 'config/i247.yaml' })).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
   expect(taskStatusMarkdown(task)).toContain('carried from');
   f.checks[0].conclusion = 'failure';
   expect(() => deliverCandidate(config, 17)).toThrow('CI');
@@ -61,7 +61,7 @@ it('offers a narrow re-check after changed resolution in both status formats', (
   changed = true;
   const task = projectTaskStatus(settings(), 8);
   expect(task.decisions.every(d => d.decision === null)).toBe(true);
-  expect(renderTask(task, { project: 'example', config: 'examples/factory.yaml' })).toContain('git range-diff');
+  expect(renderTask(task, { project: 'example', config: 'config/i247.yaml' })).toContain('git range-diff');
   expect(taskStatusMarkdown(task)).toContain('git range-diff');
   const config = readinessForIssue(settings(), 8);
   expect(prStatus(config, observePr(config, 17)).rows.find(r => r.id === 'REVIEW')!.next).toContain('git range-diff');
@@ -148,7 +148,7 @@ it('retains carry-over and narrow re-check guidance in the current-candidate pro
   changed = true;
   const recheck = current();
   expect(recheck.decisions.every(d => d.recheck?.includes('git range-diff'))).toBe(true);
-  expect(renderTask(recheck, { project: 'example', config: 'examples/factory.yaml' }, recheck.ci)).toContain('git range-diff');
+  expect(renderTask(recheck, { project: 'example', config: 'config/i247.yaml' }, recheck.ci)).toContain('git range-diff');
   const state = f.state(); state.progress!.sha = candidateSha; f.setState(state);
   expect(current().next).toContain('git range-diff');
 });

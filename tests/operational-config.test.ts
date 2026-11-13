@@ -1,0 +1,181 @@
+import { afterEach, expect, it, vi } from 'vitest';
+vi.mock('../src/github-process.js', () => ({ githubExec: vi.fn() }));
+vi.mock('../src/writer-release.js', () => ({ requireReleasedWriter: vi.fn() }));
+import { join } from 'node:path';
+import { configuration } from './config-fixture.js';
+import * as temporary from './temp-directory.js';
+import * as policy from '../src/operational-values.js';
+import * as configFile from '../src/config-file.js';
+import { githubExec } from '../src/github-process.js';
+import * as fs from 'node:fs';
+import * as yaml from 'yaml';
+import * as store from '../src/operational-store.js';
+import { runCli } from '../src/cli.js';
+
+const cleanup: (() => void)[] = [];
+afterEach(() => { vi.restoreAllMocks(); cleanup.splice(0).forEach(remove => remove()); });
+
+function scenario(driver: 'file' | 'github-variables' = 'file') {
+  const temp = temporary.temporaryDirectory('operational-');
+  cleanup.push(temp.remove);
+  const config = configuration();
+  config.projects.example.githubReadiness!.testFixture = true;
+  const file = join(temp.path, 'config.yaml');
+  const store = join(temp.path, 'overlay.yaml');
+  config.projects.example.operational = driver === 'file' ? { driver, path: store } : { driver };
+  fs.writeFileSync(file, yaml.stringify(config));
+  return { temp, config, file, store };
+}
+
+it('derives allowed paths from schema metadata, validates whole config and refuses structural keys', () => {
+  const config = configuration();
+  expect(policy.operationalValues(config, 'example')).toEqual({ 'ci.runners': 1, 'ci.precedence': 'always' });
+  expect(() => policy.operationalValues(config, 'missing')).toThrow('Unknown project');
+  expect(() => policy.applyOperational(config, 'example', { root: '/tmp' })).toThrow('Not an operational key');
+  expect(() => policy.applyOperational(config, 'example', { 'ci.runners': 0 })).toThrow();
+  expect(policy.applyOperational(config, 'example', { 'ci.runners': 2 }).projects.example.ci.runners).toBe(2);
+  expect(config.projects.example.ci.runners).toBe(1);
+});
+
+it('sets atomically, survives a fresh load and shows effective values with sources through flags and JSON', () => {
+  const s = scenario();
+  const output: string[] = [];
+  const run = (args: string[]) => runCli(['config', '--config', s.file, '--project', 'example', ...args], text => output.push(text));
+  run(['show', '--format', 'json']);
+  expect(JSON.parse(output.pop()!).values.every((row: { source: string }) => row.source === 'tracked')).toBe(true);
+  run(['set', '--role', 'coordinator', '--session', 'actual', '--key', 'ci.runners', '--value', '3']);
+  expect(configFile.loadConfig(s.file).projects.example.ci.runners).toBe(3);
+  expect(fs.readdirSync(s.temp.path).sort()).toEqual(['config.yaml', 'overlay.yaml']);
+  run(['show']);
+  expect(output.pop()).toContain('ci.runners: 3 (file)');
+  const request = join(s.temp.path, 'request.json');
+  fs.writeFileSync(request, JSON.stringify({ command: 'show', project: 'example' }));
+  runCli(['config', '--config', s.file, '--input', request, '--format', 'json'], text => output.push(text));
+  expect(JSON.parse(output.pop()!).values[0].source).toBe('file');
+});
+
+it('refuses invalid requests without changing the file store', () => {
+  const s = scenario();
+  const run = (args: string[]) => runCli(['config', '--config', s.file, '--project', 'example', ...args], () => {});
+  expect(() => run(['set'])).toThrow('requires --key');
+  expect(() => run(['show', '--key', 'ci.runners'])).toThrow('does not accept');
+  expect(() => run(['show', '--value', '2'])).toThrow('does not accept');
+  const flags = ['--role', 'coordinator', '--session', 'actual', '--key', 'ci.runners', '--value', '2'];
+  for (const flag of ['--role', '--session', '--key', '--value']) {
+    expect(() => run(['set', ...flags.filter((_, index) => index !== flags.indexOf(flag) && index !== flags.indexOf(flag) + 1)])).toThrow('requires --key');
+  }
+  for (const [key, value] of [['ci.runners', '0'], ['root', '/evil'], ['ci.precedence', 'invalid'], ['ci.runners', '[invalid']]) {
+    expect(() => run(['set', '--role', 'coordinator', '--session', 'actual', '--key', key, '--value', value])).toThrow();
+    expect(fs.existsSync(s.store)).toBe(false);
+  }
+  expect(() => run(['set', '--role', 'implementer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow('require coordinator');
+  expect(() => run(['set', '--role', 'observer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow();
+  expect(() => runCli(['config', 'show', '--project', 'example'], () => {})).toThrow('requires --config');
+  fs.writeFileSync(s.store, 'root: /bad\n');
+  expect(() => configFile.loadConfig(s.file)).toThrow('Not an operational key');
+  fs.writeFileSync(s.store, '[]');
+  expect(() => configFile.loadConfig(s.file)).toThrow();
+});
+
+it('reads and updates paginated repository variables with the shared transport', () => {
+  const s = scenario('github-variables');
+  vi.mocked(githubExec).mockReturnValue([{ name: 'I247_CI_RUNNERS', value: '4' }, { name: 'CI_RUNS_ON', value: 'ignored' }].map(row => JSON.stringify(row)).join('\n'));
+  expect(configFile.loadConfig(s.file).projects.example.ci.runners).toBe(4);
+  const current = store.readOperational(s.config, 'example', s.file);
+  store.writeOperational(s.config, 'example', s.file, 'ci.runners', 5, current);
+  expect(vi.mocked(githubExec).mock.calls.at(-1)![1]).toContain('PATCH');
+  store.writeOperational(s.config, 'example', s.file, 'ci.precedence', 'never', current);
+  expect(vi.mocked(githubExec).mock.calls.at(-1)![1]).toContain('POST');
+  vi.mocked(githubExec).mockReturnValue('{"name":"I247_ROOT","value":"/bad"}');
+  expect(() => configFile.loadConfig(s.file)).toThrow('Unknown operational variable');
+  delete s.config.projects.example.githubReadiness;
+  expect(() => store.readOperational(s.config, 'example', s.file)).toThrow('requires githubReadiness');
+});
+
+it('handles missing stores, no store, unsafe paths and write failures', () => {
+  const s = scenario();
+  expect(store.readOperational(s.config, 'example', s.file)).toEqual({});
+  s.config.projects.example.operational = { driver: 'file', path: join(s.config.projects.example.root, 'tracked.yaml') };
+  expect(() => store.readOperational(s.config, 'example', s.file)).toThrow('must be outside');
+  delete s.config.projects.example.operational;
+  expect(store.readOperational(s.config, 'example', s.file)).toEqual({});
+  expect(() => store.writeOperational(s.config, 'example', s.file, 'ci.runners', 2, {})).toThrow('No operational store');
+  s.config.projects.example.operational = { driver: 'file', path: s.store };
+  fs.mkdirSync(s.store);
+  expect(() => store.writeOperational(s.config, 'example', s.file, 'ci.runners', 2, {})).toThrow();
+  expect(fs.readdirSync(s.temp.path).sort()).toEqual(['config.yaml', 'overlay.yaml']);
+});
+
+it('validates the illustrative example and discovers configured throttle keys', async () => {
+  const { readTrackedConfig } = await import('../src/tracked-config.js');
+  const config = readTrackedConfig('examples/factory.yaml');
+  const values = policy.operationalValues(config, 'example');
+  expect(values['capacity.throttle.providers.codex.spendCredits']).toBe(false);
+  expect(Object.keys(values)).toContain('capacity.throttle.github.core.thresholds');
+  expect(() => policy.applyOperational(config, 'example', { 'capacity.throttle.providers.codex.windows': [] })).toThrow();
+});
+
+it('sets and refuses through the GitHub CLI driver before any mutation, with JSON source output', () => {
+  const s = scenario('github-variables');
+  const output: string[] = [];
+  vi.mocked(githubExec).mockReturnValue('');
+  const run = (key: string, value: string) => runCli(['config', 'set', '--project', 'example', '--config', s.file,
+    '--role', 'supervisor', '--session', 'actual', '--key', key, '--value', value, '--format', 'json'], text => output.push(text));
+  for (const [key, value] of [['root', '/bad'], ['ci.runners', '-1']]) {
+    vi.mocked(githubExec).mockClear();
+    expect(() => run(key, value)).toThrow();
+    expect(vi.mocked(githubExec).mock.calls.every(call => !call[1].includes('--method'))).toBe(true);
+  }
+  run('ci.runners', '7');
+  expect(JSON.parse(output.pop()!).values[0]).toEqual({ key: 'ci.runners', value: 7, source: 'github-variables' });
+  vi.mocked(githubExec).mockReturnValue('{"name":"I247_CI_RUNNERS","value":"7"}');
+  expect(configFile.loadConfig(s.file).projects.example.ci.runners).toBe(7);
+  vi.mocked(githubExec).mockReturnValue('{"name":"I247_CI_RUNNERS","value":"0"}');
+  expect(() => configFile.loadConfig(s.file)).toThrow();
+  vi.mocked(githubExec).mockImplementation(() => { throw new Error('transport failure'); });
+  expect(() => configFile.loadConfig(s.file)).toThrow('Operational GitHub store unavailable');
+});
+
+it('keeps one policy snapshot within an invocation and refreshes on the next invocation', () => {
+  const s = scenario();
+  configFile.withConfigSnapshot(() => {
+    expect(configFile.loadConfig(s.file).projects.example.ci.runners).toBe(1);
+    fs.writeFileSync(s.store, 'ci.runners: 8\n');
+    const copy = configFile.loadConfig(s.file);
+    expect(copy.projects.example.ci.runners).toBe(1);
+    copy.projects.example.ci.runners = 99;
+    expect(configFile.loadConfig(s.file).projects.example.ci.runners).toBe(1);
+  });
+  expect(configFile.withConfigSnapshot(() => configFile.loadConfig(s.file)).projects.example.ci.runners).toBe(8);
+});
+
+it('retains shared transport refusals without repeating uncertain GitHub writes', async () => {
+  const s = scenario('github-variables');
+  const { VerbRefusal } = await import('../src/verb-refusal.js');
+  const failure = new VerbRefusal('retry the same command');
+  vi.mocked(githubExec).mockClear().mockImplementation(() => { throw failure; });
+  expect(() => store.writeOperational(s.config, 'example', s.file, 'ci.runners', 2, {})).toThrow(failure);
+  expect(githubExec).toHaveBeenCalledTimes(1);
+});
+
+it('uses only ignored .state files within a project and rejects a tracked state file', async () => {
+  const s = scenario();
+  const { execFileSync } = await import('node:child_process');
+  s.config.projects.example.root = s.temp.path;
+  s.config.projects.example.operational = { driver: 'file', path: '.state/overlay.yaml' };
+  execFileSync('git', ['init', '--quiet', s.temp.path]);
+  fs.writeFileSync(join(s.temp.path, '.gitignore'), '.state/\n');
+  expect(store.readOperational(s.config, 'example', s.file)).toEqual({});
+  store.writeOperational(s.config, 'example', s.file, 'ci.runners', 2, {});
+  expect(store.readOperational(s.config, 'example', s.file)).toEqual({ 'ci.runners': 2 });
+  execFileSync('git', ['-C', s.temp.path, 'add', '--force', '.state/overlay.yaml']);
+  expect(() => store.readOperational(s.config, 'example', s.file)).toThrow('must be outside');
+});
+
+it('supports a file-only project without GitHub readiness', () => {
+  const s = scenario();
+  delete s.config.projects.example.githubReadiness;
+  fs.writeFileSync(s.file, yaml.stringify(s.config));
+  runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual', '--key', 'ci.runners', '--value', '2'], () => {});
+  expect(configFile.loadConfig(s.file).projects.example.ci.runners).toBe(2);
+});
