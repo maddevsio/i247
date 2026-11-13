@@ -79,6 +79,7 @@ function checkInvocation(scenario: Scenario, expected: Scenario['expected'], roo
   expect(result.error).toBeUndefined();
   expect(result.status, result.stderr).toBe(expected.exit);
   if (expected.stderr) expect(result.stderr).toContain(expected.stderr);
+  if (expected.stderr?.startsWith('refused:')) expect(result.stderr.match(/^refused: [^\r\n]+$/gm)).toHaveLength(1);
   if (result.stdout.trim()) {
     const output = JSON.parse(result.stdout);
     expect(outputSchema(scenario.verb, root).safeParse(output).success, result.stdout).toBe(true);
