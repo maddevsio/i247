@@ -43,5 +43,5 @@ export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr 
 }
 
 function dispatchSuggestion(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr: string) {
-  return  pr && ref ? `make ci-dispatch PROJECT=${quote(evidence.project || '<project>')} PR=${quote(pr)} SHA=${quote(evidence.candidate_sha)} REF=${quote(ref)}` : null;
+  return  pr && ref ? `i247 ci-dispatch --project ${quote(evidence.project || '<project>')} --pr ${quote(pr)} --sha ${quote(evidence.candidate_sha)} --ref ${quote(ref)}` : null;
 }

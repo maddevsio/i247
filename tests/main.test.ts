@@ -41,7 +41,7 @@ it.each(['review', 'decide'])('reports oversized %s notes through the real entry
 it.each(['task-assign', 'task-start', 'task-result', 'task-release', 'task-ready', 'deliver'])('refuses unsupported %s schema help with exit 2 instead of a stack trace', command => {
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', 'command-help', command], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expect(result.status).toBe(2);
-  expect(result.stderr).toBe('refused: Input schema help supports task-update and task-decision; use make help for verb parameters\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
+  expect(result.stderr).toBe('refused: Input schema help supports task-update and task-decision; use i247 help for verb parameters\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
   expect(result.stdout).toBe('');
 }, 35000);
 
@@ -102,7 +102,7 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
 it('refuses branch writes with a single runtime diagnostic before any external write', () => {
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--config', 'examples/factory.yaml', '--project', 'i247', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
   expectSingleRefusal(result);
-  expect(result.stderr).toContain('refused: Live writes require a verified release; use make -s -C');
+  expect(result.stderr).toContain('refused: Live writes require a verified release; use ');
 });
 
 

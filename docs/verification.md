@@ -1,7 +1,7 @@
 # Configured verification
 
-Run `make verify ROLE=implementer SESSION=<actual-thread-id> PROJECT=example
-REVISION=<full-sha> CHECK=quality CHECKOUT=<expected-root>` with optional CONFIG.
+Run `i247 verify --role implementer --session <actual-thread-id> --project example
+--revision <full-sha> --check quality --checkout <expected-root>` with optional CONFIG.
 The role must hold the internal verification permission; startup identity never
 comes from operation payload fields. The named check resolves through trusted
 project configuration. Callers cannot supply shell commands or target arguments.

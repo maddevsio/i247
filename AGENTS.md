@@ -4,7 +4,7 @@ Read [principles](docs/principles.md) before starting work.
 
 Read README.md and docs/architecture.md before editing. Generated references
 live in [docs/reference](docs/reference/commands.md); regenerate with `make references`.
-Approved GitHub issues and explicit manual reconciliation define scope. Use Make targets. Work on
+Approved GitHub issues and explicit manual reconciliation define scope. Use i247 for factory verbs and Make targets for repository checks/setup. Work on
 feature branches and open PRs; never push ordinary changes to main.
 
 The coordinator observes, assigns and advances work. Specialists implement,
