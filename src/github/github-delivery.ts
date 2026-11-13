@@ -1,3 +1,4 @@
+import { requireWorkflowScope, mergeGithubDelivery } from './github-delivery-refusal.js';
 import { githubDeliverySnapshot } from './github-delivery-snapshot.js';
 import * as progress from '../cli/command-progress.js';
 import { refreshOtherPrStateLabels } from '../pr/pr-base-labels.js';
@@ -22,7 +23,7 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
   return {
     readiness: () => prepareGithubDelivery(settings, pr, observations),
     freshness: head => mergeVerification.prepareDeliveryMerge(settings, pr, head),
-    merge: head => { githubProcess.githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', head], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
+    merge: head => mergeGithubDelivery(settings, pr, head),
     pull: () => observeDeliveryPull(settings, pr),
     verification: pull => mergeVerification.verifyDeliveryMerge(settings, pr, pull),
     cleanup: head => deleteDeliveredBranch(settings.repository, head),
@@ -64,11 +65,11 @@ function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observatio
 }
 
 function observeReadyDelivery(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
-  if (observations?.candidate) retirePublications(settings, settings.issue);
   let snapshot = githubDeliverySnapshot(settings, pr, observations?.ci);
   const pull = snapshot.facts.pull;
+  if (!pull.merged) requireWorkflowScope(settings, pr);
   if (!pull.merged && (pull.draft || pull.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
-  if (!observations?.candidate && retirePublications(settings, settings.issue)) snapshot = githubDeliverySnapshot(settings, pr, observations?.ci);
+  if (retirePublications(settings, settings.issue)) snapshot = githubDeliverySnapshot(settings, pr, observations?.ci);
   return snapshot;
 }
 

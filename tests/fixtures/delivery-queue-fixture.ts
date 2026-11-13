@@ -103,6 +103,7 @@ function githubResponse(args: ExecArgs, options: ExecOptions) {
   const endpoint = String(args?.[1]);
   const observed = /\/pulls\/(\d+)$/.exec(endpoint);
   if (observed) { queueState.currentPr = Number(observed[1]); queueState.pulls.get(queueState.currentPr)!.base.sha = queueState.liveBase; }
+  if (endpoint.includes('/files?')) return '[]';
   if (queueState.failure === endpoint) throw new Error('unavailable');
   return JSON.stringify(githubResult(endpoint, args, options)) ?? '';
 }

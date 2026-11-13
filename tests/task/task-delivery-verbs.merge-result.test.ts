@@ -1,3 +1,6 @@
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
+import { runCli } from '../../src/cli/cli.js';
+import { fixtureFile } from '../fixtures/task-verb-fixture.js';
 import { assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -118,5 +121,33 @@ it('preserves optional criteria while recovering required evidence for an alread
   c.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'OPTIONAL', meaning: 'Optional report', source: 'result', next: 'Optional', requiredForDelivery: false });
   Object.assign(c.f.pull, { merged: true, state: 'closed' });
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+});
+
+it('names redispatch after a failed merge regenerates the merge commit and retains head evidence', () => {
+  const c = { ...candidate(), regenerated: 'f'.repeat(40) };
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (args?.[0] === 'pr') {
+      c.f.pull.merge_commit_sha = c.regenerated;
+      throw Object.assign(new Error('merge rejected'), { stderr: 'workflow without workflow scope' });
+    }
+    return transport(command, args, options);
+  });
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('If GitHub regenerated the merge commit');
+  expect(c.f.state()).toMatchObject({ decisions: c.before.decisions, progress: c.before.progress,
+    deliveryVerification: { status: 'pending', testedMerge: c.merge } });
+  const observe = vi.mocked(api.ciApi).getMockImplementation()!;
+  vi.mocked(api.ciApi).mockImplementation(endpoint => endpoint.endsWith('/commits/' + c.regenerated)
+    ? { sha: c.regenerated, parents: [{ sha: c.f.pull.base.sha }, { sha: c.head }] } : observe(endpoint));
+  const output = vi.fn();
+  runCli(['task-status', '--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json'], output);
+  expect(JSON.parse(output.mock.calls[0][0]).ci.status).toBe('no-run');
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('ci-dispatch');
+  c.observed.display_title = mergeResultTitle('17', c.regenerated, c.head, c.f.pull.base.sha);
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (args?.[0] === 'pr') { c.f.pull.merged = true; c.f.pull.merge_commit_sha = c.actual; return ''; }
+    return transport(command, args, options);
+  });
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
 });
