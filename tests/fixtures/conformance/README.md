@@ -29,6 +29,14 @@ GitHub replies. `attempts` repeats the same command against retained fixture sta
 uncertain writes may have taken effect before failing. Retrying must observe that
 state. These tests do not claim exactly-once external execution.
 
+Config observations declare `expected.operational` with the config fixture,
+project and recorded override rows. The runner derives all operational keys and
+defaults from the built executable's `config reference --format text`, combines
+them with fixture values and explicit override sources, and compares the complete
+rows exactly by key, value and source (ignoring row order). Optional operational
+fields need no expectation edit when added to a fixture. No `config show` output
+is used to generate expected rows.
+
 The fake `gh` executable occupies the existing transport process boundary. It
 consumes exactly one recorded reply per call and never forwards an unknown call.
 The runner checks the full ordered request list (therefore method, endpoint and
