@@ -48,7 +48,7 @@ it('reads notes and maps meaning arguments, rejecting malformed selectors and ex
   expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/project-24-7', 8, verbState.f.state().assignment!.id, data.actors.implementer, '/worker/result', undefined);
   for (const extra of [[], ['--db', 'forbidden'], ['--summary', 'irrelevant']]) {
     const selected = extra.length ? args : args.slice(0, -2);
-    expect(() => ownerCli.runCli([...selected, ...extra, 'task-start'], () => {})).toThrow('Verb requires');
+    expect(() => ownerCli.runCli([...selected, ...extra, 'task-start'], () => {})).toThrow('schema-valid');
   }
   expect(() => ownerCli.runCli([...args, 'task-start', 'extra'], () => {})).toThrow('Verb requires');
   for (const value of ['0', '-1', '1.5', 'abc']) expect(() => ownerCli.runCli([...args.slice(0, -2), `--issue=${value}`, 'task-start'], () => {})).toThrow('positive integer');
@@ -83,4 +83,10 @@ it.each([false, true])('streams decision progress immediately with quiet=%s and 
   expect(write).toHaveBeenCalledWith('next: reviewer-8: Wait for acceptance\n');
   if (quiet) expect(stderr).not.toHaveBeenCalled();
   else expect(stderr).toHaveBeenCalledWith('review: recording decision\n');
+});
+
+
+it('passes inline decision notes to the owning review validator', () => {
+  const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = 'reviewer';
+  expect(() => ownerCli.runCli([...reviewer, '--pr', '17', '--verdict', 'approve', '--text', 'Independent inline notes', 'review'], () => {})).toThrow('owned');
 });

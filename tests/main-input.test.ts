@@ -7,11 +7,15 @@ import { fixtureFile, expectSingleRefusal, invokeMain } from './main-fixture.js'
 import * as yaml from 'yaml';
 import * as configFile from '../src/config-file.js';
 
-it.each(['task-assign', 'task-start', 'task-result', 'task-release', 'task-ready', 'deliver'])('refuses unsupported %s schema help with exit 2 instead of a stack trace', async command => {
+it.each(['task-assign', 'task-start', 'task-result', 'task-release', 'task-ready', 'deliver'])('exposes %s schema help or refuses unavailable role without a stack trace', async command => {
   const result = await invokeMain(['--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', 'command-help', command]);
-  expect(result.status).toBe(2);
-  expect(result.stderr).toBe('refused: Input schema help supports task-update and task-decision; use i247 help for verb parameters\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');
-  expect(result.stdout).toBe('');
+  if (['task-assign', 'task-release', 'task-ready', 'deliver'].includes(command)) {
+    expectSingleRefusal(result);
+    expect(result.stderr).toContain('Command unavailable for configured role');
+  } else {
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('parameters:');
+  }
 }, 35000);
 
 it.each([

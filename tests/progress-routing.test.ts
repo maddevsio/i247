@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { temporaryDirectory } from './temp-directory.js';
 import { afterEach, expect, test, vi } from 'vitest';
 import { runCli } from '../src/cli.ts';
 import { commandWaiting } from '../src/command-progress.ts';
@@ -22,21 +24,50 @@ test.each([
   vi.useFakeTimers();
   vi.spyOn(performance, 'now').mockImplementation(() => Date.now());
   vi.spyOn(admission, 'admitCliWriter').mockImplementation(() => undefined);
-  vi.spyOn(admission, 'validateCliSelectors').mockImplementation(() => undefined);
   vi.spyOn(throttle, 'withThrottleCommand').mockImplementation((_context, operation) => operation());
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const stdout = vi.fn();
+  const common = ['--config', '/controlled/config.json', '--project', 'example'];
+  const identity = ['--role', 'coordinator', '--session', 'coordinator'];
+  const flags = command === 'harness-update' ? common.slice(0, 2) : command === 'ci-status' ? [...common, '--sha', 'a'.repeat(40)]
+    : command === 'ci-dispatch' ? [...common, '--pr', '17', '--sha', 'a'.repeat(40), '--ref', 'feature']
+    : ['handover', 'deliver-queue'].includes(command) ? [...common, ...identity] : common;
   vi.mocked(handler).mockImplementation(async context => {
     commandWaiting({ what: 'controlled slow dependency' });
     vi.advanceTimersByTime(20000);
     context.output({ unchanged: true }, () => 'same\n');
   });
-  await runCli([command, '--format', 'json'], stdout);
+  await runCli([command, ...flags, '--format', 'json'], stdout);
   expect(stdout).toHaveBeenLastCalledWith('{\n  "unchanged": true\n}\n');
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining('waited 20.0s'));
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining(`${command}: total 20.0s`));
   stderr.mockClear();
-  await runCli([command, '--quiet', '--format', 'json'], stdout);
+  await runCli([command, ...flags, '--quiet', '--format', 'json'], stdout);
   expect(stderr).not.toHaveBeenCalled();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+test.each(['body', 'startup', 'false'] as const)('preserves quiet progress and JSON results with JSON input (%s)', async mode => {
+  vi.useFakeTimers();
+  const directory = temporaryDirectory('quiet-json-');
+  const path = directory.path + '/request.json';
+  const payload = { project: 'example', format: 'json', ...(mode === 'startup' ? {} : { quiet: mode === 'body' }) };
+  writeFileSync(path, JSON.stringify(payload));
+  vi.spyOn(throttle, 'withThrottleCommand').mockImplementation((_context, operation) => operation());
+  vi.mocked(read.showBoard).mockImplementation(context => {
+    commandWaiting({ what: 'controlled observation' });
+    vi.advanceTimersByTime(20000);
+    context.output({ unchanged: true }, () => 'same\n');
+  });
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const stdout = vi.fn();
+  try {
+    await runCli(['board', '--input', path, ...(mode === 'startup' ? ['--quiet'] : [])], stdout);
+    expect(stdout).toHaveBeenCalledWith('{\n  "unchanged": true\n}\n');
+    if (mode === 'false') expect(stderr).toHaveBeenCalledWith(expect.stringContaining('waiting on controlled observation'));
+    else expect(stderr).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    writeFileSync(path, JSON.stringify({ ...payload, quiet: 'true' }));
+    expect(() => runCli(['board', '--input', path], stdout)).toThrow('schema-valid');
+  } finally { directory.remove(); }
 });

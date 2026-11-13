@@ -61,6 +61,7 @@ export function workflowGuidance(context: StartupInputs) {
   const { roleId, config, role, project, selector, decision } = context;
   return {
     threadTitles: 'Title assigned T3 threads with the task-assign alias: <role>-<issue>, with -c<cycle> after the first cycle and -<ordinal> for replacements within a cycle. Never invent the alias. Set delegate_task clientRequestId to this exact assignment alias; reuse it unchanged when retrying the same launch.',
+    inputModes: 'Reads: i247 task-status --project <project> --issue N. Writes: i247 <verb> --role <role> --session <actual-thread> --input request.json (or --input - for stdin). JSON keys match flags; use text for inline notes/task prose, summary for results. Use i247 <verb> --schema for input/output contracts and --help for flags.',
     commands: roleCommands(config, roleId).filter(c => !decision || c.command !== 'i247 review' || decision.guidance === 'code-review'),
     queue: roleId === config.topology.coordinator && project.githubReadiness ? {
       command: `i247 board ${selector}`,

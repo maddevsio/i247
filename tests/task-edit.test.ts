@@ -166,3 +166,10 @@ it('sets exactly one state, preserves other labels and restricts leaving backlog
   s.run(['--state', 'auto']);
   expect(s.f.issues.get(8)!.labels.map(l => l.name)).toEqual(['custom', 'waiting']);
 });
+
+it('validates inline task requirements without a prose file', () => {
+  const s = editing();
+  const base = s.args.filter((_, index) => index !== s.args.indexOf('--input-file') && index !== s.args.indexOf('--input-file') + 1);
+  s.run(['--text', template, '--dry-run', '--format', 'json'], base);
+  expect(JSON.parse(s.output[0])).toMatchObject({ issue: 8, dryRun: true, body: expect.stringContaining('**AC-01**') });
+});

@@ -12,7 +12,6 @@ beforeEach(() => {
   scenario = throttleScenario(40);
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(scenario.config);
   vi.spyOn(admission, 'admitCliWriter').mockImplementation(() => undefined);
-  vi.spyOn(admission, 'validateCliSelectors').mockImplementation(() => undefined);
 });
 afterEach(() => { vi.useRealTimers(); scenario.close(); });
 
@@ -29,7 +28,8 @@ it.each([
   vi.spyOn(verbs, 'runVerbCommand').mockImplementation((_command, _values, _positionals, write) => { write('{"unchanged":true}\n'); });
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const stdout = vi.fn();
-  const pending = runCli([command, '--config', '/controlled/config.json', '--project', 'example', '--format', 'json', ...(quiet ? ['--quiet'] : [])], stdout);
+  const meaning = command === 'deliver' ? ['--pr', '17'] : ['--target-role', 'implementer', '--target-session', 'worker'];
+  const pending = runCli([command, '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', ...meaning, '--config', '/controlled/config.json', '--project', 'example', '--format', 'json', ...(quiet ? ['--quiet'] : [])], stdout);
   const result = rejected ? expect(pending).rejects.toBe(failure) : expect(pending).resolves.toBeUndefined();
   expect(stdout).not.toHaveBeenCalled();
   if (!quiet) {

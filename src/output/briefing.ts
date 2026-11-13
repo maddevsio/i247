@@ -7,11 +7,11 @@ export function renderBriefing(source: ReturnType<typeof startupContext>): strin
   const adrs = (status.adrs ?? []).map((adr: { id: string; title: string }) => `ADR ${adr.id} — ${adr.title}`);
   const policy = Object.entries(status.policy).map(([key, value]) => `policy.${key}: ${value}`);
   const rules = status.operatingRules.map((r: { id: string; state: string; text: string; guidance: string }) => `${r.id} [${r.state}] (${r.guidance}): ${r.text}`);
-  if (status.decisionGuidance) return [`briefing · ${status.role} · ${status.project.id} · language: ${status.project.language}. ${status.artifactGuidance} Trusted command: ${status.runtime}; ${facts({ context }).join('; ')}`, ...adrs, ...rules, ...policy, ...status.decisionGuidance.map((line: string, index: number) => index === 0 ? `${line} ${status.communication}` : line), ...status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`)].join('\n') + `; ${status.cleanup}\n`;
+  if (status.decisionGuidance) return [`briefing · ${status.role} · ${status.project.id} · language: ${status.project.language}. ${status.artifactGuidance} Trusted command: ${status.runtime}; ${facts({ context }).join('; ')}; ${status.inputModes}`, ...adrs, ...rules, ...policy, ...status.decisionGuidance.map((line: string, index: number) => index === 0 ? `${line} ${status.communication}` : line), ...status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`)].join('\n') + `; ${status.cleanup}\n`;
   return text(`briefing · ${status.role} · ${status.project.id}`, {
     adrs, runtime: status.runtime, thread_titles: status.threadTitles, root: status.project.root, language: status.project.language, artifacts: status.artifactGuidance, taskTemplate: status.taskTemplate, taskCreation: status.taskCreation, context, authority: status.authority, admission: status.admission,
     policy: status.policy, operating_rules: rules, communication: status.communication, validation: status.validation, decisionSequence: status.decisionSequence,
-    launch: status.launch, supervision: status.supervision,
+    input_modes: status.inputModes, launch: status.launch, supervision: status.supervision,
     commands: status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`), cleanup: status.cleanup,
   }, status.next) + (status.board ? renderBoard(status.board) : '');
 }
