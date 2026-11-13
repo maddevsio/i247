@@ -1,5 +1,5 @@
 ---
-id: "0036"
+id: "0037"
 title: Validate delivery freshness on the merge result
 status: accepted
 date: 2026-11-13

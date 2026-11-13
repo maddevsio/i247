@@ -91,4 +91,4 @@ compares the PR head, without a base-SHA compare-and-swap. The adapter persists
 the checked base before merge and compares it with the actual squash commit's
 first parent afterward. A mismatch or unavailable proof is warned about and
 recorded; the merge has already happened. Full main-push CI runs on that actual
-commit. See the [delivery freshness decision](adr/active/0036-validate-delivery-freshness-on-the-merge-result.md).
+commit. See the [delivery freshness decision](adr/active/0037-validate-delivery-freshness-on-the-merge-result.md).

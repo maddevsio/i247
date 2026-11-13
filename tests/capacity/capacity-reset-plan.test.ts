@@ -55,3 +55,12 @@ it('uses a fresh timestamp when a live reader omits optional freshness and age m
   quota.observed_at = new Date(throttleNow - 99999999).toISOString();
   expect(() => prepareReset(config, 'example', 'codex', 'id', quota, ledger, true)).toThrow('Fresh known quota');
 });
+
+it('refuses to persist a reset intent while earlier listed credits are available', () => {
+  config.projects.example.capacity.throttle!.providers.codex!.onThreshold = ['credits', 'reset', 'narrow'];
+  quota.ordinary_usage_allowed = false;
+  quota.pools[0].credits = { has_credits: true, unlimited: false, balance: 35900 };
+  const ledger: ResetLedger = { version: 1, attempts: [] };
+  expect(() => prepareReset(config, 'example', 'codex', 'id', quota, ledger, false)).toThrow('No usable reset');
+  expect(ledger.attempts).toEqual([]);
+});
