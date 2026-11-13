@@ -29,9 +29,7 @@ export function showCliCi(context: CliContext) {
     const result = { brief: ciBrief.ciActionableBrief(snapshot, next), ...snapshot, next };
     output(result, () => cliOutput.renderCi(result));
   };
-  let progress = '';
-  if (values.wait) return ciWait.waitForCi(config, request, message => { progress += message; }).then(snapshot => {
-    if (progress) process.stderr.write(progress);
+  if (values.wait) return ciWait.waitForCi(config, request, message => { process.stderr.write(message); }).then(snapshot => {
     finish(snapshot);
     if (snapshot.status !== 'success') process.exitCode = 2;
   });

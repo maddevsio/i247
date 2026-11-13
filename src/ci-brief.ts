@@ -1,3 +1,4 @@
+import { failedStepTail } from './ci-step-failure.js';
 import { githubSpawn as spawnSync, rethrowGithubRateLimit } from './github-process.js';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,6 +32,8 @@ export function ciActionableBrief(evidence: ReturnType<typeof ciSnapshot>, next:
     brief.failed_stage = checkBrief(fallback).failed_stage;
     brief.diagnostic = 'Diagnostic unavailable';
   }
+  const tail = brief.failed_stage ? failedStepTail(evidence) : null;
+  if (tail) brief.diagnostic = tail;
   brief.sha = evidence.candidate_sha;
   brief.status = briefStatus(evidence, report, brief);
   brief.next = evidence.status === 'failure' && report && brief.failed_stage ? `Address ${brief.failed_stage}. ${next.next}` : next.next;

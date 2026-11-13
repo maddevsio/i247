@@ -186,7 +186,7 @@ function taskDiagnostic(config: StatusConfig, observation: TaskObservation, pare
     try {
       const source = issueRequirements(observation.issue.body ?? '');
       const locale = source.startsWith('## Проблема / цель') ? translations.ru : english;
-      taskText(source.trim(), locale);
+      taskText(source.trim(), locale, undefined, source.trim().split('\n').at(-1)!.includes('make quick') ? 'quick' : 'full');
     } catch (error) {
       diagnostic = `not a factory task: ${(error as Error).message}; coordinator: task-edit to the template or relabel`;
     }

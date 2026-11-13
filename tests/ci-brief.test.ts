@@ -1,16 +1,17 @@
 import { spawnSync } from 'node:child_process';
+import { expect, it, vi, afterEach, beforeEach } from 'vitest';
+import * as ci from '../src/ci.js';
+import * as fixtures from './check-fixture.js';
 import { writeFileSync, existsSync } from 'node:fs';
-import { expect, it, vi, afterEach } from 'vitest';
 import { ciActionableBrief, readCheckArtifact } from '../src/ci-brief.js';
-import { ciNext } from '../src/ci.js';
-import { nativeCiEvidence } from './fixture.js';
-import { checkFixture } from './check-fixture.js';
+import * as native from './fixture.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
 afterEach(() => vi.resetAllMocks());
+beforeEach(() => vi.mocked(spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof spawnSync>));
 
 it('reads only the selected run/attempt artifact and always removes temporary evidence', () => {
-  const report = checkFixture();
+  const report = fixtures.checkFixture();
   let directory = '';
   const response = (content: string) => vi.mocked(spawnSync).mockImplementationOnce((_command, args) => {
     directory = String(args!.at(-1)); writeFileSync(`${directory}/ci-result.json`, content);
@@ -30,36 +31,36 @@ it('reads only the selected run/attempt artifact and always removes temporary ev
 });
 
 it('adds an immediate brief without changing native evidence or trusting stale/absent diagnostics', () => {
-  const base = nativeCiEvidence();
+  const base = native.nativeCiEvidence();
   const evidence = { ...base, status: 'success' as ReturnType<typeof import('../src/ci.js').ciSnapshot>['status'],
     jobs: [{ ...base.jobs[0], steps: [{ name: 'Required gate', status: 'completed', conclusion: 'failure' }] }] };
-  const report = checkFixture();
+  const report = fixtures.checkFixture();
   const read = vi.fn(() => report);
-  expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), read)).toMatchObject({ status: 'success', run: '42', attempt: '1' });
+  expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), read)).toMatchObject({ status: 'success', run: '42', attempt: '1' });
   evidence.status = 'failure';
-  expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), read)).toMatchObject({ failed_stage: 'Required gate', diagnostic: 'Diagnostic unavailable' });
-  expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), read).next).not.toContain('Reuse');
+  expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), read)).toMatchObject({ failed_stage: 'Required gate', diagnostic: 'Diagnostic unavailable' });
+  expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), read).next).not.toContain('Reuse');
   report.stages[4].status = 'failed'; report.stages[4].diagnostic = 'Expected 2, received 1';
   evidence.status = 'failure';
-  expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), read)).toMatchObject({ status: 'failure', failed_stage: 'tests', diagnostic: 'Expected 2, received 1' });
-  expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), () => null)).toMatchObject({ status: 'failure', failed_stage: 'Required gate', diagnostic: expect.stringContaining('Diagnostic unavailable') });
+  expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), read)).toMatchObject({ status: 'failure', failed_stage: 'tests', diagnostic: 'Expected 2, received 1' });
+  expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), () => null)).toMatchObject({ status: 'failure', failed_stage: 'Required gate', diagnostic: expect.stringContaining('Diagnostic unavailable') });
   for (const status of ['pending', 'cancelled', 'stale', 'no-run', 'unavailable', 'success'] as const) {
     evidence.status = status;
-    expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), () => null).status).toBe(status === 'pending' ? 'pending' : status === 'cancelled' ? 'failure' : status === 'success' ? 'success' : 'unknown');
+    expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), () => null).status).toBe(status === 'pending' ? 'pending' : status === 'cancelled' ? 'failure' : status === 'success' ? 'success' : 'unknown');
   }
   evidence.status = 'pending'; read.mockClear();
-  expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), read).status).toBe('pending');
+  expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), read).status).toBe('pending');
   expect(read).not.toHaveBeenCalled();
   const absent = { ...evidence, run: null, jobs: [], tested_sha: null, status: 'no-run' as const };
-  expect(ciActionableBrief(absent, ciNext(absent, ''), read)).toMatchObject({ run: 'unavailable', attempt: 'unavailable', identity: ' · aaaaaaa', links: [] });
+  expect(ciActionableBrief(absent, ci.ciNext(absent, ''), read)).toMatchObject({ run: 'unavailable', attempt: 'unavailable', identity: ' · aaaaaaa', links: [] });
   evidence.jobs[0].steps[0].conclusion = 'success';
-  expect(ciActionableBrief(evidence, ciNext(evidence, 'feature'), () => null).failed_stage).toBeNull();
+  expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), () => null).failed_stage).toBeNull();
   const noSteps = { ...evidence, jobs: base.jobs };
-  expect(ciActionableBrief(noSteps, ciNext(noSteps, 'feature'), read).status).toBe('pending');
+  expect(ciActionableBrief(noSteps, ci.ciNext(noSteps, 'feature'), read).status).toBe('pending');
   noSteps.status = 'success';
-  expect(ciActionableBrief(noSteps, ciNext(noSteps, 'feature'), read).status).toBe('success');
+  expect(ciActionableBrief(noSteps, ci.ciNext(noSteps, 'feature'), read).status).toBe('success');
   noSteps.status = 'failure'; noSteps.jobs[0].conclusion = 'failure';
-  expect(ciActionableBrief(noSteps, ciNext(noSteps, 'feature'), read).failed_stage).toBe('check');
+  expect(ciActionableBrief(noSteps, ci.ciNext(noSteps, 'feature'), read).failed_stage).toBe('check');
   const emptySteps = { ...noSteps, jobs: [{ ...noSteps.jobs[0], steps: [] }] };
-  expect(ciActionableBrief(emptySteps, ciNext(emptySteps, 'feature'), () => null).failed_stage).toBe('check');
+  expect(ciActionableBrief(emptySteps, ci.ciNext(emptySteps, 'feature'), () => null).failed_stage).toBe('check');
 });

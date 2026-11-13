@@ -35,3 +35,12 @@ for this repository's runner choice.
 Native run/job timeouts appear in ci-status as failure reason `timed_out`, with
 the existing exact-run retry command. Inspect the timeout before explicitly
 retrying; observation never starts a run.
+
+Project `ci` config defaults to `{ runners: 1, precedence: always, localCheck: full }`.
+`runners` describes workflow capacity; it does not register or select runners.
+`precedence: cancel-when-saturated` counts queued and in-progress workflow runs
+and applies priority cancellation/refusal only at capacity. `never` disables
+precedence. Only identified queued ordinary runs can be cancelled; running work
+is never interrupted. i247 uses two dedicated ARM64 runners with saturation
+precedence and quick local verification. Repository runner variables are managed
+separately by administrators.

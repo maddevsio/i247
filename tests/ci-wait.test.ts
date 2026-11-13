@@ -85,7 +85,7 @@ it('refuses waiting for unrelated commands and advertises the worker chain and c
   }
 });
 
-it('keeps queued progress off stderr when a later WAIT check hits the rate limit', async () => {
+it('streams queued progress before a later WAIT check hits the rate limit', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(run.created_at));
   github('queued', null);
@@ -95,7 +95,7 @@ it('keeps queued progress off stderr when a later WAIT check hits the rate limit
   const refusal = expect(waiting).rejects.toThrow('GitHub rate limit: unknown left, resets unknown');
   await vi.advanceTimersByTimeAsync(15000);
   await refusal;
-  expect(stderr).not.toHaveBeenCalled();
+  expect(stderr).toHaveBeenCalledWith(expect.stringContaining('CI queued'));
 });
 
 it.each([
