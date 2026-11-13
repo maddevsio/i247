@@ -33,7 +33,7 @@ then age. Coordinator briefing includes the same board. Change priority through
 `i247 task-edit ... --priority <configured-name>`, so it survives a coordinator
 restart; chat messages do not change task priority.
 
-Run long commands such as `deliver` directly; do not hide them behind `| tail`.
+Run long commands such as `i247 deliver` directly; do not hide them behind `| tail`.
 Delivery prints each phase start and its elapsed time on stderr, followed by a
 summary of total time and GitHub calls, writes and points. Stdout retains the
 command result (including JSON). Unknown counters are reported as unknown.
