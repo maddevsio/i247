@@ -59,12 +59,12 @@ function precedenceApplies(config: FactoryConfig, projectId: string): boolean {
   if (project.ci.precedence === 'always') return true;
   if (project.ci.precedence === 'never') return false;
   const source = project.githubReadiness!.ciSource!;
-  let active = 0;
+  const active = new Set<number>();
   for (const status of ['queued', 'in_progress']) {
     const runs = z.object({ total_count: z.number().int().nonnegative(), workflow_runs: z.array(z.object({ id: z.number() })) })
       .parse(github(`repos/${source.repository}/actions/workflows/${source.workflow}/runs?status=${status}&per_page=100`));
     if (runs.total_count !== runs.workflow_runs.length) throw new VerbRefusal('CI capacity observation incomplete');
-    active += runs.workflow_runs.length;
+    for (const run of runs.workflow_runs) active.add(run.id);
   }
-  return active >= project.ci.runners;
+  return active.size >= project.ci.runners;
 }
