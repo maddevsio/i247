@@ -1,3 +1,4 @@
+import { templateRequirements } from './template-requirements.js';
 import { maskComments } from './markdown-comments.js';
 export { maskComments } from './markdown-comments.js';
 
@@ -25,13 +26,16 @@ export function managedSection(body: string, start: string, end: string) {
     content: body.slice(markers[0].offset + markers[0].line.length, markers[1].offset) };
 }
 
-/** Use one real canonical heading when present, otherwise all unmanaged issue text. */
+/** Prefer template requirement sections; retain legacy extraction for older issue formats. */
 export function requirementsText(body: string): string {
   for (const [start, end] of [['<!-- project-24-7:metadata:start -->', '<!-- project-24-7:metadata:end -->'], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]) {
     const section = managedSection(body, start, end);
     if (section) body = body.slice(0, section.start) + body.slice(section.end);
   }
-  const headings = markdownLines(maskComments(body)).filter(item => !item.code && /^## (?:Outcome(?: and problem)?|Problem and bounded result)[ \t]*\r?$/.test(item.line));
+  const lines = markdownLines(maskComments(body));
+  const template = templateRequirements(body, lines);
+  if (template !== null) return template;
+  const headings = lines.filter(item => !item.code && /^## (?:Outcome(?: and problem)?|Problem and bounded result)[ \t]*\r?$/.test(item.line));
   if (headings.length === 0) {
     // Managed views add surrounding separators; they must not change the snapshot.
     body = body.trim();
