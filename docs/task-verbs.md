@@ -247,7 +247,7 @@ one host. Writers on different
 hosts or external GitHub clients still require operational single-writer routing;
 GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
 
-`i247 deliver-queue --project id --role coordinator --session actual-thread-id [MAX=n]`
+`i247 deliver-queue --project id --role coordinator --session actual-thread-id [--max n]`
 processes published approved candidates in `projects.<id>.deliveryQueue.priorityLabels`
 order (default: `priority:urgent`, `priority:high`, `priority:medium`, `priority:low`).
 Unlabelled tasks follow labelled tasks; ties use oldest completed approval and then

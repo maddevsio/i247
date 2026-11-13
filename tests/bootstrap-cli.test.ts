@@ -27,7 +27,10 @@ it('exposes CLI help/schema and rejects retired runtime or malformed startup', (
   for (const flag of ['--config','--role','--project']) {
     const missing=args.slice();missing.splice(missing.indexOf(flag),2);
     expect(()=>cli.runCli(['--format', 'json', ...missing,'briefing'],write)).toThrow('requires');
-    expect(()=>cli.runCli(['--format', 'json', ...missing,'command-help','task-decision'],write)).toThrow('requires');
+    if (flag === '--role') {
+      cli.runCli(['--format', 'json', ...missing, 'command-help', 'task-update'], write);
+      expect(JSON.parse(output.pop()!).schema).toBeDefined();
+    } else expect(()=>cli.runCli(['--format', 'json', ...missing,'command-help','task-decision'],write)).toThrow('requires');
   }
   expect(()=>cli.runCli(['--format', 'json', ...args,'command-help'],write)).toThrow('requires');
   expect(()=>cli.runCli(['--format', 'json', ...args,'--session','x','briefing'],write)).toThrow('accepts only');

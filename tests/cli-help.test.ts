@@ -10,6 +10,7 @@ it('shows every catalog verb and its flags without loading configuration or admi
   for (const args of [[], ['--help'], ['help']]) runCli(args, text => output.push(text));
   for (const entry of commandCatalog) {
     expect(output[0]).toContain(entry.name);
+    expect(entry.inputs).not.toMatch(/\b[A-Z][A-Z_]*=/);
     runCli([entry.name, '--help'], text => output.push(text));
     expect(output.at(-1)).toContain(entry.inputs);
   }
@@ -32,4 +33,13 @@ it('routes explicit runtime actions with runtime and revision defaults', () => {
   expect(root).toHaveBeenCalledOnce();
   update.mockImplementation(() => { throw new Error('runtime failed'); });
   expect(() => runCli(['harness-update', '--config', 'example.yaml'], () => {})).toThrow('runtime failed');
+});
+
+it.each(commandCatalog)('parses the advertised $name usage', entry => {
+  const args = entry.inputs.replaceAll('[', '').replaceAll(']', '').split(/\s+/)
+    .map(token => token.split('|')[0]!).map(token => token === '<command>' ? 'task-update' : token);
+  const parsed = cliInput([entry.name, ...args], () => {});
+  const positionals = entry.name === 'command-help' ? ['command-help', 'task-update']
+    : ['task-update', 'task-decision'].includes(entry.name) ? ['github-call', entry.name === 'task-update' ? 'github.update' : 'github.decision'] : [entry.name];
+  expect(parsed.positionals).toEqual(positionals);
 });

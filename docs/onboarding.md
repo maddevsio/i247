@@ -124,7 +124,7 @@ For multiple targets use [two-target.yaml](../examples/two-target.yaml).
 From clean factory main, with the smoke issue/PR selected above:
 
 ```sh
-i247 harness-install --config /srv/factory/notetaker.yaml --ref origin/main HARNESS_RUNTIME=/srv/factory/runtime
+i247 harness-install --config /srv/factory/notetaker.yaml --ref origin/main --runtime /srv/factory/runtime
 /srv/factory/runtime/bin/i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role coordinator
 ```
 
@@ -134,7 +134,7 @@ Smoke's unavailable provider quotas stay unknown. See [runtime details](harness-
 for isolation, comparison and recovery. Explicit updates use the same selectors:
 
 ```sh
-i247 harness-update --config /srv/factory/notetaker.yaml --ref origin/main HARNESS_RUNTIME=/srv/factory/runtime
+i247 harness-update --config /srv/factory/notetaker.yaml --ref origin/main --runtime /srv/factory/runtime
 ```
 
 No automatic update follows a merge. Preserve release/state directories and use

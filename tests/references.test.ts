@@ -22,7 +22,7 @@ it('publishes source-owned fields, existing operation schemas, workflow and modu
   const page = (name: string) => readFileSync(join(root, 'docs/reference', `${name}.md`), 'utf8');
   const commands = page('commands');
   expect(commands).toContain('| task-start |');
-  expect(commands).toContain('<command> --role id --project id [--config path]');
+  expect(commands).toContain('<command> [--role id] --project id [--config path]');
   expect(commands).toContain('## task-decision input');
   expect(commands).toContain('Write only the body in NOTES');
   const configuration = page('configuration');

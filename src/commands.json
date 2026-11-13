@@ -7,7 +7,7 @@
   },
   {
     "name": "command-help",
-    "inputs": "<command> --role id --project id [--config path]",
+    "inputs": "<command> [--role id] --project id [--config path]",
     "description": "Read executable input schema",
     "permission": null
   },
@@ -61,7 +61,7 @@
   },
   {
     "name": "capacity",
-    "inputs": "--role id --session thread [--project id] [--config path]",
+    "inputs": "[--role id --session thread] [--project id] [--config path]",
     "description": "Read advisory capacity; optional project selects timing policy; absent observations stay unknown",
     "permission": "capacity.snapshot"
   },
@@ -157,7 +157,7 @@
   },
   {
     "name": "deliver-queue",
-    "inputs": "--project id --role coordinator --session thread [MAX=n]",
+    "inputs": "--project id --role coordinator --session thread [--max n]",
     "description": "Prepare clean base merges and deliver approved candidates in priority order; report blocked items",
     "permission": "github.update"
   },
@@ -169,7 +169,7 @@
   },
   {
     "name": "finding",
-    "inputs": "--project id --role id --session actual-thread-id --class class --title text --input-file file.md [PROBLEM=text --row N --status fixing|verifying|closed --fixed-by #N --format json]",
+    "inputs": "--project id --role id --session actual-thread-id --class class --title text --input-file file.md [--problem text --row N --status fixing|verifying|closed --fixed-by #N --format json]",
     "description": "Create a finding or append an occurrence",
     "permission": "github.update"
   },

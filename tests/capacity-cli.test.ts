@@ -16,6 +16,10 @@ it('provides a concise authorized CLI command with JSON only and no database', a
   expect(JSON.parse(output[0])).toMatchObject({ source: 'command', products: [{ product: 'codex' }] });
   await cli.runCli([...args, 'capacity'], value => output.push(value));
   expect(output.at(-1)).toContain('capacity available');
+  for (const identity of [[], ['--role', 'coordinator'], ['--session', 'reader']]) {
+    await cli.runCli(['capacity', '--config', path, '--format', 'json', ...identity], value => output.push(value));
+    expect(JSON.parse(output.at(-1)!)).toMatchObject({ source: 'command', products: [{ product: 'codex' }] });
+  }
   for (const invalid of [[], [...args, '--db', '', 'capacity'], [...args, 'capacity', 'extra']]) {
     expect(() => cli.runCli(invalid.length === 0 ? ['capacity'] : invalid, () => {})).toThrow('capacity requires');
   }
