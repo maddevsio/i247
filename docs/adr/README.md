@@ -31,7 +31,8 @@ Record decisions and reasons; copy [the template](template.md) and validate with
 - 0027 — Bind decisions to template requirement sections — github, verification
 - 0028 — Operational configuration stores — configuration
 - 0029 — Use on-demand configuration references — verification, configuration
-- 0030 — Role briefings own communication rules and configured channel languages — cli
 - 0031 — Persist provider read backoff and retain unknown quota evidence — capacity
 - 0032 — Ordered throttle remedies and explicit banked resets — capacity
 - 0033 — Selective CI with explicit skipped phases — ci, verification
+- 0034 — Queue and urgent steer preserve role communication guidance — cli, roles
+- 0035 — Supervisor briefing owns startup and supervision guidance — roles, configuration

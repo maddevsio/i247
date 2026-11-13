@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { supervisorGuidance } from '../../src/config/supervisor-guidance.js';
 import { expect, it } from 'vitest';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { parseConfig } from '../../src/config/config.js';
@@ -45,4 +48,68 @@ it.each([null, {}, { threadId: '' }, { threadId: '   ' }, { threadId: 42 }, { th
   const config = configuration();
   const projects = { ...config.projects, example: { ...config.projects.example, supervisor } };
   expect(() => parseConfig({ ...config, projects })).toThrow();
+});
+
+it('starts a supervisor from rendered guidance without worker validation', () => {
+  const config = configuration();
+  config.projects.example.ci.localCheck = 'quick';
+  delete config.projects.example.supervision;
+  const source = startupContext(config, 'supervisor', 'example');
+  const context = JSON.parse(source);
+  const text = renderBriefing(source);
+  for (const phrase of [
+    'Read i247 briefing --role supervisor, then .state/root-handover.md',
+    'On each T3 supervision tick', 'CI/review/acceptance blockers',
+    'open → fixing → verifying → closed', 'i247 finding',
+    'On owner stop', 'safe points', 'disable coordinator and supervision ticks',
+    'On owner resume', 're-enable the existing T3 ticks', 'wake the coordinator',
+    'main checkout is read-only', 'i247 adr list/show/new/check',
+    'Whoever trips a gate fixes it', 'backlog are supervisor decisions',
+    ..."about every 2 hours|coordinator turn rate since the previous load check|conflict hotspots and top files|git show --remerge-diff --name-only|last day's merges|CI step times from the latest green main run|slowest test files|Record the result in .state/root-handover.md|append saturation facts to finding #147|through i247 finding with evidence|send the owner one reminder line".split('|'),
+    ...'When owner decisions or the process change|supervisor may change the coordinator tick and its own supervision tick|prompt, interval, on/off|through T3 schedule_task|Keep the coordinator tick consistent with the briefing|record every tick change in .state/root-handover.md'.split('|'),
+  ]) expect(text).toContain(phrase);
+  for (const instruction of [...Object.values(context.supervision.loadCheck), ...Object.values(context.supervision.control)] as string[]) {
+    expect(text.split(instruction)).toHaveLength(2);
+  }
+  expect(context.validation).toEqual({ identity: expect.stringContaining('--role supervisor') });
+  for (const phrase of ['make quick', 'ci-status --sha', 'validation.attachments', 'no ADR authoring command']) {
+    expect(text).not.toContain(phrase);
+  }
+  expect(context.supervision.maxActiveImplementers).toContain('unknown');
+  expect(context.supervision.featureFreeze).toContain('unknown');
+  config.projects.example.supervision = {};
+  expect(JSON.parse(startupContext(config, 'supervisor', 'example')).supervision).toMatchObject({
+    maxActiveImplementers: expect.stringContaining('unknown'), featureFreeze: expect.stringContaining('unknown'),
+  });
+});
+
+it('renders owner policy values from config independently for each project', () => {
+  const config = configuration();
+  config.projects.other = { ...config.projects.example, supervision: { maxActiveImplementers: 7, featureFreeze: true } };
+  config.projects.example.supervision = { maxActiveImplementers: 2, featureFreeze: false };
+  const parsed = parseConfig(config);
+  for (const [project, cap, freeze] of [['example', 2, false], ['other', 7, true]] as const) {
+    const source = startupContext(parsed, 'supervisor', project);
+    const context = JSON.parse(source);
+    expect(context.supervision).toMatchObject({ maxActiveImplementers: cap, featureFreeze: freeze });
+    const text = renderBriefing(source);
+    expect(text).toContain(`supervision.maxActiveImplementers: ${cap}`);
+    expect(text).toContain(`supervision.featureFreeze: ${freeze}`);
+  }
+});
+
+it.each([{ maxActiveImplementers: 0 }, { maxActiveImplementers: 1.5 }, { featureFreeze: 'yes' }, { unknown: true }])('rejects invalid supervision policy %j', supervision => {
+  const config = configuration();
+  expect(() => parseConfig({ ...config, projects: { example: { ...config.projects.example, supervision } } })).toThrow();
+});
+
+it('uses the canonical role guidance and existing configured context paths', () => {
+  const config = configuration();
+  const context = JSON.parse(startupContext(config, 'supervisor', 'example'));
+  expect(context.supervision).toMatchObject(supervisorGuidance);
+  for (const path of Object.values(context.project.context) as string[]) {
+    expect(existsSync(resolve(config.projects.example.root, path))).toBe(true);
+  }
+  expect(context.project.context.reference).toBe('docs/interfaces.md');
+  expect(renderBriefing(JSON.stringify(context))).not.toContain('docs/reference/commands.md');
 });
