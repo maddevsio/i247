@@ -34,4 +34,4 @@ superseded_by: null
 ## Consequences
 
 - Roles docs and config — describe supervisor separately from the owner.
-- Supervisor briefing — follow-up task.
+- Supervisor briefing and onboarding — describe duties, limits and supported commands (#296).

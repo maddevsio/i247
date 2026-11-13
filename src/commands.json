@@ -133,8 +133,8 @@
   },
   {
     "name": "task-new",
-    "inputs": "PROJECT=id ROLE=coordinator SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M FOUND_IN=#N BLOCKS=#N PRIORITY=name STATE=ready|auto|backlog DRY_RUN=1 FORMAT=text|json]",
-    "description": "Create a task through the validated template (coordinator only)",
+    "inputs": "PROJECT=id ROLE=coordinator|supervisor SESSION=actual-thread-id TITLE=text INPUT=file.md [PARENT=#N DEPENDS=#N,#M FOUND_IN=#N BLOCKS=#N PRIORITY=name STATE=ready|auto|backlog DRY_RUN=1 FORMAT=text|json]",
+    "description": "Create a task through the validated template (supervisor or coordinator)",
     "permission": "github.update"
   },
   {
@@ -151,8 +151,8 @@
   },
   {
     "name": "task-edit",
-    "inputs": "PROJECT=id ROLE=coordinator|root SESSION=actual-thread-id ISSUE=N [INPUT=file.md] [PRIORITY=name STATE=auto|backlog DRY_RUN=1 FORMAT=text|json]",
-    "description": "Edit requirements or state preserving metadata; only root may leave backlog",
+    "inputs": "PROJECT=id ROLE=coordinator|supervisor SESSION=actual-thread-id ISSUE=N [INPUT=file.md] [PRIORITY=name STATE=auto|backlog DRY_RUN=1 FORMAT=text|json]",
+    "description": "Edit requirements or state preserving metadata; only supervisor may leave backlog",
     "permission": "github.update"
   },
   {

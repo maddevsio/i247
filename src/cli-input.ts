@@ -19,6 +19,7 @@ export function cliInput(args: string[], write: (text: string) => void) {
     Object.assign(values, makeInput.makeTextValues(command, process.env));
     delete values['make-env'];
   }
+  if ([values.role, values['target-role']].includes('root')) throw new VerbRefusal('Role root was renamed; use supervisor');
   if (values.project === 'sample') throw new VerbRefusal('PROJECT=sample was renamed; use PROJECT=i247');
   if (values.format !== undefined && !['text', 'json', 'brief', 'markdown'].includes(values.format)) throw new VerbRefusal('Output format must be text or json (brief/markdown alias text)');
   const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
