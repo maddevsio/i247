@@ -46,10 +46,10 @@ projects:
         until: "#125"
         source: "supervisor 2026-11-11"
     supervisor:
-      threadId: d69972c8-156d-496e-a796-b03d90d7ad44
+      threadId: mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030
     deliveryAuthority:
       kind: delegated-product-owner
-      threadId: d69972c8-156d-496e-a796-b03d90d7ad44
+      threadId: mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030
       scope: Current user-approved GitHub tasks and explicit manual reconciliation for
         i247; supervisor accepts scope and product decisions.
     verification:

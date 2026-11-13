@@ -20,13 +20,14 @@ unknown `I247_` variables and invalid values refuse rather than falling back.
 GitHub variable reads use the shared metered transport with pagination.
 Read/write permissions for Actions repository variables are required.
 
-Operational keys are `ci.runners`, `ci.precedence`, each configured provider's
+Operational keys include configured `supervisor.threadId` and
+`deliveryAuthority.threadId` routing addresses, `ci.runners`, `ci.precedence`, each configured provider's
 `capacity.throttle.providers.<provider>.spendCredits` and `.windows`, plus
 `capacity.throttle.github.core.thresholds` and `.graphql.thresholds` where
 configured. Window arrays include minute selectors and entry/recovery thresholds;
 threshold rows include the narrow strategy's positive `maxImplementers` cap.
 Arrays replace as a unit so cross-field constraints remain enforceable. Only
-already configured provider/bucket keys are eligible. These values tune running
+already configured provider/bucket keys are eligible. These values tune routing and running
 capacity; verification limits and delivery gates remain structural.
 
 ```sh

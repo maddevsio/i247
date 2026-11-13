@@ -93,10 +93,10 @@ export const configSchema = z.strictObject({
       })).refine(values => unique(Object.values(values).flatMap(v => v.roles)), 'Each decision role must select one purpose').optional(),
       taskDefaults: z.strictObject({ scopeLabel: text, outcomes: outcomeRows }).optional(),
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional(),
-    supervisor: z.strictObject({ threadId: z.string().trim().min(1) }).optional(),
+    supervisor: z.strictObject({ threadId: z.string().trim().min(1).meta({ operational: true }) }).optional(),
     deliveryAuthority: z.strictObject({
       kind: z.literal('delegated-product-owner'),
-      threadId: z.string().trim().min(1),
+      threadId: z.string().trim().min(1).meta({ operational: true }),
       scope: z.string().trim().min(1),
     }).optional(),
   })).refine(nonempty, 'At least one project is required'),

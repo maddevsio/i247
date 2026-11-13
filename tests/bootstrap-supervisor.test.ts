@@ -15,12 +15,12 @@ it('routes coordinator blocking questions to the configured supervisor in JSON a
   const source = startupContext(parsed, 'dispatcher', 'example');
   const context = JSON.parse(source);
   expect(context.communication).toBe('Send blocking questions to the supervisor role via t3_thread_send, threadId: supervisor-role-thread.');
-  expect(context.coordinationPolicy.toolCancellation).toBe(context.validation.toolCancellation);
-  expect(context.validation.toolCancellation).toBe('See docs/coordinator-entry.md#tool-cancellation for the current transport workaround.');
+  expect(context.coordinationPolicy).not.toHaveProperty('toolCancellation');
+  expect(context.validation).not.toHaveProperty('toolCancellation');
   expect(context.coordinationPolicy.intervention).toContain('Honor direct user intervention, including pause/stop.');
   const text = renderBriefing(source);
   expect(text).toContain(`communication: ${context.communication}`);
-  expect(text).toContain(`validation.toolCancellation: ${context.validation.toolCancellation}`);
+  expect(text).toContain(`communication_workaround: ${context.communicationWorkaround}`);
   const worker = JSON.parse(startupContext(parsed, 'implementer', 'example'));
   expect(worker.communication).toContain('Questions go to your coordinator');
   expect(worker.validation.toolCancellation).toBeUndefined();

@@ -20,8 +20,8 @@ it('renders common and only applicable role rules in JSON and every text format'
     const expected = catalog.filter(rule => rule.appliesTo === 'all' || rule.appliesTo === kind);
     expect(status.communicationRules).toEqual(expected);
     const text = rendered(source);
-    for (const rule of catalog) expect(text.includes(rule.text)).toBe(expected.includes(rule));
-    expect(text).toContain('docs/coordinator-entry.md#tool-cancellation');
+    for (const rule of catalog) expect(text.split(rule.text).length - 1).toBe(expected.includes(rule) ? 1 : 0);
+    for (const output of [source, text]) expect(output.split('docs/coordinator-entry.md#tool-cancellation')).toHaveLength(2);
     expect(text).toContain(`Communication languages: replies ${role === 'supervisor' ? 'ru' : 'en'}; agents en; artifacts en.`);
   }
 });
@@ -40,8 +40,13 @@ it('resolves project defaults, role replies and agent-channel overrides independ
   }
   const factory = configFiles.readTrackedConfig('config/i247.yaml');
   factory.projects.i247.operatingRules = []; // Language checks do not observe live expiry issues.
+  const supervisor = 'mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030';
+  expect(factory.projects.i247.supervisor?.threadId).toBe(supervisor);
+  expect(factory.projects.i247.deliveryAuthority?.threadId).toBe(supervisor);
   for (const role of Object.keys(factory.roles)) {
-    expect(JSON.parse(bootstrap.startupContext(factory, role, 'i247')).communicationLanguages).toEqual({
+    const source = bootstrap.startupContext(factory, role, 'i247');
+    if (role === 'coordinator') expect(rendered(source)).toContain(`threadId: ${supervisor}`);
+    expect(JSON.parse(source).communicationLanguages).toEqual({
       replies: role === 'supervisor' ? 'ru' : 'en', agents: 'en', artifacts: 'en',
     });
   }
