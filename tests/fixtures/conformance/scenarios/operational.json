@@ -32,7 +32,12 @@
           "coordinator": {
             "profile": "default",
             "permissions": [
-              "github.update"
+              "github.update",
+              "config.operational",
+              "task.create",
+              "task.edit",
+              "finding.write",
+              "task.triage"
             ]
           }
         },
@@ -258,14 +263,26 @@
             "profile": "supervisor",
             "permissions": [
               "capacity.snapshot",
-              "github.update"
+              "github.update",
+              "config.operational",
+              "task.create",
+              "task.edit",
+              "finding.write",
+              "task.triage",
+              "task.backlog",
+              "supervision.read"
             ]
           },
           "coordinator": {
             "profile": "coordinator",
             "permissions": [
               "github.update",
-              "capacity.snapshot"
+              "capacity.snapshot",
+              "config.operational",
+              "task.create",
+              "task.edit",
+              "finding.write",
+              "task.triage"
             ]
           },
           "implementer": {

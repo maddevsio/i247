@@ -142,6 +142,7 @@ profiles:
     provider: codex
     model: gpt-6.1-sol
     effort: medium
+
 roles:
   supervisor:
     language: ru
@@ -150,11 +151,23 @@ roles:
     permissions:
       - capacity.snapshot
       - github.update
+      - config.operational
+      - task.create
+      - task.edit
+      - finding.write
+      - task.triage
+      - task.backlog
+      - supervision.read
   coordinator:
     language: en
     profile: coordinator
     permissions:
       - github.update
+      - config.operational
+      - task.create
+      - task.edit
+      - finding.write
+      - task.triage
       - capacity.snapshot
   implementer:
     language: en

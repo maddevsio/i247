@@ -72,16 +72,29 @@ profiles:
     provider: codex
     effort: high
     model: configured-in-t3
+
 roles:
   supervisor:
     profile: supervisor
     permissions:
       - github.update
+      - config.operational
+      - task.create
+      - task.edit
+      - finding.write
+      - task.triage
+      - task.backlog
+      - supervision.read
       - capacity.snapshot
   coordinator:
     profile: coordinator
     permissions:
       - github.update
+      - config.operational
+      - task.create
+      - task.edit
+      - finding.write
+      - task.triage
       - capacity.snapshot
   implementer:
     profile: default

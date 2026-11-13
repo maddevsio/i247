@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefing } from '../../src/output/briefing.js';
+import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { configuration, nativeCiEvidence } from '../fixtures/fixture.js';
 import { ciNext } from '../../src/ci/ci.js';
 import { ciActionableBrief } from '../../src/ci/ci-brief.js';
@@ -91,7 +92,28 @@ it('keeps product briefing within ten lines and makes human handoff explicit onl
 
 it('advertises finding to a configured supervisor with publication authority', () => {
   const config = configuration();
-  config.roles.supervisor = { profile: config.roles.coordinator.profile, permissions: ['github.update'] };
+  config.roles.supervisor = { profile: config.roles.coordinator.profile, permissions: ['github.update', 'finding.write', 'supervision.read'] };
   const source = startupContext(config, 'supervisor', 'example');
   expect(JSON.parse(source).commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
+});
+
+it('keeps command grants and supervisor sections with renamed roles and explicit permissions', () => {
+  const original = configuration();
+  const renamed = structuredClone(original);
+  const names = roleFixture.renameRoles(renamed);
+  for (const [before, after] of Object.entries(names)) {
+    const expected = JSON.parse(startupContext(original, before, 'example'));
+    const actual = JSON.parse(startupContext(renamed, after, 'example'));
+    expect(actual.commands).toEqual(expected.commands);
+    expect(actual.supervision).toEqual(expected.supervision);
+    expect(actual.communicationRules).toEqual(expected.communicationRules);
+  }
+  renamed.roles.supervisor = { profile: original.roles.supervisor.profile, permissions: ['github.update'] };
+  const unprivileged = JSON.parse(startupContext(renamed, 'supervisor', 'example'));
+  expect(unprivileged.supervision).toBeNull();
+  expect(unprivileged.taskCreation).toBeNull();
+  expect(unprivileged.commands.map((entry: { command: string }) => entry.command)).not.toContain('i247 finding');
+  renamed.roles.supervisor.permissions = ['finding.write'];
+  const noWrite = JSON.parse(startupContext(renamed, 'supervisor', 'example'));
+  expect(noWrite.commands.map((entry: { command: string }) => entry.command)).not.toContain('i247 finding');
 });

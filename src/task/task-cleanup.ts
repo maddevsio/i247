@@ -21,7 +21,7 @@ export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: stri
 }
 
 function cleanupCandidate(config: FactoryConfig, actor: Actor, projectId: string, issue: number) {
-  authorize(config, actor, actor.role === 'implementer' ? 'work.submit' : 'github.decision');
+  authorize(config, actor, Object.hasOwn(config.roles, actor.role) && config.roles[actor.role].permissions.includes('work.submit') ? 'work.submit' : 'github.decision');
   const contract = Object.hasOwn(config.projects, projectId) ? config.projects[projectId].githubReadiness : undefined;
   if (!contract) throw new VerbRefusal('Project has no GitHub BODY contract');
   const settings = readinessForIssue(contract, issue);

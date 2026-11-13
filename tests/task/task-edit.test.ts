@@ -1,3 +1,4 @@
+import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { editing, execution, template } from '../fixtures/task-edit-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import { execFileSync } from 'node:child_process';
@@ -153,8 +154,8 @@ it('sets exactly one state, preserves other labels and restricts leaving backlog
   expect(s.f.issues.get(8)!.labels.map(l => l.name)).toEqual(['custom', 'backlog']);
   s.run(['--state', 'backlog']);
   const writes = s.f.calls.filter(c => c.patch).length;
-  expect(() => s.run(['--state', 'auto'])).toThrow('Only supervisor may leave backlog');
-  expect(() => s.run()).toThrow('Only supervisor may leave backlog');
+  expect(() => s.run(['--state', 'auto'])).toThrow('Forbidden: task.backlog');
+  expect(() => s.run()).toThrow('Forbidden: task.backlog');
   expect(() => s.run(['--state', 'waiting'])).toThrow('STATE must be');
   expect(s.f.calls.filter(c => c.patch)).toHaveLength(writes);
   const supervisorArgs = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'supervisor' : a);
@@ -172,4 +173,19 @@ it('validates inline task requirements without a prose file', () => {
   const base = s.args.filter((_, index) => index !== s.args.indexOf('--input-file') && index !== s.args.indexOf('--input-file') + 1);
   s.run(['--text', template, '--dry-run', '--format', 'json'], base);
   expect(JSON.parse(s.output[0])).toMatchObject({ issue: 8, dryRun: true, body: expect.stringContaining('**AC-01**') });
+});
+
+it('binds task editing and backlog admission to capabilities after all roles are renamed', () => {
+  const s = editing();
+  renameRoles(s.f.config);
+  const actorAt = s.args.indexOf('--role') + 1;
+  const args = s.args.map((value, index) => index === actorAt ? 'steward' : value);
+  const persist = () => files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  s.f.issues.get(8)!.labels = [{ name: 'backlog' }];
+  persist();
+  s.run(['--state', 'auto'], args);
+  expect(s.f.issues.get(8)!.labels.map(label => label.name)).toContain('ready');
+  s.f.config.roles.steward.permissions = ['github.update'];
+  persist();
+  expect(() => s.run([], args)).toThrow('Forbidden: task.edit');
 });
