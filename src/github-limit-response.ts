@@ -10,9 +10,9 @@ export function githubRefusal(value: unknown, request: GithubRequest, failed: bo
   const errors = responseErrors(body);
   const unsuccessful = failed || typeof value !== 'string' && result?.status !== 0;
   const rate = rateLimited(errors, stderr, header, unsuccessful);
-  const timeout = request.transport === 'GraphQL' && unsuccessful && /timeout|timed out|HTTP 50[24]/i.test(stderr + String(value));
+  const transient = unsuccessful && /ETIMEDOUT|timeout|timed? out|TLS handshake|HTTP(?:\/\S+)?\s+5[0-9]{2}\b/i.test(header + '\n' + stderr + '\n' + String(value));
   const success = !unsuccessful && !errors.length;
-  return { rate, timeout, success, header, graphql: request.transport === 'GraphQL' };
+  return { rate, transient, success, header, graphql: request.transport === 'GraphQL' };
 }
 export function refusalDelay(header: string, backoff: number, now: number) {
   const retry = /retry-after:\s*([^\r\n]+)/i.exec(header)?.[1];
@@ -31,6 +31,6 @@ function responseErrors(body: string): { type?: string; message?: string }[] {
 
 function rateLimited(errors: { type?: string; message?: string }[], stderr: string, header: string, failed: boolean) {
   return errors.some(error => error.type === 'RATE_LIMITED' || /secondary rate limit/i.test(error.message ?? ''))
-    || failed && /rate.?limit|secondary/i.test(stderr) || /retry-after:/i.test(header)
+    || failed && /rate.?limit|secondary/i.test(stderr) || /retry-after:/i.test(header) && !/^HTTP[^\n]*\b5[0-9]{2}\b/.test(header)
     || /^HTTP[^\n]*\b(?:403|429)\b/.test(header) && /x-ratelimit-remaining:\s*0\b/i.test(header);
 }

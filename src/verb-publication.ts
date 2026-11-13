@@ -53,11 +53,10 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   const issue = () => z.object({ state: z.string() }).parse(github(`${root}/issues/${settings.issue}`));
   if (issue().state !== 'closed') githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   if (issue().state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
-  syncIssueStateLabel(settings);
   recordDelivery(settings, pr, after.head.sha, root);
-  refreshOtherPrStateLabels(settings, pr, after.base.ref);
+  const refreshError = refreshDeliveredLabels(settings, pr, after.base.ref);
   const { promoted, deferred, discoveryError } = readyDependents(settings);
-  return { promoted, deferred, discoveryError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
+  return { promoted, deferred, discoveryError, refreshError, branchCleanup, command: 'deliver', requestId: `deliver-${settings.issue}-${pr}-${after.head.sha}`, head: after.head.sha, merged: true, closed: true, next: `${branchCleanup}; report verified merge and issue closure to the coordinator; ready: ${promoted.map(number => '#' + number).join(', ') || 'none'}` };
 }
 
 function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, root: string) {
@@ -73,5 +72,18 @@ function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, root
     if (z.object({ body: z.string() }).parse(github(endpoint)).body !== beforeBody) throw new VerbRefusal('Issue changed before delivery record; retry deliver');
     github(endpoint, { body });
     if (z.object({ body: z.string() }).parse(github(endpoint)).body !== body) throw new VerbRefusal('Delivery record readback mismatch; retry deliver');
+  }
+}
+
+function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: string) {
+  let target: 'issue' | 'prs' = 'issue';
+  try {
+    syncIssueStateLabel(settings);
+    target = 'prs';
+    refreshOtherPrStateLabels(settings, pr, base);
+    return null;
+  } catch (error) {
+    if (!(error instanceof githubProcess.GithubTransient)) throw error;
+    return { target, message: error.message };
   }
 }
