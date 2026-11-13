@@ -1570,46 +1570,6 @@
     "stderr": ""
   },
   "e02aa42593180236": "Human context before readiness.\n\n<!-- project-24-7:readiness:start -->\n## Readiness\n\n**Draft — slice rework/verification pending.**\n**Scope:** Issue-scoped task delivery; native closure does not prove criteria\n**Owner:** worker\n**Wait:** No scoped evidence blockers; publication requires verification.\n**Next:** Verify publication and obtain any separate product decision before merge.\n**Publication:** No pending publication observed\n**Worker declaration (historical):** Discovery outage candidate; next: Independent review and acceptance of this candidate\n\n**✅ scoped checks complete — product decision and merge permission are separate.** Candidate: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; work cycle: 1.\n\n| Criterion | Status | Evidence owner / SHA / cycle / references | Next action |\n| --- | --- | --- | --- |\n| SCOPE — Bounded proof | ✅ passed — worker result: Discovery outage candidate | implementer / worker; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; [evidence](https://github.com/maddevsio/project-24-7/pull/17), [evidence](https://github.com/run/42) | No action for this scoped criterion |\n| REVIEW — Independent review (optional criterion) | ❔ unknown — independent review missing | Independent reviewer; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; missing; expected source: [source](https://github.com/maddevsio/project-24-7/issues/8) | Review candidate |\n| ACCEPTANCE — Independent acceptance (optional criterion) | ❔ unknown — independent decision required | Assigned evidence owner; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; missing; expected source: [source](https://github.com/maddevsio/project-24-7/issues/8) | Accept candidate |\n<!-- project-24-7:readiness:end -->\n",
-  "df8df62d135c0029": {
-    "labels": [],
-    "number": 17,
-    "body": {
-      "$fixture": "e02aa42593180236"
-    },
-    "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
-    "base": {
-      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "ref": "main"
-    },
-    "draft": false,
-    "state": "open",
-    "merged": false,
-    "mergeable": true,
-    "mergeable_state": "clean",
-    "merge_commit_sha": null,
-    "head": {
-      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "ref": "feature/task",
-      "repo": {
-        "full_name": "maddevsio/project-24-7"
-      }
-    },
-    "user": {
-      "login": "author"
-    }
-  },
-  "9fc2a16c1442e31e": {
-    "args": [
-      "api",
-      "repos/maddevsio/project-24-7/pulls/17"
-    ],
-    "input": "",
-    "stdout": {
-      "$fixture": "df8df62d135c0029"
-    },
-    "exit": 0,
-    "stderr": ""
-  },
   "3a421ada8bfadd8b": "{\"body\":\"Human context before readiness.\\n\\n<!-- project-24-7:readiness:start -->\\n## Readiness\\n\\n**Open — PR scope.**\\n**Scope:** Issue-scoped task delivery; native closure does not prove criteria\\n**Owner:** worker\\n**Wait:** No scoped evidence blockers; publication requires verification.\\n**Next:** Verify publication and obtain any separate product decision before merge.\\n**Publication:** No pending publication observed\\n**Worker declaration (historical):** Discovery outage candidate; next: Independent review and acceptance of this candidate\\n\\n**✅ scoped checks complete — product decision and merge permission are separate.** Candidate: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; work cycle: 1.\\n\\n| Criterion | Status | Evidence owner / SHA / cycle / references | Next action |\\n| --- | --- | --- | --- |\\n| SCOPE — Bounded proof | ✅ passed — worker result: Discovery outage candidate | implementer / worker; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; [evidence](https://github.com/maddevsio/project-24-7/pull/17), [evidence](https://github.com/run/42) | No action for this scoped criterion |\\n| REVIEW — Independent review (optional criterion) | ❔ unknown — independent review missing | Independent reviewer; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; missing; expected source: [source](https://github.com/maddevsio/project-24-7/issues/8) | Review candidate |\\n| ACCEPTANCE — Independent acceptance (optional criterion) | ❔ unknown — independent decision required | Assigned evidence owner; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; missing; expected source: [source](https://github.com/maddevsio/project-24-7/issues/8) | Accept candidate |\\n<!-- project-24-7:readiness:end -->\\n\"}",
   "fcd46be8f61793ca": "Human context before readiness.\n\n<!-- project-24-7:readiness:start -->\n## Readiness\n\n**Open — PR scope.**\n**Scope:** Issue-scoped task delivery; native closure does not prove criteria\n**Owner:** worker\n**Wait:** No scoped evidence blockers; publication requires verification.\n**Next:** Verify publication and obtain any separate product decision before merge.\n**Publication:** No pending publication observed\n**Worker declaration (historical):** Discovery outage candidate; next: Independent review and acceptance of this candidate\n\n**✅ scoped checks complete — product decision and merge permission are separate.** Candidate: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; work cycle: 1.\n\n| Criterion | Status | Evidence owner / SHA / cycle / references | Next action |\n| --- | --- | --- | --- |\n| SCOPE — Bounded proof | ✅ passed — worker result: Discovery outage candidate | implementer / worker; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; [evidence](https://github.com/maddevsio/project-24-7/pull/17), [evidence](https://github.com/run/42) | No action for this scoped criterion |\n| REVIEW — Independent review (optional criterion) | ❔ unknown — independent review missing | Independent reviewer; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; missing; expected source: [source](https://github.com/maddevsio/project-24-7/issues/8) | Review candidate |\n| ACCEPTANCE — Independent acceptance (optional criterion) | ❔ unknown — independent decision required | Assigned evidence owner; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; missing; expected source: [source](https://github.com/maddevsio/project-24-7/issues/8) | Accept candidate |\n<!-- project-24-7:readiness:end -->\n",
   "c0a602da49713897": {
@@ -5211,5 +5171,751 @@
     "config.json": {
       "$fixture": "ec62ad4a14856aff"
     }
+  },
+  "76740336f2bdc78d": "{\"query\":\"query($owner:String!,$name:String!){viewer{login} repository(owner:$owner,name:$name){\\n    issue(number:8){number body url}\\n    defaultBranchRef{compare(headRef:\\\"refs/pull/17/head\\\"){behindBy headTarget{oid}}}\\n    pullRequest(number:17){id number body url state isDraft merged mergeCommit{oid}\\n headRefOid headRefName baseRefOid baseRefName author{login} mergeable mergeStateStatus\\n labels(first:20){pageInfo{hasNextPage endCursor} nodes{name}} headRepository{nameWithOwner}\\n      reviews(first:100){pageInfo{hasNextPage} nodes{url state author{login} commit{oid}}}\\n      commits(last:1){pageInfo{hasNextPage} nodes{commit{oid checkSuites(first:5){pageInfo{hasNextPage} nodes{\\n app{slug} status conclusion createdAt updatedAt\\n workflowRun{url event runAttempt createdAt updatedAt file{path} workflow{name}}\\n checkRuns(first:10){pageInfo{hasNextPage} nodes{name status conclusion startedAt completedAt detailsUrl url}}\\n}}}}}\\n    }\\n  } rateLimit{cost remaining resetAt}}\",\"variables\":{\"owner\":\"maddevsio\",\"name\":\"project-24-7\"}}",
+  "07d3be91e1959311": {
+    "number": 8,
+    "body": {
+      "$fixture": "7816c26e6ad60187"
+    },
+    "url": "https://github.com/maddevsio/project-24-7/issues/8"
+  },
+  "f9fe90c7a7bd9f8a": {
+    "nodes": [
+      {
+        "url": "https://github.com/maddevsio/project-24-7/actions/runs/1",
+        "name": "check",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "startedAt": null,
+        "completedAt": null,
+        "detailsUrl": "https://github.com/maddevsio/project-24-7/actions/runs/1"
+      }
+    ],
+    "pageInfo": {
+      "hasNextPage": false
+    }
+  },
+  "c47de7b0b5483adb": {
+    "app": {
+      "slug": "github-actions"
+    },
+    "status": "COMPLETED",
+    "conclusion": "SUCCESS",
+    "createdAt": "2026-11-13T00:00:00Z",
+    "updatedAt": "2026-11-13T00:00:00Z",
+    "workflowRun": null,
+    "checkRuns": {
+      "$fixture": "f9fe90c7a7bd9f8a"
+    }
+  },
+  "fe9ff2b3afbd348c": [
+    {
+      "$fixture": "c47de7b0b5483adb"
+    }
+  ],
+  "0adbc0315195229e": {
+    "nodes": {
+      "$fixture": "fe9ff2b3afbd348c"
+    },
+    "pageInfo": {
+      "hasNextPage": false
+    }
+  },
+  "7b1571dda85a084b": {
+    "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "checkSuites": {
+      "$fixture": "0adbc0315195229e"
+    }
+  },
+  "f9b468fdba47273e": {
+    "commit": {
+      "$fixture": "7b1571dda85a084b"
+    }
+  },
+  "1a4773d4d5707049": [
+    {
+      "$fixture": "f9b468fdba47273e"
+    }
+  ],
+  "636adab61d4811f2": {
+    "nodes": {
+      "$fixture": "1a4773d4d5707049"
+    },
+    "pageInfo": {
+      "hasNextPage": false
+    }
+  },
+  "fd0fd5c6f28095b3": {
+    "id": "pull-17",
+    "number": 17,
+    "body": {
+      "$fixture": "e02aa42593180236"
+    },
+    "url": "https://github.com/maddevsio/project-24-7/pull/17",
+    "state": "OPEN",
+    "isDraft": false,
+    "merged": false,
+    "mergeCommit": null,
+    "headRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "headRefName": "feature/task",
+    "baseRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "baseRefName": "main",
+    "author": {
+      "login": "author"
+    },
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "labels": {
+      "nodes": [],
+      "pageInfo": {
+        "hasNextPage": false
+      }
+    },
+    "headRepository": {
+      "nameWithOwner": "maddevsio/project-24-7"
+    },
+    "reviews": {
+      "nodes": [],
+      "pageInfo": {
+        "hasNextPage": false
+      }
+    },
+    "commits": {
+      "$fixture": "636adab61d4811f2"
+    }
+  },
+  "d63ae85a14be5550": {
+    "issue": {
+      "$fixture": "07d3be91e1959311"
+    },
+    "defaultBranchRef": {
+      "compare": {
+        "behindBy": 0,
+        "headTarget": {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    "pullRequest": {
+      "$fixture": "fd0fd5c6f28095b3"
+    }
+  },
+  "616cfd5c913096f0": {
+    "viewer": {
+      "login": "blitz-1306"
+    },
+    "repository": {
+      "$fixture": "d63ae85a14be5550"
+    },
+    "rateLimit": {
+      "cost": 1,
+      "remaining": 5000,
+      "resetAt": "2099-01-01T00:00:00Z"
+    }
+  },
+  "85cd8cf52bce35ab": {
+    "data": {
+      "$fixture": "616cfd5c913096f0"
+    }
+  },
+  "436d56592b8b6544": {
+    "args": [
+      "api",
+      "graphql",
+      "--include",
+      "--method",
+      "POST",
+      "--input",
+      "-"
+    ],
+    "input": {
+      "$fixture": "76740336f2bdc78d"
+    },
+    "stdout": {
+      "$fixture": "85cd8cf52bce35ab"
+    }
+  },
+  "c27185b1aec74d07": "{\"body\":\"<!-- project-24-7:execution:start -->\\n| Field | Current slice status |\\n| --- | --- |\\n| Readiness | ❔ unknown — no automatic ready/merge grant; product acceptance is separate |\\n| Owner | worker |\\n| Wait | Discovery outage candidate |\\n| Next | Independent review and acceptance of this candidate |\\n| Publication | No pending publication operation |\\n| Source | 2026-11-13T06:55:54.166Z; historical GitHub report, not live T3 alarm state |\\n<!-- project-24-7:execution:end -->\\n\\n<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 5,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T07:14:46.358Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"snapshot\\\": \\\"## Outcome and problem\\\\n\\\\nA bounded, verifiable result.\\\\n\\\"\\n  },\\n  \\\"assignment\\\": {\\n    \\\"id\\\": \\\"owned-work\\\",\\n    \\\"owner\\\": \\\"worker\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"scope\\\": [\\n      \\\"SCOPE\\\"\\n    ],\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"at\\\": \\\"2026-11-10T20:00:00Z\\\",\\n    \\\"active\\\": true\\n  },\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": {\\n    \\\"threadId\\\": \\\"builder\\\",\\n    \\\"link\\\": \\\"t3-thread://v2/environment/worker\\\",\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n  },\\n  \\\"progress\\\": {\\n    \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n    \\\"reason\\\": \\\"Discovery outage candidate\\\",\\n    \\\"next\\\": \\\"Independent review and acceptance of this candidate\\\",\\n    \\\"trigger\\\": \\\"Current candidate decision\\\",\\n    \\\"evidence\\\": [\\n      \\\"https://github.com/maddevsio/project-24-7/pull/17\\\",\\n      \\\"https://github.com/run/42\\\"\\n    ],\\n    \\\"requirementsHash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"assignmentId\\\": \\\"owned-work\\\",\\n    \\\"operationId\\\": \\\"verb-97ab088d197999c6325bbfec1471feb404bcc110985d340c0a58a48798d1b9cc-6b86b273ff34\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"outcomes\\\": [\\n      {\\n        \\\"id\\\": \\\"SCOPE\\\",\\n        \\\"verdict\\\": \\\"passed\\\",\\n        \\\"summary\\\": \\\"Discovery outage candidate\\\",\\n        \\\"evidence\\\": [\\n          \\\"https://github.com/maddevsio/project-24-7/pull/17\\\",\\n          \\\"https://github.com/run/42\\\"\\n        ]\\n      }\\n    ],\\n    \\\"slices\\\": [],\\n    \\\"at\\\": \\\"2026-11-13T06:55:54.166Z\\\"\\n  },\\n  \\\"execution\\\": {\\n    \\\"input\\\": null,\\n    \\\"output\\\": null,\\n    \\\"resources\\\": null,\\n    \\\"checkpointDue\\\": null,\\n    \\\"wait\\\": null,\\n    \\\"next\\\": null,\\n    \\\"assignmentId\\\": \\\"owned-work\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"startedAt\\\": null,\\n    \\\"progressedAt\\\": \\\"2026-11-13T06:55:54.166Z\\\",\\n    \\\"progress\\\": null\\n  },\\n  \\\"delivery\\\": {\\n    \\\"pr\\\": 17,\\n    \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n    \\\"at\\\": \\\"2026-11-13T07:14:46.358Z\\\"\\n  },\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"verb-97ab088d197999c6325bbfec1471feb404bcc110985d340c0a58a48798d1b9cc-6b86b273ff34\\\",\\n      \\\"digest\\\": \\\"c075f549cb55c0f3914144f1f67fffbd0373f31a810432ddef1acedc1fa637ef\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":1,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-97ab088d197999c6325bbfec1471feb404bcc110985d340c0a58a48798d1b9cc-6b86b273ff34\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"progress\\\\\\\",\\\\\\\"pr\\\\\\\":17,\\\\\\\"workCycle\\\\\\\":1,\\\\\\\"progress\\\\\\\":{\\\\\\\"sha\\\\\\\":\\\\\\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\\\\\",\\\\\\\"reason\\\\\\\":\\\\\\\"Discovery outage candidate\\\\\\\",\\\\\\\"next\\\\\\\":\\\\\\\"Independent review and acceptance of this candidate\\\\\\\",\\\\\\\"trigger\\\\\\\":\\\\\\\"Current candidate decision\\\\\\\",\\\\\\\"evidence\\\\\\\":[\\\\\\\"https://github.com/maddevsio/project-24-7/pull/17\\\\\\\",\\\\\\\"https://github.com/run/42\\\\\\\"],\\\\\\\"outcomes\\\\\\\":[{\\\\\\\"id\\\\\\\":\\\\\\\"SCOPE\\\\\\\",\\\\\\\"verdict\\\\\\\":\\\\\\\"passed\\\\\\\",\\\\\\\"summary\\\\\\\":\\\\\\\"Discovery outage candidate\\\\\\\",\\\\\\\"evidence\\\\\\\":[\\\\\\\"https://github.com/maddevsio/project-24-7/pull/17\\\\\\\",\\\\\\\"https://github.com/run/42\\\\\\\"]}],\\\\\\\"slices\\\\\\\":[]}}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-result\\\",\\n        \\\"issue\\\": 8,\\n        \\\"alias\\\": \\\"implementer-8\\\",\\n        \\\"role\\\": \\\"implementer\\\",\\n        \\\"assignmentId\\\": \\\"owned-work\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:55:54.166Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T06:55:54.186Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": {\\n        \\\"pr\\\": 17,\\n        \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n        \\\"workCycle\\\": 1,\\n        \\\"status\\\": \\\"published\\\",\\n        \\\"error\\\": null\\n      }\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"}",
+  "d07853f60bc8a80e": {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--method",
+      "PATCH",
+      "--input",
+      "-"
+    ],
+    "input": {
+      "$fixture": "c27185b1aec74d07"
+    },
+    "stdout": "",
+    "exit": 1,
+    "stderr": "gh: publication unavailable"
+  },
+  "95aa6eeacb7bc094": {
+    "number": 8,
+    "body": {
+      "$fixture": "2eba7ba5da28b402"
+    },
+    "url": "https://github.com/maddevsio/project-24-7/issues/8"
+  },
+  "9021692c279985ba": {
+    "id": "pull-17",
+    "number": 17,
+    "body": {
+      "$fixture": "fcd46be8f61793ca"
+    },
+    "url": "https://github.com/maddevsio/project-24-7/pull/17",
+    "state": "MERGED",
+    "isDraft": false,
+    "merged": true,
+    "mergeCommit": null,
+    "headRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "headRefName": "feature/task",
+    "baseRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "baseRefName": "main",
+    "author": {
+      "login": "author"
+    },
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "labels": {
+      "nodes": [],
+      "pageInfo": {
+        "hasNextPage": false
+      }
+    },
+    "headRepository": {
+      "nameWithOwner": "maddevsio/project-24-7"
+    },
+    "reviews": {
+      "nodes": [],
+      "pageInfo": {
+        "hasNextPage": false
+      }
+    },
+    "commits": {
+      "$fixture": "636adab61d4811f2"
+    }
+  },
+  "e0e8c789b39e7574": {
+    "issue": {
+      "$fixture": "95aa6eeacb7bc094"
+    },
+    "defaultBranchRef": {
+      "compare": {
+        "behindBy": 0,
+        "headTarget": {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    "pullRequest": {
+      "$fixture": "9021692c279985ba"
+    }
+  },
+  "490e7926fea8096c": {
+    "viewer": {
+      "login": "blitz-1306"
+    },
+    "repository": {
+      "$fixture": "e0e8c789b39e7574"
+    },
+    "rateLimit": {
+      "cost": 1,
+      "remaining": 5000,
+      "resetAt": "2099-01-01T00:00:00Z"
+    }
+  },
+  "8c609c680bc5e2ab": {
+    "data": {
+      "$fixture": "490e7926fea8096c"
+    }
+  },
+  "35168820fc4a1bc1": {
+    "args": [
+      "api",
+      "graphql",
+      "--include",
+      "--method",
+      "POST",
+      "--input",
+      "-"
+    ],
+    "input": {
+      "$fixture": "76740336f2bdc78d"
+    },
+    "stdout": {
+      "$fixture": "8c609c680bc5e2ab"
+    }
+  },
+  "bcfa625062b8f59e": "{\"body\":\"Human context before readiness.\\n\\n<!-- project-24-7:readiness:start -->\\n## Readiness\\n\\n**Merged PR scope at unknown merge SHA; merge does not grant issue acceptance.**\\n**Scope:** Issue-scoped task delivery; native closure does not prove criteria\\n**Owner:** worker\\n**Wait:** No scoped evidence blockers; publication requires verification.\\n**Next:** Verify publication and obtain any separate product decision before merge.\\n**Publication:** No pending publication observed\\n**Worker declaration (historical):** Discovery outage candidate; next: Independent review and acceptance of this candidate\\n\\n**✅ scoped checks complete — product decision and merge permission are separate.** Candidate: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; work cycle: 1.\\n\\n| Criterion | Status | Evidence owner / SHA / cycle / references | Next action |\\n| --- | --- | --- | --- |\\n| SCOPE — Bounded proof | ✅ passed — worker result: Discovery outage candidate | implementer / worker; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; [evidence](https://github.com/maddevsio/project-24-7/pull/17), [evidence](https://github.com/run/42) | No action for this scoped criterion |\\n| REVIEW — Independent review (optional criterion) | ❔ unknown — independent review missing | Independent reviewer; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; missing; expected source: [source](https://github.com/maddevsio/project-24-7/issues/8) | Review candidate |\\n| ACCEPTANCE — Independent acceptance (optional criterion) | ❔ unknown — independent decision required | Assigned evidence owner; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; missing; expected source: [source](https://github.com/maddevsio/project-24-7/issues/8) | Accept candidate |\\n<!-- project-24-7:readiness:end -->\\n\"}",
+  "c971900ec1eed709": {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--method",
+      "PATCH",
+      "--input",
+      "-"
+    ],
+    "input": {
+      "$fixture": "bcfa625062b8f59e"
+    },
+    "stdout": {
+      "$fixture": "d7d82898d4da89ec"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  "126a7cd67f9ee295": {
+    "labels": [],
+    "number": 17,
+    "body": "Closes #8\n\nHuman context.\n",
+    "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+    "base": {
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ref": "main"
+    },
+    "draft": false,
+    "state": "open",
+    "merged": false,
+    "mergeable": true,
+    "mergeable_state": "clean",
+    "merge_commit_sha": null,
+    "head": {
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ref": "feature/task",
+      "repo": {
+        "full_name": "maddevsio/project-24-7"
+      }
+    },
+    "user": {
+      "login": "author"
+    }
+  },
+  "78ad44eb4cd5e2c4": {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17"
+    ],
+    "input": "",
+    "stdout": {
+      "$fixture": "126a7cd67f9ee295"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  "a2be9c2b69ab1952": {
+    "total_count": 1,
+    "check_runs": [
+      {
+        "id": 1,
+        "name": "check",
+        "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "completed",
+        "conclusion": "success",
+        "html_url": "https://github.com/maddevsio/project-24-7/actions/runs/1",
+        "app": {
+          "slug": "github-actions"
+        }
+      }
+    ]
+  },
+  "2e61193e64695b4b": {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100&filter=latest"
+    ],
+    "input": "",
+    "stdout": {
+      "$fixture": "a2be9c2b69ab1952"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  "7b99d0659a791309": {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/maddevsio/project-24-7/pulls/17"
+    ],
+    "input": "",
+    "stdout": {
+      "$fixture": "126a7cd67f9ee295"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  "a6df5e5e7d8e9cec": {
+    "id": 42,
+    "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "head_branch": "feature",
+    "path": ".github/workflows/check.yml",
+    "event": "push",
+    "run_attempt": 1,
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-11-10T18:59:36Z",
+    "updated_at": "2026-11-10T18:59:36Z",
+    "html_url": "https://github.com/run/42"
+  },
+  "4a6fac4c8b73bf57": [
+    {
+      "$fixture": "a6df5e5e7d8e9cec"
+    }
+  ],
+  "bc77a49807d36c51": {
+    "total_count": 1,
+    "workflow_runs": {
+      "$fixture": "4a6fac4c8b73bf57"
+    }
+  },
+  "71f0d21007f1c8a3": {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100"
+    ],
+    "input": "",
+    "stdout": {
+      "$fixture": "bc77a49807d36c51"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  "9c0c437fcfad7087": {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/maddevsio/project-24-7/actions/runs/42"
+    ],
+    "input": "",
+    "stdout": {
+      "$fixture": "a6df5e5e7d8e9cec"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  "091f9df2ddd5b3a1": {
+    "id": 100,
+    "run_id": 42,
+    "run_attempt": 1,
+    "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "name": "check",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/job/100",
+    "started_at": "2026-11-10T18:59:36Z",
+    "completed_at": "2026-11-10T18:59:36Z",
+    "runner_name": "fixture",
+    "labels": []
+  },
+  "b982708d77216830": [
+    {
+      "$fixture": "091f9df2ddd5b3a1"
+    }
+  ],
+  "c2ea7d95d96360b0": {
+    "total_count": 1,
+    "jobs": {
+      "$fixture": "b982708d77216830"
+    }
+  },
+  "9e8e0d7dd59540c0": {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/maddevsio/project-24-7/actions/runs/42/attempts/1/jobs?per_page=100"
+    ],
+    "input": "",
+    "stdout": {
+      "$fixture": "c2ea7d95d96360b0"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  "6155aea522488a64": {
+    "number": 8,
+    "body": {
+      "$fixture": "ab9458760b0690a7"
+    },
+    "url": "https://github.com/maddevsio/project-24-7/issues/8"
+  },
+  "8ea1e9a7a07bc252": {
+    "id": "pull-17",
+    "number": 17,
+    "body": "Closes #8\n\nHuman context.\n",
+    "url": "https://github.com/maddevsio/project-24-7/pull/17",
+    "state": "OPEN",
+    "isDraft": false,
+    "merged": false,
+    "mergeCommit": null,
+    "headRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "headRefName": "feature/task",
+    "baseRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "baseRefName": "main",
+    "author": {
+      "login": "author"
+    },
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "labels": {
+      "nodes": [],
+      "pageInfo": {
+        "hasNextPage": false
+      }
+    },
+    "headRepository": {
+      "nameWithOwner": "maddevsio/project-24-7"
+    },
+    "reviews": {
+      "nodes": [],
+      "pageInfo": {
+        "hasNextPage": false
+      }
+    },
+    "commits": {
+      "$fixture": "636adab61d4811f2"
+    }
+  },
+  "33fee17fddfb9805": {
+    "issue": {
+      "$fixture": "6155aea522488a64"
+    },
+    "defaultBranchRef": {
+      "compare": {
+        "behindBy": 0,
+        "headTarget": {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    "pullRequest": {
+      "$fixture": "8ea1e9a7a07bc252"
+    }
+  },
+  "901bc44ec240a781": {
+    "viewer": {
+      "login": "blitz-1306"
+    },
+    "repository": {
+      "$fixture": "33fee17fddfb9805"
+    },
+    "rateLimit": {
+      "cost": 1,
+      "remaining": 5000,
+      "resetAt": "2099-01-01T00:00:00Z"
+    }
+  },
+  "33fa0e72860d5217": {
+    "data": {
+      "$fixture": "901bc44ec240a781"
+    }
+  },
+  "73cc0b7e4874b737": {
+    "args": [
+      "api",
+      "graphql",
+      "--include",
+      "--method",
+      "POST",
+      "--input",
+      "-"
+    ],
+    "input": {
+      "$fixture": "76740336f2bdc78d"
+    },
+    "stdout": {
+      "$fixture": "33fa0e72860d5217"
+    }
+  },
+  "7893c3465cf0d99a": "{\"body\":\"Closes #8\\n\\nHuman context.\\n\\n<!-- project-24-7:readiness:start -->\\n## Readiness\\n\\n**Open — PR scope.**\\n**Scope:** Issue-scoped task delivery; native closure does not prove criteria\\n**Owner:** worker\\n**Wait:** No scoped evidence blockers; publication requires verification.\\n**Next:** Verify publication and obtain any separate product decision before merge.\\n**Publication:** No pending publication observed\\n**Worker declaration (historical):** double \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет; next: Independent review and acceptance of this candidate\\n\\n**✅ scoped checks complete — product decision and merge permission are separate.** Candidate: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; work cycle: 1.\\n\\n| Criterion | Status | Evidence owner / SHA / cycle / references | Next action |\\n| --- | --- | --- | --- |\\n| SCOPE — Bounded proof | ✅ passed — worker result: double \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет | implementer / worker; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; [evidence](https://github.com/maddevsio/project-24-7/pull/17), [evidence](https://github.com/run/42) | No action for this scoped criterion |\\n| REVIEW — Independent review | ✅ passed — ## Checked double \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет | reviewer / reviewer; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; [evidence](https://github.com/maddevsio/project-24-7/issues/8), [evidence](https://github.com/maddevsio/project-24-7/pull/17), [evidence](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-1) | No action for this scoped criterion |\\n| ACCEPTANCE — Independent acceptance | ✅ passed — ## Checked double \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет | acceptor / acceptor; SHA `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`; cycle 1; [evidence](https://github.com/maddevsio/project-24-7/issues/8), [evidence](https://github.com/maddevsio/project-24-7/pull/17), [evidence](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-2) | No action for this scoped criterion |\\n<!-- project-24-7:readiness:end -->\\n\"}",
+  "6533299baafefa24": {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--method",
+      "PATCH",
+      "--input",
+      "-"
+    ],
+    "input": {
+      "$fixture": "7893c3465cf0d99a"
+    },
+    "stdout": "",
+    "exit": 1,
+    "stderr": "gh: publication unavailable"
+  },
+  "24e2c1458bda4060": {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/maddevsio/project-24-7/pulls/17"
+    ],
+    "input": "",
+    "stdout": {
+      "$fixture": "741b062ff466e4c2"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  "85949b2c974f1996": {
+    "id": "pull-17",
+    "number": 17,
+    "body": {
+      "$fixture": "59bb43b2344c3e59"
+    },
+    "url": "https://github.com/maddevsio/project-24-7/pull/17",
+    "state": "OPEN",
+    "isDraft": false,
+    "merged": false,
+    "mergeCommit": null,
+    "headRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "headRefName": "feature/task",
+    "baseRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "baseRefName": "main",
+    "author": {
+      "login": "author"
+    },
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "labels": {
+      "nodes": [],
+      "pageInfo": {
+        "hasNextPage": false
+      }
+    },
+    "headRepository": {
+      "nameWithOwner": "maddevsio/project-24-7"
+    },
+    "reviews": {
+      "nodes": [],
+      "pageInfo": {
+        "hasNextPage": false
+      }
+    },
+    "commits": {
+      "$fixture": "636adab61d4811f2"
+    }
+  },
+  "c04306615d173cd2": {
+    "issue": {
+      "$fixture": "6155aea522488a64"
+    },
+    "defaultBranchRef": {
+      "compare": {
+        "behindBy": 0,
+        "headTarget": {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    "pullRequest": {
+      "$fixture": "85949b2c974f1996"
+    }
+  },
+  "e7c992301e7f4c27": {
+    "viewer": {
+      "login": "blitz-1306"
+    },
+    "repository": {
+      "$fixture": "c04306615d173cd2"
+    },
+    "rateLimit": {
+      "cost": 1,
+      "remaining": 5000,
+      "resetAt": "2099-01-01T00:00:00Z"
+    }
+  },
+  "d23a51ff24fac3e4": {
+    "data": {
+      "$fixture": "e7c992301e7f4c27"
+    }
+  },
+  "c871c27cff8a62f8": {
+    "args": [
+      "api",
+      "graphql",
+      "--include",
+      "--method",
+      "POST",
+      "--input",
+      "-"
+    ],
+    "input": {
+      "$fixture": "76740336f2bdc78d"
+    },
+    "stdout": {
+      "$fixture": "d23a51ff24fac3e4"
+    }
+  },
+  "36bf82c5e76f7aa0": "{\"body\":\"<!-- project-24-7:execution:start -->\\n| Field | Current slice status |\\n| --- | --- |\\n| Readiness | ❔ unknown — no automatic ready/merge grant; product acceptance is separate |\\n| Owner | worker |\\n| Wait | double \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет |\\n| Next | Independent review and acceptance of this candidate |\\n| Publication | No pending publication operation |\\n| Source | 2026-11-13T06:43:34.785Z; historical GitHub report, not live T3 alarm state |\\n\\n| Scope / role | Decision | SHA / cycle |\\n| --- | --- | --- |\\n| REVIEW / reviewer | ✅ passed: ## Checked double \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa / 1 |\\n| ACCEPTANCE / acceptor | ✅ passed: ## Checked double \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\ Привет | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa / 1 |\\n<!-- project-24-7:execution:end -->\\n\\n<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 21,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T09:03:03.556Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"snapshot\\\": \\\"## Outcome and problem\\\\n\\\\nA bounded, verifiable result.\\\\n\\\"\\n  },\\n  \\\"assignment\\\": {\\n    \\\"id\\\": \\\"owned-work\\\",\\n    \\\"owner\\\": \\\"worker\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"scope\\\": [\\n      \\\"SCOPE\\\"\\n    ],\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"at\\\": \\\"2026-11-10T20:00:00Z\\\",\\n    \\\"active\\\": true\\n  },\\n  \\\"decisionAssignments\\\": [\\n    {\\n      \\\"id\\\": \\\"verb-d05ee6f4b1150436a96ad7c06b2cdf883d31a208132712af5bb79d1351460a0e-4b227777d4dd\\\",\\n      \\\"owner\\\": \\\"reviewer-8\\\",\\n      \\\"role\\\": \\\"reviewer\\\",\\n      \\\"sessionId\\\": \\\"reviewer\\\",\\n      \\\"workCycle\\\": 1,\\n      \\\"scope\\\": [\\n        \\\"REVIEW\\\"\\n      ],\\n      \\\"reference\\\": \\\"t3-thread://thread/reviewer\\\",\\n      \\\"at\\\": \\\"2026-11-13T06:43:34.836Z\\\",\\n      \\\"active\\\": true\\n    },\\n    {\\n      \\\"id\\\": \\\"verb-1ed94ea743fbeecde9a2331d719a29ce4e06b1ed74de3ac143fc8874440168ad-6b51d431df5d\\\",\\n      \\\"owner\\\": \\\"acceptor-8\\\",\\n      \\\"role\\\": \\\"acceptor\\\",\\n      \\\"sessionId\\\": \\\"acceptor\\\",\\n      \\\"workCycle\\\": 1,\\n      \\\"scope\\\": [\\n        \\\"ACCEPTANCE\\\"\\n      ],\\n      \\\"reference\\\": \\\"t3-thread://thread/acceptor\\\",\\n      \\\"at\\\": \\\"2026-11-13T06:43:34.985Z\\\",\\n      \\\"active\\\": true\\n    }\\n  ],\\n  \\\"binding\\\": {\\n    \\\"threadId\\\": \\\"builder\\\",\\n    \\\"link\\\": \\\"t3-thread://v2/environment/worker\\\",\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n  },\\n  \\\"progress\\\": {\\n    \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n    \\\"reason\\\": \\\"double \\\\\\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\\\\\\\\\nПривет\\\",\\n    \\\"next\\\": \\\"Independent review and acceptance of this candidate\\\",\\n    \\\"trigger\\\": \\\"Current candidate decision\\\",\\n    \\\"evidence\\\": [\\n      \\\"https://github.com/maddevsio/project-24-7/pull/17\\\",\\n      \\\"https://github.com/run/42\\\"\\n    ],\\n    \\\"requirementsHash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"assignmentId\\\": \\\"owned-work\\\",\\n    \\\"operationId\\\": \\\"verb-ed1bb9b51a93c3da6d80d802550bf08c7ccb5966bff1e2f90a1fa895f583d4a4-6b86b273ff34\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"outcomes\\\": [\\n      {\\n        \\\"id\\\": \\\"SCOPE\\\",\\n        \\\"verdict\\\": \\\"passed\\\",\\n        \\\"summary\\\": \\\"double \\\\\\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\\\\\\\\\nПривет\\\",\\n        \\\"evidence\\\": [\\n          \\\"https://github.com/maddevsio/project-24-7/pull/17\\\",\\n          \\\"https://github.com/run/42\\\"\\n        ]\\n      }\\n    ],\\n    \\\"slices\\\": [],\\n    \\\"at\\\": \\\"2026-11-13T06:43:34.785Z\\\"\\n  },\\n  \\\"execution\\\": {\\n    \\\"input\\\": null,\\n    \\\"output\\\": null,\\n    \\\"resources\\\": null,\\n    \\\"checkpointDue\\\": null,\\n    \\\"wait\\\": null,\\n    \\\"next\\\": null,\\n    \\\"assignmentId\\\": \\\"owned-work\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"startedAt\\\": null,\\n    \\\"progressedAt\\\": \\\"2026-11-13T06:43:34.785Z\\\",\\n    \\\"progress\\\": null\\n  },\\n  \\\"delivery\\\": {\\n    \\\"pr\\\": 17,\\n    \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n    \\\"at\\\": \\\"2026-11-13T09:03:03.556Z\\\"\\n  },\\n  \\\"decisions\\\": [\\n    {\\n      \\\"id\\\": \\\"verb-a11bb5ae126dec83e1362e55ce79379b128f149694de511aff13d11ceaf3c686-e7f6c011776e\\\",\\n      \\\"pr\\\": 17,\\n      \\\"assignmentId\\\": \\\"verb-d05ee6f4b1150436a96ad7c06b2cdf883d31a208132712af5bb79d1351460a0e-4b227777d4dd\\\",\\n      \\\"purpose\\\": \\\"review\\\",\\n      \\\"role\\\": \\\"reviewer\\\",\\n      \\\"sessionId\\\": \\\"reviewer\\\",\\n      \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n      \\\"requirementsHash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n      \\\"workCycle\\\": 1,\\n      \\\"scope\\\": [\\n        \\\"REVIEW\\\"\\n      ],\\n      \\\"verdict\\\": \\\"passed\\\",\\n      \\\"evidence\\\": [\\n        \\\"https://github.com/maddevsio/project-24-7/pull/17\\\",\\n        \\\"https://github.com/maddevsio/project-24-7/pull/17#issuecomment-1\\\"\\n      ],\\n      \\\"reason\\\": \\\"## Checked\\\\ndouble \\\\\\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\\\\\\\\\nПривет\\\",\\n      \\\"at\\\": \\\"2026-11-13T06:43:34.883Z\\\",\\n      \\\"revokedAt\\\": null\\n    },\\n    {\\n      \\\"id\\\": \\\"verb-47669838599df22073afce380f1a41d301e068e3a1caf6afb09577f4996f5a3b-8527a891e224\\\",\\n      \\\"pr\\\": 17,\\n      \\\"assignmentId\\\": \\\"verb-1ed94ea743fbeecde9a2331d719a29ce4e06b1ed74de3ac143fc8874440168ad-6b51d431df5d\\\",\\n      \\\"purpose\\\": \\\"acceptance\\\",\\n      \\\"role\\\": \\\"acceptor\\\",\\n      \\\"sessionId\\\": \\\"acceptor\\\",\\n      \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n      \\\"requirementsHash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n      \\\"workCycle\\\": 1,\\n      \\\"scope\\\": [\\n        \\\"ACCEPTANCE\\\"\\n      ],\\n      \\\"verdict\\\": \\\"passed\\\",\\n      \\\"evidence\\\": [\\n        \\\"https://github.com/maddevsio/project-24-7/pull/17\\\",\\n        \\\"https://github.com/maddevsio/project-24-7/pull/17#issuecomment-2\\\"\\n      ],\\n      \\\"reason\\\": \\\"## Checked\\\\ndouble \\\\\\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\\\\\\\\\nПривет\\\",\\n      \\\"at\\\": \\\"2026-11-13T06:43:35.091Z\\\",\\n      \\\"revokedAt\\\": null\\n    }\\n  ],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"verb-ed1bb9b51a93c3da6d80d802550bf08c7ccb5966bff1e2f90a1fa895f583d4a4-6b86b273ff34\\\",\\n      \\\"digest\\\": \\\"aeade69a1f129733d841c64ea92d004a9cb07baea7ca8d41cde37902199c6746\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":1,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-ed1bb9b51a93c3da6d80d802550bf08c7ccb5966bff1e2f90a1fa895f583d4a4-6b86b273ff34\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"progress\\\\\\\",\\\\\\\"pr\\\\\\\":17,\\\\\\\"workCycle\\\\\\\":1,\\\\\\\"progress\\\\\\\":{\\\\\\\"sha\\\\\\\":\\\\\\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\\\\\",\\\\\\\"reason\\\\\\\":\\\\\\\"double \\\\\\\\\\\\\\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\\\\\\\\\\\\\\\\\\\\\nПривет\\\\\\\",\\\\\\\"next\\\\\\\":\\\\\\\"Independent review and acceptance of this candidate\\\\\\\",\\\\\\\"trigger\\\\\\\":\\\\\\\"Current candidate decision\\\\\\\",\\\\\\\"evidence\\\\\\\":[\\\\\\\"https://github.com/maddevsio/project-24-7/pull/17\\\\\\\",\\\\\\\"https://github.com/run/42\\\\\\\"],\\\\\\\"outcomes\\\\\\\":[{\\\\\\\"id\\\\\\\":\\\\\\\"SCOPE\\\\\\\",\\\\\\\"verdict\\\\\\\":\\\\\\\"passed\\\\\\\",\\\\\\\"summary\\\\\\\":\\\\\\\"double \\\\\\\\\\\\\\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\\\\\\\\\\\\\\\\\\\\\nПривет\\\\\\\",\\\\\\\"evidence\\\\\\\":[\\\\\\\"https://github.com/maddevsio/project-24-7/pull/17\\\\\\\",\\\\\\\"https://github.com/run/42\\\\\\\"]}],\\\\\\\"slices\\\\\\\":[]}}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-result\\\",\\n        \\\"issue\\\": 8,\\n        \\\"alias\\\": \\\"implementer-8\\\",\\n        \\\"role\\\": \\\"implementer\\\",\\n        \\\"assignmentId\\\": \\\"owned-work\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:43:34.785Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T06:43:34.819Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": {\\n        \\\"pr\\\": 17,\\n        \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n        \\\"workCycle\\\": 1,\\n        \\\"status\\\": \\\"published\\\",\\n        \\\"error\\\": null\\n      }\\n    },\\n    {\\n      \\\"id\\\": \\\"verb-d05ee6f4b1150436a96ad7c06b2cdf883d31a208132712af5bb79d1351460a0e-4b227777d4dd\\\",\\n      \\\"digest\\\": \\\"a4c48ace36cfa636bd84b7922aea98dfa411eb33efb30b37b0750931486b2681\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":4,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-d05ee6f4b1150436a96ad7c06b2cdf883d31a208132712af5bb79d1351460a0e-4b227777d4dd\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"assign-decision\\\\\\\",\\\\\\\"purpose\\\\\\\":\\\\\\\"review\\\\\\\",\\\\\\\"targetId\\\\\\\":\\\\\\\"verb-d05ee6f4b1150436a96ad7c06b2cdf883d31a208132712af5bb79d1351460a0e-4b227777d4dd\\\\\\\",\\\\\\\"targetOwner\\\\\\\":\\\\\\\"reviewer-8\\\\\\\",\\\\\\\"targetRole\\\\\\\":\\\\\\\"reviewer\\\\\\\",\\\\\\\"targetSession\\\\\\\":\\\\\\\"reviewer\\\\\\\",\\\\\\\"targetReference\\\\\\\":\\\\\\\"t3-thread://thread/reviewer\\\\\\\",\\\\\\\"scope\\\\\\\":[\\\\\\\"REVIEW\\\\\\\"]}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-assign\\\",\\n        \\\"issue\\\": 8,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"coordinator-8\\\",\\n        \\\"role\\\": \\\"coordinator\\\",\\n        \\\"sessionId\\\": \\\"director\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:43:34.836Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T06:43:34.842Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": null\\n    },\\n    {\\n      \\\"id\\\": \\\"verb-a11bb5ae126dec83e1362e55ce79379b128f149694de511aff13d11ceaf3c686-e7f6c011776e\\\",\\n      \\\"digest\\\": \\\"96edbdcd1285286ef0f04adff2f54ba197c125cdadc775bb68f95555ae77e4b3\\\",\\n      \\\"tool\\\": \\\"github.decision\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":6,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-a11bb5ae126dec83e1362e55ce79379b128f149694de511aff13d11ceaf3c686-e7f6c011776e\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"record\\\\\\\",\\\\\\\"assignmentId\\\\\\\":\\\\\\\"verb-d05ee6f4b1150436a96ad7c06b2cdf883d31a208132712af5bb79d1351460a0e-4b227777d4dd\\\\\\\",\\\\\\\"purpose\\\\\\\":\\\\\\\"review\\\\\\\",\\\\\\\"pr\\\\\\\":17,\\\\\\\"sha\\\\\\\":\\\\\\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\\\\\",\\\\\\\"workCycle\\\\\\\":1,\\\\\\\"scope\\\\\\\":[\\\\\\\"REVIEW\\\\\\\"],\\\\\\\"verdict\\\\\\\":\\\\\\\"passed\\\\\\\",\\\\\\\"evidence\\\\\\\":[\\\\\\\"https://github.com/maddevsio/project-24-7/pull/17\\\\\\\"],\\\\\\\"reason\\\\\\\":\\\\\\\"## Checked\\\\\\\\ndouble \\\\\\\\\\\\\\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\\\\\\\\\\\\\\\\\\\\\nПривет\\\\\\\"}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"review\\\",\\n        \\\"issue\\\": 8,\\n        \\\"alias\\\": \\\"reviewer-8\\\",\\n        \\\"role\\\": \\\"reviewer\\\",\\n        \\\"assignmentId\\\": \\\"verb-d05ee6f4b1150436a96ad7c06b2cdf883d31a208132712af5bb79d1351460a0e-4b227777d4dd\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:43:34.883Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T06:43:34.946Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": {\\n        \\\"pr\\\": 17,\\n        \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n        \\\"workCycle\\\": 1,\\n        \\\"status\\\": \\\"published\\\",\\n        \\\"error\\\": null\\n      }\\n    },\\n    {\\n      \\\"id\\\": \\\"comment-verb-a11bb5ae126dec83e1362e55ce79379b128f149694de511aff13d11ceaf3c686-e7f6c011776e\\\",\\n      \\\"digest\\\": \\\"38923ccd4de590a4f6077525841ab7f12729a5802ad54ee154213a3b8ce9d0fb\\\",\\n      \\\"tool\\\": \\\"github.decision\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":8,\\\\\\\"requestId\\\\\\\":\\\\\\\"comment-verb-a11bb5ae126dec83e1362e55ce79379b128f149694de511aff13d11ceaf3c686-e7f6c011776e\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"link-comment\\\\\\\",\\\\\\\"decisionId\\\\\\\":\\\\\\\"verb-a11bb5ae126dec83e1362e55ce79379b128f149694de511aff13d11ceaf3c686-e7f6c011776e\\\\\\\",\\\\\\\"reference\\\\\\\":\\\\\\\"https://github.com/maddevsio/project-24-7/pull/17#issuecomment-1\\\\\\\"}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-update\\\",\\n        \\\"issue\\\": 8,\\n        \\\"alias\\\": \\\"reviewer-8\\\",\\n        \\\"role\\\": \\\"reviewer\\\",\\n        \\\"assignmentId\\\": \\\"verb-d05ee6f4b1150436a96ad7c06b2cdf883d31a208132712af5bb79d1351460a0e-4b227777d4dd\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:43:34.910Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T06:43:34.933Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": {\\n        \\\"pr\\\": 17,\\n        \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n        \\\"workCycle\\\": 1,\\n        \\\"status\\\": \\\"published\\\",\\n        \\\"error\\\": null\\n      }\\n    },\\n    {\\n      \\\"id\\\": \\\"verb-1ed94ea743fbeecde9a2331d719a29ce4e06b1ed74de3ac143fc8874440168ad-6b51d431df5d\\\",\\n      \\\"digest\\\": \\\"72cd176b4fe95ec85cca6376d5f6d7ef53182167eddc33df78d46249a6bb968f\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":12,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-1ed94ea743fbeecde9a2331d719a29ce4e06b1ed74de3ac143fc8874440168ad-6b51d431df5d\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"assign-decision\\\\\\\",\\\\\\\"purpose\\\\\\\":\\\\\\\"acceptance\\\\\\\",\\\\\\\"targetId\\\\\\\":\\\\\\\"verb-1ed94ea743fbeecde9a2331d719a29ce4e06b1ed74de3ac143fc8874440168ad-6b51d431df5d\\\\\\\",\\\\\\\"targetOwner\\\\\\\":\\\\\\\"acceptor-8\\\\\\\",\\\\\\\"targetRole\\\\\\\":\\\\\\\"acceptor\\\\\\\",\\\\\\\"targetSession\\\\\\\":\\\\\\\"acceptor\\\\\\\",\\\\\\\"targetReference\\\\\\\":\\\\\\\"t3-thread://thread/acceptor\\\\\\\",\\\\\\\"scope\\\\\\\":[\\\\\\\"ACCEPTANCE\\\\\\\"]}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-assign\\\",\\n        \\\"issue\\\": 8,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"coordinator-8\\\",\\n        \\\"role\\\": \\\"coordinator\\\",\\n        \\\"sessionId\\\": \\\"director\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:43:34.985Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T06:43:35.001Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": null\\n    },\\n    {\\n      \\\"id\\\": \\\"verb-47669838599df22073afce380f1a41d301e068e3a1caf6afb09577f4996f5a3b-8527a891e224\\\",\\n      \\\"digest\\\": \\\"a03319ac3e0040ea9cec56767e5c88b3bc9928fb66cf2a0ba1c8bcb4b07e0fbc\\\",\\n      \\\"tool\\\": \\\"github.decision\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":14,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-47669838599df22073afce380f1a41d301e068e3a1caf6afb09577f4996f5a3b-8527a891e224\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"record\\\\\\\",\\\\\\\"assignmentId\\\\\\\":\\\\\\\"verb-1ed94ea743fbeecde9a2331d719a29ce4e06b1ed74de3ac143fc8874440168ad-6b51d431df5d\\\\\\\",\\\\\\\"purpose\\\\\\\":\\\\\\\"acceptance\\\\\\\",\\\\\\\"pr\\\\\\\":17,\\\\\\\"sha\\\\\\\":\\\\\\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\\\\\",\\\\\\\"workCycle\\\\\\\":1,\\\\\\\"scope\\\\\\\":[\\\\\\\"ACCEPTANCE\\\\\\\"],\\\\\\\"verdict\\\\\\\":\\\\\\\"passed\\\\\\\",\\\\\\\"evidence\\\\\\\":[\\\\\\\"https://github.com/maddevsio/project-24-7/pull/17\\\\\\\"],\\\\\\\"reason\\\\\\\":\\\\\\\"## Checked\\\\\\\\ndouble \\\\\\\\\\\\\\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\\\\\\\\\\\\\\\\\\\\\nПривет\\\\\\\"}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"decide\\\",\\n        \\\"issue\\\": 8,\\n        \\\"alias\\\": \\\"acceptor-8\\\",\\n        \\\"role\\\": \\\"acceptor\\\",\\n        \\\"assignmentId\\\": \\\"verb-1ed94ea743fbeecde9a2331d719a29ce4e06b1ed74de3ac143fc8874440168ad-6b51d431df5d\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:43:35.091Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T06:43:35.200Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": {\\n        \\\"pr\\\": 17,\\n        \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n        \\\"workCycle\\\": 1,\\n        \\\"status\\\": \\\"published\\\",\\n        \\\"error\\\": null\\n      }\\n    },\\n    {\\n      \\\"id\\\": \\\"comment-verb-47669838599df22073afce380f1a41d301e068e3a1caf6afb09577f4996f5a3b-8527a891e224\\\",\\n      \\\"digest\\\": \\\"c0e7491e653afa361df988b9bfde60062090788971a841a7124ab33467307281\\\",\\n      \\\"tool\\\": \\\"github.decision\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":16,\\\\\\\"requestId\\\\\\\":\\\\\\\"comment-verb-47669838599df22073afce380f1a41d301e068e3a1caf6afb09577f4996f5a3b-8527a891e224\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"link-comment\\\\\\\",\\\\\\\"decisionId\\\\\\\":\\\\\\\"verb-47669838599df22073afce380f1a41d301e068e3a1caf6afb09577f4996f5a3b-8527a891e224\\\\\\\",\\\\\\\"reference\\\\\\\":\\\\\\\"https://github.com/maddevsio/project-24-7/pull/17#issuecomment-2\\\\\\\"}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-update\\\",\\n        \\\"issue\\\": 8,\\n        \\\"alias\\\": \\\"acceptor-8\\\",\\n        \\\"role\\\": \\\"acceptor\\\",\\n        \\\"assignmentId\\\": \\\"verb-1ed94ea743fbeecde9a2331d719a29ce4e06b1ed74de3ac143fc8874440168ad-6b51d431df5d\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:43:35.155Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T06:43:35.187Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": {\\n        \\\"pr\\\": 17,\\n        \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n        \\\"workCycle\\\": 1,\\n        \\\"status\\\": \\\"published\\\",\\n        \\\"error\\\": null\\n      }\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"}",
+  "a6a01f2181941934": {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--method",
+      "PATCH",
+      "--input",
+      "-"
+    ],
+    "input": {
+      "$fixture": "36bf82c5e76f7aa0"
+    },
+    "stdout": {
+      "$fixture": "d34b408ea9f784d1"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  "b4490c13f6237988": {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8"
+    ],
+    "input": "",
+    "stdout": {
+      "$fixture": "d34b408ea9f784d1"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  "0c022e1a3975f125": "{\"body\":\"<!-- project-24-7:execution:start -->\\n| Field | Current slice status |\\n| --- | --- |\\n| Readiness | ❔ unknown — no automatic ready/merge grant; product acceptance is separate |\\n| Owner | worker |\\n| Wait | Discovery outage candidate |\\n| Next | Independent review and acceptance of this candidate |\\n| Publication | No pending publication operation |\\n| Source | 2026-11-13T06:55:54.166Z; historical GitHub report, not live T3 alarm state |\\n<!-- project-24-7:execution:end -->\\n\\n<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 5,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T07:08:41.868Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"snapshot\\\": \\\"## Outcome and problem\\\\n\\\\nA bounded, verifiable result.\\\\n\\\"\\n  },\\n  \\\"assignment\\\": {\\n    \\\"id\\\": \\\"owned-work\\\",\\n    \\\"owner\\\": \\\"worker\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"scope\\\": [\\n      \\\"SCOPE\\\"\\n    ],\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"at\\\": \\\"2026-11-10T20:00:00Z\\\",\\n    \\\"active\\\": true\\n  },\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": {\\n    \\\"threadId\\\": \\\"builder\\\",\\n    \\\"link\\\": \\\"t3-thread://v2/environment/worker\\\",\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n  },\\n  \\\"progress\\\": {\\n    \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n    \\\"reason\\\": \\\"Discovery outage candidate\\\",\\n    \\\"next\\\": \\\"Independent review and acceptance of this candidate\\\",\\n    \\\"trigger\\\": \\\"Current candidate decision\\\",\\n    \\\"evidence\\\": [\\n      \\\"https://github.com/maddevsio/project-24-7/pull/17\\\",\\n      \\\"https://github.com/run/42\\\"\\n    ],\\n    \\\"requirementsHash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"assignmentId\\\": \\\"owned-work\\\",\\n    \\\"operationId\\\": \\\"verb-97ab088d197999c6325bbfec1471feb404bcc110985d340c0a58a48798d1b9cc-6b86b273ff34\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"outcomes\\\": [\\n      {\\n        \\\"id\\\": \\\"SCOPE\\\",\\n        \\\"verdict\\\": \\\"passed\\\",\\n        \\\"summary\\\": \\\"Discovery outage candidate\\\",\\n        \\\"evidence\\\": [\\n          \\\"https://github.com/maddevsio/project-24-7/pull/17\\\",\\n          \\\"https://github.com/run/42\\\"\\n        ]\\n      }\\n    ],\\n    \\\"slices\\\": [],\\n    \\\"at\\\": \\\"2026-11-13T06:55:54.166Z\\\"\\n  },\\n  \\\"execution\\\": {\\n    \\\"input\\\": null,\\n    \\\"output\\\": null,\\n    \\\"resources\\\": null,\\n    \\\"checkpointDue\\\": null,\\n    \\\"wait\\\": null,\\n    \\\"next\\\": null,\\n    \\\"assignmentId\\\": \\\"owned-work\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"startedAt\\\": null,\\n    \\\"progressedAt\\\": \\\"2026-11-13T06:55:54.166Z\\\",\\n    \\\"progress\\\": null\\n  },\\n  \\\"delivery\\\": {\\n    \\\"pr\\\": 17,\\n    \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n    \\\"at\\\": \\\"2026-11-13T07:08:41.868Z\\\"\\n  },\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"verb-97ab088d197999c6325bbfec1471feb404bcc110985d340c0a58a48798d1b9cc-6b86b273ff34\\\",\\n      \\\"digest\\\": \\\"c075f549cb55c0f3914144f1f67fffbd0373f31a810432ddef1acedc1fa637ef\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":1,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-97ab088d197999c6325bbfec1471feb404bcc110985d340c0a58a48798d1b9cc-6b86b273ff34\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"progress\\\\\\\",\\\\\\\"pr\\\\\\\":17,\\\\\\\"workCycle\\\\\\\":1,\\\\\\\"progress\\\\\\\":{\\\\\\\"sha\\\\\\\":\\\\\\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\\\\\",\\\\\\\"reason\\\\\\\":\\\\\\\"Discovery outage candidate\\\\\\\",\\\\\\\"next\\\\\\\":\\\\\\\"Independent review and acceptance of this candidate\\\\\\\",\\\\\\\"trigger\\\\\\\":\\\\\\\"Current candidate decision\\\\\\\",\\\\\\\"evidence\\\\\\\":[\\\\\\\"https://github.com/maddevsio/project-24-7/pull/17\\\\\\\",\\\\\\\"https://github.com/run/42\\\\\\\"],\\\\\\\"outcomes\\\\\\\":[{\\\\\\\"id\\\\\\\":\\\\\\\"SCOPE\\\\\\\",\\\\\\\"verdict\\\\\\\":\\\\\\\"passed\\\\\\\",\\\\\\\"summary\\\\\\\":\\\\\\\"Discovery outage candidate\\\\\\\",\\\\\\\"evidence\\\\\\\":[\\\\\\\"https://github.com/maddevsio/project-24-7/pull/17\\\\\\\",\\\\\\\"https://github.com/run/42\\\\\\\"]}],\\\\\\\"slices\\\\\\\":[]}}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-result\\\",\\n        \\\"issue\\\": 8,\\n        \\\"alias\\\": \\\"implementer-8\\\",\\n        \\\"role\\\": \\\"implementer\\\",\\n        \\\"assignmentId\\\": \\\"owned-work\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:55:54.166Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T06:55:54.186Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": {\\n        \\\"pr\\\": 17,\\n        \\\"sha\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n        \\\"workCycle\\\": 1,\\n        \\\"status\\\": \\\"published\\\",\\n        \\\"error\\\": null\\n      }\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"}",
+  "cb30cfd1e2ab90b3": {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--method",
+      "PATCH",
+      "--input",
+      "-"
+    ],
+    "input": {
+      "$fixture": "0c022e1a3975f125"
+    },
+    "stdout": {
+      "$fixture": "39786173b89b9584"
+    },
+    "exit": 0,
+    "stderr": ""
+  },
+  "f0c838b0f7c12f12": {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8"
+    ],
+    "input": "",
+    "stdout": {
+      "$fixture": "39786173b89b9584"
+    },
+    "exit": 0,
+    "stderr": ""
   }
 }
