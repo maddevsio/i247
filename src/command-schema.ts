@@ -7,6 +7,8 @@ import { z } from 'zod';
 import metadata from './commands.json' with { type: 'json' };
 import { VerbRefusal } from './verb-refusal.js';
 
+import { markdownEncoding } from './markdown-input.js';
+
 const booleans = new Set(['wait', 'dry-run']);
 const integers = new Set(['issue', 'pr', 'row', 'max', 'run']);
 const enums: Record<string, readonly [string, ...string[]]> = {
@@ -70,7 +72,7 @@ export function schemaDocument(command: string, selectors: Record<string, unknow
   const shape = Object.fromEntries(Object.entries(commandFields(command)).filter(([key]) => !['role', 'session'].includes(key)));
   const verdict = verdictSchema(command, selectors, factory);
   if (verdict) shape.verdict = verdict;
-  return { input: z.toJSONSchema(constrainCommand(command, z.strictObject(shape))), output: z.toJSONSchema(commandOutputSchema(command)) };
+  return { encodings: { json: {}, markdown: markdownEncoding(command) }, input: z.toJSONSchema(constrainCommand(command, z.strictObject(shape))), output: z.toJSONSchema(commandOutputSchema(command)) };
 }
 
 export function schemaFlags(command: string) {
@@ -80,7 +82,7 @@ export function schemaFlags(command: string) {
 }
 
 export function cliOptions(): Record<string, { type: 'string' | 'boolean' }> {
-  const names = new Set(['help', 'schema', 'input', 'default-config', 'db', 'task', ...Object.values(definitions).flatMap(schema => Object.keys(schema.shape))]);
+  const names = new Set(['help', 'schema', 'input', 'input-format', 'default-config', 'db', 'task', ...Object.values(definitions).flatMap(schema => Object.keys(schema.shape))]);
   names.delete('command');
   return Object.fromEntries([...names].map(name => [name, { type: booleans.has(name) || ['help', 'schema'].includes(name) ? 'boolean' : 'string' }]));
 }

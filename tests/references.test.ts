@@ -24,6 +24,7 @@ function sourceFixture() {
     'src/command-catalog.ts': 'export const commandCatalog = [];\n',
     'src/command-schema.ts': 'schema source',
     'src/command-output-schema.ts': 'output schema source',
+    'src/markdown-input.ts': 'markdown encoding source',
     'src/github-update-input.ts': 'export const input = {};\n',
     'src/config.ts': 'export const config = {};\n',
     'src/policy.ts': 'export const policy = {};\n',
