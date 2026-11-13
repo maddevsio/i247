@@ -64,7 +64,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
       return section ? [section] : [];
     }).sort((a, b) => a.start - b.start);
   if (sections.length === 2 && sections[0].end > sections[1].start) throw new VerbRefusal('Overlapping managed sections');
-  const requirements = template.taskText(input, locale, project.policy.taskInputBytes) + '\n';
+  const requirements = template.taskText(input, locale, project.policy.taskInputBytes, project.ci.localCheck) + '\n';
   const { intent, ready, changes: nativeChanges } = nativeTasks.prepareTaskNative(project, values, number);
   const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
   if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto' && actor.role !== 'supervisor') throw new VerbRefusal('Only supervisor may leave backlog with task-edit --state auto');

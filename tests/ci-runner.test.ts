@@ -15,8 +15,7 @@ const report = () => JSON.parse(readFileSync(join(temporary.path, 'ci-result.jso
 afterEach(() => { vi.restoreAllMocks(); vi.mocked(spawnSync).mockReset(); });
 
 it('runs and persists phases, skips after failure, and always summarizes early or partial execution', () => {
-  vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: candidateSha } as ReturnType<typeof spawnSync>);
+  passingCommand();
   expect(runCiPhase('identity', env)).toBe(true);
   expect(report().pr).toBe('');
   const dispatch = { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF_NAME: 'feature', EXPECTED_SHA: candidateSha,
@@ -59,5 +58,22 @@ it('rejects unsupported gate scripts without executing arbitrary commands', () =
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: 'wrong-sha' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('identity')).toBe(false);
   vi.unstubAllEnvs();
-  temporary.remove();
 });
+
+it('fails static gates before tests and supports individually named workflow steps', () => {
+  passingCommand();
+  runCiPhase('identity', env);
+  vi.mocked(spawnSync).mockClear();
+  vi.mocked(spawnSync).mockReturnValue({ status: 1, stdout: 'static error' } as ReturnType<typeof spawnSync>);
+  expect(runCiPhase('gates', env)).toBe(false);
+  expect(spawnSync).toHaveBeenCalledTimes(1);
+  expect(report().stages.find((stage: { name: string }) => stage.name === 'tests').status).toBe('skipped');
+  expect(runCiPhase('adr', env)).toBe(false);
+  vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: '' } as ReturnType<typeof spawnSync>);
+  expect(runCiPhase('lint', env)).toBe(true);
+});
+
+function passingCommand() {
+  vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: candidateSha } as ReturnType<typeof spawnSync>);
+}
