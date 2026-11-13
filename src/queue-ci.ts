@@ -1,4 +1,5 @@
 import { withIssueWriter } from './issue-writer.js';
+import { admitThrottleCi } from './throttle-ci.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -18,6 +19,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
   const retry = initial.status === 'cancelled' || initial.status === 'failure';
   if ((initial.status === 'no-run' || retry) && ref) {
     const precedence = admitCiDispatch(config, projectId, pr);
+    admitThrottleCi(config, projectId, pr, sha, initial);
     const binding = { repository: initial.repository!, workflow: initial.workflow!, sha, ref, pr, ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
     return withIssueWriter(binding.repository, pr, () => {
       const directory = resolve(project.root, settings.stateDirectory);
