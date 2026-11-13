@@ -270,7 +270,7 @@ The default branch is observed anew for each item, since every delivery can adva
 `projects.<id>.deliveryQueue` also configures `stateDirectory` (default
 `.state/delivery-queue`, relative to project root), `gitTimeoutMs` (30000),
 `commitAuthorName` (`Project 24-7 factory`) and `commitAuthorEmail`
-(`factory@project-24-7.invalid`). Keep the state directory across restarts and do not
+(`factory@i247.invalid`). Keep the state directory across restarts and do not
 commit its files. Git credentials and the working tree stay outside the plans.
 
 After preparation the queue re-observes the live head and existing scoped readiness.

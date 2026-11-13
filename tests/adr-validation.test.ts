@@ -1,4 +1,4 @@
-import { rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { validateAdrCatalog } from '../src/adr-catalog.ts';
@@ -8,7 +8,8 @@ import { adrDirectory, adrRecord, adrSource, saveAdr } from './adr-fixtures.ts';
 const catalog = adrDirectory;
 
 it('validates real seeds, an empty catalog and archival with and without replacement', () => {
-  expect(validateAdrCatalog('docs/adr')).toBe(24);
+  const seedCount = ['active', 'archived'].reduce((count, section) => count + readdirSync(join('docs/adr', section)).filter(name => name.endsWith('.md')).length, 0);
+  expect(validateAdrCatalog('docs/adr')).toBe(seedCount);
   const root = catalog();
   expect(validateAdrCatalog(root, true)).toBe(0);
   saveAdr(root, adrRecord({ supersedes: ['0041'] }));

@@ -1,3 +1,4 @@
+import { repositoryAlias } from './repository-alias.js';
 import { z } from 'zod';
 import { ciEvidence, ciResult, jobSchema, requestSchema, runSchema } from './ci-evidence.js';
 import { requiredJobResult } from './ci-run-verdict.js';
@@ -24,7 +25,7 @@ function attemptJobs(settings: Pick<ReadinessConfig, 'repository'>, run: z.infer
   if (collection.total_count !== collection.jobs.length) throw new Error('Incomplete job attempt');
   if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== sha)) throw new Error('Job attempt identity mismatch');
   return collection.jobs.map(job => {
-    const observed = checks.find(row => row.detailsUrl === job.html_url);
+    const observed = checks.find(row => repositoryAlias(row.detailsUrl ?? '') === repositoryAlias(job.html_url));
     if (!observed || observed.name !== job.name) throw new Error('GraphQL job evidence URL mismatch');
     return { ...job, status: observed.status.toLowerCase(), conclusion: observed.conclusion?.toLowerCase() ?? null, started_at: observed.startedAt, completed_at: observed.completedAt };
   });

@@ -1,7 +1,7 @@
 # GitHub transport and budgets
 
 The design and per-verb baseline are recorded in
-[issue #278](https://github.com/maddevsio/project-24-7/issues/278#issuecomment-6832260708).
+[issue #278](https://github.com/maddevsio/i247/issues/278#issuecomment-6832260708).
 `i247 github-inventory --format json` reads the same reviewed budget rows used by
 the owning-command budget tests. Default, `--format text` and `--format json` are
 Make smoke-tested with FORMAT absent from the inherited environment. The command
@@ -43,8 +43,8 @@ use this same boundary before npm installation. They do not import application
 schemas or GraphQL dependencies. Query/mutation handling continues through
 `githubGraphqlRequest(query, variables)`; no second GraphQL client was added.
 
-Cooperating processes on one host share `$XDG_CACHE_HOME/project-24-7/github-requests`
-(default `~/.cache/project-24-7/github-requests`). Atomic state transitions persist
+Cooperating processes on one host share `$XDG_CACHE_HOME/i247/github-requests`
+(default `~/.cache/i247/github-requests`). Atomic state transitions persist
 before effects. A mutation lock spans the entire external request, and the next
 mutation starts at least one second after the preceding completion. This also
 bounds content creation to at most 60/minute; a rolling history caps writes at
@@ -105,3 +105,6 @@ Read-only evidence during implementation, against main
 These observations do not substitute for exact-head quality gates, independent
 review, or product acceptance. Unit tests control process, filesystem and clock
 boundaries; the live probes are separate read-only evidence.
+
+Existing legacy storage is reused in place; new installations use i247. See
+[rename compatibility](adr/active/0026-i247-compatible-rename.md) for runtime, cache and lock fallback.

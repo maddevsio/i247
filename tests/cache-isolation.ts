@@ -17,6 +17,6 @@ afterAll(() => {
 
 // Each test starts an independent command history; restart tests retain state within a test.
 beforeEach(() => {
-  rmSync(join(cache.path, 'project-24-7', 'github-requests'), { recursive: true, force: true });
+  rmSync(join(cache.path, 'i247', 'github-requests'), { recursive: true, force: true });
   vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');
 });

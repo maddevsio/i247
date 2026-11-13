@@ -61,3 +61,14 @@ it('retains the first failed candidate unless a later candidate is pending', () 
   vi.mocked(api.ciApi).mockImplementation(path => ({ total_count: 1, jobs: [{ ...native.jobs[0], run_id: path.includes('/99/') ? 99 : native.run!.id }] }));
   expect(boardCi(settings, candidateSha, payload).status).toBe('failure');
 });
+
+it('matches legacy job URLs across transports while rejecting unrelated repository jobs', () => {
+  const { settings, native, payload, suite } = scenario();
+  native.jobs[0].html_url = 'https://github.com/maddevsio/i247/actions/runs/42/job/100';
+  suite.checkRuns.nodes[0].detailsUrl = native.jobs[0].html_url.replace('/i247/', '/project-24-7/');
+  expect(boardCi(settings, candidateSha, payload).status).toBe('success');
+  suite.checkRuns.nodes[0].detailsUrl = native.jobs[0].html_url.replace('/maddevsio/', '/other/');
+  expect(() => boardCi(settings, candidateSha, payload)).toThrow('evidence URL mismatch');
+  suite.checkRuns.nodes[0].detailsUrl = null as unknown as string;
+  expect(() => boardCi(settings, candidateSha, payload)).toThrow('evidence URL mismatch');
+});

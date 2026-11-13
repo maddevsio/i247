@@ -1,3 +1,4 @@
+import { repositoryAlias } from './repository-alias.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from './github-graphql.js';
 import { nativeCost } from './native-schema.js';
@@ -12,7 +13,7 @@ export function observeMigrationSource(id: string, repository: string) {
   const result = z.object({ node: sources.migrationSource.extend({ id: z.literal(id), repository: z.object({ nameWithOwner: z.string() }) }), rateLimit: nativeCost }).safeParse(githubGraphqlRequest(query, { id }));
   if (!result.success) throw new VerbRefusal('Migration source unavailable or identity mismatch');
   const source = result.data.node;
-  if (source.repository.nameWithOwner.toLowerCase() !== repository.toLowerCase()) throw new VerbRefusal('Migration source repository mismatch');
+  if (repositoryAlias(source.repository.nameWithOwner).toLowerCase() !== repositoryAlias(repository).toLowerCase()) throw new VerbRefusal('Migration source repository mismatch');
   return sources.completeMigrationLabels(source);
 }
 

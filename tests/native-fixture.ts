@@ -45,7 +45,7 @@ export function nativeProjectFixture(prefix: string) {
   return { temp, config, configPath };
 }
 
-export function nativeTaskFixture(number: number, repository = 'maddevsio/project-24-7'): NativeIssue {
+export function nativeTaskFixture(number: number, repository = 'maddevsio/i247'): NativeIssue {
   return { ...nativeFixture(number), url: `https://github.com/${repository}/issues/${number}`, issueType: { id: 'task', name: 'Task' } };
 }
 

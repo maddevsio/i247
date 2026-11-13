@@ -85,7 +85,7 @@ it('supports flat scoped keys and rejects excessive account windows', async () =
 
 it('returns Claude last-known success on 429, but refuses previous credentials or permanent authorization failures', async () => {
   const success = await ownerCapacityClaude.collectClaude();
-  const path = join(ownerNativeQuotaFixture.nativeState.directory, 'cache', 'project-24-7', 'capacity', 'claude.json');
+  const path = join(ownerNativeQuotaFixture.nativeState.directory, 'cache', 'i247', 'capacity', 'claude.json');
   const saved = readFileSync(path, 'utf8');
   vi.setSystemTime(ownerNativeQuotaFixture.now + 10000); ownerNativeQuotaFixture.nativeState.httpReply.status = 429;
   expect((await ownerCapacityClaude.collectClaude()).quota).toMatchObject({ status: 'unknown', reason: 'provider_rate_limited', freshness: 'last_known', age_seconds: 10, observed_at: success.quota.observed_at, pools: success.quota.pools });
@@ -99,7 +99,7 @@ it('returns Claude last-known success on 429, but refuses previous credentials o
 it.each([429, 200, 'network'])('rejects Claude account changes during HTTP %s before consulting or replacing history', async status => {
   ownerNativeQuotaFixture.nativeState.httpReply.body = JSON.stringify({ five_hour: { utilization: 37 } });
   await ownerCapacityClaude.collectClaude();
-  const path = join(ownerNativeQuotaFixture.nativeState.directory, 'cache', 'project-24-7', 'capacity', 'claude.json');
+  const path = join(ownerNativeQuotaFixture.nativeState.directory, 'cache', 'i247', 'capacity', 'claude.json');
   const original = readFileSync(path, 'utf8');
   ownerNativeQuotaFixture.nativeState.httpReply.status = typeof status === 'number' ? status : 200;
   ownerNativeQuotaFixture.nativeState.httpReply.error = status === 'network';

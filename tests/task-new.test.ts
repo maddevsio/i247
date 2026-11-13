@@ -12,9 +12,9 @@ it('renders the exact template, resolves all links once, creates a ready issue a
   const s = scenario();
     s.own({ parent: '#1', depends: '#1,#2', blocks: '#3' });
     expect(s.gh.mock.calls.filter(call => call[1]!.includes('graphql')).length).toBeGreaterThan(0);
-    expect(s.gh).toHaveBeenCalledWith('gh', ['api', '--paginate', '--jq', '.[]', 'repos/maddevsio/project-24-7/issues?state=open&per_page=100'], expect.objectContaining({ encoding: 'utf8' }));
+    expect(s.gh).toHaveBeenCalledWith('gh', ['api', '--paginate', '--jq', '.[]', 'repos/maddevsio/i247/issues?state=open&per_page=100'], expect.objectContaining({ encoding: 'utf8' }));
     const created = JSON.parse(s.output[0]);
-    expect(created).toEqual({ issue: 90, url: 'https://github.com/maddevsio/project-24-7/issues/90', label: 'ready', repository: 'maddevsio/project-24-7', next: 'Read task-status for the created issue before assigning work.' });
+    expect(created).toEqual({ issue: 90, url: 'https://github.com/maddevsio/i247/issues/90', label: 'ready', repository: 'maddevsio/i247', next: 'Read task-status for the created issue before assigning work.' });
     const post = s.gh.mock.calls.find(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))!;
     const payload = JSON.parse(String((post[2] as { input: string }).input));
     expect(payload.labels).toEqual(['waiting']);
@@ -34,11 +34,11 @@ it('dry run never writes; dependencies alone determine waiting, no dependencies 
   const s = scenario();
     s.native.issues.get(2)!.state = 'OPEN';
     s.own({ 'dry-run': true, depends: '#2' });
-    expect(JSON.parse(s.output[0])).toMatchObject({ dryRun: true, label: 'waiting', repository: 'maddevsio/project-24-7', next: 'Inspect the body below; run without --dry-run to create the issue.' });
+    expect(JSON.parse(s.output[0])).toMatchObject({ dryRun: true, label: 'waiting', repository: 'maddevsio/i247', next: 'Inspect the body below; run without --dry-run to create the issue.' });
     s.own({ 'dry-run': true, blocks: '#2' });
     expect(JSON.parse(s.output[1]).label).toBe('ready');
     s.own({ 'dry-run': true });
-    expect(JSON.parse(s.output[2])).toMatchObject({ dryRun: true, label: 'ready', repository: 'maddevsio/project-24-7', next: 'Inspect the body below; run without --dry-run to create the issue.' });
+    expect(JSON.parse(s.output[2])).toMatchObject({ dryRun: true, label: 'ready', repository: 'maddevsio/i247', next: 'Inspect the body below; run without --dry-run to create the issue.' });
     expect(s.gh.mock.calls.every(call => call[1]!.includes('graphql'))).toBe(true);
     expect(s.gh.mock.calls.every(call => !JSON.parse(String((call[2] as { input: string }).input)).query.startsWith('mutation'))).toBe(true);
 });
@@ -161,7 +161,7 @@ it('lets the supervisor file tasks with its own trusted identity', () => {
   s.run([], s.args.map((arg, index) => index === s.args.indexOf('--role') + 1 ? 'supervisor' : arg));
   const post = s.gh.mock.calls.find(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))!;
   const body = JSON.parse(String((post[2] as { input: string }).input)).body;
-  expect(readBodyState(body, 'https://github.com/maddevsio/project-24-7/issues/0')!.requests[0].command!.role).toBe('supervisor');
+  expect(readBodyState(body, 'https://github.com/maddevsio/i247/issues/0')!.requests[0].command!.role).toBe('supervisor');
 });
 
 it('accepts inline prose through the same task creation path', () => {
