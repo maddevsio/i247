@@ -21,8 +21,10 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
     }
     for (const command of role === 'reviewer' ? ['review', 'decide'] : ['decide']) {
       const help = commandHelp(config, role, command, 'example', 'examples/factory.yaml');
-      expect(help.command).toContain(`i247 ${command} --project id --role id --session actual-thread-id`);
-      expect(help.command).toContain('--notes path');
+      expect(help.command).toContain(`i247 ${command} --config`);
+      expect(help.command).not.toContain('--project');
+      expect(help.command).toContain('--input request.json');
+      expect(help.flags).toContain('--text');
       for (const format of ['text', 'json']) {
         const output: string[] = [];
         runCli(['--config', fixtureFile.path, '--project', 'example', '--role', role, '--format', format, 'command-help', command], value => output.push(value));
@@ -73,7 +75,7 @@ it('exposes CLI help/schema and rejects retired runtime or malformed startup', (
   const handoff=JSON.parse(bootstrapOwner.startupContext(configuration(),'reviewer','example','alternate config.yaml'));
   expect(handoff.next).toContain("--project 'example' --config 'alternate config.yaml'");
   expect(handoff.prReadiness.start).toContain("--project 'example' --config 'alternate config.yaml'");
-  expect(commandHelp(configuration(),'reviewer','task-decision','example','alternate config.yaml').command).toContain("--project 'example' --config 'alternate config.yaml'");
+  expect(commandHelp(configuration(),'reviewer','task-decision','example','alternate config.yaml').command).toContain("--config 'alternate config.yaml'");
   for (const flag of ['--config','--role','--project']) {
     const missing=args.slice();missing.splice(missing.indexOf(flag),2);
     expect(()=>runCli(['--format', 'json', ...missing,'briefing'],write)).toThrow('requires');
@@ -83,8 +85,8 @@ it('exposes CLI help/schema and rejects retired runtime or malformed startup', (
     } else expect(()=>runCli(['--format', 'json', ...missing,'command-help','task-decision'],write)).toThrow('requires');
   }
   expect(()=>runCli(['--format', 'json', ...args,'command-help'],write)).toThrow('requires');
-  expect(()=>runCli(['--format', 'json', ...args,'--session','x','briefing'],write)).toThrow('accepts only');
+  expect(()=>runCli(['--format', 'json', ...args,'--session','x','briefing'],write)).toThrow('schema-valid input');
   expect(()=>runCli(['--format', 'json', ...args,'briefing','extra'],write)).toThrow('accepts only');
-  expect(()=>runCli(['--format', 'json', ...args,'--revision','x','briefing'],write)).toThrow('selectors');
+  expect(()=>runCli(['--format', 'json', ...args,'--revision','x','briefing'],write)).toThrow('schema-valid input');
   for(const command of ['serve','call','tools','github-serve'])expect(()=>runCli(['--format', 'json', command],write)).toThrow('Unknown command');
 });
