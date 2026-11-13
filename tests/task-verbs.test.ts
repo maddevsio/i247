@@ -51,7 +51,9 @@ it('runs the synthetic issue → assign → start → result → review → deli
   expect(verbState.comments[0].body.split('\n')[0]).toBe(`Review: APPROVE @ ${data.candidateSha}`);
   expect(decision.requestId).toBe(verbState.f.state().decisions[0].id);
   verbState.f.pull.draft = false;
-  verbState.f.issues.get(11)!.body = '| Depends on | #8 |';
+  verbState.f.issues.get(11)!.body = data.header('—');
+  verbState.f.native.issues.get(11)!.blockedBy.nodes = [verbState.f.native.issues.get(8)!];
+  verbState.f.native.issues.get(8)!.blocking.nodes = [verbState.f.native.issues.get(11)!];
   verbState.f.issues.get(11)!.labels = [{ name: 'waiting' }];
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
   expect(verbState.f.issues.get(8)!.labels).toEqual([{ name: 'ready' }]);

@@ -4,6 +4,8 @@ import { boardRow } from './board-row.js';
 import type { FactoryConfig } from './config.js';
 import { findingsProjection } from './findings-projection.js';
 import { rankedPriorities } from './task-priority.js';
+import { nativeCatalog } from './native-catalog.js';
+import { validatePriorityCatalog } from './native-policy.js';
 
 /** One bounded issue list and PR list plus one detail per linked PR; CI is shared for each candidate head. No writes. */
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
@@ -11,13 +13,14 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
   const settings = { ...project.githubReadiness, policy: project.policy };
   const { issues, pulls, ciByHead } = observeBoard(project);
-  const states = new Map(issues.map(issue => [issue.number, issue.state]));
+  const catalog = nativeCatalog(settings.repository);
+  validatePriorityCatalog(project.priorities, catalog);
   const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'finding')).sort((a, b) => a.number - b.number).map(issue => {
-    return boardRow(issue, { project, settings, issues, pulls, states, ciByHead, now });
+    return boardRow(issue, { project, settings, issues, pulls, fieldId: catalog.field.id, ciByHead, now });
   });
   const priorities = rankedPriorities(project.priorities).map(priority => priority.name);
   const rank = (task: typeof tasks[number]) => {
-    const index = priorities.indexOf(task.priority);
+    const index = task.priorityPolicy ? priorities.indexOf(task.priorityPolicy) : -1;
     return index < 0 ? priorities.length : index;
   };
   const blocked = (task: typeof tasks[number]) => !task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied);

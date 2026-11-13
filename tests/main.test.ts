@@ -1,3 +1,4 @@
+import { catalogFixture, nativePage, nativeRate, nativeTaskFixture, setNativePriority } from './native-fixture.js';
 import { afterAll } from 'vitest';
 
 import { fixtureConfigFile } from './fixture.js';
@@ -80,19 +81,28 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   const gh = join(directory.path, 'gh');
   const mode = join(directory.path, 'mode');
   const input = join(directory.path, 'task.md');
+  const config = configFile.loadConfig(fixtureFile.path);
+  config.projects.example.root = directory.path; config.projects.example.context = {};
+  const configPath = join(directory.path, 'config.json'); writeFileSync(configPath, JSON.stringify(config));
+  writeFileSync(join(directory.path, 'git'), `#!${process.execPath}\nconsole.log('${'a'.repeat(40)}');\n`, { mode: 0o700 });
+  const catalog = catalogFixture();
+  const definitions = { organization: { issueFields: { nodes: [{ __typename: 'IssueFieldSingleSelect', ...catalog.field, name: 'Priority' }], pageInfo: nativePage }, issueTypes: { nodes: catalog.types, pageInfo: nativePage } }, rateLimit: nativeRate };
+  const issue = { repository: { issue: setNativePriority(nativeTaskFixture(99), 'Medium') }, rateLimit: nativeRate };
   writeFileSync(input, '## Problem / goal\n\nGoal.\n\n## In scope\n\nScope.\n\n## Out of scope\n\nOther work.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review.\n');
-  writeFileSync(gh, `#!${process.execPath}\nconst fs = require('node:fs');\nif (process.argv.includes('rate_limit')) console.log(JSON.stringify({resources:{core:{remaining:0,limit:5000,reset:1794407580}}}));\nelse if (fs.readFileSync(${JSON.stringify(mode)}, 'utf8') === 'fail') { process.stdout.write('HTTP/2 403\\r\\nRetry-After: 1\\r\\n\\r\\n{}'); console.error('gh: API rate limit exceeded (HTTP 403)'); process.exitCode=1; }\nelse if (process.argv.includes('--paginate')) process.stdout.write('');\nelse if (process.argv.includes('POST')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log(JSON.stringify({number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'})); }\nelse if (process.argv.includes('PATCH')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log('{}'); }\nelse if (process.argv.some(arg => arg.endsWith('/issues/99'))) console.log(fs.readFileSync(${JSON.stringify(join(directory.path, 'body'))}, 'utf8'));\nelse console.log(JSON.stringify(process.argv.includes('POST') ? {number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'} : {total_count:0,workflow_runs:[]}));\n`, { mode: 0o700 });
-  const args = ['--import', 'tsx', 'src/main.ts', '--quiet', '--config', fixtureFile.path, '--project', 'example', command,
+  writeFileSync(gh, `#!${process.execPath}\nconst fs = require('node:fs');\nif (process.argv.includes('rate_limit')) console.log(JSON.stringify({resources:{core:{remaining:0,limit:5000,reset:1794407580}}}));\nelse if (fs.readFileSync(${JSON.stringify(mode)}, 'utf8') === 'fail') { process.stdout.write('HTTP/2 403\\r\\nRetry-After: 1\\r\\n\\r\\n{}'); console.error('gh: API rate limit exceeded (HTTP 403)'); process.exitCode=1; }\nelse if (process.argv.includes('graphql')) { const request = JSON.parse(fs.readFileSync(0, 'utf8')); console.log(JSON.stringify({data:request.query.includes('organization(')?${JSON.stringify(definitions)}:${JSON.stringify(issue)}})); }\nelse if (process.argv.includes('--paginate')) process.stdout.write('');\nelse if (process.argv.includes('POST')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log(JSON.stringify({number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'})); }\nelse if (process.argv.includes('PATCH')) { fs.writeFileSync(${JSON.stringify(join(directory.path, 'body'))}, fs.readFileSync(0, 'utf8')); console.log('{}'); }\nelse if (process.argv.some(arg => arg.endsWith('/issues/99'))) { const payload = JSON.parse(fs.readFileSync(${JSON.stringify(join(directory.path, 'body'))}, 'utf8')); console.log(JSON.stringify({...payload,labels:payload.labels.map(name=>({name}))})); }\nelse console.log(JSON.stringify(process.argv.includes('POST') ? {number:99,html_url:'https://github.com/maddevsio/project-24-7/issues/99'} : {total_count:0,workflow_runs:[]}));\n`, { mode: 0o700 });
+  const args = ['--import', 'tsx', 'src/main.ts', '--quiet', '--config', configPath, '--project', 'example', command,
     ...(command === 'ci-status' ? ['--sha', 'a'.repeat(40)] : ['--role', 'coordinator', '--session', 'root', '--title', 'Task', '--priority', 'medium', '--input-file', input])];
   const options = { env: { ...process.env, PATH: `${directory.path}:${process.env.PATH}`, XDG_CACHE_HOME: directory.path }, encoding: 'utf8' as const, timeout: 30000 };
   writeFileSync(mode, 'fail');
   const refused = spawnSync(process.execPath, args, options);
   expect(refused.status).toBe(2);
   expect(refused.stdout).toBe('');
-  expect(refused.stderr).toBe(`GitHub rate limit: 0 left, resets 14:33\ngithub calls: 3 (writes 0) · REST 3 · GraphQL 0 · graphql points: 0\n`);
+  expect(refused.stderr).toBe(command === 'ci-status'
+    ? 'GitHub rate limit: 0 left, resets 14:33\ngithub calls: 3 (writes 0) · REST 3 · GraphQL 0 · graphql points: 0\n'
+    : 'GitHub GraphQL rate limit; retry the same command after 1s\ngithub calls: 1 (writes 0) · REST 0 · GraphQL 1 · graphql points: 0+unknown\n');
   writeFileSync(mode, 'success');
   const retry = spawnSync(process.execPath, args, options);
-  expect(retry.status).toBe(0);
+  expect(retry.status, retry.stderr).toBe(0);
   expect(retry.stderr).toMatch(/^github calls: \d+ \(writes \d+\) · REST \d+ · GraphQL \d+ · graphql points: \d+(?:\+unknown)?\n$/);
   directory.remove();
 
@@ -137,7 +147,7 @@ it.each(['heading', 'quality', 'header'])('reports actionable task-new %s errors
     writeFileSync(input, failure === 'heading' ? sections.replace('## Out of scope', '## Start condition') : failure === 'header' ? '| Wrong | Header |\n' + sections : sections);
     const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/main.ts', '--quiet', 'task-new', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--priority', 'medium', '--input-file', input, '--dry-run'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
     expectSingleRefusal(result);
-    expect(result.stderr).toContain(failure === 'heading' ? 'found ## Start condition; expected order:' : failure === 'header' ? 'copy the template header or omit it' : 'Final quality criterion must require make check and CI check green on the head SHA; independent review');
+    expect(result.stderr).toContain(failure === 'heading' ? 'found ## Start condition; expected order:' : failure === 'header' ? 'no header or preamble' : 'Final quality criterion must require make check and CI check green on the head SHA; independent review');
   } finally { directory.remove(); }
 }, 35000);
 

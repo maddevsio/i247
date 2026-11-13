@@ -26,7 +26,7 @@ it('reads a complete 100-issue response larger than 1 MiB through the bounded Gr
   ownerBoardFixture.boardState.issues = Array.from({ length: 100 }, (_, i) => ownerBoardFixture.issue(i + 1, null, ownerBoardFixture.body + 'x'.repeat(12000)));
   const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
   expect(board.tasks).toHaveLength(100);
-  expect(ownerBoardFixture.boardState.calls).toEqual(['graphql']);
+  expect(ownerBoardFixture.boardState.calls).toEqual(['graphql', 'graphql']);
   expect(execFileSync).toHaveBeenCalledWith('gh', expect.arrayContaining(['graphql']), expect.objectContaining({ maxBuffer: 16 * 1024 * 1024 }));
 });
 
@@ -56,5 +56,5 @@ it('projects superseded receipts from the PR list without extra reads or retryin
   const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
   expect(board.tasks[0].next.action).toBe('Publish task-result (CI green)');
   expect(board.tasks[0].readiness?.publication).toBe('superseded — old-head; never retry');
-  expect(ownerBoardFixture.boardState.calls).toHaveLength(2);
+  expect(ownerBoardFixture.boardState.calls).toHaveLength(3);
 });

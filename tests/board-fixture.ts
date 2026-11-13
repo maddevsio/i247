@@ -1,13 +1,15 @@
-import { boardGraphql } from './board-graphql-fixture.js';
 import * as boardCi from '../src/board-ci.js';
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { beforeEach, vi } from 'vitest';
 import * as ci from '../src/ci.js';
 import * as ownerGithubBody from '../src/github-body.js';
 import * as ownerDependencyFixture from './dependency-fixture.js';
 import * as ownerFixture from './fixture.js';
 import * as ownerGithubFixture from './github-fixture.js';
+import * as nativeFacts from './native-fixture.js';
+import { nativeGithubFixture } from './native-github-fixture.js';
+import { boardGraphql } from './board-graphql-fixture.js';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { beforeEach, vi } from 'vitest';
 export const boardState = {} as { config: ReturnType<typeof ownerFixture.configuration>; issues: object[]; pulls: object[]; calls: string[] };
 
 
@@ -45,7 +47,7 @@ export function receipt(state: ownerGithubBody.BodyState, id: string) {
 }
 
 export function issue(number: number, state: ownerGithubBody.BodyState | null = null, text: string | null = body, native = 'open') {
-  return { number, title: `Task ${number}\nTitle`, body: state ? ownerGithubBody.replaceBodyState(text!, state) : text, html_url: ownerGithubFixture.taskUrl(number), updated_at: ownerGithubFixture.bodyTime, state: native, labels: [{ name: 'ready' }] };
+  return { number, native: nativeFacts.nativeTaskFixture(number), title: `Task ${number}\nTitle`, body: state ? ownerGithubBody.replaceBodyState(text!, state) : text, html_url: ownerGithubFixture.taskUrl(number), updated_at: ownerGithubFixture.bodyTime, state: native, labels: [{ name: 'ready' }] };
 }
 
 export function pull(number: number, draft = false) {
@@ -59,7 +61,11 @@ beforeEach(() => {
   vi.spyOn(boardCi, 'boardCi').mockImplementation(settings => ci.ciSnapshot(settings, { sha: ownerFixture.candidateSha }));
   vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
     const endpoint = args![1]; boardState.calls.push(endpoint);
-    if (endpoint === 'graphql') return JSON.stringify({ data: boardGraphql(boardState.issues, boardState.pulls, JSON.parse(String(options?.input)).query) });
+    if (endpoint === 'graphql') {
+      const request = JSON.parse(String(options?.input));
+      const data = request.query.includes('organization(') ? nativeGithubFixture('maddevsio/project-24-7').respond(request.query) : boardGraphql(boardState.issues, boardState.pulls, request.query);
+      return JSON.stringify({ data });
+    }
     if (/\/issues\/\d+$/.test(endpoint)) return JSON.stringify(boardState.issues.find(row => (row as { number: number }).number === Number(endpoint.split('/').at(-1))));
     if (endpoint.includes('/comments?')) return '[]';
     if (endpoint.includes('/issues?')) return JSON.stringify(boardState.issues);
@@ -68,3 +74,5 @@ beforeEach(() => {
     throw new Error(`Unexpected write or per-issue read: ${endpoint}`);
   });
 });
+
+export function native(number: number) { return (boardState.issues.find(row => (row as { number: number }).number === number) as ReturnType<typeof issue>).native; }

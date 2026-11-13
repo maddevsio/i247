@@ -1,3 +1,4 @@
+import { observePriorityPolicies } from './native-policy.js';
 import { z } from 'zod';
 import { throttleQueueLimit } from './throttle-runtime.js';
 import { authorize, type Actor } from './authorization.js';
@@ -17,7 +18,8 @@ export function queueContext(config: FactoryConfig, projectId: string, actor: Ac
   const settings = { ...project.githubReadiness, root: project.root, policy: project.policy };
   const root = `repos/${settings.repository}`;
   const issues = githubPages(`${root}/issues?state=open`, issueSchema);
-  return { config, projectId, actor, project, limit, settings, root, issues };
+  const native = new Map(observePriorityPolicies(project).map(issue => [issue.number, issue]));
+  return { config, projectId, actor, project, limit, settings, root, issues, native };
 }
 export type QueueContext = ReturnType<typeof queueContext>;
 
