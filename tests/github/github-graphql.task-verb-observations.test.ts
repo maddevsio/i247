@@ -220,3 +220,11 @@ function observeLabelRefresh(count: number) {
   });
   return refreshCalls;
 }
+
+it('rejects assigning a non-worker to a new issue without manufacturing completion metadata', () => {
+  const body = '## New task\n';
+  verbState.f.issues.get(8)!.body = body;
+  expect(() => assign('coordinator', 'other-coordinator')).toThrow('Forbidden: work.submit');
+  expect(verbState.f.issues.get(8)!.body).toBe(body);
+  expect(verbState.f.calls.some(call => call.patch)).toBe(false);
+});
