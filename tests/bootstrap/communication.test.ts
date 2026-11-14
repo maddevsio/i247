@@ -122,9 +122,7 @@ it('derives urgent task message guidance from priority flags for every role and 
   for (const role of Object.keys(config.roles)) {
     const source = bootstrap.startupContext(validatedConfig(config), role, 'example');
     const queue = JSON.parse(source).communicationRules.find((rule: { id: string }) => rule.id === 'queue');
-    expect(queue.text).toContain('Messages assigning, unblocking or reporting on tasks with configured priorities incident, expedite also qualify as URGENT and may use steer.');
-    expect(queue.text).not.toContain('critical');
-    expect(queue.text).not.toContain('ordinary');
+    expect(queue.text).toBe(`${catalog.find(rule => rule.id === 'queue')!.text} Messages assigning, unblocking or reporting on tasks with configured priorities incident, expedite also qualify as URGENT and may use steer.`);
     expect(rendered(source).split(queue.text)).toHaveLength(2);
   }
 });
