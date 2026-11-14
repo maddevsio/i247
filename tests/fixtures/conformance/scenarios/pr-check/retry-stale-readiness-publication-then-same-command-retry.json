@@ -1,0 +1,42 @@
+{
+  "verb": "pr-check",
+  "name": "stale readiness publication then same-command retry",
+  "kind": "retry",
+  "args": [
+    "--format",
+    "json",
+    "--config",
+    "file-2.json",
+    "--project",
+    "example",
+    "--pr",
+    "17",
+    "--issue",
+    "8",
+    "--format",
+    "json",
+    "--role",
+    "implementer",
+    "--session",
+    "builder"
+  ],
+  "files": {
+    "$fixture": "519959905d08add7"
+  },
+  "transport": {
+    "$fixture": "929f8b1e648f245b"
+  },
+  "expected": {
+    "exit": 0
+  },
+  "processes": {},
+  "attempts": [
+    {
+      "exit": 2,
+      "stderr": "refused:"
+    },
+    {
+      "exit": 0
+    }
+  ]
+}

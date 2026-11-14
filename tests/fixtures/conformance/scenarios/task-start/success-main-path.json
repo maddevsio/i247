@@ -1,0 +1,123 @@
+{
+  "verb": "task-start",
+  "name": "main path",
+  "kind": "success",
+  "args": [
+    "--config",
+    "file-0.json",
+    "--project",
+    "example",
+    "--role",
+    "implementer",
+    "--session",
+    "builder",
+    "--issue",
+    "8",
+    "--checkout",
+    ".",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "260727fe6487e302"
+  },
+  "transport": [
+    {
+      "$fixture": "d3271990c44326ac"
+    },
+    {
+      "args": [
+        "api",
+        "user"
+      ],
+      "input": "",
+      "stdout": {
+        "login": "blitz-1306"
+      }
+    },
+    {
+      "$fixture": "d3271990c44326ac"
+    },
+    {
+      "$fixture": "d3271990c44326ac"
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8",
+        "--method",
+        "PATCH",
+        "--input",
+        "-"
+      ],
+      "input": "{\"body\":\"<!-- project-24-7:execution:start -->\\n| Field | Current slice status |\\n| --- | --- |\\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\\n| Owner | worker |\\n| Wait | Current owner result/decision pending |\\n| Next | Assigned owner supplies current scoped evidence |\\n| Publication | No pending publication operation |\\n| Source | 2026-11-13T06:44:25.438Z; historical GitHub report, not live T3 alarm state |\\n<!-- project-24-7:execution:end -->\\n\\n<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 2,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T06:44:25.438Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"snapshot\\\": \\\"## Outcome and problem\\\\n\\\\nA bounded, verifiable result.\\\\n\\\"\\n  },\\n  \\\"assignment\\\": {\\n    \\\"id\\\": \\\"owned-work\\\",\\n    \\\"owner\\\": \\\"worker\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"scope\\\": [\\n      \\\"SCOPE\\\"\\n    ],\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"at\\\": \\\"2026-11-10T20:00:00Z\\\",\\n    \\\"active\\\": true\\n  },\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": {\\n    \\\"threadId\\\": \\\"builder\\\",\\n    \\\"link\\\": \\\"t3-thread://v2/environment/worker\\\",\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n  },\\n  \\\"progress\\\": null,\\n  \\\"execution\\\": {\\n    \\\"input\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"output\\\": \\\"Assigned scoped result\\\",\\n    \\\"resources\\\": [\\n      \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n    ],\\n    \\\"checkpointDue\\\": null,\\n    \\\"wait\\\": null,\\n    \\\"next\\\": \\\"Implement and publish task-impl\\\",\\n    \\\"assignmentId\\\": \\\"owned-work\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"startedAt\\\": \\\"2026-11-13T06:44:25.438Z\\\",\\n    \\\"progressedAt\\\": null,\\n    \\\"progress\\\": null\\n  },\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"verb-d510c7995502101352d7516bc9ff35312283df0d7c99eeb7d93d9a4c96dd3199-6b86b273ff34\\\",\\n      \\\"digest\\\": \\\"ec28e4d17879724a696b122f4a953cf02ea9e91854995f12459ecf4e15367815\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":1,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-d510c7995502101352d7516bc9ff35312283df0d7c99eeb7d93d9a4c96dd3199-6b86b273ff34\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"start\\\\\\\",\\\\\\\"assignmentId\\\\\\\":\\\\\\\"owned-work\\\\\\\",\\\\\\\"workCycle\\\\\\\":1,\\\\\\\"facts\\\\\\\":{\\\\\\\"input\\\\\\\":\\\\\\\"https://github.com/maddevsio/project-24-7/issues/8\\\\\\\",\\\\\\\"output\\\\\\\":\\\\\\\"Assigned scoped result\\\\\\\",\\\\\\\"resources\\\\\\\":[\\\\\\\"https://github.com/maddevsio/project-24-7/issues/8\\\\\\\"],\\\\\\\"checkpointDue\\\\\\\":null,\\\\\\\"wait\\\\\\\":null,\\\\\\\"next\\\\\\\":\\\\\\\"Implement and publish task-impl\\\\\\\"}}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-start\\\",\\n        \\\"issue\\\": 8,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"implementer-8\\\",\\n        \\\"role\\\": \\\"implementer\\\",\\n        \\\"assignmentId\\\": \\\"owned-work\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:44:25.438Z\\\",\\n        \\\"finishedAt\\\": null,\\n        \\\"exit\\\": null,\\n        \\\"recovery\\\": \\\"Repeat the original task-start command with requestId=verb-d510c7995502101352d7516bc9ff35312283df0d7c99eeb7d93d9a4c96dd3199-6b86b273ff34\\\"\\n      },\\n      \\\"publication\\\": null\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"}",
+      "stdout": {
+        "$fixture": "0eb5bc2b9cacb29a"
+      }
+    },
+    {
+      "$fixture": "e4c957b438fabafa"
+    },
+    {
+      "$fixture": "e4c957b438fabafa"
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8",
+        "--method",
+        "PATCH",
+        "--input",
+        "-"
+      ],
+      "input": "{\"body\":\"<!-- project-24-7:execution:start -->\\n| Field | Current slice status |\\n| --- | --- |\\n| Readiness | \u2754 unknown \u2014 no automatic ready/merge grant; product acceptance is separate |\\n| Owner | worker |\\n| Wait | Current owner result/decision pending |\\n| Next | Assigned owner supplies current scoped evidence |\\n| Publication | No pending publication operation |\\n| Source | 2026-11-13T06:44:25.455Z; historical GitHub report, not live T3 alarm state |\\n<!-- project-24-7:execution:end -->\\n\\n<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 3,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T06:44:25.455Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"snapshot\\\": \\\"## Outcome and problem\\\\n\\\\nA bounded, verifiable result.\\\\n\\\"\\n  },\\n  \\\"assignment\\\": {\\n    \\\"id\\\": \\\"owned-work\\\",\\n    \\\"owner\\\": \\\"worker\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"scope\\\": [\\n      \\\"SCOPE\\\"\\n    ],\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"at\\\": \\\"2026-11-10T20:00:00Z\\\",\\n    \\\"active\\\": true\\n  },\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": {\\n    \\\"threadId\\\": \\\"builder\\\",\\n    \\\"link\\\": \\\"t3-thread://v2/environment/worker\\\",\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n  },\\n  \\\"progress\\\": null,\\n  \\\"execution\\\": {\\n    \\\"input\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"output\\\": \\\"Assigned scoped result\\\",\\n    \\\"resources\\\": [\\n      \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n    ],\\n    \\\"checkpointDue\\\": null,\\n    \\\"wait\\\": null,\\n    \\\"next\\\": \\\"Implement and publish task-impl\\\",\\n    \\\"assignmentId\\\": \\\"owned-work\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"startedAt\\\": \\\"2026-11-13T06:44:25.438Z\\\",\\n    \\\"progressedAt\\\": null,\\n    \\\"progress\\\": null\\n  },\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"verb-d510c7995502101352d7516bc9ff35312283df0d7c99eeb7d93d9a4c96dd3199-6b86b273ff34\\\",\\n      \\\"digest\\\": \\\"ec28e4d17879724a696b122f4a953cf02ea9e91854995f12459ecf4e15367815\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":1,\\\\\\\"requestId\\\\\\\":\\\\\\\"verb-d510c7995502101352d7516bc9ff35312283df0d7c99eeb7d93d9a4c96dd3199-6b86b273ff34\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"start\\\\\\\",\\\\\\\"assignmentId\\\\\\\":\\\\\\\"owned-work\\\\\\\",\\\\\\\"workCycle\\\\\\\":1,\\\\\\\"facts\\\\\\\":{\\\\\\\"input\\\\\\\":\\\\\\\"https://github.com/maddevsio/project-24-7/issues/8\\\\\\\",\\\\\\\"output\\\\\\\":\\\\\\\"Assigned scoped result\\\\\\\",\\\\\\\"resources\\\\\\\":[\\\\\\\"https://github.com/maddevsio/project-24-7/issues/8\\\\\\\"],\\\\\\\"checkpointDue\\\\\\\":null,\\\\\\\"wait\\\\\\\":null,\\\\\\\"next\\\\\\\":\\\\\\\"Implement and publish task-impl\\\\\\\"}}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-start\\\",\\n        \\\"issue\\\": 8,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"implementer-8\\\",\\n        \\\"role\\\": \\\"implementer\\\",\\n        \\\"assignmentId\\\": \\\"owned-work\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:44:25.438Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T06:44:25.455Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": null\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"}",
+      "stdout": {
+        "$fixture": "bb177414b9870ac3"
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8"
+      ],
+      "input": "",
+      "stdout": {
+        "$fixture": "bb177414b9870ac3"
+      }
+    }
+  ],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "command": "task-start"
+    }
+  },
+  "processes": {
+    "git": [
+      {
+        "args": [
+          "rev-parse",
+          "--git-common-dir"
+        ],
+        "stdout": "$ROOT/common"
+      },
+      {
+        "args": [
+          "remote",
+          "get-url",
+          "origin"
+        ],
+        "stdout": "https://github.com/maddevsio/project-24-7.git"
+      },
+      {
+        "args": [
+          "worktree",
+          "list",
+          "--porcelain",
+          "-z"
+        ],
+        "stdout": "worktree $ROOT/main\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/main\u0000\u0000worktree $ROOT\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/feature/task\u0000\u0000"
+      }
+    ]
+  }
+}

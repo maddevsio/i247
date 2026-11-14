@@ -1,0 +1,91 @@
+{
+  "verb": "verify",
+  "name": "exact clean revision",
+  "kind": "success",
+  "args": [
+    "--config",
+    "config.json",
+    "--project",
+    "example",
+    "--role",
+    "implementer",
+    "--session",
+    "builder",
+    "--revision",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "--check",
+    "quality",
+    "--checkout",
+    ".",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "684e7fc5ddd81f20"
+  },
+  "transport": [],
+  "processes": {
+    "git": [
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "stdout": "$ROOT"
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "rev-parse",
+          "HEAD"
+        ],
+        "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "status",
+          "--porcelain"
+        ]
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "rev-parse",
+          "HEAD"
+        ],
+        "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "status",
+          "--porcelain"
+        ]
+      }
+    ],
+    "make": [
+      {
+        "args": [
+          "--no-print-directory",
+          "check"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "passed": true,
+      "before": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "after": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "exitCode": 0
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "number": 90,
+  "html_url": "https://github.com/maddevsio/project-24-7/issues/90",
+  "body": {
+    "$fixture": "b250f8c0c7b4c5c5"
+  },
+  "title": "New task",
+  "labels": [
+    {
+      "name": "ready"
+    }
+  ]
+}
