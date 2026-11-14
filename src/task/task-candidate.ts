@@ -46,7 +46,7 @@ function candidateDecisions(status: Status, candidate: ReturnType<typeof readCan
 
 function observeCandidate(config: ReadinessConfig, status: Status) {
   const candidate = readCandidate(config, status);
-  let ci = status.progress ? ciSnapshot(config, { sha: candidate?.head.sha ?? status.progress.revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
+  let ci = status.progress ? ciSnapshot(config, { allowPreviousBase: true, sha: candidate?.head.sha ?? status.progress.revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
   const current = candidate?.head.sha === status.progress?.revision;
   if (ci && candidate && ci.candidate_sha !== candidate.head.sha) ci = { ...ci, status: 'stale', reason: 'pr_identity_changed' };
   const behind = candidate ? baseBehind(config, candidate) : null;
@@ -89,7 +89,7 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
     projectCandidateDecisions(config, evidence);
   } else if (ci?.status !== 'success') {
     projected.phase = `⏳ pending — ${config.delivery.freshness === 'head-contains-base' ? 'exact-head' : 'merge-result'} CI required`;
-    projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : 'CI operator: obtain green merge-result CI for the current base; retain task-impl, review and acceptance';
+    projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: obtain green merge-result CI for this head; retain task-impl, review and acceptance';
   } else {
     projectCandidateDecisions(config, evidence);
   }

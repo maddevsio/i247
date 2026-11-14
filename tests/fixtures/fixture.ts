@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { temporaryDirectory } from './temp-directory.js';
 import { configuration as baseConfiguration } from './config-fixture.js';
 import type { FactoryConfig } from '../../src/config/config.js';
+import { defaultPolicy } from '../../src/config/policy.js';
 
 export const actors = {
   coordinator: { role: 'coordinator', sessionId: 'director' },
@@ -15,7 +16,10 @@ export const actors = {
 };
 
 export function configuration(): FactoryConfig {
-  const config = baseConfiguration(new URL('../../config/i247.yaml', import.meta.url).pathname);
+  const config = baseConfiguration(new URL('./factory.yaml', import.meta.url).pathname);
+  // Generic scenarios keep schema defaults independent of the installation policy.
+  config.policy = { ...defaultPolicy };
+  config.projects.example.policy = { ...defaultPolicy };
   config.projects.example.priorities = ['high', 'medium', 'low'];
   config.projects.example.githubReadiness!.testFixture = true;
   config.projects.example.githubReadiness!.taskDefaults!.outcomes = [

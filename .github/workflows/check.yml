@@ -6,6 +6,12 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      runner_lane:
+        description: Delivery is reserved for the selected delivery candidate
+        type: choice
+        options: [ordinary, candidate]
+        default: ordinary
+        required: false
       merge_short_sha:
         description: Generated from expected_merge by ci-dispatch
         type: string
@@ -47,9 +53,10 @@ permissions:
   actions: read
   contents: read
   pull-requests: read
+  issues: read
 jobs:
   check:
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
     # Bound shared-runner occupancy when a step hangs.
     timeout-minutes: 20
     env:
@@ -86,10 +93,17 @@ jobs:
       - name: "${{ inputs.expected_merge && format('Verify candidate identity · PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base) || 'Verify candidate identity' }}"
         timeout-minutes: 5
         run: make ci-check PHASE=identity
+      - name: Reuse delivered tree verification
+        id: delivered
+        continue-on-error: true
+        timeout-minutes: 1
+        run: node --experimental-strip-types src/ci/ci-runner-main.ts main-push
       - name: plan
+        if: steps.delivered.outputs.shortpass != 'true'
         id: plan
         run: make ci-check PHASE=plan
       - name: Select untrusted local npm content
+        if: steps.delivered.outputs.shortpass != 'true'
         id: local
         shell: bash
         run: |
@@ -115,13 +129,13 @@ jobs:
       - name: Restore cloud content only when local hint is cold
         timeout-minutes: 5
         id: cloud
-        if: steps.local.outputs.hint != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (steps.local.outputs.hint != 'true')
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/i247-npm-cloud/_cacache
           key: ${{ steps.local.outputs.key }}
       - name: Import restored content
-        if: steps.local.outputs.hint != 'true' && steps.cloud.outputs.cache-hit == 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (steps.local.outputs.hint != 'true' && steps.cloud.outputs.cache-hit == 'true')
         shell: bash
         env:
           CACHE_ROOT: ${{ steps.local.outputs.root }}
@@ -131,6 +145,7 @@ jobs:
           mkdir -p "$CACHE_ROOT/_cacache"
           cp -a "$CACHE_STAGE/_cacache/." "$CACHE_ROOT/_cacache/"
       - name: Install locked dependencies
+        if: steps.delivered.outputs.shortpass != 'true'
         timeout-minutes: 5
         id: install
         shell: bash
@@ -157,47 +172,49 @@ jobs:
           mv "$CACHE_ROOT/install-complete.next" "$CACHE_ROOT/install-complete"
           printf 'npm ci duration_seconds=%s; successful-install hint recorded, gates still required\n' "$((SECONDS-started))"
       - name: organisation
+        if: steps.delivered.outputs.shortpass != 'true'
         run: make ci-check PHASE=organisation
       - name: adr
+        if: steps.delivered.outputs.shortpass != 'true'
         run: make ci-check PHASE=adr
       - name: typecheck
-        if: steps.plan.outputs.selective != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=typecheck
       - name: lint
-        if: steps.plan.outputs.selective != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=lint
       - name: duplicates
-        if: steps.plan.outputs.selective != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=duplicates
       - name: deadcode
-        if: steps.plan.outputs.selective != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=deadcode
       - name: healthgate
-        if: steps.plan.outputs.selective != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=healthgate
       - name: tests
-        if: steps.plan.outputs.selective != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         env:
           VITEST_MAX_WORKERS: '2'
         run: make ci-check PHASE=tests
       - name: build
-        if: steps.plan.outputs.selective != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=build
       - name: smoke
-        if: steps.plan.outputs.selective != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=smoke
       - name: Launcher package and timing smoke
-        if: success() && steps.plan.outputs.selective != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (success() && steps.plan.outputs.selective != 'true')
         env:
           NPM_CONFIG_CACHE: ${{ steps.local.outputs.root }}
         run: make ci-check PHASE=launcher
       - name: conformance
-        if: steps.plan.outputs.conformance == 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.conformance == 'true')
         # Explicit exact-head dispatch is the factory's delivery-candidate run.
         # The plan records docs/ADR skips; main pushes always select the matrix.
         run: make ci-check PHASE=conformance
       - name: Stage content backup after gates
-        if: success() && steps.cloud.outputs.cache-hit != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (success() && steps.cloud.outputs.cache-hit != 'true')
         shell: bash
         env:
           CACHE_ROOT: ${{ steps.local.outputs.root }}
@@ -207,16 +224,16 @@ jobs:
           cp -a "$CACHE_ROOT/_cacache" "$CACHE_STAGE/_cacache"
       - name: Save immutable cloud backup
         timeout-minutes: 5
-        if: success() && steps.cloud.outputs.cache-hit != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (success() && steps.cloud.outputs.cache-hit != 'true')
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/i247-npm-cloud/_cacache
           key: ${{ steps.local.outputs.key }}
       - name: Generated check summary
-        if: always()
+        if: steps.delivered.outputs.shortpass != 'true' && (always())
         run: make ci-check PHASE=summary
       - name: Report source health and complexity
-        if: always() && steps.install.outcome == 'success' && steps.plan.outputs.selective != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && (always() && steps.install.outcome == 'success' && steps.plan.outputs.selective != 'true')
         continue-on-error: true
         shell: bash
         run: |
@@ -225,7 +242,7 @@ jobs:
           make ci-check PHASE=health-summary
       - name: Retain structured result
         timeout-minutes: 5
-        if: always()
+        if: steps.delivered.outputs.shortpass != 'true' && (always())
         uses: actions/upload-artifact@v4
         with:
           name: ci-result-${{ github.run_id }}-${{ github.run_attempt }}
@@ -234,7 +251,7 @@ jobs:
           retention-days: 7
       - name: Retain check log
         timeout-minutes: 5
-        if: always()
+        if: steps.delivered.outputs.shortpass != 'true' && (always())
         uses: actions/upload-artifact@v4
         with:
           name: check-${{ github.run_id }}-${{ github.run_attempt }}

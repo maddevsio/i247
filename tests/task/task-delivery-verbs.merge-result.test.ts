@@ -1,4 +1,7 @@
 import { fixtureFile, assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import * as ci from '../../src/ci/queue-ci.js';
+import { ciSnapshot } from '../../src/ci/ci.js';
+import { deliverWithCi } from '../../src/task/task-delivery-ci.js';
 import * as commits from '../fixtures/github-commit-response.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -140,12 +143,7 @@ it('names redispatch after a failed merge regenerates the merge commit and retai
   const observe = vi.mocked(api.ciApi).getMockImplementation()!;
   vi.mocked(api.ciApi).mockImplementation(endpoint => endpoint.endsWith('/commits/' + c.regenerated)
     ? { sha: c.regenerated, parents: [{ sha: c.f.pull.base.sha }, { sha: c.head }] } : observe(endpoint));
-  const { runCli } = await import('../../src/cli/cli.js');
-  const { writeFileSync } = await import('node:fs');
-  writeFileSync(fixtureFile.path, JSON.stringify(c.f.config));
-  const output = vi.fn();
-  runCli(['task-status', '--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json'], output);
-  expect(JSON.parse(output.mock.calls[0][0]).ci.status).toBe('no-run');
+  expect((await cliJson(c, 'task-status')).ci.status).toBe('success');
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('ci-dispatch');
   c.observed.display_title = mergeResultTitle('17', c.regenerated, c.head, c.f.pull.base.sha, false);
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
@@ -156,3 +154,73 @@ it('names redispatch after a failed merge regenerates the merge commit and retai
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true,
     verification: { status: 'matched', testedTree: c.f.pull.base.sha, actualTree: c.f.pull.base.sha } });
 });
+
+it('direct deliver obtains and waits for current-base CI only for its candidate, retaining decisions', async () => {
+  const c = candidate();
+  c.f.pull.base.sha = 'd'.repeat(40);
+  let finish!: () => void;
+  const queued = vi.spyOn(ci, 'queueCi').mockImplementation(async () => {
+    await new Promise<void>(resolve => { finish = resolve; });
+    c.observed.display_title = mergeResultTitle('17', c.merge, c.head, c.f.pull.base.sha, false);
+    return ciSnapshot(c.f.config, { project: 'example', sha: c.head, pr: '17' });
+  });
+  const waiting = deliverWithCi(c.f.config, data.actors.coordinator, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 });
+  expect(queued).toHaveBeenCalledExactlyOnceWith(c.f.config, 'example', 17, c.head, c.f.pull.head.ref);
+  expect(mergeCalls()).toHaveLength(0);
+  finish();
+  expect(await waiting).toMatchObject({ merged: true, closed: true, head: c.head });
+  expect(c.f.state().progress).toEqual(c.before.progress);
+  expect(c.f.state().decisions).toEqual(c.before.decisions);
+  expect(mergeCalls()).toHaveLength(1);
+  await deliverWithCi(c.f.config, data.actors.coordinator, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 });
+  expect(queued).toHaveBeenCalledTimes(1);
+});
+
+it('direct deliver refuses missing decisions and foreign identity before requesting CI', async () => {
+  const c = candidate();
+  const queued = vi.spyOn(ci, 'queueCi');
+  const input = { command: 'deliver', projectId: 'example', issue: 8, pr: 17 };
+  const state = c.f.state(); state.decisions[0].verdict = 'failed'; c.f.setState(state);
+  await expect(deliverWithCi(c.f.config, data.actors.coordinator, input)).rejects.toThrow('reviewer-8');
+  await expect(deliverWithCi(c.f.config, data.actors.implementer, input)).rejects.toThrow('Only coordinator');
+  await expect(deliverWithCi(c.f.config, data.actors.coordinator, { command: 'task-start', projectId: 'example', issue: 8 })).rejects.toThrow('Delivery CI requires deliver');
+  expect(queued).not.toHaveBeenCalled();
+  expect(mergeCalls()).toHaveLength(0);
+});
+
+it('publishes direct delivery JSON after waiting and preserves head-policy delivery', async () => {
+  const c = candidate();
+  const queue = vi.spyOn(ci, 'queueCi').mockResolvedValue(ciSnapshot(c.f.config, { project: 'example', sha: c.head, pr: '17' }));
+  delete c.f.config.projects.example.delivery;
+  expect(await cliJson(c, 'deliver', ['--role', 'coordinator', '--session', 'director', '--pr', '17'])).toMatchObject({ merged: true, closed: true, head: c.head });
+  expect(queue).toHaveBeenCalledTimes(1);
+  c.f.config.projects.example.githubReadiness!.delivery = { freshness: 'head-contains-base' };
+  expect(await deliverWithCi(c.f.config, data.actors.coordinator, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 })).toMatchObject({ merged: true, closed: true });
+  expect(queue).toHaveBeenCalledTimes(1);
+});
+
+it('direct deliver rejects draft candidates and failed CI without merging', async () => {
+  const c = candidate();
+  const queue = vi.spyOn(ci, 'queueCi').mockResolvedValue({ ...ciSnapshot(c.f.config, { project: 'example', sha: c.head, pr: '17' }), status: 'failure' });
+  const input = { command: 'deliver', projectId: 'example', issue: 8, pr: 17 };
+  c.f.pull.draft = true;
+  await expect(deliverWithCi(c.f.config, data.actors.coordinator, input)).rejects.toThrow('open, ready PR');
+  expect(queue).not.toHaveBeenCalled();
+  c.f.pull.draft = false;
+  c.f.pull.state = 'closed';
+  await expect(deliverWithCi(c.f.config, data.actors.coordinator, input)).rejects.toThrow('open, ready PR');
+  c.f.pull.state = 'open';
+  delete (c.f.pull.head as { ref?: string }).ref;
+  await expect(deliverWithCi(c.f.config, data.actors.coordinator, input)).rejects.toThrow('ci-status');
+  expect(queue).toHaveBeenCalledTimes(1);
+  expect(mergeCalls()).toHaveLength(0);
+});
+
+async function cliJson(c: ReturnType<typeof candidate>, command: string, flags: string[] = []) {
+  const { runCli } = await import('../../src/cli/cli.js');
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(fixtureFile.path, JSON.stringify(c.f.config));
+  const output = vi.fn();
+  await runCli([command, '--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json', ...flags], output);
+  return JSON.parse(output.mock.calls[0][0]);
+}

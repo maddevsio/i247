@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { expect, it } from 'vitest';
 
-it('keeps stable required job, explicit title inputs and one always-generated structured summary', () => {
+it('keeps stable required job, explicit title inputs and one structured summary for full runs', () => {
   const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
   expect(workflow.concurrency).toEqual({
     group: "${{ (inputs.candidate_ref || github.ref) == 'main' && format('check-main-{0}', github.run_id) || (inputs.candidate_ref || github.ref) == 'refs/heads/main' && format('check-main-{0}', github.run_id) || format('check-{0}', inputs.candidate_ref && format('refs/heads/{0}', inputs.candidate_ref) || github.ref) }}",
@@ -15,19 +15,19 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(workflow['run-name']).toContain('inputs.candidate_short_sha || github.sha');
   expect(workflow['run-name']).toContain('PR #{0}');
   const steps = workflow.jobs.check.steps as { name?: string; uses?: string; if?: string; id?: string; with?: Record<string, string>; env?: Record<string, string>; run?: string }[];
-  expect(workflow.jobs.check['runs-on']).toBe("${{ fromJSON(vars.CI_RUNS_ON || '[\"ubuntu-latest\"]') }}");
+  expect(workflow.jobs.check['runs-on']).toBe("${{ fromJSON(inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '[\"ubuntu-latest\"]') }}");
   expect(steps[0].with?.ref).toBe("${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}");
   expect(workflow.on.workflow_dispatch.inputs.expected_merge.type).toBe('string');
   expect(workflow.on.workflow_dispatch.inputs.expected_base.type).toBe('string');
-  expect(steps.find(step => step.name === 'conformance')!.if).toBe("steps.plan.outputs.conformance == 'true'");
+  expect(steps.find(step => step.name === 'conformance')!.if).toBe("steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.conformance == 'true')");
   expect(steps[0].with?.['fetch-depth']).toBe(0);
   expect(steps.find(step => step.name?.includes('Verify candidate identity'))?.run).toBe('make ci-check PHASE=identity');
   expect(steps.find(step => step.name === 'plan')).toMatchObject({ id: 'plan', run: 'make ci-check PHASE=plan' });
   const install = steps.find(step => step.name === 'Install locked dependencies')!;
   const gates = ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build'];
   expect(steps.filter(step => gates.includes(step.name ?? '')).map(step => step.name)).toEqual(gates);
-  expect(install.if).toBeUndefined();
-  for (const name of gates) expect(steps.find(step => step.name === name)?.if).toBe(['organisation', 'adr'].includes(name) ? undefined : "steps.plan.outputs.selective != 'true'");
+  expect(install.if).toBe("steps.delivered.outputs.shortpass != 'true'");
+  for (const name of gates) expect(steps.find(step => step.name === name)?.if).toBe(['organisation', 'adr'].includes(name) ? "steps.delivered.outputs.shortpass != 'true'" : "steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')");
   expect(steps.find(step => step.name === 'tests')!.env).toEqual({ VITEST_MAX_WORKERS: '2' });
   expect(install.run).toContain('NPM_CONFIG_CACHE="$CACHE_ROOT" NPM_CONFIG_PREFER_OFFLINE=true make ci-check PHASE=install');
   expect(install.run).not.toContain('npm ci --cache');
@@ -41,9 +41,9 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(steps.findIndex(step => step.name?.includes('Verify candidate identity'))).toBeLessThan(steps.findIndex(step => step.id === 'local'));
   expect(steps.indexOf(install)).toBeLessThan(steps.findIndex(step => step.name === 'adr'));
   expect(steps.find(step => step.uses === 'actions/setup-node@v4')?.with).toEqual({ 'node-version': '22' });
-  expect(steps.find(step => step.name === 'Generated check summary')).toMatchObject({ if: 'always()', run: 'make ci-check PHASE=summary' });
+  expect(steps.find(step => step.name === 'Generated check summary')).toMatchObject({ if: "steps.delivered.outputs.shortpass != 'true' && (always())", run: 'make ci-check PHASE=summary' });
   expect(steps.find(step => step.name === 'conformance')).toMatchObject({ run: 'make ci-check PHASE=conformance' });
-  expect(steps.find(step => step.name === 'conformance')!.if).toBe("steps.plan.outputs.conformance == 'true'");
+  expect(steps.find(step => step.name === 'conformance')!.if).toBe("steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.conformance == 'true')");
   const health = steps.find(step => step.name === 'Report source health and complexity')!;
   expect(health.run).toContain('make ci-check PHASE=health-summary');
   expect(health.run).not.toContain('```');
@@ -89,4 +89,18 @@ it('keeps the short title and full input identity separate', async () => {
   expect(step['timeout-minutes']).toBe(5);
   // GitHub numbers Setup Job as step 1; readiness queries identity at number 5.
   expect(workflow.jobs.check.steps.indexOf(step) + 2).toBe(5);
+});
+
+
+it('selects disjoint configured runner pools for delivery and ordinary dispatches and main pushes', () => {
+  const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
+  expect(workflow.on.workflow_dispatch.inputs.runner_lane).toMatchObject({ type: 'choice', options: ['ordinary', 'candidate'], default: 'ordinary' });
+  const expression = workflow.jobs.check['runs-on'].slice(3, -2).replace('fromJSON', 'JSON.parse');
+  const select = new Function('inputs', 'vars', `return ${expression}`);
+  const vars = { CI_RUNS_ON: '["self-hosted","ordinary"]', CI_CANDIDATE_RUNS_ON: '["self-hosted","candidate"]' };
+  expect(select({ runner_lane: 'candidate' }, vars)).toEqual(['self-hosted', 'candidate']);
+  expect(select({ runner_lane: 'ordinary' }, vars)).toEqual(['self-hosted', 'ordinary']);
+  expect(select({}, vars)).toEqual(['self-hosted', 'ordinary']);
+  expect(select({ runner_lane: 'candidate' }, { CI_RUNS_ON: vars.CI_RUNS_ON })).toEqual(['self-hosted', 'ordinary']);
+  expect(select({}, {})).toEqual(['ubuntu-latest']);
 });

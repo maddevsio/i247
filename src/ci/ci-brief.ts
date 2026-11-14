@@ -9,15 +9,20 @@ import type { ciSnapshot, ciNext } from './ci.js';
 
 /** Optional, bounded diagnostic artifact. Native identity/conclusions remain the gate authority. */
 export function readCheckArtifact(repository: string, identity: Pick<CheckResult, 'sha' | 'run' | 'attempt'>): CheckResult | null {
+  return readCiArtifact(repository, identity.run, `ci-result-${identity.run}-${identity.attempt}`, 'ci-result.json', value => parseCheckResult(value, identity));
+}
+
+/** Read optional retained telemetry using the existing bounded download boundary. */
+export function readCiArtifact<T>(repository: string, run: string, name: string, file: string, parse: (value: unknown) => T): T | null {
   const directory = mkdtempSync(join(tmpdir(), 'ci-brief-'));
   try {
-    const download = spawnSync('gh', ['run', 'download', identity.run, '--repo', `https://github.com/${repository}`,
-      '--name', `ci-result-${identity.run}-${identity.attempt}`, '--dir', directory],
+    const download = spawnSync('gh', ['run', 'download', run, '--repo', `https://github.com/${repository}`,
+      '--name', name, '--dir', directory],
     { encoding: 'utf8', timeout: 30000, maxBuffer: 1048576, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });
     if (download.error || download.status !== 0) return null;
-    const path = join(directory, 'ci-result.json');
+    const path = join(directory, file);
     if (statSync(path).size > 1048576) return null;
-    return parseCheckResult(JSON.parse(readFileSync(path, 'utf8')), identity);
+    return parse(JSON.parse(readFileSync(path, 'utf8')));
   } catch (error) { rethrowGithubRateLimit(error); return null; } finally { rmSync(directory, { recursive: true, force: true }); }
 }
 

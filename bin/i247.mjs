@@ -2,7 +2,7 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { run, sourceStamp, savedStamp, lockHash } from './launcher-state.mjs';
+import { run, currentBuild, savedStamp, lockHash } from './launcher-state.mjs';
 import { build } from './build.mjs';
 
 export function prepare(root) {
@@ -16,9 +16,7 @@ export function prepare(root) {
   if (saved !== hash || !existsSync(join(root, 'node_modules/.package-lock.json'))) {
     run(root, process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'src/runtime/install-dependencies-main.ts', 'setup'], { stdio: ['ignore', 2, 2] });
   }
-  const current = sourceStamp(root);
-  if (JSON.stringify(savedStamp(join(root, 'dist/.build-stamp.json'))) !== JSON.stringify(current)
-    || !existsSync(join(root, 'dist/main.js'))) build(root);
+  if (!currentBuild(root)) build(root);
 }
 
 if (realpathSync(resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {

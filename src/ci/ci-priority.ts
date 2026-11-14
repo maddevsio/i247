@@ -1,8 +1,7 @@
+import { z } from 'zod';
 import { ciOccupancy } from './ci-occupancy.js';
 import * as aliases from '../github/repository-alias.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
 import { githubExec } from '../github/github-process.js';
-import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { rankedPriorities } from '../task/task-priority.js';
 import { observePriorityPolicies } from '../native/native-policy.js';
@@ -40,7 +39,7 @@ export function cancelPriorityRuns(config: FactoryConfig, projectId: string, can
   }
 }
 
-/** Both manual and queue dispatch use this same current-head precedence admission. */
+/** Both manual and queue dispatch use this same current-head precedence advice. */
 export function admitCiDispatch(config: FactoryConfig, projectId: string, pr: number) {
   if (!precedenceApplies(config, projectId)) return false;
   const priorities = rankedPriorities(config.projects[projectId].priorities);
@@ -50,7 +49,7 @@ export function admitCiDispatch(config: FactoryConfig, projectId: string, pr: nu
   if (candidate?.policy?.ciPrecedence) return true;
   const first = pulls.filter(pull => pull.policy?.ciPrecedence).sort((a, b) => priorities.findIndex(priority => priority.name === a.policy!.name) - priorities.findIndex(priority => priority.name === b.policy!.name) || a.issue! - b.issue!);
   for (const pull of first) {
-    if (ciSnapshot(config, { project: projectId, sha: pull.head.sha, pr: String(pull.number) }).status !== 'success') throw new VerbRefusal(`wait: CI for #${pull.issue} first`);
+    if (ciSnapshot(config, { project: projectId, sha: pull.head.sha, pr: String(pull.number) }).status !== 'success') process.stderr.write(`${pull.policy!.name} #${pull.issue} has no current run; consider it first\n`);
   }
   return false;
 }
