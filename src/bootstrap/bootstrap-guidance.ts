@@ -24,7 +24,7 @@ export function taskHandoffs(context: StartupInputs) {
     taskTemplate: [config.topology.coordinator, 'supervisor'].includes(roleId) ? '.github/ISSUE_TEMPLATE/task.md' : null,
     taskCreation: [config.topology.coordinator, 'supervisor'].includes(roleId) && role.permissions.includes('github.update')
       ? `Create tasks only with i247 task-new --role ${roleId} --session <actual-T3-thread-id> --title <title> --input-file <sections.md> --priority <configured-name>. Do not create issues manually.` : null,
-    admission: 'Implementer assignment requires ready and forbids backlog or waiting. Only supervisor may leave backlog with task-edit --state auto; coordinator uses task-ready after dependencies close.',
+    admission: 'task-edit requires --state auto|backlog; omission refuses without changes and reports the current state. Implementer assignment requires ready and forbids backlog or waiting. Only supervisor may leave backlog with task-edit --state auto; coordinator uses task-ready after dependencies close.',
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
     deliveryAuthority: project.deliveryAuthority ?? { kind: 'user' },
   };

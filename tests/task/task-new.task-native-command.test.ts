@@ -27,7 +27,7 @@ it('edits type and requirements using native metadata, and dry-runs remain read-
     const write = (text: string) => s.output.push(text);
     runTaskNew(s.values, ['task-new'], write);
     const before = s.issue.body;
-    const values = { config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', type: 'Bug', format: 'json' };
+    const values = { config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', state: 'auto', type: 'Bug', format: 'json' };
     runTaskEdit({ ...values, 'dry-run': true }, ['task-edit'], write);
     expect(s.issue.body).toBe(before);
     expect(s.native.issueType?.name).toBe('Task');
@@ -61,9 +61,11 @@ it('retains an uncertain native creation and resumes the same intent without ano
   expect(scalarMutations).toHaveLength(1);
 }));
 
-it('refuses an empty edit request before observing or changing task metadata', () => nativeTaskCase(s => {
-  expect(() => runTaskEdit({ config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', 'input-file': '' }, ['task-edit'], () => undefined)).toThrow('task-edit requires');
-  expect(s.calls).toHaveLength(0);
+it('refuses an edit without state before changing task metadata', () => nativeTaskCase(s => {
+  runTaskNew(s.values, ['task-new'], () => undefined);
+  const before = s.issue.body;
+  expect(() => runTaskEdit({ config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', 'input-file': '' }, ['task-edit'], () => undefined)).toThrow('task-edit requires --state auto|backlog; current state: ready');
+  expect(s.issue.body).toBe(before);
 }));
 
 it('preserves a concurrent body edit during native creation and keeps its receipt unfinished', () => nativeTaskCase(s => {
@@ -90,7 +92,7 @@ it.each(['body', 'labels'])('refuses completion after concurrent %s changes duri
     }
     return response;
   });
-  const values = { config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', type: 'Bug' };
+  const values = { config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', state: 'auto', type: 'Bug' };
   expect(() => runTaskEdit(values, ['task-edit'], () => undefined)).toThrow('Issue changed during native edit');
   expect(s.native.issueType?.name).toBe('Bug');
   expect(readBodyState(s.issue.body, s.issue.html_url)!.requests.at(-1)!.command?.finishedAt).toBeNull();
