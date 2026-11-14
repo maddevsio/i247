@@ -45,6 +45,7 @@ export const configSchema = z.strictObject({
     ci: z.strictObject({
       runners: z.number().int().positive().default(1).meta({ operational: true, description: 'Available CI runner count.' }),
       precedence: z.enum(['always', 'cancel-when-saturated', 'never']).default('always').meta({ operational: true, description: 'When priority CI may displace queued ordinary runs.' }),
+      staleQueuedMinutes: z.number().int().positive().default(60).describe('Ignore queued runs without jobs older than this many minutes when counting CI occupancy.'),
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
     sinking: sinkingThresholds.optional().describe('Task return and age thresholds; defaults to 3 own returns, 3 external returns and 6 hours.'),

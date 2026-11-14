@@ -4,7 +4,7 @@ import { ciSnapshot } from '../../src/ci/ci.js';
 import { configuration as config, candidateSha as head, nativeCiEvidence, twoTargetConfigFile } from './fixture.js';
 
 
-vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
+vi.mock('node:child_process', () => ({ spawnSync: vi.fn(), execFileSync: vi.fn() }));
 
 export const targets = twoTargetConfigFile();
 

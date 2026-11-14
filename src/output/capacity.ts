@@ -1,9 +1,10 @@
+import type { ciOccupancyReport } from '../ci/ci-occupancy.js';
 import type { capacitySnapshot } from '../capacity/capacity.js';
 import { text } from './text.js';
 import { throttleLines } from '../throttle/throttle-output.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../throttle/throttle-schema.js';
-export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapshot>> & { throttling?: Record<string, ThrottleStatus | undefined> }): string {
+export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapshot>> & { ci_occupancy?: ReturnType<typeof ciOccupancyReport>; throttling?: Record<string, ThrottleStatus | undefined> }): string {
   const providers = status.products.map(({ product, quota }) => {
     const windows = quota.pools.flatMap(pool => {
       const entries = pool.windows.map(w => {
@@ -25,7 +26,7 @@ export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapsho
   });
   providers.push(status.github ? `github ${status.github.remaining}/${status.github.limit} left · resets ${status.github.resets_at.slice(11, 16)} UTC · ${status.github.status ?? 'available'} · reserve ${status.github.reserve ?? 1500}` : 'github unknown');
   providers.push(status.githubGraphql ? `github graphql ${status.githubGraphql.remaining}/${status.githubGraphql.limit} left · resets ${status.githubGraphql.resets_at.slice(11, 16)} UTC · ${status.githubGraphql.status ?? 'available'} · reserve ${status.githubGraphql.reserve ?? 1500}` : 'github graphql unknown');
-  return text(`capacity ${status.status} · ${status.freshness}`, { reason: status.reason, detail: status.detail },
+  return text(`capacity ${status.status} · ${status.freshness}`, { ci_occupancy: status.ci_occupancy, reason: status.reason, detail: status.detail },
     'Use advisory observations with configured role candidates; unknown capacity stays unknown. --format json for full facts.')
     .replace('\nnext:', `\n${[...providers, ...Object.values(status.throttling ?? {}).flatMap(throttleLines)].join('\n')}\nnext:`);
 }

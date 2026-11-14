@@ -5,6 +5,7 @@ import { readScenarios } from './fixtures/conformance/data.js';
 import { binaryVerbs, runScenario } from './fixtures/conformance/runner.js';
 import schemas from './fixtures/conformance/schemas.json' with { type: 'json' };
 
+// CI and capacity recordings include the workflow-wide occupancy report reads.
 it('runs each built verb once and validates success, response schema and recorded requests', async () => {
   const started = performance.now();
   const successes = readScenarios().filter(scenario => scenario.kind === 'success');

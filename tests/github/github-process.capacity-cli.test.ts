@@ -31,6 +31,7 @@ it('provides a concise authorized CLI command with JSON only and no database', a
 });
 
 it('binds capacity to both quota buckets without charging their quota-free core observations', async () => {
+  delete config.projects.example.githubReadiness!.ciSource; // This budget isolates subscription and GitHub quota observation.
   vi.mocked(github.githubCore).mockRestore(); vi.mocked(graphql.githubGraphqlQuota).mockRestore();
   execute.mockImplementation((command) => ({ status: 0, stdout: JSON.stringify(command === 'gh'
     ? { resources: { core: { remaining: 4000, limit: 5000, reset: 2000000000 }, graphql: { remaining: 3000, limit: 5000, reset: 2000000000 } } } : external()),
