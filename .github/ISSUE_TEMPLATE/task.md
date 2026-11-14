@@ -4,6 +4,8 @@ about: A bounded task with scope and verifiable acceptance criteria
 labels: needs-analysis
 ---
 <!-- For task-new and task-edit INPUT, use the four sections below.
+The tool writes Found in: from --found-in (preserved on edits), execution status
+and production metadata. Do not repeat these header lines in INPUT.
 Set parent, dependencies, priority and type through native metadata switches.
 For ci.localCheck: quick, replace make check in the final AC with make quick.
 Omit front matter and comments from INPUT. -->
