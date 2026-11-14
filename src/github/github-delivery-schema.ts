@@ -33,7 +33,7 @@ export function decodeDeliverySnapshot(settings: ReadinessConfig, pr: number, pa
       status: c.status.toLowerCase(), conclusion: c.conclusion?.toLowerCase() ?? null, html_url: c.url, app: row.app }))).sort((a, b) => a.id - b.id),
     reviews: repository.pullRequest.reviews.nodes.map(r => ({ id: numericUrlId(r.url), commit_id: r.commit.oid, state: r.state, user: r.author, html_url: r.url })).sort((a, b) => a.id - b.id),
   };
-  return { facts, head: { ...pull.head, ref: pull.head.ref!, repo: { full_name: repository.pullRequest.headRepository.nameWithOwner } }, commit: head };
+  return { facts, issueBody: body, head: { ...pull.head, ref: pull.head.ref!, repo: { full_name: repository.pullRequest.headRepository.nameWithOwner } }, commit: head };
 }
 
 function numericUrlId(url: string) {

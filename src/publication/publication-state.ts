@@ -63,11 +63,11 @@ export function retiredPublicationBody(settings: HistorySettings, body: string, 
 }
 
 /** Persist retirement before non-metadata side effects, with preflight and exact readback. */
-export function retirePublications(settings: ReadinessConfig, number: number, reserved = false): boolean {
-  if (!reserved) return withIssueWriter(settings.repository, number, () => retirePublications(settings, number, true));
+export function retirePublications(settings: ReadinessConfig, number: number, reserved = false, observedBody?: string): boolean {
+  if (!reserved) return withIssueWriter(settings.repository, number, () => retirePublications(settings, number, true, observedBody));
   const endpoint = `repos/${settings.repository}/issues/${number}`;
   const schema = issueBodySchema;
-  const before = schema.parse(github(endpoint));
+  const before = observedBody === undefined ? schema.parse(github(endpoint)) : { body: observedBody };
   if (before.body === null) return false;
   const body = retiredPublicationBody(settings, before.body, `https://github.com/${settings.repository}/issues/${number}`);
   if (body === before.body) return false;

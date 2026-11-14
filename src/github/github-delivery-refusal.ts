@@ -7,7 +7,8 @@ import { githubExec } from './github-process.js';
 const workflowAction = 'token lacks workflow scope: run gh auth refresh -h github.com -s workflow';
 
 /** OAuth scopes are read from the credentials actually used by gh, never local token configuration. */
-export function requireWorkflowScope(settings: ReadinessConfig, pr: number) {
+export function requireWorkflowScope(settings: ReadinessConfig, pr: number, workflowSafe = false) {
+  if (workflowSafe) return;
   const files = githubPages(`repos/${settings.repository}/pulls/${pr}/files`, z.object({ filename: z.string(), previous_filename: z.string().default('') }));
   if (!files.some(file => [file.filename, file.previous_filename].some(path => path.startsWith('.github/workflows/')))) return;
   const response = githubExec('gh', ['api', `repos/${settings.repository}`, '--include'], { encoding: 'utf8', timeout: 30000 });
