@@ -1,0 +1,95 @@
+import { spawnSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+import { managedSection } from '../cli/markdown-source.ts';
+
+type Execute = (command: string, args: string[]) => { status: number | null; stdout: string };
+type Verification = { pr: number; head: string; expectedBase: string; testedMerge: string; mergeCommit: string;
+  status: string; actualTree: string; testedTree: string };
+
+type Api = (path: string) => unknown;
+type GreenMerge = { pr: number; head: string; base: string; merge: string; link: string; tree: string | null };
+type Job = { name: string; conclusion: string; steps: { name: string; conclusion: string }[] };
+
+/** The green run exists before delivery; missing commit observations can reuse recorded delivery evidence. */
+export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (command, args) =>
+  spawnSync(command, args, { encoding: 'utf8', timeout: 5000, maxBuffer: 4194304 })): string | null {
+  if (env.GITHUB_EVENT_NAME !== 'push' || env.GITHUB_REF_NAME !== 'main') return null;
+  try {
+    const run = (command: string, args: string[]) => {
+      const result = execute(command, args);
+      if (result.status !== 0) throw new Error('Main push evidence unavailable');
+      return result.stdout.trim();
+    };
+    const api: Api = path => JSON.parse(run('gh', ['api', path]));
+    const root = `repos/${env.GITHUB_REPOSITORY}`;
+    const tree = run('git', ['show', '-s', '--format=%T', env.GITHUB_SHA!]);
+    if (!/^[a-f0-9]{40}$/.test(tree)) return null;
+    const candidates = greenMerges(api, root, env.GITHUB_REPOSITORY!, tree);
+    return candidates.find(candidate => candidate.tree === tree)?.link
+      ?? deliveryFallback(api, root, env.GITHUB_SHA!, tree, candidates);
+  } catch { /* Missing, malformed or inaccessible evidence keeps full verification. */ }
+  return null;
+}
+
+function greenMerges(api: Api, root: string, repository: string, tree: string): GreenMerge[] {
+  const runs = api(`${root}/actions/workflows/check.yml/runs?event=workflow_dispatch&status=success&per_page=100`) as {
+    workflow_runs: { id: number; run_attempt: number; display_title: string; conclusion: string }[] };
+  const result: GreenMerge[] = [];
+  for (const run of runs.workflow_runs) {
+    if (run.conclusion !== 'success' || !/^PR #[1-9][0-9]* · merge /.test(run.display_title)) continue;
+    const jobs = api(`${root}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`) as { jobs: Job[] };
+    for (const job of jobs.jobs.filter(job => job.name === 'check' && job.conclusion === 'success')) {
+      for (const step of job.steps) {
+        const claim = /^Verify candidate identity · PR #([1-9][0-9]*) · merge ([a-f0-9]{40}) · head ([a-f0-9]{40}) · base ([a-f0-9]{40}) · Checks$/.exec(step.name);
+        if (step.conclusion !== 'success' || !claim) continue;
+        const [, pr, merge, head, base] = claim;
+        result.push({ pr: Number(pr), merge, head, base, tree: observedTree(api, root, merge),
+          link: `https://github.com/${repository}/actions/runs/${run.id}/attempts/${run.run_attempt}` });
+        if (result.at(-1)!.tree === tree) return result;
+      }
+    }
+  }
+  return result;
+}
+
+function observedTree(api: Api, root: string, merge: string): string | null {
+  try {
+    const commit = api(`${root}/commits/${merge}`) as { sha: string; commit: { tree: { sha: string } } };
+    return commit.sha === merge && /^[a-f0-9]{40}$/.test(commit.commit.tree.sha) ? commit.commit.tree.sha : null;
+  } catch { return null; }
+}
+
+function deliveryFallback(api: Api, root: string, commit: string, tree: string, candidates: GreenMerge[]): string | null {
+  const pulls = api(`${root}/commits/${commit}/pulls`) as { number: number; merge_commit_sha: string; merged_at: string | null; body: string }[];
+  for (const pull of pulls) {
+    if (pull.merge_commit_sha !== commit || !pull.merged_at) continue;
+    const issue = /Closes #(\d+)\b/.exec(pull.body)?.[1];
+    if (!issue) continue;
+    const body = api(`${root}/issues/${issue}`) as { body: string };
+    const evidence = recordedVerification(body.body);
+    if (!matchesDelivery(evidence, pull.number, commit, tree)) continue;
+    const candidate = candidates.find(candidate => candidate.tree === null && candidate.pr === evidence.pr
+      && candidate.merge === evidence.testedMerge && candidate.head === evidence.head && candidate.base === evidence.expectedBase);
+    if (candidate) return candidate.link;
+  }
+  return null;
+}
+
+function matchesDelivery(value: Verification | undefined, pr: number, commit: string, tree: string): value is Verification {
+  if (!value || value.status !== 'matched' || value.pr !== pr || value.mergeCommit !== commit) return false;
+  if (![tree, value.head, value.expectedBase, value.testedMerge].every(sha => /^[a-f0-9]{40}$/.test(sha))) return false;
+  return value.actualTree === tree && value.testedTree === tree;
+}
+
+export function runMainPush(env: NodeJS.ProcessEnv): boolean {
+  const link = mainPushEvidence(env);
+  appendFileSync(env.GITHUB_OUTPUT!, `shortpass=${link !== null}\n`);
+  if (link) appendFileSync(env.GITHUB_STEP_SUMMARY!, `## Delivered tree verified\n\nFull checks passed for this exact tree: [merge-result run](${link}).\n`);
+  return true;
+}
+
+function recordedVerification(body: string): Verification | undefined {
+  const section = managedSection(body, '<!-- project-24-7:metadata:start -->', '<!-- project-24-7:metadata:end -->');
+  const json = /```json\n([\s\S]*?)\n```/.exec(section?.content ?? '');
+  return json ? JSON.parse(json[1]).deliveryVerification : undefined;
+}

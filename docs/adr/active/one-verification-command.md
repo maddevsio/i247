@@ -18,6 +18,7 @@ superseded_by: null
 ## Decision
 
 - Full verification — make check in exact-SHA CI remains mandatory.
+- Delivered tree — main pushes link the green merge-result run with the same tree; unknown or mismatched evidence runs full checks.
 - Local verification — projects.ci.localCheck defaults to full (make check); quick requires make quick before pushing.
 - Quick verification — static gates followed by tests related to changed files; full-suite coverage remains required in CI.
 - Gate order — adr, typecheck, lint, duplicates, deadcode, healthgate, tests, build. Failures stop before later gates.
