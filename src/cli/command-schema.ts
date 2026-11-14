@@ -1,3 +1,4 @@
+import { ciModeSchema } from '../ci/ci-evidence.js';
 import { outputFormats } from './cli-formats.js';
 import { verdictSchema } from './command-verdicts.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -11,9 +12,6 @@ import { markdownEncoding } from './markdown-input.js';
 
 const booleans = new Set(['quiet', 'wait', 'dry-run', 'retry']);
 const integers = new Set(['issue', 'pr', 'row', 'max', 'run']);
-const enums: Record<string, readonly [string, ...string[]]> = {
-  mode: ['head', 'merge'],
-};
 
 function fieldSchema(name: string, command: string): z.ZodType {
   if (booleans.has(name)) return z.boolean();
@@ -21,7 +19,7 @@ function fieldSchema(name: string, command: string): z.ZodType {
   if (['role', 'session'].includes(name)) return z.string().regex(/\S/, 'trusted identity must be non-empty');
   if (name === 'verdict' && ['review', 'decide'].includes(command)) return verdictSchema(command, {})!;
   if (name === 'format') return z.enum(outputFormats(command));
-  if (enums[name]) return z.enum(enums[name]);
+  if (name === 'mode') return ciModeSchema;
   return z.string().min(1);
 }
 
