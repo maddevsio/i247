@@ -27,7 +27,8 @@ Its check output shows file/test counts and elapsed time; a 15-second heartbeat
 names running files and their elapsed times. `ci-status --wait` reads that output
 from verified running jobs. Checks API failures retain local progress and never
 change the test verdict. The workflow token needs `checks: write` for this output.
-Final counts also appear in the job summary. The check artifact retains
+Completion writes final local evidence synchronously, aborts outstanding telemetry,
+and does not wait for the network. Final counts also appear in the job summary. The check artifact retains
 `test-progress.json`: the latest line, whether it is final, and completed files
 with their state and Vitest duration in milliseconds. SIGINT/SIGTERM and Vitest's
 interrupted/failed completion retain the running-file list; a hard kill cannot

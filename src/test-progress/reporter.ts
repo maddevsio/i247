@@ -64,7 +64,7 @@ class ProgressState {
     clearInterval(this.timer);
     process.removeListener('SIGINT', this.interrupted);
     process.removeListener('SIGTERM', this.interrupted);
-    return this.emit(reason, true);
+    this.emit(reason, true);
   }
 
   private emit(event: string, final = false) {
@@ -72,6 +72,6 @@ class ProgressState {
     const active = [...this.running].map(([file, start]) => `${file} (${Math.floor((Date.now() - start) / 1000)}s)`).join(', ');
     const line = `files ${this.files.length}/${this.total}, tests ${this.passed} passed, ${this.failed} failed, ${elapsed}s elapsed · ${event} · running: ${active || 'none'}`;
     process.stdout.write(`${line}\n`);
-    return this.output.publish(line, this.files, final);
+    void this.output.publish(line, this.files, final);
   }
 }

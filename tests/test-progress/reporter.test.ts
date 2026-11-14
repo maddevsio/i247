@@ -53,3 +53,12 @@ it('preserves an existing signal handler', () => {
   expect(listener).toHaveBeenCalledOnce();
   expect(terminate).not.toHaveBeenCalled();
 });
+
+
+it('completes synchronously even when the publisher has an unsettled request', () => {
+  vi.spyOn(CheckOutput.prototype, 'publish').mockImplementation(() => new Promise(() => {}));
+  vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const reporter = TestProgress();
+  reporter.onTestRunStart!([]);
+  expect(reporter.onTestRunEnd!([], [], 'passed')).toBeUndefined();
+});

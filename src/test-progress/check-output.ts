@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 /** Best-effort telemetry never changes the test verdict or retries external writes. */
 export class CheckOutput {
+  private controller = new AbortController();
   private checkId?: number;
   private lastWrite = -Infinity;
   private pending: Promise<void> = Promise.resolve();
@@ -16,12 +17,17 @@ export class CheckOutput {
   }
 
   publish(line: string, files: unknown[], final: boolean) {
+    if (this.controller.signal.aborted) return;
     writeFileSync(join(this.env.RUNNER_TEMP!, 'test-progress.json'), JSON.stringify({ line, files, final }));
-    if (final) appendFileSync(this.env.TEST_PROGRESS_SUMMARY!, `\n## Test progress\n\n${line}\n`);
+    if (final) {
+      appendFileSync(this.env.TEST_PROGRESS_SUMMARY!, `\n## Test progress\n\n${line}\n`);
+      this.controller.abort();
+      return;
+    }
     if (Date.now() - this.lastWrite < 15000) return this.pending;
     this.lastWrite = Date.now();
     this.pending = this.pending.then(() => this.update(line)).catch(() => {
-      process.stderr.write('Test progress: Checks API unavailable; local progress retained\n');
+      if (!this.controller.signal.aborted) process.stderr.write('Test progress: Checks API unavailable; local progress retained\n');
     });
     return this.pending;
   }
@@ -31,7 +37,9 @@ export class CheckOutput {
     const headers = { Authorization: `Bearer ${this.env.GH_TOKEN}`, 'Content-Type': 'application/json',
       Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
     const call = async (url: string, method = 'GET', body?: string) => {
-      const response = await this.request(url, { method, headers, body, signal: AbortSignal.timeout(3000) });
+      this.controller.signal.throwIfAborted();
+      const signal = AbortSignal.any([this.controller.signal, AbortSignal.timeout(3000)]);
+      const response = await this.request(url, { method, headers, body, signal });
       if (!response.ok) throw new Error('Checks API unavailable');
       return response;
     };
