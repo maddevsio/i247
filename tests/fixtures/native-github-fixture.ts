@@ -1,3 +1,4 @@
+import { lintOwnedQuery } from './graphql-query-policy.js';
 import { parse, Kind, valueFromASTUntyped } from 'graphql';
 import { nativeTaskFixture, catalogFixture, nativePage, nativeRate } from './native-fixture.js';
 import type { NativeIssue, NativeReference } from '../../src/native/native-schema.js';
@@ -17,6 +18,7 @@ export function nativeGithubFixture(repository: string, state: (number: number) 
     blockedBy: { ...issue.blockedBy, nodes: issue.blockedBy.nodes.map(reference => projectReference(repository, reference, state)) },
     blocking: { ...issue.blocking, nodes: issue.blocking.nodes.map(reference => projectReference(repository, reference, state)) } });
   const respond = (query: string, variables: Record<string, string> = {}): object => {
+    lintOwnedQuery(query);
     if (query.includes('organization(')) return { organization: { issueFields: { nodes: [{ __typename: 'IssueFieldSingleSelect', id: catalog.field.id, name: 'Priority', options: catalog.field.options }], pageInfo: nativePage }, issueTypes: { nodes: catalog.types, pageInfo: nativePage } }, rateLimit: nativeRate };
     if (query.startsWith('mutation')) { mutateNative(query, variables, issues, catalog); return { change: { clientMutationId: null } }; }
     if (query.includes('node(id:')) return { node: { ...project([...issues.values()].find(issue => issue.id === variables.id)!), repository: { nameWithOwner: repository } }, rateLimit: nativeRate };

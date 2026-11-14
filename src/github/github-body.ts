@@ -6,7 +6,7 @@ import { refuseUnfinishedCommand } from '../cli/command-receipt.js';
 import * as bodyBudget from './body-budget.js';
 import * as commandStorage from '../cli/command-storage.js';
 import { boundHistory, type HistoryProtection } from './github-history.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { AdmissionBusy, VerbRefusal } from '../cli/verb-refusal.js';
 import { decisionNotesSchema } from '../config/decision-notes.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -91,12 +91,18 @@ export function replaceBodyState(body: string, state: BodyState, budget = bodyBu
     const result = project ? project(replaced) : replaced;
     if (Buffer.byteLength(result, 'utf8') <= budget && Buffer.byteLength(result, 'utf8') <= bodyBudget.githubBodyByteLimit) return result;
     if (!boundHistory(state, undefined, protection?.heads, true, protection?.carried)) {
-      const sizes = Object.entries(state).map(([name, field]) => ({ name, bytes: Buffer.byteLength(JSON.stringify(field, null, 2) ?? '', 'utf8') }));
-      sizes.push({ name: 'visibleBody', bytes: Buffer.byteLength(result, 'utf8') - Buffer.byteLength(section, 'utf8') });
-      const largest = sizes.sort((a, b) => b.bytes - a.bytes).slice(0, 3).map(field => `${field.name}=${field.bytes} bytes`).join(', ');
-      throw new VerbRefusal(`Metadata body cannot fit ${budget}-byte target within 65536-byte cap: largest protected fields ${largest}`);
+      return protectedBody(result, section, state, budget);
     }
   }
+}
+
+function protectedBody(result: string, section: string, state: BodyState, budget: number) {
+  const sizes = Object.entries(state).map(([name, field]) => ({ name, bytes: Buffer.byteLength(JSON.stringify(field, null, 2) ?? '', 'utf8') }));
+  sizes.push({ name: 'visibleBody', bytes: Buffer.byteLength(result, 'utf8') - Buffer.byteLength(section, 'utf8') });
+  const largest = sizes.sort((a, b) => b.bytes - a.bytes).slice(0, 3).map(field => `${field.name}=${field.bytes} bytes`).join(', ');
+  if (Buffer.byteLength(result, 'utf8') > bodyBudget.githubBodyByteLimit) throw new VerbRefusal(`Metadata body exceeds 65536-byte cap: largest protected fields ${largest}`);
+  bodyBudget.assertBodyBudget(result, budget);
+  return result;
 }
 
 /** Exact SHA/cycle/scope and active independent assignment are mandatory for a current decision. */
@@ -128,7 +134,7 @@ export function refusePendingPublication(state: BodyState | null, requestId?: st
   if (actor) refuseUnfinishedCommand(state, actor);
   if (!pending) return;
   const owner = publicationOwner(state!, pending.id);
-  throw new VerbRefusal(`Publication pending: requestId=${pending.id}; owner=${owner.role}/${owner.owner} (${owner.sessionId}) must retry the same command; wait for ${pending.id}`);
+  throw new AdmissionBusy(`Publication pending: requestId=${pending.id}; owner=${owner.role}/${owner.owner} (${owner.sessionId}) must retry the same command; wait for ${pending.id}`);
 }
 
 /** Comment evidence receipts belong to the same specialist as their decision. */

@@ -8,7 +8,6 @@ import { VerbRefusal } from './verb-refusal.js';
 export function cliInput(args: string[], write: (text: string) => void, validate = false) {
   const options = { args, allowPositionals: true, options: cliOptions() } satisfies ParseArgsConfig;
   const selected = parseArgs({ ...options, strict: false }).positionals[0];
-  if (selected === 'task-result') throw new VerbRefusal('task-result was renamed; use i247 task-impl');
   options.options = cliOptions(selected ?? '');
   const { values: flags, positionals } = parseArgs(options);
   const [command] = positionals;
@@ -16,8 +15,6 @@ export function cliInput(args: string[], write: (text: string) => void, validate
   const defaultConfig = values['default-config'];
   delete values['default-config'];
 
-  if ([values.role, values['target-role']].includes('root')) throw new VerbRefusal('Role root was renamed; use supervisor');
-  if (values.project === 'sample') throw new VerbRefusal('--project sample was renamed; use --project i247');
   validateCliFormat(command, values.format);
   const request = { ...validatedRequest(validate, command, flags, positionals, defaultConfig) };
   Object.keys(values).forEach(key => { delete values[key as keyof CliFlags]; });

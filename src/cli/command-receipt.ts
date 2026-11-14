@@ -1,6 +1,5 @@
-import { commandWaiting } from './command-progress.js';
 import { storedCommand } from './command-storage.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { AdmissionBusy } from './verb-refusal.js';
 import { createHash } from 'node:crypto';
 import type { Actor } from '../config/authorization.js';
 import type { BodyState } from '../github/github-body.js';
@@ -29,8 +28,7 @@ export function refuseUnfinishedCommand(state: BodyState | null, actor: Actor) {
   });
   if (unfinished) {
     const command = storedCommand(state!, unfinished);
-    commandWaiting({ what: `unfinished receipt ${unfinished.id} ${command.verb}`, owner: `${command.role}/${command.sessionId}`, ageMs: Math.max(0, Date.now() - Date.parse(command.startedAt)) });
     const stale = Date.now() - Date.parse(command.startedAt) >= 30 * 60 * 1000;
-    throw new VerbRefusal(`wait for ${command.alias} ${command.verb} ${unfinished.id} to finish since ${command.startedAt.slice(11, 16)}${stale ? `; stale: ${command.recovery}` : ''}`);
+    throw new AdmissionBusy(`wait for ${command.alias} ${command.verb} ${unfinished.id} to finish since ${command.startedAt.slice(11, 16)}${stale ? `; stale: ${command.recovery}` : ''}`);
   }
 }

@@ -7,5 +7,7 @@ import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** A final boundary also rejects oversized unmanaged bodies before transport. */
 export function assertBodyBudget(body: string, budget = defaultMetadataBudgetBytes) {
-  if (Buffer.byteLength(body, 'utf8') > Math.min(budget, githubBodyByteLimit)) throw new VerbRefusal(`Body exceeds ${budget}-byte target within 65536-byte cap; reduce unreferenced content before retry`);
+  const bytes = Buffer.byteLength(body, 'utf8');
+  if (bytes > githubBodyByteLimit) throw new VerbRefusal('Body exceeds 65536-byte cap; reduce unreferenced content before retry');
+  if (bytes > budget) process.stderr.write(`notice: body exceeds ${budget}-byte target; publishing within 65536-byte cap\n`);
 }

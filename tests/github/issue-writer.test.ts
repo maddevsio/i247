@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { withIssueWriter } from '../../src/github/issue-writer.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -35,16 +35,23 @@ it('uses the account cache when no cache override is configured', () => {
   expect(withIssueWriter('owner/repo', 8, () => true)).toBe(true);
 });
 
-it('excludes a separate process and recovers after abrupt holder exit', () => {
-  const script = `import { withIssueWriter } from ${JSON.stringify(new URL('../../src/github/issue-writer.ts', import.meta.url).href)}; try { withIssueWriter('owner/repo', 8, () => process.exit(0)); } catch (error) { process.stderr.write(error.message); process.exit(2); }`;
-  const child = () => spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { encoding: 'utf8' });
-  withIssueWriter('owner/repo', 8, () => {
-    const blocked = child();
-    expect(blocked.status).toBe(2);
-    expect(blocked.stderr).toContain('Writer busy');
-  });
-  expect(child().status).toBe(0);
+it('waits for a separate writer process to finish without a manual retry', async () => {
+  const script = `import { withIssueWriter } from ${JSON.stringify(new URL('../../src/github/issue-writer.ts', import.meta.url).href)}; withIssueWriter('owner/repo', 8, () => { process.stdout.write('ready'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); });`;
+  const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { stdio: ['ignore', 'pipe', 'pipe'] });
+  await new Promise<void>((resolve, reject) => { child.stdout.once('data', () => resolve()); child.once('error', reject); });
   expect(withIssueWriter('owner/repo', 8, () => 'restart')).toBe('restart');
+});
+
+it('bounds a busy external writer wait without running the operation', async () => {
+  const locks = await import('../../src/runtime/node-lock.js');
+  vi.spyOn(locks, 'acquireLock').mockReturnValue(undefined);
+  let now = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const pause = vi.spyOn(Atomics, 'wait').mockImplementation(() => { now += 60000; return 'timed-out'; });
+  const operation = vi.fn();
+  expect(() => withIssueWriter('owner/repo', 8, operation)).toThrow('after 120s');
+  expect(pause).toHaveBeenCalledTimes(2);
+  expect(operation).not.toHaveBeenCalled();
 });
 
 it('names the trusted writer identity and age on contention, keeping refusal immediate', async () => {

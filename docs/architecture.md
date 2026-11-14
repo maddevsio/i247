@@ -32,8 +32,10 @@ delivery queues and runtime updates wrap their CLI invocation. The CLI reporter
 starts before throttle preparation; internal task dispatch reuses that invocation.
 Capacity collection reports its wait reason while throttle preparation is pending. `--quiet` suppresses
 progress, including dependency bootstrap. Synchronous backoff services heartbeat
-boundaries explicitly; npm has an asynchronous child reporter. Busy writer locks
-and foreign unfinished receipts retain immediate refusal and explicit retry.
+boundaries explicitly; npm has an asynchronous child reporter. Writer locks wait up to two minutes before refusing. Foreign unfinished receipts
+and pending publications are reobserved at process entry for up to two minutes,
+after each attempt has released its writer locks. Only pre-effect admission
+contention is retried automatically; uncertain external effects retain explicit retry.
 
 `githubAccountingSnapshot()` returns a detached, deeply frozen observation of
 command calls and writes by REST/core and GraphQL bucket. It reports GraphQL
