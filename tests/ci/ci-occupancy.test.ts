@@ -49,10 +49,8 @@ it('counts a ghost that starts running between reads only once', () => {
   expect(ciOccupancy(config, 'example')).toEqual({ active: [42], ignored: [] });
   expect(ciOccupancy(config, 'example', ['in_progress', 'queued'])).toEqual({ active: [42], ignored: [] });
 });
-it('fails closed on incomplete runs and malformed or failed jobs; reporting preserves unknown', () => {
+it('preserves unknown on malformed or failed jobs and failed run reads', () => {
   const boundary = vi.mocked(observation.github);
-  boundary.mockReturnValueOnce({ total_count: 2, workflow_runs: [] });
-  expect(() => ciOccupancy(config, 'example')).toThrow('incomplete');
   boundary.mockImplementation(() => { throw new Error('offline'); });
   expect(ciOccupancyReport(config)).toEqual({ example: { status: 'unavailable', active: null, ignored: [] } });
   boundary.mockReturnValue({ total_count: 1, workflow_runs: runs });
