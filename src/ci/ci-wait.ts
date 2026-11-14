@@ -25,7 +25,7 @@ export async function waitForCi(
     if (remaining <= 0) return { ...snapshot, status: 'unavailable' as const, reason: 'wait_timeout' };
     if (snapshot.status !== 'pending' && snapshot.status !== 'no-run') return snapshot;
     if (snapshot.run) {
-      selected = { ...selected, run: String(snapshot.run.id) };
+      selected = pinRun(selected, snapshot);
       if (snapshot.run.status === 'queued') {
         const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(snapshot.run.created_at)) / 1000));
         progress(`CI queued ${seconds}s · ${snapshot.run.html_url}\n`);
@@ -42,4 +42,9 @@ export async function waitForCi(
 
 function reportCiWait(snapshot: ReturnType<typeof ciSnapshot>) {
   commandWaiting({ what: snapshot.run ? `CI run ${snapshot.run.id} ${snapshot.run.status}` : 'CI run discovery' });
+}
+
+function pinRun(request: Parameters<typeof ciSnapshot>[1], snapshot: ReturnType<typeof ciSnapshot>) {
+  return { ...request, allowPreviousBase: true, run: String(snapshot.run!.id),
+    ...(snapshot.identity === 'merge-result' ? { merge: { merge: snapshot.tested_sha!, base: snapshot.base_sha! } } : {}) };
 }

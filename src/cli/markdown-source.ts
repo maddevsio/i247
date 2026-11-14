@@ -1,6 +1,6 @@
-import { templateRequirements } from '../task/template-requirements.js';
-import { maskComments } from './markdown-comments.js';
-export { maskComments } from './markdown-comments.js';
+import { templateRequirements } from '../task/template-requirements.ts';
+import { maskComments } from './markdown-comments.ts';
+export { maskComments } from './markdown-comments.ts';
 
 /** Locate structural lines while keeping original byte-for-byte text and offsets. */
 export function markdownLines(body: string) {

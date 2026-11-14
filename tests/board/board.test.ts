@@ -131,3 +131,14 @@ it('shows merge-result strategy and directs only missing freshness CI to its ope
   expect(board.tasks[0].readiness?.strategy).toBe('merge-result');
   expect(board.tasks[0].next).toMatchObject({ actor: 'CI operator', action: expect.stringContaining('ci-dispatch') });
 });
+
+it('keeps retained head green available for decisions and leaves fresh CI to guarded delivery', () => {
+  boardState.config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
+  boardState.issues = [issue(1, owned(1, 1)), issue(2, owned(2, 3))];
+  boardState.pulls = [1, 2].map(number => ({ ...pull(number), base: { sha: 'd'.repeat(40), ref: 'main' } }));
+  vi.mocked(ci.ciSnapshot).mockImplementation((_config, request) => ({ ...nativeCiEvidence(), identity: 'merge-result', pr: request.pr!, base_sha: 'b'.repeat(40), tested_sha: 'c'.repeat(40) }));
+  const board = projectBoard(boardState.config, 'example');
+  expect(board.tasks.find(task => task.issue === 1)!.next.action).toContain('Obtain independent review');
+  expect(board.tasks.find(task => task.issue === 2)!.next).toEqual({ actor: 'coordinator', action: 'Run guarded deliver' });
+  expect(ci.ciSnapshot).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ allowPreviousBase: true }));
+});

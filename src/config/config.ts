@@ -1,4 +1,5 @@
 import { schedulingSchema } from '../schedules/schedule-config.js';
+import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from '../sensors/sensor-config.js';
 import { labelSchema } from './label.js';
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
@@ -52,6 +53,7 @@ export const configSchema = z.strictObject({
     }).prefault({}),
     scheduling: schedulingSchema.optional(),
     sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
+    workflow: workflowSchema.optional(),
     sinking: sinkingThresholds.optional().describe('Task return and age thresholds; defaults to 3 own returns, 3 external returns and 6 hours.'),
     decisions: text.default('docs/adr').describe("Independent decision policies or architecture decision directory."),
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),

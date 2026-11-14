@@ -1,5 +1,6 @@
+import { retainedMergeCi } from './ci-retained-merge.js';
 import { ciEvidence, ciResult, requestSchema, selectedReadiness, type CiConfig, type CiJob, type CiRequest } from './ci-evidence.js';
-import { inspectRun, testedCandidateSha } from './ci-run-observation.js';
+import { inspectRun, testedCandidateSha, type RunObservation } from './ci-run-observation.js';
 import { discoverRun } from './ci-run-selection.js';
 import { observeMergeResult } from './ci-merge-result.js';
 import { recoveryNext } from './ci-recovery-guidance.js';
@@ -7,13 +8,16 @@ import { cancelledRecovery, headFreshness } from './ci-recovery.js';
 import { rethrowGithubRateLimit } from '../github/github-process.js';
 
 /** One explicit authenticated observation; no watcher, cache, polling or production writes. */
-export function ciSnapshot(config: CiConfig, request: CiRequest, completedJobs = new Map<string, CiJob[]>()) {
+export function ciSnapshot(config: CiConfig, request: CiRequest, completedJobs = new Map<string, CiJob[]>()): ReturnType<typeof ciResult> {
   const input = candidateInput(config, request);
   const { source, required, evidence } = ciEvidence(config, request, input);
   const finish = (status: Parameters<typeof ciResult>[1], reason: string) => ciResult(evidence, status, reason);
   if (!source) return finish('unavailable', 'unconfigured');
   const root = `repos/${source.repository}`;
   try {
+    if (request.allowPreviousBase && input.mode === 'merge-result') {
+      return headMergeSnapshot(config, request, { source, root, input, evidence, required, completedJobs });
+    }
     const testedSha = candidateRevision(root, input, evidence);
     if (testedSha === null) return finish('stale', staleRevisionReason(root, input, evidence));
     evidence.tested_sha = testedSha;
@@ -40,7 +44,7 @@ export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr 
   if (recovery) return { ...base, ...recovery };
   if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: 'Wait for this existing run; do not dispatch a duplicate' };
   const dispatch = dispatchSuggestion(evidence, ref, pr);
-  if (evidence.reason === 'merge_result_base_stale') return { ...base, state: 'stale-merge-base', command: dispatch, inspect: null, next: 'Explicitly dispatch a factory merge for the current base and unchanged PR head; retain task-impl, review and acceptance' };
+  if (evidence.reason === 'merge_result_base_stale') return { ...base, state: 'stale-merge-base', command: null, inspect: null, next: 'Retain head evidence for review and acceptance; guarded deliver obtains current-base CI for its candidate' };
   if (evidence.status === 'failure' || evidence.status === 'cancelled') return { ...base, ...retryNext(evidence, dispatch) };
   if ((evidence.status === 'no-run' || evidence.status === 'stale') && ref) return { ...base, state: 'needs-ci', inspect: null,
     command: dispatch,
@@ -78,4 +82,12 @@ function missingNext(evidence: ReturnType<typeof ciSnapshot>, pr: string) {
 function staleRevisionReason(root: string, input: ReturnType<typeof requestSchema.parse>, evidence: ReturnType<typeof ciEvidence>['evidence']) {
   if (evidence.base_sha) return 'merge_result_base_stale';
   return input.mode === 'merge-result' ? headFreshness(root, input, evidence) ?? 'merge_result_unavailable' : 'pr_identity_changed';
+}
+
+function headMergeSnapshot(config: CiConfig, request: CiRequest, context: Omit<RunObservation, 'testedSha'>): ReturnType<typeof ciResult> {
+  const current = ciSnapshot(config, { ...request, allowPreviousBase: false }, context.completedJobs);
+  if (current.status === 'success' || context.input.run && current.status === 'pending') return current;
+  const retained = retainedMergeCi(context, request.merge);
+  if (current.status === 'pending') return retained?.status === 'success' ? retained : current;
+  return retained ?? current;
 }

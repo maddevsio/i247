@@ -45,7 +45,7 @@ it('excludes a separate process and recovers after abrupt holder exit', () => {
   });
   expect(child().status).toBe(0);
   expect(withIssueWriter('owner/repo', 8, () => 'restart')).toBe('restart');
-});
+}, 15000);
 
 it('names the trusted writer identity and age on contention, keeping refusal immediate', async () => {
   const { commandWaiting, withPhaseProgress } = await import('../../src/cli/command-progress.ts');

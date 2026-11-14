@@ -26,3 +26,8 @@ export function savedStamp(path) {
 export function lockHash(root) {
   return createHash('sha256').update(readFileSync(join(root, 'package-lock.json'))).digest('hex');
 }
+
+export function currentBuild(root, stamp = sourceStamp(root)) {
+  return existsSync(join(root, 'dist/main.js'))
+    && JSON.stringify(savedStamp(join(root, 'dist/.build-stamp.json'))) === JSON.stringify(stamp);
+}
