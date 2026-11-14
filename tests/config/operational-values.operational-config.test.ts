@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
-vi.mock('../../src/github/writer-release.js', () => ({ requireReleasedWriter: vi.fn() }));
+vi.mock(import('../../src/github/writer-release.js'), async original => ({ ...await original(), requireReleasedWriter: vi.fn() }));
 import { join } from 'node:path';
 import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { configuration } from '../fixtures/config-fixture.js';

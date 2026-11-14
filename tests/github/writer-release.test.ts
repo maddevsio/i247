@@ -1,9 +1,11 @@
+import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { renderBriefing } from '../../src/output/briefing.js';
 import * as queue from '../../src/delivery/deliver-queue.js';
 import * as processes from 'node:child_process';
 import * as fs from 'node:fs';
 import * as paths from 'node:path';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
-import { requireReleasedWriter } from '../../src/github/writer-release.js';
+import { requireReleasedWriter, trustedLauncher } from '../../src/github/writer-release.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { schemaDocument } from '../../src/cli/command-schema.js';
 import { runCli } from '../../src/cli/cli.js';
@@ -78,5 +80,43 @@ it('blocks every publishing CLI route before GitHub access and leaves reads avai
     config.projects.example.githubReadiness = undefined;
     fs.writeFileSync(path, JSON.stringify(config));
     expect(() => runCli(['task-start', '--config', path, '--project', 'example'], write)).toThrow('schema-valid input');
+  } finally { temp.remove(); }
+});
+
+it('briefs an existing primary launcher until an activated verified runtime has its launcher', () => {
+  const temp = temporaryDirectory('trusted-launcher-');
+  const runtime = paths.join(temp.path, 'runtime');
+  const primary = paths.join(temp.path, 'primary');
+  const release = paths.join(runtime, 'release');
+  const launcher = paths.join(runtime, 'bin/i247');
+  vi.stubEnv('HARNESS_RUNTIME', runtime);
+  fs.mkdirSync(paths.join(primary, 'bin'), { recursive: true });
+  fs.writeFileSync(paths.join(primary, 'bin/i247'), '#!/bin/sh\n', { mode: 0o755 });
+  vi.mocked(processes.spawnSync).mockImplementation((_command, args) => ({ status: 0,
+    stdout: args![0] === 'status' ? '' : args![1] === 'HEAD' ? 'abc' : paths.join(primary, '.git'),
+  }) as ReturnType<typeof processes.spawnSync>);
+  const check = (expected: string) => {
+    const source = startupContext(configuration(), 'implementer', 'example');
+    const context = JSON.parse(source);
+    expect(trustedLauncher()).toBe(expected);
+    expect(fs.existsSync(expected)).toBe(true);
+    expect(context.runtime).toContain(`'${expected}'`);
+    expect(context.cleanup).toContain(`'${expected}' task-cleanup`);
+    expect(context.next).toContain(`'${expected}' task-status`);
+    expect(renderBriefing(source)).toContain(`runtime: '${expected}'`);
+  };
+  try {
+    check(paths.join(primary, 'bin/i247'));
+    fs.mkdirSync(release, { recursive: true });
+    fs.symlinkSync(release, paths.join(runtime, 'current'));
+    fs.writeFileSync(paths.join(release, '.verified-runtime.json'), JSON.stringify({ sha: 'abc' }));
+    check(paths.join(primary, 'bin/i247'));
+    fs.mkdirSync(paths.join(runtime, 'bin'));
+    fs.mkdirSync(paths.join(release, 'bin'));
+    fs.writeFileSync(paths.join(release, 'bin/i247'), '#!/bin/sh\n', { mode: 0o755 });
+    fs.symlinkSync('../current/bin/i247', launcher);
+    check(launcher);
+    fs.writeFileSync(paths.join(release, '.verified-runtime.json'), JSON.stringify({ sha: 'stale' }));
+    check(paths.join(primary, 'bin/i247'));
   } finally { temp.remove(); }
 });

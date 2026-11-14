@@ -36,7 +36,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
     for (const output of [source, renderBriefing(source)]) {
       if (role === 'coordinator') expect(output).toContain('message every agent of the task: delivered — run task-cleanup and finish');
       else if (role !== 'observer') {
-        expect(output).toContain('After the task is delivered: i247 task-cleanup');
+        expect(JSON.parse(source).cleanup).toMatch(/^After the task is delivered: '.+\/bin\/i247' task-cleanup/);
         expect(output).toContain(`--role ${role} --session <actual-T3-thread-id> --issue N`);
       } else expect(context.cleanup).toBeNull();
       for (const legacy of ['task-update', 'task-decision', 'command-help', 'pr-check', 'pr-status-update', 'task-deliver', 'ci-check', 'verify']) {
