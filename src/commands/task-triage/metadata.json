@@ -2,7 +2,7 @@
   "name": "task-triage",
   "inputs": "--project id --role id --session actual-thread-id --issue N --action reprioritize|restart|split|keep --reason text",
   "description": "Record a sinking-task decision and reset its counters",
-  "permission": "github.update",
+  "permission": "task.triage",
   "order": 16,
   "releasedWriter": true
 }

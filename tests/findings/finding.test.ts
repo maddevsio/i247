@@ -1,3 +1,4 @@
+import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import * as fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -101,7 +102,7 @@ it('guards ambiguous matches, writer identity, concurrent changes and readback f
 });
 it('permits configured supervisor and custom classes, rejects missing repository and ignores unrelated issues', () => {
   const s = scenario();
-  s.config.roles.supervisor={profile:s.config.roles.coordinator.profile,permissions:['github.update']};
+  s.config.roles.supervisor={profile:s.config.roles.coordinator.profile,permissions:['github.update', 'finding.write', 'supervision.read']};
   s.config.projects.example.findingClasses=['custom']; fs.writeFileSync(s.path,JSON.stringify(s.config));
   const args=s.args.map((arg,i) => i===s.args.indexOf('--role')+1?'supervisor':i===s.args.indexOf('--class')+1?'custom':arg);
   s.run([],args); expect(s.output[0]).toContain('created');
@@ -186,4 +187,18 @@ it('publishes inline evidence through the same finding decisions as file input',
   s.run(['--text', text, '--format', 'json'], base);
   expect(JSON.parse(s.output[0])).toMatchObject({ number: 142 });
   expect(s.issue().body).toContain('Live path verified');
+});
+
+it('publishes findings through a renamed capable role and refuses revoked authority', () => {
+  const s = scenario();
+  renameRoles(s.config);
+  fs.writeFileSync(s.path, JSON.stringify(s.config));
+  const args = s.args.map((value, index) => index === s.args.indexOf('--role') + 1 ? 'steward' : value);
+  s.run([], args);
+  expect(s.output[0]).toContain('created');
+  s.config.roles.steward.permissions = ['github.update'];
+  fs.writeFileSync(s.path, JSON.stringify(s.config));
+  s.gh.mockClear();
+  expect(() => s.run([], args)).toThrow('Forbidden: finding.write');
+  expect(s.gh).not.toHaveBeenCalled();
 });

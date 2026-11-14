@@ -17,7 +17,7 @@ it('aggregates the complete workflow with one read per collection and unique CI 
   const board = projectBoard(boardState.config, 'example', Date.parse(bodyTime));
   board.tasks.sort((a, b) => a.issue - b.issue);
   expect(board.tasks.map(t => t.next.action)).toEqual(['Verify admission and assign implementer', 'Implement candidate', 'Publish task-impl (CI green)',
-    'Obtain independent review', 'Obtain independent acceptance', 'Run guarded deliver', 'Wait for dependencies; inspect task-status', 'Verify admission and assign implementer']);
+    'Obtain independent review (reviewer)', 'Obtain independent acceptance (acceptor)', 'Run guarded deliver', 'Wait for dependencies; inspect task-status', 'Verify admission and assign implementer']);
   expect(board.tasks[6].dependencies.items[0].satisfied).toBe(false);
   expect(board.tasks[5].readiness?.blockers).toContainEqual(expect.objectContaining({ criterion: 'Base ancestry unknown' }));
   expect(boardState.calls).toHaveLength(3);
@@ -71,7 +71,7 @@ it('respects configured decisions that make an otherwise optional criterion requ
   settings.decisions = { audit: { roles: ['reviewer'], criterion: 'TASK-REVIEW', marker: 'Audit',
     verdicts: { positive: 'approve', negative: 'changes' }, humanHandoff: false, required: 'any', kind: 'agent', guidance: 'code-review' } };
   boardState.issues = [issue(1, owned(1, 1))]; boardState.pulls = [pull(1)];
-  expect(projectBoard(boardState.config, 'example').tasks[0].next.action).toContain('review');
+  expect(projectBoard(boardState.config, 'example').tasks[0].next.action).toContain('audit');
 });
 
 it('routes an otherwise complete conflicting candidate to its implementer before delivery', () => {

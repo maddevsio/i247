@@ -68,7 +68,7 @@ function candidate() {
   const decision = { id: 'decision', pr: 17, assignmentId: 'reviewer', purpose: 'review', sha: candidateSha, requirementsHash: state.requirements.hash, workCycle: 1, scope: ['review'], at: githubFixtures.bodyTime, revokedAt: null, verdict: 'passed' as const, role: 'reviewer', sessionId: 'reviewer', reason: 'Checked', evidence: [] };
   status.decisions = ['review', 'acceptance'].map(purpose => ({ purpose, scope: purpose, decision, carriedFrom: null, recheck: null }));
   config.outcomes.push(...status.decisions.map(d => ({ id: d.scope, meaning: d.purpose, source: 'decision' as const, next: 'Decide', requiredForDelivery: true })));
-  return { config, status, project: () => taskCandidate(config, status) };
+  return { config, status, project: () => taskCandidate(config, status, f.config) };
 }
 it('shows ready and deliver only with current result, CI and all required decisions', () => {
   const c = candidate();

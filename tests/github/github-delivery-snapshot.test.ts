@@ -27,7 +27,7 @@ it.each([true, false, null])('keeps readiness identical for mergeability %s in o
     expect(prStatus(settings(), snapshot.facts)).toEqual(prStatus(settings(), original));
     expect(commandAccounting()).toMatchObject({ rest: 0, graphql: 1, writes: 0, points: 1 });
   });
-  expect(graphqlBudget(deliverySnapshotQuery(17, 8))).toEqual({ cost: 1, nodes: 176 });
+  expect(graphqlBudget(deliverySnapshotQuery(17, 8))).toEqual({ cost: 1, nodes: 1376 });
 });
 
 it('retains workflow identity and verifies exact attempt jobs independently', () => {
@@ -145,7 +145,7 @@ it.each(['validation', 'transport', 'json'])('falls back for expected %s observa
   const { z } = await import('zod');
   const { CiApiError } = await import('../../src/ci/ci-api.js');
   const errors = { validation: new z.ZodError([]), transport: new CiApiError('github_unavailable'), json: new SyntaxError('Invalid JSON') };
-  vi.mocked(bulkCi.boardCi).mockImplementation(() => { throw errors[kind as keyof typeof errors]; });
+  vi.spyOn(bulkCi, 'boardCi').mockImplementation(() => { throw errors[kind as keyof typeof errors]; });
   f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   expect(githubDeliverySnapshot(settings(), 17).ci?.status).toBe('success');
   expect(f.ciSpy).toHaveBeenCalledOnce();

@@ -2,7 +2,7 @@
   "name": "task-edit",
   "inputs": "--project id --role coordinator|supervisor --session actual-thread-id --issue N --state auto|backlog [--input-file file.md --priority name --type name --parent #N|\u2014 --depends #N,#M|\u2014 --blocks #N|\u2014 --dry-run --format text|json]",
   "description": "Edit requirements or state preserving metadata (--state is required); only supervisor may leave backlog",
-  "permission": "github.update",
+  "permission": "task.edit",
   "order": 27,
   "releasedWriter": true,
   "globalOptions": true

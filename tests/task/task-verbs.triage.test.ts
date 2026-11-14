@@ -1,3 +1,4 @@
+import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { run, verbState, data } from '../fixtures/task-verb-fixture.js';
 import { readBodyState } from '../../src/github/github-body.js';
@@ -39,7 +40,7 @@ it('records triage through flags and JSON, preserves it on restart and retries w
 
 it('allows the supervisor, refuses a specialist or missing assignment, and admits the next crossing', () => {
   const fields = { action: 'keep', reason: 'Still justified' };
-  expect(() => run('task-triage', fields)).toThrow('Only coordinator or supervisor');
+  expect(() => run('task-triage', fields)).toThrow('Forbidden: task.triage');
   run('task-triage', fields, { role: 'supervisor', sessionId: 'supervisor' });
   const first = verbState.f.state().triage!;
   const state = verbState.f.state(); state.triage!.at = '2026-11-01T00:00:00.000Z'; verbState.f.setState(state);
@@ -80,4 +81,16 @@ it('projects exactly one status signal without adding transport reads and suppre
   expect(taskStatusMarkdown(sinking).split('<details>')[0].match(/⚠ sinking/g)).toHaveLength(1);
   verbState.f.issues.get(8)!.state = 'closed';
   expect(projectTaskStatus(settings, 8, now + 7 * 3600000).sinking).toBeNull();
+});
+
+it('records triage through renamed authority and refuses revoked capability before writes', () => {
+  roleFixture.renameRoles(verbState.f.config);
+  const actor = { role: 'steward', sessionId: 'bound-steward' };
+  const fields = { action: 'split', reason: 'Bound the scope' };
+  run('task-triage', fields, actor);
+  expect(verbState.f.state().triage!.role).toBe(actor.role);
+  verbState.f.config.roles.steward.permissions = ['github.update'];
+  const before = verbState.f.calls.length;
+  expect(() => run('task-triage', fields, actor)).toThrow('Forbidden: task.triage');
+  expect(verbState.f.calls).toHaveLength(before);
 });

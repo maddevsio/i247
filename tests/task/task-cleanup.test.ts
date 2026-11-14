@@ -285,3 +285,12 @@ function deleteBranch() {
   return '';
     
 }
+
+it('selects submission authority by capability for a renamed worker', () => {
+  f.config.roles.builder = f.config.roles.implementer;
+  delete f.config.roles.implementer;
+  const actor = { role: 'builder', sessionId: 'builder' };
+  const state = f.state(); state.assignment!.role = actor.role; f.setState(state);
+  fs.rmSync(file()); bind(actor);
+  expect(run(actor)).toMatchObject({ removed: [own, 'feature/task'] });
+});

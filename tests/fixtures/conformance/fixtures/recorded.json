@@ -1,5 +1,5 @@
 {
-  "544cd5ddfd585dea": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"projects\":{\"example\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"TASK-RESULT\",\"meaning\":\"Assigned worker result\",\"source\":\"result\",\"next\":\"Owner records evidence\",\"requiredForDelivery\":true},{\"id\":\"TASK-CHECK\",\"meaning\":\"Exact candidate CI\",\"source\":\"ci\",\"next\":\"Observe checks\",\"requiredForDelivery\":true},{\"id\":\"TASK-REVIEW\",\"meaning\":\"Independent review\",\"source\":\"review\",\"next\":\"Independent review required\",\"requiredForDelivery\":true},{\"id\":\"TASK-ACCEPTANCE\",\"meaning\":\"Independent acceptance\",\"source\":\"decision\",\"next\":\"Acceptor records decision\",\"requiredForDelivery\":true}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}}},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]},\"observer\":{\"profile\":\"default\",\"permissions\":[\"capacity.snapshot\"]}},\"topology\":{\"coordinator\":\"coordinator\",\"observers\":[\"observer\"]}}",
+  "544cd5ddfd585dea": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"projects\":{\"example\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"TASK-RESULT\",\"meaning\":\"Assigned worker result\",\"source\":\"result\",\"next\":\"Owner records evidence\",\"requiredForDelivery\":true},{\"id\":\"TASK-CHECK\",\"meaning\":\"Exact candidate CI\",\"source\":\"ci\",\"next\":\"Observe checks\",\"requiredForDelivery\":true},{\"id\":\"TASK-REVIEW\",\"meaning\":\"Independent review\",\"source\":\"review\",\"next\":\"Independent review required\",\"requiredForDelivery\":true},{\"id\":\"TASK-ACCEPTANCE\",\"meaning\":\"Independent acceptance\",\"source\":\"decision\",\"next\":\"Acceptor records decision\",\"requiredForDelivery\":true}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}}},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\",\"task.backlog\",\"supervision.read\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]},\"observer\":{\"profile\":\"default\",\"permissions\":[\"capacity.snapshot\"]}},\"topology\":{\"coordinator\":\"coordinator\",\"observers\":[\"observer\"]}}",
   "a6651c5e518ad360": {
     "file-1.json": {
       "$fixture": "544cd5ddfd585dea"
@@ -10,7 +10,7 @@
   },
   "2de13314806cb75e": "**Owner:** supervisor.\n\n**Lifecycle of a row:** open → fixing → verifying → closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.\n**This issue** stays open while any row is not closed and reopens on recurrence.\n\n| # | Problem | Seen | Fix | Status |\n| --- | --- | --- | --- | --- |\n| 1 | Race | 2026-11-13T07:14:38.744Z; ## Evidence<br>Live path verified in every runtime.<br>## Impact<br>Lost work.<br>## Immediate correction<br>Serialize.<br>## Permanent fix<br>Guard writes. | #1 | open |\n",
   "555382e542c0dd0a": "**Owner:** supervisor.\n\n**Lifecycle of a row:** open → fixing → verifying → closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.\n**This issue** stays open while any row is not closed and reopens on recurrence.\n\n| # | Problem | Seen | Fix | Status |\n| --- | --- | --- | --- | --- |\n| 1 | Race | 2026-11-13T07:14:38.744Z; ## Evidence<br>Live path verified in every runtime.<br>## Impact<br>Lost work.<br>## Immediate correction<br>Serialize.<br>## Permanent fix<br>Guard writes. | #1 | open |\n| 2 | Race | 2026-11-13T07:14:40.213Z; ## Evidence<br>Live path verified in every runtime.<br>## Impact<br>Lost work.<br>## Immediate correction<br>Serialize.<br>## Permanent fix<br>Guard writes. | #1 | open |\n",
-  "78a746baabe820b8": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"projects\":{\"example\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"result\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true},{\"id\":\"REVIEW\",\"meaning\":\"Independent review\",\"source\":\"review\",\"next\":\"Review candidate\",\"requiredForDelivery\":true},{\"id\":\"ACCEPTANCE\",\"meaning\":\"Independent acceptance\",\"source\":\"decision\",\"next\":\"Accept candidate\",\"requiredForDelivery\":true}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]},\"decisions\":{\"review\":{\"roles\":[\"reviewer\"],\"criterion\":\"REVIEW\",\"marker\":\"Inspection\",\"verdicts\":{\"positive\":\"approve\",\"negative\":\"changes\"},\"required\":\"all\",\"kind\":\"agent\",\"guidance\":\"code-review\",\"humanHandoff\":false},\"acceptance\":{\"roles\":[\"acceptor\",\"business\"],\"criterion\":\"ACCEPTANCE\",\"marker\":\"Product\",\"verdicts\":{\"positive\":\"accept\",\"negative\":\"reject\"},\"required\":\"all\",\"kind\":\"agent\",\"guidance\":\"product\",\"humanHandoff\":false}}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}}},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]},\"observer\":{\"profile\":\"default\",\"permissions\":[\"capacity.snapshot\"]},\"business\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]}},\"topology\":{\"coordinator\":\"coordinator\",\"observers\":[\"observer\"]}}",
+  "78a746baabe820b8": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"projects\":{\"example\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"result\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true},{\"id\":\"REVIEW\",\"meaning\":\"Independent review\",\"source\":\"review\",\"next\":\"Review candidate\",\"requiredForDelivery\":true},{\"id\":\"ACCEPTANCE\",\"meaning\":\"Independent acceptance\",\"source\":\"decision\",\"next\":\"Accept candidate\",\"requiredForDelivery\":true}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]},\"decisions\":{\"review\":{\"roles\":[\"reviewer\"],\"criterion\":\"REVIEW\",\"marker\":\"Inspection\",\"verdicts\":{\"positive\":\"approve\",\"negative\":\"changes\"},\"required\":\"all\",\"kind\":\"agent\",\"guidance\":\"code-review\",\"humanHandoff\":false},\"acceptance\":{\"roles\":[\"acceptor\",\"business\"],\"criterion\":\"ACCEPTANCE\",\"marker\":\"Product\",\"verdicts\":{\"positive\":\"accept\",\"negative\":\"reject\"},\"required\":\"all\",\"kind\":\"agent\",\"guidance\":\"product\",\"humanHandoff\":false}}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}}},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\",\"task.backlog\",\"supervision.read\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]},\"observer\":{\"profile\":\"default\",\"permissions\":[\"capacity.snapshot\"]},\"business\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]}},\"topology\":{\"coordinator\":\"coordinator\",\"observers\":[\"observer\"]}}",
   "008e136893896880": {
     "file-0.json": {
       "$fixture": "78a746baabe820b8"
@@ -294,7 +294,7 @@
     "exit": 0,
     "stderr": ""
   },
-  "b896c2d7f8c131b4": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"projects\":{\"example\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"result\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true},{\"id\":\"REVIEW\",\"meaning\":\"Independent review\",\"source\":\"review\",\"next\":\"Review candidate\",\"requiredForDelivery\":false},{\"id\":\"ACCEPTANCE\",\"meaning\":\"Independent acceptance\",\"source\":\"decision\",\"next\":\"Accept candidate\",\"requiredForDelivery\":false}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}}},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]},\"observer\":{\"profile\":\"default\",\"permissions\":[\"capacity.snapshot\"]}},\"topology\":{\"coordinator\":\"coordinator\",\"observers\":[\"observer\"]}}",
+  "b896c2d7f8c131b4": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"projects\":{\"example\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"result\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true},{\"id\":\"REVIEW\",\"meaning\":\"Independent review\",\"source\":\"review\",\"next\":\"Review candidate\",\"requiredForDelivery\":false},{\"id\":\"ACCEPTANCE\",\"meaning\":\"Independent acceptance\",\"source\":\"decision\",\"next\":\"Accept candidate\",\"requiredForDelivery\":false}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}}},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\",\"task.backlog\",\"supervision.read\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]},\"observer\":{\"profile\":\"default\",\"permissions\":[\"capacity.snapshot\"]}},\"topology\":{\"coordinator\":\"coordinator\",\"observers\":[\"observer\"]}}",
   "58f9ac2ff0363944": {
     "file-0.json": {
       "$fixture": "b896c2d7f8c131b4"
@@ -822,7 +822,7 @@
       }
     ]
   },
-  "e3d91aad102488c3": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"projects\":{\"example\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"ci\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}}},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]},\"observer\":{\"profile\":\"default\",\"permissions\":[\"capacity.snapshot\"]}},\"topology\":{\"coordinator\":\"coordinator\",\"observers\":[\"observer\"]}}",
+  "e3d91aad102488c3": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"projects\":{\"example\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"ci\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}}},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\",\"task.backlog\",\"supervision.read\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]},\"observer\":{\"profile\":\"default\",\"permissions\":[\"capacity.snapshot\"]}},\"topology\":{\"coordinator\":\"coordinator\",\"observers\":[\"observer\"]}}",
   "519959905d08add7": {
     "file-2.json": {
       "$fixture": "e3d91aad102488c3"
@@ -2191,7 +2191,7 @@
     "common/.keep": "",
     "main/.keep": ""
   },
-  "854be84b544a58a6": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"projects\":{\"example\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"result\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}}},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]},\"observer\":{\"profile\":\"default\",\"permissions\":[\"capacity.snapshot\"]}},\"topology\":{\"coordinator\":\"coordinator\",\"observers\":[\"observer\"]}}",
+  "854be84b544a58a6": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"projects\":{\"example\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"result\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}}},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\",\"task.backlog\",\"supervision.read\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]},\"observer\":{\"profile\":\"default\",\"permissions\":[\"capacity.snapshot\"]}},\"topology\":{\"coordinator\":\"coordinator\",\"observers\":[\"observer\"]}}",
   "bf9b4db47265fbef": {
     "file-1.json": {
       "$fixture": "854be84b544a58a6"
@@ -4468,7 +4468,7 @@
       }
     ]
   },
-  "70368e9e1089b16d": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"projects\":{\"example\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"result\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}},\"other\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"other/repo\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"other/repo\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"result\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}}},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]},\"observer\":{\"profile\":\"default\",\"permissions\":[\"capacity.snapshot\"]}},\"topology\":{\"coordinator\":\"coordinator\",\"observers\":[\"observer\"]}}",
+  "70368e9e1089b16d": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"projects\":{\"example\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"result\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}},\"other\":{\"root\":\".\",\"decisions\":\"docs/adr\",\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"deliveryQueue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"other/repo\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"other/repo\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"result\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\"}}},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\",\"task.backlog\",\"supervision.read\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]},\"observer\":{\"profile\":\"default\",\"permissions\":[\"capacity.snapshot\"]}},\"topology\":{\"coordinator\":\"coordinator\",\"observers\":[\"observer\"]}}",
   "927f5ded259f18e7": {
     "file-2.json": {
       "$fixture": "70368e9e1089b16d"
@@ -5127,14 +5127,26 @@
         "profile": "supervisor",
         "permissions": [
           "capacity.snapshot",
-          "github.update"
+          "github.update",
+          "config.operational",
+          "task.create",
+          "task.edit",
+          "finding.write",
+          "task.triage",
+          "task.backlog",
+          "supervision.read"
         ]
       },
       "coordinator": {
         "profile": "coordinator",
         "permissions": [
           "github.update",
-          "capacity.snapshot"
+          "capacity.snapshot",
+          "config.operational",
+          "task.create",
+          "task.edit",
+          "finding.write",
+          "task.triage"
         ]
       },
       "implementer": {
@@ -5178,7 +5190,7 @@
       "$fixture": "ec62ad4a14856aff"
     }
   },
-  "76740336f2bdc78d": "{\"query\":\"query($owner:String!,$name:String!){viewer{login} repository(owner:$owner,name:$name){\\n    issue(number:8){number body url}\\n    defaultBranchRef{compare(headRef:\\\"refs/pull/17/head\\\"){behindBy headTarget{oid}}}\\n    pullRequest(number:17){id number body url state isDraft merged mergeCommit{oid}\\n headRefOid headRefName baseRefOid baseRefName author{login} mergeable mergeStateStatus\\n labels(first:20){pageInfo{hasNextPage endCursor} nodes{name}} headRepository{nameWithOwner}\\n      reviews(first:100){pageInfo{hasNextPage} nodes{url state author{login} commit{oid}}}\\n      commits(last:1){pageInfo{hasNextPage} nodes{commit{oid checkSuites(first:5){pageInfo{hasNextPage} nodes{\\n app{slug} status conclusion createdAt updatedAt\\n workflowRun{url event runAttempt createdAt updatedAt file{path} workflow{name}}\\n checkRuns(first:10){pageInfo{hasNextPage} nodes{name status conclusion startedAt completedAt detailsUrl url}}\\n}}}}}\\n    }\\n  } rateLimit{cost remaining resetAt}}\",\"variables\":{\"owner\":\"maddevsio\",\"name\":\"project-24-7\"}}",
+  "76740336f2bdc78d": "{\"query\":\"query($owner:String!,$name:String!){viewer{login} repository(owner:$owner,name:$name){\\n    issue(number:8){number body url}\\n    defaultBranchRef{name target{... on Commit{oid checkSuites(first:100){pageInfo{hasNextPage} nodes{\\n app{slug} status conclusion createdAt updatedAt\\n workflowRun{displayTitle url event runAttempt createdAt updatedAt file{path} workflow{name}}\\n checkRuns(first:10){pageInfo{hasNextPage} nodes{name status conclusion startedAt completedAt detailsUrl url}}\\n}}}} compare(headRef:\\\"refs/pull/17/head\\\"){behindBy headTarget{oid}}}\\n    pullRequest(number:17){id number body url state isDraft merged mergeCommit{oid}\\n headRefOid headRefName baseRefOid baseRefName author{login} mergeable mergeStateStatus\\n labels(first:20){pageInfo{hasNextPage endCursor} nodes{name}} files(first:100){pageInfo{hasNextPage} nodes{path changeType}} headRepository{nameWithOwner}\\n      reviews(first:100){pageInfo{hasNextPage} nodes{url state author{login} commit{oid}}}\\n      commits(last:1){pageInfo{hasNextPage} nodes{commit{oid checkSuites(first:5){pageInfo{hasNextPage} nodes{\\n app{slug} status conclusion createdAt updatedAt\\n workflowRun{displayTitle url event runAttempt createdAt updatedAt file{path} workflow{name}}\\n checkRuns(first:10){pageInfo{hasNextPage} nodes{name status conclusion startedAt completedAt detailsUrl url}}\\n}}}}}\\n    }\\n  } rateLimit{cost remaining resetAt}}\",\"variables\":{\"owner\":\"maddevsio\",\"name\":\"project-24-7\"}}",
   "07d3be91e1959311": {
     "number": 8,
     "body": {
@@ -5289,6 +5301,9 @@
     },
     "commits": {
       "$fixture": "636adab61d4811f2"
+    },
+    "files": {
+      "$fixture": "719b3a5f3ed32f94"
     }
   },
   "d63ae85a14be5550": {
@@ -5300,6 +5315,16 @@
         "behindBy": 0,
         "headTarget": {
           "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "name": "main",
+      "target": {
+        "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "checkSuites": {
+          "nodes": [],
+          "pageInfo": {
+            "hasNextPage": false
+          }
         }
       }
     },
@@ -5403,6 +5428,9 @@
     },
     "commits": {
       "$fixture": "636adab61d4811f2"
+    },
+    "files": {
+      "$fixture": "719b3a5f3ed32f94"
     }
   },
   "e0e8c789b39e7574": {
@@ -5414,6 +5442,16 @@
         "behindBy": 0,
         "headTarget": {
           "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "name": "main",
+      "target": {
+        "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "checkSuites": {
+          "nodes": [],
+          "pageInfo": {
+            "hasNextPage": false
+          }
         }
       }
     },
@@ -5688,6 +5726,9 @@
     },
     "commits": {
       "$fixture": "636adab61d4811f2"
+    },
+    "files": {
+      "$fixture": "719b3a5f3ed32f94"
     }
   },
   "33fee17fddfb9805": {
@@ -5699,6 +5740,16 @@
         "behindBy": 0,
         "headTarget": {
           "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "name": "main",
+      "target": {
+        "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "checkSuites": {
+          "nodes": [],
+          "pageInfo": {
+            "hasNextPage": false
+          }
         }
       }
     },
@@ -5809,6 +5860,9 @@
     },
     "commits": {
       "$fixture": "636adab61d4811f2"
+    },
+    "files": {
+      "$fixture": "719b3a5f3ed32f94"
     }
   },
   "c04306615d173cd2": {
@@ -5820,6 +5874,16 @@
         "behindBy": 0,
         "headTarget": {
           "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "name": "main",
+      "target": {
+        "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "checkSuites": {
+          "nodes": [],
+          "pageInfo": {
+            "hasNextPage": false
+          }
         }
       }
     },
@@ -6190,14 +6254,26 @@
         "profile": "supervisor",
         "permissions": [
           "capacity.snapshot",
-          "github.update"
+          "github.update",
+          "config.operational",
+          "task.create",
+          "task.edit",
+          "finding.write",
+          "task.triage",
+          "task.backlog",
+          "supervision.read"
         ]
       },
       "coordinator": {
         "profile": "coordinator",
         "permissions": [
           "github.update",
-          "capacity.snapshot"
+          "capacity.snapshot",
+          "config.operational",
+          "task.create",
+          "task.edit",
+          "finding.write",
+          "task.triage"
         ]
       },
       "implementer": {
@@ -6244,7 +6320,304 @@
     "input": "",
     "stdout": [
       {
-        "filename": ".github/workflows/check.yml"
+        "filename": "src/file-0.ts"
+      },
+      {
+        "filename": "src/file-1.ts"
+      },
+      {
+        "filename": "src/file-2.ts"
+      },
+      {
+        "filename": "src/file-3.ts"
+      },
+      {
+        "filename": "src/file-4.ts"
+      },
+      {
+        "filename": "src/file-5.ts"
+      },
+      {
+        "filename": "src/file-6.ts"
+      },
+      {
+        "filename": "src/file-7.ts"
+      },
+      {
+        "filename": "src/file-8.ts"
+      },
+      {
+        "filename": "src/file-9.ts"
+      },
+      {
+        "filename": "src/file-10.ts"
+      },
+      {
+        "filename": "src/file-11.ts"
+      },
+      {
+        "filename": "src/file-12.ts"
+      },
+      {
+        "filename": "src/file-13.ts"
+      },
+      {
+        "filename": "src/file-14.ts"
+      },
+      {
+        "filename": "src/file-15.ts"
+      },
+      {
+        "filename": "src/file-16.ts"
+      },
+      {
+        "filename": "src/file-17.ts"
+      },
+      {
+        "filename": "src/file-18.ts"
+      },
+      {
+        "filename": "src/file-19.ts"
+      },
+      {
+        "filename": "src/file-20.ts"
+      },
+      {
+        "filename": "src/file-21.ts"
+      },
+      {
+        "filename": "src/file-22.ts"
+      },
+      {
+        "filename": "src/file-23.ts"
+      },
+      {
+        "filename": "src/file-24.ts"
+      },
+      {
+        "filename": "src/file-25.ts"
+      },
+      {
+        "filename": "src/file-26.ts"
+      },
+      {
+        "filename": "src/file-27.ts"
+      },
+      {
+        "filename": "src/file-28.ts"
+      },
+      {
+        "filename": "src/file-29.ts"
+      },
+      {
+        "filename": "src/file-30.ts"
+      },
+      {
+        "filename": "src/file-31.ts"
+      },
+      {
+        "filename": "src/file-32.ts"
+      },
+      {
+        "filename": "src/file-33.ts"
+      },
+      {
+        "filename": "src/file-34.ts"
+      },
+      {
+        "filename": "src/file-35.ts"
+      },
+      {
+        "filename": "src/file-36.ts"
+      },
+      {
+        "filename": "src/file-37.ts"
+      },
+      {
+        "filename": "src/file-38.ts"
+      },
+      {
+        "filename": "src/file-39.ts"
+      },
+      {
+        "filename": "src/file-40.ts"
+      },
+      {
+        "filename": "src/file-41.ts"
+      },
+      {
+        "filename": "src/file-42.ts"
+      },
+      {
+        "filename": "src/file-43.ts"
+      },
+      {
+        "filename": "src/file-44.ts"
+      },
+      {
+        "filename": "src/file-45.ts"
+      },
+      {
+        "filename": "src/file-46.ts"
+      },
+      {
+        "filename": "src/file-47.ts"
+      },
+      {
+        "filename": "src/file-48.ts"
+      },
+      {
+        "filename": "src/file-49.ts"
+      },
+      {
+        "filename": "src/file-50.ts"
+      },
+      {
+        "filename": "src/file-51.ts"
+      },
+      {
+        "filename": "src/file-52.ts"
+      },
+      {
+        "filename": "src/file-53.ts"
+      },
+      {
+        "filename": "src/file-54.ts"
+      },
+      {
+        "filename": "src/file-55.ts"
+      },
+      {
+        "filename": "src/file-56.ts"
+      },
+      {
+        "filename": "src/file-57.ts"
+      },
+      {
+        "filename": "src/file-58.ts"
+      },
+      {
+        "filename": "src/file-59.ts"
+      },
+      {
+        "filename": "src/file-60.ts"
+      },
+      {
+        "filename": "src/file-61.ts"
+      },
+      {
+        "filename": "src/file-62.ts"
+      },
+      {
+        "filename": "src/file-63.ts"
+      },
+      {
+        "filename": "src/file-64.ts"
+      },
+      {
+        "filename": "src/file-65.ts"
+      },
+      {
+        "filename": "src/file-66.ts"
+      },
+      {
+        "filename": "src/file-67.ts"
+      },
+      {
+        "filename": "src/file-68.ts"
+      },
+      {
+        "filename": "src/file-69.ts"
+      },
+      {
+        "filename": "src/file-70.ts"
+      },
+      {
+        "filename": "src/file-71.ts"
+      },
+      {
+        "filename": "src/file-72.ts"
+      },
+      {
+        "filename": "src/file-73.ts"
+      },
+      {
+        "filename": "src/file-74.ts"
+      },
+      {
+        "filename": "src/file-75.ts"
+      },
+      {
+        "filename": "src/file-76.ts"
+      },
+      {
+        "filename": "src/file-77.ts"
+      },
+      {
+        "filename": "src/file-78.ts"
+      },
+      {
+        "filename": "src/file-79.ts"
+      },
+      {
+        "filename": "src/file-80.ts"
+      },
+      {
+        "filename": "src/file-81.ts"
+      },
+      {
+        "filename": "src/file-82.ts"
+      },
+      {
+        "filename": "src/file-83.ts"
+      },
+      {
+        "filename": "src/file-84.ts"
+      },
+      {
+        "filename": "src/file-85.ts"
+      },
+      {
+        "filename": "src/file-86.ts"
+      },
+      {
+        "filename": "src/file-87.ts"
+      },
+      {
+        "filename": "src/file-88.ts"
+      },
+      {
+        "filename": "src/file-89.ts"
+      },
+      {
+        "filename": "src/file-90.ts"
+      },
+      {
+        "filename": "src/file-91.ts"
+      },
+      {
+        "filename": "src/file-92.ts"
+      },
+      {
+        "filename": "src/file-93.ts"
+      },
+      {
+        "filename": "src/file-94.ts"
+      },
+      {
+        "filename": "src/file-95.ts"
+      },
+      {
+        "filename": "src/file-96.ts"
+      },
+      {
+        "filename": "src/file-97.ts"
+      },
+      {
+        "filename": "src/file-98.ts"
+      },
+      {
+        "filename": "src/file-99.ts"
       }
     ],
     "exit": 0,
@@ -6260,5 +6633,412 @@
     "stdout": "HTTP/2 200\r\nX-OAuth-Scopes: repo, workflow\r\n\r\n{\"default_branch\":\"main\"}",
     "exit": 0,
     "stderr": ""
+  },
+  "719b3a5f3ed32f94": {
+    "nodes": [
+      {
+        "path": "src/file-0.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-1.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-2.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-3.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-4.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-5.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-6.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-7.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-8.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-9.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-10.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-11.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-12.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-13.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-14.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-15.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-16.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-17.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-18.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-19.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-20.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-21.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-22.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-23.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-24.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-25.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-26.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-27.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-28.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-29.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-30.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-31.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-32.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-33.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-34.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-35.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-36.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-37.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-38.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-39.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-40.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-41.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-42.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-43.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-44.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-45.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-46.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-47.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-48.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-49.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-50.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-51.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-52.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-53.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-54.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-55.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-56.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-57.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-58.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-59.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-60.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-61.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-62.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-63.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-64.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-65.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-66.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-67.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-68.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-69.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-70.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-71.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-72.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-73.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-74.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-75.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-76.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-77.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-78.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-79.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-80.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-81.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-82.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-83.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-84.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-85.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-86.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-87.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-88.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-89.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-90.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-91.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-92.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-93.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-94.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-95.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-96.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-97.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-98.ts",
+        "changeType": "MODIFIED"
+      },
+      {
+        "path": "src/file-99.ts",
+        "changeType": "MODIFIED"
+      }
+    ],
+    "pageInfo": {
+      "hasNextPage": true
+    }
   }
 }

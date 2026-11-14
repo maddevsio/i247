@@ -175,14 +175,26 @@
             "profile": "supervisor",
             "permissions": [
               "capacity.snapshot",
-              "github.update"
+              "github.update",
+              "config.operational",
+              "task.create",
+              "task.edit",
+              "finding.write",
+              "task.triage",
+              "task.backlog",
+              "supervision.read"
             ]
           },
           "coordinator": {
             "profile": "coordinator",
             "permissions": [
               "github.update",
-              "capacity.snapshot"
+              "capacity.snapshot",
+              "config.operational",
+              "task.create",
+              "task.edit",
+              "finding.write",
+              "task.triage"
             ]
           },
           "implementer": {
@@ -357,10 +369,21 @@
         "$fixture": "7140337bcc9bee64"
       },
       {
-        "$fixture": "f299189183fdb797"
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/pulls/17/files?per_page=100&page=2"
+        ],
+        "input": "",
+        "stdout": [
+          {
+            "filename": ".github/workflows/check.yml"
+          }
+        ],
+        "exit": 0,
+        "stderr": ""
       },
       {
-        "$fixture": "cc1ad4111e1bd181"
+        "$fixture": "f299189183fdb797"
       },
       {
         "$fixture": "78ad44eb4cd5e2c4"
@@ -500,10 +523,21 @@
         "$fixture": "7140337bcc9bee64"
       },
       {
-        "$fixture": "f299189183fdb797"
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/pulls/17/files?per_page=100&page=2"
+        ],
+        "input": "",
+        "stdout": [
+          {
+            "filename": ".github/workflows/check.yml"
+          }
+        ],
+        "exit": 0,
+        "stderr": ""
       },
       {
-        "$fixture": "cc1ad4111e1bd181"
+        "$fixture": "f299189183fdb797"
       },
       {
         "$fixture": "9303c791b3252020"

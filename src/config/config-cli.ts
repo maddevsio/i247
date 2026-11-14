@@ -19,7 +19,7 @@ export function runConfigCli({ values, positionals, output, write }: CliContext)
   if (positionals[1] === 'set') {
     if (!values.key || values.value === undefined || !values.role || !values.session) throw new VerbRefusal('config set requires --key --value --role --session');
     authorize(config, { role: values.role, sessionId: values.session }, 'github.update');
-    if (values.role !== config.topology.coordinator && values.role !== 'supervisor') throw new VerbRefusal('Operational changes require coordinator or supervisor');
+    authorize(config, { role: values.role, sessionId: values.session }, 'config.operational');
     requireReleasedWriter(project.githubReadiness?.testFixture === true, values.config, id);
     const change = { [values.key]: parseOperationalValue(values.value) };
     effective = applyOperational(effective, id, change);
