@@ -27,7 +27,7 @@ export function cliInput(args: string[], write: (text: string) => void, validate
   if (!values.help && !values.schema && (command === 'task-update' || command === 'task-decision')) {
     positionals.splice(0, 1, 'github-call', command === 'task-update' ? 'github.update' : 'github.decision');
   }
-  const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'html' ? htmlOutput(command, result) : values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
+  const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'html' ? htmlOutput(command, result, { config: values.config, project: values.project }) : values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
   if (values.wait && command !== 'ci-status') throw new VerbRefusal('--wait requires ci-status');
   return { values, positionals, command: positionals[0], name: positionals[1], write, output };
 }
