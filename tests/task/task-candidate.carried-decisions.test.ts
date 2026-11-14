@@ -139,7 +139,7 @@ it('uses the target root for all carry-over Git calls and reports unavailable ev
 });
 it('retains carry-over and narrow re-check guidance in the current-candidate projection', () => {
   const config = readinessForIssue(settings(), 8);
-  const current = () => taskCandidate(config, projectTaskStatus(settings(), 8));
+  const current = () => taskCandidate(config, projectTaskStatus(settings(), 8), f.config);
   const carried = current();
   expect(carried.summary).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
   expect(carried.summary).toContain('current-head result required');
@@ -160,7 +160,7 @@ it('requests only merge-result CI for a current unchanged task head', () => {
   state.progress!.sha = candidateSha;
   f.setState(state);
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), identity: 'merge-result', pr: '17', base_sha: base, status: 'pending' });
-  const current = taskCandidate(config, projectTaskStatus(config, 8));
+  const current = taskCandidate(config, projectTaskStatus(config, 8), f.config);
   expect(current.phase).toBe('⏳ pending — merge-result CI required');
   expect(current.next).toContain('retain task-impl, review and acceptance');
 });

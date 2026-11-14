@@ -8,7 +8,7 @@ const structureGuidance = 'Structure limits: complexity 15; function 60 lines; d
 export function startupValidation(context: StartupInputs) {
   const { roleId, config, trusted, decision, role, project } = context;
   return {
-    validation: roleId === 'supervisor' ? { identity: 'Factory writes require explicit trusted --role supervisor and --session <actual-T3-thread-id>; use the clean primary CLI or verified runtime.' } : { attachments: 'When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images (signed URLs expire in about five minutes).', identity: 'Compatibility publishers pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION; Pass explicit --role and --session selectors.', local: project.ci.localCheck === 'quick' ? 'Run make quick in the project root locally before pushing; exact-SHA CI must pass make check. Report the local result for that SHA.' : 'Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.',
+    validation: role.permissions.includes('supervision.read') ? { identity: `Factory writes require explicit trusted --role ${roleId} and --session <actual-T3-thread-id>; use the clean primary CLI or verified runtime.` } : { attachments: 'When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images (signed URLs expire in about five minutes).', identity: 'Compatibility publishers pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION; Pass explicit --role and --session selectors.', local: project.ci.localCheck === 'quick' ? 'Run make quick in the project root locally before pushing; exact-SHA CI must pass make check. Report the local result for that SHA.' : 'Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.',
       ci: 'Push; dispatch once per ci-status hint; i247 ci-status --sha <full-head-sha> --ref <branch> --pr N --wait; on success publish task-impl immediately. Exact-SHA CI must pass make check. Never cancel running PR checks by hand unless hung for more than 10 minutes; a new dispatch supersedes the old run automatically.',
       failure: `Read ci-status brief, fix, run make ${project.ci.localCheck === 'quick' ? 'quick' : 'check'} in the project root and push.`,
       ...(role.permissions.includes('work.submit') ? { structure: structureGuidance } : {}),
@@ -19,10 +19,10 @@ export function startupValidation(context: StartupInputs) {
   };
 }
 export function taskHandoffs(context: StartupInputs) {
-  const { roleId, config, role, project } = context;
+  const { roleId, role, project } = context;
   return {
-    taskTemplate: [config.topology.coordinator, 'supervisor'].includes(roleId) ? '.github/ISSUE_TEMPLATE/task.md' : null,
-    taskCreation: [config.topology.coordinator, 'supervisor'].includes(roleId) && role.permissions.includes('github.update')
+    taskTemplate: role.permissions.includes('task.create') ? '.github/ISSUE_TEMPLATE/task.md' : null,
+    taskCreation: role.permissions.includes('task.create') && role.permissions.includes('github.update')
       ? `Create tasks only with i247 task-new --role ${roleId} --session <actual-T3-thread-id> --title <title> --input-file <sections.md> --priority <configured-name>. Do not create issues manually.` : null,
     admission: 'task-edit requires --state auto|backlog; omission refuses without changes and reports the current state. Implementer assignment requires ready and forbids backlog or waiting. Only supervisor may leave backlog with task-edit --state auto; coordinator uses task-ready after dependencies close.',
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
@@ -68,13 +68,13 @@ export function workflowGuidance(context: StartupInputs) {
       next: 'Select the next ready task in board priority/dependency/age order, then i247 task-status --issue N for its actual owner, criteria, version and next action.',
     } : null,
     cleanup: roleId === config.topology.coordinator ? 'After deliver, message every agent of the task: delivered — run task-cleanup and finish.' : decision || role.permissions.includes('work.submit') ? `After the task is delivered: i247 task-cleanup --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : null,
-    supervision: roleId === 'supervisor' ? {
+    supervision: role.permissions.includes('supervision.read') ? {
       ...supervisorGuidance,
       sinking: 'Review sinking signals and triage notifications on the supervision tick; override with task-triage when needed.',
       maxActiveImplementers: project.supervision?.maxActiveImplementers ?? 'unknown — ask owner; do not infer capacity',
       featureFreeze: project.supervision?.featureFreeze ?? 'unknown — ask owner before new feature tickets',
     } : null,
-    next: roleId === 'supervisor' ? 'Read briefing, then .state/root-handover.md, then i247 board; discuss product/technical questions with the owner and relay decisions to the coordinator.' : roleId === config.topology.coordinator ? `On start or compaction run i247 handover ${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow docs/task-verbs.md; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow docs/task-verbs.md for meaning-only writes`,
+    next: role.permissions.includes('supervision.read') ? 'Read briefing, then .state/root-handover.md, then i247 board; discuss product/technical questions with the owner and relay decisions to the coordinator.' : roleId === config.topology.coordinator ? `On start or compaction run i247 handover ${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow docs/task-verbs.md; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow docs/task-verbs.md for meaning-only writes`,
     prReadiness: readinessHandoff(context),
     coordinationPolicy: roleId === config.topology.coordinator ? coordinatorPolicy : null,
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity ${selector} --role ${roleId} --session <actual-T3-thread-id>`, routing: 'i247 capacity shows current advisory provider observations'  },
@@ -86,8 +86,8 @@ function readinessHandoff(context: StartupInputs) {
   return project.githubReadiness ? { protocol: 'docs/worker-protocol.md', start: 'i247 task-status --issue N', completion: decision ? `i247 decide --role ${roleId} --session <bound-session> --issue N --pr N --verdict ${decision.verdicts.positive}|${decision.verdicts.negative} --notes decision.txt` : role.permissions.includes('work.submit') ? 'i247 task-impl --role <role> --session <bound-session> --issue N --pr N --summary <verified-result>' : null, check: 'i247 pr-status --pr N --issue N', delivery: roleId === config.topology.coordinator && role.permissions.includes('github.update') ? 'i247 deliver --role <role> --session <bound-session> --pr N --issue N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' } : null;
 }
 
-function communicationGuidance({ roleId, config, project }: StartupInputs): string {
-  if (roleId === 'supervisor') return 'Discuss product/technical questions directly with the human owner; relay owner decisions to the coordinator. Route routine work through the coordinator.';
+function communicationGuidance({ roleId, role, config, project }: StartupInputs): string {
+  if (role.permissions.includes('supervision.read')) return 'Discuss product/technical questions directly with the human owner; relay owner decisions to the coordinator. Route routine work through the coordinator.';
   if (roleId !== config.topology.coordinator) return 'Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.';
   return project.supervisor
     ? `Send blocking questions to the supervisor role via t3_thread_send, threadId: ${project.supervisor.threadId}.`
