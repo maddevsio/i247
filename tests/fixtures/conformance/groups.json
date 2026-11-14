@@ -12,7 +12,8 @@
     "handover",
     "ci-status",
     "config",
-    "conflict-hotspots"
+    "conflict-hotspots",
+    "sense"
   ],
   "lifecycle": [
     "task-assign",
