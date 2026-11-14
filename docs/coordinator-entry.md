@@ -17,7 +17,7 @@ Persist fact links, T3 owners and alarm ID/state. Merge only authorized exact-SH
 with independent decisions and green gates;
 verify merge and close only completed issue scope. Supervisor owns product/scope decisions.
 
-On start and after compaction, run `i247 handover --project i247
+On start and after compaction, read briefing, then run `i247 handover read --project i247
 --role coordinator --session <actual-thread-id>` followed by `briefing`. The inventory
 reads open GitHub tasks, ownership bindings, publications and next actions.
 Private agent memory is not a source of factory rules. Record material facts as

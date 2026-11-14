@@ -1,7 +1,7 @@
 {
   "name": "handover",
-  "inputs": "--project id --role coordinator --session thread",
-  "description": "Rebuild coordinator inventory and operating rules from recorded facts",
+  "inputs": "--project id --role id --session thread [--text text]",
+  "description": "Read visible role handovers and rebuilt inventory, or record a handover",
   "permission": null,
   "order": 28,
   "globalOptions": true
