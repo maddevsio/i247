@@ -34,10 +34,15 @@ it('uses only the current owner, assignment, cycle and requirements for AC evide
   }
   facts.metadata = state;
   state.progress.acEvidence![0].status = 'in-progress';
+  state.progress.acEvidence![0].remaining = '[gates] Current result, CI, review and acceptance';
   const passed = { requiredForDelivery: true, verdict: 'passed', refs: ['https://github.com/org/repo/pull/1#issuecomment-2'] };
   expect(bodyFacts(fixture.example(), facts, [passed]).acRows[0]).toMatchObject({ status: 'verified', remaining: '', evidence: [...state.progress.acEvidence![0].evidence, ...passed.refs] });
   expect(bodyFacts(fixture.example(), facts, [{ ...passed, verdict: 'unknown' }]).acRows[0].status).toBe('in-progress');
   expect(bodyFacts(fixture.example(), facts, [{ ...passed, requiredForDelivery: false }]).acRows[0].status).toBe('in-progress');
+  for (const remaining of ['', 'Implementer: finish migration', 'Live measurements', 'Measurements after landing']) {
+    state.progress.acEvidence![0].remaining = remaining;
+    expect(bodyFacts(fixture.example(), facts, [passed]).acRows[0]).toMatchObject({ status: 'in-progress', remaining });
+  }
   state.progress.acEvidence![0].status = 'failed';
   expect(bodyFacts(fixture.example(), facts, [passed]).acRows[0].status).toBe('failed');
   facts.metadata = { ...state, assignment: null };

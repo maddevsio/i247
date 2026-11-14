@@ -10,12 +10,13 @@ it('publishes the issue 12 result and independent review from its own configured
   ownerGithubUpdateFixture.updateState.f.config.projects.example.githubReadiness!.taskDefaults = ownerGithubUpdateFixture.configuration().projects.example.githubReadiness!.taskDefaults;
   const state = ownerGithubUpdateFixture.canonicalState(12);
   state.assignment!.scope = ['TASK-RESULT'];
-  const text = ownerGithubUpdateFixture.canonicalText + '\n## Acceptance criteria\n- [ ] **AC-01** — Independent decisions\n';
+  const text = ownerGithubUpdateFixture.canonicalText + '\n## Acceptance criteria\n- [ ] **AC-01** — Independent decisions\n- [ ] **AC-02** — Live measurements after landing\n';
   state.requirements.snapshot = text;
   state.requirements.hash = createHash('sha256').update(text).digest('hex');
   ownerGithubUpdateFixture.updateState.f.setState(state, text);
   const input = { ...ownerGithubUpdateFixture.result('issue12-result'), issue: 12, progress: { ...ownerGithubUpdateFixture.result().progress,
-    acEvidence: [{ id: 'AC-01', status: 'in-progress', evidence: [], remaining: 'Independent review and product acceptance' }],
+    acEvidence: [{ id: 'AC-01', status: 'in-progress', evidence: [], remaining: '[gates] Independent review and product acceptance' },
+      { id: 'AC-02', status: 'in-progress', evidence: [], remaining: 'After landing: live measurements by coordinator' }],
     outcomes: [{ id: 'TASK-RESULT', verdict: 'passed', summary: 'Issue 12 evidence', evidence: [ownerGithubUpdateFixture.taskUrl(12)] }] } };
   expect(ownerGithubUpdateFixture.update(input)).toMatchObject({ ready: false, status: 'published' });
   expect(ownerGithubUpdateFixture.updateState.f.state(12).progress!.outcomes![0].summary).toBe('Issue 12 evidence');
@@ -36,7 +37,8 @@ it('publishes the issue 12 result and independent review from its own configured
   ownerGithubUpdateFixture.update({ ...assigned, expectedVersion: ownerGithubUpdateFixture.updateState.f.state(12).version, requestId: 'issue12-accept-assignment', purpose: 'acceptance', targetId: 'accept-12', targetRole: 'acceptor', targetSession: ownerGithubUpdateFixture.actors.acceptor.sessionId, scope: ['TASK-ACCEPTANCE'] }, ownerGithubUpdateFixture.actors.coordinator);
   expect(ownerGithubUpdateFixture.decide({ ...review, expectedVersion: ownerGithubUpdateFixture.updateState.f.state(12).version, requestId: 'issue12-accept', assignmentId: 'accept-12', purpose: 'acceptance', scope: ['TASK-ACCEPTANCE'] })).toMatchObject({ ready: true });
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('| AC-01 | 🟢 Verified');
-  expect(ownerGithubUpdateFixture.updateState.f.pull.body).not.toContain('🟡');
+  expect(ownerGithubUpdateFixture.updateState.f.pull.body).not.toContain('| AC-01 | 🟡');
+  expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('| AC-02 | 🟡 In progress | Pending | After landing: live measurements by coordinator |');
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).not.toContain('[evidence]');
 
 });

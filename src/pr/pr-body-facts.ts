@@ -16,7 +16,7 @@ export function bodyFacts(config: ReadinessConfig, facts: PrObservation, outcome
   const criteria = acceptanceCriteria(state?.requirements.snapshot ?? '');
   return { ...prose, issue: config.issue, acRows: criteria.map(id => {
     const evidence = progress?.acEvidence?.find(row => row.id === id);
-    if (evidence?.status === 'in-progress' && passed) return { id, status: 'verified' as const, evidence: [...new Set([...evidence.evidence, ...required.flatMap(row => row.refs)])], remaining: '' };
+    if (evidence?.status === 'in-progress' && evidence.remaining.startsWith('[gates]') && passed) return { id, status: 'verified' as const, evidence: [...new Set([...evidence.evidence, ...required.flatMap(row => row.refs)])], remaining: '' };
     return { id, status: evidence?.status ?? 'in-progress', evidence: evidence?.evidence ?? [],
       remaining: evidence?.remaining ?? 'Implementer: publish current evidence' };
   }) };
