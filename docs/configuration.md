@@ -2,7 +2,13 @@
 
 The per-project key githubReadiness.metadataBudgetBytes sets the target for the
 entire serialized issue body, including requirements and execution projections.
-The default is 60000 bytes. The supported range is 1 through 61440 bytes, leaving
+The fallback comes from the owning budget constant:
+
+<!-- defaults:start projects.*.githubReadiness.metadataBudgetBytes -->
+- `projects.*.githubReadiness.metadataBudgetBytes`: `60000`
+<!-- defaults:end -->
+
+The supported range is 1 through 61440 bytes, leaving
 at least 4096 bytes below the fixed 65536-byte platform boundary. This target is
 operating policy; the platform boundary is a protocol constant. Further policy
 inventory and migration are tracked in #174.
@@ -124,6 +130,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.githubReadiness.decisions.*.verdicts`: `{"positive":"approve","negative":"changes"}`
 - `projects.*.githubReadiness.decisions.*.verdicts.negative`: `"changes"`
 - `projects.*.githubReadiness.decisions.*.verdicts.positive`: `"approve"`
+- `projects.*.githubReadiness.metadataBudgetBytes`: `60000`
 - `projects.*.githubReadiness.taskDefaults.outcomes[].requiredForDelivery`: `true`
 - `projects.*.githubReadiness.testFixture`: `false`
 - `projects.*.language`: `"en"`

@@ -16,6 +16,7 @@ it('validates complete and nested fragments with the production schema', () => {
 });
 it('generates actual defaults and refuses unknown and nondefault keys', () => {
   expect(defaultBlock('projects.*.ci.runners,projects.*.language')).toBe('- `projects.*.ci.runners`: `1`\n- `projects.*.language`: `"en"`');
+  expect(defaultBlock('projects.*.githubReadiness.metadataBudgetBytes')).toContain('`60000`');
   expect(() => defaultBlock('unknown')).toThrow('No schema default');
   expect(() => defaultBlock('version')).toThrow('No schema default');
 });

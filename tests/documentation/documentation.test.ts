@@ -47,3 +47,9 @@ it('checks complete inline invocations and bash fences while preserving explicit
   expect(errors).toContain('README.md:4: Unknown i247 verb: invented');
   expect(errors.some(error => error.startsWith('README.md:2:'))).toBe(false);
 });
+
+it('locates malformed baseline YAML before checking fragments', () => {
+  const root = fixture('');
+  writeFileSync(join(root, 'examples/factory.yaml'), '[invalid');
+  expect(() => checkDocs(root, false)).toThrow('examples/factory.yaml:1: Invalid config example');
+});

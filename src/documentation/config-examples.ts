@@ -32,5 +32,6 @@ export function defaultBlock(keys: string): string {
 
 /** Load the shared complete example used as the fragment context. */
 export function readExample(path: string): unknown {
-  return parse(readFileSync(path, 'utf8'));
+  try { return parse(readFileSync(path, 'utf8')); }
+  catch (error) { throw new Error(`${path}:1: Invalid config example: ${String(error)}`, { cause: error }); }
 }
