@@ -1,13 +1,16 @@
 ---
-id: "defer-t3-cli"
-title: "Defer T3 CLI integration"
-status: "accepted"
-date: "2026-11-12"
-tags: ["t3", "cli"]
-decided_by: "product owner"
-issues: ["https://github.com/maddevsio/i247/issues/291"]
+id: defer-t3-cli
+title: Defer T3 CLI integration
+status: superseded
+date: 2026-11-12
+tags:
+  - t3
+  - cli
+decided_by: product owner
+issues:
+  - https://github.com/maddevsio/i247/issues/291
 supersedes: []
-superseded_by: null
+superseded_by: allow-t3-cli-message-delivery
 ---
 
 ## Context
@@ -26,6 +29,8 @@ superseded_by: null
 - Deferral — the owner chose "until better times" (owner, 2026-11-12).
 
 ## Consequences
+
+- Supersession scope — message delivery only; the replacement retains MCP agent launch and defers CLI launch.
 
 - Integration — await a separate requirement with scope and rationale.
 - Integration work — keep deferred.
