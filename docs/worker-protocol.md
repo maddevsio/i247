@@ -17,19 +17,19 @@ Write issues, PRs, review comments, commits and docs in the project's configured
    the command reference, including trusted identity, aliases and retry behavior.
    These are owner reports, not independent acceptance; missing facts stay unknown.
 4. Implement, run the configured local gate (`make quick` for `ci.localCheck: quick`, otherwise `make check`) locally in the project root, push
-   and open a PR to main with `Closes #N`. CI runs the same `make check`
+   and open a PR to main with `Closes #N`. CI runs `make check`
    on the exact SHA; report the local result for that SHA. The gate requires 100% statements/branches/functions/lines,
    zero duplicates and zero dead code. No threshold changes or suppressions.
-5. Publish your own scoped result for the current PR head using the linked command
-   reference. Publication exit 0 confirms readback, even while delivery is pending.
-   Repeat the same meaning-only command after an uncertain publication; never
-   replace an uncertain operation with a new request.
-6. Read CI guidance from `pr-check` or `ci-status`. Reuse exact-SHA green; wait for
+5. Read CI guidance from `pr-check` or `ci-status`. Reuse exact-SHA green; wait for
    pending CI. If no run exists, an authorized worker runs the suggested dispatch
    once. On failure read the `ci-status` brief, fix, run the configured local gate and push.
    Never cancel running PR checks by hand unless hung for more than 10 minutes;
    a new dispatch supersedes the old run automatically.
    Inspect failures before retrying. Status commands do not start CI.
+6. After CI succeeds, publish your own scoped result for the current PR head using
+   the linked command reference. Publication exit 0 confirms readback, even while
+   delivery is pending. Repeat the same meaning-only command after an uncertain
+   publication; never replace an uncertain operation with a new request.
 7. An independent reviewer checks the PR against the active ADRs matched by
    `i247 briefing --role reviewer --project example --issue N`, opening selected
    decisions with `i247 adr show <id> --project example`, and publishes their own review and current-cycle decision
