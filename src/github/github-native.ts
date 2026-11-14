@@ -35,3 +35,13 @@ function includedRequest<T>(command: string, args: readonly string[], options: {
   if (result.status === 0 && typeof result.stdout === 'string') result.stdout = strip(result.stdout);
   return value;
 }
+
+type Reply = { status: number; stdout: string; stderr: string };
+/** The batch caller holds and accounts for all admissions; this child only runs their reads. */
+export function githubNativeParallelReads(paths: [string, string, string]) {
+  return Promise.all(paths.map(path => new Promise<Reply>(resolve => {
+    child.execFile('gh', ['api', '--hostname', 'github.com', path, '--include'], { encoding: 'utf8', timeout: 30000, maxBuffer: 1048576, killSignal: 'SIGKILL' }, (error, stdout, stderr) => {
+      resolve({ status: error ? 1 : 0, stdout, stderr });
+    });
+  })));
+}

@@ -57,14 +57,30 @@ The adapter keeps publication guards, merge/readback, branch
 cleanup, issue closure, durable delivery recording, label refresh and dependent
 promotion in their existing order. Its owned readiness query reads the candidate,
 issue decision metadata, live default-base comparison and head check suites in
-one GraphQL request (176 bounded connection nodes, estimated one primary point).
+one GraphQL request (1376 bounded connection nodes, estimated one primary point).
 Large connections fall back to the previous paginated readers and their existing
 refusals; inconsistent candidate identities refuse. Native CI
 retains the independent REST job-attempt membership verification used by the board;
 GraphQL CheckRun does not expose an attempt. With `head-contains-base`, the normal candidate snapshot uses at most two
 calls for its readiness snapshot: one GraphQL query and one REST attempt-membership check.
-Delivery also reads the complete PR file list before publication; workflow changes
-add a read of the active token OAuth scope header. Known missing workflow scope
+The snapshot also includes bounded file paths and live-base CI suites. Complete
+added/modified/deleted paths establish the workflow-scope preflight; other changes,
+workflow paths and incomplete file connections retain the complete paginated REST
+file reader. Receipt retirement reuses the observed issue body, retaining pre-write
+comparison and readback.
+
+Merge-result readiness uses four requests in two sequential rounds. Round one is
+the GraphQL snapshot. A single tuple claim from the workflow run title supplies
+addresses for three concurrent REST reads: factory refs, the claimed merge commit,
+and exact-attempt jobs. The ref must select that exact commit, its two ordered
+parents must match the live base and PR head, and job ownership must match the
+run/attempt/commit. The batch holds three ordinary read admissions, accounts for
+each request, and bounds each child to 30 seconds and the batch to 35 seconds.
+GraphQL cannot observe custom factory refs, and its potential merge can retain an
+old base; neither supplies authority for the selected tuple. Missing, ambiguous
+or disagreeing evidence uses the existing safe CI reader. Other readiness verdicts
+retain its refusal guidance. Workflow changes additionally read the active token's
+OAuth scope header before writes. Known missing workflow scope
 refuses before writes. Merge refusals report invocation write requests and whether
 each completed or has an unknown outcome. The default
 `merge-result` strategy additionally observes the generated merge and its ordered

@@ -7,11 +7,10 @@ import { withIssueWriter } from '../github/issue-writer.js';
 import { newTaskState } from './task-metadata.js';
 import { github, readinessForIssue, verifyBodyWriter } from '../pr/pr-observation.js';
 import * as commandLifecycle from '../cli/command-receipt.js';
-import { issueRequirements } from './task-observation.js';
 import * as bodyState from '../github/github-body.js';
-import { requestedPriority } from './task-priority.js';
-import { taskState } from './task-state.js';
-import { loadConfig } from '../config/config-file.js';
+import { requestedPriority as requestedTaskPriority } from './task-priority.js';
+import { taskState as parseTaskState } from './task-state.js';
+import { loadConfig as loadFactoryConfig } from '../config/config-file.js';
 import { supersedePublications } from '../publication/publication-state.js';
 import * as template from './task-template.js';
 import * as provenance from './task-provenance.js';
@@ -36,15 +35,15 @@ function requireEditValues(values: EditValues, positionals: string[]) {
 
 function editInputs(values: EditValues, positionals: string[]) {
   requireEditValues(values, positionals);
-  const requestedState = taskState(values.state);
+  const requestedState = parseTaskState(values.state);
   const number = z.coerce.number().int().positive().safe().parse(values.issue);
-  const config = loadConfig(String(values.config));
+  const config = loadFactoryConfig(String(values.config));
   const actor = { role: String(values.role), sessionId: String(values.session) };
   authorize(config, actor, 'github.update');
   authorize(config, actor, 'task.edit');
   const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub repository');
-  const priority = values.priority === undefined ? undefined : requestedPriority(project.priorities, values.priority);
+  const priority = values.priority === undefined ? undefined : requestedTaskPriority(project.priorities, values.priority);
   const settings = readinessForIssue({ ...project.githubReadiness, root: project.root, policy: project.policy }, number);
   return { config, values, requestedState, number, actor, project, priority, settings };
 }
@@ -55,7 +54,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), labels: z.array(z.object({ name: z.string() })), pull_request: z.never().optional() });
   const original = schema.parse(github(endpoint));
   const previousState = editStates.requireEditState(project.policy, original.labels, values.state);
-  const input = (values.text ? String(values.text) : values['input-file'] ? fs.readFileSync(String(values['input-file']), 'utf8') : issueRequirements(original.body)).replaceAll('\r\n', '\n').trim();
+  const input = (values.text ? String(values.text) : values['input-file'] ? fs.readFileSync(String(values['input-file']), 'utf8') : requirementsText(original.body)).replaceAll('\r\n', '\n').trim();
   const state = bodyState.readBodyState(original.body, original.html_url);
   supersedePublications(settings, state, undefined, original.body);
   bodyState.refusePendingPublication(state, undefined, actor);
@@ -79,7 +78,7 @@ function editRequirements(context: ReturnType<typeof editInputs>, input: string,
   const { project, values, settings } = context;
   const locale = template.translations[project.language] ?? template.english;
   const validated = template.taskText(input, locale, project.policy.taskInputBytes, project.ci.localCheck);
-  const previous = issueRequirements(body).replaceAll('\r\n', '\n').trim();
+  const previous = requirementsText(body).replaceAll('\r\n', '\n').trim();
   const requirements = provenance.taskProvenance(settings.repository, values.text || values['input-file'] ? validated : undefined, values['found-in'] as string | undefined, previous);
   return requirements + '\n';
 }

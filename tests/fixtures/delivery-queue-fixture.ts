@@ -55,7 +55,7 @@ beforeEach(() => {
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
   vi.spyOn(boardCi, 'boardCi').mockImplementation(() => ci.ciSnapshot(queueState.config.projects.example.githubReadiness!, { sha: queueState.pulls.get(queueState.currentPr)!.head.sha }));
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
-    if (args?.includes('graphql')) { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: request.query.includes('defaultBranchRef{compare') ? queueSnapshot(request.query) : queueState.native.respond(request.query, request.variables) }); }
+    if (args?.includes('graphql')) { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: request.query.includes('files(first:100)') ? queueSnapshot(request.query) : queueState.native.respond(request.query, request.variables) }); }
     if (_command === 'git') return gitResponse(args);
     if (args?.[0] === 'workflow') { queueState.dispatches.push(String(args.find(value => value.startsWith('expected_sha=')))); return ''; }
     if (args?.[0] === 'pr') return mergeResponse(args);

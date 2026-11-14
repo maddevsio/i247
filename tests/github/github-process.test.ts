@@ -1,8 +1,12 @@
+import { changeGithubLimits } from '../../src/github/github-limits-state.js';
+import { githubNativeParallelReads as runParallelReads } from '../../src/github/github-native.js';
+import { parallelGithubReads } from '../../src/github/github-parallel-read.js';
+import { withGithubCommand, commandAccounting } from '../../src/github/github-accounting.js';
 import * as child from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
 import { githubCore, githubExec, githubSpawn, GithubRateLimit, rethrowGithubRateLimit } from '../../src/github/github-process.js';
 
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn(), execFile: vi.fn() }));
 afterEach(() => vi.resetAllMocks());
 const options = { encoding: 'utf8' as const };
 const quota = { resources: { core: { remaining: 0, limit: 5000, reset: Date.parse('2026-11-11T14:33:00Z') / 1000 } } };
@@ -102,4 +106,55 @@ it('captures REST headers without changing caller bodies and leaves explicit inc
   expect(githubExec('gh', ['api', 'repos/test', '--include'], options)).toBe(raw);
   vi.mocked(child.spawnSync).mockReturnValue({ status: 0, stdout: raw } as ReturnType<typeof child.spawnSync>);
   expect(githubSpawn('gh', ['api', 'repos/test'], options).stdout).toBe('{"ok":true}');
+});
+
+const parallelPaths: [string, string, string] = [
+  'repos/org/repo/git/matching-refs/i247/merge-result/',
+  `repos/org/repo/commits/${'a'.repeat(40)}`,
+  'repos/org/repo/actions/runs/1/attempts/1/jobs?per_page=100',
+];
+
+it('admits and accounts for three bounded REST reads while decoding included headers', () => {
+  const replies = parallelPaths.map(() => ({ status: 0, stdout: 'HTTP/2 200\r\nX-RateLimit-Remaining: 100\r\n\r\n{}', stderr: '' }));
+  vi.mocked(child.execFileSync).mockImplementation(() => {
+    expect(changeGithubLimits(state => state.slots.filter(slot => slot.pid === process.pid))).toHaveLength(3);
+    return JSON.stringify(replies);
+  });
+  withGithubCommand(() => {
+    expect(parallelGithubReads(parallelPaths)).toEqual([{}, {}, {}]);
+    expect(commandAccounting()).toMatchObject({ rest: 3, graphql: 0, writes: 0 });
+    expect(changeGithubLimits(state => state.slots.filter(slot => slot.pid === process.pid))).toHaveLength(0);
+  });
+  expect(child.execFileSync).toHaveBeenCalledWith(process.execPath, [expect.stringContaining('github-parallel-main.js')], expect.objectContaining({ timeout: 35000, input: JSON.stringify(parallelPaths), maxBuffer: 4 * 1024 * 1024 }));
+});
+
+it('starts every child before waiting and preserves timeout failures without executing writes', async () => {
+  const callbacks: (() => void)[] = [];
+  vi.mocked(child.execFile).mockImplementation((...args) => {
+    const callback = args.at(-1) as (error: Error | null, stdout: string, stderr: string) => void;
+    const failed = callbacks.length === 1;
+    callbacks.push(() => callback(failed ? new Error('timeout') : null, '{}', failed ? 'timed out' : ''));
+    return {} as ReturnType<typeof child.execFile>;
+  });
+  const running = runParallelReads(parallelPaths);
+  expect(callbacks).toHaveLength(3);
+  expect(child.execFile).toHaveBeenCalledTimes(3);
+  for (const [index, path] of parallelPaths.entries()) expect(child.execFile).toHaveBeenNthCalledWith(index + 1, 'gh', ['api', '--hostname', 'github.com', path, '--include'], expect.objectContaining({ timeout: 30000, killSignal: 'SIGKILL' }), expect.any(Function));
+  callbacks.forEach(complete => complete());
+  expect(await running).toEqual([{ status: 0, stdout: '{}', stderr: '' }, { status: 1, stdout: '{}', stderr: 'timed out' }, { status: 0, stdout: '{}', stderr: '' }]);
+});
+
+it.each([false, true])('executes the private batch entry only for three permitted read paths (invalid=%s)', async invalid => {
+  vi.resetModules();
+  vi.doMock('node:fs', () => ({ readFileSync: () => JSON.stringify(invalid ? ['repos/org/repo/issues/8', ...parallelPaths.slice(1)] : parallelPaths) }));
+  vi.mocked(child.execFile).mockImplementation((...args) => {
+    (args.at(-1) as (error: null, stdout: string, stderr: string) => void)(null, '{}', '');
+    return {} as ReturnType<typeof child.execFile>;
+  });
+  const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  try {
+    const entry = import('../../src/github/github-parallel-main.js');
+    if (invalid) await expect(entry).rejects.toThrow();
+    else { await entry; expect(write).toHaveBeenCalledWith(JSON.stringify(parallelPaths.map(() => ({ status: 0, stdout: '{}', stderr: '' })))); }
+  } finally { write.mockRestore(); vi.doUnmock('node:fs'); }
 });

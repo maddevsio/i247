@@ -28,3 +28,5 @@ it('runs each built verb once and validates success, response schema and recorde
   const errors = results.flatMap(result => result.status === 'rejected' ? [result.reason] : []);
   if (errors.length) throw new AggregateError(errors, 'Built-verb smoke failed');
 }, 120000);
+
+it.each(readScenarios().filter(scenario => ['deliver', 'deliver-queue'].includes(scenario.verb) && scenario.kind === 'retry'))('replays built delivery retry: $verb / $name', scenario => runScenario(scenario), 60000);
