@@ -15,7 +15,7 @@ export const actors = {
 };
 
 export function configuration(): FactoryConfig {
-  const config = loadConfig(new URL('../../config/i247.yaml', import.meta.url).pathname);
+  const config = loadConfig(new URL('./factory.yaml', import.meta.url).pathname);
   config.projects = { example: config.projects.i247 ?? config.projects.example };
   config.projects.example.delivery = { freshness: 'head-contains-base' };
   config.projects.example.githubReadiness!.delivery = config.projects.example.delivery;

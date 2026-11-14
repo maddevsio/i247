@@ -163,7 +163,7 @@ it('preserves literal Make commands in nested profile and launch options', () =>
 });
 
 it.each(['factory', 'two-target'])('configures an independent supervisor profile in %s', name => {
-  const config = loadConfig(name === 'factory' ? 'config/i247.yaml' : targetExample);
+  const config = loadConfig(name === 'factory' ? 'tests/fixtures/factory.yaml' : targetExample);
   expect(config.roles.supervisor.profile).toBe('supervisor');
   expect(config.profiles.supervisor).toEqual({ provider: 'claude', model: 'claude-opus-5-5', effort: 'medium' });
   const project = Object.keys(config.projects)[0];

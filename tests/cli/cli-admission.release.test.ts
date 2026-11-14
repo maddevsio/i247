@@ -6,7 +6,7 @@ import { expectSingleRefusal, mainProcessFixture } from '../fixtures/main-fixtur
 it('refuses branch writes with a single runtime diagnostic before any external write', () => {
   const directory = mainProcessFixture('branch-write-');
   try {
-    const config = configFile.readTrackedConfig('config/i247.yaml');
+    const config = configFile.readTrackedConfig('tests/fixtures/factory.yaml');
     delete config.projects.i247.operational;
     const path = directory.file('config.json', JSON.stringify(config));
     const result = directory.run(['--quiet', '--config', path, '--project', 'i247', '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });

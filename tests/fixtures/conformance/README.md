@@ -1,7 +1,8 @@
 # i247 conformance scenarios
 
 `make check` runs `tests/main.black-box-smoke.test.ts`: one successful invocation per
-verb plus one help invocation to verify catalog completeness. It validates output
+recorded verb plus one help invocation compared with the discovered command catalog.
+New verbs own their behavior tests and need not extend unrelated recordings. It validates output
 against `schemas.json`, recorded from the binary's `--schema`, and checks recorded
 requests. At most six isolated child processes overlap ordinary throttle waits; the target is
 30 seconds or less. `make quick` selects this smoke when related files change. Delivery and delivery-queue
