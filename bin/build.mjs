@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run, sourceStamp } from './launcher-state.mjs';
+import { run, sourceStamp, currentBuild } from './launcher-state.mjs';
 
 export function build(root) {
   const lock = join(root, '.state/build.lock');
@@ -10,6 +10,7 @@ export function build(root) {
   const stage = join(root, '.i247-build-output');
   try {
     const before = sourceStamp(root);
+    if (currentBuild(root, before)) return;
     rmSync(stage, { recursive: true, force: true });
     run(root, process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.build.json', '--outDir', stage], { stdio: ['ignore', 2, 2] });
     const after = sourceStamp(root);

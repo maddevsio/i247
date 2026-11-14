@@ -91,6 +91,17 @@ it('checks dependencies once per lock hash and rebuilds stale output, preserving
   expect(fs.existsSync(join(temp.path, 'dist/main.js'))).toBe(true);
 });
 
+it('reuses a current build and recompiles when compiled main is missing', () => {
+  build(temp.path);
+  commands = [];
+  build(temp.path);
+  expect(commands.some(args => args.includes('--outDir'))).toBe(false);
+  expect(fs.existsSync(join(temp.path, '.state/build.lock'))).toBe(false);
+  fs.rmSync(join(temp.path, 'dist/main.js'));
+  build(temp.path);
+  expect(commands.filter(args => args.includes('--outDir'))).toHaveLength(1);
+});
+
 it('uses shipped dist outside a checkout and refuses incomplete packages', () => {
   fs.rmSync(join(temp.path, '.git'), { recursive: true });
   expect(() => prepare(temp.path)).toThrow('missing compiled');
