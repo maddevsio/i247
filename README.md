@@ -70,7 +70,9 @@ records completed installs and cannot be promoted from marker timestamps. Make t
 preflight. `make setup` checks tools and authentication and forces a fresh install.
 Packages ship prebuilt dist and run without Git, tsx or a compiler; npm creates
 platform shims for the Node entry point, including Windows cmd/PowerShell shims.
-Builds refuse concurrent builders and source changes during compilation. Inspect
+Concurrent launchers wait up to three minutes on the existing build lock, reporting
+one progress line, and reuse the completed build if its source stamp matches.
+Builds refuse source changes during compilation. Inspect
 an abandoned `.state/build.lock` before removing it and retrying. Diagnostics stay
 on stderr and command output stays on stdout.
 Installation uses a checkout-local Node directory lock under `.state/`;
