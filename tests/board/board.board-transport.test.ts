@@ -54,7 +54,7 @@ it('projects superseded receipts from the PR list without extra reads or retryin
   state.requests[0].publication = { pr: 101, sha: 'b'.repeat(40), workCycle: 1, status: 'pending', error: 'Head changed' };
   ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, state)]; ownerBoardFixture.boardState.pulls = [ownerBoardFixture.pull(1)];
   const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
-  expect(board.tasks[0].next.action).toBe('Publish task-result (CI green)');
+  expect(board.tasks[0].next.action).toBe('Publish task-impl (CI green)');
   expect(board.tasks[0].readiness?.publication).toBe('superseded — old-head; never retry');
   expect(ownerBoardFixture.boardState.calls).toHaveLength(3);
 });

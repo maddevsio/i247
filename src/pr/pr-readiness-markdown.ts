@@ -1,23 +1,29 @@
 import { prStatus } from './pr-readiness.js';
 
 export const start = '<!-- project-24-7:readiness:start -->';
-
 export const end = '<!-- project-24-7:readiness:end -->';
 
-const cell = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
+const cell = (value: string) => value.replace(/\b[a-f0-9]{40}\b/g, sha => sha.slice(0, 7)).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
+const references = (refs: string[]) => refs.map(ref => `[evidence](${ref.replaceAll('|', '%7C').replaceAll('(', '%28').replaceAll(')', '%29').replaceAll('<', '%3C').replaceAll('>', '%3E').replace(/\b[a-f0-9]{40}\b/g, sha => sha.slice(0, 7))})`).join(', ');
 
 export function readinessMarkdown(status: ReturnType<typeof prStatus>): string {
-  const header = [start, '## Readiness', `**Freshness:** ${status.strategy}`, '', `**${status.disposition}.**`, `**Scope:** ${cell(status.scope)}`, `**Owner:** ${cell(status.owner)}`, `**Wait:** ${cell(status.wait)}`, `**Next:** ${cell(status.next)}`, `**Publication:** ${cell(status.publication)}`, ...(status.workerDeclaration ? [`**Worker declaration (historical):** ${cell(status.workerDeclaration.reason)}; next: ${cell(status.workerDeclaration.next)}`] : []), '', `**${status.readiness}.** Candidate: \`${status.head}\`; work cycle: ${status.cycle}.`, '',
-    '| Criterion | Status | Evidence owner / SHA / cycle / references | Next action |', '| --- | --- | --- | --- |'];
-  const rows = status.rows.map(row => `| ${cell(row.id)} — ${cell(row.meaning)}${row.requiredForDelivery ? '' : ' (optional criterion)'} | ${cell(row.status)} | ${cell(row.owner)}; SHA \`${row.sha}\`; cycle ${row.cycle}; ${row.refs.map(ref => `[evidence](${ref})`).join(', ') || `missing; expected source: ${row.sourceRefs.map(ref => `[source](${ref})`).join(', ')}`} | ${cell(row.next)} |`);
-  return [...header, ...rows, end].join('\n');
+  const labels = { verified: '🟢 Verified', 'in-progress': '🟡 In progress', failed: '🔴 Failed' };
+  const rows = status.body.acRows.map(row => `| ${row.id} | ${labels[row.status]} | ${references(row.evidence) || 'Pending'} | ${cell(row.remaining)} |`);
+  const final = ['ci', 'review', 'decision'].map((source, index) => {
+    const gates = status.finalChecks.filter(row => row.source === source);
+    const passed = gates.length > 0 && gates.every(row => row.passed);
+    return `- [${passed ? 'x' : ' '}] ${['Full CI green on exact head', 'Independent review passed', 'Product acceptance passed'][index]}${passed ? ` (${references(gates.flatMap(row => row.refs))})` : ''}`;
+  });
+  return ['## Summary', '', status.body.summary || 'Implementation pending.', '', `Closes #${status.body.issue}`, '',
+    '## Readiness', '', `Candidate: [${status.head.slice(0, 7)}](https://github.com/${status.repository}/commit/${status.head.slice(0, 7)})`, '',
+    '| Criterion | Status | Evidence | Remaining work / owner |', '| --- | --- | --- | --- |', ...rows, '',
+    '## Notes', '', status.body.notes || 'None.', '', '## Final acceptance', '', ...final, ''].join('\n');
 }
 
-/** Preserve every byte outside the single complete managed section. */
+/** Refuse malformed legacy markers before replacing the complete presentation. */
 export function replaceReadiness(body: string, section: string): string {
   const starts = body.split(start).length - 1;
   const ends = body.split(end).length - 1;
-  if (starts === 0 && ends === 0) return `${body}${body.endsWith('\n') ? '\n' : '\n\n'}${section}\n`;
-  if (starts !== 1 || ends !== 1 || body.indexOf(end) < body.indexOf(start)) throw new Error('Malformed or duplicate readiness markers; repair explicitly before retry');
-  return body.slice(0, body.indexOf(start)) + section + body.slice(body.indexOf(end) + end.length);
+  if (starts !== ends || starts > 1 || starts === 1 && body.indexOf(end) < body.indexOf(start)) throw new Error('Malformed or duplicate readiness markers; repair explicitly before retry');
+  return section;
 }

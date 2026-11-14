@@ -1,7 +1,7 @@
 import { escapeHtml } from './html.js';
 
 /** Panels stay visible until enhancement succeeds; native buttons retain keyboard access. */
-export function htmlTabs(parts: { title: string; content: string }[], id: 'view' | 'capacity' = 'view'): string {
+export function htmlTabs(parts: { title: string; content: string }[], id: 'view' | 'capacity' | 'projects' | `capacity-${number}` = 'view'): string {
   return `<div class="tabs" id="tabs-${id}"><div class="tab-list" role="tablist" aria-label="Snapshot sections" hidden>${parts.map((part, index) => `<button type="button" role="tab" id="${id}-tab-${index}" aria-controls="${id}-panel-${index}">${escapeHtml(part.title)}</button>`).join('')}</div>${parts.map((part, index) => `<section id="${id}-panel-${index}" aria-labelledby="${id}-tab-${index}"><h2>${escapeHtml(part.title)}</h2><div class="scroll">${part.content}</div></section>`).join('')}</div><script>
 (() => {
 const root = document.getElementById('tabs-${id}');

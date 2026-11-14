@@ -82,6 +82,7 @@ export const configSchema = z.strictObject({
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).describe("GitHub owner/repository."),
       metadataBudgetBytes: z.number().int().positive().max(maximumMetadataBudgetBytes).optional().describe("Managed issue metadata byte budget."),
       progressLimitMs: z.number().int().positive().optional().describe("Age bound for reported progress in milliseconds."),
+      prBody: z.strictObject({ summaryLimit: z.number().int().positive().max(1000), notesLimit: z.number().int().positive().max(1000) }).optional().describe("PR prose character limits (defaults: summary 600, notes 400)."),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/).describe("GitHub login authorized to publish managed bodies."),
       issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: text.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") }).describe("Issue label synchronized from active primary ownership.") }).optional().describe("Managed issue state labels."),
       stateLabels: z.record(z.enum(['in-progress', 'in-review', 'changes-requested', 'in-acceptance', 'ready-to-deliver', 'needs-update']),

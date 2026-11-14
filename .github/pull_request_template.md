@@ -1,12 +1,21 @@
-<!-- Template v1. One assigned body writer. pr-status-update owns only marked section. -->
-Describe the concrete problem and resulting behavior. Link the canonical issue.
+## Summary
 
-## Validation and limitations
+Describe the problem and resulting behavior in one or two sentences.
 
-Name exact candidate checks and material gaps. Missing CI/review/acceptance is not green. Use `make pr-status-update PR=N` after first PR creation, every candidate change and before handing off your own evidence. Preserve other roles' verdict ownership.
+Closes #N
 
-<!-- project-24-7:readiness:start -->
 ## Readiness
 
-❔ unknown — run the implemented publisher against current GitHub facts.
-<!-- project-24-7:readiness:end -->
+| Criterion | Status | Evidence | Remaining work / owner |
+| --- | --- | --- | --- |
+
+## Notes
+
+Name material limits in a few lines. Publish per-AC evidence with i247 task-impl;
+refresh facts with i247 pr-status-update.
+
+## Final acceptance
+
+- [ ] Full CI green on exact head
+- [ ] Independent review passed
+- [ ] Product acceptance passed

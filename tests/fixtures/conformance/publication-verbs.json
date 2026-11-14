@@ -2,7 +2,7 @@
   "task-assign",
   "task-reconcile",
   "task-start",
-  "task-result",
+  "task-impl",
   "review",
   "decide",
   "task-release",

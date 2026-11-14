@@ -114,7 +114,7 @@
     "permission": "work.submit"
   },
   {
-    "name": "task-result",
+    "name": "task-impl",
     "inputs": "--project id --role id --session actual-thread-id --issue N --pr N --summary text [--format json] [--checkout path]",
     "description": "Publish your result for the current PR head",
     "permission": "work.submit"

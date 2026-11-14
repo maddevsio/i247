@@ -22,7 +22,7 @@ Use the configured project and the actual bound thread as trusted startup
 ```sh
 i247 task-assign --project example --role coordinator --session coordinator-thread --issue 8 --target-role implementer --target-session worker-thread
 i247 task-start --project example --role implementer --session worker-thread --issue 8
-i247 task-result --project example --role implementer --session worker-thread --issue 8 --pr 17 --summary 'Implemented and verified the assigned criteria'
+i247 task-impl --project example --role implementer --session worker-thread --issue 8 --pr 17 --summary 'Implemented and verified the assigned criteria'
 i247 task-assign --project example --role coordinator --session coordinator-thread --issue 8 --target-role reviewer --target-session review-thread
 i247 review --project example --role reviewer --session review-thread --issue 8 --pr 17 --verdict approve --notes review.txt
 i247 deliver --project example --role coordinator --session coordinator-thread --issue 8 --pr 17
@@ -35,7 +35,7 @@ current evidence. A ready phase does not bypass the delivery gate.
 
 After push, read `ci-status` and dispatch its suggested command once if needed,
 then run `i247 ci-status --project example --sha <full-head-sha> --ref <branch> --pr N --wait`.
-On success publish `task-result` immediately; on failure read the brief, fix and
+On success publish `task-impl` immediately; on failure read the brief, fix and
 repeat the validation chain. WAIT polls read-only for up to 30 minutes, shows
 queued duration on stderr, and prints the normal result (including JSON when
 requested); it exits 0 for success and 2 for failure, cancellation, timeout or
@@ -45,7 +45,7 @@ The supervisor and configured coordinator can file approved tasks with `task-new
 use trusted ROLE/SESSION selectors and the configured task template.
 
 The harness derives the assignment, version, cycle, PR head SHA and request ID.
-It publishes using the existing BODY protocol and reads back. `task-result`
+It publishes using the existing BODY protocol and reads back. `task-impl`
 records an owner declaration for owned result criteria; CI evidence comes from
 `ci-status` observation and does not grant independent review or acceptance.
 Independent decisions use one configured verb:
@@ -129,11 +129,11 @@ independent assignments use the current primary cycle.
 issue. Missing criteria, independent decisions or configured CI block delivery.
 On an uncertain merge or closure, repeat `deliver`; it observes the external
 state before attempting another side effect. By default, `delivery.freshness: merge-result` requires green CI on the generated
-merge with the current base; task-result and independent decisions remain valid
+merge with the current base; task-impl and independent decisions remain valid
 for the unchanged head. Base movement requests only CI. Textual conflicts require
 the implementer. With `head-contains-base`, an open PR behind its live base is
 refused even with green head CI and decisions; the implementer merges the base,
-reruns CI and publishes task-result. Missing ancestry stays unknown in that mode.
+reruns CI and publishes task-impl. Missing ancestry stays unknown in that mode.
 It never bypasses GitHub guards.
 
 Successful verbs exit zero with one `next:` line. Pass `--format json` for their
@@ -168,11 +168,11 @@ After verified delivery, implementers, reviewers and acceptors run:
 i247 task-cleanup --project example --role implementer --session actual-thread-id --issue 8
 ```
 
-The owner's `task-start` or `task-result` records an ownership-bound checkout;
+The owner's `task-start` or `task-impl` records an ownership-bound checkout;
 independent decision roles record theirs through `decide` or `review`. Run these
 from the assigned linked worktree, or pass `--checkout <absolute-worker-worktree>`
 when invoking trusted code from the verified runtime or clean main checkout.
-`task-start`, `task-result`, `review`, `decide` and `task-cleanup` accept the same
+`task-start`, `task-impl`, `review`, `decide` and `task-cleanup` accept the same
 `--checkout path` selector as `verify`, defaulting to the current directory.
 The selected path is checked against Git’s linked worktree list and must have its
 own branch; `review` and `decide` also allow a detached linked worktree at the exact PR head being decided, whose cleanup removes only the worktree; selecting a path never changes assignment ownership. For example:
@@ -406,3 +406,23 @@ Coordinator or supervisor may record `reprioritize`, `restart`, `split` or `keep
 Every action records the reason, actor and counters, and resets the observation
 window. `keep` remains quiet until another threshold crossing. Triage changes no
 ownership, priority or scope automatically; follow their existing commands.
+
+## Short PR bodies
+
+PR publication owns four sections: Summary, Readiness, Notes and Final acceptance.
+The Readiness table follows the managed issue's AC list. Missing current-head AC
+evidence stays in progress; worker verification does not grant independent acceptance.
+Publish optional notes and per-AC evidence with the implementation declaration:
+
+```sh
+i247 task-impl --project example --role implementer --session worker-thread --issue 8 --pr 17 \
+  --summary 'The publisher now produces a short PR body.' --notes 'Independent decisions pending.' \
+  --ac-evidence '[{"id":"AC-01","status":"verified","evidence":["https://github.com/org/repo/actions/runs/1"],"remaining":""}]'
+```
+
+Each row accepts status `verified`, `in-progress` or `failed`, evidence links and
+remaining work / owner. Verified rows require evidence. Unknown or duplicate AC IDs
+refuse. JSON requests use the same `ac-evidence` JSON string flag value.
+`githubReadiness.prBody.summaryLimit` and `notesLimit` bound worker prose in
+characters (defaults 600 and 400, maximum 1000 each); refusals name the limit.
+Full revision identifiers remain in machine evidence; PR presentation uses short IDs.

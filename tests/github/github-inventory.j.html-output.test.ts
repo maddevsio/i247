@@ -1,3 +1,4 @@
+import { fixtureConfigFile } from '../fixtures/fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import inventory from '../../src/github/github-inventory.json' with { type: 'json' };
 import { capacityResultSchema } from '../../src/capacity/capacity-schema.js';
@@ -13,8 +14,8 @@ import { tmpdir } from 'node:os';
 
 const directories: string[] = [];
 afterEach(() => { directories.splice(0).forEach(path => fs.rmSync(path, { recursive: true, force: true })); });
-function render(command: string, snapshot: unknown) {
-  const path = htmlOutput(command, snapshot).trim(); directories.push(paths.dirname(path));
+function render(command: string, snapshot: unknown, options: Parameters<typeof htmlOutput>[2] = {}) {
+  const path = htmlOutput(command, snapshot, options).trim(); directories.push(paths.dirname(path));
   expect(path).toMatch(/^\/.*\.html$/);
   const source = fs.readFileSync(path, 'utf8');
   expect(source).toMatch(/^<!doctype html>/);
@@ -101,4 +102,31 @@ it('formats safe short commit links and relative times with absolute hover text'
     expect(String(htmlTime(at, now))).toContain(`title="${at}"`);
   }
   for (const at of [null, 'invalid']) expect(String(htmlTime(at, now))).toBe('time unknown');
+});
+
+it('keeps project-specific quota colours in multi-project reports and accepts an explicit project', async () => {
+  const file = fixtureConfigFile();
+  const config = JSON.parse(fs.readFileSync(file.path, 'utf8'));
+  const rule = (belowPercent: number) => ({ providers: { codex: { windows: [{ windowMinutes: 300, thresholds: [{ id: 'low', belowPercent, recoverPercent: 50 }] }] } } });
+  config.projects.example.capacity.throttle = rule(20);
+  config.projects.beta = structuredClone(config.projects.example);
+  config.projects.beta.capacity.throttle = rule(5);
+  config.projects.gamma = structuredClone(config.projects.example);
+  delete config.projects.gamma.capacity.throttle;
+  fs.writeFileSync(file.path, JSON.stringify(config));
+  const quota = structuredClone(capacity); quota.products[0].quota.pools[0].windows[0].remaining_percent = 10;
+  const report = { day: '2026-11-13', capacity: quota };
+  const path = paths.join(paths.dirname(file.path), 'report.json'); fs.writeFileSync(path, JSON.stringify(report));
+  try {
+    const source = render('owner-report', report, { config: file.path });
+    for (const value of ['project-specific thresholds', 'example', 'beta', 'gamma', 'var(--warning)', 'var(--success)', 'capacity-0-tab-0', 'capacity-1-tab-0', 'capacity-2-tab-0']) expect(source).toContain(value);
+    const selected = render('owner-report', report, { config: file.path, project: 'example' });
+    expect(selected).toContain('10% remaining · low'); expect(selected).toContain('var(--warning)');
+    expect(selected).not.toContain('project-specific thresholds');
+    const writes: string[] = [];
+    await assertBudget('saved owner report without observations', () => runCli(['owner-report', '--config', file.path, '--project', 'example', '--input-file', path, '--format', 'html'], text => writes.push(text)));
+    directories.push(paths.dirname(writes[0].trim()));
+    expect(fs.readFileSync(writes[0].trim(), 'utf8')).toContain('10% remaining · low');
+    expect(() => htmlOutput('owner-report', report, { config: file.path, project: 'missing' })).toThrow('Unknown project');
+  } finally { file.remove(); }
 });

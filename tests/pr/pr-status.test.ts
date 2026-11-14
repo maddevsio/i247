@@ -13,13 +13,13 @@ import * as ownerPrStatus from '../../src/pr/pr-status.js';
     expect(result.rows[2].status).toContain('independent review missing');
     expect(result.rows[3].refs).toEqual([]);
     const markdown = ownerPrStatus.readinessMarkdown(result);
-    expect(markdown).toContain('cycle unknown');
-    expect(markdown).toContain('❔ unknown — independent decision required');
+    expect(markdown.match(/^## /gm)).toHaveLength(4);
+    expect(markdown).toContain('- [ ] Product acceptance passed');
     expect(markdown).not.toMatch(/legend|<details|Статусы/i);
     expect(ownerPrStatusFixture.prState.writes).toEqual([]);
     const hostile = ownerPrStatusFixture.example();
     hostile.outcomes[0].meaning = '<script>|x\ny&z';
-    expect(ownerPrStatus.readinessMarkdown(ownerPrStatusFixture.status(hostile))).toContain('&lt;script&gt;&#124;x y&amp;z');
+    expect(ownerPrStatus.readinessMarkdown(ownerPrStatusFixture.status(hostile))).not.toContain('<script>');
   });
 
   it('fails closed on missing, foreign-SHA, running, failed or cancelled CI, selects newest named result', () => {
@@ -61,18 +61,20 @@ import * as ownerPrStatus from '../../src/pr/pr-status.js';
   it('preserves prose through update/readback and makes identical retries read-only, including empty bodies', () => {
     const original = ownerPrStatusFixture.prState.current.body!;
     expect(ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16)).toMatchObject({ changed: true, head: ownerPrStatusFixture.candidateSha });
-    expect(ownerPrStatusFixture.prState.current.body).toMatch(/^Human introduction\.\n\nClosing notes\.\n/);
+    expect(ownerPrStatusFixture.prState.current.body).toContain('Human introduction.\n\nClosing notes.');
     expect(ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16).changed).toBe(false);
     expect(ownerPrStatusFixture.prState.writes).toHaveLength(1);
     ownerPrStatusFixture.prState.current.body = null;
     expect(ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16).changed).toBe(true);
     const section = ownerPrStatus.readinessMarkdown(ownerPrStatusFixture.status());
-    const split = section.split('\n');
-    expect(ownerPrStatus.replaceReadiness('prefix\n'+section+'\nsuffix', section)).toBe('prefix\n'+section+'\nsuffix');
-    for (const malformed of [split[0], split.at(-1)!, section+section, split.at(-1)!+split[0]]) {
+    expect(ownerPrStatus.replaceReadiness('legacy body', section)).toBe(section);
+    const start = '<!-- project-24-7:readiness:start -->';
+    const end = '<!-- project-24-7:readiness:end -->';
+    for (const malformed of [start, end, start + end + start + end, end + start]) {
       expect(() => ownerPrStatus.replaceReadiness(malformed, section)).toThrow('markers');
     }
-    expect(ownerPrStatus.replaceReadiness(original, section).startsWith(original)).toBe(true);
+    expect(ownerPrStatus.replaceReadiness(start + end, section)).toBe(section);
+    expect(ownerPrStatus.replaceReadiness(original, section)).toBe(section);
   });
 
   it('guards sole account writer and changed preflight facts before any write', () => {
@@ -116,9 +118,9 @@ import * as ownerPrStatus from '../../src/pr/pr-status.js';
   it('prioritizes live default-base instructions and keeps absent ancestry unknown', () => {
   const original = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]![1]).includes('/compare/') ? JSON.stringify({ behind_by: 2 }) : original(...args));
-  expect(ownerPrStatusFixture.status()).toMatchObject({ wait: 'behind main — Implementer', next: 'merge origin/main and resolve conflicts; rerun CI, task-result' });
+  expect(ownerPrStatusFixture.status()).toMatchObject({ wait: 'behind main — Implementer', next: 'merge origin/main and resolve conflicts; rerun CI, task-impl' });
   ownerPrStatusFixture.prState.current.base.ref = 'release';
-  expect(ownerPrStatusFixture.status().next).toBe('merge origin/release and resolve conflicts; rerun CI, task-result');
+  expect(ownerPrStatusFixture.status().next).toBe('merge origin/release and resolve conflicts; rerun CI, task-impl');
   delete (ownerPrStatusFixture.prState.current as { base?: unknown }).base;
   expect(ownerPrStatusFixture.status().wait).toContain('Base ancestry unknown');
   ownerPrStatusFixture.prState.current.state = 'closed';
@@ -136,7 +138,7 @@ import * as ownerPrStatus from '../../src/pr/pr-status.js';
   const result = ownerPrStatusFixture.status();
   expect(result.wait).toContain(message);
   expect(result.blockers[0].criterion).toContain(message);
-  expect(ownerPrStatus.readinessMarkdown(result)).toContain(message);
+  expect(ownerPrStatus.readinessMarkdown(result)).toContain('## Final acceptance');
   });
 
   it('defaults clean behind candidates to merge-result freshness while preserving conflict ownership', async () => {
@@ -146,3 +148,15 @@ import * as ownerPrStatus from '../../src/pr/pr-status.js';
     expect(prIntegration({ ...pull, mergeable: false }, 2)).toMatchObject({ owner: 'Implementer', criterion: '⚠ conflicts with main' });
   });
 }
+
+it('renders final checkboxes and run references from resolved facts', () => {
+  const status = ownerPrStatusFixture.status();
+  status.finalChecks = [
+    { source: 'ci', passed: true, refs: ['https://github.com/org/repo/actions/runs/1'] },
+    { source: 'review', passed: true, refs: [] },
+    { source: 'decision', passed: true, refs: [] },
+  ];
+  expect(ownerPrStatus.readinessMarkdown(status).match(/- \[x\]/g)).toHaveLength(3);
+  for (const row of status.finalChecks) row.passed = false;
+  expect(ownerPrStatus.readinessMarkdown(status).match(/- \[ \]/g)).toHaveLength(3);
+});

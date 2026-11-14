@@ -15,7 +15,7 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus> & { adrs
     status.phase = `⏳ in progress — started ${status.execution.startedAt}`;
     status.reason = `Current owner/cycle start recorded at ${status.execution.startedAt}.`;
     status.next = status.execution.next ?? status.next;
-    status.trigger = 'Owner publishes task-result for this assignment/cycle';
+    status.trigger = 'Owner publishes task-impl for this assignment/cycle';
   }
   const brief = taskBrief(status, context);
   const rendered = text(`#${status.issue} ${status.nativeState} · owner ${status.owner}`, {

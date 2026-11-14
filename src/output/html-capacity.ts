@@ -10,7 +10,7 @@ function level(value: number | null, thresholds: ThrottleLevel[] = []) {
     : { tone: thresholds.length ? 'success' : 'muted-foreground', label: thresholds.length ? 'normal' : 'thresholds not configured' };
 }
 
-export function capacityHtml(snapshot: CapacitySnapshot, policy: ThrottleConfig | undefined, now: number): string {
+export function capacityHtml(snapshot: CapacitySnapshot, policy: ThrottleConfig | undefined, now: number, index?: number): string {
   const providers = snapshot.products.map(({ product, quota }) => {
     const rows = quota.pools.flatMap((pool, index) => pool.windows.map(window => {
       const status = level(window.remaining_percent, policy?.providers[product]?.windows.find(rule => rule.windowMinutes === window.window_minutes)?.thresholds);
@@ -25,5 +25,5 @@ export function capacityHtml(snapshot: CapacitySnapshot, policy: ThrottleConfig 
     const status = level(value, rule?.thresholds);
     return `${htmlBars([{ label, value, tone: status.tone, detail: bucket ? `${bucket.remaining}/${bucket.limit} remaining · ${status.label}` : 'not observed' }])}<p>Resets ${htmlTime(bucket?.resets_at ?? null, now)}</p>`;
   }).join('');
-  return htmlTabs([{ title: 'Summary', content: `<p>${snapshot.status} · ${snapshot.freshness}</p>${htmlTable(['Provider', 'Quota', 'Banked resets'], snapshot.products.map(({ product, quota }) => [product, quota.status, quota.resets?.available_count ?? 'unknown']))}${providers.length ? '' : '<p>No provider quotas observed.</p>'}${buckets}` }, ...providers], 'capacity');
+  return htmlTabs([{ title: 'Summary', content: `<p>${snapshot.status} · ${snapshot.freshness}</p>${htmlTable(['Provider', 'Quota', 'Banked resets'], snapshot.products.map(({ product, quota }) => [product, quota.status, quota.resets?.available_count ?? 'unknown']))}${providers.length ? '' : '<p>No provider quotas observed.</p>'}${buckets}` }, ...providers], index === undefined ? 'capacity' : `capacity-${index}`);
 }

@@ -68,7 +68,7 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
 
   if (!candidate || !current || candidate.state !== 'open' || candidate.merged) {
     projected.phase = '⏳ pending — current candidate result required';
-    projected.next = 'Reconcile the live PR and publish task-result for its current head';
+    projected.next = 'Reconcile the live PR and publish task-impl for its current head';
   } else if (integration) {
     projected.phase = `⏳ pending — ${integration.criterion}`;
     projected.reason = integration.criterion;
@@ -77,11 +77,11 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
   } else if (behind === null && config.delivery.freshness === 'head-contains-base') {
     projected.phase = '⏳ pending — base ancestry unknown';
     projected.reason = 'Current base integration must be verified before delivery.';
-    projected.next = 'Implementer: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-result';
+    projected.next = 'Implementer: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-impl';
     projected.trigger = 'Current base integrated and exact-head evidence published';
   } else if (ci?.status !== 'success') {
     projected.phase = `⏳ pending — ${config.delivery.freshness === 'head-contains-base' ? 'exact-head' : 'merge-result'} CI required`;
-    projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : 'CI operator: obtain green merge-result CI for the current base; retain task-result, review and acceptance';
+    projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : 'CI operator: obtain green merge-result CI for the current base; retain task-impl, review and acceptance';
   } else {
     projectCandidateDecisions(config, evidence);
   }

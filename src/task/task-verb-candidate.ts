@@ -6,12 +6,12 @@ import { github } from '../pr/pr-observation.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 
 import type { VerbContext } from './task-verb-context.js';
-import { hash, positive, type OwnedVerbInput } from './task-verb-input.js';
+import { hash, receiptCommand, positive, type OwnedVerbInput } from './task-verb-input.js';
 
 export function prepareVerbCandidate(context: VerbContext, input: OwnedVerbInput, checkout?: string, progress?: (message: string) => void) {
   const { decision, actor, settings, candidateFacts } = context;
   const assignment = ownedAssignment(context, input);
-  if (['task-start', 'task-result', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor, checkout, candidateFacts?.pull.head.sha);
+  if (['task-start', 'task-impl', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor, checkout, candidateFacts?.pull.head.sha);
   const pull = candidatePull(context, input);
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
   const candidate = { ...context, input, assignment, pull };
@@ -29,7 +29,7 @@ function rejectChangedHead(context: CandidateContext) {
     for (const receipt of state!.requests) {
       if (!receipt.publication) continue;
       const originalHead = receipt.publication.sha;
-      const originalSemantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: originalHead, generation: assignment!.id });
+      const originalSemantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : receiptCommand(input.command) }, head: originalHead, generation: assignment!.id });
       if ((receipt.id.startsWith(`verb-${originalSemantic}-`) || receipt.id.startsWith(`comment-verb-${originalSemantic}-`)) && originalHead !== pull.head.sha) {
         throw new VerbRefusal(`head changed since the original request (${originalHead} → ${pull.head.sha}); re-check the new head`);
       }
@@ -39,7 +39,7 @@ function rejectChangedHead(context: CandidateContext) {
 
 function requireWorkerResult(context: CandidateContext) {
   const { decision, state, pull } = context;
-  if (decision && (!state?.progress || state.progress.sha !== pull!.head.sha || state.progress.requirementsHash !== state.requirements.hash)) throw new VerbRefusal(`no task-result for ${pull!.head.sha}; wait for the implementer`);
+  if (decision && (!state?.progress || state.progress.sha !== pull!.head.sha || state.progress.requirementsHash !== state.requirements.hash)) throw new VerbRefusal(`no task-impl for ${pull!.head.sha}; wait for the implementer`);
 }
 
 function ownedAssignment(context: VerbContext, input: OwnedVerbInput) {

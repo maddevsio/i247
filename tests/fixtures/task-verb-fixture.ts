@@ -71,7 +71,7 @@ export function configured(withResult = true) {
   };
   verbState.f.config.roles.business = { ...verbState.f.config.roles.acceptor };
   for (const row of settings.taskDefaults!.outcomes) row.requiredForDelivery = true;
-  if (withResult) run('task-result', { pr: 17, summary: 'Verified candidate for independent decisions' });
+  if (withResult) run('task-impl', { pr: 17, summary: 'Verified candidate for independent decisions' });
   return settings;
 }
 
@@ -93,12 +93,12 @@ function decisionComments(args: Parameters<typeof child.execFileSync>[1], option
 export const data = { actors, candidateSha, previousSha, configuration: fixtureData.configuration, nativeCiEvidence: fixtureData.nativeCiEvidence, canonicalState, header: dependencyHeader };
 
 export function deliveryCandidate() {
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   verbState.f.pull.draft = false;
 }
 
 export function prepareDeliveryCandidate() {
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   assign(); review();
   verbState.f.pull.draft = false;
 }

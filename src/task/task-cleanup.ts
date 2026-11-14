@@ -40,7 +40,7 @@ function ownedCleanupCheckout(candidate: ReturnType<typeof cleanupCandidate>, ac
   const { settings, assignment } = candidate;
   const context = taskCheckout({ repository: settings.repository, issue, assignmentId: assignment.id, ...actor }, checkout);
   const { record } = context;
-  if (!record) throw new VerbRefusal('No owned checkout binding; record it through your own task-start, task-result or decision verb before delivery');
+  if (!record) throw new VerbRefusal('No owned checkout binding; record it through your own task-start, task-impl or decision verb before delivery');
   const list = context.trees();
   const main = list[0].path;
   if (record.path === main || record.branch === list[0].branch) throw new VerbRefusal('Cleanup cannot remove the main checkout or branch');

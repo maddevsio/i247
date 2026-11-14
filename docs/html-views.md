@@ -8,7 +8,7 @@ markup editing is needed. Remove the temporary directory when finished.
 
 Existing text and JSON output stay unchanged. HTML capacity and board use exactly
 the snapshots collected for those outputs. Unknown quotas remain unknown; the
-full escaped capacity facts include freshness, credit flags and extension fields.
+human presentation shows freshness, credits and banked resets without raw dumps.
 Board stages use recorded dependency/label, execution, and PR readiness facts;
 an unclassified task stays unavailable. Ready to deliver requires the resolved
 PR state, rather than inferring readiness from a closed issue or one passed mark.
@@ -25,7 +25,7 @@ const read = name => JSON.parse(fs.readFileSync(name, "utf8"));
 console.log(JSON.stringify({day: "2026-11-13", board: read("board.json"),
   capacity: read("capacity.json"), tasks: [read("task.json")]}));
 ' > report.json
-bin/i247 owner-report --input-file report.json --format html
+bin/i247 owner-report --project i247 --input-file report.json --format html
 ```
 
 `day` selects a UTC calendar day. Optional `tasks` contains existing task-status
@@ -39,5 +39,17 @@ those rows cannot establish their status. No CI queue or closed-issue discovery
 is added: provide task-status snapshots with observed CI and delivery receipts.
 `--format json` exposes the validated report snapshot for comparison.
 
-Documents contain escaped data, inline CSS and SVG only. Their fluid layout,
-fixed chart heights and theme-variable colours follow the T3 inline contract.
+Documents contain escaped data, inline CSS, SVG and tab enhancement JavaScript.
+Summary tabs appear first, arrow keys/Home/End navigate tabs, and every section
+remains visible when scripts are disabled. Times are relative with absolute hover
+text; commit links display seven characters. The header records rendering time.
+
+Quota colours and level names use the selected project's configured thresholds.
+Pass `--project id` to select that presentation policy for a saved owner report.
+With a multi-project config and no selector, capacity presents each project's
+policy in separate tabs against the same supplied observations. Projects without
+configured thresholds are identified explicitly. This does not make new quota
+observations or combine the projects' policies.
+
+The fluid layout, fixed chart heights and theme-variable colours follow the T3
+inline contract.

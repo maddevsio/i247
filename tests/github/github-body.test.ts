@@ -47,7 +47,7 @@ it('limits temporary creation bindings to unfinished receipts in the same reposi
 
 it('round trips unknown metadata fields at every stored depth and refuses future-version rewrites', () => {
   const state = decided();
-  state.requests[0].command = { verb: 'task-result', issue: 8, alias: 'implementer-8', role: 'implementer', startedAt: bodyTime, finishedAt: bodyTime, exit: 0 };
+  state.requests[0].command = { verb: 'task-impl', issue: 8, alias: 'implementer-8', role: 'implementer', startedAt: bodyTime, finishedAt: bodyTime, exit: 0 };
   state.progress = { sha: candidateSha, reason: 'Progress', next: 'Review', trigger: 'Review event', evidence: [], slices: [{ issue: 20, phase: 'implementing', reason: 'Work', next: 'Check', trigger: 'Done' }], at: bodyTime,
     outcomes: [{ id: 'SCOPE', verdict: 'unknown', summary: 'Pending', evidence: [] }] };
   state.execution = { input: null, output: null, resources: null, checkpointDue: null, wait: null, next: null, assignmentId: state.assignment!.id, workCycle: 1, startedAt: null, progressedAt: null, progress: null };

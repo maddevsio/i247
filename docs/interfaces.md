@@ -24,7 +24,7 @@ readback confirms publication, not acceptance or exactly-once execution.
 `task-status` text uses the current owner/cycle start receipt for its in-progress
 phase and observes exact-revision CI when a current result exists. The JSON
 projection retains the underlying execution and historical report facts.
-`review` and `decide` require a task-result for the candidate head; otherwise they
+`review` and `decide` require a task-impl for the candidate head; otherwise they
 refuse with exit 2 before recording a decision. Publication conflicts name the
 changed facts and retain the same-request retry route. Decision verbs print progress
 to stderr and derive their next action from the remaining candidate blockers. CI

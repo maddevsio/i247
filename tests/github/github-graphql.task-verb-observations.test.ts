@@ -49,7 +49,7 @@ it.each([[0, 'deliver with 0 peer PRs'], [1, 'deliver with 1 peer PRs'], [3, 'de
     expect(line).toContain(`github calls: ${total}`);
     return total;
   };
-  measure(() => assertBudget('publish result', () => run('task-result', { pr: 17, summary: 'Done' })));
+  measure(() => assertBudget('publish result', () => run('task-impl', { pr: 17, summary: 'Done' })));
   assign();
   measure(() => assertBudget('publish review', () => review()));
   assign('acceptor');
@@ -72,7 +72,7 @@ it('reads back a standalone decision comment without a command observation', () 
 
 
 it('retires receipts for another PR while reusing the current candidate observation', () => {
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   assign();
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   const otherPull = { ...verbState.f.pull, number: 18 };
@@ -101,7 +101,7 @@ it('retires receipts for another PR while reusing the current candidate observat
 
 
 it('finishes a persisted decision start with exit 2 when publication refuses', () => {
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   assign();
   let refused = false;
   verbState.f.afterWrite(endpoint => {
@@ -159,7 +159,7 @@ it('accepts configured NOTES above the historical default and preserves evidence
 
 it('names conflicts explicitly when refusing delivery before merge or closure', () => {
   Object.assign(verbState.f.pull, { mergeable: false, mergeable_state: 'dirty' });
-  run('task-result', { pr: 17, summary: 'Candidate with conflict' });
+  run('task-impl', { pr: 17, summary: 'Candidate with conflict' });
   verbState.f.pull.draft = false;
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('⚠ conflicts with main');
   expect(verbState.f.pull.merged).toBe(false);
@@ -173,7 +173,7 @@ it('refuses ordinary delivery while multiple blocking tasks are open and admits 
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => String(args?.[1]).includes('/issues?state=open') && !String(args?.[1]).includes('labels=')
     ? JSON.stringify([...verbState.f.issues.values()].filter(issue => issue.state === 'open')) : transport(command, args, options));
-  run('task-result', { pr: 17, summary: 'Done' }); verbState.f.pull.draft = false;
+  run('task-impl', { pr: 17, summary: 'Done' }); verbState.f.pull.draft = false;
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Delivery blocked by priority: #11, #12');
   expect(mergeCalls()).toHaveLength(0);
   verbState.f.issues.get(11)!.state = 'closed';
@@ -189,7 +189,7 @@ it('allows two blocking peers to deliver independently and spend the reserve', (
   setNativePriority(verbState.f.native.issues.get(11)!, 'Urgent');
   vi.mocked(githubCore).mockReturnValue({ remaining: 1, limit: 5000, resets_at: '2026-11-12T14:33:00Z' });
   expect(() => assign()).not.toThrow();
-  run('task-result', { pr: 17, summary: 'Critical done' }); verbState.f.pull.draft = false;
+  run('task-impl', { pr: 17, summary: 'Critical done' }); verbState.f.pull.draft = false;
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true });
 });
 

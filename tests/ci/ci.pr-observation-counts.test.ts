@@ -127,7 +127,7 @@ it.each(['publication', 'confirmation'] as const)('confirms %s despite volatile 
   const f = ciFixture();
   const checked = prCheck(f.readiness, 17);
   const metadata = f.state();
-  metadata.assignment!.owner = 'New owner';
+  metadata.requirements.snapshot += '\n## Acceptance criteria\n- [ ] **AC-01** — Updated scope\n';
   f.pull.body = stage === 'publication' ? 'Updated prose' : f.pull.body;
   f.afterWrite(endpoint => {
     if (endpoint.endsWith('/pulls/17')) Object.assign(f.pull, {
@@ -144,7 +144,7 @@ it.each(['head', 'ref', 'base', 'state', 'draft', 'merged', 'merge', 'body'] as 
   if (field === 'merge') f.pull.merged = true;
   const checked = prCheck(f.readiness, 17);
   const metadata = f.state();
-  metadata.assignment!.owner = 'New owner';
+  metadata.requirements.snapshot += '\n## Acceptance criteria\n- [ ] **AC-01** — Updated scope\n';
   f.afterWrite(endpoint => {
     if (!endpoint.endsWith('/pulls/17')) return;
     if (field === 'head') f.pull.head.sha = previousSha;

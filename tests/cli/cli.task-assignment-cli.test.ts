@@ -40,7 +40,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
       fs.writeFileSync(notes, checked);
       const argv = ['--config', config, '--project', 'example', '--issue', '8', '--pr', '17', '--checkout', '/worker/selected'];
       vi.stubEnv('SUMMARY', literalText);
-      runCli([...argv, '--role', 'implementer', '--session', data.actors.implementer.sessionId, '--summary', literalText, 'task-result'], () => {});
+      runCli([...argv, '--role', 'implementer', '--session', data.actors.implementer.sessionId, '--summary', literalText, 'task-impl'], () => {});
       expect(verbState.f.state().progress!.reason).toBe(literalText);
       assign();
       runCli([...argv, '--role', 'reviewer', '--session', data.actors.reviewer.sessionId, '--verdict', 'approve', '--notes', notes, 'review'], () => {});
@@ -130,7 +130,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
   it('keeps pending publications blocking identical assignment retries', () => {
     assign();
-    run('task-result', { pr: 17, summary: 'Result awaiting publication' });
+    run('task-impl', { pr: 17, summary: 'Result awaiting publication' });
     const state = verbState.f.state();
     state.requests.findLast(r => r.publication)!.publication!.status = 'pending';
     verbState.f.setState(state);

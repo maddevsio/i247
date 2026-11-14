@@ -12,7 +12,7 @@ afterEach(() => {
 vi.mock('../../src/task/task-verb-context.ts', () => ({ observeVerb: vi.fn() }));
 
 it.each([
-  ['deliver', { pr: 17 }], ['task-result', { pr: 17, summary: 'Result' }],
+  ['deliver', { pr: 17 }], ['task-impl', { pr: 17, summary: 'Result' }],
   ['review', { pr: 17, verdict: 'approve', notes: 'Evidence' }],
   ['decide', { pr: 17, verdict: 'accept', notes: 'Evidence' }],
   ['task-assign', { targetRole: 'implementer', targetSession: 'worker' }],
