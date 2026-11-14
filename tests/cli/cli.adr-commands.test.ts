@@ -62,6 +62,32 @@ it('refuses malformed command selectors, unknown catalogs, metadata and tags', (
   expect(() => call('check')).toThrow('front matter');
 });
 
+it('aligns list columns for slug ids, statuses, titles and tags without changing JSON', () => {
+  const { root, call } = fixture();
+  fs.writeFileSync(join(root, 'tags.json'), '["cli", "verification"]');
+  saveAdr(root, adrRecord({ id: 'a-long-slug', title: 'Short', tags: ['verification', 'cli'] }));
+  saveAdr(root, adrRecord({ id: 'b', title: 'Longer decision', status: 'deprecated' }), 'archived');
+  expect(call('list')).toBe(
+    'a-long-slug  accepted    Short            [verification, cli]\n' +
+    'b            deprecated  Longer decision  [cli]\n');
+  expect(call('list', '--status', 'accepted', '--tag', 'verification')).toBe(
+    'a-long-slug  accepted  Short  [verification, cli]\n');
+  expect(JSON.parse(call('list', '--format', 'json'))).toEqual([
+    { id: 'a-long-slug', title: 'Short', status: 'accepted', tags: ['verification', 'cli'] },
+    { id: 'b', title: 'Longer decision', status: 'deprecated', tags: ['cli'] },
+  ]);
+});
+
+it('renders empty lists and normalizes multiline metadata to one text row only', () => {
+  const { root, call } = fixture();
+  expect(call('list')).toBe('');
+  const title = 'Decision\r\nwith context';
+  saveAdr(root, adrRecord({ title }));
+  expect(call('list')).toBe('fixture  accepted  Decision with context  [cli]\n');
+  expect(call('list', '--tag', 'missing')).toBe('');
+  expect(JSON.parse(call('list', '--format', 'json'))[0].title).toBe(title);
+});
+
 it('matches only active vocabulary areas and exposes only ids and titles', () => {
   const { root, config } = fixture();
   const project = config.projects.example;

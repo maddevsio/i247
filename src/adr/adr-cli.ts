@@ -5,6 +5,7 @@ import { projectAdrRoot } from './adr-project.js';
 import { archiveAdr, newAdr, supersedeAdr } from './adr-write.js';
 import { facts } from '../output/text.js';
 import type { CliContext } from '../cli/cli-input.js';
+import type { Adr } from './adr-schema.js';
 
 export function runAdrCli(context: CliContext) {
   const { values, positionals, output } = context;
@@ -14,7 +15,17 @@ export function runAdrCli(context: CliContext) {
   if (!Object.hasOwn(config.projects, values.project!)) throw new Error('Unknown project');
   const root = projectAdrRoot(config.projects[values.project!]);
   const result = execute(root, command, ids, values, config.projects[values.project!].root);
-  output(result, () => typeof result === 'string' ? result : facts({ result }).join('\n') + '\n');
+  output(result, () => {
+    if (Array.isArray(result)) return listText(result);
+    return typeof result === 'string' ? result : facts({ result }).join('\n') + '\n';
+  });
+}
+
+function listText(records: Pick<Adr, 'id' | 'status' | 'title' | 'tags'>[]) {
+  const rows = records.map(({ id, status, title, tags }) =>
+    [id, status, title, `[${tags.join(', ')}]`].map(cell => cell.replaceAll(/[\r\n]+/g, ' ')));
+  const widths = [0, 1, 2].map(column => Math.max(0, ...rows.map(row => row[column].length)));
+  return rows.map(row => row.map((cell, column) => cell.padEnd(widths[column])).join('  ') + '\n').join('');
 }
 
 function execute(root: string, command: string, ids: string[], values: CliContext['values'], projectRoot: string) {
