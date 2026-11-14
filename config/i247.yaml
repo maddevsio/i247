@@ -16,7 +16,7 @@ projects:
     language: en
     capacity:
       github:
-        reserve: 1000
+        reserve: 200
       # Explicit policy for this factory; omitted elsewhere means unchanged admission.
       throttle:
         providers:
