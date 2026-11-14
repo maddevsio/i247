@@ -2,7 +2,13 @@
 
 The per-project key githubReadiness.metadataBudgetBytes sets the target for the
 entire serialized issue body, including requirements and execution projections.
-The default is 60000 bytes. The supported range is 1 through 61440 bytes, leaving
+The fallback comes from the owning budget constant:
+
+<!-- defaults:start projects.*.githubReadiness.metadataBudgetBytes -->
+- `projects.*.githubReadiness.metadataBudgetBytes`: `60000`
+<!-- defaults:end -->
+
+The supported range is 1 through 61440 bytes, leaving
 at least 4096 bytes below the fixed 65536-byte platform boundary. This target is
 operating policy; the platform boundary is a protocol constant. Further policy
 inventory and migration are tracked in #174.
@@ -71,3 +77,103 @@ records the invariant boundary and deferred migration areas under #174.
 
 See [priority ranking and switches](task-verbs.md) for the current behavior and
 the [schema](../src/config/config.ts) for accepted configuration.
+
+## Generated schema defaults
+
+Refresh these values with `make docs-refresh`; `make check` verifies the block.
+Values describe schema defaults, rather than installation-specific policy.
+
+<!-- defaults:start * -->
+- `policy`: `{"ciWaitInitialMs":15000,"ciWaitMaxMs":60000,"ciWaitTimeoutMs":1800000,"capacityReuseMs":60000,"capacityFreshMs":300000,"capacityHistoryMs":3600000,"taskReadyLabel":"ready","taskWaitingLabel":"waiting","taskBacklogLabel":"backlog","decisionNotesCharacters":16000,"taskInputBytes":60000}`
+- `policy.capacityFreshMs`: `300000`
+- `policy.capacityHistoryMs`: `3600000`
+- `policy.capacityReuseMs`: `60000`
+- `policy.ciWaitInitialMs`: `15000`
+- `policy.ciWaitMaxMs`: `60000`
+- `policy.ciWaitTimeoutMs`: `1800000`
+- `policy.decisionNotesCharacters`: `16000`
+- `policy.taskBacklogLabel`: `"backlog"`
+- `policy.taskInputBytes`: `60000`
+- `policy.taskReadyLabel`: `"ready"`
+- `policy.taskWaitingLabel`: `"waiting"`
+- `projects.*.capacity`: `{}`
+- `projects.*.capacity.github`: `{}`
+- `projects.*.capacity.github.graphqlReserve`: `1500`
+- `projects.*.capacity.github.reserve`: `1500`
+- `projects.*.capacity.throttle.github`: `{}`
+- `projects.*.capacity.throttle.github.core.thresholds[].strategy`: `"notify"`
+- `projects.*.capacity.throttle.github.graphql.thresholds[].strategy`: `"notify"`
+- `projects.*.capacity.throttle.providers`: `{}`
+- `projects.*.capacity.throttle.providers.*.spendCredits`: `false`
+- `projects.*.capacity.throttle.providers.*.windows[].thresholds[].strategy`: `"notify"`
+- `projects.*.ci`: `{}`
+- `projects.*.ci.localCheck`: `"full"`
+- `projects.*.ci.precedence`: `"always"`
+- `projects.*.ci.runners`: `1`
+- `projects.*.ci.staleQueuedMinutes`: `60`
+- `projects.*.decisions`: `"docs/adr"`
+- `projects.*.delivery.freshness`: `"merge-result"`
+- `projects.*.deliveryQueue`: `{}`
+- `projects.*.deliveryQueue.ciPollIntervalMs`: `60000`
+- `projects.*.deliveryQueue.ciWaitTimeoutMs`: `1800000`
+- `projects.*.deliveryQueue.commitAuthorEmail`: `"factory@i247.invalid"`
+- `projects.*.deliveryQueue.commitAuthorName`: `"Project 24-7 factory"`
+- `projects.*.deliveryQueue.gitTimeoutMs`: `30000`
+- `projects.*.deliveryQueue.stateDirectory`: `".state/delivery-queue"`
+- `projects.*.findingClasses`: `["race","stall","status-lie","contract","env","process","safety"]`
+- `projects.*.githubReadiness.decisions.*.carryOverOnBaseMerge`: `true`
+- `projects.*.githubReadiness.decisions.*.guidance`: `"code-review"`
+- `projects.*.githubReadiness.decisions.*.humanHandoff`: `false`
+- `projects.*.githubReadiness.decisions.*.kind`: `"agent"`
+- `projects.*.githubReadiness.decisions.*.marker`: `"Review"`
+- `projects.*.githubReadiness.decisions.*.required`: `"any"`
+- `projects.*.githubReadiness.decisions.*.verdicts`: `{"positive":"approve","negative":"changes"}`
+- `projects.*.githubReadiness.decisions.*.verdicts.negative`: `"changes"`
+- `projects.*.githubReadiness.decisions.*.verdicts.positive`: `"approve"`
+- `projects.*.githubReadiness.metadataBudgetBytes`: `60000`
+- `projects.*.githubReadiness.taskDefaults.outcomes[].requiredForDelivery`: `true`
+- `projects.*.githubReadiness.testFixture`: `false`
+- `projects.*.language`: `"en"`
+- `projects.*.policy`: `{"ciWaitInitialMs":15000,"ciWaitMaxMs":60000,"ciWaitTimeoutMs":1800000,"capacityReuseMs":60000,"capacityFreshMs":300000,"capacityHistoryMs":3600000,"taskReadyLabel":"ready","taskWaitingLabel":"waiting","taskBacklogLabel":"backlog","decisionNotesCharacters":16000,"taskInputBytes":60000}`
+- `projects.*.policy.capacityFreshMs`: `300000`
+- `projects.*.policy.capacityHistoryMs`: `3600000`
+- `projects.*.policy.capacityReuseMs`: `60000`
+- `projects.*.policy.ciWaitInitialMs`: `15000`
+- `projects.*.policy.ciWaitMaxMs`: `60000`
+- `projects.*.policy.ciWaitTimeoutMs`: `1800000`
+- `projects.*.policy.decisionNotesCharacters`: `16000`
+- `projects.*.policy.taskBacklogLabel`: `"backlog"`
+- `projects.*.policy.taskInputBytes`: `60000`
+- `projects.*.policy.taskReadyLabel`: `"ready"`
+- `projects.*.policy.taskWaitingLabel`: `"waiting"`
+- `projects.*.priorities`: `[{"name":"critical","rank":100,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
+- `projects.*.sinking.ageHours`: `6`
+- `projects.*.sinking.externalReturns`: `3`
+- `projects.*.sinking.ownReturns`: `3`
+<!-- defaults:end -->
+
+## Documentation checks
+
+`make docs` checks README, AGENTS, the top-level Markdown guides in docs, and
+YAML files in examples. The always-run organisation gate invokes it in local
+quick checks, full checks and selective CI. Diagnostics name file and line.
+
+YAML fences are config examples. For a fragment, annotate its insertion path
+in the fence info, for example `yaml config=projects.example`. Fragments overlay
+`examples/factory.yaml` and pass through the production config schema; standalone
+example files must satisfy the complete schema. These checks do not access the
+network or require the illustrative project's filesystem paths to exist.
+
+Shell fences contain runnable commands: verbs, flags and required fields are
+checked against the production catalog. Inline commands may describe partial syntax; their vocabulary is checked.
+Complete inline invocations with a project selector also validate required fields;
+ellipses, optional brackets and alternative values explicitly denote syntax references. Continue long shell commands with a backslash. Relative Markdown links
+must resolve on disk, including Markdown heading anchors; external URLs are not fetched.
+
+Startup selectors such as `--config` may precede the i247 verb. Every invocation
+in a shell chain is checked; quoted separators stay inside arguments and shell
+comments are ignored. GNU Make option operands are consumed before validating
+its target names. Reference-style Markdown links (full, collapsed and shortcut)
+use normalized labels; their definitions, destinations and missing explicit
+references are checked with file and line diagnostics. Code spans and fences
+are excluded from Markdown link interpretation.

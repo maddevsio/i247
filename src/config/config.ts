@@ -1,7 +1,7 @@
 import { labelSchema } from './label.js';
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
-import { maximumMetadataBudgetBytes } from '../github/body-budget.js';
+import { metadataBudgetSchema } from './metadata-budget.js';
 import { resolve } from 'node:path';
 import { statSync } from 'node:fs';
 import { z } from 'zod';
@@ -82,7 +82,7 @@ export const configSchema = z.strictObject({
     githubReadiness: z.strictObject({
       testFixture: z.boolean().default(false).describe("Isolated fixture permission boundary; never enable for live work."),
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).describe("GitHub owner/repository."),
-      metadataBudgetBytes: z.number().int().positive().max(maximumMetadataBudgetBytes).optional().describe("Managed issue metadata byte budget."),
+      metadataBudgetBytes: metadataBudgetSchema,
       progressLimitMs: z.number().int().positive().optional().describe("Age bound for reported progress in milliseconds."),
       prBody: z.strictObject({ summaryLimit: z.number().int().positive().max(1000), notesLimit: z.number().int().positive().max(1000) }).optional().describe("PR prose character limits (defaults: summary 600, notes 400)."),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/).describe("GitHub login authorized to publish managed bodies."),

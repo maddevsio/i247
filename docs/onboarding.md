@@ -20,7 +20,6 @@ node --version
 npm --version
 git --version
 make --version
-flock --version
 i247 help
 ```
 
@@ -109,14 +108,15 @@ Briefing lists entry, directory, then named documents without inlining contents.
 
 Check the printed root, language, context and route. Briefing validates config;
 it does not prove credentials, workflow availability, capacity or ownership.
-Use `make check` as the single verification command: run it locally in the
-project root before pushing; CI runs the same command on the exact SHA. Report
-the local result for that SHA. On CI failure, inspect the brief, fix the problem,
-run `make check` and push.
+Run the configured local gate (`make quick` for `ci.localCheck: quick`,
+otherwise `make check`) in the project root before pushing. CI runs `make check`
+on the exact SHA. Report the local result for that SHA. On CI failure, inspect
+the brief, fix the problem, rerun the configured local gate and push.
 The two decision criteria must name matching task outcomes; keep reviewer and
 acceptor independent from the author and coordinator. Store approved operating
 instructions in `operatingRules`, with source and expiry, rather than private chat
-memory. TODO(#174): reconcile policy placement after the config policy work lands.
+memory. Factory and project `policy` overrides follow the
+[configuration precedence](configuration.md).
 For multiple targets use [two-target.yaml](../examples/two-target.yaml).
 
 ## 4. Install the verified runtime
@@ -183,6 +183,14 @@ In the coordinator's trusted session, dry-run first, then publish:
 /srv/factory/runtime/bin/i247 task-new --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium --dry-run
 /srv/factory/runtime/bin/i247 task-new --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium
 ```
+
+Built-in priorities (higher ranks go first):
+
+<!-- defaults:start projects.*.priorities -->
+- `projects.*.priorities`: `[{"name":"critical","rank":100,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
+<!-- defaults:end -->
+
+Ready task creation requires an explicit `--priority`; there is no task priority default.
 
 Read [priority ranking and admission](task-verbs.md) before choosing a configured
 priority; the [configuration schema](../src/config/config.ts)
@@ -318,7 +326,7 @@ new commands or work authorized by this guide:
 ## Project architecture decisions
 
 Set `projects.<id>.decisions` to a catalog path relative to the project root
-(default `docs/adr`). Copy this repository's `docs/adr/template.md` and `tags.json`,
+(see [schema defaults](configuration.md#generated-schema-defaults)). Copy this repository's `docs/adr/template.md` and `tags.json`,
 and create `active/` and `archived/` directories and a static README of naming
 and supersession rules. Keep project issue URLs and evidence in the template.
 The vocabulary in `tags.json` is shared by decision tags and task area labels:

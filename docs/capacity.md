@@ -141,10 +141,10 @@ it never authorizes launches or supplies independent task evidence.
 
 ## GitHub reserve
 
-Each project accepts `capacity.github.reserve`, a non-negative integer defaulting
- to 1500 (zero disables the reserve). For example, under a project's config:
+Each project accepts `capacity.github.reserve`, a non-negative integer;
+zero disables the reserve. See [generated defaults](configuration.md#generated-schema-defaults). For example, under a project's config:
 
-```yaml
+```yaml config=projects.example
 capacity:
   github:
     reserve: 1500
@@ -165,7 +165,8 @@ Existing legacy storage is reused in place; new installations use i247. See
 
 `capacity` remains read-only. Threshold remedies use an ordered `onThreshold`
 list at provider or window scope: `[credits, reset]` or `[reset]`. Unavailable
-remedies fall back to the threshold strategy, which defaults to `notify`.
+remedies fall back to the threshold strategy; see
+[generated schema defaults](configuration.md#generated-schema-defaults).
 Crossed notify levels appear as `notice` without capping implementation or CI.
 Shipped policies stop below 1% remaining; `narrow` requires explicit opt-in.
 The coordinator relays a newly observed notice to the supervisor in one line. Credits require fresh evidence of available credit. Exhausted ordinary usage does not veto
@@ -182,7 +183,8 @@ i247 capacity-reset --project example --provider codex --role coordinator --sess
 ```
 
 Claude uses the same verb with `--provider claude`. Both re-read their provider
-before consuming. `keepResets` defaults to 1; `maxPerWindow` defaults to 1.
+before consuming. The [reset admission owner](../src/throttle/throttle-observation.ts)
+resolves `keepResets` and `maxPerWindow` fallback limits.
 Cooperating processes share a provider writer lock and durable intent ledger
 across projects and checkouts. A crossing key identifies one logical attempt;
 recovery must be observed before another crossing in the same window. The

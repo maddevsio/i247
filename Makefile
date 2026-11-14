@@ -1,7 +1,7 @@
-.PHONY: help setup dependencies build typecheck lint test conformance duplicates deadcode health quick check ci-check
+.PHONY: help setup dependencies build typecheck lint test conformance duplicates deadcode health quick check ci-check docs docs-refresh
 
 help:
-	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | typecheck | lint | test | duplicates | deadcode | health' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
+	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | typecheck | lint | test | duplicates | deadcode | health | docs | docs-refresh' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
 
 setup:
 	@sh scripts/check-prerequisites.sh
@@ -32,3 +32,6 @@ PHASE ?= gates
 ci-check: export PHASE := $(PHASE)
 ci-check:
 	@node --experimental-strip-types src/ci/ci-runner-main.ts "$$PHASE"
+
+docs docs-refresh: node_modules/.package-lock.json
+	npm run $@

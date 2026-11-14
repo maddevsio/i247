@@ -4,7 +4,7 @@ The design and per-verb baseline are recorded in
 [issue #278](https://github.com/maddevsio/i247/issues/278#issuecomment-6832260708).
 `i247 github-inventory --format json` reads the same reviewed budget rows used by
 the owning-command budget tests. Default, `--format text` and `--format json` are
-Make smoke-tested with FORMAT absent from the inherited environment. The command
+CLI smoke-tested with FORMAT absent from the inherited environment. The command
 performs no GitHub requests. Each row names one concrete fixture; pages, candidates,
 retries and lifecycle transitions can add work. The tests assert actual boundary
 transport, writes, known/unknown primary charges, AST cost and secondary weight.
@@ -31,7 +31,7 @@ cost: other sessions use the same credential. CLI subcommands may perform more
 than one HTTP request internally; their invocation count is not an HTTP trace.
 
 `capacity.github.graphqlReserve` on each project configures the GraphQL reserve
-(default 1500). Admission checks it independently of the core reserve, retaining
+(see [schema defaults](configuration.md#generated-schema-defaults)). Admission checks it independently of the core reserve, retaining
 the configured priority authority to use reserves. Equality passes; a known
 observation below the reserve refuses. Missing quota stays unknown. Capacity
 reports each bucket with its own remaining, limit, reset, reserve and status.
