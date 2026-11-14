@@ -4,17 +4,20 @@ import { readNativeIssue } from '../native/native-read.js';
 import { references } from './task-template.js';
 
 /** Keep generated provenance separate from authored requirements. */
-export function taskProvenance(repository: string, input: string, value: string | undefined, previous = '') {
+export function taskProvenance(repository: string, input: string | undefined, value: string | undefined, previous = '') {
   const numbers = references(value, 'Found in');
   if (numbers.length > 1) throw new VerbRefusal('Found in requires one finding');
-  const prior = provenanceLines(previous)[0]?.line.trim();
+  const prior = provenanceLine(previous)?.line;
   const header = numbers.length ? `Found in: #${numbers[0]}` : prior;
-  const authored = provenanceLines(input);
-  if (header && authored.length) throw new VerbRefusal(`Input line "${authored[0].line.trim()}": the tool writes Found in:; remove this line from input`);
+  let source = input ?? previous;
+  const authored = provenanceLine(source);
+  if (header && authored && input !== undefined) throw new VerbRefusal(`Input line "${authored.line}": the tool writes Found in:; remove this line from input`);
+  if (authored && input === undefined) source = source.slice(0, source.indexOf('\n') + 1) + source.slice(authored.offset + authored.line.length).replace(/^\n+/, '\n');
   for (const number of numbers) readNativeIssue(repository, number);
-  return header ? input.replace(/(## [^\n]+\n)/, `$1\n${header}\n`) : input;
+  return header ? source.replace(/(## [^\n]+\n)/, `$1\n${header}\n`) : source;
 }
 
-function provenanceLines(text: string) {
-  return markdownLines(text).filter(item => !item.code && /^\s*Found in:/.test(item.line));
+function provenanceLine(text: string) {
+  const first = markdownLines(text).slice(1).find(item => item.line.trim());
+  return first && !first.code && /^Found in:/.test(first.line) ? first : undefined;
 }

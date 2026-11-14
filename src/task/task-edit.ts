@@ -79,8 +79,8 @@ function editRequirements(context: ReturnType<typeof editInputs>, input: string,
   const { project, values, settings } = context;
   const locale = template.translations[project.language] ?? template.english;
   const validated = template.taskText(input, locale, project.policy.taskInputBytes, project.ci.localCheck);
-  const previous = issueRequirements(body);
-  const requirements = !values.text && !values['input-file'] && !values['found-in'] ? validated : provenance.taskProvenance(settings.repository, validated, values['found-in'] as string | undefined, previous);
+  const previous = issueRequirements(body).replaceAll('\r\n', '\n').trim();
+  const requirements = provenance.taskProvenance(settings.repository, values.text || values['input-file'] ? validated : undefined, values['found-in'] as string | undefined, previous);
   return requirements + '\n';
 }
 

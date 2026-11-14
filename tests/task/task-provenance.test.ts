@@ -25,3 +25,21 @@ it.each(['task-new', 'task-edit'])('documents generated headers in %s help', com
   expect(output[0]).toContain('execution status and production metadata');
   expect(output[0]).toContain('omit these headers from input');
 });
+it('keeps metadata-only provenance edits idempotent across identical retries', () => {
+  const s = editing();
+  files.writeFileSync(s.input, JSON.stringify({ project: 'example', issue: '8', state: 'auto', 'found-in': '#11' }));
+  const args = ['task-edit', '--config', s.path, '--role', 'coordinator', '--session', 'root', '--format', 'json', '--input', s.input];
+  runCli(args, text => s.output.push(text));
+  const body = s.f.issues.get(8)!.body;
+  runCli(args, text => s.output.push(text));
+  expect(s.f.issues.get(8)!.body).toBe(body);
+  expect(JSON.parse(s.output[1]).body.match(/^Found in:/gm)).toHaveLength(1);
+});
+
+it.each(['    Found in: #11', '```text\nFound in: #11\n```', 'Example:\nFound in: #11'])('preserves edit examples: %s', example => {
+  const s = editing();
+  files.writeFileSync(s.input, template.replace('New requirements.', example + '\nNew requirements.'));
+  s.run(['--found-in', '#11', '--format', 'json']);
+  const body = JSON.parse(s.output[0]).body;
+  expect(body).toContain('Found in: #11\n\n' + example);
+});

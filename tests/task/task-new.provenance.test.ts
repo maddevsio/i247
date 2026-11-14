@@ -10,14 +10,14 @@ it.each(['#2', '#3'])('refuses authored provenance on creation with --found-in %
   expect(s.output).toEqual([]);
 });
 
-it('writes one creation provenance line and ignores fenced examples', () => {
+it.each(['```text\nFound in: #3\n```', '    Found in: #3', '~~~text\nFound in: #3\n~~~', 'Example:\nFound in: #3'])('writes one creation provenance line while preserving example %s', example => {
   const s = scenario();
-  files.writeFileSync(s.input, source.replace('Create bounded tasks.', '```text\nFound in: #3\n```\nCreate bounded tasks.'));
+  files.writeFileSync(s.input, source.replace('Create bounded tasks.', example + '\nCreate bounded tasks.'));
   s.run(['--found-in', '#2']);
   const post = s.gh.mock.calls.find(call => call[1]!.includes('POST') && !call[1]!.includes('graphql'))!;
   const body = JSON.parse(String((post[2] as { input: string }).input)).body;
   expect(body.match(/^Found in: #2$/gm)).toHaveLength(1);
-  expect(body).toContain('```text\nFound in: #3\n```');
+  expect(body).toContain('Found in: #2\n\n' + example);
 });
 
 it('allows a legacy authored provenance without generated metadata', () => {
