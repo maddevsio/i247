@@ -1,0 +1,61 @@
+import type { FactoryConfig } from '../config/config.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { sense, renderSense } from '../sensors/sense.js';
+import { t3CliDriver, type SendDriver, type DigestMessage } from './schedule-driver.js';
+import { scheduleStore, type ScheduleState } from './schedule-store.js';
+
+interface Dependencies { now?: () => number; driver?: SendDriver }
+type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
+type Store = ReturnType<typeof scheduleStore>;
+type Schedule = NonNullable<FactoryConfig['projects'][string]['scheduling']>['schedules'][string];
+
+async function observe(config: FactoryConfig, project: string, settings: Schedule, role: string) {
+  const reports = await Promise.all(settings.sensors.map(id => sense(config, project, id, role)));
+  const sensors = reports.flatMap(report => report.sensors);
+  return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
+}
+
+async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,
+  context: { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver: SendDriver }) {
+  const { state, store, now, dryRun, driver } = context;
+  const threadId = config.projects[project].scheduling!.threads[role];
+  if (!threadId) throw new VerbRefusal(`Schedule ${id}: no thread for ${role}`);
+  const key = JSON.stringify([id, role, threadId]);
+  const previous = state[key];
+  if (previous?.failed) throw new VerbRefusal(`Schedule ${id}/${role}: previous delivery outcome unknown; inspect schedule.json before explicit reset`);
+  if (previous && now - previous.at < settings.intervalSeconds * 1000) return;
+  const report = await observe(config, project, settings, role);
+  const data = JSON.stringify(report.sensors.map(sensor => ({ id: sensor.id, data: sensor.data })));
+  const active = report.sensors.some(sensor => sensor.actNow);
+  const send = report.sensors.length > 0 && (settings.condition === 'threshold' ? active && !previous?.active : data !== previous?.data);
+  if (!dryRun) { state[key] = { at: now, data, active, failed: send }; store.save(state); }
+  if (!send) return;
+  const message = { role, threadId, message: `[i247 schedule:${id}] ${project}\n${renderSense(report)}` };
+  if (dryRun) return { ...message, status: 'dry-run' as const };
+  try { driver.send(message); }
+  catch { throw new VerbRefusal(`Schedule ${id}/${role}: T3 CLI delivery failed; outcome unknown; inspect schedule.json (no automatic retry)`); }
+  state[key].failed = false;
+  store.save(state);
+  return { ...message, status: 'sent' as const };
+}
+
+/** One pass only. Persist intent before a send; an uncertain send needs operator reconciliation. */
+export async function runSchedules(config: FactoryConfig, project: string, dryRun = false, dependencies: Dependencies = {}) {
+  const target = config.projects[project];
+  if (!target) throw new VerbRefusal('Unknown project');
+  const scheduling = target.scheduling;
+  if (!scheduling) throw new VerbRefusal('Project has no scheduling configuration');
+  const store = scheduleStore(target.root);
+  store.lock();
+  try {
+    const context = { state: store.read(), store, now: (dependencies.now ?? Date.now)(), dryRun, driver: dependencies.driver ?? t3CliDriver(scheduling.command) };
+    const messages: Delivery[] = [];
+    for (const [id, settings] of Object.entries(scheduling.schedules)) {
+      for (const role of new Set(settings.audience)) {
+        const result = await runAudience(config, project, id, settings, role, context);
+        if (result) messages.push(result);
+      }
+    }
+    return { version: 1, kind: 'schedule', project, dryRun, messages };
+  } finally { store.release(); }
+}

@@ -1,0 +1,37 @@
+import { expect, it, vi } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { configuration } from '../fixtures/config-fixture.js';
+import { runScheduleCli } from '../../src/schedules/schedule-cli.js';
+import { cliInput } from '../../src/cli/cli-input.js';
+
+it('runs configured schedules through flags and JSON, rendering only messages', async () => {
+  const { runCli } = await import('../../src/cli/cli.js');
+  const directory = temporaryDirectory('schedule-cli-');
+  const config = configuration();
+  config.projects.example.root = directory.path;
+  const path = directory.path + '/factory.json';
+  const request = directory.path + '/request.json';
+  config.projects.example.context = {};
+  Object.assign(config.projects.example, {
+    sensors: { custom: { command: [process.execPath, '-e', 'console.log(JSON.stringify({value:1}))'] } },
+    scheduling: { command: [process.execPath, '-e', 'if(process.argv[1]!=="thread"||process.argv[2]!=="send") process.exit(1)', '--'], threads: { implementer: 'thread' }, schedules: {
+      trial: { intervalSeconds: 1, sensors: ['custom'], audience: ['implementer'], condition: 'changed' },
+    } },
+  });
+  writeFileSync(path, JSON.stringify(config));
+  writeFileSync(request, JSON.stringify({ command: 'run', project: 'example', 'dry-run': true }));
+  try {
+    for (const format of ['text', 'json']) {
+      const write = vi.fn();
+      await runCli(['schedule', 'run', '--project', 'example', '--config', path, '--dry-run', '--format', format], write);
+      expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"status": "dry-run"' : 'dry-run · implementer');
+    }
+    await runCli(['schedule', '--config', path, '--input', request], vi.fn());
+    await runCli(['schedule', 'run', '--config', path, '--project', 'example'], vi.fn());
+
+    for (const args of [['schedule'], ['schedule', 'bad', '--config', path, '--project', 'example'], ['schedule', 'run', '--config', path]]) {
+      await expect(runScheduleCli(cliInput(args, vi.fn()))).rejects.toThrow('requires config and project');
+    }
+  } finally { vi.restoreAllMocks(); directory.remove(); }
+});

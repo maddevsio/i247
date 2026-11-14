@@ -357,3 +357,7 @@ sensors:
     command: [node, scripts/workload.mjs]
     thresholds: [{path: active, above: 4}]
 ```
+
+`i247 schedule run --project i247 [--dry-run]` performs one configured sensor
+observation/delivery pass. External timers own cadence; T3 ticks remain
+self-reminders and wake-ups. See [the cron trial and recovery guide](docs/external-schedules.md).
