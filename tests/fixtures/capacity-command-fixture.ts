@@ -26,6 +26,7 @@ export let config: ReturnType<typeof configuration>;
 export let execute: MockInstance<typeof processes.spawnSync>;
 
 beforeEach(() => {
+  vi.spyOn(processes, 'execFileSync').mockReturnValue(JSON.stringify({ total_count: 0, workflow_runs: [] }));
   vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
   vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
   directory = mkdtempSync(join(tmpdir(), 'factory-capacity-'));

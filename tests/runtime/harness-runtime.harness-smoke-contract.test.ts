@@ -53,7 +53,7 @@ it('passes generated smoke argv through the owning CLI parser and real capacity 
     await Promise.all(pending);
     expect(visited).toEqual(['briefing', 'task-status', 'pr-status', 'capacity', 'board']);
     expect(output).toHaveBeenCalledWith(expect.stringContaining('products'));
-    expect(execFileSync).toHaveBeenCalledTimes(4);
+    expect(execFileSync).toHaveBeenCalledTimes(5);
   } finally { temp.remove(); }
 });
 

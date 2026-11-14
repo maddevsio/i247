@@ -72,7 +72,7 @@ it('uses rank and issue order to name the first ungreen precedence task', () => 
 });
 
 it('applies precedence only at configured saturation and never when disabled', () => {
-  config.projects.example.ci = { runners: 2, precedence: 'cancel-when-saturated', localCheck: 'quick' };
+  config.projects.example.ci = { runners: 2, precedence: 'cancel-when-saturated', staleQueuedMinutes: 60, localCheck: 'quick' };
   vi.mocked(ci.ciSnapshot).mockReturnValue(missing());
   const previous = vi.mocked(execFileSync).getMockImplementation()!;
   let queued = 0; let running = 1; let complete = true;

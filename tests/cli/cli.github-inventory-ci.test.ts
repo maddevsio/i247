@@ -17,6 +17,7 @@ it('binds exact-head pinned CI and explicit dispatch with no existing run', () =
   const args = ['--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'feature'];
   const pull = { number: 17, state: 'open', head: { sha: candidateSha }, merge_commit_sha: null };
   reply(pull, run, { total_count: 1, jobs: [job] });
+  reply(...Array.from({ length: 5 }, () => ({ total_count: 0, workflow_runs: [] })));
   assertBudget('pinned exact-head CI', () => runCli(['ci-status', ...args, '--run', '42'], () => {}));
   reply(pull, { total_count: 0, workflow_runs: [] }, { head: { sha: candidateSha }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
   // Dispatch uses the same boundary, with opaque gh workflow internals kept unknown.

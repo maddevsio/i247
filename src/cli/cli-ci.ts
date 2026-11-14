@@ -1,3 +1,4 @@
+import { ciOccupancyReport } from '../ci/ci-occupancy.js';
 import { progressQuiet } from './command-progress.js';
 import * as ciBrief from '../ci/ci-brief.js';
 import * as ciWait from '../ci/ci-wait.js';
@@ -27,7 +28,7 @@ export function showCliCi(context: CliContext) {
   const request = { sha: values.sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project };
   const finish = (snapshot: ReturnType<typeof ci.ciSnapshot>) => {
     const next = ci.ciNext(snapshot, values.ref ?? '', snapshot.pr);
-    const result = { brief: ciBrief.ciActionableBrief(snapshot, next), ...snapshot, next };
+    const result = { brief: ciBrief.ciActionableBrief(snapshot, next), ...snapshot, next, ci_occupancy: ciOccupancyReport(config, values.project) };
     output(result, () => cliOutput.renderCi(result));
   };
   if (values.wait) return ciWait.waitForCi(config, request, message => { if (!progressQuiet()) process.stderr.write(message); }).then(snapshot => {
