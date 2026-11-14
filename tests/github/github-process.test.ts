@@ -114,18 +114,19 @@ const parallelPaths: [string, string, string] = [
   'repos/org/repo/actions/runs/1/attempts/1/jobs?per_page=100',
 ];
 
-it('admits and accounts for three bounded REST reads while decoding included headers', () => {
-  const replies = parallelPaths.map(() => ({ status: 0, stdout: 'HTTP/2 200\r\nX-RateLimit-Remaining: 100\r\n\r\n{}', stderr: '' }));
+it.each([1, 3, 4])('admits and accounts for %s bounded REST reads while decoding included headers', count => {
+  const paths = Array.from({ length: count }, (_, index) => parallelPaths[index % parallelPaths.length]);
+  const replies = paths.map(() => ({ status: 0, stdout: 'HTTP/2 200\r\nX-RateLimit-Remaining: 100\r\n\r\n{}', stderr: '' }));
   vi.mocked(child.execFileSync).mockImplementation(() => {
-    expect(changeGithubLimits(state => state.slots.filter(slot => slot.pid === process.pid))).toHaveLength(3);
+    expect(changeGithubLimits(state => state.slots.filter(slot => slot.pid === process.pid))).toHaveLength(count);
     return JSON.stringify(replies);
   });
   withGithubCommand(() => {
-    expect(parallelGithubReads(parallelPaths)).toEqual([{}, {}, {}]);
-    expect(commandAccounting()).toMatchObject({ rest: 3, graphql: 0, writes: 0 });
+    expect(parallelGithubReads(paths)).toEqual(paths.map(() => ({})));
+    expect(commandAccounting()).toMatchObject({ rest: count, graphql: 0, writes: 0 });
     expect(changeGithubLimits(state => state.slots.filter(slot => slot.pid === process.pid))).toHaveLength(0);
   });
-  expect(child.execFileSync).toHaveBeenCalledWith(process.execPath, [expect.stringContaining('github-parallel-main.js')], expect.objectContaining({ timeout: 35000, input: JSON.stringify(parallelPaths), maxBuffer: 4 * 1024 * 1024 }));
+  expect(child.execFileSync).toHaveBeenCalledWith(process.execPath, [expect.stringContaining('github-parallel-main.js')], expect.objectContaining({ timeout: 35000, input: JSON.stringify(paths), maxBuffer: 4 * 1024 * 1024 }));
 });
 
 it('starts every child before waiting and preserves timeout failures without executing writes', async () => {

@@ -340,8 +340,11 @@ a leading `---` line detects Markdown; otherwise input is JSON. Use
 Prefer front matter + Markdown for long text and JSON for short requests.
 
 `i247 sense --project i247 [--sensor capacity|board|conflicts]` observes sensors
-in text or `--format json`. Built-ins reuse capacity, readiness board and conflict
-hotspot readers. Each result includes its output schema, observation time, data,
+in compact text (one line per sensor) or `--format json`. An all-sensor read
+starts independent observations with a 10-second budget each; slow readers return
+`pending/slow` with unknown act-now state. Built-ins reuse capacity, readiness board
+and conflict hotspot readers. Board observes recent workflow runs once for all PRs;
+CI outside that bounded observation remains unknown and points to `ci-status`. Each result includes its output schema, observation time, data,
 `actNow` and crossed thresholds. Unknown capacity remains unknown.
 
 Projects can configure `sensors` by ID. Omitted built-ins are enabled; `enabled:

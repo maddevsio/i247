@@ -1,0 +1,30 @@
+import { expect, it, vi } from 'vitest';
+import { execFile } from 'node:child_process';
+import { sensorProcess } from '../../src/sensors/sensor-process.js';
+import { configuration } from '../fixtures/config-fixture.js';
+vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
+
+it('bounds the real process boundary, supplies config over stdin and parses observations', async () => {
+  const end = vi.fn();
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
+    expect(args[2]).toMatchObject({ timeout: 10000, maxBuffer: 1048576 });
+    const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void;
+    callback(null, '{"tasks":3}', 'github calls: 2 (writes 0)\n');
+    return { stdin: { end } } as never;
+  });
+  expect(await sensorProcess(configuration(), 'example', 'board')).toEqual({ tasks: 3 });
+  expect(JSON.parse(end.mock.calls[0][0]).sensor).toBe('board');
+  expect(stderr).toHaveBeenCalledWith(expect.stringContaining('sensor board: github calls: 2'));
+  stderr.mockRestore();
+});
+
+it('propagates process deadlines and malformed results without raw child diagnostics', async () => {
+  for (const error of [Object.assign(new Error('deadline'), { killed: true }), null]) {
+    vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
+      (args[3] as (error: Error | null, stdout: string, stderr: string) => void)(error, 'bad', '');
+      return { stdin: { end: vi.fn() } } as never;
+    });
+    await expect(sensorProcess(configuration(), 'example', 'board')).rejects.toThrow();
+  }
+});
