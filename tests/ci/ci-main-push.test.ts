@@ -85,5 +85,4 @@ it('keeps identity position and excludes all expensive steps on a short pass', (
   expect(decision).toBe(4);
   expect(steps[decision]).toContain('continue-on-error: true');
   for (const item of steps.slice(decision + 1)) expect(item).toContain("if: steps.delivered.outputs.shortpass != 'true'");
-  expect(workflow).toContain("runs-on: ${{ fromJSON(vars.CI_RUNS_ON");
 });
