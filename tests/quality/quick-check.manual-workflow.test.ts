@@ -21,7 +21,7 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(workflow.on.workflow_dispatch.inputs.expected_base.type).toBe('string');
   expect(steps.find(step => step.name === 'conformance')!.if).toBe("steps.plan.outputs.conformance == 'true'");
   expect(steps[0].with?.['fetch-depth']).toBe(0);
-  expect(steps.find(step => step.name === 'Verify candidate identity')?.run).toBe('make ci-check PHASE=identity');
+  expect(steps.find(step => step.name?.includes('Verify candidate identity'))?.run).toBe('make ci-check PHASE=identity');
   expect(steps.find(step => step.name === 'plan')).toMatchObject({ id: 'plan', run: 'make ci-check PHASE=plan' });
   const install = steps.find(step => step.name === 'Install locked dependencies')!;
   const gates = ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build'];
@@ -38,7 +38,7 @@ it('keeps stable required job, explicit title inputs and one always-generated st
     expect(step.env?.NAPI_RS_FORCE_WASI).toBe('error');
     expect(step.run).toContain('set -euo pipefail');
   }
-  expect(steps.findIndex(step => step.name === 'Verify candidate identity')).toBeLessThan(steps.findIndex(step => step.id === 'local'));
+  expect(steps.findIndex(step => step.name?.includes('Verify candidate identity'))).toBeLessThan(steps.findIndex(step => step.id === 'local'));
   expect(steps.indexOf(install)).toBeLessThan(steps.findIndex(step => step.name === 'adr'));
   expect(steps.find(step => step.uses === 'actions/setup-node@v4')?.with).toEqual({ 'node-version': '22' });
   expect(steps.find(step => step.name === 'Generated check summary')).toMatchObject({ if: 'always()', run: 'make ci-check PHASE=summary' });
@@ -71,5 +71,20 @@ it('retains the tuple title and selects the exact merge artifact before identity
   expect(exact.run).toContain('git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"');
   expect(exact.run).toContain('git checkout --detach "$EXPECTED_MERGE"');
   expect(steps.indexOf(exact)).toBeGreaterThan(0);
-  expect(steps.indexOf(exact)).toBeLessThan(steps.findIndex(step => step.name === 'Verify candidate identity'));
+  expect(steps.indexOf(exact)).toBeLessThan(steps.findIndex(step => step.name?.includes('Verify candidate identity')));
+});
+
+
+it('keeps the short title and full input identity separate', async () => {
+  const { mergeResultTitle } = await import('../../src/ci/ci-merge-result.js');
+  const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
+  const inputs = { candidate_pr: '17', expected_merge: 'c'.repeat(40), expected_sha: 'a'.repeat(40), expected_base: 'b'.repeat(40),
+    merge_short_sha: 'ccccccc', candidate_short_sha: 'aaaaaaa', base_short_sha: 'bbbbbbb' };
+  const format = /format\('([^']+)', ([^)]+)\)/.exec(workflow['run-name'])!;
+  const args = format[2].split(', ').map((key: string) => inputs[key.replace('inputs.', '') as keyof typeof inputs]);
+  expect(format[1].replace(/\{(\d+)\}/g, (_: string, index: string) => args[Number(index)]))
+    .toBe(mergeResultTitle('17', inputs.expected_merge, inputs.expected_sha, inputs.expected_base));
+  const step = workflow.jobs.check.steps.find((item: { run?: string }) => item.run === 'make ci-check PHASE=identity');
+  expect(step.name).toContain('inputs.expected_merge, inputs.expected_sha, inputs.expected_base');
+  expect(step['timeout-minutes']).toBe(5);
 });

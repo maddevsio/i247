@@ -223,7 +223,7 @@ it('persists merge/base binding across restarts and dispatches only CI after bas
   const initial = { ...missing, identity: 'merge-result' as const, tested_sha: merge, base_sha: base };
   dispatchCi(config, 'example', 17, candidateSha, 'feature', initial);
   expect(requests()).toHaveLength(1);
-  expect(requests()[0][1]).toEqual(expect.arrayContaining(['--field', `expected_merge=${merge}`, `expected_base=${base}`]));
+  expect(requests()[0][1]).toEqual(expect.arrayContaining(['--field', `expected_merge=${merge}`, `expected_base=${base}`, '--field', `merge_short_sha=${merge.slice(0, 7)}`, '--field', `base_short_sha=${base.slice(0, 7)}`]));
   const intent = JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + intents()[0], 'utf8'));
   expect(intent).toMatchObject({ merge, base, sha: candidateSha, phase: 'workflow-request-uncertain' });
   dispatchCi(config, 'example', 17, candidateSha, 'feature', initial);

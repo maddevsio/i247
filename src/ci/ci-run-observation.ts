@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ciApi } from './ci-api.js';
 import { ciResult, jobSchema, runSchema, sha, type CiEvidence, type CiInput, type CiJob } from './ci-evidence.js';
-import { requiredJobResult, runIdentityRefusal } from './ci-run-verdict.js';
+import { mergeInputRefusal, requiredJobResult, runIdentityRefusal } from './ci-run-verdict.js';
 
 export type RunObservation = { source: { repository: string; workflow: string }; root: string; input: CiInput; testedSha: string; evidence: CiEvidence; required: string[]; completedJobs: Map<string, CiJob[]> };
 
@@ -33,6 +33,10 @@ export function inspectRun(context: RunObservation, runId: string) {
   evidence.jobs = [...collection.jobs].sort((a, b) => a.id - b.id);
   if (collection.total_count !== collection.jobs.length) return finish('unavailable', 'incomplete_jobs');
   if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== (input.mode === 'merge-result' ? run.head_sha : testedSha))) return finish('stale', 'job_identity_mismatch');
+  if (input.mode === 'merge-result') {
+    const mismatch = mergeInputRefusal(run, collection.jobs.filter(job => required.includes(job.name)), input, testedSha, evidence.base_sha!);
+    if (mismatch) return finish(run.status === 'completed' ? 'stale' : 'pending', mismatch);
+  }
   if (run.status === 'completed' && collection.jobs.every(job => job.status === 'completed')) completedJobs.set(key, evidence.jobs);
   return requiredJobResult(evidence, run, collection.jobs, required);
 }

@@ -24,5 +24,12 @@ export function requiredJobResult(evidence: CiEvidence, run: CiRun, collection: 
  }
 
 function matchesMergeRun(run: CiRun, input: CiInput, tested: string, base: string | null) {
-  return base !== null && run.event === 'workflow_dispatch' && run.display_title === mergeResultTitle(input.pr, tested, input.sha, base);
+  return base !== null && run.event === 'workflow_dispatch' && [true, false].some(short => run.display_title === mergeResultTitle(input.pr, tested, input.sha, base, short));
+}
+
+/** The native step name exposes the full dispatch inputs, independent of title prefixes. */
+export function mergeInputRefusal(run: CiRun, jobs: CiJob[], input: CiInput, tested: string, base: string) {
+  if (run.display_title === mergeResultTitle(input.pr, tested, input.sha, base, false)) return null;
+  const name = `Verify candidate identity · ${mergeResultTitle(input.pr, tested, input.sha, base, false)}`;
+  return jobs.some(job => job.steps?.some(step => step.name === name && step.conclusion === 'success')) ? null : 'merge_result_identity_mismatch';
 }

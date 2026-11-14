@@ -49,7 +49,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
         if (precedence) {
           cancelPriorityRuns(config, projectId, pr);
         }
-        const fields = { expected_sha: sha, ...candidateTitle(sha, ref, String(pr)), ...(initial.identity === 'merge-result' ? { expected_merge: initial.tested_sha!, expected_base: initial.base_sha! } : {}) };
+        const fields = { expected_sha: sha, ...candidateTitle(sha, ref, String(pr)), ...(initial.identity === 'merge-result' ? { expected_merge: initial.tested_sha!, expected_base: initial.base_sha!, merge_short_sha: initial.tested_sha!.slice(0, 7), base_short_sha: initial.base_sha!.slice(0, 7) } : {}) };
         const pending = path + '.request';
         writeFileSync(pending, JSON.stringify({ ...binding, phase: 'workflow-request-uncertain' }), { mode: 0o600, flush: true });
         renameSync(pending, path);
