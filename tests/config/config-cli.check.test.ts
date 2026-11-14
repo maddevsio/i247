@@ -10,6 +10,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 it.each([
   ['unknown key', 'projects.example.ci.invented', (c: ReturnType<typeof configuration>) => Object.assign(c.projects.example.ci, { invented: true })],
+  ['unknown variant key', 'projects.example.operational.invented', (c: ReturnType<typeof configuration>) => { c.projects.example.operational = { driver: 'file', path: '.state/operational.yaml', invented: true } as never; }],
   ['wrong type', 'projects.example.ci.runners', (c: ReturnType<typeof configuration>) => Object.assign(c.projects.example.ci, { runners: 'two' })],
   ['dangling role', 'projects.example.githubReadiness.decisions.review.roles[0]', (c: ReturnType<typeof configuration>) => { c.projects.example.githubReadiness!.decisions!.review.roles = ['missing']; }],
   ['missing profile', 'roles.implementer.profile', (c: ReturnType<typeof configuration>) => { c.roles.implementer.profile = 'missing'; }],

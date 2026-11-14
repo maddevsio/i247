@@ -15,7 +15,7 @@ const unique = <T>(values: T[]) => new Set(values).size === values.length;
 const nonempty = <T>(values: Record<string, T>) => Object.keys(values).length > 0;
 const ciSource = z.strictObject({
   repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).describe("GitHub owner/repository."),
-  workflow: z.string().regex(/^[A-Za-z0-9_.-]+\.ya?ml$/).describe("Candidate verification workflow filename."),
+  workflow: z.string().regex(/^[A-Za-z0-9_.-]+\.ya?ml$/).meta({ examples: ['check.yml'] }).describe("Candidate verification workflow filename."),
   requiredJobs: z.array(z.string().trim().min(1)).min(1).refine(unique, 'Required jobs must be unique').describe("Jobs required from the candidate workflow."),
 });
 
@@ -141,7 +141,7 @@ export type FactoryConfig = z.infer<typeof configSchema>;
 /** Parse trusted factory configuration and reject invalid topology before command execution. */
 export function parseConfig(input: unknown, baseDirectory = process.cwd()): FactoryConfig {
   const parsed = configSchema.safeParse(input);
-  if (!parsed.success) throw schemaConfigError(parsed.error, configSchema);
+  if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, input);
   const config = parsed.data;
   if (Object.hasOwn(config.roles, 'root')) configProblem('roles.root', 'Role root was renamed; use supervisor', 'The supervisor role name', 'supervisor');
   validateConfigReferences(config, baseDirectory);

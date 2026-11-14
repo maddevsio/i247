@@ -34,7 +34,7 @@ export function applyOperational(config: FactoryConfig, project: string, values:
     target[parts.at(-1)!] = value;
   }
   const parsed = configSchema.safeParse(changed);
-  if (!parsed.success) throw schemaConfigError(parsed.error, configSchema);
+  if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, changed);
   return parsed.data;
 }
 
