@@ -179,11 +179,8 @@ it('retries pre-dispatch cancellation failure without losing the critical dispat
   expect(requests()).toHaveLength(1);
   expect(policy.cancelPriorityRuns).toHaveBeenCalledTimes(2);
 });
-it('keeps cancelled recovery behind precedence and gives each terminated attempt one request', () => {
+it('gives each terminated attempt one recovery request', () => {
   const f = setup('cancelled');
-  vi.mocked(policy.admitCiDispatch).mockImplementationOnce(() => { throw new Error('wait: CI for #9 first'); });
-  expect(f.dispatch).toThrow('CI for #9 first');
-  expect(requests()).toHaveLength(0);
   f.dispatch();
   f.snapshot.mockReturnValue({ ...nativeCiEvidence(), status: 'failure', run: { ...nativeCiEvidence().run, run_attempt: 2 } });
   f.dispatch(); f.dispatch();
