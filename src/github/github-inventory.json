@@ -171,14 +171,14 @@
     "verb": "capacity",
     "fixture": "tests/github/github-process.capacity-cli.test.ts",
     "scenario": "capacity both quota buckets",
-    "REST": 8,
+    "REST": 3,
     "GraphQL": 0,
-    "coreCost": 5,
+    "coreCost": 0,
     "coreUnknown": false,
     "graphqlCost": 0,
     "graphqlUnknown": false,
     "estimatedGraphqlCost": 0,
-    "secondaryCost": 8,
+    "secondaryCost": 3,
     "writes": 0
   },
   {

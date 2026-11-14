@@ -1,13 +1,11 @@
-vi.mock('node:child_process', async importOriginal => {
-  const actual = await importOriginal<typeof import('node:child_process')>();
-  return { ...actual, spawnSync: vi.fn(), execFileSync: vi.fn() };
-});
+vi.mock('node:child_process', { spy: true });
 import * as processes from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, vi, type MockInstance } from 'vitest';
 import * as githubProcess from '../../src/github/github-process.js';
+import * as observation from '../../src/pr/pr-observation.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import { configuration } from './fixture.js';
 
@@ -29,7 +27,7 @@ export let config: ReturnType<typeof configuration>;
 export let execute: MockInstance<typeof processes.spawnSync>;
 
 beforeEach(() => {
-  vi.spyOn(processes, 'execFileSync').mockReturnValue(JSON.stringify({ total_count: 0, workflow_runs: [] }));
+  vi.spyOn(observation, 'github').mockReturnValue({ total_count: 0, workflow_runs: [] });
   vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
   vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
   directory = mkdtempSync(join(tmpdir(), 'factory-capacity-'));
