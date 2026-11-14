@@ -1,4 +1,7 @@
-vi.mock('node:child_process', { spy: true });
+vi.mock('node:child_process', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:child_process')>();
+  return { ...actual, spawnSync: vi.fn(), execFileSync: vi.fn() };
+});
 import * as processes from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
