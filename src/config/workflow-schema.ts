@@ -1,0 +1,22 @@
+import { z } from 'zod';
+
+const id = z.string().regex(/^[a-z][a-z0-9_-]*$/);
+const text = z.string().trim().min(1);
+const criterion = z.string().regex(/^[A-Z][A-Z0-9-]+$/);
+
+/** Descriptive process only; conditions are guidance, never executable expressions. */
+export const workflowSchema = z.strictObject({
+  initial: id.describe('Stage at which an assigned task starts.'),
+  stages: z.record(id, z.strictObject({
+    owner: z.union([
+      z.strictObject({ roles: z.array(id).min(1).describe('Configured role IDs owning the stage.') }),
+      z.strictObject({ decision: id.describe('Existing githubReadiness.decisions key; supplies roles and criterion.') }),
+      z.strictObject({ coordinator: z.literal(true).describe('Use topology.coordinator.') }),
+    ]).describe('Stage ownership references existing configuration.'),
+    entry: z.array(text).min(1).describe('All entry conditions, as human-readable guidance.'),
+    output: text.describe('Expected stage result, including non-criterion outputs such as delivery.'),
+    criteria: z.array(criterion).default([]).describe('Existing taskDefaults.outcomes IDs; decision owners inherit their criterion.'),
+    terminal: z.boolean().default(false).describe('Whether this stage ends the process.'),
+    transitions: z.array(z.strictObject({ to: id.describe('Destination stage ID.'), when: text.describe('Condition permitting this transition.') })).default([]).describe('Allowed forward and return paths.'),
+  })).refine(stages => Object.keys(stages).length > 0, 'At least one workflow stage is required'),
+}).describe('Declarative workflow description; existing tools do not execute it yet.');

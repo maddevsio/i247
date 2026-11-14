@@ -1,3 +1,4 @@
+import { validateWorkflow } from './workflow-validation.js';
 import { resolve } from 'node:path';
 import { statSync } from 'node:fs';
 import type { FactoryConfig } from './config.js';
@@ -25,6 +26,7 @@ export function validateConfigReferences(config: FactoryConfig, baseDirectory: s
       }
     }
     validateDecisions(config, project, path);
+    validateWorkflow(config, project, `${path}.workflow`);
   }
   if (config.capacitySource) {
     config.capacitySource.cwd = resolve(baseDirectory, config.capacitySource.cwd);
