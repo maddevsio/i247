@@ -57,13 +57,21 @@ The adapter keeps publication guards, merge/readback, branch
 cleanup, issue closure, durable delivery recording, label refresh and dependent
 promotion in their existing order. Its owned readiness query reads the candidate,
 issue decision metadata, live default-base comparison and head check suites in
-one GraphQL request (176 bounded connection nodes, estimated one primary point).
+one GraphQL request (1459 bounded connection nodes, estimated one primary point).
 Large connections fall back to the previous paginated readers and their existing
 refusals; inconsistent candidate identities refuse. Native CI
 retains the independent REST job-attempt membership verification used by the board;
 GraphQL CheckRun does not expose an attempt. With `head-contains-base`, the normal candidate snapshot uses at most two
 calls for its readiness snapshot: one GraphQL query and one REST attempt-membership check.
-Delivery also reads the complete PR file list before publication; workflow changes
+The snapshot also includes bounded file paths, live-base check suites, generated
+merge parents and factory refs. Complete added/modified/deleted paths establish
+the workflow-scope preflight; other changes, workflow paths and incomplete file
+connections retain the complete REST file reader. Receipt retirement reuses the
+observed issue body, retaining pre-write comparison and readback. Merge-result
+success uses the same tuple and title checks plus independent REST attempt
+membership, giving the normal readiness phase two sequential requests. Other
+verdicts retain the existing CI reader and refusal guidance. Delivery reads the
+complete PR file list when the snapshot cannot establish the scope preflight; workflow changes
 add a read of the active token OAuth scope header. Known missing workflow scope
 refuses before writes. Merge refusals report invocation write requests and whether
 each completed or has an unknown outcome. The default

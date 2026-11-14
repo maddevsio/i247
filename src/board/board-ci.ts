@@ -1,3 +1,4 @@
+import { mergeResultTitle } from '../ci/ci-merge-result.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { z } from 'zod';
 import { ciEvidence, ciResult, jobSchema, requestSchema, runSchema } from '../ci/ci-evidence.js';
@@ -8,16 +9,16 @@ import type { ReadinessConfig } from '../pr/pr-observation.js';
 
 export class BoardCiObservationError extends Error {}
 
-const workflowRun = z.object({ url: z.string(), event: z.string(), runAttempt: z.number().int().positive(), createdAt: z.string(), updatedAt: z.string(), file: z.object({ path: z.string() }), workflow: z.object({ name: z.string() }) });
+const workflowRun = z.object({ url: z.string(), event: z.string(), runAttempt: z.number().int().positive(), createdAt: z.string(), updatedAt: z.string(), displayTitle: z.string().optional(), file: z.object({ path: z.string() }), workflow: z.object({ name: z.string() }) });
 const check = z.object({ name: z.string(), status: z.string(), conclusion: z.string().nullable(), startedAt: z.string().nullable(), completedAt: z.string().nullable(), detailsUrl: z.string().nullable(), url: z.string() });
-const suite = z.object({ app: z.object({ slug: z.string() }).nullable(), status: z.string(), conclusion: z.string().nullable(), createdAt: z.string(), updatedAt: z.string(), workflowRun: workflowRun.nullable(), checkRuns: boardConnection(check) });
+const suite = z.object({ head: z.string().optional(), app: z.object({ slug: z.string() }).nullable(), status: z.string(), conclusion: z.string().nullable(), createdAt: z.string(), updatedAt: z.string(), workflowRun: workflowRun.nullable(), checkRuns: boardConnection(check) });
 const commit = z.object({ oid: z.string(), checkSuites: boardConnection(suite) });
 type Suite = z.infer<typeof suite>;
 
 function candidateRun(row: Suite, sha: string) {
   const run = row.workflowRun!;
   const id = Number(run.url.split('/').at(-1));
-  return runSchema.parse({ id, head_sha: sha, head_branch: '', path: run.file.path, event: run.event.toLowerCase(), run_attempt: run.runAttempt,
+  return runSchema.parse({ display_title: run.displayTitle, id, head_sha: sha, head_branch: '', path: run.file.path, event: run.event.toLowerCase(), run_attempt: run.runAttempt,
     status: row.status.toLowerCase(), conclusion: row.conclusion?.toLowerCase() ?? null, created_at: run.createdAt, updated_at: run.updatedAt, html_url: run.url });
 }
 
@@ -33,21 +34,22 @@ function attemptJobs(settings: Pick<ReadinessConfig, 'repository'>, run: z.infer
   });
 }
 
-export function boardCi(settings: Pick<ReadinessConfig, 'repository' | 'requiredChecks' | 'ciSource'>, sha: string, payload: unknown) {
-  const input = requestSchema.parse({ sha });
+export function boardCi(settings: Pick<ReadinessConfig, 'repository' | 'requiredChecks' | 'ciSource'>, sha: string, payload: unknown, merge?: { pr: number; base: string; merge: string; ref: string }) {
+  const input = requestSchema.parse({ sha, ...(merge ? { mode: 'merge-result', pr: String(merge.pr) } : {}) });
   const { evidence, source, required } = ciEvidence(settings, { sha }, input);
   if (!source) return ciResult(evidence, 'unavailable', 'unconfigured');
   const data = commit.parse(payload);
   if (data.oid !== sha) throw new BoardCiObservationError('Board CI head changed');
-  evidence.tested_sha = sha;
+  evidence.tested_sha = merge?.merge ?? sha;
+  if (merge) { evidence.base_sha = merge.base; evidence.base_ref = merge.ref; }
   const runs = data.checkSuites.nodes.filter(row => row.app?.slug === 'github-actions' && row.workflowRun && row.workflowRun.file.path === `.github/workflows/${source.workflow}`)
-    .map(row => candidateRun(row, sha)).filter(run => ['push', 'workflow_dispatch'].includes(run.event)).sort((a, b) => b.id - a.id);
+    .map(row => candidateRun(row, row.head ?? sha)).filter(run => ['push', 'workflow_dispatch'].includes(run.event)).filter(run => !merge || run.event === 'workflow_dispatch' && run.display_title === mergeResultTitle(String(merge.pr), merge.merge, sha, merge.base)).sort((a, b) => b.id - a.id);
   const checks = data.checkSuites.nodes.flatMap(row => row.checkRuns.nodes);
   const successful = runs.filter(run => run.status === 'completed' && run.conclusion === 'success');
   let prior: ReturnType<typeof ciResult> | undefined;
   for (const run of [...successful, ...runs.filter(run => !successful.includes(run))]) {
     evidence.run = run;
-    evidence.jobs = attemptJobs(settings, run, sha, checks);
+    evidence.jobs = attemptJobs(settings, run, run.head_sha, checks);
     const result = requiredJobResult(evidence, run, evidence.jobs, required);
     if (result.status === 'success') return result;
     if (!prior || result.status === 'pending') prior = result;

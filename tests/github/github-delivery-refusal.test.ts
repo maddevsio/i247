@@ -16,6 +16,11 @@ it.each(['repo', '', 'repo, workflow', null, 'rename'])('checks the active OAuth
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   const start = vi.mocked(child.execFileSync).mock.calls.length;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (args?.[1] === 'graphql') {
+      const result = JSON.parse(transport(command, args, options) as string);
+      if (result.data.repository.pullRequest) result.data.repository.pullRequest.files.nodes = [{ path: '.github/workflows/check.yml', changeType: 'MODIFIED' }];
+      return JSON.stringify(result);
+    }
     if (String(args?.[1]).includes('/files?')) return JSON.stringify([{ filename: scopes === 'rename' ? 'archived/check.yml' : '.github/workflows/check.yml', previous_filename: '.github/workflows/check.yml' }]);
     if (args?.[1] === 'repos/maddevsio/i247' && args.includes('--include')) return scopes === null ? 'HTTP/2 200\r\n\r\n{"default_branch":"main"}' : `HTTP/2 200\r\nX-OAuth-Scopes: ${scopes}\r\n\r\n{"default_branch":"main"}`;
     return transport(command, args, options);

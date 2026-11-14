@@ -12,7 +12,7 @@ export function legacyDeliverySnapshot(settings: observation.ReadinessConfig, pr
   const head = z.object({ head: z.object({ sha: z.literal(facts.pull.head.sha), ref: z.string(), repo: z.object({ full_name: z.string() }) }) })
     .parse(observation.github(`repos/${settings.repository}/pulls/${pr}`)).head;
   const ci = settings.outcomes.some(row => row.source === 'ci') && !(facts.pull.merged && settings.delivery.freshness === 'merge-result') ? knownCi?.get(head.sha) ?? ciSnapshot(settings, { sha: head.sha, ...(settings.delivery.freshness !== 'head-contains-base' ? { pr: String(pr) } : {}) }) : null;
-  return { facts, head, ci };
+  return { facts, head, ci, issueBody: undefined, workflowSafe: false };
 }
 
 export function incompleteDeliverySnapshot(error: unknown) {
