@@ -42,5 +42,25 @@
         ]
       }
     }
+  },
+  {
+    "verb": "schedule",
+    "name": "missing scheduling configuration",
+    "kind": "refusal",
+    "args": [
+      "run",
+      "--config",
+      "config.json",
+      "--project",
+      "example"
+    ],
+    "files": {
+      "$fixture": "684e7fc5ddd81f20"
+    },
+    "transport": [],
+    "expected": {
+      "exit": 2,
+      "stderr": "Project has no scheduling configuration"
+    }
   }
 ]
