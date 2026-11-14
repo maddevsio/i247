@@ -1,4 +1,7 @@
 version: 1
+policy:
+  ciWaitInitialMs: 30000
+  ciWaitMaxMs: 30000
 projects:
   i247:
     operational: { driver: github-variables }

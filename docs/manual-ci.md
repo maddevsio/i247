@@ -9,6 +9,9 @@ For this repository's default configuration:
 i247 ci-status --project i247 --sha <full-head-sha> --pr <number> --ref <feature-branch>
 ```
 
+Use `ci-status --wait` to wait for a pending run. The i247 policy polls every
+30 seconds; use this command for CI observation instead of ad hoc polling.
+
 Read the returned `next` action:
 
 - `verified-green`: reuse this exact-SHA result.
