@@ -15,9 +15,10 @@ export const jobSchema = z.object({
   started_at: timestamp.nullable(), completed_at: timestamp.nullable(),
   html_url: z.url(), runner_name: z.string().nullable(), labels: z.array(z.string()),
 });
+export const ciModeSchema = z.enum(['head', 'pr-merge', 'merge-result']);
 export const requestSchema = z.object({
   sha, run: z.string().regex(/^[1-9][0-9]*$/).or(z.literal('')).default(''),
-  mode: z.enum(['head', 'pr-merge', 'merge-result']).default('head'),
+  mode: ciModeSchema.default('head'),
   pr: z.string().regex(/^[1-9][0-9]*$/).or(z.literal('')).default(''),
 }).refine(input => input.mode !== 'pr-merge' || input.pr !== '' && input.run !== '', 'pr-merge requires PR and run').refine(input => input.mode !== 'merge-result' || input.pr !== '', 'merge-result requires PR');
 export type Status = 'no-run' | 'pending' | 'success' | 'failure' | 'cancelled' | 'stale' | 'unavailable';
