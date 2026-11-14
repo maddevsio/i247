@@ -16,7 +16,7 @@ function resultOperation(context: ReceiptContext, input: Extract<OwnedVerbInput,
   observations.ci.set(pull!.head.sha, ci);
   const evidence = [pull!.html_url, ...(ci.status === 'success' ? [ci.run!.html_url] : [])];
   return { ...common, action: 'progress', pr: input.pr, workCycle: assignment!.workCycle, progress: { sha: pull!.head.sha, reason: summary, ...(input.notes === undefined ? {} : { notes }), ...(input.acEvidence === undefined ? {} : { acEvidence: input.acEvidence }),
-        next: 'Independent review and acceptance of this candidate', trigger: 'Current candidate decision', evidence, slices: [],
+        next: settings.workflow ? `Follow workflow: ${settings.workflow.stages[settings.workflow.initial].transitions.map(edge => `${edge.to} (${settings.workflow!.stages[edge.to].roles.join(', ')}): ${edge.when}`).join('; ')}` : 'Independent review and acceptance of this candidate', trigger: 'Current candidate decision', evidence, slices: [],
         outcomes: settings.outcomes.filter(row => row.source === 'result' && assignment!.scope.includes(row.id)).map(row => ({ id: row.id, verdict: 'passed', summary: input.summary, evidence })) } };
 }
 

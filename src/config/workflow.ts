@@ -18,3 +18,20 @@ export function readWorkflow(config: FactoryConfig, project: Project) {
     })),
   };
 }
+
+export type Workflow = NonNullable<ReturnType<typeof readWorkflow>>;
+
+/** Follow configured forward edges once; return edges retain the existing evidence cycle. */
+export function workflowStages(model: Workflow) {
+  const seen = new Set<string>();
+  const ordered: (Workflow['stages'][string] & { id: string })[] = [];
+  function visit(id: string) {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const stage = model.stages[id];
+    ordered.push({ ...stage, id });
+    stage.transitions.forEach(edge => visit(edge.to));
+  }
+  visit(model.initial);
+  return ordered;
+}

@@ -1,0 +1,129 @@
+import { run, verbState, data } from '../fixtures/task-verb-fixture.js';
+import * as fs from 'node:fs';
+import { parse } from 'yaml';
+import { parseConfig } from '../../src/config/config.js';
+
+function alternative() {
+  const f = verbState.f;
+  const alternative = parseConfig(parse(fs.readFileSync('tests/fixtures/workflow-no-acceptor.yaml', 'utf8')));
+  const project = alternative.projects.compact;
+  const settings = f.config.projects.example.githubReadiness!;
+  Object.assign(settings, { decisions: project.githubReadiness!.decisions, taskDefaults: project.githubReadiness!.taskDefaults });
+  f.config.projects.example.workflow = project.workflow;
+  Object.assign(f.config.roles, alternative.roles);
+  f.config.topology = alternative.topology;
+  const state = f.state();
+  state.assignment!.role = 'builder';
+  state.assignment!.scope = settings.taskDefaults!.outcomes.map(row => row.id);
+  f.setState(state);
+  return { f, project: f.config.projects.example, builder: { role: 'builder', sessionId: data.actors.implementer.sessionId }, lead: { role: 'lead', sessionId: 'lead' } };
+}
+
+
+import * as admission from '../../src/config/workflow-admission.js';
+import { expect, it, vi } from 'vitest';
+import * as carryover from '../../src/config/decision-carryover.js';
+import * as workflowApi from '../../src/config/workflow.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
+import { taskCandidate } from '../../src/task/task-candidate.js';
+import * as decisions from '../../src/config/decisions.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
+
+it('runs the alternative installation from build through inspect to verified delivery', () => {
+  const { f, builder, lead } = alternative();
+  expect(() => run('task-assign', { targetRole: 'inspector', targetSession: 'inspector' }, lead)).toThrow('task-impl required');
+  run('task-start', {}, builder);
+  run('task-impl', { pr: 17, summary: 'Alternative candidate' }, builder);
+  expect(f.state().progress!.next).toBe('Follow workflow: inspect (inspector): Result and CI pass');
+  f.checks[0].status = 'in_progress';
+  expect(() => run('task-assign', { targetRole: 'inspector', targetSession: 'inspector' }, lead)).toThrow('green CI');
+  f.checks[0].status = 'completed';
+  run('task-assign', { targetRole: 'inspector', targetSession: 'inspector' }, lead);
+  run('decide', { pr: 17, verdict: 'approve', notes: 'Inspected the alternative candidate' }, { role: 'inspector', sessionId: 'inspector' });
+  f.pull.draft = false;
+  run('deliver', { pr: 17 }, lead);
+  expect(f.pull.merged).toBe(true);
+  expect(f.issues.get(8)!.state).toBe('closed');
+  expect(f.state().delivery).toMatchObject({ sha: data.candidateSha });
+});
+
+it('uses edges rather than registry order for decisions and ignores return edges', () => {
+  const { f, project, builder, lead } = alternative();
+  const settings = project.githubReadiness!;
+  settings.decisions!.final = { ...settings.decisions!.review, roles: ['acceptor'], criterion: 'FINAL' };
+  settings.decisions = { final: settings.decisions!.final, review: settings.decisions!.review };
+  settings.taskDefaults!.outcomes.push({ id: 'FINAL', source: 'decision', meaning: 'Final', next: 'Final decision', requiredForDelivery: true });
+  const workflow = project.workflow!;
+  workflow.stages.final = { ...workflow.stages.inspect, owner: { decision: 'final' }, transitions: [{ to: 'ship', when: 'Passed' }] };
+  workflow.stages.inspect.transitions[1].to = 'final';
+  workflow.stages = Object.fromEntries(Object.entries(workflow.stages).reverse());
+  const model = workflowApi.readWorkflow(f.config, project)!;
+  expect(workflowApi.workflowStages(model).map(stage => stage.id)).toEqual(['build', 'inspect', 'final', 'ship', 'done']);
+  const contract = readinessForIssue({ ...settings, workflow: model }, 8);
+  expect(decisions.earlierDecisionScopes(contract, 'final')).toEqual([{ purpose: 'review', scope: 'TASK-REVIEW' }]);
+  expect(decisions.earlierDecisionScopes(contract, 'review')).toEqual([]);
+  run('task-impl', { pr: 17, summary: 'Ordered candidate' }, builder);
+  expect(() => run('task-assign', { targetRole: 'acceptor', targetSession: 'final' }, lead)).toThrow('Earlier decision review');
+  const candidate = () => taskCandidate(contract, projectTaskStatus(contract, 8), f.config);
+  expect(candidate().next).toContain('review (inspector)');
+  expect(candidate().next).not.toContain('final (');
+  run('task-assign', { targetRole: 'inspector', targetSession: 'inspector' }, lead);
+  run('decide', { pr: 17, verdict: 'approve', notes: 'Reviewed' }, { role: 'inspector', sessionId: 'inspector' });
+  expect(candidate().next).toContain('final (acceptor)');
+  run('task-assign', { targetRole: 'acceptor', targetSession: 'final' }, lead);
+});
+
+it('refuses primary assignment to a role outside the initial stage', () => {
+  const { f, lead } = alternative();
+  run('task-release', { targetRole: 'builder' }, lead);
+  expect(() => run('task-assign', { targetRole: 'implementer', targetSession: 'other' }, lead)).toThrow('initial workflow stage');
+  expect(f.state().assignment!.active).toBe(false);
+  expect(run('task-assign', { targetRole: 'builder', targetSession: 'builder-two' }, lead)).toHaveProperty('alias');
+  f.config.projects.example.workflow!.stages.build.owner = { roles: ['implementer'] };
+  expect(() => run('task-assign', { targetRole: 'builder', targetSession: 'builder-two' }, lead)).toThrow('initial workflow stage');
+});
+
+it('refuses missing result evidence and absent decision stages, and admits decisions before CI', () => {
+  const { f, project, builder } = alternative();
+  const model = workflowApi.readWorkflow(f.config, project)!;
+  const settings = readinessForIssue({ ...project.githubReadiness!, workflow: model }, 8);
+  expect(() => admission.requireWorkflowEntry(settings, f.state(), 'review', data.candidateSha)).toThrow('TASK-RESULT');
+  expect(() => admission.requireWorkflowEntry(settings, f.state(), 'unknown', data.candidateSha)).toThrow('no configured workflow stage');
+  model.stages.build.criteria = model.stages.build.criteria.filter(row => row.source === 'ci');
+  expect(() => admission.requireWorkflowEntry(settings, f.state(), 'review', data.candidateSha)).toThrow('green CI');
+  model.stages.build.criteria = [];
+  expect(() => admission.requireWorkflowEntry(settings, f.state(), 'review', data.candidateSha)).not.toThrow();
+  run('task-impl', { pr: 17, summary: 'Candidate' }, builder);
+  const state = f.state();
+  state.progress!.outcomes![0].verdict = 'failed';
+  settings.workflow = workflowApi.readWorkflow(f.config, project);
+  expect(() => admission.requireWorkflowEntry(settings, state, 'review', data.candidateSha)).toThrow('TASK-RESULT');
+});
+
+it('retains only proven base-merge result evidence for workflow admission', () => {
+  const { f, project, builder } = alternative();
+  run('task-impl', { pr: 17, summary: 'Candidate' }, builder);
+  const settings = readinessForIssue({ ...project.githubReadiness!, workflow: workflowApi.readWorkflow(f.config, project) }, 8);
+  const proof = vi.spyOn(carryover, 'decisionCarryover').mockReturnValue({ carry: true, reason: 'proven' });
+  expect(() => admission.requireWorkflowEntry(settings, f.state(), 'review', data.previousSha, data.candidateSha)).not.toThrow();
+  expect(proof).toHaveBeenCalledWith({ approved: data.candidateSha, head: data.previousSha, base: data.candidateSha, root: undefined });
+  proof.mockReturnValue({ carry: false, reason: 'unproven', recheck: 'Recheck' });
+  expect(() => admission.requireWorkflowEntry(settings, f.state(), 'review', data.previousSha, data.candidateSha)).toThrow('TASK-RESULT');
+});
+
+it('allows the configured independent decision before CI and hints CI afterwards', () => {
+  const { f, project, builder, lead } = alternative();
+  const workflow = project.workflow!;
+  workflow.stages.build.criteria = ['TASK-RESULT'];
+  workflow.stages.inspect.transitions[1].to = 'verify';
+  workflow.stages.verify = { ...workflow.stages.build, criteria: ['TASK-CHECK'], transitions: [{ to: 'ship', when: 'CI green' }] };
+  const settings = readinessForIssue({ ...project.githubReadiness!, workflow: workflowApi.readWorkflow(f.config, project) }, 8);
+  const candidate = () => taskCandidate(settings, projectTaskStatus(settings, 8), f.config);
+  expect(candidate().progress).toBeNull();
+  f.checks[0].status = 'in_progress';
+  run('task-impl', { pr: 17, summary: 'Pre-CI inspection' }, builder);
+  expect(candidate().next).toContain('review (inspector)');
+  run('task-assign', { targetRole: 'inspector', targetSession: 'inspector' }, lead);
+  run('decide', { pr: 17, verdict: 'approve', notes: 'Inspected before CI' }, { role: 'inspector', sessionId: 'inspector' });
+  expect(candidate().next).toContain('Obtain green CI');
+});

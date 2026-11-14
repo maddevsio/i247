@@ -1,3 +1,5 @@
+import { requireWorkflowEntry } from './workflow-admission.js';
+import { workflowStages } from './workflow.js';
 import { configuredDecision, roleDecision } from './decision-receipts.js';
 export { configuredDecision, roleDecision } from './decision-receipts.js';
 import { decisionsFor } from './decision-policy.js';
@@ -10,7 +12,9 @@ type Contract = NonNullable<FactoryConfig['projects'][string]['githubReadiness']
 
 /** Later purposes use the same prerequisites for assignment and recording. */
 export function earlierDecisionScopes(config: ReadinessConfig, purpose: string) {
-  const policies = Object.entries(decisionsFor(config));
+  const configured = decisionsFor(config);
+  const policies = config.workflow ? workflowStages(config.workflow)
+    .flatMap(stage => 'decision' in stage.owner ? [[stage.owner.decision, configured[stage.owner.decision]] as const] : []) : Object.entries(configured);
   return policies.slice(0, policies.findIndex(([name]) => name === purpose)).flatMap(([name, policy]) => {
     const scope = policy.criterion || config.outcomes.find(row => row.source === (name === 'review' ? 'review' : 'decision'))?.id;
     return scope ? [{ purpose: name, scope }] : [];
@@ -18,6 +22,7 @@ export function earlierDecisionScopes(config: ReadinessConfig, purpose: string) 
 }
 
 export function requireEarlierDecisions(config: ReadinessConfig, state: BodyState, purpose: string, sha: string, base?: string) {
+  requireWorkflowEntry(config, state, purpose, sha, base);
   for (const earlier of earlierDecisionScopes(config, purpose)) {
     if (resolvedDecision(config, state, earlier.purpose, earlier.scope, sha, base).decision?.verdict !== 'passed') throw new VerbRefusal(`Earlier decision ${earlier.purpose} must be published and passed for ${sha}`);
   }

@@ -1,10 +1,11 @@
+import { workflowStages } from '../config/workflow.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { integrationFields, prIntegration } from '../pr/pr-integration.js';
 import { z } from 'zod';
 import { ciSnapshot } from '../ci/ci.js';
 import { baseBehind, github, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { projectTaskStatus } from './task-status.js';
-import { decisionsFor } from '../config/decisions.js';
+import { decisionsFor, earlierDecisionScopes } from '../config/decisions.js';
 import { verdictText } from '../output/status-summary.js';
 
 import type { FactoryConfig } from '../config/config.js';
@@ -100,13 +101,14 @@ function projectCandidateDecisions(config: ReadinessConfig, evidence: CandidateE
   const missing = decisions.filter(d => (config.outcomes.some(row => row.id === d.scope && row.requiredForDelivery) || Object.values(config.decisions ?? {}).some(policy => policy.criterion === d.scope)) && d.decision?.verdict !== 'passed');
   projected.phase = missing.length ? '⏳ pending — independent decisions required' : '✅ ready — candidate evidence complete';
   projected.reason = missing.length ? 'Required current-head decisions are missing or not passed.' : 'Current result, exact-head CI and required independent decisions passed.';
-  projected.next = missing.length ? missing.filter(d => evidence.ci?.status === 'success' || beforeCi(config, d.scope)).map(d => `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].kind === 'human' ? 'human' : decisionsFor(config)[d.purpose].roles.join(', ')}) for this head${d.recheck ? `: ${d.recheck}` : ''}`).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
+  projected.next = missing.length ? missing.filter(d => (evidence.ci?.status === 'success' || beforeCi(config, d.scope)) && (!config.workflow || earlierDecisionScopes(config, d.purpose).every(earlier => decisions.some(row => row.purpose === earlier.purpose && row.decision?.verdict === 'passed')))).map(d => `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].kind === 'human' ? 'human' : decisionsFor(config)[d.purpose].roles.join(', ')}) for this head${d.recheck ? `: ${d.recheck}` : ''}`).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
   projected.trigger = missing.length ? 'Missing current-head decisions published and passed' : 'Guarded delivery for this exact head';
 }
 
 function beforeCi(config: ReadinessConfig, scope: string) {
-  const ci = config.outcomes.findIndex(row => row.source === 'ci' && row.requiredForDelivery);
-  return ci < 0 || config.outcomes.findIndex(row => row.id === scope) < ci;
+  const outcomes = config.workflow ? workflowStages(config.workflow).flatMap(stage => stage.criteria) : config.outcomes;
+  const ci = outcomes.findIndex(row => row.source === 'ci' && row.requiredForDelivery);
+  return ci < 0 || outcomes.findIndex(row => row.id === scope) < ci;
 }
 
 function decisionBeforeCi(config: ReadinessConfig, evidence: CandidateEvidence) {
@@ -116,7 +118,7 @@ function decisionBeforeCi(config: ReadinessConfig, evidence: CandidateEvidence) 
 
 function projectUnreportedCandidate(config: ReadinessConfig, evidence: CandidateEvidence) {
   const policies = decisionsFor(config);
-  const row = config.outcomes.find(row => row.requiredForDelivery || Object.values(policies).some(policy => policy.criterion === row.id));
+  const row = (config.workflow ? workflowStages(config.workflow).flatMap(stage => stage.criteria) : config.outcomes).find(row => row.requiredForDelivery || Object.values(policies).some(policy => policy.criterion === row.id));
   if (!row || row.source === 'result') return;
   const purpose = evidence.decisions.find(decision => decision.scope === row.id)?.purpose;
   const policy = purpose ? policies[purpose] : undefined;
