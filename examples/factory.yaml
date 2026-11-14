@@ -235,6 +235,52 @@ projects:
         acceptance:
           - acceptor
     # Existing project documents: entry first, directory on demand, then named files.
+    # Descriptive model; decision owners inherit existing roles and criteria.
+    workflow:
+      initial: implementation
+      stages:
+        implementation:
+          owner: { roles: [implementer] }
+          entry: [Approved scope and active implementer assignment]
+          output: Scoped result for the exact candidate
+          criteria: [TASK-RESULT]
+          transitions:
+            - { to: ci, when: Candidate pushed and local gate passes }
+        ci:
+          owner: { roles: [implementer] }
+          entry: [Exact candidate available for configured CI]
+          output: Green exact-revision CI
+          criteria: [TASK-CHECK]
+          transitions:
+            - { to: review, when: Required CI passes }
+            - { to: implementation, when: CI fails and code needs correction }
+        review:
+          owner: { decision: review }
+          entry: [Independent reviewer assigned and exact candidate CI green]
+          output: Independent exact-revision code review decision
+          transitions:
+            - { to: acceptance, when: Review approves }
+            - { to: implementation, when: Review requests changes }
+        acceptance:
+          owner: { decision: acceptance }
+          entry: [Review passes and independent acceptor assigned]
+          output: Independent exact-revision product acceptance
+          transitions:
+            - { to: delivery, when: Product acceptance passes }
+            - { to: implementation, when: Product acceptance rejects }
+        delivery:
+          owner: { coordinator: true }
+          entry: [All required outcomes pass and current-base delivery gate passes]
+          output: Verified merge and issue closure
+          transitions:
+            - { to: done, when: Merge and issue closure verified }
+            - { to: ci, when: Current-base CI needs refresh }
+            - { to: implementation, when: Candidate needs conflict resolution or correction }
+        done:
+          owner: { coordinator: true }
+          entry: [Delivery verified]
+          output: Durable delivered record
+          terminal: true
     context:
       entry: README.md
       directory: docs
