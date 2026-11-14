@@ -43,6 +43,7 @@ concurrency:
   group: ${{ (inputs.candidate_ref || github.ref) == 'main' && format('check-main-{0}', github.run_id) || (inputs.candidate_ref || github.ref) == 'refs/heads/main' && format('check-main-{0}', github.run_id) || format('check-{0}', inputs.candidate_ref && format('refs/heads/{0}', inputs.candidate_ref) || github.ref) }}
   cancel-in-progress: ${{ (inputs.candidate_ref || github.ref) != 'main' && (inputs.candidate_ref || github.ref) != 'refs/heads/main' }}
 permissions:
+  checks: write
   actions: read
   contents: read
   pull-requests: read
@@ -240,6 +241,7 @@ jobs:
           path: |
             ${{ runner.temp }}/install.log
             ${{ runner.temp }}/check.log
+            ${{ runner.temp }}/test-progress.json
             dist/npm-cache-scenarios.json
             ${{ runner.temp }}/health.log
             dist/code-quality/health/
