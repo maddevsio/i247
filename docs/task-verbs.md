@@ -223,8 +223,9 @@ Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
 `ready` before any write. Decision assignments retain their existing rules.
 `task-new` requires explicit `--priority <configured-name>` unless `--state backlog`;
 backlog without priority leaves the native Priority field unset. `--state ready` is a creation alias
-for `auto`. Both `task-new` and `task-edit` accept `--state auto|backlog` (default `auto`, an
-enumeration, not a flag). Auto computes ready/waiting from dependencies; backlog
+for `auto`. `task-new` defaults to `--state auto`; `task-edit` requires an explicit
+`--state auto|backlog` on every edit. State is an enumeration, not a flag.
+Auto computes ready/waiting from dependencies; backlog
 sets only backlog. Edits preserve unrelated labels and set exactly one state label.
 Backlog is never promoted by `task-ready` or delivery of a dependency.
 Only the configured `supervisor` role with `github.update` permission may leave backlog:
@@ -381,6 +382,13 @@ Legacy intents without a phase remain uncertain and require reconciliation.
 GitHub's actual rate-limit refusal remains the hard floor; no numeric floor is
 introduced. Other priorities still stop at the reserve; unknown capacity remains
 unknown.
+
+`task-edit` requires `--state auto|backlog` for every edit, including metadata-only
+edits. Omission refuses without writes and names the current state and allowed
+values. Use `--state backlog` to park or keep a task in backlog. `--state auto`
+recomputes ready/waiting from native dependencies; only the supervisor may leave
+backlog. Text and JSON output name the resulting state and dependency reason,
+including dry runs.
 
 See [native metadata](native-metadata.md) for option mappings and explicit relation edits.
 

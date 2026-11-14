@@ -52,7 +52,7 @@ it('dry runs validate references without writes and print the entire resulting b
 
 it('rejects malformed selectors, identities and headers before any write', () => {
   const s = editing();
-  for (const flag of ['config', 'project', 'role', 'session', 'input-file', 'issue']) {
+  for (const flag of ['config', 'project', 'role', 'session', 'issue']) {
     const at = s.args.indexOf(`--${flag}`);
     expect(() => s.run([], s.args.filter((_, i) => i !== at && i !== at + 1))).toThrow();
   }
@@ -188,4 +188,29 @@ it('binds task editing and backlog admission to capabilities after all roles are
   s.f.config.roles.steward.permissions = ['github.update'];
   persist();
   expect(() => s.run([], args)).toThrow('Forbidden: task.edit');
+});
+
+it('requires explicit state and backlog capability for a renamed editor before any publication', () => {
+  const s = editing();
+  renameRoles(s.f.config);
+  s.f.config.roles.steward.permissions = ['github.update', 'task.edit'];
+  const persist = () => files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  persist();
+  s.f.issues.get(8)!.labels = [{ name: 'backlog' }];
+  const stateAt = s.args.indexOf('--state');
+  const args = s.args.filter((_, index) => index !== stateAt && index !== stateAt + 1)
+    .map((value, index, selected) => index === selected.indexOf('--role') + 1 ? 'steward' : value);
+  for (const flags of [[], ['--dry-run']]) {
+    expect(() => s.run(flags, args)).toThrow('task-edit requires --state auto|backlog; current state: backlog');
+    expect(s.f.calls.some(call => call.patch)).toBe(false);
+    expect(s.f.state().requests).toHaveLength(0);
+  }
+  expect(() => s.run(['--state', 'auto'], args)).toThrow('Forbidden: task.backlog');
+  expect(s.f.calls.some(call => call.patch)).toBe(false);
+  s.run(['--state', 'backlog', '--dry-run', '--format', 'json'], args);
+  expect(JSON.parse(s.output.at(-1)!).state).toEqual({ from: 'backlog', to: 'backlog', reason: 'explicit --state backlog' });
+  s.f.config.roles.steward.permissions.push('task.backlog');
+  persist();
+  s.run(['--state', 'auto'], args);
+  expect(s.f.issues.get(8)!.labels.map(label => label.name)).toContain('ready');
 });

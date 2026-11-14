@@ -55,7 +55,8 @@ function makeSchema(entry: typeof metadata[number]) {
 }
 
 const definitions = Object.fromEntries(metadata.map(entry => [entry.name, makeSchema(entry)]));
-export const commandSchemas = Object.fromEntries(metadata.map(entry => [entry.name, constrainCommand(entry.name, definitions[entry.name])]));
+// Task edits defer state admission to the owner to report the observed current state on omission.
+export const commandSchemas = Object.fromEntries(metadata.map(entry => [entry.name, entry.name === 'task-edit' ? definitions[entry.name].partial({ state: true }) : constrainCommand(entry.name, definitions[entry.name])]));
 
 export function commandSchema(command: string, selectors: Record<string, unknown> = {}) {
   const schema = commandSchemas[command];

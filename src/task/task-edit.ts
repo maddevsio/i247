@@ -17,6 +17,7 @@ import * as template from './task-template.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { authorize } from '../config/authorization.js';
 import { managedSection, requirementsText } from '../cli/markdown-source.js';
+import * as editStates from './task-edit-state.js';
 
 /** Edit requirements and admission labels; retain managed evidence bound to its original hash. */
 export const runTaskEdit: template.TaskCommand = (values, positionals, write) => {
@@ -29,7 +30,7 @@ type EditValues = Parameters<template.TaskCommand>[0];
 function requireEditValues(values: EditValues, positionals: string[]) {
   const allowed = ['config', 'project', 'role', 'session', 'issue', 'input-file', 'text', 'dry-run', 'format', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
-      !values.config || !values.project || !values.role || !values.session || (!(values['input-file'] || values.text) && !['state', 'priority', 'type', 'parent', 'depends', 'blocks'].some(key => values[key] !== undefined))) throw new VerbRefusal('task-edit requires config, project, trusted role/session, issue and input-file, state or priority; no extra arguments');
+      !values.config || !values.project || !values.role || !values.session) throw new VerbRefusal('task-edit requires config, project, trusted role/session and issue; no extra arguments');
 }
 
 function editInputs(values: EditValues, positionals: string[]) {
@@ -52,6 +53,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const endpoint = `repos/${settings.repository}/issues/${number}`;
   const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), labels: z.array(z.object({ name: z.string() })), pull_request: z.never().optional() });
   const original = schema.parse(github(endpoint));
+  const previousState = editStates.requireEditState(project.policy, original.labels, values.state);
   const locale = template.translations[project.language] ?? template.english;
   const input = (values.text ? String(values.text) : values['input-file'] ? fs.readFileSync(String(values['input-file']), 'utf8') : issueRequirements(original.body)).replaceAll('\r\n', '\n').trim();
   const state = bodyState.readBodyState(original.body, original.html_url);
@@ -70,7 +72,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto') authorize(context.config, actor, 'task.backlog');
   const labels = [...original.labels.map(l => l.name).filter(name => ![project.policy.taskReadyLabel, project.policy.taskWaitingLabel, project.policy.taskBacklogLabel].some(configured => taskLabelEqual(name, configured))), label];
   const body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
-  return { ...context, endpoint, schema, original, state, source: state ? source : body, requirements, labels, body, intent, nativeChanges };
+  return { ...context, endpoint, schema, original, state, source: state ? source : body, requirements, labels, body, intent, nativeChanges, previousState };
 }
 
 function prepareEdit(edit: ReturnType<typeof observeEdit>) {
@@ -135,6 +137,7 @@ function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: 
   let edit = observeEdit(context);
   if (!context.values['dry-run']) edit = completeEdit(prepareEdit(edit));
   const { state, body, labels, values, number } = edit;
+  const result = editStates.editStateResult(edit.previousState, labels, edit.project.policy);
   const next = state?.assignment ? `Owner must run i247 task-reconcile --project ${values.project} --role <owner-role> --session <assigned-thread> --issue ${number}` : `Coordinator may assign task #${number}`;
-  write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, native: nativeTasks.taskNativeKey(edit.intent), changes: edit.nativeChanges, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\n${body}\nnext: ${next}\n`);
+  write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, native: nativeTasks.taskNativeKey(edit.intent), changes: edit.nativeChanges, state: result, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\nstate: ${result.from} -> ${result.to}: ${result.reason}\n${body}\nnext: ${next}\n`);
 }
