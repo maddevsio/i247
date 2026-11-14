@@ -144,7 +144,7 @@ it('retains carry-over and narrow re-check guidance in the current-candidate pro
   expect(carried.summary).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
   expect(carried.summary).toContain('current-head result required');
   expect(carried.ci?.candidate_sha).toBe(candidateSha);
-  expect(carried.next).toContain('task-result');
+  expect(carried.next).toContain('task-impl');
   changed = true;
   const recheck = current();
   expect(recheck.decisions.every(d => d.recheck?.includes('git range-diff'))).toBe(true);
@@ -162,5 +162,5 @@ it('requests only merge-result CI for a current unchanged task head', () => {
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), identity: 'merge-result', pr: '17', base_sha: base, status: 'pending' });
   const current = taskCandidate(config, projectTaskStatus(config, 8), f.config);
   expect(current.phase).toBe('⏳ pending — merge-result CI required');
-  expect(current.next).toContain('retain task-result, review and acceptance');
+  expect(current.next).toContain('retain task-impl, review and acceptance');
 });

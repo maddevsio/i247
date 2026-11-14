@@ -24,7 +24,7 @@ it('walks reordered individual outcomes, including multiple decision purposes an
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
   expect(next()).toEqual({ actor: 'builder', action: 'Inspect current-head CI' });
   vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
-  expect(next()).toEqual({ actor: 'implementer-1', action: 'Publish task-result (CI green)' });
+  expect(next()).toEqual({ actor: 'implementer-1', action: 'Publish task-impl (CI green)' });
   boardState.issues = [issue(1, owned(1, 1))];
   expect(next()).toEqual({ actor: 'human', action: 'Obtain independent release (human)' });
   settings.taskDefaults!.outcomes.splice(2, 1);

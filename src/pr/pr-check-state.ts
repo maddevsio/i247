@@ -2,7 +2,6 @@ import type { Actor } from '../config/authorization.js';
 import { ciActionableBrief } from '../ci/ci-brief.js';
 import { ciNext, ciSnapshot } from '../ci/ci.js';
 import * as issueWriter from '../github/issue-writer.js';
-import * as markdownSource from '../cli/markdown-source.js';
 import { observeCheckedPr } from './pr-candidate-observation.js';
 import { observeCi } from './pr-ci-observation.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
@@ -10,7 +9,7 @@ import { github, observePull } from './pr-observation.js';
 import type { PublicationObservations } from './pr-publication-types.js';
 import { readbackFacts } from './pr-publication-types.js';
 import { publishWithJobs, samePull } from './pr-publication.js';
-import { end, readinessMarkdown, replaceReadiness, start } from './pr-readiness-markdown.js';
+import { readinessMarkdown, replaceReadiness } from './pr-readiness-markdown.js';
 import { prStatus } from './pr-readiness.js';
 export function prCheck(config: ReadinessConfig, number: number, expectedHead?: string, observations?: PublicationObservations, actor?: Actor) {
   const completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]> = new Map();
@@ -25,13 +24,12 @@ function checkCandidate(config: ReadinessConfig, number: number, completedJobs: 
   if (expectedHead !== undefined && observed.pull.head.sha !== expectedHead) return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
     blockers: [{ criterion: 'Expected candidate SHA is stale', owner: config.bodyWriter, next: 'Reconcile the authorized exact candidate; do not deliver this revision' }] };
   const beforeBody = observed.pull.body ?? '';
-  let section;
-  try { section = markdownSource.managedSection(beforeBody, start, end); }
+  try { replaceReadiness(beforeBody, beforeBody); }
   catch { return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
     blockers: [{ criterion: 'Malformed managed table', owner: config.bodyWriter, next: 'Use guarded prose cleanup with the current body hash, then retry pr-check' }] }; }
   const initialCi = observeCi(config, observed, completedJobs, observations);
   const initial = prStatus(config, observed, initialCi);
-  const priorCurrent = section !== null && beforeBody.slice(section.start, section.end) === readinessMarkdown(initial);
+  const priorCurrent = beforeBody === readinessMarkdown(initial);
 
   const context = publishCheckedCandidate(config, number, completedJobs, observed, observations);
   return finalizeCheck(config, observed, priorCurrent, context, blockers, observations);
@@ -51,8 +49,7 @@ function publishCheckedCandidate(config: ReadinessConfig, number: number, comple
 function finalizeCheck(config: ReadinessConfig, observed: PrObservation, priorCurrent: boolean, context: ReturnType<typeof publishCheckedCandidate>, blockers: { criterion: string; owner: string; next: string }[], observations?: PublicationObservations) {
   const { publication, after, nativeCi, ci, current } = context;
   const afterBody = after.pull.body!;
-  const finalSection = markdownSource.managedSection(afterBody, start, end);
-  const tableCurrent = finalSection !== null && after.pull.head.sha === observed.pull.head.sha && afterBody.slice(finalSection.start, finalSection.end) === readinessMarkdown(current);
+  const tableCurrent = after.pull.head.sha === observed.pull.head.sha && afterBody === readinessMarkdown(current);
   blockers.push(...current.blockers);
   const criteriaReady = blockers.length === 0 && tableCurrent;
   if (!priorCurrent || publication.changed) blockers.push({ criterion: 'Incoming required table was missing/stale; truthful table now published', owner: config.bodyWriter, next: 'Retry pr-check against the same current candidate' });
@@ -78,8 +75,8 @@ export function confirmPrCheck(config: ReadinessConfig, number: number, checked:
   const body = replaceReadiness(facts.pull.body!, readinessMarkdown(current));
   if (body !== facts.pull.body) {
     github(`repos/${config.repository}/pulls/${number}`, { body });
-    if (!samePull(observePull(config, number), { ...facts.pull, body })) throw new Error('Confirmed candidate changed');
   }
+  if (!samePull(observePull(config, number), { ...facts.pull, body })) throw new Error('Confirmed candidate changed');
   const blockers = current.blockers;
   return { ...checked, stateLabel: current.stateLabel, ready: blockers.length === 0, complete: blockers.length === 0, criteriaReady: blockers.length === 0,
     changed: checked.changed || body !== facts.pull.body, blockers, [readbackFacts]: { ...facts, pull: { ...facts.pull, body } } };

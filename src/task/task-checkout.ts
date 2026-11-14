@@ -7,7 +7,7 @@ import { z } from 'zod';
 import type { Actor } from '../config/authorization.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 
-export const checkoutCommands = ['task-start', 'task-result', 'review', 'decide', 'task-cleanup'];
+export const checkoutCommands = ['task-start', 'task-impl', 'review', 'decide', 'task-cleanup'];
 
 const identitySchema = z.strictObject({ repository: z.string(), issue: z.number(), assignmentId: z.string(), role: z.string(), sessionId: z.string() });
 type Identity = z.infer<typeof identitySchema>;

@@ -9,7 +9,7 @@ import { checkpointRequest } from '../fixtures/github-fixture.js';
 
 it('refuses the retired CLI selector before config or GitHub access, including Make environment input', () => {
   expect(() => cli.runCli(['briefing', '--project', 'sample'], () => {})).toThrow('--project sample was renamed; use --project i247');
-  expect(() => cli.runCli(['task-result', '--project', 'sample'], () => {})).toThrow('use --project i247');
+  expect(() => cli.runCli(['task-impl', '--project', 'sample'], () => {})).toThrow('use --project i247');
   for (const selector of ['--role', '--target-role']) {
     expect(() => cli.runCli(['briefing', selector, 'root'], () => {})).toThrow('Role root was renamed; use supervisor');
   }

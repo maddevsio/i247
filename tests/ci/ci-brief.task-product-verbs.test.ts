@@ -19,7 +19,7 @@ it('delivers with configured verbs only after both independent product acceptors
   verbState.f.native.issues.get(8)!.blocking.nodes = [verbState.f.native.issues.get(11)!];
   verbState.f.native.issues.get(11)!.blockedBy.nodes = [verbState.f.native.issues.get(8)!];
   const dependent = verbState.f.issues.get(11)!; dependent.body = data.header('#8'); dependent.labels = [{ name: 'waiting' }];
-  run('task-start'); run('task-result', { pr: 17, summary: 'Verified candidate' });
+  run('task-start'); run('task-impl', { pr: 17, summary: 'Verified candidate' });
   assign(); decide('reviewer', 'approve', 'Independent review');
   expect(verbState.comments[0].body).toContain(`Inspection: APPROVE @ ${data.candidateSha}`);
   assign('acceptor'); assign('business');
@@ -107,7 +107,7 @@ it('shares review-alias retry receipts and supports purpose and verdict words be
 
 
 it('supports legacy acceptance roles and reports unknown after their policy is removed', () => {
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   assign(); review(); verbState.comments = []; assign('acceptor'); decide();
 
   expect(verbState.comments[0].body).toContain(`Acceptance: ACCEPT @ ${data.candidateSha}`);

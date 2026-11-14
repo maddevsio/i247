@@ -11,7 +11,7 @@ import { expect, it, vi } from 'vitest';
 vi.mock('node:fs', { spy: true });
 const body = '\n## Checked\r\n"quotes", \'single\', `backticks`\n```ts\nconst s = "\\n";\n```\n---\n  trailing spaces  \n';
 
-it.each(['review', 'decide', 'task-result', 'task-new', 'task-edit', 'finding'])('decodes %s through the same schema with exact body preservation', command => {
+it.each(['review', 'decide', 'task-impl', 'task-new', 'task-edit', 'finding'])('decodes %s through the same schema with exact body preservation', command => {
   const encoding = markdown.markdownEncoding(command)!;
   const parsed = markdown.markdownRequest(command, encoding.example);
   parsed[encoding.bodyField] = body;
@@ -21,7 +21,7 @@ it.each(['review', 'decide', 'task-result', 'task-new', 'task-edit', 'finding'])
     const file = `${temp.path}/request.md`;
     fs.writeFileSync(file, JSON.stringify(parsed));
     const json = requestValues(command, { input: file, ...identity }, [command]);
-    const source = encoding.example.slice(0, encoding.example.indexOf('## Evidence')) + body;
+    const source = encoding.example.slice(0, encoding.example.indexOf('\n---\n') + 5) + body;
     fs.writeFileSync(file, source);
     expect(requestValues(command, { input: file, ...identity }, [command])).toEqual(json);
     expect(requestValues(command, { input: file, 'input-format': 'markdown', ...identity }, [command])[encoding.bodyField]).toBe(body);
@@ -44,7 +44,7 @@ it.each([
   '---\n42: value\n---\nbody', '---\nproject: &a value\nconfig: *a\n---\nbody',
   '---\nsummary: duplicate\n---\nbody',
 ])('refuses malformed or ambiguous Markdown: %j', source => {
-  expect(() => markdown.markdownRequest('task-result', source)).toThrow();
+  expect(() => markdown.markdownRequest('task-impl', source)).toThrow();
 });
 
 it.each([
@@ -53,12 +53,12 @@ it.each([
   '!!map\nproject: i247', 'project: ! i247',
 ])('refuses explicit YAML tags at the request boundary: %s', front => {
   const read = vi.spyOn(fs, 'readFileSync').mockReturnValue(`---\n${front}\n---\nbody`);
-  try { expect(() => requestValues('task-result', { input: '-' }, ['task-result'])).toThrow('Explicit YAML tags'); }
+  try { expect(() => requestValues('task-impl', { input: '-' }, ['task-impl'])).toThrow('Explicit YAML tags'); }
   finally { read.mockRestore(); }
 });
 
 it('supports closing delimiter at EOF and rejects unsupported verbs', () => {
-  expect(markdown.markdownRequest('task-result', '---\nproject: i247\n---')).toEqual({ project: 'i247', summary: '' });
+  expect(markdown.markdownRequest('task-impl', '---\nproject: i247\n---')).toEqual({ project: 'i247', summary: '' });
   expect(() => markdown.markdownRequest('board', '---\nproject: i247\n---\nbody')).toThrow('not supported');
   expect(markdown.markdownEncoding('board')).toBeUndefined();
   expect(cliHelp('board')).not.toContain('Markdown body field');
@@ -69,13 +69,13 @@ it('enforces schema types, selectors, identity and format options at the shared 
   try {
     for (const front of ['issue: 289', 'project: false', 'project: null', 'unknown: value', 'role: implementer', 'session: forged', 'text: wrong', 'project: !unsafe value']) {
       read.mockReturnValue(`---\n${front}\n---\nbody`);
-      expect(() => requestValues('task-result', { input: '-' }, ['task-result'])).toThrow();
+      expect(() => requestValues('task-impl', { input: '-' }, ['task-impl'])).toThrow();
     }
     for (const flags of [{ 'input-format': 'yaml' }, { input: '-', 'input-format': 'yaml' }, { 'input-format': 'markdown' }]) {
       expect(() => requestValues('board', flags, ['board'])).toThrow('--input-format');
     }
     read.mockReturnValue('---\nproject: i247\n---\nbody');
-    expect(() => requestValues('task-result', { input: '-', 'input-format': 'json' }, ['task-result'])).toThrow('Invalid JSON');
+    expect(() => requestValues('task-impl', { input: '-', 'input-format': 'json' }, ['task-impl'])).toThrow('Invalid JSON');
     read.mockReturnValue('{"format":"json"}');
     expect(requestValues('github-inventory', { input: '-', 'input-format': 'json' }, ['github-inventory'])).toEqual({ format: 'json' });
   } finally { read.mockRestore(); }
@@ -86,8 +86,8 @@ it('prints one refusal line for front matter type errors through the real CLI', 
   for (const front of ['issue: 289', 'project: !unsafe value', 'project: !!str i247', 'project: !<tag:yaml.org,2002:str> i247', 'unknown: false', '? [complex]\n: key']) {
     const input = `---\n${front}\n---\n"body"\n`;
     const result = front === 'issue: 289'
-      ? spawnSync(process.execPath, ['dist/main.js', 'task-result', '--quiet', '--input', '-'], { input, encoding: 'utf8' })
-      : await invokeMainInput('task-result', input);
+      ? spawnSync(process.execPath, ['dist/main.js', 'task-impl', '--quiet', '--input', '-'], { input, encoding: 'utf8' })
+      : await invokeMainInput('task-impl', input);
     expect(result).toMatchObject({ status: 2, stdout: '' });
     expect(result.stderr).toMatch(/^refused: [^\n]+\ngithub calls: [^\n]+\n$/);
   }

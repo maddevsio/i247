@@ -19,7 +19,7 @@ it('binds exact-head PR observation, publication and compatibility gates to nati
   vi.spyOn(configFile, 'loadConfig').mockImplementation(() => f.config);
   const args = ['--config', 'fixture.yaml', '--project', 'example', '--pr', '17', '--issue', '8'];
   assertBudget('exact-head PR status', () => runCli(['pr-status', ...args], () => {}));
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   f.pull.draft = false;
   f.pull.body = 'Human context';
   const writer = ['--role', 'implementer', '--session', data.actors.implementer.sessionId];

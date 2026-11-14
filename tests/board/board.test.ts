@@ -16,7 +16,7 @@ it('aggregates the complete workflow with one read per collection and unique CI 
   boardState.pulls = [3, 4, 5, 6].map(n => pull(n));
   const board = projectBoard(boardState.config, 'example', Date.parse(bodyTime));
   board.tasks.sort((a, b) => a.issue - b.issue);
-  expect(board.tasks.map(t => t.next.action)).toEqual(['Verify admission and assign implementer', 'Implement candidate', 'Publish task-result (CI green)',
+  expect(board.tasks.map(t => t.next.action)).toEqual(['Verify admission and assign implementer', 'Implement candidate', 'Publish task-impl (CI green)',
     'Obtain independent review (reviewer)', 'Obtain independent acceptance (acceptor)', 'Run guarded deliver', 'Wait for dependencies; inspect task-status', 'Verify admission and assign implementer']);
   expect(board.tasks[6].dependencies.items[0].satisfied).toBe(false);
   expect(board.tasks[5].readiness?.blockers).toContainEqual(expect.objectContaining({ criterion: 'Base ancestry unknown' }));
@@ -82,7 +82,7 @@ it('routes an otherwise complete conflicting candidate to its implementer before
   boardState.pulls = [candidate];
   const board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].next).toEqual({ actor: 'implementer-1',
-    action: '⚠ conflicts with main: merge origin/main and resolve conflicts; rerun CI, task-result' });
+    action: '⚠ conflicts with main: merge origin/main and resolve conflicts; rerun CI, task-impl' });
   expect(board.tasks[0].actionable).toBe(true);
 });
 it('keeps unlinked null PR bodies and novel integration states conservative without CI fanout', () => {

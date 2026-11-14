@@ -232,16 +232,16 @@ it.each(['reviewer', 'acceptor'])('binds detached %s checkouts only at the decis
   expect(removedCalls().some(c => c[1]!.includes('-D'))).toBe(false);
 });
 
-it.each(['task-start', 'task-result'])('keeps detached checkouts forbidden for %s', command => {
+it.each(['task-start', 'task-impl'])('keeps detached checkouts forbidden for %s', command => {
   fs.rmSync(file()); delete trees[1].branch; f.issues.get(8)!.state = 'open';
-  expect(() => runTaskVerb(f.config, actors.implementer, { command, projectId: 'example', issue: 8, ...(command === 'task-result' ? { pr: 17, summary: 'Done' } : {}) })).toThrow('linked worktree');
+  expect(() => runTaskVerb(f.config, actors.implementer, { command, projectId: 'example', issue: 8, ...(command === 'task-impl' ? { pr: 17, summary: 'Done' } : {}) })).toThrow('linked worktree');
   expect(fs.readdirSync(path.join(common, 'factory-checkouts'))).toEqual([]);
 });
 
 it.each(['review', 'decide'])('publishes %s from a detached linked checkout at the observed PR head', command => {
   const actor = command === 'review' ? actors.reviewer : actors.acceptor;
   f.issues.get(8)!.state = 'open'; f.pull.merged = false;
-  runTaskVerb(f.config, actors.implementer, { command: 'task-result', projectId: 'example', issue: 8, pr: 17, summary: 'Candidate ready' });
+  runTaskVerb(f.config, actors.implementer, { command: 'task-impl', projectId: 'example', issue: 8, pr: 17, summary: 'Candidate ready' });
   fs.rmSync(file()); delete trees[1].branch;
   f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'DECISION', meaning: 'Independent decision', source: command === 'review' ? 'review' : 'decision', next: 'Decide', requiredForDelivery: false });
   assignDecision(actor, ['DECISION'], 'decision-work');

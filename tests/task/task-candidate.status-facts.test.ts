@@ -29,7 +29,7 @@ it('renders the current-cycle start receipt while keeping JSON facts unchanged a
   expect(renderTask(status, context)).not.toContain('in progress');
 });
 it('observes the live candidate for JSON and text and renders all CI outcomes without claiming missing observations green', () => {
-  verb('task-result', { pr: 17, summary: 'Done' });
+  verb('task-impl', { pr: 17, summary: 'Done' });
   const status = projectTaskStatus(f.config.projects.example.githubReadiness!, 8);
   for (const [state, icon] of [['success', '✅'], ['failure', '❌'], ['pending', '⏳'], ['cancelled', '❌ cancelled'], ['no-run', '❔ no run'], ['stale', '❔ stale'], ['unavailable', '❔ unavailable']] as const) {
     expect(renderTask(status, context, { ...nativeCiEvidence(), status: state })).toContain(`CI ${icon}`);
@@ -54,7 +54,7 @@ it.each(['review', 'decide'])('refuses %s before a result or for a stale result 
       f.setState(state);
     }
     const before = f.state();
-    expect(review).toThrow(`no task-result for ${candidateSha}; wait for the implementer`);
+    expect(review).toThrow(`no task-impl for ${candidateSha}; wait for the implementer`);
     expect(f.state()).toEqual(before);
   }
 });
@@ -111,7 +111,7 @@ it('does not reuse old decisions after a changed head or a closed/merged candida
     f.pull.state = disposition === 'closed' ? 'closed' : 'open';
     f.pull.merged = disposition === 'merged';
     const result = c.project();
-    expect(result.next).toContain('publish task-result');
+    expect(result.next).toContain('publish task-impl');
     if (disposition === 'head') {
       expect(result.ci?.status).toBe('stale');
       expect(result.decisions.every(d => d.decision === null)).toBe(true);

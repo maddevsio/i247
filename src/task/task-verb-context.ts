@@ -17,7 +17,7 @@ function authorizeVerb(config: FactoryConfig, actor: Actor, input: ActiveVerbInp
   if (input.command === 'task-triage') authorize(config, actor, 'task.triage');
   const coordinator = ['task-triage', 'task-assign', 'task-release', 'deliver', 'task-ready'].includes(input.command);
   if (coordinator && input.command !== 'task-triage' && actor.role !== config.topology.coordinator) throw new VerbRefusal('Only coordinator may assign, release, deliver or mark ready');
-  if (input.command === 'task-start' || input.command === 'task-result') authorize(config, actor, 'work.submit');
+  if (input.command === 'task-start' || input.command === 'task-impl') authorize(config, actor, 'work.submit');
   return { decision, coordinator };
 }
 
@@ -25,7 +25,7 @@ function verbProject(config: FactoryConfig, actor: Actor, input: ActiveVerbInput
   const contract = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId].githubReadiness : undefined;
   if (!contract) throw new Error('Project has no GitHub BODY contract');
   const project = config.projects[input.projectId];
-  if ('notes' in input) validateNotesLength(input.notes, project.policy.decisionNotesCharacters);
+  if (input.command === 'review' || input.command === 'decide') validateNotesLength(input.notes, project.policy.decisionNotesCharacters);
   const settings = githubObservation.readinessForIssue({ ...contract, root: project.root, policy: project.policy, sinking: project.sinking }, input.issue);
   const policies = decisionPolicy.decisionsFor(settings);
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(actor.role));

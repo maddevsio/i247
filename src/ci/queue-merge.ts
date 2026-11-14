@@ -52,7 +52,7 @@ function createAbsentPlan(candidate: Candidate, git: (args: string[], input?: st
     let tree: string;
     try { tree = sha.parse(git(['merge-tree', '--write-tree', '--no-messages', head, base]).trim()); }
     catch (error) {
-      if ((error as { status?: number }).status === 1) throw new VerbRefusal(`${owner}: merge conflict; git fetch origin; git switch ${ref}; git merge ${base}; resolve and publish task-result before retrying deliver-queue`);
+      if ((error as { status?: number }).status === 1) throw new VerbRefusal(`${owner}: merge conflict; git fetch origin; git switch ${ref}; git merge ${base}; resolve and publish task-impl before retrying deliver-queue`);
       throw error;
     }
     const merge = sha.parse(git(['commit-tree', tree, '-p', head, '-p', base], `Factory clean base merge for PR #${pr}\n`).trim());

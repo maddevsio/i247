@@ -64,7 +64,7 @@ it('renders the reviewer regression: valid 3565-character managed result without
   for (const format of [[], ['--format', 'brief'], ['--format', 'markdown'], ['--format', 'json']]) runCli([...args, ...format], value => output.push(value));
   for (const value of output.slice(0, 3)) {
     expect(value).toContain(`reason: ${reason.slice(0, 300)}… (full: --format json)`);
-    expect(value.trim().split('\n').at(-1)).toBe('next: Reconcile the live PR and publish task-result for its current head');
+    expect(value.trim().split('\n').at(-1)).toBe('next: Reconcile the live PR and publish task-impl for its current head');
   }
   expect(JSON.parse(output[3]).reason).toBe(reason.trim());
   expect(JSON.parse(output[3]).reported.requirementsCurrent).toBe(true);
@@ -105,19 +105,19 @@ it('projects command starts and completion in task-status JSON, text and markdow
   const f = githubFixtures.githubFixture();
   const state = githubFixtures.canonicalState();
   const receipt = commandReceipt({ role: 'implementer', sessionId: state.assignment!.sessionId },
-    { verb: 'task-result', issue: 8, pr: 17, head: 'a'.repeat(40), alias: 'implementer-8', recovery: 'Repeat original task-result' }, { requestId: 'original' }, '2026-11-11T14:12:00.000Z');
+    { verb: 'task-impl', issue: 8, pr: 17, head: 'a'.repeat(40), alias: 'implementer-8', recovery: 'Repeat original task-impl' }, { requestId: 'original' }, '2026-11-11T14:12:00.000Z');
   state.requests.push(receipt, { id: 'legacy', digest: 'a'.repeat(64), publication: null });
   f.setState(state);
   const project = f.config.projects.example.githubReadiness!;
   const running = projection.projectTaskStatus(project, 8);
-  expect(running.commands).toEqual([expect.objectContaining({ requestId: receipt.id, summary: 'in flight: implementer-8 task-result since 14:12', finishedAt: null, exit: null })]);
-  expect(taskOutput.renderTask(running, { project: 'example', config: 'config/i247.yaml' })).toContain('in flight: implementer-8 task-result since 14:12');
-  expect(projection.taskStatusMarkdown(running)).toContain('in flight: implementer-8 task-result since 14:12');
+  expect(running.commands).toEqual([expect.objectContaining({ requestId: receipt.id, summary: 'in flight: implementer-8 task-impl since 14:12', finishedAt: null, exit: null })]);
+  expect(taskOutput.renderTask(running, { project: 'example', config: 'config/i247.yaml' })).toContain('in flight: implementer-8 task-impl since 14:12');
+  expect(projection.taskStatusMarkdown(running)).toContain('in flight: implementer-8 task-impl since 14:12');
   finishCommand(receipt, '2026-11-11T14:13:02.000Z', 2);
   f.setState(state);
   const finished = projection.projectTaskStatus(project, 8);
   expect(finished.commands[0]).toMatchObject({ startedAt: receipt.command!.startedAt, finishedAt: '2026-11-11T14:13:02.000Z', exit: 2 });
-  expect(taskOutput.renderTask(finished, { project: 'example', config: 'config/i247.yaml' })).toContain('finished: implementer-8 task-result since 14:12; end 2026-11-11T14:13:02.000Z; exit 2');
+  expect(taskOutput.renderTask(finished, { project: 'example', config: 'config/i247.yaml' })).toContain('finished: implementer-8 task-impl since 14:12; end 2026-11-11T14:13:02.000Z; exit 2');
   expect(projection.taskStatusMarkdown(finished)).not.toContain('in flight:');
 });
 

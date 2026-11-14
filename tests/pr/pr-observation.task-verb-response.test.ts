@@ -22,7 +22,7 @@ it('rejects unknown projects and absent assignments without manufacturing identi
 it('rejects stale review publication and verifies each external delivery readback', () => {
   const settings = ownerPrObservation.readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
   expect(() => ownerVerbPublication.publishReviewComment(settings, 17, data.previousSha, 'approve', 'Notes', 'receipt')).toThrow('candidate changed');
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   verbState.f.pull.draft = false;
   verbState.f.pull.state = 'closed';
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('open, ready');

@@ -1,5 +1,7 @@
+export const displayTerminology = (value: string) => value.replaceAll('TASK-RESULT', 'TASK-IMPL').replaceAll('task-result', 'task-impl');
+
 const clean = (value: string) => {
-  const normalized = value.replace(/[\r\n]+/g, ' ').replace(/⛔/gu, '❔');
+  const normalized = displayTerminology(value).replace(/[\r\n]+/g, ' ').replace(/⛔/gu, '❔');
   const characters = Array.from(normalized);
   return characters.length > 300 ? characters.slice(0, 300).join('') + '… (full: --format json)' : normalized;
 };
@@ -10,10 +12,10 @@ export function facts(value: object): string[] {
     if (item === null || item === undefined || item === '') return [];
     if (Array.isArray(item)) return item.flatMap(entry => {
       const row = facts({ value: entry }).map(line => line.replace(/^value[.:] ?/, '')).join(' · ');
-      return row ? [`${key}: ${row}`] : [];
+      return row ? [`${clean(key)}: ${row}`] : [];
     });
-    if (typeof item === 'object') return facts(item).map(line => `${key}.${line}`);
-    return [`${key}: ${clean(String(item))}`];
+    if (typeof item === 'object') return facts(item).map(line => `${clean(key)}.${line}`);
+    return [`${clean(key)}: ${clean(String(item))}`];
   });
 }
 export function text(summary: string, value: object, next: string): string {

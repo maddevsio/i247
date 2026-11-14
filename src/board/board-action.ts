@@ -15,7 +15,7 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
   const implementer = submissionRoles(config);
   for (const row of contract.outcomes) {
     if (!readiness.rows.find(mark => mark.id === row.id)!.requiredForDelivery || marks[row.id] === 'passed') continue;
-    if (row.source === 'result') return { actor: task.owner, next: passed('ci') ? 'Publish task-result (CI green)' : 'Complete candidate and publish task-result after CI', actionable };
+    if (row.source === 'result') return { actor: task.owner, next: passed('ci') ? 'Publish task-impl (CI green)' : 'Complete candidate and publish task-impl after CI', actionable };
     if (row.source === 'ci') return contract.delivery.freshness === 'head-contains-base'
       ? { actor: implementer, next: 'Inspect current-head CI', actionable }
       : { actor: 'CI operator', next: readiness.next, actionable };
