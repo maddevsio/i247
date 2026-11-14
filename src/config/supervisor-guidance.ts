@@ -8,6 +8,11 @@ export const supervisorGuidance = {
     recovery: 'If the handover log is missing, recover facts from the board and coordinator; never invent state.',
     tick: 'On each T3 supervision tick reread briefing and board; check active owners, stalled work, CI/review/acceptance blockers, findings, capacity and configured owner rules. Route actions through the coordinator; record facts and next triggers in the handover log.',
   },
+  coldStart: {
+    cadence: 'The supervisor performs a deliberate fresh restart of the coordinator at least daily and after changes to briefing, AGENTS.md, worker protocol or config presentation: replace it with a fresh coordinator or start a second one on a small task.',
+    review: 'After each restart, review i247 sense --sensor startup-friction --role supervisor with the same project/config selectors. Review per-agent questions and grouped texts; turn observed friction into context, command or config fixes through the coordinator.',
+    evidence: 'Record the cold-start run, source limitations and resulting fixes on its task issue. Release before replacement; never revive stopped workers or fabricate missing observations.',
+  },
   loadCheck: {
     cadence: 'On supervision ticks, run a load check about every 2 hours.',
     coordinator: 'Check coordinator turn rate since the previous load check.',

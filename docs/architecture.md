@@ -106,3 +106,50 @@ the legacy global option vocabulary for compatibility. Command entry modules
 only register side effects and cannot export symbols; the organisation gate
 enforces this boundary. The hotspot report skips octopus merges because Git
 cannot produce remerge diffs for them.
+
+The `startup-friction` sensor measures a one-shot recorded cold-start snapshot.
+It groups exact question/request text, counts each agent once per group, and
+reports per-agent questions before the first push or decision. Configure
+`maxQuestions` thresholds and supervisor audience through the existing registry:
+
+```yaml config=projects.example
+sensors:
+  startup-friction:
+    audience: [supervisor]
+    thresholds: [{path: maxQuestions, above: 2}]
+    command:
+      - node
+      - --input-type=module
+      - -e
+      - "import {readFileSync} from 'node:fs'; import {startupFriction} from './dist/sensors/startup-friction.js'; console.log(JSON.stringify(startupFriction(JSON.parse(readFileSync(process.argv[1], 'utf8')))))"
+      - /absolute/path/startup-snapshot.json
+```
+
+Build first. Like the #444 T3 command adapter, this uses the existing argv sensor,
+without a new source integration, store or polling loop. A snapshot contains
+`since`, `until` (UTC instants, half-open launch period), `coordinator` (thread ID)
+and `agents`. Each agent carries `threadId`, `launchedAt`, `source` (evidence
+reference), `firstOutput` (`position`, `at`, `kind: push|decision`, or null while
+unfinished), `messages` and `receipts`. Messages carry `position`, `recipient`,
+`kind: question|request|other`, and verbatim `text`. These are explicit recorded
+annotations, never inferred classifications. Positions refer to the same complete
+thread activity sequence. Receipts use the existing issue command fields
+`sessionId`, `startedAt`, `exit`; only nonzero completed exits for that agent
+between launch and first output (or observation end) count. Null messages/receipts
+mean unavailable, while empty arrays mean observed zero. Include all launches in
+the period; an incomplete sample must not be represented as a complete snapshot.
+
+The installed `t3 thread show --json --messages N` returns role/runId/text but
+omits outbound tool sends, sender identity and first-push positions. Its latest
+message sample alone cannot prove startup requests or output boundaries. The
+unconfigured built-in reports unknown; it does not classify assistant prose or
+claim a zero. For now record annotations from complete T3 activity and issue
+receipts with source references. A future source improvement should expose
+structured outbound delivery and successful push/decision events in the existing
+T3 CLI. No automatic collection is claimed by this prototype.
+
+The supervisor owns the cold-start bench: deliberately replace the coordinator
+with a fresh one (or start a second coordinator on a small task) at least daily
+and after briefing, AGENTS.md, worker-protocol or config-presentation changes.
+Review the sensor after each run and record the evidence and resulting fixes on
+the task issue. The canonical operational practice is in supervisor briefing.

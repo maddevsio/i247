@@ -13,7 +13,7 @@ it('ports the existing observation owners and exposes schemas', async () => {
   vi.spyOn(conflicts, 'conflictHotspots').mockReturnValue({ since: '1d', files: [] });
   try {
     const report = await sense(config, 'example');
-    expect(report.sensors.map(row => row.data)).toEqual([{ products: [] }, { tasks: 2, actionable: 1 }, { since: '1d', files: [] }]);
+    expect(report.sensors.filter(row => row.id !== 'startup-friction').map(row => row.data)).toEqual([{ products: [] }, { tasks: 2, actionable: 1 }, { since: '1d', files: [] }]);
     expect(report.sensors.every(row => row.schema.type === 'object' && !row.actNow)).toBe(true);
     expect(capacity.throttleCapacity).toHaveBeenCalledWith(config, 'example');
     expect(conflicts.conflictHotspots).toHaveBeenCalledWith('1d', config.projects.example.root);
@@ -25,7 +25,7 @@ it('runs an argv command, signals numeric thresholds and filters enablement and 
   const config = configuration();
   const settings = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({load:{turns:4},nil:null,text:"5",cwd:process.cwd()}))'], audience: ['supervisor'],
     thresholds: [{ path: 'load.turns', above: 3 }, { path: 'load.turns', above: 4 }, { path: 'nil.x', above: 0 }, { path: 'missing', above: 0 }, { path: 'text', above: 0 }] });
-  config.projects.example.sensors = Object.fromEntries(['capacity', 'board', 'conflicts'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
+  config.projects.example.sensors = Object.fromEntries(['capacity', 'board', 'conflicts', 'startup-friction'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
   config.projects.example.sensors.turns = settings;
   const report = await sense(config, 'example', undefined, 'supervisor');
   expect(report.sensors).toHaveLength(1);
@@ -59,6 +59,6 @@ it('shows only crossed thresholds for explicitly configured sensors', async () =
     hot: sensorConfigSchema.parse({ command, thresholds: [{ path: 'active', above: 4 }] }),
   };
   const alerts = await sensorAlerts(config, 'example', 'supervisor');
-  expect(alerts).toEqual([{ id: 'hot', thresholds: [{ path: 'active', above: 4, value: 5 }] }]);
-  expect(renderSensorAlerts(alerts)).toBe('ACT NOW · hot: active=5 > 4\n');
+  expect(alerts).toEqual([{ id: 'hot', data: { active: 5 }, thresholds: [{ path: 'active', above: 4, value: 5 }] }]);
+  expect(renderSensorAlerts(alerts)).toBe('ACT NOW · hot: active=5 > 4 · {"active":5}\n');
 });
