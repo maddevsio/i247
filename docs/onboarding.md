@@ -46,10 +46,10 @@ target-repository PR, add or reconcile:
 - The factory [task issue template](../.github/ISSUE_TEMPLATE/task.md), retaining
   its four sections and sequential acceptance criteria. `task-new` inputs omit
   the template's front matter and comments.
-- Labels `ready`, `waiting`, `backlog`, `needs-analysis` and a `priority:<name>`
-  label for each configured priority (default: `priority:high`, `priority:medium`,
-  `priority:low`). Create missing labels in GitHub; labels alone do not approve
-  scope or establish ownership.
+- Labels `ready`, `waiting`, `backlog` and `needs-analysis`. Use native
+  GitHub fields for priority, issue type, parent and dependencies, following the
+  [label-versus-field rule](adr/active/native-github-metadata.md). Create missing
+  workflow labels in GitHub; labels alone do not approve scope or establish ownership.
 - `docs/product.md` explaining the intended users, outcomes and boundaries, and
   `docs/architecture.md` explaining the implementation and quality commands.
 - A real `make check` target and mandatory CI job named `check`. It must enforce

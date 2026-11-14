@@ -130,3 +130,11 @@ it('recognizes quick-check task requirements without changing historical assignm
   const result = projectTaskStatus(scenario.settings(), 8);
   expect(result.advisory.admission.reason).not.toBe('invalid_factory_task');
 });
+
+it('keeps task-status decisions unchanged after removing legacy field labels', () => {
+  scenario.observations.labels = ['ready', 'priority:high', 'blocked'];
+  const before = projectTaskStatus(scenario.settings(), 8, Date.parse(scenario.now));
+  scenario.observations.labels = ['ready'];
+  const after = projectTaskStatus(scenario.settings(), 8, Date.parse(scenario.now));
+  expect(after).toEqual({ ...before, labels: ['ready'] });
+});
