@@ -5,7 +5,7 @@ import type { PublicationObservations } from './pr-publication-types.js';
 export function observeCi(config: ReadinessConfig, facts: PrObservation, completedJobs?: Parameters<typeof ciSnapshot>[2], observations?: PublicationObservations) {
   if (!config.outcomes.some(row => row.source === 'ci')) return null;
   const sha = facts.pull.head.sha;
-  const snapshot = observations?.ci.get(sha) ?? ciSnapshot(config, { sha, ...(config.delivery.freshness !== 'head-contains-base' ? { pr: String(facts.pull.number) } : {}) }, completedJobs);
+  const snapshot = observations?.ci.get(sha) ?? ciSnapshot(config, { allowPreviousBase: true, sha, ...(config.delivery.freshness !== 'head-contains-base' ? { pr: String(facts.pull.number) } : {}) }, completedJobs);
   observations?.ci.set(sha, snapshot);
   return snapshot;
 }
