@@ -58,8 +58,10 @@ it('checks out and validates the merge candidate without confusing it with the r
   for (const change of [{ CANDIDATE_PR: '' }, { CANDIDATE_SHORT_SHA: 'wrong' }, { MERGE_SHORT_SHA: '' }, { BASE_SHORT_SHA: 'wrong' }]) {
     expect(() => verifyCandidate({ ...env, ...change }, merge, () => pull)).toThrow('title mismatch');
   }
+  expect(() => verifyCandidate(env, merge, () => ({ ...pull, head: { ...pull.head, sha: base } })))
+    .toThrow(`Merge candidate PR mismatch: expected head ${candidateSha}; observed ${base}`);
   for (const change of [{ number: 40 }, { state: 'closed' },
-    { head: { ...pull.head, sha: base } }, { head: { ...pull.head, ref: 'other' } }, { head: { ...pull.head, repo: { full_name: 'fork/repo' } } }]) {
+    { head: { ...pull.head, ref: 'other' } }, { head: { ...pull.head, repo: { full_name: 'fork/repo' } } }]) {
     expect(() => verifyCandidate(env, merge, () => ({ ...pull, ...change }))).toThrow('PR mismatch');
   }
 });

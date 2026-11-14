@@ -29,7 +29,8 @@ function verifyMergeCandidate(env: NodeJS.ProcessEnv, gitSha: string, readPr: (r
   if (![merge, head, base].every(value => /^[a-f0-9]{40}$/.test(value ?? '')) || gitSha !== merge || ![head, base].includes(env.GITHUB_SHA) || env.GITHUB_EVENT_NAME !== 'workflow_dispatch') throw new Error('Merge candidate SHA mismatch');
   const generated = mergeCandidateTitle(env);
   const pull = readPr(env.GITHUB_REPOSITORY!, generated.candidate_pr);
-  if (String(pull.number) !== pr || pull.state !== 'open' || pull.head.sha !== head || pull.head.ref !== generated.candidate_ref || pull.head.repo.full_name !== env.GITHUB_REPOSITORY) throw new Error('Merge candidate PR mismatch');
+  if (pull.head.sha !== head) throw new Error(`Merge candidate PR mismatch: expected head ${head}; observed ${pull.head.sha}`);
+  if (String(pull.number) !== pr || pull.state !== 'open' || pull.head.ref !== generated.candidate_ref || pull.head.repo.full_name !== env.GITHUB_REPOSITORY) throw new Error('Merge candidate PR mismatch');
   verifyMergeCheckout(env, pull.base.ref);
 }
 
