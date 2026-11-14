@@ -98,11 +98,14 @@ repeats the POST automatically. Requirement edits preserve these receipt bytes.
 
 ## Editing task requirements
 
-The coordinator can replace an existing managed task's requirements:
+The coordinator can replace an existing managed task's requirements. Every edit
+requires `--state auto|backlog`: choose `backlog` to keep a parked task in backlog,
+or `auto` to recompute readiness from dependencies (only the supervisor may leave
+backlog). Omitting state refuses without writes and names the current state:
 
 ```sh
 i247 task-edit --project example --role coordinator --session actual-thread-id \
-  --issue 117 --input-file updated-task.md --dry-run
+  --issue 117 --state auto --input-file updated-task.md --dry-run
 ```
 
 Creation and editing use the same four-section input format. Native metadata

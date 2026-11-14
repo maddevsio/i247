@@ -31,7 +31,8 @@ configuration changes.
 
 Pick the next ready task in board order: configured priority, dependency readiness,
 then age. Coordinator briefing includes the same board. Change priority through
-`i247 task-edit ... --priority <configured-name>`, so it survives a coordinator
+`i247 task-edit ... --state <auto|backlog> --priority <configured-name>`, choosing
+`backlog` for parked tasks or `auto` to recompute readiness, so it survives a coordinator
 restart; chat messages do not change task priority.
 
 Run long commands such as `i247 deliver` directly; do not hide them behind `| tail`.

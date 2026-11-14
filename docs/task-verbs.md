@@ -223,8 +223,9 @@ Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
 `ready` before any write. Decision assignments retain their existing rules.
 `task-new` requires explicit `--priority <configured-name>` unless `--state backlog`;
 backlog without priority leaves the native Priority field unset. `--state ready` is a creation alias
-for `auto`. Both `task-new` and `task-edit` accept `--state auto|backlog` (default `auto`, an
-enumeration, not a flag). Auto computes ready/waiting from dependencies; backlog
+for `auto`. `task-new` defaults to `--state auto`; `task-edit` requires an explicit
+`--state auto|backlog` on every edit. State is an enumeration, not a flag.
+Auto computes ready/waiting from dependencies; backlog
 sets only backlog. Edits preserve unrelated labels and set exactly one state label.
 Backlog is never promoted by `task-ready` or delivery of a dependency.
 Only the configured `supervisor` role with `github.update` permission may leave backlog:
