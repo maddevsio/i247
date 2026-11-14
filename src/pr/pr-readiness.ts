@@ -17,7 +17,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   const ownership = readinessOwner(metadata);
   const recommendation = readinessRecommendation(first);
   return { version: 1, kind: 'pr-readiness', repository: config.repository, pr: facts.pull.number,
-    body: bodyFacts(config, facts), strategy: config.delivery.freshness, scope: config.scopeLabel, bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: ownership.cycle,
+    body: bodyFacts(config, facts, rows), strategy: config.delivery.freshness, scope: config.scopeLabel, bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: ownership.cycle,
     disposition: pullDisposition(facts.pull),
     owner: ownership.owner,
     wait: recommendation.wait,
