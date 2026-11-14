@@ -38,7 +38,7 @@ it('runs and persists phases, skips after failure, and always summarizes early o
   expect(report().stages.filter((stage: { status: string }) => stage.status !== 'passed')).toEqual([]);
   expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain('✅ success');
   const calls = vi.mocked(spawnSync).mock.calls;
-  expect(calls.some(call => call[1]?.includes('--reporter=json'))).toBe(true);
+  expect(calls.find(call => call[1]?.[0] === 'test')![2]).toMatchObject({ env: { TEST_PROGRESS_SUMMARY: env.GITHUB_STEP_SUMMARY } });
   expect(calls.at(-1)![2]).toMatchObject({ env: { GITHUB_STEP_SUMMARY: '' } });
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: candidateSha } as ReturnType<typeof spawnSync>);
   runCiPhase('identity', env);

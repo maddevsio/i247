@@ -10,6 +10,7 @@ export const runSchema = z.object({
   ...state, created_at: timestamp, updated_at: timestamp, html_url: z.url(),
 });
 export const jobSchema = z.object({
+  check_run_url: z.url().optional(),
   id, run_id: id, run_attempt: id, head_sha: sha, name: z.string(), ...state,
   steps: z.array(z.object({ name: z.string(), status: z.string(), conclusion: z.string().nullable() })).optional(),
   started_at: timestamp.nullable(), completed_at: timestamp.nullable(),
