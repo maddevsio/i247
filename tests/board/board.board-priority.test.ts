@@ -85,10 +85,14 @@ it('shows rank order and the priority delivery gate first in board and coordinat
 });
 
 
-it('ignores stale priority label conflicts and orders only native fields', () => {
-  ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1), ownerBoardFixture.issue(2), ownerBoardFixture.issue(3)].map((row, index) => ({ ...row, labels: ['ready', ...[['priority:high', 'priority:low'], ['priority:low'], []][index]].map(name => ({ name })) }));
+it('ignores stale priority and blocked labels before and after cleanup', () => {
+  ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1), ownerBoardFixture.issue(2), ownerBoardFixture.issue(3)].map((row, index) => ({ ...row, labels: ['ready', ...[['priority:high', 'priority:low', 'blocked'], ['priority:low'], []][index]].map(name => ({ name })) }));
   const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
   expect(board.tasks.map(task => task.issue)).toEqual([1, 2, 3]);
   expect(board.tasks.map(task => task.priority)).toEqual(['unprioritized', 'unprioritized', 'unprioritized']);
   expect(board.actionable.map(task => task.issue)).toEqual([1, 2, 3]);
+  ownerBoardFixture.boardState.issues = ownerBoardFixture.boardState.issues.map(issue => ({ ...issue, labels: [{ name: 'ready' }] }));
+  const cleaned = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
+  expect(cleaned.tasks).toEqual(board.tasks.map(task => ({ ...task, labels: ['ready'] })));
+  expect(cleaned.actionable.map(task => task.issue)).toEqual(board.actionable.map(task => task.issue));
 });

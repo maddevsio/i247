@@ -1,3 +1,4 @@
+import { labelSchema } from './label.js';
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { maximumMetadataBudgetBytes } from '../github/body-budget.js';
@@ -84,9 +85,9 @@ export const configSchema = z.strictObject({
       progressLimitMs: z.number().int().positive().optional().describe("Age bound for reported progress in milliseconds."),
       prBody: z.strictObject({ summaryLimit: z.number().int().positive().max(1000), notesLimit: z.number().int().positive().max(1000) }).optional().describe("PR prose character limits (defaults: summary 600, notes 400)."),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/).describe("GitHub login authorized to publish managed bodies."),
-      issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: text.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") }).describe("Issue label synchronized from active primary ownership.") }).optional().describe("Managed issue state labels."),
+      issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") }).describe("Issue label synchronized from active primary ownership.") }).optional().describe("Managed issue state labels."),
       stateLabels: z.record(z.enum(['in-progress', 'in-review', 'changes-requested', 'in-acceptance', 'ready-to-deliver', 'needs-update']),
-        z.strictObject({ name: text.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") })).refine(labels => unique(Object.values(labels).map(label => label.name)), 'State label names must be unique').optional().describe("Managed PR state labels."),
+        z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") })).refine(labels => unique(Object.values(labels).map(label => label.name)), 'State label names must be unique').optional().describe("Managed PR state labels."),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique').describe("Exact-head CI check names required for delivery."),
       ciSource: ciSource.optional().describe("Candidate workflow identity contract."),
       decisionRoles: z.strictObject({ review: z.array(identifier).min(1).describe("Independent code-review roles."), acceptance: z.array(identifier).min(1).describe("Independent product-acceptance roles.") }).optional().describe("Legacy independent decision role groups."),

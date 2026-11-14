@@ -7,7 +7,7 @@ import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { observeTask } from '../../src/task/task-observation.js';
 import { taskStatus } from '../../src/task/task-status.js';
 
-export const observations: { currentBody: string | null; nativeState: 'open' | 'closed'; records: ReturnType<typeof comment>[]; childRecords: Map<number, ReturnType<typeof comment>[]>; childBodies: Map<number, string> } = { currentBody: undefined!, nativeState: undefined!, records: undefined!, childRecords: undefined!, childBodies: undefined! };
+export const observations: { labels: string[]; currentBody: string | null; nativeState: 'open' | 'closed'; records: ReturnType<typeof comment>[]; childRecords: Map<number, ReturnType<typeof comment>[]>; childBodies: Map<number, string> } = { labels: [], currentBody: undefined!, nativeState: undefined!, records: undefined!, childRecords: undefined!, childBodies: undefined! };
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 export const root = 'https://github.com/maddevsio/i247/issues/8';
@@ -39,8 +39,8 @@ export function install() {
     const number = Number(endpoint.match(/\/issues\/(\d+)/)![1]);
     if (endpoint.includes('/comments')) return JSON.stringify(number === 8 ? observations.records : observations.childRecords.get(number) ?? []);
     return JSON.stringify({ number, title: `Issue ${number}`, body: observations.childBodies.get(number) ?? observations.currentBody, html_url: `https://github.com/maddevsio/i247/issues/${number}`, updated_at: now,
-      state: observations.nativeState, labels: [{ name: 'ready' }] });
+      state: observations.nativeState, labels: observations.labels.map(name => ({ name })) });
   });
 }
-beforeEach(() => { observations.childRecords = new Map(); observations.childBodies = new Map(); observations.currentBody = body; observations.nativeState = 'open'; observations.records = [comment(1, assignment)]; vi.mocked(execFileSync).mockReset(); install(); });
+beforeEach(() => { observations.labels = ['ready']; observations.childRecords = new Map(); observations.childBodies = new Map(); observations.currentBody = body; observations.nativeState = 'open'; observations.records = [comment(1, assignment)]; vi.mocked(execFileSync).mockReset(); install(); });
 export const status = () => taskStatus(observeTask(settings(), 8));
