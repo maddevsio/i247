@@ -63,11 +63,28 @@ export function writeOperational(config: FactoryConfig, id: string, configPath: 
     github(project, ['--method', method, '--input', '-'], JSON.stringify({ name, value: JSON.stringify(value) }), endpoint);
     return;
   }
-  const path = filePath(project, configPath, project.operational.path);
+  persistFile(project, configPath, { ...current, [key]: value });
+}
+
+export function removeOperational(config: FactoryConfig, id: string, configPath: string, key: string, current: Record<string, unknown>) {
+  const project = config.projects[id];
+  if (!project.operational) throw new VerbRefusal('No operational store configured');
+  if (!Object.hasOwn(current, key)) return;
+  if (project.operational.driver === 'github-variables') {
+    github(project, ['--method', 'DELETE'], undefined, `/${variableName(key)}`);
+    return;
+  }
+  const remaining = { ...current };
+  delete remaining[key];
+  persistFile(project, configPath, remaining);
+}
+
+function persistFile(project: Project, configPath: string, values: Record<string, unknown>) {
+  const path = filePath(project, configPath, (project.operational as { path: string }).path);
   filesystem.mkdirSync(dirname(path), { recursive: true });
   const temporary = `${path}.${randomUUID()}.tmp`;
   try {
-    filesystem.writeFileSync(temporary, stringify({ ...current, [key]: value }), { flag: 'wx', mode: 0o600 });
+    filesystem.writeFileSync(temporary, stringify(values), { flag: 'wx', mode: 0o600 });
     filesystem.renameSync(temporary, path);
   } finally { filesystem.rmSync(temporary, { force: true }); }
 }

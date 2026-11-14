@@ -44,6 +44,19 @@ i247 config set --project i247 --role coordinator --session "$T3CODE_THREAD_ID" 
   --key ci.runners --value 2
 ```
 
+Remove an override and restore the tracked value with the same authority:
+
+```sh
+i247 config unset --project i247 --role coordinator --session "$T3CODE_THREAD_ID" \
+  --key ci.precedence
+```
+
+`unset` deletes the selected repository variable or removes only that key from the
+file mapping. An absent override is a no-op; structural keys are refused even
+when absent. It accepts no `--value`. The result and subsequent `show` report the
+tracked value with source `tracked`, while other overrides remain in effect.
+Validation, released-writer checks and explicit retry rules apply to both writes.
+
 Use JSON/YAML spelling for `--value`, including `true` and `false`. `show` lists
 values and `tracked`, `file` or `github-variables` sources. A successful set affects
 the next capacity/admission invocation without setup, reference regeneration or a

@@ -4,7 +4,7 @@ vi.mock('../../src/github/writer-release.js', () => ({ requireReleasedWriter: vi
 import { join } from 'node:path';
 import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { configuration } from '../fixtures/config-fixture.js';
-import * as temporary from '../fixtures/temp-directory.js';
+import * as operationalFixture from '../fixtures/operational-config-fixture.js';
 import * as policy from '../../src/config/operational-values.js';
 import * as configFile from '../../src/config/config-file.js';
 import { githubExec } from '../../src/github/github-process.js';
@@ -13,20 +13,8 @@ import * as yaml from 'yaml';
 import * as store from '../../src/config/operational-store.js';
 import { runCli } from '../../src/cli/cli.js';
 
-const cleanup: (() => void)[] = [];
-afterEach(() => { vi.restoreAllMocks(); cleanup.splice(0).forEach(remove => remove()); });
-
-function scenario(driver: 'file' | 'github-variables' = 'file') {
-  const temp = temporary.temporaryDirectory('operational-');
-  cleanup.push(temp.remove);
-  const config = configuration();
-  config.projects.example.githubReadiness!.testFixture = true;
-  const file = join(temp.path, 'config.yaml');
-  const store = join(temp.path, 'overlay.yaml');
-  config.projects.example.operational = driver === 'file' ? { driver, path: store } : { driver };
-  fs.writeFileSync(file, yaml.stringify(config));
-  return { temp, config, file, store };
-}
+afterEach(() => { vi.restoreAllMocks(); });
+const scenario = operationalFixture.operationalScenario;
 
 it('derives allowed paths from schema metadata, validates whole config and refuses structural keys', () => {
   const config = configuration();

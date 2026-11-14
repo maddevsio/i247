@@ -44,9 +44,10 @@ the reporter; opaque merge/close CLI operations keep their points unknown.
 Operational configuration uses schema metadata (`operational: true`) to select
 project-relative keys. `loadConfig` combines tracked structure with the selected
 store and validates the complete result on every invocation. `config show`
-reports each effective operational value and its source. `config set` requires
+reports each effective operational value and its source. `config set` and `config unset` require
 trusted coordinator/supervisor identity and released code; invalid keys and
-values refuse before any store write. See the operational configuration ADR.
+values refuse before any store write. Unset removes one override and restores
+the tracked value/source; an absent override is a no-op. See the operational configuration ADR.
 
 Delivery ordering is owned by `delivery.ts` through the narrow `DeliveryForge`
 interface. The GitHub adapter persists the observed merge/base tuple before the merge,
