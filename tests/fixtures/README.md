@@ -29,6 +29,36 @@ CI wait tests explicitly choose their clock policy.
 - `github/github-update-ownership.github-rule-refusals.test.ts`: remove the total
   count of refusal statements; retain the refusal type policy in each module and
   individual behavior/recovery assertions.
+- `github/github-inventory.j.github-boundary.test.ts`: scope concrete budget
+  fixture/cost assertions to owned inventory rows, including Make entry points.
+  A new non-GitHub verb need not add an unrelated GitHub recording.
 - Remaining label/outcome lists and counts describe controlled scenarios or owning
   schema defaults. Workflow wiring assertions own their workflow contract. No
   capacity test files were edited.
+
+## AC-01 scratch experiment
+
+Local branch `scratch/486-registry-additions` at `953f980d` contains these
+throwaway changes on top of the implementation:
+
+- `src/commands/scratch-probe/entry.ts` registers a new verb through the ordinary
+  directory mechanism, with optional project input and a controlled output.
+- `docs/adr/active/scratch-registry-probe.md` adds a valid accepted CLI-tagged ADR.
+- `src/config/config.ts` adds optional string `scratchProbe`; `config/i247.yaml`
+  sets it to `addition`.
+
+After `make build`, `npx vitest run --coverage=false` exercised 301 files / 2,219
+tests. It found the inventory-wide requirement above; 2,218 tests passed. After
+fixing that assertion, the final scratch recheck ran:
+
+```sh
+npx vitest run --coverage=false tests/main.black-box-smoke.test.ts \
+  tests/github/github-inventory.j.github-boundary.test.ts \
+  tests/cli/cli.adr-task-context.test.ts tests/config/config-cli.check.test.ts \
+  tests/ci/ci-wait.test.ts
+```
+
+All 5 files / 36 tests passed with the new verb, ADR and schema/config key present.
+The scratch additions are excluded from the implementation branch. Coverage is
+checked on the implementation by exact-revision CI; the throwaway verb has no
+own behavior coverage in this experiment.
