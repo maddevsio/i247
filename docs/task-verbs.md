@@ -130,7 +130,7 @@ issue. Missing criteria, independent decisions or configured CI block delivery.
 On an uncertain merge or closure, repeat `deliver`; it observes the external
 state before attempting another side effect. With `delivery.freshness: merge-result`, delivery requires green CI on the generated
 merge with the current base; task-impl and independent decisions remain valid
-for the unchanged head. Base movement requests only CI. Textual conflicts require
+for the unchanged head. Base movement retains the head evidence for task-impl and independent decisions. Guarded delivery obtains current-base CI for its selected candidate through the shared dispatch-and-wait path; other PRs do not request another run. Textual conflicts require
 the implementer. With `head-contains-base`, an open PR behind its live base is
 refused even with green head CI and decisions; the implementer merges the base,
 reruns CI and publishes task-impl. Missing ancestry stays unknown in that mode.

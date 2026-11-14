@@ -121,3 +121,7 @@ it('passes implementation notes and AC JSON through the shared verb input', () =
   ownerCli.runCli([...args, 'task-impl', '--pr', '17', '--summary', 'Done', '--notes', 'A limit', '--ac-evidence', JSON.stringify(evidence)], () => {});
   expect(() => ownerCli.runCli([...args, 'task-impl', '--pr', '17', '--summary', 'Done', '--ac-evidence', 'invalid'], () => {})).toThrow('JSON array');
 });
+
+it('refuses an unknown delivery project before dispatching CI', () => {
+  expect(() => ownerCli.runCli([...args, '--project', 'unknown', '--pr', '17', 'deliver'], () => {})).toThrow();
+});

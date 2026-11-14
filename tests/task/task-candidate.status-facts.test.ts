@@ -40,7 +40,7 @@ it('observes the live candidate for JSON and text and renders all CI outcomes wi
   runCli([...args, '--format', 'json'], value => output.push(value));
   expect(f.ciSpy).toHaveBeenCalledTimes(1);
   runCli(args, value => output.push(value));
-  expect(f.ciSpy).toHaveBeenCalledWith(expect.anything(), { sha: candidateSha, pr: '17' });
+  expect(f.ciSpy).toHaveBeenCalledWith(expect.anything(), { allowPreviousBase: true, sha: candidateSha, pr: '17' });
   expect(output[1]).toContain('CI ✅');
   expect(JSON.parse(output[0]).ci.status).toBe('success');
 });
@@ -150,4 +150,11 @@ it.each([false, null, undefined])('does not report a fully approved candidate re
   expect(result.phase).toContain(mergeable === false ? '⚠ conflicts with main' : 'mergeability unknown');
   expect(result.next).toContain(c.status.owner);
   expect(result.phase).not.toContain('ready');
+});
+
+it('leaves stale-base CI to guarded delivery instead of requesting a coordinator redispatch', () => {
+  const c = candidate();
+  c.config.delivery = { freshness: 'merge-result' };
+  f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
+  expect(c.project().next).toContain('Guarded deliver obtains current-base CI only for its selected candidate');
 });
