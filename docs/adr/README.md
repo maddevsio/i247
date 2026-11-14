@@ -1,5 +1,7 @@
 # Architecture decisions
 
+Apply the [principles](../principles.md) when recording decisions about context,
+sensors, CLI design and project processes; start with a working prototype.
 Record decisions and reasons using [the template](template.md). Validate with
 `i247 adr check` or `npm run adr` (also included in `make check`).
 
