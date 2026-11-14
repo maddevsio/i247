@@ -1,5 +1,5 @@
 import type { projectBoard } from '../board/board.js';
-import { escapeHtml, htmlBars, htmlFacts, htmlTable } from './html.js';
+import { htmlTable, htmlSha, htmlBars } from './html.js';
 
 type Board = ReturnType<typeof projectBoard>;
 type Task = Board['tasks'][number];
@@ -13,16 +13,24 @@ function stage(task: Task): string {
   return 'Unavailable';
 }
 
-export function boardHtml(board: Board): string {
-  const stages = ['Ready', 'In progress', 'Review / acceptance', 'Ready to deliver', 'Blocked / waiting', 'Unavailable'];
-  const priorities = [...new Set(board.tasks.map(task => task.priority))];
-  const bars = (labels: string[], classify: (task: Task) => string) => htmlBars(labels.map(label => {
-    const count = board.tasks.filter(task => classify(task) === label).length;
+export function boardHtml(board: Board, summary = false): string {
+  const stages = ['In progress', 'Ready', 'Review / acceptance', 'Ready to deliver', 'Blocked / waiting', 'Unavailable'];
+  if (summary) return `<p>${board.tasks.length} tasks · ${board.findings.length} findings</p>` + htmlBars(stages.map(label => {
+    const count = board.tasks.filter(task => stage(task) === label).length;
     return { label, value: board.tasks.length ? count / board.tasks.length * 100 : 0, detail: `${count} tasks` };
   }));
-  return `<section><h2>Tasks by stage</h2>${bars(stages, stage)}<h2>Tasks by priority</h2>${bars(priorities, task => task.priority)}${htmlTable(['Task', 'Stage / priority', 'PR state / next action'], board.tasks.map(task => [`#${task.issue} ${task.title}`, `${stage(task)} · ${task.priority}`, `${task.pr ? `#${task.pr.number} @ ${task.pr.head} · ${task.readiness?.readiness ?? 'unavailable'}` : 'PR unavailable'} · ${task.next.action}`]))}</section>`;
+  return stages.map(label => {
+    const tasks = board.tasks.filter(task => stage(task) === label);
+    return `<section><h2>${label} · ${tasks.length} tasks</h2>${htmlTable(['Task', 'Priority', 'PR', 'Revision', 'Next action'], tasks.map(task => [
+      `#${task.issue} ${task.title}`, task.priority, task.pr ? `#${task.pr.number}` : 'no PR yet',
+      htmlSha(task.pr?.head, board.repository), task.next.action,
+    ]))}</section>`;
+  }).join('');
 }
 
-export function findingsHtml(board: Board): string {
-  return `<section><h2>Open findings</h2>${board.findings.map(finding => `<h2>#${finding.number} ${escapeHtml(finding.title)}</h2>${htmlFacts(finding.rows)}`).join('')}</section>`;
+export function findingsHtml(board: { findings: { number: number; title?: string; rows: { state?: string }[] }[] }): string {
+  const states = ['open', 'fixing', 'verifying', 'closed'];
+  return `<section><h2>Findings · ${board.findings.length}</h2>${htmlTable(['Finding', ...states], board.findings.map(finding => [
+    `#${finding.number} ${finding.title ?? ''}`, ...states.map(state => finding.rows.filter(row => row.state === state).length),
+  ]))}${board.findings.length ? '' : '<p>No findings recorded.</p>'}</section>`;
 }

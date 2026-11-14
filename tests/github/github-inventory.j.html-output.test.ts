@@ -1,8 +1,9 @@
+import { fixtureConfigFile } from '../fixtures/fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import inventory from '../../src/github/github-inventory.json' with { type: 'json' };
 import { capacityResultSchema } from '../../src/capacity/capacity-schema.js';
 import { cliInput } from '../../src/cli/cli-input.js';
-import { htmlBars, htmlDocument, escapeHtml } from '../../src/output/html.js';
+import { htmlBars, htmlDocument, escapeHtml, htmlSha, htmlTime } from '../../src/output/html.js';
 import { htmlOutput } from '../../src/output/html-output.js';
 import { runCli } from '../../src/cli/cli.js';
 import { showOwnerReport } from '../../src/bootstrap/owner-report.js';
@@ -13,12 +14,16 @@ import { tmpdir } from 'node:os';
 
 const directories: string[] = [];
 afterEach(() => { directories.splice(0).forEach(path => fs.rmSync(path, { recursive: true, force: true })); });
-function render(command: string, snapshot: unknown) {
-  const path = htmlOutput(command, snapshot).trim(); directories.push(paths.dirname(path));
+function render(command: string, snapshot: unknown, options: Parameters<typeof htmlOutput>[2] = {}) {
+  const path = htmlOutput(command, snapshot, options).trim(); directories.push(paths.dirname(path));
   expect(path).toMatch(/^\/.*\.html$/);
   const source = fs.readFileSync(path, 'utf8');
   expect(source).toMatch(/^<!doctype html>/);
-  expect(source).not.toMatch(/<[^>]+(?:src|href)=|<script|@import|url\(|\bvh\b|height:\s*100%|background:|padding:\s*\d+px\s+\d*[1-9]\d*px/);
+  expect(source).toContain('<h1>'); expect(source).toContain('Snapshot <time');
+  expect(source).not.toMatch(/Snapshot facts|<pre>/);
+  const visible = source.replace(/<script>[\s\S]*?<\/script>|<style>[\s\S]*?<\/style>|<[^>]+>/g, '');
+  expect(visible).not.toMatch(/[a-f0-9]{40}|\d{2}:\d{2}:\d{2}\.\d{3}Z/);
+  expect(source).not.toMatch(/<[^>]+src=|@import|url\(|\bvh\b|height:\s*100%/);
   for (const value of source.matchAll(/(?:color|fill|background):?="?([^;">]+)/g)) expect(value[1]).toMatch(/^var\(--/);
   return source;
 }
@@ -27,10 +32,10 @@ const capacity = capacityResultSchema.parse({ source: 'builtin', status: 'unknow
   products: [{ product: 'codex', quota: { status: 'unknown', reason: null, source: null, observed_at: null, ordinary_usage_allowed: false, freshness: 'last_known', age_seconds: 720,
     pools: [{ windows: [{ window_minutes: 300, used_percent: 61, remaining_percent: 39, resets_at: '2026-11-13T12:00:00Z', state: 'open' }, { window_minutes: null, used_percent: null, remaining_percent: null, resets_at: null, state: 'expired_window' }], credits: { has_credits: true, unlimited: false } }] } }] });
 
-it('renders quota windows, raw credits, freshness and independent GitHub counts without inferring unknowns', () => {
+it('renders quota windows, credits, freshness and independent GitHub counts without inferring unknowns', () => {
   const source = render('capacity', capacity);
-  for (const fact of ['39% remaining', '127/5000', '8/0', '2026-11-13T12:00:00Z', 'last_known', 'has_credits', '720', 'unknown% remaining']) expect(source).toContain(fact);
-  expect(render('capacity', { ...capacity, products: [{ ...capacity.products[0], quota: { ...capacity.products[0].quota, freshness: null } }], github: null, githubGraphql: undefined })).toContain('unavailable');
+  for (const fact of ['39% remaining', '127/5000', '8/0', '2026-11-13T12:00:00Z', 'last_known', 'credits:', 'unknown% remaining']) expect(source).toContain(fact);
+  expect(render('capacity', { ...capacity, products: [{ ...capacity.products[0], quota: { ...capacity.products[0].quota, freshness: null } }], github: null, githubGraphql: undefined })).toContain('not observed');
 });
 
 it('renders fixture inventory numbers and escapes every dynamic string', () => {
@@ -50,21 +55,21 @@ it('groups board facts by stage and priority while preserving PR heads and findi
     { ...base, pr: { number: 125, head: 'fedcba' } }].map((task, index) => ({ ...task, issue: index + 1 }));
   const board = { tasks, findings: [{ number: 29, title: 'Finding <x>', rows: [{ state: 'fixing', seen: 7 }] }] };
   const source = render('board', board);
-  for (const fact of ['#123 @ abcdef', '#125 @ fedcba', 'Review / acceptance', 'Ready to deliver', 'Blocked / waiting', 'low', 'fixing', '&lt;img src=x&gt;']) expect(source).toContain(fact);
+  for (const fact of ['#123', 'fedcba', 'Review / acceptance', 'Ready to deliver', 'Blocked / waiting', 'low', 'fixing', '&lt;img src=x&gt;']) expect(source).toContain(fact);
   expect(source).not.toContain('<img');
   expect(render('board', { tasks: [], findings: [] })).toContain('0 tasks');
 });
 
 it('builds the owner report from supplied receipts only and makes missing observations explicit', () => {
-  const source = render('owner-report', { day: '2026-11-13', capacity, board: { tasks: [{ issue: 8, pr: { number: 108 }, readiness: { readiness: 'pending' } }, { issue: 9, pr: { number: 109 } }, { issue: 10, pr: null }], findings: [{ number: 99, rows: [{ state: 'fixing' }, { state: 'closed' }] }] }, tasks: [
+  const source = render('owner-report', { day: '2026-11-13', capacity, board: { repository: 'maddevsio/i247', tasks: [{ issue: 8, pr: { number: 108 }, readiness: { readiness: 'pending' } }, { issue: 9, pr: { number: 109 } }, { issue: 10, pr: null }], findings: [{ number: 99, rows: [{ state: 'fixing' }, { state: 'closed' }] }] }, tasks: [
     { issue: 1, delivery: { pr: 101, sha: 'a'.repeat(40), at: '2026-11-13T12:00:00Z' }, pull: { number: 101 }, ci: { status: 'pending' } },
     { issue: 2, delivery: { pr: 102, sha: 'b'.repeat(40), at: '2026-11-13T10:00:00Z' } },
     { issue: 3, ci: {} }, { issue: 4, delivery: { pr: 104, sha: 'c'.repeat(40), at: '2026-11-12T10:00:00Z' } },
   ] });
   expect(source.indexOf('10:00:00Z')).toBeLessThan(source.indexOf('12:00:00Z'));
   expect(source).toContain('pending'); expect(source).toContain('fixing'); expect(source).not.toContain('2026-11-12');
-  expect(render('owner-report', { day: '2026-11-13' })).toContain('Unavailable: delivered');
-  expect(render('owner-report', { day: '2026-11-13', board: {} })).toContain('Unavailable: board finding');
+  expect(render('owner-report', { day: '2026-11-13' })).toContain('Delivery receipts not supplied');
+  expect(render('owner-report', { day: '2026-11-13', board: {} })).toContain('Finding rows not supplied');
 });
 
 it('prints only one HTML file path and preserves JSON/text callbacks; refuses unsupported HTML before execution', () => {
@@ -84,4 +89,44 @@ it('reads an owner-report snapshot through the CLI boundary and validates receip
   expect(writes[0]).toBe(writes[1]); directories.push(paths.dirname(writes[2].trim()));
   expect(() => showOwnerReport(cliInput(['owner-report'], () => {}))).toThrow('requires --input-file');
   fs.writeFileSync(path, '{"day":"yesterday"}'); expect(() => showOwnerReport(cliInput(['owner-report', '--input-file', path], () => {}))).toThrow();
+});
+
+it('formats safe short commit links and relative times with absolute hover text', () => {
+  const now = Date.parse('2026-11-14T12:00:00Z');
+  expect(String(htmlSha('a'.repeat(40), 'maddevsio/i247'))).toContain('>aaaaaaa</a>');
+  for (const [sha, repo] of [[undefined, undefined], ['abc', undefined], ['abc', 'bad'], ['<x>', 'a/b']]) {
+    expect(String(htmlSha(sha, repo))).not.toContain('<a');
+  }
+  for (const [at, label] of [['2026-11-15T13:00:00.000Z', 'in 1d 1h'], ['2026-11-14T10:30:00Z', '1h 30m ago'], ['2026-11-14T11:59:00Z', '1m ago']]) {
+    expect(String(htmlTime(at, now))).toContain(label);
+    expect(String(htmlTime(at, now))).toContain(`title="${at}"`);
+  }
+  for (const at of [null, 'invalid']) expect(String(htmlTime(at, now))).toBe('time unknown');
+});
+
+it('keeps project-specific quota colours in multi-project reports and accepts an explicit project', async () => {
+  const file = fixtureConfigFile();
+  const config = JSON.parse(fs.readFileSync(file.path, 'utf8'));
+  const rule = (belowPercent: number) => ({ providers: { codex: { windows: [{ windowMinutes: 300, thresholds: [{ id: 'low', belowPercent, recoverPercent: 50 }] }] } } });
+  config.projects.example.capacity.throttle = rule(20);
+  config.projects.beta = structuredClone(config.projects.example);
+  config.projects.beta.capacity.throttle = rule(5);
+  config.projects.gamma = structuredClone(config.projects.example);
+  delete config.projects.gamma.capacity.throttle;
+  fs.writeFileSync(file.path, JSON.stringify(config));
+  const quota = structuredClone(capacity); quota.products[0].quota.pools[0].windows[0].remaining_percent = 10;
+  const report = { day: '2026-11-13', capacity: quota };
+  const path = paths.join(paths.dirname(file.path), 'report.json'); fs.writeFileSync(path, JSON.stringify(report));
+  try {
+    const source = render('owner-report', report, { config: file.path });
+    for (const value of ['project-specific thresholds', 'example', 'beta', 'gamma', 'var(--warning)', 'var(--success)', 'capacity-0-tab-0', 'capacity-1-tab-0', 'capacity-2-tab-0']) expect(source).toContain(value);
+    const selected = render('owner-report', report, { config: file.path, project: 'example' });
+    expect(selected).toContain('10% remaining · low'); expect(selected).toContain('var(--warning)');
+    expect(selected).not.toContain('project-specific thresholds');
+    const writes: string[] = [];
+    await assertBudget('saved owner report without observations', () => runCli(['owner-report', '--config', file.path, '--project', 'example', '--input-file', path, '--format', 'html'], text => writes.push(text)));
+    directories.push(paths.dirname(writes[0].trim()));
+    expect(fs.readFileSync(writes[0].trim(), 'utf8')).toContain('10% remaining · low');
+    expect(() => htmlOutput('owner-report', report, { config: file.path, project: 'missing' })).toThrow('Unknown project');
+  } finally { file.remove(); }
 });
