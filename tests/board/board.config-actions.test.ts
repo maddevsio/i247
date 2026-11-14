@@ -101,3 +101,9 @@ it('keeps a pending publication ahead of configured pre-result outcomes', () => 
   expect(candidateProjection.taskCandidate(readinessConfig.readinessForIssue(settings, 1), status, boardState.config).next).toBe(status.next);
   expect(status.next).toContain('retry the same command');
 });
+
+it('derives epic actors from the configured coordinator', () => {
+  topologySettings();
+  boardState.issues = [{ ...issue(1), labels: [{ name: 'epic' }] }];
+  expect(projectBoard(boardState.config, 'example').tasks[0].next.actor).toBe('dispatcher');
+});
