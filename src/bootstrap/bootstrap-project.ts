@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
 import * as decisionPolicy from '../config/decisions.js';
-import { runtimeRoot } from '../runtime/harness-runtime.js';
+import { trustedLauncher } from '../github/writer-release.js';
 import { operatingRules } from '../config/operating-rules.js';
 import * as policy from '../config/policy.js';
 
@@ -15,11 +15,12 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
 
   const project = config.projects[projectId];
 
-  const trusted = `'${runtimeRoot().replaceAll("'", "'\\''")}/bin/i247' --config '${resolve(configPath).replaceAll("'", "'\\''")}' --project '${projectId.replaceAll("'", "'\\''")}'`;
+  const launcher = trustedLauncher();
+  const trusted = `'${launcher.replaceAll("'", "'\\''")}' --config '${resolve(configPath).replaceAll("'", "'\\''")}' --project '${projectId.replaceAll("'", "'\\''")}'`;
 
   const selector = `--project '${projectId.replaceAll("'", "'\\''")}' --config '${configPath.replaceAll("'", "'\\''")}'`;
 
-  const selected = (text: string) => text.replace(/i247 (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-impl|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, `i247 $1 ${selector}`);
+  const selected = (text: string) => text.replace(/i247 (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-impl|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, `'${launcher.replaceAll("'", "'\\''")}' $1 ${selector}`);
 
   const decision = project.githubReadiness ? Object.values(decisionPolicy.decisionsFor(project.githubReadiness)).find(p => p.roles.includes(roleId)) : undefined;
   return { config, roleId, projectId, configPath, role, project, trusted, selector, selected, decision };

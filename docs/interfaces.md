@@ -198,3 +198,15 @@ comments retain the existing 1000-record observation bound. Downloads time out
 after 30 seconds. Failures exit 2 with one sanitized error
 line; previously completed files remain available. Rerun the same status command
 to refresh expired URLs. No GitHub changes are made.
+
+## Configuration validation
+
+Run `i247 config check [--config path]` before using a configuration. It validates
+all projects with the existing schema, role/profile and decision outcome references,
+and context paths resolved relative to each project root. No project selector is required.
+
+Text diagnostics name the config field path, problem, expected value and a correct
+example. `--format json` returns `{ "valid": true, "problems": [] }` on success;
+invalid configurations return `valid: false` and problems with `path`, `problem`,
+`expected` and `example`, exiting with code 2. Config loading in other commands
+uses the same diagnostic formatter.

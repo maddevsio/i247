@@ -27,8 +27,8 @@ it('shows configured artifact language to every role in JSON and text, and route
       expect(text).toContain(`language: ${language}`);
       expect(text).toContain(instruction);
       if (['dispatcher', 'supervisor'].includes(role)) {
-        expect(context.taskCreation).toContain(`Create tasks only with i247 task-new --project 'example' --config 'config/i247.yaml' --role ${role}`);
-        expect(text).toContain('taskCreation: Create tasks only with i247 task-new');
+        expect(context.taskCreation).toContain(`task-new --project 'example' --config 'config/i247.yaml' --role ${role}`);
+        expect(text).toContain('taskCreation: Create tasks only with ');
         expect(context.taskCreation).toContain('--priority <configured-name>');
         expect(context.commands).toContainEqual(expect.objectContaining({ command: 'i247 task-new' }));
         expect(context.taskTemplate).toBe('.github/ISSUE_TEMPLATE/task.md');
@@ -56,7 +56,7 @@ it('gives the coordinator a concrete queue discovery command and the native five
   const config = configuration();
   const context = JSON.parse(startupContext(config, 'coordinator', 'example'));
   expect(context.queue.command).toBe("i247 board --project 'example' --config 'config/i247.yaml'");
-  expect(context.next).toContain('i247 board');
+  expect(context.next).toContain("/bin/i247' board");
   expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
   expect(JSON.parse(startupContext(config, 'implementer', 'example')).queue).toBeNull();
   delete config.projects.example.githubReadiness;

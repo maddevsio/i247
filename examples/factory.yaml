@@ -20,6 +20,7 @@ projects:
     delivery:
       freshness: merge-result
     # Paths resolve from this YAML file; this example points at the parent checkout.
+    # handover: { driver: github, issue: 123 } # One dedicated handover issue.
     root: ..
     sinking: { ownReturns: 3, externalReturns: 3, ageHours: 6 } # Task triage thresholds.
     # Ordered priorities; option maps a local name to a GitHub priority option; rank controls ordering.

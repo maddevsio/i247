@@ -14,7 +14,7 @@ export const commandCatalog = z.array(z.strictObject({
 
 function availableCommands(config: FactoryConfig, role: string) {
   if (!Object.hasOwn(config.roles, role)) throw new Error(`Unknown role: ${role}`);
-  const coordinatorCommands = ['handover', 'task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue'];
+  const coordinatorCommands = ['task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue'];
   const permissions = config.roles[role].permissions;
   const issueWrites = ['task-new', 'task-edit', 'finding', 'task-triage'];
   return commandCatalog.filter(command => (!coordinatorCommands.includes(command.name) || role === config.topology.coordinator)

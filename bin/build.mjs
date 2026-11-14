@@ -3,10 +3,28 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run, sourceStamp, currentBuild } from './launcher-state.mjs';
 
+function acquireBuildLock(lock) {
+  const deadline = Date.now() + 180000;
+  const sleeper = new Int32Array(new SharedArrayBuffer(4));
+  let waited = false;
+  for (;;) {
+    try {
+      mkdirSync(lock);
+      return waited;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if (Date.now() >= deadline) throw new Error(`Timed out waiting for build lock ${lock}; inspect the holder before removing an abandoned lock and retrying`);
+      if (!waited && process.env.I247_QUIET_PROGRESS !== '1') process.stderr.write(`build: waiting on ${lock} (up to 3 minutes)\n`);
+      waited = true;
+      Atomics.wait(sleeper, 0, 0, 100);
+    }
+  }
+}
+
 export function build(root) {
   const lock = join(root, '.state/build.lock');
   mkdirSync(join(root, '.state'), { recursive: true });
-  mkdirSync(lock); // Competing/crashed builders refuse; no stale output is executed.
+  acquireBuildLock(lock);
   const stage = join(root, '.i247-build-output');
   try {
     const before = sourceStamp(root);

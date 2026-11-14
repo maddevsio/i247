@@ -2,6 +2,7 @@ version: 1
 projects:
   i247:
     operational: { driver: github-variables }
+    handover: { driver: github, issue: 461 }
     ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
     root: ..
     priorities:
