@@ -55,9 +55,10 @@ export const configSchema = z.strictObject({
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),
 
     priorities: z.array(z.union([identifier, z.strictObject({ name: identifier.describe("Display name."), option: text.optional().describe("Native GitHub priority option."), rank: z.number().finite().optional().describe("Priority rank; higher ranks go first."),
+      urgentMessages: z.boolean().optional().describe("Allow steer for messages assigning, unblocking or reporting on tasks of this priority."),
       blocksOtherDeliveries: z.boolean().optional().describe("Block ordinary delivery while this priority remains open."), ciPrecedence: z.boolean().optional().describe("Allow this priority to displace ordinary queued CI."), useCapacityReserve: z.boolean().optional().describe("Permit assignment below advisory GitHub reserves."),
     })])).min(1).refine(values => unique(values.map(value => typeof value === 'string' ? value : value.name)), 'Priorities must be unique')
-      .default([{ name: 'critical', rank: 100, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true },
+      .default([{ name: 'critical', rank: 100, urgentMessages: true, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true },
         { name: 'high', rank: 80 }, { name: 'medium', rank: 50 }, { name: 'low', rank: 20 }]).describe("Priority ranks and delivery/CI privileges."),
     findingClasses: z.array(identifier).min(1).refine(unique, 'Finding classes must be unique').default(['race', 'stall', 'status-lie', 'contract', 'env', 'process', 'safety']).describe("Allowed factory finding classes."),
     operatingRules: z.array(z.strictObject({

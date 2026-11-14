@@ -152,7 +152,7 @@ it('defaults and validates the per-project GitHub reserve', () => {
 it('validates an ordered nonempty priority list and supplies compatible defaults', () => {
   const config = configuration();
   const project = config.projects.example;
-  expect(ownerConfig.parseConfig({ ...config, projects: { example: { ...project, priorities: undefined } } }).projects.example.priorities).toEqual([{ name: 'critical', rank: 100, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true }, { name: 'high', rank: 80 }, { name: 'medium', rank: 50 }, { name: 'low', rank: 20 }]);
+  expect(ownerConfig.parseConfig({ ...config, projects: { example: { ...project, priorities: undefined } } }).projects.example.priorities).toEqual([{ name: 'critical', rank: 100, urgentMessages: true, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true }, { name: 'high', rank: 80 }, { name: 'medium', rank: 50 }, { name: 'low', rank: 20 }]);
   expect(ownerConfig.parseConfig({ ...config, projects: { example: { ...project, priorities: ['urgent', 'medium'] } } }).projects.example.priorities).toEqual(['urgent', 'medium']);
   for (const priorities of [[], ['high', 'high'], ['High'], ['priority:high']]) {
     expect(() => ownerConfig.parseConfig({ ...config, projects: { example: { ...project, priorities } } })).toThrow();
@@ -172,4 +172,15 @@ it('defaults CI policy for old installations and validates explicit capacity and
     expect(() => ownerConfig.parseConfig({ ...source, projects: { example: { ...source.projects.example, ci } } })).toThrow();
   }
   expect(ownerConfig.parseConfig({ ...source, projects: { example: { ...source.projects.example, ci: { runners: 2, precedence: 'cancel-when-saturated', staleQueuedMinutes: 60, localCheck: 'quick' } } } }).projects.example.ci.runners).toBe(2);
+});
+
+it('validates the optional urgent message priority privilege', () => {
+  const config = configuration();
+  for (const urgentMessages of [true, false]) {
+    config.projects.example.priorities = [{ name: 'expedite', urgentMessages }];
+    expect(ownerConfig.parseConfig(config).projects.example.priorities).toEqual([{ name: 'expedite', urgentMessages }]);
+  }
+  for (const urgentMessages of ['true', 1, null]) {
+    expect(() => ownerConfig.parseConfig({ ...config, projects: { example: { ...config.projects.example, priorities: [{ name: 'expedite', urgentMessages }] } } })).toThrow();
+  }
 });

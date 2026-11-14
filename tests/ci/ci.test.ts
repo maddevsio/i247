@@ -68,7 +68,7 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
   it('preserves run/job/source identity and terminal evidence', () => {
     expect(observe()).toMatchObject({ status: 'success', candidate_sha: head, tested_sha: head, identity: 'head',
       source: 'github-actions/gh-api', run, jobs: [job], observed_at: expect.any(String) });
-    expect(childProcess.spawnSync).toHaveBeenNthCalledWith(1, 'gh', ['api', '--hostname', 'github.com', 'repos/maddevsio/i247/actions/runs/42', '--include'], expect.objectContaining({ timeout: 30000, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'] }));
+    expect(childProcess.spawnSync).toHaveBeenNthCalledWith(1, 'gh', ['api', '--hostname', 'github.com', 'repos/maddevsio/i247/actions/runs/42', '--include'], expect.objectContaining({ timeout: 30000, maxBuffer: 2 * 1048576, stdio: ['ignore', 'pipe', 'pipe'] }));
     expect(vi.mocked(childProcess.spawnSync).mock.calls[1][1]).toContain('repos/maddevsio/i247/actions/runs/42/attempts/1/jobs?per_page=100');
   });
 

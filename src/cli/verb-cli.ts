@@ -1,3 +1,4 @@
+import { deliverWithCi } from '../task/task-delivery-ci.js';
 import { progressQuiet } from './command-progress.js';
 import { checkoutCommands } from '../task/task-checkout.js';
 import { VerbRefusal } from './verb-refusal.js';
@@ -7,8 +8,12 @@ import { runTaskVerb } from '../task/task-verbs.js';
 
 export function runVerbCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void) {
   const input = meaningInput(command, values, positionals);
-  const result = runTaskVerb(loadConfig(values.config!), { role: values.role!, sessionId: values.session! }, input, message => { if (!progressQuiet()) process.stderr.write(message); }, undefined, values.checkout);
-  write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${command === 'task-assign' ? '' : result.alias + ': '}${result.next.replace(/[\r\n]+/g, ' ')}\n`);
+  const config = loadConfig(values.config!);
+  const actor = { role: values.role!, sessionId: values.session! };
+  const output = (result: ReturnType<typeof runTaskVerb>) => write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${command === 'task-assign' ? '' : result.alias + ': '}${result.next.replace(/[\r\n]+/g, ' ')}\n`);
+  const project = config.projects[values.project!];
+  if (command === 'deliver' && project && project.delivery?.freshness !== 'head-contains-base') return deliverWithCi(config, actor, input).then(output);
+  output(runTaskVerb(config, actor, input, message => { if (!progressQuiet()) process.stderr.write(message); }, undefined, values.checkout));
 }
 
 function commandFields(command: string) {

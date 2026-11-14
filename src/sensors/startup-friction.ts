@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { readT3Thread } from './t3-thread.js';
 import { z } from 'zod';
 
 const instant = z.iso.datetime();
@@ -55,9 +55,7 @@ export function startupIncoming(cli?: string, coordinator?: string) {
   if (!cli || !coordinator) return { ...unknown, counts: null, groups: null, maxGroupMessages: null,
     sourceReason: 'Configure the T3 CLI path and receiving coordinator thread through the command sensor adapter.' };
   try {
-    const value = JSON.parse(execFileSync(cli, ['thread', 'show', coordinator, '--json', '--messages', '100'], {
-      encoding: 'utf8', timeout: 30000, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
-    }));
+    const value = readT3Thread(cli, coordinator);
     const activity = z.object({ thread: z.object({ threadId: z.literal(coordinator) }),
       messages: z.array(z.object({ role: z.string(), text: z.string() })) }).parse(value);
     const incoming = activity.messages.filter(message => message.role === 'user');

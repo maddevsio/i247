@@ -130,7 +130,7 @@ issue. Missing criteria, independent decisions or configured CI block delivery.
 On an uncertain merge or closure, repeat `deliver`; it observes the external
 state before attempting another side effect. With `delivery.freshness: merge-result`, delivery requires green CI on the generated
 merge with the current base; task-impl and independent decisions remain valid
-for the unchanged head. Base movement requests only CI. Textual conflicts require
+for the unchanged head. Base movement retains the head evidence for task-impl and independent decisions. Guarded delivery obtains current-base CI for its selected candidate through the shared dispatch-and-wait path; other PRs do not request another run. Textual conflicts require
 the implementer. With `head-contains-base`, an open PR behind its live base is
 refused even with green head CI and decisions; the implementer merges the base,
 reruns CI and publishes task-impl. Missing ancestry stays unknown in that mode.
@@ -346,7 +346,7 @@ establish runtime verification. No live findings are modified by tests.
 
 Priorities may be plain names (legacy list order, with no special permissions) or
 objects with `name`, numeric `rank` (higher first), `blocksOtherDeliveries`,
-`ciPrecedence` and `useCapacityReserve`. Omitted switches are false; omitted ranks
+`ciPrecedence`, `useCapacityReserve` and `urgentMessages`. Omitted switches are false; omitted ranks
 use list position. Rank ties retain configuration order, before dependency/age
 ordering. Board, coordinator briefing and delivery queue share this ranking.
 Task order follows the project's `priorities`.
@@ -380,6 +380,9 @@ the recovery result. Keep dispatch intents across restarts. A persisted
 requesting the workflow, the intent atomically becomes
 `workflow-request-uncertain`; retries then observe without repeating that request.
 Legacy intents without a phase remain uncertain and require reconciliation.
+
+`urgentMessages` allows steer for messages assigning, unblocking or reporting on tasks
+of that priority. Briefing derives the allowed priority names from configuration.
 
 `useCapacityReserve` permits assignment below the project's GitHub reserve.
 GitHub's actual rate-limit refusal remains the hard floor; no numeric floor is

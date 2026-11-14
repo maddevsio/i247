@@ -23,11 +23,15 @@ for repository setup, configuration, runtime installation and coordinator launch
   repository variable `CI_RUNS_ON` (a JSON array), defaulting to GitHub-hosted
   `ubuntu-latest`; see [manual CI](docs/manual-ci.md).
 
-Our installation uses a runner labelled `linux` and `fleet-ci`. Before running
+Runner lane reservation and the exact administrator steps are documented in
+[manual CI](docs/manual-ci.md#reserved-delivery-runner-lane). The shared-pool setup
+below remains the fallback until that configuration is applied.
+
+Our installation uses a runner labelled `linux` and `i247-ci`. Before running
 CI, the repository administrator configures it with:
 
 ```sh
-gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","fleet-ci"]'
+gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","i247-ci"]'
 ```
 
 Required CI evidence uses
@@ -70,7 +74,9 @@ records completed installs and cannot be promoted from marker timestamps. Make t
 preflight. `make setup` checks tools and authentication and forces a fresh install.
 Packages ship prebuilt dist and run without Git, tsx or a compiler; npm creates
 platform shims for the Node entry point, including Windows cmd/PowerShell shims.
-Builds refuse concurrent builders and source changes during compilation. Inspect
+Concurrent launchers wait up to three minutes on the existing build lock, reporting
+one progress line, and reuse the completed build if its source stamp matches.
+Builds refuse source changes during compilation. Inspect
 an abandoned `.state/build.lock` before removing it and retrying. Diagnostics stay
 on stderr and command output stays on stdout.
 Installation uses a checkout-local Node directory lock under `.state/`;

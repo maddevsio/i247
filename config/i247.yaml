@@ -1,4 +1,7 @@
 version: 1
+policy:
+  ciWaitInitialMs: 30000
+  ciWaitMaxMs: 30000
 projects:
   i247:
     operational: { driver: github-variables }
@@ -6,7 +9,7 @@ projects:
     ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
     root: ..
     priorities:
-      - { name: critical, rank: 100, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true }
+      - { name: critical, rank: 100, urgentMessages: true, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true }
       - { name: high, rank: 80 }
       - { name: medium, rank: 50 }
       - { name: low, rank: 20 }

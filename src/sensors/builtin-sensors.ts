@@ -1,4 +1,4 @@
-import { startupFriction } from './startup-friction.js';
+import { telemetrySensors } from './telemetry-sensors.js';
 import { z } from 'zod';
 import { throttleCapacity } from '../throttle/throttle-runtime.js';
 import { projectBoard } from '../board/board.js';
@@ -7,7 +7,7 @@ import type { FactoryConfig } from '../config/config.js';
 
 /** Adapters keep observation in the existing owners. */
 export const builtinSensors = {
-  'startup-friction': { schema: z.record(z.string(), z.json()), read: () => startupFriction() },
+  ...telemetrySensors,
   capacity: {
     schema: z.object({ products: z.array(z.json()) }).catchall(z.json()),
     read: (config: FactoryConfig, project: string) => throttleCapacity(config, project),

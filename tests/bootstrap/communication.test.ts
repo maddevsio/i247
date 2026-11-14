@@ -38,7 +38,7 @@ it('resolves project defaults, role replies and agent-channel overrides independ
     expect(JSON.parse(source).communicationLanguages).toEqual({ replies, agents, artifacts: 'fr' });
     expect(rendered(source)).toContain(`Communication languages: replies ${replies}; agents ${agents}; artifacts fr.`);
   }
-  const factory = configFiles.readTrackedConfig('config/i247.yaml');
+  const factory = configFiles.readTrackedConfig('tests/fixtures/factory.yaml');
   factory.projects.i247.operatingRules = []; // Language checks do not observe live expiry issues.
   const supervisor = 'mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030';
   expect(factory.projects.i247.supervisor?.threadId).toBe(supervisor);
@@ -112,5 +112,17 @@ it('installs bounded silent send recovery in every role briefing and format', ()
       expect(hook).toContain(phrase);
     }
     expect(rendered(source)).toContain(hook);
+  }
+});
+
+it('derives urgent task message guidance from priority flags for every role and format', () => {
+  const config = configuration();
+  config.projects.example.priorities = ['critical', { name: 'ordinary', urgentMessages: false },
+    { name: 'expedite', urgentMessages: true, rank: 50 }, { name: 'incident', urgentMessages: true, rank: 100 }];
+  for (const role of Object.keys(config.roles)) {
+    const source = bootstrap.startupContext(validatedConfig(config), role, 'example');
+    const queue = JSON.parse(source).communicationRules.find((rule: { id: string }) => rule.id === 'queue');
+    expect(queue.text).toBe(`${catalog.find(rule => rule.id === 'queue')!.text} Messages assigning, unblocking or reporting on tasks with configured priorities incident, expedite also qualify as URGENT and may use steer.`);
+    expect(rendered(source).split(queue.text)).toHaveLength(2);
   }
 });

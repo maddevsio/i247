@@ -1,15 +1,34 @@
 import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run, sourceStamp } from './launcher-state.mjs';
+import { run, sourceStamp, currentBuild } from './launcher-state.mjs';
+
+function acquireBuildLock(lock) {
+  const deadline = Date.now() + 180000;
+  const sleeper = new Int32Array(new SharedArrayBuffer(4));
+  let waited = false;
+  for (;;) {
+    try {
+      mkdirSync(lock);
+      return waited;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if (Date.now() >= deadline) throw new Error(`Timed out waiting for build lock ${lock}; inspect the holder before removing an abandoned lock and retrying`);
+      if (!waited && process.env.I247_QUIET_PROGRESS !== '1') process.stderr.write(`build: waiting on ${lock} (up to 3 minutes)\n`);
+      waited = true;
+      Atomics.wait(sleeper, 0, 0, 100);
+    }
+  }
+}
 
 export function build(root) {
   const lock = join(root, '.state/build.lock');
   mkdirSync(join(root, '.state'), { recursive: true });
-  mkdirSync(lock); // Competing/crashed builders refuse; no stale output is executed.
+  acquireBuildLock(lock);
   const stage = join(root, '.i247-build-output');
   try {
     const before = sourceStamp(root);
+    if (currentBuild(root, before)) return;
     rmSync(stage, { recursive: true, force: true });
     run(root, process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.build.json', '--outDir', stage], { stdio: ['ignore', 2, 2] });
     const after = sourceStamp(root);

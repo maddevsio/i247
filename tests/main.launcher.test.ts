@@ -91,6 +91,17 @@ it('checks dependencies once per lock hash and rebuilds stale output, preserving
   expect(fs.existsSync(join(temp.path, 'dist/main.js'))).toBe(true);
 });
 
+it('reuses a current build and recompiles when compiled main is missing', () => {
+  build(temp.path);
+  commands = [];
+  build(temp.path);
+  expect(commands.some(args => args.includes('--outDir'))).toBe(false);
+  expect(fs.existsSync(join(temp.path, '.state/build.lock'))).toBe(false);
+  fs.rmSync(join(temp.path, 'dist/main.js'));
+  build(temp.path);
+  expect(commands.filter(args => args.includes('--outDir'))).toHaveLength(1);
+});
+
 it('uses shipped dist outside a checkout and refuses incomplete packages', () => {
   fs.rmSync(join(temp.path, '.git'), { recursive: true });
   expect(() => prepare(temp.path)).toThrow('missing compiled');
@@ -117,7 +128,40 @@ it('never stamps a failed or changing build and releases its lock', () => {
   expect(() => build(temp.path)).toThrow('Sources changed');
   expect(fs.existsSync(join(temp.path, 'dist/.build-stamp.json'))).toBe(false);
   fs.mkdirSync(join(temp.path, '.state/build.lock'));
-  expect(() => build(temp.path)).toThrow();
+  vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValue(180000);
+  expect(() => build(temp.path)).toThrow('Timed out waiting for build lock');
+  expect(fs.existsSync(join(temp.path, '.state/build.lock'))).toBe(true);
+});
+
+it('preserves non-contention lock errors', () => {
+  const lockError = Object.assign(new Error('permission denied'), { code: 'EACCES' });
+  vi.spyOn(fs, 'mkdirSync').mockReturnValueOnce(undefined).mockImplementationOnce(() => { throw lockError; });
+  expect(() => build(temp.path)).toThrow('permission denied');
+});
+
+it.each(['fresh', 'stale', 'missing main', 'quiet'])('rechecks the completed build after waiting: %s', scenario => {
+  build(temp.path);
+  commands = [];
+  const lock = join(temp.path, '.state/build.lock');
+  fs.mkdirSync(lock);
+  const quiet = process.env.I247_QUIET_PROGRESS;
+  process.env.I247_QUIET_PROGRESS = scenario === 'quiet' ? '1' : '0';
+  const progress = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const pause = vi.spyOn(Atomics, 'wait').mockImplementationOnce(() => 'timed-out').mockImplementation(() => {
+    fs.rmSync(lock, { recursive: true });
+    if (scenario === 'stale') fs.rmSync(join(temp.path, 'dist/.build-stamp.json'));
+    if (scenario === 'missing main') fs.rmSync(join(temp.path, 'dist/main.js'));
+    return 'timed-out';
+  });
+  try {
+    build(temp.path);
+    expect(pause).toHaveBeenCalledTimes(2);
+    expect(progress).toHaveBeenCalledTimes(scenario === 'quiet' ? 0 : 1);
+    expect(commands.some(args => args.includes('--outDir'))).toBe(['stale', 'missing main'].includes(scenario));
+    expect(fs.existsSync(lock)).toBe(false);
+  } finally {
+    if (quiet === undefined) delete process.env.I247_QUIET_PROGRESS; else process.env.I247_QUIET_PROGRESS = quiet;
+  }
 });
 
 it('runs the build executable through the same guarded builder', async () => {
