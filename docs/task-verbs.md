@@ -382,6 +382,13 @@ GitHub's actual rate-limit refusal remains the hard floor; no numeric floor is
 introduced. Other priorities still stop at the reserve; unknown capacity remains
 unknown.
 
+`task-edit` requires `--state auto|backlog` for every edit, including metadata-only
+edits. Omission refuses without writes and names the current state and allowed
+values. Use `--state backlog` to park or keep a task in backlog. `--state auto`
+recomputes ready/waiting from native dependencies; only the supervisor may leave
+backlog. Text and JSON output name the resulting state and dependency reason,
+including dry runs.
+
 See [native metadata](native-metadata.md) for option mappings and explicit relation edits.
 
 ## Sinking tasks and triage
