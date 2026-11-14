@@ -1,3 +1,4 @@
+import { configProblem } from './config-diagnostics.js';
 import { z } from 'zod';
 import { labelSchema as label } from './label.js';
 
@@ -26,9 +27,9 @@ export const defaultPolicy = {
 } satisfies z.infer<typeof policySchema>;
 export type Policy = z.infer<typeof policySchema>;
 
-export function validatePolicy(policy: Policy): Policy {
-  if (policy.ciWaitInitialMs > policy.ciWaitMaxMs) throw new Error('CI initial interval must not exceed maximum');
-  if (new Set([policy.taskReadyLabel, policy.taskWaitingLabel, policy.taskBacklogLabel].map(name => name.toLowerCase())).size !== 3) throw new Error('Task labels must differ');
+export function validatePolicy(policy: Policy, path = 'policy'): Policy {
+  if (policy.ciWaitInitialMs > policy.ciWaitMaxMs) configProblem(`${path}.ciWaitInitialMs`, 'CI initial interval must not exceed maximum', `An interval at most ${policy.ciWaitMaxMs} ms`, policy.ciWaitMaxMs);
+  if (new Set([policy.taskReadyLabel, policy.taskWaitingLabel, policy.taskBacklogLabel].map(name => name.toLowerCase())).size !== 3) configProblem(path, 'Task labels must differ', 'Distinct task labels (case-insensitive)', { taskReadyLabel: 'ready', taskWaitingLabel: 'waiting', taskBacklogLabel: 'backlog' });
   return policy;
 }
 
