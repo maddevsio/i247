@@ -30,7 +30,7 @@ it('selects CI precedence from native Priority and never cancels unidentified or
   });
   expect(admitCiDispatch(config, 'example', 17)).toBe(true);
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue({ ...nativeCiEvidence(), status: 'no-run' });
-  expect(() => admitCiDispatch(config, 'example', 18)).toThrow('CI for #1 first');
+  expect(admitCiDispatch(config, 'example', 18)).toBe(false);
   vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
   expect(admitCiDispatch(config, 'example', 18)).toBe(false);
   expect(queuedPriorityRuns(config, 'example', 17)).toEqual([2]);
