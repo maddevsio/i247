@@ -41,7 +41,7 @@ it('retains intent before one dispatch, polls only at the configured interval an
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValueOnce({ ...green, status: 'pending' }).mockReturnValue(green);
   const waiting = run();
   expect(requests()).toHaveLength(1); expect(ci.ciSnapshot).toHaveBeenCalledTimes(1);
-  expect(requests()[0][1]).toEqual(['workflow', 'run', 'check.yml', '--repo', 'maddevsio/i247', '--ref', 'feature', '--field', `expected_sha=${candidateSha}`, '--field', 'candidate_short_sha=aaaaaaa', '--field', 'candidate_ref=feature', '--field', 'candidate_pr=17']);
+  expect(requests()[0][1]).toEqual(['workflow', 'run', 'check.yml', '--repo', 'maddevsio/i247', '--ref', 'feature', '--field', 'runner_lane=delivery', '--field', `expected_sha=${candidateSha}`, '--field', 'candidate_short_sha=aaaaaaa', '--field', 'candidate_ref=feature', '--field', 'candidate_pr=17']);
   await vi.advanceTimersByTimeAsync(99); expect(ci.ciSnapshot).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(1); expect(ci.ciSnapshot).toHaveBeenCalledTimes(2);
   await vi.advanceTimersByTimeAsync(100); expect(await waiting).toEqual(green);
@@ -249,7 +249,7 @@ it('prepares a stale tuple before explicit CI on the current base workflow and l
   expect(vi.mocked(ci.ciSnapshot).mock.calls[0][1]).toMatchObject({ sha: candidateSha, pr: '17' });
 });
 
-it('ci-dispatch requests CI and notes an occupancy count/list mismatch', async () => {
+it.each(['ordinary', 'delivery'] as const)('ci-dispatch requests %s CI and notes an occupancy count/list mismatch', async lane => {
   const { runCli } = await import('../../src/cli/cli.js');
   const loader = await import('../../src/config/config-file.js');
   vi.spyOn(loader, 'loadConfig').mockReturnValue(config);
@@ -257,8 +257,9 @@ it('ci-dispatch requests CI and notes an occupancy count/list mismatch', async (
   vi.mocked(ci.ciSnapshot).mockReturnValue(missing);
   vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ total_count: 1, workflow_runs: [] }));
   const output: string[] = [];
-  await runCli(['ci-dispatch', '--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'feature', '--format', 'json'], value => output.push(value));
+  await runCli(['ci-dispatch', '--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'feature', '--format', 'json', '--lane', lane], value => output.push(value));
   expect(requests().filter(call => call[1]![0] === 'workflow')).toHaveLength(1);
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('count/list mismatch for queued (reported 1, received 0)'));
   expect(JSON.parse(output[0]).status).toBe('no-run');
+  expect(requests().find(call => call[1]![0] === 'workflow')![1]!.includes('runner_lane=delivery')).toBe(lane === 'delivery');
 });

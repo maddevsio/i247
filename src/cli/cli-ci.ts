@@ -11,11 +11,11 @@ import { VerbRefusal } from './verb-refusal.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
 
 export function dispatchCliCi(context: CliContext) {
-  const values = requireCliOptions(context, ['config', 'project', 'pr', 'sha', 'ref'], ['config', 'project', 'pr', 'sha', 'ref', 'format'], 'ci-dispatch requires config, project, PR, SHA and REF only');
+  const values = requireCliOptions(context, ['config', 'project', 'pr', 'sha', 'ref'], ['config', 'project', 'pr', 'sha', 'ref', 'lane', 'format'], 'ci-dispatch requires config, project, PR, SHA, REF and optional lane only');
   const { output } = context;
   const config = loadConfig(values.config);
   if (!Object.hasOwn(config.projects, values.project)) throw new VerbRefusal('Unknown project');
-  const result = dispatchCi(config, values.project, Number(values.pr), values.sha, values.ref);
+  const result = dispatchCi(config, values.project, Number(values.pr), values.sha, values.ref, undefined, values.lane as 'ordinary' | 'delivery' | undefined);
   output(result, () => `CI request observed: ${result.status}; next: i247 ci-status --project ${values.project} --pr ${values.pr} --sha ${values.sha} --ref ${values.ref} --wait\n`);
   return;
 
