@@ -6,6 +6,12 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      runner_lane:
+        description: Delivery is reserved for the selected delivery candidate
+        type: choice
+        options: [ordinary, candidate]
+        default: ordinary
+        required: false
       merge_short_sha:
         description: Generated from expected_merge by ci-dispatch
         type: string
@@ -49,7 +55,7 @@ permissions:
   pull-requests: read
 jobs:
   check:
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
     # Bound shared-runner occupancy when a step hangs.
     timeout-minutes: 20
     env:
