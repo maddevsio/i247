@@ -7,7 +7,7 @@ import { VerbRefusal } from '../cli/verb-refusal.js';
 import type { QueueContext } from './delivery-queue-context.js';
 import type { QueueCandidate } from './delivery-queue-selection.js';
 
-export function requireQueueEvidence(context: QueueContext, item: QueueCandidate, contract: ReadinessConfig, facts: ReturnType<typeof observePr>) {
+export function requireQueueEvidence(context: Pick<QueueContext, 'projectId'>, item: Pick<QueueCandidate, 'issue' | 'pr'>, contract: ReadinessConfig, facts: ReturnType<typeof observePr>) {
   const { projectId } = context;
 
   const current = prStatus(contract, facts);
@@ -18,7 +18,7 @@ export function requireQueueEvidence(context: QueueContext, item: QueueCandidate
   }).join('; '));
 }
 
-export function requireQueueCi(context: QueueContext, item: QueueCandidate, ci: ReturnType<typeof ciSnapshot>, facts: ReturnType<typeof observePr>, status: ReturnType<typeof prStatus>) {
+export function requireQueueCi(context: Pick<QueueContext, 'projectId'>, item: Pick<QueueCandidate, 'issue' | 'pr'>, ci: ReturnType<typeof ciSnapshot>, facts: ReturnType<typeof observePr>, status: ReturnType<typeof prStatus>) {
   const { projectId } = context;
   if (ci.status !== 'success') {
     const next = ciNext(ci, facts.pull.head.ref ?? '', String(item.pr));

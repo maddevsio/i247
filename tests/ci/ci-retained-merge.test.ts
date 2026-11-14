@@ -1,0 +1,146 @@
+import type { CiRun, CiJob } from '../../src/ci/ci-evidence.js';
+import { afterEach, expect, it, vi } from 'vitest';
+import * as api from '../../src/ci/ci-api.js';
+import { ciSnapshot, ciNext } from '../../src/ci/ci.js';
+import { waitForCi } from '../../src/ci/ci-wait.js';
+import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
+import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
+
+const merge = 'c'.repeat(40), moved = 'd'.repeat(40);
+function fixture() {
+  const config = configuration();
+  config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
+  const native = nativeCiEvidence();
+  const run: CiRun = { ...native.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, head, base) as string | undefined };
+  const runs = [run];
+  const jobs: CiJob[] = native.jobs.map(job => ({ ...job, steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, head, base, false)}`, status: 'completed', conclusion: 'success' }] }));
+  const pull = { state: 'open', mergeable: true, head: { sha: head }, base: { ref: 'main', sha: base }, merge_commit_sha: merge };
+  const branch = { commit: { sha: moved } };
+  const commit = { sha: merge, parents: [{ sha: base }, { sha: head }] };
+  const singles = new Map<string, unknown>([['/pulls/17', pull], ['/branches/main', branch], [`/commits/${merge}`, commit], ['/runs/42', run]]);
+  const read = vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
+    for (const [suffix, value] of singles) if (endpoint.endsWith(suffix)) return value;
+    if (endpoint.includes('/matching-refs/')) return [];
+    if (endpoint.includes('/runs?')) return { total_count: runs.length, workflow_runs: runs };
+    if (endpoint.includes('/jobs?')) return { total_count: jobs.length, jobs };
+    throw new Error(endpoint);
+  });
+  const request = { project: 'example', sha: head, pr: '17', allowPreviousBase: true };
+  return { config, run, runs, jobs, pull, branch, commit, read, request, observe: () => ciSnapshot(config, request) };
+}
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+it('retains a full-tuple green for the unchanged head while delivery still requires the live base', () => {
+  const f = fixture();
+  expect(f.observe()).toMatchObject({ status: 'success', base_sha: base, tested_sha: merge, candidate_sha: head });
+  expect(ciNext(f.observe(), 'feature', '17')).toMatchObject({ state: 'verified-green', command: null });
+  const strict = ciSnapshot(f.config, { ...f.request, allowPreviousBase: false });
+  expect(strict).toMatchObject({ status: 'stale', reason: 'merge_result_base_stale' });
+  expect(ciNext(strict, 'feature', '17')).toMatchObject({ command: null, next: expect.stringContaining('guarded deliver') });
+  f.run.display_title = mergeResultTitle('17', merge, head, base, false);
+  expect(f.observe().status).toBe('success');
+});
+
+it.each(['success', 'failure', 'cancelled'])('follows the selected run through base movement to %s', async conclusion => {
+  vi.useFakeTimers();
+  const f = fixture();
+  f.branch.commit.sha = base;
+  f.run.status = 'in_progress'; f.run.conclusion = null;
+  f.jobs[0].status = 'in_progress'; f.jobs[0].conclusion = null;
+  const waiting = waitForCi(f.config, f.request, vi.fn(), { intervalMs: 100, timeoutMs: 1000 });
+  f.branch.commit.sha = moved;
+  await vi.advanceTimersByTimeAsync(100);
+  f.run.status = 'completed'; f.run.conclusion = conclusion;
+  f.jobs[0].status = 'completed'; f.jobs[0].conclusion = conclusion;
+  await vi.advanceTimersByTimeAsync(100);
+  expect(await waiting).toMatchObject({ status: conclusion, run: { id: 42 }, base_sha: base, candidate_sha: head });
+});
+
+it.each(['head', 'marker', 'marker-pr', 'marker-head', 'title', 'steps', 'parents', 'base-parent', 'parent-count', 'commit', 'job', 'incomplete'])('refuses invalid retained %s evidence', mode => {
+  const f = fixture();
+  if (mode === 'head') f.pull.head.sha = moved;
+  if (mode === 'marker-pr') f.jobs[0].steps![0].name = `Verify candidate identity · ${mergeResultTitle('18', merge, head, base, false)}`;
+  if (mode === 'marker-head') f.jobs[0].steps![0].name = `Verify candidate identity · ${mergeResultTitle('17', merge, moved, base, false)}`;
+  if (mode === 'steps') delete f.jobs[0].steps;
+  if (mode === 'parent-count') f.commit.parents.pop();
+  if (mode === 'base-parent') f.commit.parents[0].sha = moved;
+  if (mode === 'marker') f.jobs[0].steps![0].name = 'Verify candidate identity · wrong';
+  if (mode === 'title') f.run.display_title = undefined;
+  if (mode === 'parents') f.commit.parents[1].sha = moved;
+  if (mode === 'commit') f.commit.sha = moved;
+  if (mode === 'job') f.jobs[0].run_id = 99;
+  if (mode === 'incomplete') {
+    const boundary = f.read.getMockImplementation()!;
+    f.read.mockImplementation(endpoint => endpoint.includes('/jobs?') ? { total_count: 2, jobs: f.jobs } : boundary(endpoint));
+  }
+  expect(f.observe().status).not.toBe('success');
+  expect(ciSnapshot(f.config, { ...f.request, run: '42' }).status).not.toBe('success');
+});
+
+it('discovers retained runs past the first page and ignores unrelated events and workflows', () => {
+  const f = fixture();
+  const boundary = f.read.getMockImplementation()!;
+  f.read.mockImplementation(endpoint => {
+    if (endpoint.endsWith('page=1')) return { total_count: 101, workflow_runs: [
+      { ...f.run, id: 44, event: 'push' }, { ...f.run, id: 45, path: '.github/workflows/other.yml' }, { ...f.run, id: 46, display_title: 'other' },
+    ] };
+    return boundary(endpoint);
+  });
+  expect(f.observe().status).toBe('success');
+  expect(f.read).toHaveBeenCalledWith(expect.stringContaining('page=2'));
+  f.runs.length = 0;
+  expect(f.observe().status).toBe('stale');
+});
+
+it('keeps waiting through base movement before a queued run has any identity step', async () => {
+  vi.useFakeTimers();
+  const f = fixture();
+  f.branch.commit.sha = base;
+  f.run.status = 'queued'; f.run.conclusion = null;
+  const job = f.jobs[0]; f.jobs.length = 0;
+  const waiting = waitForCi(f.config, f.request, vi.fn(), { intervalMs: 100, timeoutMs: 1000 });
+  f.branch.commit.sha = moved;
+  await vi.advanceTimersByTimeAsync(100);
+  f.run.status = 'completed'; f.run.conclusion = 'success'; f.jobs.push(job);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(await waiting).toMatchObject({ status: 'success', run: { id: 42 }, base_sha: base });
+});
+
+it('does not substitute another run when pinned discovery returns a different id', () => {
+  const f = fixture();
+  f.run.id = 99;
+  expect(ciSnapshot(f.config, { ...f.request, run: '42', merge: { merge, base } }).status).not.toBe('success');
+});
+
+it('prefers verified green and skips a newer run with jobs belonging to another run', () => {
+  const f = fixture();
+  const newer = { ...f.run, id: 43 };
+  f.runs.push({ ...f.run, id: 44, conclusion: 'failure' }, newer);
+  const boundary = f.read.getMockImplementation()!;
+  f.read.mockImplementation(endpoint => endpoint.endsWith('/runs/43') ? newer : boundary(endpoint));
+  expect(f.observe()).toMatchObject({ status: 'success', run: { id: 42 } });
+});
+
+it.each(['success', 'cancelled'])('retains older %s evidence without displacing a known current-base pending run', older => {
+  const f = fixture();
+  if (older === 'cancelled') {
+    f.run.conclusion = 'cancelled'; f.jobs[0].conclusion = 'cancelled';
+    f.run.display_title = mergeResultTitle('17', merge, head, base, false);
+  }
+  const current = 'e'.repeat(40);
+  f.pull.merge_commit_sha = current;
+  const pending: CiRun = { ...f.run, id: 43, status: 'in_progress', conclusion: null, display_title: mergeResultTitle('17', current, head, moved) };
+  f.runs.push(pending);
+  const jobs = f.jobs.map(job => ({ ...job, run_id: 43, status: 'in_progress', conclusion: null,
+    steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', current, head, moved, false)}`, status: 'completed', conclusion: 'success' }] }));
+  if (older === 'cancelled') jobs.length = 0;
+  const boundary = f.read.getMockImplementation()!;
+  f.read.mockImplementation(endpoint => {
+    if (endpoint.endsWith(`/commits/${current}`)) return { sha: current, parents: [{ sha: moved }, { sha: head }] };
+    if (endpoint.endsWith('/runs/43')) return pending;
+    if (endpoint.includes('/runs/43/attempts/')) return { total_count: jobs.length, jobs };
+    return boundary(endpoint);
+  });
+  expect(f.observe()).toMatchObject(older === 'success' ? { status: 'success', run: { id: 42 }, base_sha: base } : { status: 'pending', run: { id: 43 } });
+  expect(ciSnapshot(f.config, { ...f.request, run: '43' })).toMatchObject({ status: 'pending', run: { id: 43 }, base_sha: moved });
+});

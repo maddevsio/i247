@@ -1,0 +1,53 @@
+import { z } from 'zod';
+import { ciApi } from './ci-api.js';
+import { ciResult, jobSchema, runSchema, sha } from './ci-evidence.js';
+import { mergeResultTitle } from './ci-merge-result.js';
+import { inspectRun, type RunObservation } from './ci-run-observation.js';
+
+type Context = Omit<RunObservation, 'testedSha'>;
+
+/** Head evidence may retain an older base; delivery independently checks the live tuple. */
+export function retainedMergeCi(context: Context, pinned?: { merge: string; base: string }) {
+  const { root, input, evidence } = context;
+  const pull = z.object({ head: z.object({ sha }) }).parse(ciApi(`${root}/pulls/${input.pr}`));
+  if (pull.head.sha !== input.sha) return ciResult(evidence, 'stale', 'pr_identity_changed');
+  for (const run of candidateRuns(context)) {
+    const tuple = pinned ? verifiedTuple(context, pinned) : retainedTuple(context, run);
+    if (!tuple) continue;
+    const result = inspectRun({ ...context, testedSha: tuple.merge, evidence: { ...evidence, tested_sha: tuple.merge, base_sha: tuple.base } }, input.run || String(run.id));
+    if (result.status !== 'stale') return result;
+  }
+  return null;
+}
+
+function retainedTuple(context: Context, run: z.infer<typeof runSchema>) {
+  const { root, input, required } = context;
+  const jobs = z.object({ total_count: z.number(), jobs: z.array(jobSchema) }).parse(ciApi(`${root}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`));
+  if (jobs.total_count !== jobs.jobs.length) return null;
+  const names = [run.display_title, ...jobs.jobs.filter(job => required.includes(job.name)).flatMap(job => job.steps ?? []).map(step => step.name.replace(/^Verify candidate identity · /, ''))];
+  for (const name of names) {
+    const match = /^PR #([1-9][0-9]*) · merge ([a-f0-9]{40}) · head ([a-f0-9]{40}) · base ([a-f0-9]{40}) · Checks$/.exec(name ?? '');
+    if (!match || match[1] !== input.pr || match[3] !== input.sha) continue;
+    const [, , merge, , base] = match;
+    if (![true, false].some(short => run.display_title === mergeResultTitle(input.pr, merge, input.sha, base, short))) continue;
+    const tuple = verifiedTuple(context, { merge, base });
+    if (tuple) return tuple;
+  }
+  return null;
+}
+
+function* candidateRuns({ root, input, source }: Context) {
+  if (input.run) { yield runSchema.parse(ciApi(`${root}/actions/runs/${input.run}`)); return; }
+  for (let page = 1; ; page++) {
+    const list = z.object({ total_count: z.number(), workflow_runs: z.array(runSchema) }).parse(ciApi(`${root}/actions/workflows/${source.workflow}/runs?per_page=100&page=${page}`));
+    const candidates = list.workflow_runs.filter(run => run.event === 'workflow_dispatch' && run.path === `.github/workflows/${source.workflow}`
+      && new RegExp(`^PR #${input.pr} · merge [a-f0-9]+ · head (${input.sha}|${input.sha.slice(0, 7)}) · base [a-f0-9]+ · Checks$`).test(run.display_title ?? ''));
+    yield* candidates.sort((a, b) => Number(b.conclusion === 'success') - Number(a.conclusion === 'success') || b.id - a.id);
+    if (!list.workflow_runs.length || page * 100 >= list.total_count) return;
+  }
+}
+
+function verifiedTuple({ root, input }: Context, tuple: { merge: string; base: string }) {
+  const commit = z.object({ sha, parents: z.array(z.object({ sha })) }).parse(ciApi(`${root}/commits/${tuple.merge}`));
+  return commit.sha === tuple.merge && commit.parents.length === 2 && commit.parents[0].sha === tuple.base && commit.parents[1].sha === input.sha ? tuple : null;
+}

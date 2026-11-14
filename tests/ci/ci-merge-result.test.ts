@@ -109,7 +109,7 @@ it('names a stale native tuple distinctly and provides an explicit factory dispa
   const result = f.observe();
   const { ciNext } = await import('../../src/ci/ci.js');
   expect(result).toMatchObject({ status: 'stale', reason: 'merge_result_base_stale', base_sha: f.branch.commit.sha });
-  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'stale-merge-base', command: expect.stringContaining('i247 ci-dispatch') });
+  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'stale-merge-base', command: null, next: expect.stringContaining('guarded deliver') });
 });
 
 it('keeps factory evidence stable if GitHub subsequently refreshes its native merge', () => {

@@ -13,7 +13,7 @@ it('observes merge-result CI with its PR identity and reuses it within the same 
   const read = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(evidence);
   const observations = { ci: new Map(), briefs: new Map() };
   expect(observeCi(config, facts, undefined, observations)).toBe(evidence);
-  expect(read).toHaveBeenCalledWith(config, { sha: candidateSha, pr: '17' }, undefined);
+  expect(read).toHaveBeenCalledWith(config, { allowPreviousBase: true, sha: candidateSha, pr: '17' }, undefined);
   expect(observeCi(config, facts, undefined, observations)).toBe(evidence);
   expect(read).toHaveBeenCalledOnce();
 });

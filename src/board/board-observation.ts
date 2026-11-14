@@ -31,7 +31,7 @@ export function observeBoard(project: FactoryConfig['projects'][string]) {
   const heads = settings.taskDefaults!.outcomes.some(row => row.source === 'ci') ? [...new Set(candidates.map(pull => pull.head.sha))] : [];
   const ciByHead = new Map<string, ReturnType<typeof boardCi>>();
   if (heads.length && settings.delivery.freshness !== 'head-contains-base') {
-    for (const pull of candidates) ciByHead.set(`${pull.head.sha}:${pull.number}`, ciSnapshot(settings, { sha: pull.head.sha, pr: String(pull.number) }));
+    for (const pull of candidates) ciByHead.set(`${pull.head.sha}:${pull.number}`, ciSnapshot(settings, { allowPreviousBase: true, sha: pull.head.sha, pr: String(pull.number) }));
   } else if (heads.length) {
     const fields = heads.map(sha => `head${sha}:object(oid:"${sha}"){...on Commit{${query.boardSuiteFields}}}`);
     const data = z.object({ repository: z.record(z.string(), z.unknown()) }).parse(githubGraphqlRequest(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${fields.join(' ')}} rateLimit{cost remaining resetAt}}`, { owner, name })).repository;
