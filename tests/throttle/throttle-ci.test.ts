@@ -44,11 +44,13 @@ it('retains a retry reservation until a different terminal run is observed', asy
   await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 18, 'b'.repeat(40), initial); });
 });
 
-it('notices active CI occupancy; incomplete observation remains owned by #455', async () => {
+it('notices active or incomplete CI occupancy without blocking admission', async () => {
   vi.mocked(observation.github).mockReturnValue({ total_count: 1, workflow_runs: [{ id: 42, head_sha: candidateSha, status: 'queued' }] });
   await withThrottle(config, 'example', () => { expect(() => admitThrottleCi(config, 'example', 17, candidateSha, initial)).not.toThrow(); });
   vi.mocked(observation.github).mockReturnValue({ total_count: 2, workflow_runs: [] });
-  await withThrottle(config, 'example', () => { expect(() => admitThrottleCi(config, 'example', 17, candidateSha, initial)).toThrow('incomplete'); });
+  await withThrottle(config, 'example', () => { expect(() => admitThrottleCi(config, 'example', 17, candidateSha, initial)).not.toThrow(); });
+  expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('CI occupancy note: count/list mismatch'));
+
 });
 
 it('the shared dispatcher proceeds with a quota stop notice', async () => {

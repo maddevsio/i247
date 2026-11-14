@@ -21,7 +21,11 @@ it('advertises read commands and only permitted role verbs in both briefing form
     const source = startupContext(config, role, 'example');
     const context = JSON.parse(source);
     for (const output of [source, renderBriefing(source)]) {
-      if (role === 'coordinator') expect(output).not.toContain('never ask the user');
+      if (role === 'coordinator') {
+        expect(output).not.toContain('never ask the user');
+        expect(output).toContain('outgoing agent runs i247 handover record');
+        expect(output).toContain('Successor reads briefing, then i247 handover read');
+      }
       else expect(output).toContain('Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.');
     }
     if (['implementer', 'reviewer', 'acceptor'].includes(role)) {
@@ -32,7 +36,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
       expect(context.runtime).toContain(role === 'implementer' ? 'task-start' : 'decide');
     }
     if (context.decisionGuidance) expect(renderBriefing(source)).toContain('16000 characters');
-    expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual([...names, ...(role === 'coordinator' ? ['board', 'finding'] : [])].map(name => `i247 ${name}`));
+    expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual((role === 'coordinator' ? [...names, 'board', 'finding'] : [...names, 'handover']).map(name => `i247 ${name}`));
     for (const output of [source, renderBriefing(source)]) {
       if (role === 'coordinator') expect(output).toContain('message every agent of the task: delivered — run task-cleanup and finish');
       else if (role !== 'observer') {

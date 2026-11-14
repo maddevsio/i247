@@ -6,7 +6,7 @@ import { throttleBoard } from '../throttle/throttle-board.js';
 import { startupContext } from '../bootstrap/bootstrap.js';
 import * as commands from './command-catalog.js';
 import { loadConfig } from '../config/config-file.js';
-import * as handoverOwner from '../bootstrap/handover.js';
+export { showHandover } from './cli-handover.js';
 import { renderBoard } from '../output/board.js';
 import * as cliOutput from '../output/cli.js';
 import { VerbRefusal } from './verb-refusal.js';
@@ -30,15 +30,6 @@ export function showBoard(context: CliContext) {
   const config = loadConfig(values.config);
   const board = throttleBoard(config, values.project, boardOwner.projectBoard(config, values.project));
   output(board, () => renderBoard(board));
-  return;
-
-}
-
-export function showHandover(context: CliContext) {
-  const values = requireCliOptions(context, ['config', 'project', 'role', 'session'], ['config', 'project', 'role', 'session', 'format'], 'handoverOwner.handover requires config, project, coordinator role and session only');
-  const { output } = context;
-  const result = handoverOwner.handover(loadConfig(values.config), values.project, values.role, values.session);
-  output(result, () => handoverOwner.renderHandover(result));
   return;
 
 }
