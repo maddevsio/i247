@@ -346,7 +346,7 @@ establish runtime verification. No live findings are modified by tests.
 
 Priorities may be plain names (legacy list order, with no special permissions) or
 objects with `name`, numeric `rank` (higher first), `blocksOtherDeliveries`,
-`ciPrecedence` and `useCapacityReserve`. Omitted switches are false; omitted ranks
+`ciPrecedence`, `useCapacityReserve` and `urgentMessages`. Omitted switches are false; omitted ranks
 use list position. Rank ties retain configuration order, before dependency/age
 ordering. Board, coordinator briefing and delivery queue share this ranking.
 Task order follows the project's `priorities`.
@@ -380,6 +380,9 @@ the recovery result. Keep dispatch intents across restarts. A persisted
 requesting the workflow, the intent atomically becomes
 `workflow-request-uncertain`; retries then observe without repeating that request.
 Legacy intents without a phase remain uncertain and require reconciliation.
+
+`urgentMessages` allows steer for messages assigning, unblocking or reporting on tasks
+of that priority. Briefing derives the allowed priority names from configuration.
 
 `useCapacityReserve` permits assignment below the project's GitHub reserve.
 GitHub's actual rate-limit refusal remains the hard floor; no numeric floor is

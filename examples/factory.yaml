@@ -28,6 +28,7 @@ projects:
       - name: critical
         option: Critical
         rank: 100
+        urgentMessages: true # Messages assigning, unblocking or reporting on these tasks may use steer.
         blocksOtherDeliveries: true
         ciPrecedence: true
         useCapacityReserve: true

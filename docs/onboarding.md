@@ -187,7 +187,7 @@ In the coordinator's trusted session, dry-run first, then publish:
 Built-in priorities (higher ranks go first):
 
 <!-- defaults:start projects.*.priorities -->
-- `projects.*.priorities`: `[{"name":"critical","rank":100,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
+- `projects.*.priorities`: `[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
 <!-- defaults:end -->
 
 Ready task creation requires an explicit `--priority`; there is no task priority default.
