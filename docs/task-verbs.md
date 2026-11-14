@@ -439,3 +439,25 @@ refuse. JSON requests use the same `ac-evidence` JSON string flag value.
 characters; the [publisher](../src/pr/pr-publication.ts) owns fallback limits
 and the [schema](../src/config/config.ts) owns bounds. Refusals name the limit.
 Full revision identifiers remain in machine evidence; PR presentation uses short IDs.
+
+## Visible role handover
+
+Provision one dedicated GitHub issue per project and set project config
+`handover: { driver: github, issue: 123 }`. The repository comes from
+`githubReadiness.repository`. Without a store, reading still rebuilds inventory.
+
+Any configured role can record with trusted startup identity:
+
+```sh
+i247 handover record --project example --role supervisor --session actual-thread-id --text 'Key facts, decisions in flight, observations, open questions and next triggers'
+i247 handover read --project example --role supervisor --session successor-thread-id --format json
+```
+
+The outgoing agent records before replacement. The successor reads briefing,
+then handover. Read returns the latest comment per role and the rebuilt task
+inventory; the dedicated handover issue is excluded from that inventory. Plain
+`i247 handover` remains a read alias. Records supply context, never assignments
+or acceptance authority. GitHub comments remain visible history; no local journal
+migration runs. If a write fails, inspect the issue before explicitly retrying;
+retries can append another comment. Another store implements `HandoverDriver`
+(`read`, `append`) without changing latest-per-role selection.

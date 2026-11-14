@@ -5,7 +5,8 @@ GitHub issues hold requirements, assignments, progress and decisions.
 Commands enforce the work protocol and publish evidence for an exact revision.
 T3 owns conversations, execution and schedules.
 
-Read the [principles](docs/principles.md) and [agent instructions](AGENTS.md).
+Read the [principles](docs/principles.md) for context engineering, sensors, a lean CLI,
+configurable process and prototype-first work, and the [agent instructions](AGENTS.md).
 
 ## Prerequisites and quick start
 
