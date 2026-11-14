@@ -38,7 +38,7 @@ it('resolves project defaults, role replies and agent-channel overrides independ
     expect(JSON.parse(source).communicationLanguages).toEqual({ replies, agents, artifacts: 'fr' });
     expect(rendered(source)).toContain(`Communication languages: replies ${replies}; agents ${agents}; artifacts fr.`);
   }
-  const factory = configFiles.readTrackedConfig('config/i247.yaml');
+  const factory = configFiles.readTrackedConfig('tests/fixtures/factory.yaml');
   factory.projects.i247.operatingRules = []; // Language checks do not observe live expiry issues.
   const supervisor = 'mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030';
   expect(factory.projects.i247.supervisor?.threadId).toBe(supervisor);

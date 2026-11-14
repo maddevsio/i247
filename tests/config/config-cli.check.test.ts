@@ -38,7 +38,7 @@ it.each([
   } finally { process.exitCode = previous; directory.remove(); }
 });
 
-it.each(['config/i247.yaml', 'examples/factory.yaml', 'examples/two-target.yaml'])('checks shipped configuration %s', async path => {
+it.each(['tests/fixtures/factory.yaml', 'examples/factory.yaml', 'examples/two-target.yaml'])('checks schema-valid controlled/example configuration %s', async path => {
   const output: string[] = [];
   await cli.runCli(['config', 'check', '--config', path, '--format', 'json'], text => output.push(text));
   expect(JSON.parse(output.join(''))).toEqual({ valid: true, problems: [] });

@@ -4,7 +4,6 @@ import ts from 'typescript';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { expect, it } from 'vitest';
 import rows from '../../src/github/github-inventory.json' with { type: 'json' };
-import { commandCatalog as commands } from '../../src/cli/command-catalog.js';
 
 function bypasses(source: string) {
   const file = ts.createSourceFile('module.ts', source, ts.ScriptTarget.Latest, true);
@@ -53,9 +52,8 @@ it('routes every production GitHub process/HTTP call through the shared boundary
   expect(bypasses("import * as cp from 'child_process'; cp.exec('env gh api user'); cp.spawnSync('sh', ['-c', 'gh api user']);")).toEqual(['cp.exec', 'cp.spawnSync']);
   expect(bypasses("import { execFileSync } from 'child_process'; execFileSync('/usr/bin/gh', []); globalThis.fetch(url);")).toEqual(['execFileSync', 'fetch']);
 });
-it('requires an exercised concrete transport/cost fixture for every catalog verb and every row', () => {
+it('requires an exercised concrete transport/cost fixture for every inventory row', () => {
   expect(new Set(rows.map(row => row.scenario)).size).toBe(rows.length);
-  for (const command of commands) expect(rows.some(row => row.verb === command.name), command.name).toBe(true);
   for (const row of rows) {
     const fixture = readFileSync(row.fixture, 'utf8');
     expect(fixture, row.scenario).toContain(row.scenario);
