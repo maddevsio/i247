@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { github } from '../pr/pr-observation.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
 
 const runsSchema = z.object({ total_count: z.number().int().nonnegative(), workflow_runs: z.array(z.object({
   id: z.number(), status: z.string().optional(), created_at: z.string().optional(),
@@ -18,7 +17,7 @@ export function ciOccupancy(config: FactoryConfig, projectId: string, statuses =
   const now = Date.now();
   for (const status of statuses) {
     const runs = runsSchema.parse(github(`${root}/workflows/${source.workflow}/runs?status=${status}&per_page=100`));
-    if (runs.total_count !== runs.workflow_runs.length) throw new VerbRefusal('CI capacity observation incomplete; defer new dispatch');
+    if (runs.total_count !== runs.workflow_runs.length) process.stderr.write(`CI occupancy note: count/list mismatch for ${status} (reported ${runs.total_count}, received ${runs.workflow_runs.length}); using received runs\n`);
     for (const run of runs.workflow_runs) {
       const age = (now - Date.parse(run.created_at ?? '')) / 60000;
       if (status === 'queued' && run.status === 'queued' && age > project.ci.staleQueuedMinutes) {

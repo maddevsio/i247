@@ -97,7 +97,7 @@ it('leaves missing branch identity for owner reconciliation without polling', as
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(1); expect(requests()).toHaveLength(0);
 });
 
-it('cancels only still-queued ordinary runs before dispatch and preserves intent on failure', async () => {
+it.each([2, 3])('cancels only still-queued ordinary runs before dispatch with reported count %s', async total => {
   config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
   const calls: string[] = [];
@@ -111,7 +111,7 @@ it('cancels only still-queued ordinary runs before dispatch and preserves intent
     if (args![0] === 'workflow') return '';
     if (endpoint.includes('/issues?')) return JSON.stringify([{ number: 8, labels: [{ name: 'priority:high' }] }, { number: 9, labels: [{ name: 'priority:critical' }] }]);
     if (endpoint.includes('/pulls?')) return JSON.stringify([{ number: 18, body: 'Closes #8', head: { ref: 'ordinary', sha: candidateSha } }, { number: 17, body: 'Closes #9', head: { ref: 'feature', sha: candidateSha } }]);
-    if (endpoint.includes('/runs?')) return JSON.stringify({ total_count: 2, workflow_runs: [1, 2].map(id => ({ id, head_branch: 'ordinary', head_sha: candidateSha, status: 'queued' })) });
+    if (endpoint.includes('/runs?')) return JSON.stringify({ total_count: total, workflow_runs: [1, 2].map(id => ({ id, head_branch: 'ordinary', head_sha: candidateSha, status: 'queued' })) });
     if (endpoint.endsWith('/cancel')) return '';
     return JSON.stringify({ status: endpoint.endsWith('/1') ? 'queued' : 'in_progress' });
   });
@@ -247,4 +247,18 @@ it('prepares a stale tuple before explicit CI on the current base workflow and l
   expect(cleanup).toHaveBeenCalled();
   expect(requests()[0][1]).toEqual(expect.arrayContaining(['--ref', 'main', '--field', `expected_sha=${candidateSha}`]));
   expect(vi.mocked(ci.ciSnapshot).mock.calls[0][1]).toMatchObject({ sha: candidateSha, pr: '17' });
+});
+
+it('ci-dispatch requests CI and notes an occupancy count/list mismatch', async () => {
+  const { runCli } = await import('../../src/cli/cli.js');
+  const loader = await import('../../src/config/config-file.js');
+  vi.spyOn(loader, 'loadConfig').mockReturnValue(config);
+  config.projects.example.ci.precedence = 'cancel-when-saturated';
+  vi.mocked(ci.ciSnapshot).mockReturnValue(missing);
+  vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ total_count: 1, workflow_runs: [] }));
+  const output: string[] = [];
+  await runCli(['ci-dispatch', '--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'feature', '--format', 'json'], value => output.push(value));
+  expect(requests().filter(call => call[1]![0] === 'workflow')).toHaveLength(1);
+  expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('count/list mismatch for queued (reported 1, received 0)'));
+  expect(JSON.parse(output[0]).status).toBe('no-run');
 });
