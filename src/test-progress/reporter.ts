@@ -49,6 +49,7 @@ class ProgressState {
   }
 
   end(module: TestModule) {
+    if (this.finished) return;
     this.running.delete(module.relativeModuleId);
     this.files.push({ file: module.relativeModuleId, state: module.state(), duration_ms: module.diagnostic().duration });
     this.emit(`${module.state()} ${module.relativeModuleId}`);
@@ -68,6 +69,7 @@ class ProgressState {
   }
 
   private emit(event: string, final = false) {
+    if (!final && this.finished) return;
     const elapsed = Math.floor((Date.now() - this.started) / 1000);
     const active = [...this.running].map(([file, start]) => `${file} (${Math.floor((Date.now() - start) / 1000)}s)`).join(', ');
     const line = `files ${this.files.length}/${this.total}, tests ${this.passed} passed, ${this.failed} failed, ${elapsed}s elapsed · ${event} · running: ${active || 'none'}`;
