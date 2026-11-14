@@ -27,11 +27,11 @@ Runner lane reservation and the exact administrator steps are documented in
 [manual CI](docs/manual-ci.md#reserved-delivery-runner-lane). The shared-pool setup
 below remains the fallback until that configuration is applied.
 
-Our installation uses a runner labelled `linux` and `fleet-ci`. Before running
+Our installation uses a runner labelled `linux` and `i247-ci`. Before running
 CI, the repository administrator configures it with:
 
 ```sh
-gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","fleet-ci"]'
+gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","i247-ci"]'
 ```
 
 Required CI evidence uses

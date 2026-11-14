@@ -63,16 +63,32 @@ candidate variable it falls back to `CI_RUNS_ON`, then `ubuntu-latest`, preservi
 existing installations. Reservation requires configuring disjoint matching pools;
 a shared label alone does not reserve capacity.
 
-For i247's two self-hosted ARM64 runners, the repository administrator must:
+The live i247 runner labels are `Linux`, `arm64` and `i247-ci`; neither runner
+has a `self-hosted` label. GitHub label matching is case-insensitive. The shared
+fallback variable is `["linux","i247-ci"]`. To reserve disjoint pools, the
+repository administrator must:
 
-1. In the runner-owning organization/repository settings, add `i247-candidate` to
-   `i247-ci-01` only and `i247-ordinary` to `i247-ci-02` only. Keep existing labels.
+1. Verify the organization runner IDs and names (observed: `3072` is
+   `i247-ci-01`, `3073` is `i247-ci-02`), then add one lane label to each:
+
+   ```sh
+   gh api orgs/maddevsio/actions/runners --jq '.runners[] | {id, name, labels: [.labels[].name]}'
+   gh api --method POST orgs/maddevsio/actions/runners/3072/labels -f 'labels[]=i247-candidate'
+   gh api --method POST orgs/maddevsio/actions/runners/3073/labels -f 'labels[]=i247-ordinary'
+   ```
+
+   Keep the existing labels. If runner IDs have changed, use the IDs from the
+   first command for those exact names. These POST requests add labels without
+   replacing the runner's other custom labels.
 2. After the updated workflow lands, set the repository variables:
 
    ```sh
-   gh variable set CI_CANDIDATE_RUNS_ON --repo maddevsio/i247 --body '["self-hosted","linux","ARM64","i247-ci","i247-candidate"]'
-   gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["self-hosted","linux","ARM64","i247-ci","i247-ordinary"]'
+   gh variable set CI_CANDIDATE_RUNS_ON --repo maddevsio/i247 --body '["linux","i247-ci","i247-candidate"]'
+   gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","i247-ci","i247-ordinary"]'
    ```
+
+   Ordinary CI must include `i247-ordinary`: leaving it at `["linux","i247-ci"]`
+   would also match the candidate runner and defeat the reservation.
 
 3. Let runs dispatched with the old broad labels drain before measuring. Dispatch
    only the selected delivery through the reserved lane; implementer new-head CI
