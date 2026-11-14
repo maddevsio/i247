@@ -106,3 +106,39 @@ the legacy global option vocabulary for compatibility. Command entry modules
 only register side effects and cannot export symbols; the organisation gate
 enforces this boundary. The hotspot report skips octopus merges because Git
 cannot produce remerge diffs for them.
+
+The `lead-time`, `ci-times` and `coordinator-turn-rate` built-ins extend `sense`.
+Lead time samples the latest 100 updated GitHub issue/PR records and uses managed
+execution start and canonical delivery timestamps. No ready-to-deliver timestamp
+is retained, so `readyAt` and its stage durations stay unknown with a reason;
+this is retained evidence, not a reconstructed history or a readiness grant.
+`maxLeadTimeMs` supports numeric thresholds. CI timing reads the latest successful
+default-branch push of the configured workflow, reuses its identity-bound structured
+stage report, and reads completed `test-progress.json` from that run attempt's
+check artifact. It returns the ten slowest test files, `maxStepMs` and `maxTestMs`;
+missing/expired artifacts stay unknown. Existing sensor `audience`, `enabled` and
+`thresholds` settings apply to all three adapters.
+
+Coordinator turn rate returns `turnsPerHour: null` with an explicit source
+limitation. Configure its existing `command` override as
+below (after building):
+
+```yaml config=projects.example
+sensors:
+  coordinator-turn-rate:
+    command:
+      - node
+      - --input-type=module
+      - -e
+      - "import {coordinatorTurnRate} from './dist/sensors/coordinator-turn-rate.js'; console.log(JSON.stringify(coordinatorTurnRate(...process.argv.slice(1))))"
+      - /path/to/t3
+      - coordinator-thread-id
+```
+
+ This read-only adapter calls `t3 thread show --json --messages 100`
+and returns observed run count and sampled assistant message count. The installed
+T3 CLI omits message timestamps, so these counts cannot establish a rate in a
+measured window. Missing CLI/thread or unavailable activity stays unknown. The
+simplest source improvement is to expose timestamps in that existing CLI response;
+no i247 polling or store is needed. Historical readiness similarly needs a single
+preserved timestamp in the existing delivery readiness record in future work.
