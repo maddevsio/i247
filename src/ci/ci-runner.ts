@@ -49,7 +49,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     .filter(command => !plannedSkip(result, command.name));
   return executeStages(result, commands, persist, (command, args) => {
     const observed = spawnSync(command, args, { encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024,
-      env: { ...env, GITHUB_STEP_SUMMARY: '' } });
+      env: { ...env, TEST_PROGRESS_SUMMARY: env.GITHUB_STEP_SUMMARY, GITHUB_STEP_SUMMARY: '' } });
     const output = `${observed.stdout ?? ''}${observed.stderr ?? ''}`;
     process.stdout.write(output);
     appendFileSync(join(directory, 'check.log'), output);
@@ -96,7 +96,7 @@ function phaseCommands(phase: string, script: string, directory: string, conform
     for (const path of ['coverage/coverage-summary.json', join(directory, 'tests.json'), 'dist/code-quality/duplicates/jscpd-report.json', 'dist/code-quality/deadcode/basta-report.json']) rmSync(path, { force: true });
   }
   return phase === 'install' ? [{ name: 'install', command: 'npm', args: ['ci'] }] : gates.filter(name => phase === 'gates' || name === phase).map(name => ({
-    name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],
+    name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=./src/test-progress/reporter.ts', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],
   }));
 }
 
