@@ -1,11 +1,12 @@
+import { assertBudget } from '../fixtures/github-budget.js';
 import { expect, it, vi } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { configuration } from '../fixtures/config-fixture.js';
-import { runScheduleCli } from '../../src/schedules/schedule-cli.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 
 it('runs configured schedules through flags and JSON, rendering only messages', async () => {
+  const { runScheduleCli } = await import('../../src/schedules/schedule-cli.js');
   const { runCli } = await import('../../src/cli/cli.js');
   const directory = temporaryDirectory('schedule-cli-');
   const config = configuration();
@@ -27,7 +28,7 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
       await runCli(['schedule', 'run', '--project', 'example', '--config', path, '--dry-run', '--format', format], write);
       expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"status": "dry-run"' : 'dry-run · implementer');
     }
-    await runCli(['schedule', '--config', path, '--input', request], vi.fn());
+    await assertBudget('schedule command digest', () => runCli(['schedule', '--config', path, '--input', request], vi.fn()));
     await runCli(['schedule', 'run', '--config', path, '--project', 'example'], vi.fn());
 
     for (const args of [['schedule'], ['schedule', 'bad', '--config', path, '--project', 'example'], ['schedule', 'run', '--config', path]]) {
