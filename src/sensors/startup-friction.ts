@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 
 const instant = z.iso.datetime();
@@ -19,7 +20,7 @@ function inPeriod(at: string, since: string, until: string) {
 /** A one-shot recorded observation; annotations must cite T3 evidence, never inferred prose. */
 export function startupFriction(input?: unknown) {
   if (input === undefined) return { agents: [], groups: [], maxQuestions: null,
-    reason: 'Supply a recorded startup snapshot through the command sensor. T3 CLI messages omit outbound tool sends and first-push positions; missing observations stay unknown.' };
+    reason: startupIncoming().reason, sourceReason: 'Configure a receiving-side CLI command or an explicit recorded startup snapshot through the command sensor.' };
   const snapshot = snapshotSchema.parse(input);
   if (Date.parse(snapshot.since) >= Date.parse(snapshot.until)) throw new Error('Startup period must have since before until');
   const agents = snapshot.agents.filter(agent => inPeriod(agent.launchedAt, snapshot.since, snapshot.until)).map(agent => {
@@ -38,4 +39,36 @@ export function startupFriction(input?: unknown) {
   return { since: snapshot.since, until: snapshot.until, agents,
     groups: [...grouped].map(([text, threads]) => ({ text, agents: threads.size, threadIds: [...threads] })),
     maxQuestions: agents.length && agents.every(agent => agent.questionCount !== null) ? Math.max(...agents.map(agent => agent.questionCount!)) : null };
+}
+
+const keywords = {
+  binding: /bind|assign/i,
+  launcher: /launcher|runtime/i,
+  ci: /dispatch|\bCI\b/i,
+  checks: /make\s+check/i,
+};
+
+/** Receiving-side sample: literal keyword matches, never agent or startup attribution. */
+export function startupIncoming(cli?: string, coordinator?: string) {
+  const unknown = { source: coordinator ?? null, agents: null, firstOutput: null, failedCommands: null,
+    reason: 'T3 CLI messages lack sender identity and timestamps; per-agent attribution, launch period and first-output boundary are unknown. Incoming keyword matches are message counts, not proven startup questions.' };
+  if (!cli || !coordinator) return { ...unknown, counts: null, groups: null, maxGroupMessages: null,
+    sourceReason: 'Configure the T3 CLI path and receiving coordinator thread through the command sensor adapter.' };
+  try {
+    const value = JSON.parse(execFileSync(cli, ['thread', 'show', coordinator, '--json', '--messages', '100'], {
+      encoding: 'utf8', timeout: 30000, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
+    }));
+    const activity = z.object({ thread: z.object({ threadId: z.literal(coordinator) }),
+      messages: z.array(z.object({ role: z.string(), text: z.string() })) }).parse(value);
+    const incoming = activity.messages.filter(message => message.role === 'user');
+    const groups = Object.entries(keywords).map(([keyword, pattern]) => {
+      const texts = incoming.filter(message => pattern.test(message.text)).map(message => message.text);
+      return { keyword, messages: texts.length, texts };
+    });
+    return { ...unknown, sampledMessages: activity.messages.length, incomingMessages: incoming.length,
+      counts: Object.fromEntries(groups.map(group => [group.keyword, group.messages])), groups,
+      maxGroupMessages: Math.max(...groups.map(group => group.messages)) };
+  } catch {
+    return { ...unknown, counts: null, groups: null, maxGroupMessages: null, sourceReason: 'T3 CLI activity unavailable or malformed; no counts inferred.' };
+  }
 }

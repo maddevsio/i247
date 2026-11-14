@@ -28,7 +28,7 @@ it('counts requests before first output and groups exact text by distinct agent'
 });
 
 it('preserves unknown sources, empty periods and unfinished startup observations', () => {
-  expect(startupFriction()).toMatchObject({ maxQuestions: null, reason: expect.stringContaining('omit outbound tool sends') });
+  expect(startupFriction()).toMatchObject({ maxQuestions: null, reason: expect.stringContaining('lack sender identity and timestamps') });
   expect(startupFriction({ ...snapshot, agents: [] })).toMatchObject({ agents: [], maxQuestions: null });
   expect(startupFriction({ ...snapshot, agents: [{ ...agent, messages: null, receipts: null }] }).agents[0])
     .toMatchObject({ questions: null, questionCount: null, failedCommands: null, failedCommandCount: null });
