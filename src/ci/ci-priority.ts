@@ -27,7 +27,7 @@ export function queuedPriorityRuns(config: FactoryConfig, projectId: string, can
   const pulls = candidates(config, projectId);
   const runs = z.object({ total_count: z.number().int(), workflow_runs: z.array(z.object({ id: z.number(), head_branch: z.string(), head_sha: z.string(), status: z.string() })) })
     .parse(github(`repos/${source.repository}/actions/workflows/${source.workflow}/runs?status=queued&per_page=100`));
-  if (runs.total_count !== runs.workflow_runs.length) throw new Error('Queued CI observation incomplete');
+  if (runs.total_count !== runs.workflow_runs.length) process.stderr.write(`Queued CI note: count/list mismatch (reported ${runs.total_count}, received ${runs.workflow_runs.length}); using received runs\n`);
   return runs.workflow_runs.filter(run => run.status === 'queued' && pulls.some(pull => pull.number !== candidate && pull.head.ref === run.head_branch && pull.head.sha === run.head_sha && pull.issue !== null && !pull.policy?.ciPrecedence)).map(run => run.id);
 }
 

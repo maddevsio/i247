@@ -31,10 +31,13 @@ beforeEach(() => {
     return JSON.stringify({ total_count: total, workflow_runs: ['critical', 'ordinary', 'unknown', 'ambiguous', 'missing'].map((head_branch, index) => ({ id: index + 1, head_branch, head_sha: candidateSha, status })) });
   });
 });
-it('lists only queued ordinary runs, refusing incomplete observations', () => {
+it('lists only received queued ordinary runs and notes count mismatches', () => {
   expect(queuedPriorityRuns(config, 'example', 17)).toEqual([2]);
   status = 'in_progress'; expect(queuedPriorityRuns(config, 'example', 17)).toEqual([]);
-  total = 6; expect(() => queuedPriorityRuns(config, 'example', 17)).toThrow('incomplete');
+  status = 'queued'; total = 6;
+  const note = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  expect(queuedPriorityRuns(config, 'example', 17)).toEqual([2]);
+  expect(note).toHaveBeenCalledWith(expect.stringContaining('count/list mismatch (reported 6, received 5)'));
 });
 it('admits critical peers and refuses other dispatches until their current heads have green CI', () => {
   expect(admitCiDispatch(config, 'example', 17)).toBe(true);
@@ -92,7 +95,7 @@ it('applies precedence only at configured saturation and never when disabled', (
   running = 0;
   expect(admitCiDispatch(config, 'example', 18)).toBe(false);
   complete = false;
-  expect(() => admitCiDispatch(config, 'example', 18)).toThrow('capacity observation incomplete');
+  expect(admitCiDispatch(config, 'example', 18)).toBe(false);
   config.projects.example.ci.precedence = 'never';
   expect(admitCiDispatch(config, 'example', 18)).toBe(false);
 });

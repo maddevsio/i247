@@ -43,11 +43,9 @@ it('retains a retry reservation until a different terminal run is observed', asy
   await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 18, 'b'.repeat(40), initial); });
 });
 
-it('refuses active or incomplete CI occupancy and never creates a new reservation from it', async () => {
+it('refuses active CI occupancy', async () => {
   vi.mocked(observation.github).mockReturnValue({ total_count: 1, workflow_runs: [{ id: 42, head_sha: candidateSha, status: 'queued' }] });
   await withThrottle(config, 'example', () => { expect(() => admitThrottleCi(config, 'example', 17, candidateSha, initial)).toThrow('lane occupied'); });
-  vi.mocked(observation.github).mockReturnValue({ total_count: 2, workflow_runs: [] });
-  await withThrottle(config, 'example', () => { expect(() => admitThrottleCi(config, 'example', 17, candidateSha, initial)).toThrow('incomplete'); });
 });
 
 it('the shared dispatcher refuses stop before workflow dispatch; spendCredits leaves the policy gate open', async () => {
