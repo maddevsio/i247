@@ -25,7 +25,10 @@ export function taskCandidate(config: ReadinessConfig, status: Status, factory: 
   const evidence = observeCandidate(config, status);
   const { candidate, ci, projected } = evidence;
   projectDeliveredCandidate(evidence, factory);
-  if (status.nativeState === 'open' && status.progress && !status.publication.some(p => p.status === 'pending')) projectOpenCandidate(config, evidence, factory);
+  if (status.nativeState === 'open' && !status.publication.some(p => p.status === 'pending')) {
+    if (status.progress) projectOpenCandidate(config, evidence, factory);
+    else if (status.requirementsCurrent) projectUnreportedCandidate(config, evidence);
+  }
   return { ...projected, pull: candidate, ci, summary: taskSummary(projected, ci) };
 }
 
@@ -109,4 +112,14 @@ function beforeCi(config: ReadinessConfig, scope: string) {
 function decisionBeforeCi(config: ReadinessConfig, evidence: CandidateEvidence) {
   return evidence.decisions.some(decision => beforeCi(config, decision.scope) && decision.decision?.verdict !== 'passed'
     && config.outcomes.some(row => row.id === decision.scope && (row.requiredForDelivery || Object.values(config.decisions ?? {}).some(policy => policy.criterion === row.id))));
+}
+
+function projectUnreportedCandidate(config: ReadinessConfig, evidence: CandidateEvidence) {
+  const policies = decisionsFor(config);
+  const row = config.outcomes.find(row => row.requiredForDelivery || Object.values(policies).some(policy => policy.criterion === row.id));
+  if (!row || row.source === 'result') return;
+  const purpose = evidence.decisions.find(decision => decision.scope === row.id)?.purpose;
+  const policy = purpose ? policies[purpose] : undefined;
+  evidence.projected.phase = '⏳ pending — configured outcome required';
+  evidence.projected.next = policy ? `Obtain independent ${purpose} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})` : row.next;
 }

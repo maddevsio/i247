@@ -6,6 +6,15 @@ import * as literalPolicy from '../../src/quality/role-literal-policy.js';
 import * as organisation from '../../src/quality/organisation.js';
 
 it.each([
+  "const {role: selected} = actor; selected === 'supervisor'",
+  "const selected = actor.role; selected === 'supervisor'",
+  "const first = actor['role']; const second = first; 'acceptor' === second",
+  "let selected; selected = (actor.role as string); selected === 'coordinator'",
+  "actor.role === ('reviewer')",
+  "actor['role'] === 'supervisor'", "actor[`roleId`] === 'reviewer'",
+  "(actor.role as string) === 'supervisor'", "(<string>actor.role) === 'implementer'",
+  "actor.role! === 'acceptor'", "(roleId satisfies string) === 'coordinator'",
+  "(actor['role' as const] as string) === ('reviewer' as const)",
   "role === 'supervisor'", "'coordinator' !== actor.role", "values.role == 'implementer'",
   "'reviewer' != targetRole", "['acceptor', 'reviewer'].includes((roleId))",
   "switch (actor.role) { case 'supervisor': break; default: break; }",
@@ -34,7 +43,12 @@ it('allows configured topology, capability checks, ordinary values and non-sourc
       role !== otherRole;
       switch (purpose) { case 'reviewer': break; }
       switch (role) { case configured: break; default: break; }
+      const selected = purpose; selected === 'supervisor';
+      const {purpose: other, extra} = actor; other === 'reviewer'; extra === 'supervisor';
       role.has('supervisor');
+      actor['purpose'] === 'reviewer';
+      actor[configured] === 'supervisor';
+      (actor.role as string) === config.topology.coordinator;
     `);
     expect(literalPolicy.roleLiteralErrors(directory.path, ['main.ts', 'asset.json'])).toEqual([]);
   } finally { directory.remove(); }

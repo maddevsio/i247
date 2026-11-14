@@ -22,7 +22,7 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
     const purpose = Object.entries(decisionsFor(contract)).find(([purpose, policy]) => policy.criterion === row.id || !policy.criterion && purpose === (row.source === 'review' ? 'review' : 'acceptance'));
     if (!purpose) return { actor: config.topology.coordinator, next: row.next, actionable };
     const [name, policy] = purpose;
-    return { actor: policy.kind === 'human' ? 'human' : config.topology.coordinator, next: `Obtain independent ${name}`, actionable };
+    return { actor: policy.kind === 'human' ? 'human' : config.topology.coordinator, next: `Obtain independent ${name} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})`, actionable };
   }
   return { actor: config.topology.coordinator, next: pull.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver', actionable };
 }
