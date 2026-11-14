@@ -8,7 +8,7 @@ export function snapshotFixture(f: Pick<ReturnType<typeof githubFixture>, 'pull'
   const run = evidence.run;
   const suites = page([{ app: { slug: 'github-actions' }, status: run.status.toUpperCase(), conclusion: run.conclusion.toUpperCase(),
     createdAt: run.created_at, updatedAt: run.updated_at,
-    workflowRun: { url: run.html_url, event: run.event.toUpperCase(), runAttempt: run.run_attempt, createdAt: run.created_at, updatedAt: run.updated_at, file: { path: run.path }, workflow: { name: 'CI' } },
+    workflowRun: { displayTitle: 'Head checks', url: run.html_url, event: run.event.toUpperCase(), runAttempt: run.run_attempt, createdAt: run.created_at, updatedAt: run.updated_at, file: { path: run.path }, workflow: { name: 'CI' } },
     checkRuns: page(f.checks.map(c => ({ url: c.html_url, name: c.name, status: c.status.toUpperCase(), conclusion: c.conclusion.toUpperCase(),
       startedAt: evidence.jobs[0].started_at, completedAt: evidence.jobs[0].completed_at, detailsUrl: evidence.jobs[0].html_url }))),
   }]);

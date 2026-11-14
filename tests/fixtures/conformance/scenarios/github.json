@@ -1009,10 +1009,21 @@
         "$fixture": "7140337bcc9bee64"
       },
       {
-        "$fixture": "f299189183fdb797"
+        "args": [
+          "api",
+          "repos/maddevsio/project-24-7/pulls/17/files?per_page=100&page=2"
+        ],
+        "input": "",
+        "stdout": [
+          {
+            "filename": ".github/workflows/check.yml"
+          }
+        ],
+        "exit": 0,
+        "stderr": ""
       },
       {
-        "$fixture": "966777dfed64b710"
+        "$fixture": "f299189183fdb797"
       },
       {
         "args": [

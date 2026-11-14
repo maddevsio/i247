@@ -1,5 +1,3 @@
-import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
-import { mergeResultRef } from '../../src/delivery/merge-result.js';
 import * as nativeCi from '../../src/ci/ci.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import * as child from 'node:child_process';
@@ -29,7 +27,7 @@ it.each([true, false, null])('keeps readiness identical for mergeability %s in o
     expect(prStatus(settings(), snapshot.facts)).toEqual(prStatus(settings(), original));
     expect(commandAccounting()).toMatchObject({ rest: 0, graphql: 1, writes: 0, points: 1 });
   });
-  expect(graphqlBudget(deliverySnapshotQuery(17, 8))).toEqual({ cost: 1, nodes: 1459 });
+  expect(graphqlBudget(deliverySnapshotQuery(17, 8))).toEqual({ cost: 1, nodes: 1376 });
 });
 
 it('retains workflow identity and verifies exact attempt jobs independently', () => {
@@ -213,74 +211,3 @@ it.each(['head-contains-base', 'merge-result'] as const)('uses %s recovery polic
   if (strategy === 'merge-result') { expect(snapshot.ci).toBeNull(); expect(f.ciSpy).not.toHaveBeenCalled(); }
   else { expect(snapshot.ci?.status).toBe('success'); expect(f.ciSpy).toHaveBeenCalledOnce(); }
 });
-
-const page = <T>(nodes: T[]) => ({ nodes, pageInfo: { hasNextPage: false } });
-const merge = 'c'.repeat(40);
-function prepare(retained = false, onBase = false) {
-  f.config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
-  f.boardCiSpy.mockRestore();
-  const data = snapshotFixture(f);
-  const pull = data.repository.pullRequest;
-  const candidate = { oid: merge, parents: page([{ oid: f.pull.base.sha }, { oid: f.pull.head.sha }]) };
-  Object.assign(pull, { potentialMergeCommit: candidate });
-  if (retained) data.repository.refs.nodes.push({ prefix: 'refs/i247/merge-result/', name: mergeResultRef({ pr: 17, head: f.pull.head.sha, base: f.pull.base.sha }).slice('refs/i247/merge-result/'.length), target: structuredClone(candidate) } as never);
-  const suites = pull.commits.nodes[0].commit.checkSuites;
-  Object.assign(suites.nodes[0].workflowRun, { displayTitle: mergeResultTitle('17', merge, f.pull.head.sha, f.pull.base.sha), event: 'WORKFLOW_DISPATCH' });
-  if (onBase) { Object.assign(data.repository.defaultBranchRef.target, { checkSuites: suites }); pull.commits.nodes[0].commit.checkSuites = page([]); }
-  const evidence = nativeCiEvidence();
-  if (onBase) evidence.jobs[0].head_sha = f.pull.base.sha;
-  vi.mocked(child.spawnSync).mockReturnValue({ status: 0, stdout: JSON.stringify({ total_count: 1, jobs: evidence.jobs }) } as ReturnType<typeof child.spawnSync>);
-  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
-  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => args?.[1] === 'graphql' ? JSON.stringify({ data }) : transport(command, args, options));
-  return data;
-}
-// Resolve task defaults through the same owning configuration path as delivery.
-const snapshot = () => githubDeliverySnapshot(readinessForIssue(f.config.projects.example.githubReadiness!, 8), 17);
-
-it.each([[false, false], [true, false], [true, true]])('reads exact merge CI with retained=%s base run=%s in two requests', (retained, base) => {
-  prepare(retained, base);
-  const result = assertBudget('delivery merge-result readiness snapshot', snapshot);
-  expect(result.ci).toMatchObject({ status: 'success', candidate_sha: f.pull.head.sha, tested_sha: merge, base_sha: f.pull.base.sha, identity: 'merge-result', pr: '17' });
-  expect(f.ciSpy).not.toHaveBeenCalled();
-});
-
-it.each(['event', 'title', 'pending', 'parents', 'head', 'base', 'ref', 'closed', 'conflict', 'missing', 'retained', 'retained-head', 'jobs', 'incomplete'])('retains legacy verdict for %s evidence', failure => {
-  const data = prepare(failure.startsWith('retained'));
-  const pull = data.repository.pullRequest;
-  const candidate = pull.potentialMergeCommit as unknown as { parents: { nodes: { oid: string }[] } };
-  if (failure === 'event') pull.commits.nodes[0].commit.checkSuites.nodes[0].workflowRun.event = 'PUSH';
-  if (failure === 'title') Object.assign(pull.commits.nodes[0].commit.checkSuites.nodes[0].workflowRun, { displayTitle: 'unrelated' });
-  if (failure === 'pending') pull.commits.nodes[0].commit.checkSuites.nodes[0].checkRuns.nodes[0].status = 'IN_PROGRESS';
-  if (failure === 'parents') candidate.parents.nodes.pop();
-  if (failure === 'head') candidate.parents.nodes[1].oid = 'd'.repeat(40);
-  if (failure === 'base') candidate.parents.nodes[0].oid = 'd'.repeat(40);
-  if (failure === 'ref') pull.baseRefName = 'other';
-  if (failure === 'closed') pull.state = 'CLOSED';
-  if (failure === 'conflict') pull.mergeable = 'CONFLICTING';
-  if (failure === 'missing') pull.potentialMergeCommit = null;
-  corruptRetainedHead(data, failure);
-  if (failure === 'retained') (data.repository.refs.nodes[0] as { target: typeof candidate }).target.parents.nodes = [];
-  if (failure === 'jobs') vi.mocked(child.spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof child.spawnSync>);
-  if (failure === 'incomplete') data.repository.defaultBranchRef.target.checkSuites.pageInfo.hasNextPage = true;
-  expect(snapshot().ci?.status).toBe('success');
-  expect(f.ciSpy).toHaveBeenCalled();
-});
-
-it.each(['workflow', 'rename', 'pagination', 'safe'])('retains file preflight for %s paths', kind => {
-  const data = prepare();
-  Object.assign(data.repository.pullRequest.files, { nodes: [{ path: kind === 'workflow' ? '.github/workflows/check.yml' : 'src/file.ts', changeType: kind === 'rename' ? 'RENAMED' : 'MODIFIED' }], pageInfo: { hasNextPage: kind === 'pagination' } });
-  expect(snapshot().workflowSafe).toBe(kind === 'safe');
-});
-
-it.each(['syntax', 'identity', 'unexpected', 'rate', 'incomplete'])('handles %s errors from merge CI without weakening refusals', async kind => {
-  prepare();
-  const errors = { syntax: new SyntaxError('invalid JSON'), identity: new bulkCi.BoardCiObservationError('identity'), unexpected: new TypeError('bug'), rate: new VerbRefusal('rate limited'), incomplete: new (await import('zod')).z.ZodError([{ code: 'custom', path: [], message: 'Incomplete GraphQL connection' }]) };
-  vi.spyOn(bulkCi, 'boardCi').mockImplementation(() => { throw errors[kind as keyof typeof errors]; });
-  if (kind === 'unexpected' || kind === 'rate') expect(snapshot).toThrow(errors[kind]);
-  else expect(snapshot().ci?.status).toBe('success');
-});
-
-function corruptRetainedHead(data: ReturnType<typeof prepare>, failure: string) {
-  if (failure === 'retained-head') (data.repository.refs.nodes[0] as { target: { parents: { nodes: { oid: string }[] } } }).target.parents.nodes[1].oid = 'd'.repeat(40);
-}

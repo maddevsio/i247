@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ciSnapshot } from '../ci/ci.js';
-import { deliveryMergeCi, deliveryMergeFields, deliveryMergeRefs } from './github-delivery-merge-ci.js';
+import { deliveryMergeCi } from './github-delivery-merge-ci.js';
 import { deliveryCi, incompleteDeliverySnapshot, legacyDeliverySnapshot } from './github-delivery-fallback.js';
 import type { PublicationObservations } from '../pr/pr-publication-types.js';
 import * as fields from '../board/board-query.js';
@@ -13,10 +13,9 @@ const suiteFields = fields.boardSuiteFields.replace('workflowRun{', 'workflowRun
 /** One owned candidate query; large collections use the legacy complete readers. */
 export function deliverySnapshotQuery(pr: number, number: number) {
   return `query($owner:String!,$name:String!){viewer{login} repository(owner:$owner,name:$name){
-    ${deliveryMergeRefs}
     issue(number:${number}){number body url}
     defaultBranchRef{name target{... on Commit{${suiteFields.replace("first:5", "first:100")}}} compare(headRef:"refs/pull/${pr}/head"){behindBy headTarget{oid}}}
-    pullRequest(number:${pr}){${fields.boardPullFields} ${deliveryMergeFields} files(first:100){pageInfo{hasNextPage} nodes{path changeType}} headRepository{nameWithOwner}
+    pullRequest(number:${pr}){${fields.boardPullFields} files(first:100){pageInfo{hasNextPage} nodes{path changeType}} headRepository{nameWithOwner}
       reviews(first:100){pageInfo{hasNextPage} nodes{url state author{login} commit{oid}}}
       commits(last:1){pageInfo{hasNextPage} nodes{commit{${suiteFields}}}}
     }

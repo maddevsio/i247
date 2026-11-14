@@ -23,8 +23,8 @@ function candidateRun(row: Suite, sha: string) {
 }
 
 /** CheckRun has no runAttempt: verify only job/attempt ownership with REST, not run discovery. */
-function attemptJobs(settings: Pick<ReadinessConfig, 'repository'>, run: z.infer<typeof runSchema>, sha: string, checks: z.infer<typeof check>[]) {
-  const collection = z.object({ total_count: z.number(), jobs: z.array(jobSchema) }).parse(ciApi(`repos/${settings.repository}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`));
+function attemptJobs(settings: Pick<ReadinessConfig, 'repository'>, run: z.infer<typeof runSchema>, sha: string, checks: z.infer<typeof check>[], knownJobs?: unknown) {
+  const collection = z.object({ total_count: z.number(), jobs: z.array(jobSchema) }).parse(knownJobs === undefined ? ciApi(`repos/${settings.repository}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`) : knownJobs);
   if (collection.total_count !== collection.jobs.length) throw new BoardCiObservationError('Incomplete job attempt');
   if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== sha)) throw new BoardCiObservationError('Job attempt identity mismatch');
   return collection.jobs.map(job => {
@@ -34,7 +34,7 @@ function attemptJobs(settings: Pick<ReadinessConfig, 'repository'>, run: z.infer
   });
 }
 
-export function boardCi(settings: Pick<ReadinessConfig, 'repository' | 'requiredChecks' | 'ciSource'>, sha: string, payload: unknown, merge?: { pr: number; base: string; merge: string; ref: string }) {
+export function boardCi(settings: Pick<ReadinessConfig, 'repository' | 'requiredChecks' | 'ciSource'>, sha: string, payload: unknown, merge?: { pr: number; base: string; merge: string; ref: string; jobs: unknown }) {
   const input = requestSchema.parse({ sha, ...(merge ? { mode: 'merge-result', pr: String(merge.pr) } : {}) });
   const { evidence, source, required } = ciEvidence(settings, { sha }, input);
   if (!source) return ciResult(evidence, 'unavailable', 'unconfigured');
@@ -49,7 +49,7 @@ export function boardCi(settings: Pick<ReadinessConfig, 'repository' | 'required
   let prior: ReturnType<typeof ciResult> | undefined;
   for (const run of [...successful, ...runs.filter(run => !successful.includes(run))]) {
     evidence.run = run;
-    evidence.jobs = attemptJobs(settings, run, run.head_sha, checks);
+    evidence.jobs = attemptJobs(settings, run, run.head_sha, checks, merge?.jobs);
     const result = requiredJobResult(evidence, run, evidence.jobs, required);
     if (result.status === 'success') return result;
     if (!prior || result.status === 'pending') prior = result;
