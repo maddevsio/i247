@@ -3,7 +3,7 @@ import { afterAll } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from './temp-directory.js';
-import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
+import { configuration as baseConfiguration } from './config-fixture.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { defaultPolicy } from '../../src/config/policy.js';
 
@@ -16,14 +16,10 @@ export const actors = {
 };
 
 export function configuration(): FactoryConfig {
-  const config = loadConfig(new URL('./factory.yaml', import.meta.url).pathname);
-  config.projects = { example: config.projects.i247 ?? config.projects.example };
+  const config = baseConfiguration(new URL('./factory.yaml', import.meta.url).pathname);
   // Generic scenarios keep schema defaults independent of the installation policy.
   config.policy = { ...defaultPolicy };
   config.projects.example.policy = { ...defaultPolicy };
-  config.projects.example.delivery = { freshness: 'head-contains-base' };
-  config.projects.example.githubReadiness!.delivery = config.projects.example.delivery;
-  config.projects.example.ci = { runners: 1, precedence: 'always', staleQueuedMinutes: 60, localCheck: 'full' };
   config.projects.example.priorities = ['high', 'medium', 'low'];
   config.projects.example.githubReadiness!.testFixture = true;
   config.projects.example.githubReadiness!.taskDefaults!.outcomes = [
@@ -38,11 +34,6 @@ export function configuration(): FactoryConfig {
   delete config.projects.example.githubReadiness!.stateLabels;
   delete config.projects.example.githubReadiness!.issueStateLabels;
   delete config.capacitySource;
-  delete config.projects.example.operatingRules;
-  delete config.projects.example.workflow;
-  delete config.projects.example.operational;
-  delete config.projects.example.sensors;
-  delete config.projects.example.capacity.throttle;
   return config;
 }
 
