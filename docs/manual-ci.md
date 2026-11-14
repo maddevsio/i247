@@ -55,7 +55,7 @@ is never interrupted. It cannot reserve a runner already occupied by ordinary wo
 
 ## Reserved delivery runner lane
 
-`ci-dispatch --lane delivery` sends `runner_lane=delivery`; an omitted lane is
+`ci-dispatch --lane candidate` sends `runner_lane=candidate`; an omitted lane is
 ordinary. `deliver-queue` uses the delivery lane for its selected candidate.
 The shipped workflow chooses the JSON label array in `CI_CANDIDATE_RUNS_ON` for
 that lane and `CI_RUNS_ON` for ordinary dispatches and main pushes. Without the

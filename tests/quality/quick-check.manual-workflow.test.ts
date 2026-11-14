@@ -15,7 +15,7 @@ it('keeps stable required job, explicit title inputs and one always-generated st
   expect(workflow['run-name']).toContain('inputs.candidate_short_sha || github.sha');
   expect(workflow['run-name']).toContain('PR #{0}');
   const steps = workflow.jobs.check.steps as { name?: string; uses?: string; if?: string; id?: string; with?: Record<string, string>; env?: Record<string, string>; run?: string }[];
-  expect(workflow.jobs.check['runs-on']).toBe("${{ fromJSON(inputs.runner_lane == 'delivery' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '[\"ubuntu-latest\"]') }}");
+  expect(workflow.jobs.check['runs-on']).toBe("${{ fromJSON(inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '[\"ubuntu-latest\"]') }}");
   expect(steps[0].with?.ref).toBe("${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}");
   expect(workflow.on.workflow_dispatch.inputs.expected_merge.type).toBe('string');
   expect(workflow.on.workflow_dispatch.inputs.expected_base.type).toBe('string');
@@ -94,13 +94,13 @@ it('keeps the short title and full input identity separate', async () => {
 
 it('selects disjoint configured runner pools for delivery and ordinary dispatches and main pushes', () => {
   const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
-  expect(workflow.on.workflow_dispatch.inputs.runner_lane).toMatchObject({ type: 'choice', options: ['ordinary', 'delivery'], default: 'ordinary' });
+  expect(workflow.on.workflow_dispatch.inputs.runner_lane).toMatchObject({ type: 'choice', options: ['ordinary', 'candidate'], default: 'ordinary' });
   const expression = workflow.jobs.check['runs-on'].slice(3, -2).replace('fromJSON', 'JSON.parse');
   const select = new Function('inputs', 'vars', `return ${expression}`);
   const vars = { CI_RUNS_ON: '["self-hosted","ordinary"]', CI_CANDIDATE_RUNS_ON: '["self-hosted","candidate"]' };
-  expect(select({ runner_lane: 'delivery' }, vars)).toEqual(['self-hosted', 'candidate']);
+  expect(select({ runner_lane: 'candidate' }, vars)).toEqual(['self-hosted', 'candidate']);
   expect(select({ runner_lane: 'ordinary' }, vars)).toEqual(['self-hosted', 'ordinary']);
   expect(select({}, vars)).toEqual(['self-hosted', 'ordinary']);
-  expect(select({ runner_lane: 'delivery' }, { CI_RUNS_ON: vars.CI_RUNS_ON })).toEqual(['self-hosted', 'ordinary']);
+  expect(select({ runner_lane: 'candidate' }, { CI_RUNS_ON: vars.CI_RUNS_ON })).toEqual(['self-hosted', 'ordinary']);
   expect(select({}, {})).toEqual(['ubuntu-latest']);
 });

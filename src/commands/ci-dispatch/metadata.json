@@ -1,6 +1,6 @@
 {
   "name": "ci-dispatch",
-  "inputs": "--project id --pr number --sha full-sha --ref branch [--lane ordinary|delivery]",
+  "inputs": "--project id --pr number --sha full-sha --ref branch [--lane ordinary|candidate]",
   "description": "Request exact-head CI through the shared recoverable dispatch",
   "permission": null,
   "order": 7,

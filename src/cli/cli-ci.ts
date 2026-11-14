@@ -15,7 +15,7 @@ export function dispatchCliCi(context: CliContext) {
   const { output } = context;
   const config = loadConfig(values.config);
   if (!Object.hasOwn(config.projects, values.project)) throw new VerbRefusal('Unknown project');
-  const result = dispatchCi(config, values.project, Number(values.pr), values.sha, values.ref, undefined, values.lane as 'ordinary' | 'delivery' | undefined);
+  const result = dispatchCi(config, values.project, Number(values.pr), values.sha, values.ref, undefined, values.lane as 'ordinary' | 'candidate' | undefined);
   output(result, () => `CI request observed: ${result.status}; next: i247 ci-status --project ${values.project} --pr ${values.pr} --sha ${values.sha} --ref ${values.ref} --wait\n`);
   return;
 
