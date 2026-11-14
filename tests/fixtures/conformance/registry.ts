@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import type { z } from 'zod';
 
-const verbs = readdirSync('tests/fixtures/conformance/verbs').map(name => {
+const verbs = readdirSync('tests/fixtures/conformance/verbs').filter(name => name.endsWith('.json')).sort().map(name => {
   const item = JSON.parse(readFileSync(`tests/fixtures/conformance/verbs/${name}`, 'utf8')) as {
     group: string; publication: boolean; schema: Parameters<typeof z.fromJSONSchema>[0];
   };

@@ -4,7 +4,7 @@ import type { Scenario } from './runner.js';
 
 
 export function readScenarios(): Scenario[] {
-  const fixtures: Record<string, unknown> = Object.fromEntries(readdirSync('tests/fixtures/conformance/fixtures', { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.json'))
+  const fixtures: Record<string, unknown> = Object.fromEntries(readdirSync('tests/fixtures/conformance/fixtures', { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.json')).sort()
     .map(name => [basename(name, '.json'), JSON.parse(readFileSync(`tests/fixtures/conformance/fixtures/${name}`, 'utf8'))]));
   const expanded = new Map<string, unknown>();
   const expand = (value: unknown): unknown => {
@@ -18,7 +18,7 @@ export function readScenarios(): Scenario[] {
     }
     return Object.fromEntries(Object.entries(object).map(([key, entry]) => [key, expand(entry)]));
   };
-  return readdirSync('tests/fixtures/conformance/scenarios', { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.json'))
+  return readdirSync('tests/fixtures/conformance/scenarios', { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.json')).sort()
     .flatMap(name => expand([JSON.parse(readFileSync(`tests/fixtures/conformance/scenarios/${name}`, 'utf8'))]) as Scenario[])
     .map(scenario => ({ ...scenario, transport: scenario.transport.map(step => ({ ...step,
       args: step.args[0] === 'api' && !step.args.includes('--include') ? [...step.args, '--include'] : step.args,
