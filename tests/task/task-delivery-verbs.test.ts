@@ -14,15 +14,15 @@ const fixtureFile = scopedConfigFile();
 
 it.each(['task-ready', 'deliver'])('refuses %s while another actor has an unfinished command', command => {
   const state = verbState.f.state();
-  state.requests.push(ownerCommandReceipt.commandReceipt(data.actors.implementer, { verb: 'task-result', issue: 8, pr: 17, head: data.candidateSha, alias: 'implementer-8', recovery: 'Repeat result' }, {}, state.updatedAt));
+  state.requests.push(ownerCommandReceipt.commandReceipt(data.actors.implementer, { verb: 'task-impl', issue: 8, pr: 17, head: data.candidateSha, alias: 'implementer-8', recovery: 'Repeat result' }, {}, state.updatedAt));
   verbState.f.setState(state);
-  expect(() => run(command, command === 'deliver' ? { pr: 17 } : {}, data.actors.coordinator)).toThrow('wait for implementer-8 task-result');
+  expect(() => run(command, command === 'deliver' ? { pr: 17 } : {}, data.actors.coordinator)).toThrow('wait for implementer-8 task-impl');
   expect(verbState.f.calls.some(c => c.patch)).toBe(false);
 });
 
 
 it('serializes a second writer arriving between canonical preflight and PATCH', () => {
-  run('task-result', { pr: 17, summary: 'Initial result' });
+  run('task-impl', { pr: 17, summary: 'Initial result' });
   const initialResult = verbState.f.state().progress;
   assign();
   let interleaved = false;
@@ -30,23 +30,23 @@ it('serializes a second writer arriving between canonical preflight and PATCH', 
   verbState.f.hook((endpoint, patch) => {
     if (interleaved || !patch || !endpoint.endsWith('/issues/8')) return;
     interleaved = true;
-    try { run('task-result', { pr: 17, summary: 'Concurrent result' }); } catch (error) { refusal = error; }
+    try { run('task-impl', { pr: 17, summary: 'Concurrent result' }); } catch (error) { refusal = error; }
   });
   review();
   expect(interleaved).toBe(true);
   expect(refusal).toBeInstanceOf(ownerVerbRefusal.VerbRefusal);
   expect(verbState.f.state().progress).toEqual(initialResult);
-  expect(verbState.f.state().requests.some(r => r.command?.verb === 'task-result')).toBe(true);
+  expect(verbState.f.state().requests.some(r => r.command?.verb === 'task-impl')).toBe(true);
 });
 
 
 it('refuses delivery of green reviewed heads behind the current base before any merge or closure', () => {
   run('task-start');
-  run('task-result', { pr: 17, summary: 'Verified candidate' });
+  run('task-impl', { pr: 17, summary: 'Verified candidate' });
   assign(); review(); verbState.f.pull.draft = false;
   const original = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 1 }) : original(...args));
-  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('behind main: merge origin/main and resolve conflicts; rerun CI, task-result');
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('behind main: merge origin/main and resolve conflicts; rerun CI, task-impl');
   expect(verbState.f.pull.merged).toBe(false);
   expect(verbState.f.issues.get(8)!.state).toBe('open');
   expect(vi.mocked(child.execFileSync).mock.calls.some(c => c[1]?.[0] === 'pr' || c[1]?.[0] === 'issue')).toBe(false);
@@ -124,7 +124,7 @@ it('refuses conflicting delivery record writes and recovers uncertain readback',
 
 
 it('keeps delivery successful when dependent discovery is unavailable', () => {
-  run('task-result', { pr: 17, summary: 'Discovery outage candidate' });
+  run('task-impl', { pr: 17, summary: 'Discovery outage candidate' });
   verbState.f.pull.draft = false;
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
@@ -169,7 +169,7 @@ it.each([true, false])('handles post-delivery label failure with transient=%s', 
 });
 
 it('does not duplicate a review comment applied before a transient response', () => {
-  run('task-result', { pr: 17, summary: 'Verified' });
+  run('task-impl', { pr: 17, summary: 'Verified' });
   assign();
   failAfterApplied(args => args.includes('POST') && String(args[1]).includes('/comments'));
   expect(() => review()).toThrow('retry the same command');

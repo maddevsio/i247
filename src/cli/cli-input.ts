@@ -8,6 +8,7 @@ import { VerbRefusal } from './verb-refusal.js';
 export function cliInput(args: string[], write: (text: string) => void, validate = false) {
   const options = { args, allowPositionals: true, options: cliOptions() } satisfies ParseArgsConfig;
   const selected = parseArgs({ ...options, strict: false }).positionals[0];
+  if (selected === 'task-result') throw new VerbRefusal('task-result was renamed; use i247 task-impl');
   options.options = cliOptions(selected ?? '');
   const { values: flags, positionals } = parseArgs(options);
   const [command] = positionals;

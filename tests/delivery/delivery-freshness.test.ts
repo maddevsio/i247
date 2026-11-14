@@ -16,7 +16,7 @@ function fixture() {
 afterEach(() => vi.restoreAllMocks());
 it('keeps the old behind-base refusal verbatim and reuses fresh head evidence', () => {
   const f = fixture();
-  expect(f.run).toThrow('Delivery blocked: behind main: merge origin/main and resolve conflicts; rerun CI, task-result');
+  expect(f.run).toThrow('Delivery blocked: behind main: merge origin/main and resolve conflicts; rerun CI, task-impl');
   expect(f.read).not.toHaveBeenCalled();
   f.comparison.behind = 0;
   expect(f.run).not.toThrow();
@@ -35,7 +35,7 @@ it('refuses non-green merge CI before any merge effect', () => {
   const f = fixture();
   f.settings.delivery = { freshness: 'merge-result' };
   f.read.mockReturnValue({ ...f.evidence, status: 'pending' });
-  expect(f.run).toThrow('retain task-result, review and acceptance');
+  expect(f.run).toThrow('retain task-impl, review and acceptance');
   f.read.mockReturnValue({ ...f.evidence, tested_sha: null });
   expect(f.run).toThrow('merge-result CI required');
 });

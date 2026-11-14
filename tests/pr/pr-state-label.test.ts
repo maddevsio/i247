@@ -126,7 +126,7 @@ it('retains canonical results through label failure and recovers with the origin
     }
     return real(...args);
   });
-  const input = { command: 'task-result', projectId: 'example', issue: 8, pr: 17, summary: 'Implemented scoped outcome' };
+  const input = { command: 'task-impl', projectId: 'example', issue: 8, pr: 17, summary: 'Implemented scoped outcome' };
   const publish = () => runTaskVerb(f.config, actors.implementer, input);
   expect(publish).toThrow('GitHub temporarily unavailable');
   expect(f.state().progress?.outcomes?.[0].verdict).toBe('passed');

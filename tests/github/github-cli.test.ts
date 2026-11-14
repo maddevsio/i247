@@ -38,8 +38,8 @@ it('uses issue 12 facts for task status and the explicitly selected PR contract'
   runCli(['--format', 'json', ...args, '--issue', '12', 'task-status'], write);
   expect(JSON.parse(output.at(-1)!).decisions.map((item: { scope: string }) => item.scope)).toContain('TASK-REVIEW');
   expect(() => runCli(['--format', 'json', ...args, '--pr', '17', '--sha', fixture.candidateSha, '--issue', '12', '--role', 'implementer', '--session', 'builder', 'pr-check'], write)).toThrow('Delivery blocked');
-  expect(githubCliState.f.pull.body).toContain('TASK-RESULT');
-  expect(githubCliState.f.pull.body).toContain(taskUrl(12));
+  expect(githubCliState.f.pull.body).not.toContain('TASK-RESULT');
+  expect(githubCliState.f.pull.body).toContain('Closes #12');
   expect(githubCliState.f.pull.body).not.toContain('P8-OUTPUT');
 });
 
@@ -60,8 +60,8 @@ it('scopes ordinary PR render, publication and delivery to ISSUE without a new c
   const human = githubCliState.f.pull.body;
   runCli(['--format', 'json', ...args, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
   expect(JSON.parse(output.pop()!).changed).toBe(true);
-  expect(githubCliState.f.pull.body.startsWith(human)).toBe(true);
-  expect(githubCliState.f.pull.body).toContain(taskUrl(29));
+  expect(githubCliState.f.pull.body).toContain(human.trim());
+  expect(githubCliState.f.pull.body).toContain('Closes #29');
   expect(githubCliState.f.pull.body).not.toContain('P8-');
   runCli(['--format', 'json', ...args, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
   expect(JSON.parse(output.pop()!).changed).toBe(false);

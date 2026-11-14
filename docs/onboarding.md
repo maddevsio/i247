@@ -247,7 +247,7 @@ Use task-assign with TARGET_ROLE and actual TARGET_SESSION, then follow the
 returned alias for the specialist title. Verify task-status ownership before work.
 One writer per conflicting checkout/file set/PR body; release before reassignment.
 Route: assign -> task-start -> implement -> quality gates -> push/PR -> exact-SHA
-CI -> task-result -> independent review -> independent product acceptance ->
+CI -> task-impl -> independent review -> independent product acceptance ->
 authorized guarded deliver -> verify merge/closure -> specialist task-cleanup.
 No coordinator-authored specialist evidence; use supported publishers.
 Create one T3-owned recurring five-minute tick for this dialog while work is
@@ -272,7 +272,7 @@ Confirm owner/session readback; assignment alone does not prove execution starte
 Explicitly inventory conflicting resources before assigning. For an existing PR,
 `task-status`, `pr-status` and `board` report observed merge conflicts or a head
 behind its base and route integration to the implementer: merge `origin/<base>`,
-resolve conflicts, rerun CI and publish `task-result`. Unknown mergeability asks
+resolve conflicts, rerun CI and publish `task-impl`. Unknown mergeability asks
 for another observation before delivery; it never authorizes a merge.
 
 ## 8. Supervise and resume

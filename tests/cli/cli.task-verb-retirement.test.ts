@@ -44,7 +44,7 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   expect(() => ownerGithubUpdate.recordGithubDecision(verbState.f.config, data.actors.reviewer, { projectId: 'example', issue: 8, requestId: pending.id, action: 'retry' })).toThrow(ownerVerbRefusal.VerbRefusal);
   expect(() => review()).toThrow(ownerVerbRefusal.VerbRefusal);
   expect(verbState.f.state().decisions[0]).toEqual(recorded);
-  run('task-result', { pr: 17, summary: 'Fresh result after supersession' });
+  run('task-impl', { pr: 17, summary: 'Fresh result after supersession' });
   verbState.f.config.roles.replacement = { ...verbState.f.config.roles.reviewer };
   verbState.f.config.projects.example.githubReadiness!.decisions!.review.roles.push('replacement');
   assign('replacement');
@@ -64,7 +64,7 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   directory.remove();
   verbState.f.pull.head.sha = data.candidateSha; verbState.f.pull.state = 'open'; verbState.f.pull.merged = false;
   expect(() => ownerGithubUpdate.recordGithubDecision(verbState.f.config, data.actors.reviewer, { projectId: 'example', issue: 8, requestId: pending.id, action: 'retry' })).toThrow('Publication superseded');
-  run('task-result', { pr: 17, summary: 'Restored candidate verified again' });
+  run('task-impl', { pr: 17, summary: 'Restored candidate verified again' });
   expect(() => review()).toThrow('Publication superseded');
 });
 

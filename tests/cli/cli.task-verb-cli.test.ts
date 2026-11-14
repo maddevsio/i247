@@ -44,7 +44,7 @@ it('reads notes and maps meaning arguments, rejecting malformed selectors and ex
   const notes = path.join(directory.path, 'notes.txt'); fs.writeFileSync(notes, 'Independent findings');
   const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = 'reviewer';
   expect(() => ownerCli.runCli([...reviewer, '--pr', '17', '--verdict', 'approve', '--notes', notes, 'review'], () => {})).toThrow('owned');
-  ownerCli.runCli([...args, '--checkout', '/worker/result', '--pr', '17', '--summary', 'Result', 'task-result'], value => expect(value).toMatch(/^next:/));
+  ownerCli.runCli([...args, '--checkout', '/worker/result', '--pr', '17', '--summary', 'Result', 'task-impl'], value => expect(value).toMatch(/^next:/));
   expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/i247', 8, verbState.f.state().assignment!.id, data.actors.implementer, '/worker/result', undefined);
   for (const extra of [[], ['--db', 'forbidden'], ['--summary', 'irrelevant']]) {
     const selected = extra.length ? args : args.slice(0, -2);
@@ -99,15 +99,25 @@ it.each(['body', 'startup'] as const)('preserves Markdown result text and quiet 
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.spyOn(ownerTaskVerbs, 'runTaskVerb').mockImplementation((_config, actor, input, progress) => {
     expect(actor).toEqual(data.actors.implementer);
-    expect(input).toEqual({ command: 'task-result', projectId: 'example', issue: 8, pr: 17, summary: body });
+    expect(input).toEqual({ command: 'task-impl', projectId: 'example', issue: 8, pr: 17, summary: body });
     progress!('recording result\n');
     return { alias: 'worker', next: 'Wait for review' } as ReturnType<typeof ownerTaskVerbs.runTaskVerb>;
   });
   const output = vi.fn();
   try {
-    ownerCli.runCli(['task-result', '--config', fixtureFile.path, '--role', data.actors.implementer.role, '--session', data.actors.implementer.sessionId,
+    ownerCli.runCli(['task-impl', '--config', fixtureFile.path, '--role', data.actors.implementer.role, '--session', data.actors.implementer.sessionId,
       '--input', inputFile, '--format', 'json', ...(mode === 'startup' ? ['--quiet'] : [])], output);
     expect(JSON.parse(output.mock.calls[0][0])).toEqual({ alias: 'worker', next: 'Wait for review' });
     expect(stderr).not.toHaveBeenCalled();
   } finally { directory.remove(); }
+});
+
+it('passes implementation notes and AC JSON through the shared verb input', () => {
+  const evidence = [{ id: 'AC-01', status: 'verified', evidence: ['https://github.com/org/repo/actions/runs/1'], remaining: '' }];
+  vi.spyOn(ownerTaskVerbs, 'runTaskVerb').mockImplementation((_config, _actor, input) => {
+    expect(input).toMatchObject({ command: 'task-impl', notes: 'A limit', acEvidence: evidence });
+    return { alias: 'worker', next: 'Review' } as ReturnType<typeof ownerTaskVerbs.runTaskVerb>;
+  });
+  ownerCli.runCli([...args, 'task-impl', '--pr', '17', '--summary', 'Done', '--notes', 'A limit', '--ac-evidence', JSON.stringify(evidence)], () => {});
+  expect(() => ownerCli.runCli([...args, 'task-impl', '--pr', '17', '--summary', 'Done', '--ac-evidence', 'invalid'], () => {})).toThrow('JSON array');
 });

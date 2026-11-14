@@ -1,3 +1,4 @@
+import { displayTerminology } from './text.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { projectBoard } from '../board/board.js';
 import type inventory from '../github/github-inventory.json';
@@ -13,5 +14,5 @@ export function htmlOutput(command: string, result: unknown): string {
   else if (command === 'board') content = boardHtml(result as ReturnType<typeof projectBoard>) + findingsHtml(result as ReturnType<typeof projectBoard>);
   else if (command === 'github-inventory') content = inventoryHtml(result as typeof inventory);
   else content = ownerReportHtml(result as OwnerReport);
-  return writeHtml(htmlDocument(content));
+  return writeHtml(htmlDocument(displayTerminology(content)));
 }

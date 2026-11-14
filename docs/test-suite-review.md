@@ -11,9 +11,9 @@ The required comparison remains a unit phase below 345 seconds on that runner cl
 
 | Phase | Baseline | Candidate |
 | --- | ---: | --- |
-| Unit Vitest | 364.96 s; 253 files; 1787 tests | see PR task-result |
-| Black-box smoke | 24.75 s; 1 test | see PR task-result |
-| Full conformance | 216.35 s; 99 tests | see PR task-result |
+| Unit Vitest | 364.96 s; 253 files; 1787 tests | see PR task-impl |
+| Black-box smoke | 24.75 s; 1 test | see PR task-impl |
+| Full conformance | 216.35 s; 99 tests | see PR task-impl |
 
 Unit timing shares were tests 61%, import 27%, transform 8%, worker 2%,
 setup 2% (rounded by Vitest). These are whole-run shares, not per-area
@@ -21,7 +21,7 @@ measurements. The default reporter does not expose area-specific import or
 transform time. File durations below measure test execution, omit loading,
 and overlap with concurrent workers; they must not be summed as wall time.
 
-Candidate timings are published in the PR task-result for its exact head; this
+Candidate timings are published in the PR task-impl for its exact head; this
 committed inventory records the baseline and diagnostic local experiments.
 
 ## Structured phase durations
@@ -30,20 +30,20 @@ The retained CI artifact supplies exact milliseconds for every recorded phase.
 
 | Phase | Baseline ms | Candidate ms |
 | --- | ---: | ---: |
-| identity | 6 | see PR task-result |
-| plan | 0 | see PR task-result |
-| install | 5091 | see PR task-result |
-| organisation | 346 | see PR task-result |
-| adr | 685 | see PR task-result |
-| typecheck | 16401 | see PR task-result |
-| lint | 10809 | see PR task-result |
-| duplicates | 687 | see PR task-result |
-| deadcode | 422 | see PR task-result |
-| healthgate | 2284 | see PR task-result |
-| tests | 377784 | see PR task-result |
-| build | 11046 | see PR task-result |
-| smoke | 26223 | see PR task-result |
-| conformance | 228769 | see PR task-result |
+| identity | 6 | see PR task-impl |
+| plan | 0 | see PR task-impl |
+| install | 5091 | see PR task-impl |
+| organisation | 346 | see PR task-impl |
+| adr | 685 | see PR task-impl |
+| typecheck | 16401 | see PR task-impl |
+| lint | 10809 | see PR task-impl |
+| duplicates | 687 | see PR task-impl |
+| deadcode | 422 | see PR task-impl |
+| healthgate | 2284 | see PR task-impl |
+| tests | 377784 | see PR task-impl |
+| build | 11046 | see PR task-impl |
+| smoke | 26223 | see PR task-impl |
+| conformance | 228769 | see PR task-impl |
 
 ## Inventory by area
 

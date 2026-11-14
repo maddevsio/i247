@@ -19,7 +19,7 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
 
   const selector = `--project '${projectId.replaceAll("'", "'\\''")}' --config '${configPath.replaceAll("'", "'\\''")}'`;
 
-  const selected = (text: string) => text.replace(/i247 (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-result|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, `i247 $1 ${selector}`);
+  const selected = (text: string) => text.replace(/i247 (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-impl|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, `i247 $1 ${selector}`);
 
   const decision = project.githubReadiness ? Object.values(decisionPolicy.decisionsFor(project.githubReadiness)).find(p => p.roles.includes(roleId)) : undefined;
   return { config, roleId, projectId, configPath, role, project, trusted, selector, selected, decision };

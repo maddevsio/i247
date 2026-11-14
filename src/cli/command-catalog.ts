@@ -20,7 +20,7 @@ function availableCommands(config: FactoryConfig, role: string) {
 /** Briefing advertises read commands and role verbs; compatibility stays callable. */
 export function roleCommands(config: FactoryConfig, role: string) {
   const advertised = ['task-triage', 'finding', 'handover', 'briefing', 'task-status', 'pr-status', 'ci-status', 'capacity',
-    'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue', 'task-reconcile', 'task-start', 'task-result', 'review', 'decide', 'board'];
+    'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue', 'task-reconcile', 'task-start', 'task-impl', 'review', 'decide', 'board'];
   return availableCommands(config, role).filter(command => advertised.includes(command.name) && (command.name !== 'board' || [config.topology.coordinator, 'supervisor'].includes(role)))
     .map(({ name, inputs, description }) => ({ command: `i247 ${name}`, inputs, description }));
 }

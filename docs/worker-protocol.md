@@ -40,7 +40,7 @@ Write issues, PRs, review comments, commits and docs in the project's configured
    delivery from the command reference. Resolve blockers with their owners.
    A changed head SHA needs current evidence and independent decisions again.
    With default merge-result freshness, base movement requires only merge-result
-   CI; unchanged-head task-result, review and acceptance remain valid.
+   CI; unchanged-head task-impl, review and acceptance remain valid.
 9. Verify merge and issue closure. Close only completed scope; keep partial work
    open with an owner and next action. Report PR URL, head SHA, checks and blockers
    to the coordinator. Publication or closure alone does not prove acceptance.

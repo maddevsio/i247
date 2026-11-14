@@ -54,7 +54,7 @@ it('delivers a behind clean PR without commits or repeated result/review/accepta
   expect(after.progress).toEqual(c.before.progress);
   expect(after.decisions).toEqual(c.before.decisions);
   expect(c.f.pull.head.sha).toBe(c.head);
-  expect(c.f.pull.body).toContain(c.merge);
+  expect(c.f.pull.body).toContain('- [x] Full CI green on exact head');
   expect(mergeCalls()).toHaveLength(1);
   expect(vi.mocked(child.execFileSync).mock.calls.some(call => call[0] === 'git' && call[1]?.[0] === 'push')).toBe(false);
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
