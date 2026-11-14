@@ -109,6 +109,22 @@ root and must exist; `entry` and named documents must be files, `directory` must
 be a directory. Briefing lists the entry to read first, the directory for further
 context on demand, then named documents; it does not inline file contents.
 
+Roles can append an optional `roles.<role>.context` list to shared context:
+
+```yaml config=roles.implementer
+context:
+  - path: docs/worker-protocol.md
+    section: Worker protocol
+    why: Follow the assigned implementation and verification route.
+```
+
+Briefing includes shared context first, then only the selected role's entries in
+list order. Omitted or empty lists add nothing. Each list allows at most 32 entries;
+file paths (1–1024 characters) resolve against each project root and must be files.
+`why` is required (1–200 characters); optional `section` (1–120 characters)
+labels a section without checking its contents. These limits apply after trimming.
+There is no selection by task type or stage.
+
 Projects may set `supervisor: { threadId: <T3-thread-id> }` to name the supervisor
 role channel for coordinator blocking questions. Coordinator briefing reports an
 unconfigured channel explicitly; delivery authority remains configured separately.

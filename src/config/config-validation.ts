@@ -19,6 +19,11 @@ export function validateConfigReferences(config: FactoryConfig, baseDirectory: s
     }
     project.root = resolve(baseDirectory, project.root);
     validateContext(project, path);
+    for (const [role, value] of Object.entries(config.roles)) {
+      for (const [i, entry] of (value.context ?? []).entries()) {
+        validateContextPath(project, entry.path, 'file', `roles.${role}.context[${i}].path`);
+      }
+    }
     validateDecisions(config, project, path);
   }
   if (config.capacitySource) {
@@ -40,13 +45,17 @@ export function validateConfigReferences(config: FactoryConfig, baseDirectory: s
 
 function validateContext(project: Project, prefix: string) {
   for (const [name, path] of Object.entries(project.context)) {
-    let info;
-    try { info = statSync(resolve(project.root, path), { throwIfNoEntry: false }); }
-    catch { info = undefined; }
     const kind = name === 'directory' ? 'directory' : 'file';
-    if (!info || !(kind === 'directory' ? info.isDirectory() : info.isFile())) {
-      configProblem(`${prefix}.context.${name}`, `Invalid context.${name}: expected existing ${kind} at ${JSON.stringify(resolve(project.root, path))}`, `An existing ${kind} relative to project root ${project.root}`, name === 'directory' ? 'docs' : 'README.md');
-    }
+    validateContextPath(project, path, kind, `${prefix}.context.${name}`, `context.${name}`);
+  }
+}
+
+function validateContextPath(project: Project, path: string, kind: 'file' | 'directory', field: string, label = field) {
+  let info;
+  try { info = statSync(resolve(project.root, path), { throwIfNoEntry: false }); }
+  catch { info = undefined; }
+  if (!info || !(kind === 'directory' ? info.isDirectory() : info.isFile())) {
+    configProblem(field, `Invalid ${label}: expected existing ${kind} at ${JSON.stringify(resolve(project.root, path))}`, `An existing ${kind} relative to project root ${project.root}`, kind === 'directory' ? 'docs' : 'README.md');
   }
 }
 

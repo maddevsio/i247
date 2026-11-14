@@ -171,6 +171,8 @@ roles:
       - task.triage
       - capacity.snapshot
   implementer:
+    context:
+      - { path: docs/worker-protocol.md, why: Follow the assigned implementation and verification route. }
     language: en
     profile: default
     permissions:
@@ -178,12 +180,17 @@ roles:
       - verification.run
       - work.submit
   reviewer:
+    context:
+      - { path: docs/worker-protocol.md, why: Check independent review and exact revision evidence. }
+      - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Publish the assigned review through the supported command. }
     language: en
     profile: decision
     permissions:
       - github.decision
       - review.record
   acceptor:
+    context:
+      - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Verify acceptance criteria and publish product acceptance evidence. }
     language: en
     profile: decision
     permissions:
