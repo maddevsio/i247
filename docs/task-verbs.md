@@ -320,12 +320,15 @@ issues. A title without a class prefix is stored as Finding [class]: title.
 Without ROW, the command adds a problem row; PROBLEM defaults to TITLE. With
 --row N it appends an occurrence and evidence to that row and reopens it in fixing.
 With --row N --status fixing|verifying|closed it advances exactly one lifecycle step.
-Every operation requires INPUT with the same four evidence sections. Cells escape
+Creating a finding or appending an occurrence requires text (`--text` or
+`--input-file`) with the same four evidence sections. A row status update
+(`--row N --status S [--fixed-by #N]`) may omit text; supplied text is validated
+and recorded as status evidence. Cells escape
 pipes and line breaks so evidence cannot create extra table rows. Existing rows
 and surrounding evidence remain intact. FIXED_BY supplies fix references.
 
 Setting verifying is the supervisor assertion that the fix is in every runtime and the
-triggering path has run live; INPUT must document that evidence. The timestamp is
+triggering path has run live; supplied text documents that evidence. The timestamp is
 retained in the row. Closing requires a full 24 hours since that assertion and the
 last occurrence. A verifying row can be attested again with --status verifying, including legacy
 rows without a verification timestamp; this starts a fresh quiet day. The class issue stays open while any row is not
