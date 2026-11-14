@@ -1,3 +1,4 @@
+import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { quality, scenario, source } from '../fixtures/task-new-fixture.js';
 import * as files from 'node:fs';
 import { expect, it } from 'vitest';
@@ -78,7 +79,7 @@ it('rejects bad selectors, identity, project, title and references before writes
     }
     const change = (flag: string, value: string) => s.args.map((arg, index) => index === s.args.indexOf(flag) + 1 ? value : arg);
     for (const [args, error] of [
-      [change('--role', 'observer'), 'Forbidden'], [change('--role', 'implementer'), 'coordinator'],
+      [change('--role', 'observer'), 'Forbidden'], [change('--role', 'implementer'), 'Forbidden: task.create'],
       [change('--project', 'unknown'), 'repository'], [change('--title', '   '), 'Title'],
       [change('--title', 'x'.repeat(257)), 'Title'], [change('--title', 'a\nb'), 'Title'],
     ] as [string[], string][]) expect(() => s.run([], args)).toThrow(error);
@@ -168,4 +169,19 @@ it('accepts inline prose through the same task creation path', () => {
   const s = scenario();
   s.own({ 'input-file': undefined, text: source, 'dry-run': true });
   expect(JSON.parse(s.output[0])).toMatchObject({ dryRun: true, label: 'ready' });
+});
+
+it.each([true, false])('uses explicit renamed creation authority (granted: %s)', granted => {
+  const s = scenario();
+  roleFixture.renameRoles(s.config);
+  if (!granted) s.config.roles.steward.permissions = ['github.update'];
+  files.writeFileSync(s.configPath, JSON.stringify(s.config));
+  const create = () => s.own({ role: 'steward', 'dry-run': true });
+  if (granted) {
+    create();
+    expect(JSON.parse(s.output[0]).dryRun).toBe(true);
+  } else {
+    expect(create).toThrow('Forbidden: task.create');
+    expect(s.gh.mock.calls).toHaveLength(0);
+  }
 });

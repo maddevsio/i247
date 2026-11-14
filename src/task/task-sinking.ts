@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { BodyState, triageAction, triageSchema } from '../github/github-body.js';
 import { sinkingThresholds, type FactoryConfig } from '../config/config.js';
-import type { Actor } from '../config/authorization.js';
+import { authorize, type Actor } from '../config/authorization.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 
@@ -41,7 +41,7 @@ function externalReturn(state: BodyState, decisions: BodyState['decisions'], dec
 
 /** Triage records a decision only; priority, scope and ownership still use their own commands. */
 export function recordTriage(config: FactoryConfig, actor: Actor, input: { requestId: string; decision: z.infer<typeof triageAction>; reason: string }, state: BodyState, settings: ReadinessConfig, now: string) {
-  if (![config.topology.coordinator, 'supervisor'].includes(actor.role)) throw new VerbRefusal('Only coordinator or supervisor may triage');
+  authorize(config, actor, 'task.triage');
   if (!state.assignment?.active) throw new VerbRefusal('Active implementer assignment required for triage');
   const counts = sinkingSignal(state, settings.sinking, Date.parse(now))!;
   state.triage = { requestId: input.requestId, assignmentId: state.assignment.id, at: now, action: input.decision, reason: input.reason,

@@ -2,7 +2,7 @@
   "name": "finding",
   "inputs": "--project id --role id --session actual-thread-id --class class --title text --input-file file.md [--problem text --row N --status fixing|verifying|closed --fixed-by #N --format json]",
   "description": "Create a finding or append an occurrence",
-  "permission": "github.update",
+  "permission": "finding.write",
   "order": 31,
   "releasedWriter": true,
   "globalOptions": true

@@ -40,12 +40,12 @@ function editInputs(values: EditValues, positionals: string[]) {
   const config = loadConfig(String(values.config));
   const actor = { role: String(values.role), sessionId: String(values.session) };
   authorize(config, actor, 'github.update');
-  if (actor.role !== config.topology.coordinator && actor.role !== 'supervisor') throw new VerbRefusal('Only supervisor or the configured coordinator may edit tasks');
+  authorize(config, actor, 'task.edit');
   const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub repository');
   const priority = values.priority === undefined ? undefined : requestedPriority(project.priorities, values.priority);
   const settings = readinessForIssue({ ...project.githubReadiness, root: project.root, policy: project.policy }, number);
-  return { values, requestedState, number, actor, project, priority, settings };
+  return { config, values, requestedState, number, actor, project, priority, settings };
 }
 
 function observeEdit(context: ReturnType<typeof editInputs>) {
@@ -69,7 +69,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const requirements = template.taskText(input, locale, project.policy.taskInputBytes, project.ci.localCheck) + '\n';
   const { intent, ready, changes: nativeChanges } = nativeTasks.prepareTaskNative(project, values, number);
   const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
-  if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto' && actor.role !== 'supervisor') throw new VerbRefusal('Only supervisor may leave backlog with task-edit --state auto');
+  if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto') authorize(context.config, actor, 'task.backlog');
   const labels = [...original.labels.map(l => l.name).filter(name => ![project.policy.taskReadyLabel, project.policy.taskWaitingLabel, project.policy.taskBacklogLabel].some(configured => taskLabelEqual(name, configured))), label];
   const body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
   return { ...context, endpoint, schema, original, state, source: state ? source : body, requirements, labels, body, intent, nativeChanges, previousState };
