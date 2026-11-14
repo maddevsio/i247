@@ -9,7 +9,7 @@ export function markdownEncoding(command: string) {
   const selectors = command === 'task-new' ? 'title: Example task\n'
     : command === 'finding' ? 'title: Example finding\nclass: defect\n'
       : `issue: "289"\n${['review', 'decide', 'task-impl'].includes(command) ? 'pr: "123"\n' : ''}`;
-  const verdict = command === 'review' ? 'verdict: approve\n' : command === 'decide' ? 'verdict: accept\n' : '';
+  const verdict = command === 'review' ? 'verdict: approve\n' : command === 'decide' ? 'verdict: accept\n' : command === 'task-edit' ? 'state: auto\n' : '';
   const body = command === 'task-impl' ? 'Implemented the assigned criteria with linked AC evidence.\n' : '## Evidence\nMarkdown with "quotes" and `code`.\n';
   return { bodyField: field, example: `---\nproject: i247\n${selectors}${verdict}---\n${body}` };
 }

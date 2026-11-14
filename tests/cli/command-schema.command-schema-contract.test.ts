@@ -15,7 +15,7 @@ it('preserves the safe-integer boundary in emitted JSON Schema and runtime valid
 
 const proseCases = [
   ['task-new', { project: 'i247', title: 'Task' }, 'input-file'],
-  ['task-edit', { project: 'i247', issue: '287' }, 'input-file'],
+  ['task-edit', { project: 'i247', issue: '287', state: 'auto' }, 'input-file'],
   ['finding', { project: 'i247', class: 'race', title: 'Finding' }, 'input-file'],
   ['review', { project: 'i247', issue: '287', pr: '327', verdict: 'approve' }, 'notes'],
   ['decide', { project: 'i247', issue: '287', pr: '327', verdict: 'accept' }, 'notes'],
@@ -26,7 +26,7 @@ it.each(proseCases)('requires text or file content for %s in both contracts', (c
   const schema = z.fromJSONSchema(schemas.schemaDocument(command).input);
   const runtime = schemas.commandSchema(command);
   for (const content of [{}, { [file]: 'notes.md' }, { text: 'Evidence' }, { [file]: 'notes.md', text: 'Evidence' }]) {
-    const valid = Object.keys(content).length > 0;
+    const valid = command === 'task-edit' || Object.keys(content).length > 0;
     expect(schema.safeParse({ ...payload, ...content }).success).toBe(valid);
     const request = { ...payload, ...content, role: 'implementer', session: 'trusted' };
     expect(runtime.safeParse(request).success).toBe(valid);
@@ -40,7 +40,7 @@ it.each(proseCases)('requires text or file content for %s in both contracts', (c
 it('preserves metadata-only edit requests in both schemas', () => {
   const edit = z.fromJSONSchema(schemas.schemaDocument('task-edit').input);
   for (const change of [{ type: 'Task' }, { parent: '—' }, { depends: '#1' }, { blocks: '—' }]) {
-    const payload = { project: 'i247', issue: '287', ...change };
+    const payload = { project: 'i247', issue: '287', state: 'auto', ...change };
     expect(edit.safeParse(payload).success).toBe(true);
     expect(schemas.commandSchema('task-edit').safeParse({ ...payload, role: 'coordinator', session: 'trusted' }).success).toBe(true);
   }
