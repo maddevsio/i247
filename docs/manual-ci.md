@@ -46,7 +46,7 @@ Native run/job timeouts appear in ci-status as failure reason `timed_out`, with
 the existing exact-run retry command. Inspect the timeout before explicitly
 retrying; observation never starts a run.
 
-Project `ci` config defaults to `{ runners: 1, precedence: always, localCheck: full }`.
+Project `ci` schema defaults are [generated from code](configuration.md#generated-schema-defaults).
 `runners` describes workflow capacity; it does not register or select runners.
 `precedence: cancel-when-saturated` counts queued and in-progress workflow runs
 and applies priority cancellation/refusal only at capacity. `never` disables
@@ -55,7 +55,8 @@ is never interrupted. i247 uses two dedicated ARM64 runners with saturation
 precedence and quick local verification. Repository runner variables are managed
 separately by administrators.
 
-Project `delivery.freshness` defaults to `merge-result`. With a PR selector,
+See [generated schema defaults](configuration.md#generated-schema-defaults)
+for `delivery.freshness`. With a PR selector,
 `ci-status` discovers the exact generated merge, head and base tuple. A dispatch
 runs the branch workflow with `expected_merge` and `expected_base`, checks out
 `refs/pull/N/merge`, and verifies identity before installation. The run title and

@@ -3,7 +3,7 @@
 Use `i247 <verb> --help` / `--schema` for entry points, inputs and
 the existing task-update/task-decision schemas.
 The [write-command reference](task-verbs.md) retains trusted identity and lifecycle
-behavior until #287 provides shared metadata.
+behavior; per-verb registrations provide shared metadata.
 
 `i247 help` lists supported commands and required inputs. `briefing` reads
 configured role/project guidance without claiming work. Use explicit PROJECT
@@ -152,7 +152,9 @@ i247 reads literal flag values directly, with no Make or shell interpolation ins
 the launcher. Quote values for your calling shell. Use `--summary 'text'` and
 `--title 'text'`; `--notes` and `--input-file` remain paths read by their owning
 commands. Single-line title validation still applies. For multiline content use
-the existing input files. Whole-request JSON input belongs to #287.
+the existing input files or whole-request `--input file.json|file.md|-`. JSON and
+front matter plus Markdown use the same production request schema; see
+[request encodings](../README.md).
 
 ## In-flight command receipts
 

@@ -45,7 +45,8 @@ selects the applicable rules for the caller; custom coordinator role names use
 the configured topology. Read the briefing at startup and from tick prompts.
 Do not copy rule text into documents, schedules or prompt templates.
 
-`projects.<project>.language` defaults to `en` and governs GitHub artifacts.
+`projects.<project>.language` governs GitHub artifacts; its default is
+[generated from the schema](configuration.md#generated-schema-defaults).
 `roles.<role>.language` overrides the project default for replies;
 `roles.<role>.agentLanguage` overrides that reply language for agent channels.
 Both role fields are optional language tags. The briefing reports all three

@@ -3,7 +3,7 @@
 The supervisor and configured coordinator create tasks only through `i247 task-new`, which enforces
 the [task template](../.github/ISSUE_TEMPLATE/task.md). See [creation inputs](interfaces.md#creating-tasks).
 Write issues, PRs, review comments, commits and docs in the project's configured
-`language` (default `en`), as shown by `briefing`. Reply and agent-channel languages come from role configuration in the briefing; see
+`language` (see [schema defaults](configuration.md#generated-schema-defaults)), as shown by `briefing`. Reply and agent-channel languages come from role configuration in the briefing; see
 [Communication](principles.md#communication).
 
 1. Run `i247 briefing --role implementer --project example`, then
@@ -39,7 +39,7 @@ Write issues, PRs, review comments, commits and docs in the project's configured
 8. After independent decisions and CI, the authorized coordinator uses guarded
    delivery from the command reference. Resolve blockers with their owners.
    A changed head SHA needs current evidence and independent decisions again.
-   With default merge-result freshness, base movement requires only merge-result
+   With merge-result freshness, base movement requires only merge-result
    CI; unchanged-head task-impl, review and acceptance remain valid.
 9. Verify merge and issue closure. Close only completed scope; keep partial work
    open with an owner and next action. Report PR URL, head SHA, checks and blockers
@@ -52,7 +52,7 @@ Git reaches the exact approved commit through first-parent base merges only,
 proving the task commit IDs are unchanged, and every merge has an empty remerge diff. Status names the original approved
 SHA; receipts retain that SHA, cycle, ownership and requirements. Delivery still
 requires green CI on the new head. Each configured decision can set
-`carryOverOnBaseMerge: false` (default true). Missing local Git objects fail closed;
+`carryOverOnBaseMerge: false` (see [schema defaults](configuration.md#generated-schema-defaults)). Missing local Git objects fail closed;
 fetch the PR and base history before observing carry-over. New task commits never
 carry decisions. When a merge has a nonempty remerge diff, status provides the exact
 `git range-diff` and `git show --remerge-diff` commands naming every non-clean merge for a narrow independent

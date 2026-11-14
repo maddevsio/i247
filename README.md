@@ -94,7 +94,7 @@ Bootstrap lists the role's commands and context; it does not claim an assignment
 
 Project `context` accepts optional reserved keys and named documents:
 
-```yaml
+```yaml config=projects.example
 context:
   entry: README.md
   directory: docs
@@ -197,7 +197,7 @@ Roles may optionally declare an ordered `candidates` list. Each entry specifies
 `profile`, `provider` and `model`; provider and model must exactly match that
 configured profile. For example:
 
-```yaml
+```yaml config=roles.implementer
 candidates:
   - profile: default
     provider: codex
@@ -221,8 +221,9 @@ GitHub Actions must pass `check` for the exact candidate SHA.
 ESLint limits complexity to 15, function length to 60, nesting depth to 4 and
 module length to 300 for source and tests; blank lines and comments do not count
 toward length. `make health` prints source health and complexity with the files driving the score.
-`make check` enforces the committed health and complexity floors; the baseline
-may only tighten. See [code structure and reports](docs/code-quality.md)
+`make check` enforces four committed raw-count ceilings (clones, cloned lines,
+dead-code findings and dead-code lines); the baseline may only tighten. Health
+and complexity scores are informational. See [code structure and reports](docs/code-quality.md)
 for the rule boundaries and the dead-code analysis scope.
 
 Vitest runs locally and in CI, including `make check`, default to one
@@ -252,7 +253,7 @@ GraphQL transport (`--format json` for fixture data). Each row names a tested
 scenario; pagination, retries and CI attempt verification can add work. Commands
 print REST/GraphQL request counts and observed GraphQL primary points; `+unknown`
 means a charged request did not return a usable cost. GraphQL admission uses
-`projects.<project>.capacity.github.graphqlReserve` (default 1500), independently
+`projects.<project>.capacity.github.graphqlReserve` (see [generated defaults](docs/configuration.md#generated-schema-defaults)), independently
 of the existing core reserve. Configured priority reserve authority applies to
 both buckets. `capacity` reports each bucket's reserve and low/available status.
 

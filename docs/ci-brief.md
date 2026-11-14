@@ -11,7 +11,8 @@ available metrics, bounded failure diagnostics and evidence links. Missing metri
 stay unavailable; interrupted stages stay unknown. Exit status decides success,
 not log text. Gate order comes from the package check script.
 
-The workflow runs `make ci-check PHASE=identity|install|gates|summary`. Summary runs
+The [workflow](../.github/workflows/check.yml) invokes named `make ci-check`
+phases for identity, planning, installation, each gate and summary. Summary runs
 even after failure and produces one Actions summary from the same structured data.
 Result and log artifacts are retained for seven days. Only machine-readable test,
 coverage and JSCPD reports supply counts; old metric files are cleared first.
