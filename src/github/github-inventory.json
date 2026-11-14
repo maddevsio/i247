@@ -699,5 +699,19 @@
     "estimatedGraphqlCost": 0,
     "secondaryCost": 0,
     "writes": 0
+  },
+  {
+    "verb": "sense",
+    "fixture": "tests/cli/cli.github-inventory-reads.test.ts",
+    "scenario": "sense board summary",
+    "REST": 0,
+    "GraphQL": 2,
+    "coreCost": 0,
+    "coreUnknown": false,
+    "graphqlCost": 12,
+    "graphqlUnknown": false,
+    "estimatedGraphqlCost": 12,
+    "secondaryCost": 2,
+    "writes": 0
   }
 ]

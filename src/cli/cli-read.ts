@@ -11,6 +11,7 @@ import { renderBoard } from '../output/board.js';
 import * as cliOutput from '../output/cli.js';
 import { VerbRefusal } from './verb-refusal.js';
 
+import * as sensors from '../sensors/sensor-alerts.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
 
 export function showCommandHelp(context: CliContext) {
@@ -29,8 +30,10 @@ export function showBoard(context: CliContext) {
   const { output } = context;
   const config = loadConfig(values.config);
   const board = throttleBoard(config, values.project, boardOwner.projectBoard(config, values.project));
-  output(board, () => renderBoard(board));
-  return;
+  return sensors.withSensorAlerts(config, values.project, undefined, sensorAlerts => {
+    const report = { ...board, sensorAlerts };
+    output(report, () => renderBoard(report));
+  });
 
 }
 
@@ -45,8 +48,10 @@ export function showBriefing(invocation: CliContext) {
     const { settings } = githubContext.githubCommandContext(values as Record<string, string | undefined>, false);
     context.adrs = adrOwner.matchedAdrs(config.projects[values.project], taskStatus.projectTaskStatus(settings, Number(values.issue)).labels);
   }
-  const source = JSON.stringify(context, null, 2) + '\n';
-  write(values.format === 'json' ? source : cliOutput.renderBriefing(source));
-  return;
+  return sensors.withSensorAlerts(config, values.project, values.role, alerts => {
+    context.sensorAlerts = alerts;
+    const source = JSON.stringify(context, null, 2) + '\n';
+    write(values.format === 'json' ? source : cliOutput.renderBriefing(source));
+  });
 
 }
