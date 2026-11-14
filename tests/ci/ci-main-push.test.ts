@@ -18,20 +18,34 @@ const job = { name: 'check', conclusion: 'success', steps: [step] };
 const body = (value: unknown) => ({ body: '<!-- project-24-7:metadata:start -->\n```json\n' + JSON.stringify({ deliveryVerification: value }) + '\n```\n<!-- project-24-7:metadata:end -->' });
 function fixture(overrides: Record<string, unknown> = {}) {
   const responses: Record<string, unknown> = {
-    tree, pulls: [pull], issue: body(evidence), runs: { workflow_runs: [run] }, jobs: { jobs: [job] }, ...overrides,
+    tree, tested: { sha: merge, commit: { tree: { sha: tree } } }, pulls: [pull], issue: body(evidence), runs: { workflow_runs: [run] }, jobs: { jobs: [job] }, ...overrides,
   };
   const execute = vi.fn((command: string, args: string[]) => {
     const path = args.at(-1)!;
-    const key = command === 'git' ? 'tree' : path.endsWith('/pulls') ? 'pulls' : path.includes('/issues/') ? 'issue' : path.endsWith('/jobs') ? 'jobs' : 'runs';
+    const key = command === 'git' ? 'tree' : path.endsWith(`/commits/${merge}`) ? 'tested' : path.endsWith('/pulls') ? 'pulls' : path.includes('/issues/') ? 'issue' : path.endsWith('/jobs') ? 'jobs' : 'runs';
     return { status: 0, stdout: key === 'tree' ? String(responses[key]) : JSON.stringify(responses[key]) };
   });
   return execute;
 }
 afterEach(() => vi.clearAllMocks());
-it('short-passes only the delivered matching tree and links the exact green attempt', () => {
-  const execute = fixture();
+it('short-passes the green merge tree before delivery evidence exists', () => {
+  const execute = fixture({ issue: body(undefined), pulls: [] });
   expect(mainPushEvidence(env, execute)).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
-  expect(execute.mock.calls.at(-1)?.[1]).toEqual(['api', 'repos/owner/repo/actions/runs/123/attempts/2/jobs']);
+  expect(execute.mock.calls.at(-1)?.[1]).toEqual(['api', `repos/owner/repo/commits/${merge}`]);
+});
+it('reuses recorded matching trees only when the commit observation is unavailable', () => {
+  expect(mainPushEvidence(env, fixture({ tested: null }))).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
+  for (const tested of [{ sha: merge, commit: { tree: { sha: base } } },
+    { sha: head, commit: { tree: { sha: tree } } }, { sha: merge, commit: { tree: { sha: 'bad' } } }]) {
+    const result = mainPushEvidence(env, fixture({ tested }));
+    expect(result).toBe(tested.sha === merge && tested.commit.tree.sha === base ? null : 'https://github.com/owner/repo/actions/runs/123/attempts/2');
+  }
+  expect(mainPushEvidence(env, fixture({ tree: 'unknown' }))).toBeNull();
+});
+it('requires the fallback record to name the same green tuple', () => {
+  for (const value of [{ ...evidence, pr: 11 }, { ...evidence, testedMerge: head }, { ...evidence, head: base }, { ...evidence, expectedBase: head }]) {
+    expect(mainPushEvidence(env, fixture({ tested: null, pulls: [{ ...pull, number: value.pr }], issue: body(value) }))).toBeNull();
+  }
 });
 it('retains full verification for other events and refs without reading evidence', () => {
   const execute = fixture();
@@ -43,17 +57,17 @@ it('falls back for missing, mismatched or unavailable delivery evidence', () => 
   for (const value of [undefined, { ...evidence, status: 'pending' }, { ...evidence, status: 'mismatch' },
     { ...evidence, pr: 11 }, { ...evidence, mergeCommit: head }, { ...evidence, testedMerge: 'bad' },
     { ...evidence, actualTree: base }, { ...evidence, testedTree: base }]) {
-    expect(mainPushEvidence(env, fixture({ issue: body(value) }))).toBeNull();
+    expect(mainPushEvidence(env, fixture({ tested: null, issue: body(value) }))).toBeNull();
   }
   for (const issue of [{ body: '' }, { body: '<!-- project-24-7:metadata:start -->\n<!-- project-24-7:metadata:end -->' }, { body: 'invalid', extra: true }]) {
-    expect(mainPushEvidence(env, fixture({ issue }))).toBeNull();
+    expect(mainPushEvidence(env, fixture({ tested: null, issue }))).toBeNull();
   }
   expect(mainPushEvidence(env, () => ({ status: 1, stdout: '' }))).toBeNull();
   expect(mainPushEvidence(env, () => { throw new Error('offline'); })).toBeNull();
 });
 it('requires a delivered PR and canonical closing reference', () => {
   for (const item of [{ ...pull, merge_commit_sha: head }, { ...pull, merged_at: null }, { ...pull, body: '' }]) {
-    expect(mainPushEvidence(env, fixture({ pulls: [item] }))).toBeNull();
+    expect(mainPushEvidence(env, fixture({ tested: null, pulls: [item] }))).toBeNull();
   }
 });
 it('requires green workflow and exact merge identity in the successful check job', () => {

@@ -6,7 +6,11 @@ type Execute = (command: string, args: string[]) => { status: number | null; std
 type Verification = { pr: number; head: string; expectedBase: string; testedMerge: string; mergeCommit: string;
   status: string; actualTree: string; testedTree: string };
 
-/** Reuse delivery's recorded comparison; unavailable evidence selects the ordinary full run. */
+type Api = (path: string) => unknown;
+type GreenMerge = { pr: number; head: string; base: string; merge: string; link: string; tree: string | null };
+type Job = { name: string; conclusion: string; steps: { name: string; conclusion: string }[] };
+
+/** The green run exists before delivery; missing commit observations can reuse recorded delivery evidence. */
 export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (command, args) =>
   spawnSync(command, args, { encoding: 'utf8', timeout: 5000, maxBuffer: 4194304 })): string | null {
   if (env.GITHUB_EVENT_NAME !== 'push' || env.GITHUB_REF_NAME !== 'main') return null;
@@ -16,30 +20,58 @@ export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (com
       if (result.status !== 0) throw new Error('Main push evidence unavailable');
       return result.stdout.trim();
     };
-    const api = (path: string) => JSON.parse(run('gh', ['api', path]));
+    const api: Api = path => JSON.parse(run('gh', ['api', path]));
     const root = `repos/${env.GITHUB_REPOSITORY}`;
     const tree = run('git', ['show', '-s', '--format=%T', env.GITHUB_SHA!]);
-    const pulls = api(`${root}/commits/${env.GITHUB_SHA}/pulls`);
-    for (const pull of pulls) {
-      if (pull.merge_commit_sha !== env.GITHUB_SHA || !pull.merged_at) continue;
-      // PR publishers retain the canonical closing reference in their Summary.
-      const issue = /Closes #(\d+)\b/.exec(pull.body)?.[1];
-      if (!issue) continue;
-      const body = api(`${root}/issues/${issue}`).body;
-      const evidence = recordedVerification(body);
-      if (!matchesDelivery(evidence, pull.number, env.GITHUB_SHA!, tree)) continue;
-      const runs = api(`${root}/actions/workflows/check.yml/runs?event=workflow_dispatch&status=success&per_page=100`).workflow_runs;
-      const title = `PR #${evidence.pr} · merge ${evidence.testedMerge.slice(0, 7)} · head ${evidence.head.slice(0, 7)} · base ${evidence.expectedBase.slice(0, 7)} · Checks`;
-      for (const candidate of runs.filter((item: { display_title: string; conclusion: string }) => item.display_title === title && item.conclusion === 'success')) {
-        const jobs = api(`${root}/actions/runs/${candidate.id}/attempts/${candidate.run_attempt}/jobs`).jobs;
-        const claim = `Verify candidate identity · PR #${evidence.pr} · merge ${evidence.testedMerge} · head ${evidence.head} · base ${evidence.expectedBase} · Checks`;
-        if (jobs.some((job: { name: string; conclusion: string; steps: { name: string; conclusion: string }[] }) =>
-          job.name === 'check' && job.conclusion === 'success' && job.steps.some(step => step.name === claim && step.conclusion === 'success'))) {
-          return `https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${candidate.id}/attempts/${candidate.run_attempt}`;
-        }
+    if (!/^[a-f0-9]{40}$/.test(tree)) return null;
+    const candidates = greenMerges(api, root, env.GITHUB_REPOSITORY!, tree);
+    return candidates.find(candidate => candidate.tree === tree)?.link
+      ?? deliveryFallback(api, root, env.GITHUB_SHA!, tree, candidates);
+  } catch { /* Missing, malformed or inaccessible evidence keeps full verification. */ }
+  return null;
+}
+
+function greenMerges(api: Api, root: string, repository: string, tree: string): GreenMerge[] {
+  const runs = api(`${root}/actions/workflows/check.yml/runs?event=workflow_dispatch&status=success&per_page=100`) as {
+    workflow_runs: { id: number; run_attempt: number; display_title: string; conclusion: string }[] };
+  const result: GreenMerge[] = [];
+  for (const run of runs.workflow_runs) {
+    if (run.conclusion !== 'success' || !/^PR #[1-9][0-9]* · merge /.test(run.display_title)) continue;
+    const jobs = api(`${root}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`) as { jobs: Job[] };
+    for (const job of jobs.jobs.filter(job => job.name === 'check' && job.conclusion === 'success')) {
+      for (const step of job.steps) {
+        const claim = /^Verify candidate identity · PR #([1-9][0-9]*) · merge ([a-f0-9]{40}) · head ([a-f0-9]{40}) · base ([a-f0-9]{40}) · Checks$/.exec(step.name);
+        if (step.conclusion !== 'success' || !claim) continue;
+        const [, pr, merge, head, base] = claim;
+        result.push({ pr: Number(pr), merge, head, base, tree: observedTree(api, root, merge),
+          link: `https://github.com/${repository}/actions/runs/${run.id}/attempts/${run.run_attempt}` });
+        if (result.at(-1)!.tree === tree) return result;
       }
     }
-  } catch { /* Missing, malformed or inaccessible evidence keeps full verification. */ }
+  }
+  return result;
+}
+
+function observedTree(api: Api, root: string, merge: string): string | null {
+  try {
+    const commit = api(`${root}/commits/${merge}`) as { sha: string; commit: { tree: { sha: string } } };
+    return commit.sha === merge && /^[a-f0-9]{40}$/.test(commit.commit.tree.sha) ? commit.commit.tree.sha : null;
+  } catch { return null; }
+}
+
+function deliveryFallback(api: Api, root: string, commit: string, tree: string, candidates: GreenMerge[]): string | null {
+  const pulls = api(`${root}/commits/${commit}/pulls`) as { number: number; merge_commit_sha: string; merged_at: string | null; body: string }[];
+  for (const pull of pulls) {
+    if (pull.merge_commit_sha !== commit || !pull.merged_at) continue;
+    const issue = /Closes #(\d+)\b/.exec(pull.body)?.[1];
+    if (!issue) continue;
+    const body = api(`${root}/issues/${issue}`) as { body: string };
+    const evidence = recordedVerification(body.body);
+    if (!matchesDelivery(evidence, pull.number, commit, tree)) continue;
+    const candidate = candidates.find(candidate => candidate.tree === null && candidate.pr === evidence.pr
+      && candidate.merge === evidence.testedMerge && candidate.head === evidence.head && candidate.base === evidence.expectedBase);
+    if (candidate) return candidate.link;
+  }
   return null;
 }
 
