@@ -55,7 +55,7 @@ describe('decision carry-over', () => {
 });
 
 it('defaults carry-over per decision and permits an explicit opt-out', () => {
-  const config = loadConfig('config/i247.yaml');
+  const config = loadConfig('tests/fixtures/factory.yaml');
   config.projects = { example: config.projects.i247 };
   const readiness = config.projects.example.githubReadiness!;
   for (const enabled of [undefined, true, false]) {

@@ -43,7 +43,7 @@ const classify = (path, message) => {
   if (path === 'src/cli/cli-input.ts' && /was renamed/.test(message)) return ['remove', 'dead rename guard removed; ordinary unknown input handling applies'];
   if (path === 'src/delivery/delivery-freshness.ts' && message.includes('behind ${base.ref}')) return ['remove', 'obsolete main-merge rule removed (#405)'];
   if (path === 'src/ci/queue-ci.ts' && message.includes('CI dispatch refused')) return ['remove', 'head_behind_main branch removed (#405); actual conflicts and changed identity still refuse'];
-  if (noticeFiles.has(file)) return ['notice', file === 'ci-occupancy' ? 'notice (#455), applied from main' : file === 'ci-priority' ? 'notice (#455), follow-up owner' : 'applied in this slice'];
+  if (noticeFiles.has(file)) return ['notice', file === 'ci-occupancy' ? 'notice (#455), applied from main' : file === 'ci-priority' ? 'notice (#444), applied from main' : 'applied in this slice'];
   return ['keep', followups[path.split('/')[1]]];
 };
 const sites = [];

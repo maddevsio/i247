@@ -11,11 +11,11 @@ import * as ownerTaskVerbs from '../../src/task/task-verbs.js';
 it('delivers with configured verbs only after both independent product acceptors accept', () => {
   const settings = configured(false);
   settings.taskDefaults!.outcomes.push({ id: 'TASK-CHECK', meaning: 'Exact candidate CI', source: 'ci', next: 'Observe checks', requiredForDelivery: true });
-  const readiness = () => ownerPrStatus.prStatus(readinessForIssue(settings, 8), observePr(readinessForIssue(settings, 8), 17), data.nativeCiEvidence());
-  expect(readiness().rows.find(row => row.id === 'TASK-CHECK')).toMatchObject({ verdict: 'passed', status: '✅ passed — native CI, configured workflow: success' });
-  expect(readiness().rows.find(row => row.id === 'SCOPE')!.status).toBe('❔ unknown — independent decision required');
-  for (const id of ['REVIEW', 'ACCEPTANCE']) expect(readiness().rows.find(row => row.id === id)!.status).toBe('❔ unknown — configured independent decisions missing');
-  expect(readiness().blockers.some(blocker => blocker.criterion.startsWith('TASK-CHECK:'))).toBe(false);
+  const readiness = ownerPrStatus.prStatus(readinessForIssue(settings, 8), observePr(readinessForIssue(settings, 8), 17), data.nativeCiEvidence());
+  expect(readiness.rows.find(row => row.id === 'TASK-CHECK')).toMatchObject({ verdict: 'passed', status: '✅ passed — native CI, configured workflow: success' });
+  expect(readiness.rows.find(row => row.id === 'SCOPE')!.status).toBe('❔ unknown — independent decision required');
+  for (const id of ['REVIEW', 'ACCEPTANCE']) expect(readiness.rows.find(row => row.id === id)!.status).toBe('❔ unknown — configured independent decisions missing');
+  expect(readiness.blockers.some(blocker => blocker.criterion.startsWith('TASK-CHECK:'))).toBe(false);
   verbState.f.native.issues.get(8)!.blocking.nodes = [verbState.f.native.issues.get(11)!];
   verbState.f.native.issues.get(11)!.blockedBy.nodes = [verbState.f.native.issues.get(8)!];
   const dependent = verbState.f.issues.get(11)!; dependent.body = data.header('#8'); dependent.labels = [{ name: 'waiting' }];

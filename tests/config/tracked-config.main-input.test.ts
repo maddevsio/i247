@@ -34,7 +34,7 @@ it.each([
 ] as const)('refuses invalid profile %s=%j without a stack trace', async (field, value, diagnostic) => {
   const directory = temporaryDirectory('invalid-profile-');
   try {
-    const config = configFile.readTrackedConfig('config/i247.yaml');
+    const config = configFile.readTrackedConfig('tests/fixtures/factory.yaml');
     const path = join(directory.path, 'config.yaml');
     writeFileSync(path, yaml.stringify({ ...config, profiles: { ...config.profiles, coordinator: { ...config.profiles.coordinator, [field]: value } } }));
     const result = await invokeMain(['--config', path, '--project', 'example', '--role', 'coordinator', '--format', 'json', 'briefing']);

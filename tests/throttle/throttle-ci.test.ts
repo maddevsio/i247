@@ -67,7 +67,7 @@ it('the shared dispatcher proceeds with a quota stop notice', async () => {
   admitThrottleCi(config, 'example', 17, candidateSha, initial);
 });
 
-it('priority refusal creates no throttle reservation; a higher-priority dispatch can proceed after restart', async () => {
+it('ordinary dispatch proceeds with priority notices and retains its throttle reservation across restart', async () => {
   config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
   config.projects.example.deliveryQueue.stateDirectory = scenario.directory + '/dispatch';
   const native = nativeGithubFixture(config.projects.example.githubReadiness!.repository);
@@ -85,11 +85,15 @@ it('priority refusal creates no throttle reservation; a higher-priority dispatch
   });
   const workflows = () => execute.mock.calls.filter(call => call[1][0] === 'workflow');
   const dispatch = (pr: number, sha: string, ref: string) => withThrottle(config, 'example', () => dispatchCi(config, 'example', pr, sha, ref, initial));
-  await expect(dispatch(17, 'b'.repeat(40), 'ordinary')).rejects.toThrow('CI for #8 first');
-  expect(workflows()).toHaveLength(0);
-  expect(await dispatch(18, candidateSha, 'critical')).toBe(initial);
+  const note = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  expect(await dispatch(17, 'b'.repeat(40), 'ordinary')).toBe(initial);
+  expect(note).toHaveBeenCalledWith('critical #8 has no current run; consider it first\n');
   expect(workflows()).toHaveLength(1);
-  expect(workflows()[0][1]).toEqual(expect.arrayContaining(['workflow', 'run', '--ref', 'critical']));
+  expect(workflows()[0][1]).toEqual(expect.arrayContaining(['workflow', 'run', '--ref', 'ordinary']));
+  expect(await dispatch(18, candidateSha, 'critical')).toBe(initial);
+  expect(workflows()[1][1]).toEqual(expect.arrayContaining(['workflow', 'run', '--ref', 'critical']));
   expect(await dispatch(19, 'c'.repeat(40), 'peer')).toBe(initial);
-  expect(workflows()).toHaveLength(2);
+  expect(workflows()).toHaveLength(3);
+  expect(note).toHaveBeenCalledWith(expect.stringContaining('CI lane occupied or dispatch outcome uncertain; proceeding'));
+
 });

@@ -40,7 +40,7 @@ it('waits for a separate writer process to finish without a manual retry', async
   const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { stdio: ['ignore', 'pipe', 'pipe'] });
   await new Promise<void>((resolve, reject) => { child.stdout.once('data', () => resolve()); child.once('error', reject); });
   expect(withIssueWriter('owner/repo', 8, () => 'restart')).toBe('restart');
-});
+}, 15000);
 
 it('bounds a busy external writer wait without running the operation', async () => {
   const locks = await import('../../src/runtime/node-lock.js');

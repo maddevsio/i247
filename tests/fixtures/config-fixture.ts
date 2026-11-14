@@ -3,7 +3,7 @@ import type { FactoryConfig } from '../../src/config/config.js';
 
 
 export function configuration(): FactoryConfig {
-  const config = ownerConfigFile.readTrackedConfig('config/i247.yaml');
+  const config = ownerConfigFile.readTrackedConfig('tests/fixtures/factory.yaml');
   config.projects = { example: config.projects.i247 ?? config.projects.example };
   Object.assign(config.projects.example, { delivery: { freshness: 'head-contains-base' } });
   Object.assign(config.projects.example.githubReadiness!, { delivery: config.projects.example.delivery });
