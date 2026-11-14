@@ -121,8 +121,10 @@ it('briefs example and notetaker implementers on one project-neutral local and e
     expect(context.validation.failure).toBe('Read ci-status brief, fix, run make check in the project root and push.');
     expect(context.validation.ci).toContain('dispatch once per ci-status hint');
     expect(context.validation.ci).toContain('Exact-SHA CI must pass make check');
+    expect(context.validation.acEvidence).toContain('[gates] CI green; independent review; product acceptance');
+    expect(context.validation.acEvidence).toContain('keep post-landing live work unmarked');
     const text = renderBriefing(source);
-    for (const field of ['local', 'failure']) {
+    for (const field of ['local', 'failure', 'acEvidence']) {
       expect(text).toContain(`validation.${field}: ${context.validation[field]}`);
       expect(context.validation[field]).not.toMatch(/Vitest|TypeScript|typecheck|lint|merge.base/i);
     }
