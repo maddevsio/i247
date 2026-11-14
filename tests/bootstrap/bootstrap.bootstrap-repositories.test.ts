@@ -11,7 +11,7 @@ it('routes generated status and delivery handoffs to each selected repository', 
       const bootstrap = JSON.parse(bootstrapOwner.startupContext(configOwner.loadConfig(targetExample), 'implementer', project, targetExample));
       for (const handoff of [bootstrap.prReadiness.start, bootstrap.prReadiness.check]) {
         transport.reset();
-        const command = handoff.replace('i247 ', `${process.cwd()}/bin/i247 --format json `).replace('--issue N', '--issue 8').replace('--pr N', '--pr 17')
+        const command = handoff.replace(/^'[^']+' /, `'${process.cwd()}/bin/i247' --format json `).replace('--issue N', '--issue 8').replace('--pr N', '--pr 17')
           .replace('--sha <full-head-sha>', `--sha ${'a'.repeat(40)}`);
         expect(() => execFileSync('sh', ['-c', command], { env: transport.env, stdio: 'pipe', timeout: 30000 })).toThrow();
         expect(transport.calls()).toContain(`repos/example/${project}/`);
