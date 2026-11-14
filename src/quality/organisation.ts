@@ -1,3 +1,4 @@
+import { roleLiteralErrors } from './role-literal-policy.js';
 import { commandEntryErrors } from './command-entry-policy.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -12,7 +13,7 @@ export function organisationErrors(root: string, policy: OrganisationPolicy): st
     .filter(entry => entry.isFile()).map(entry => join(entry.parentPath, entry.name).slice(join(root, directory).length + 1));
   const source = files('src');
   const tests = files('tests');
-  const errors: string[] = commandEntryErrors(root, source);
+  const errors: string[] = [...commandEntryErrors(root, source), ...roleLiteralErrors(root, source)];
   const counts = new Map<string, number>();
   for (const path of source) {
     if (dirname(path) === '.' && !policy.entryPoints.includes(path)) errors.push(`Top-level domain file: src/${path}`);

@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
 vi.mock('../../src/github/writer-release.js', () => ({ requireReleasedWriter: vi.fn() }));
 import { join } from 'node:path';
+import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import * as temporary from '../fixtures/temp-directory.js';
 import * as policy from '../../src/config/operational-values.js';
@@ -72,7 +73,7 @@ it('refuses invalid requests without changing the file store', () => {
     expect(() => run(['set', '--role', 'coordinator', '--session', 'actual', '--key', key, '--value', value])).toThrow();
     expect(fs.existsSync(s.store)).toBe(false);
   }
-  expect(() => run(['set', '--role', 'implementer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow('require coordinator');
+  expect(() => run(['set', '--role', 'implementer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow('Forbidden: config.operational');
   expect(() => run(['set', '--role', 'observer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow();
   expect(() => runCli(['config', 'show', '--project', 'example'], () => {})).toThrow('requires --config');
   fs.writeFileSync(s.store, 'root: /bad\n');
@@ -239,4 +240,18 @@ it('persists supervisor policy overrides and refreshes the rendered briefing wit
   expect(text).toContain('supervision.maxActiveImplementers: 3');
   expect(text).toContain('supervision.featureFreeze: true');
   expect(fs.readFileSync(s.file, 'utf8')).toBe(tracked);
+});
+
+it('uses the operational capability with renamed roles and refuses revoked authority before a write', () => {
+  const s = scenario();
+  roleFixture.renameRoles(s.config);
+  fs.writeFileSync(s.file, yaml.stringify(s.config));
+  const invoke = () => runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'steward', '--session', 'bound', '--key', 'ci.runners', '--value', '3'], () => {});
+  invoke();
+  expect(configFile.loadConfig(s.file).projects.example.ci.runners).toBe(3);
+  const before = fs.readFileSync(s.store, 'utf8');
+  s.config.roles.steward.permissions = ['github.update'];
+  fs.writeFileSync(s.file, yaml.stringify(s.config));
+  expect(invoke).toThrow('Forbidden: config.operational');
+  expect(fs.readFileSync(s.store, 'utf8')).toBe(before);
 });

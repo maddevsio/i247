@@ -543,7 +543,7 @@
     "transport": [],
     "expected": {
       "exit": 2,
-      "stderr": "Only coordinator or supervisor may triage"
+      "stderr": "Forbidden: task.triage"
     }
   }
 ]

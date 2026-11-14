@@ -81,7 +81,7 @@ it('records each triage action, resets every counter and allows the next crossin
 });
 it('enforces triage role and active assignment and prints the supervisor line', () => {
   const config = configuration(); const state = canonicalState(); const settings = readinessForIssue(config.projects.example.githubReadiness!, 8);
-  expect(() => recordTriage(config, actors.implementer, { requestId: 'x', decision: 'keep', reason: 'x' }, state, settings, after)).toThrow('Only coordinator or supervisor');
+  expect(() => recordTriage(config, actors.implementer, { requestId: 'x', decision: 'keep', reason: 'x' }, state, settings, after)).toThrow('Forbidden: task.triage');
   recordTriage(config, { role: 'supervisor', sessionId: 'supervisor' }, { requestId: 's', decision: 'keep', reason: 'x' }, state, settings, after);
   expect(triageNotification(8, { ...state.triage!, action: 'split', reason: 'one\ntwo' })).toMatch(/Notify supervisor: #8: 0 own, 0 external, .*h; split: one two/);
   state.assignment!.active = false;

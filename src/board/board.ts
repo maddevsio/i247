@@ -16,7 +16,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   const catalog = nativeCatalog(settings.repository);
   validatePriorityCatalog(project.priorities, catalog);
   const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'finding')).sort((a, b) => a.number - b.number).map(issue => {
-    return boardRow(issue, { project, settings, issues, pulls, fieldId: catalog.field.id, ciByHead, now });
+    return boardRow(issue, { config, project, settings, issues, pulls, fieldId: catalog.field.id, ciByHead, now });
   });
   const priorities = rankedPriorities(project.priorities).map(priority => priority.name);
   const rank = (task: typeof tasks[number]) => {

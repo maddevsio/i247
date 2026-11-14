@@ -5,6 +5,13 @@ and the store driver remain reviewed code. The illustrative `examples/factory.ya
 documents a new installation. `i247 config reference` renders the current schema
 without loading live configuration or the operational store.
 
+Role IDs are configurable. Operational writes require `github.update` and
+`config.operational`. Task creation, editing, leaving backlog, findings and triage
+require `task.create`, `task.edit`, `task.backlog`, `finding.write` and `task.triage`
+respectively, alongside the existing write permission. `supervision.read` selects
+supervisor briefing sections; the coordinator comes from `topology.coordinator`.
+The tracked examples grant the same authority as the i247 installation.
+
 Each project may select `operational: { driver: github-variables }` or
 `operational: { driver: file, path: ../.state/example.local.yaml }`.
 Paths resolve relative to the config file. File stores must be outside the project
