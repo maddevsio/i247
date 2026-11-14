@@ -68,9 +68,9 @@ function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observatio
 function observeReadyDelivery(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
   let snapshot = githubDeliverySnapshot(settings, pr, observations?.ci);
   const pull = snapshot.facts.pull;
-  if (!pull.merged) requireWorkflowScope(settings, pr);
+  if (!pull.merged) requireWorkflowScope(settings, pr, snapshot.workflowSafe);
   if (!pull.merged && (pull.draft || pull.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
-  if (retirePublications(settings, settings.issue)) snapshot = githubDeliverySnapshot(settings, pr, observations?.ci);
+  if (retirePublications(settings, settings.issue, false, snapshot.issueBody)) snapshot = githubDeliverySnapshot(settings, pr, observations?.ci);
   return snapshot;
 }
 
