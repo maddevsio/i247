@@ -7,6 +7,6 @@ export function verifyDeliveryFreshness(settings: ReadinessConfig, pr: number, h
   const base = liveBaseComparison(settings, head);
   if (settings.delivery.freshness === 'head-contains-base') return;
   const ci = ciSnapshot(settings, { sha: head, pr: String(pr), mode: 'merge-result' });
-  if (ci.status !== 'success' || ci.base_sha !== base.sha || !ci.tested_sha) throw new VerbRefusal(`Delivery blocked: merge-result CI required for head ${head} and current base ${base.sha}; run ci-dispatch for PR #${pr}; retain task-impl, review and acceptance`);
+  if (ci.status !== 'success' || ci.base_sha !== base.sha || !ci.tested_sha) throw new VerbRefusal(`Delivery blocked: merge-result CI required for head ${head} and current base ${base.sha}; retry guarded deliver for PR #${pr} to obtain current-base CI; retain task-impl, review and acceptance`);
   return { base: base.sha, merge: ci.tested_sha };
 }

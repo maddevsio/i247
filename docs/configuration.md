@@ -147,7 +147,10 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.policy.taskInputBytes`: `60000`
 - `projects.*.policy.taskReadyLabel`: `"ready"`
 - `projects.*.policy.taskWaitingLabel`: `"waiting"`
-- `projects.*.priorities`: `[{"name":"critical","rank":100,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
+- `projects.*.priorities`: `[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
+- `projects.*.sensors.*.audience`: `[]`
+- `projects.*.sensors.*.enabled`: `true`
+- `projects.*.sensors.*.thresholds`: `[]`
 - `projects.*.sinking.ageHours`: `6`
 - `projects.*.sinking.externalReturns`: `3`
 - `projects.*.sinking.ownReturns`: `3`

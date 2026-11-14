@@ -1,9 +1,9 @@
+import { sensorConfigSchema } from '../sensors/sensor-config.js';
 import { labelSchema } from './label.js';
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { configProblem, schemaConfigError } from './config-diagnostics.js';
+import { validateConfigReferences } from './config-validation.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
-import { resolve } from 'node:path';
-import { statSync } from 'node:fs';
 import { z } from 'zod';
 import { throttleSchema } from '../throttle/throttle-schema.js';
 
@@ -16,7 +16,7 @@ const unique = <T>(values: T[]) => new Set(values).size === values.length;
 const nonempty = <T>(values: Record<string, T>) => Object.keys(values).length > 0;
 const ciSource = z.strictObject({
   repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).describe("GitHub owner/repository."),
-  workflow: z.string().regex(/^[A-Za-z0-9_.-]+\.ya?ml$/).describe("Candidate verification workflow filename."),
+  workflow: z.string().regex(/^[A-Za-z0-9_.-]+\.ya?ml$/).meta({ examples: ['check.yml'] }).describe("Candidate verification workflow filename."),
   requiredJobs: z.array(z.string().trim().min(1)).min(1).refine(unique, 'Required jobs must be unique').describe("Jobs required from the candidate workflow."),
 });
 
@@ -49,14 +49,16 @@ export const configSchema = z.strictObject({
       staleQueuedMinutes: z.number().int().positive().default(60).describe('Ignore queued runs without jobs older than this many minutes when counting CI occupancy.'),
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
+    sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
     sinking: sinkingThresholds.optional().describe('Task return and age thresholds; defaults to 3 own returns, 3 external returns and 6 hours.'),
     decisions: text.default('docs/adr').describe("Independent decision policies or architecture decision directory."),
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),
 
     priorities: z.array(z.union([identifier, z.strictObject({ name: identifier.describe("Display name."), option: text.optional().describe("Native GitHub priority option."), rank: z.number().finite().optional().describe("Priority rank; higher ranks go first."),
+      urgentMessages: z.boolean().optional().describe("Allow steer for messages assigning, unblocking or reporting on tasks of this priority."),
       blocksOtherDeliveries: z.boolean().optional().describe("Block ordinary delivery while this priority remains open."), ciPrecedence: z.boolean().optional().describe("Allow this priority to displace ordinary queued CI."), useCapacityReserve: z.boolean().optional().describe("Permit assignment below advisory GitHub reserves."),
     })])).min(1).refine(values => unique(values.map(value => typeof value === 'string' ? value : value.name)), 'Priorities must be unique')
-      .default([{ name: 'critical', rank: 100, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true },
+      .default([{ name: 'critical', rank: 100, urgentMessages: true, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true },
         { name: 'high', rank: 80 }, { name: 'medium', rank: 50 }, { name: 'low', rank: 20 }]).describe("Priority ranks and delivery/CI privileges."),
     findingClasses: z.array(identifier).min(1).refine(unique, 'Finding classes must be unique').default(['race', 'stall', 'status-lie', 'contract', 'env', 'process', 'safety']).describe("Allowed factory finding classes."),
     operatingRules: z.array(z.strictObject({
@@ -135,70 +137,17 @@ export const configSchema = z.strictObject({
     coordinator: identifier.describe("Configured coordinating role."),
     observers: z.array(identifier).refine(unique, 'Observers must be unique').describe("Read-only observing roles."),
   }).describe("Coordinator and observer role names."),
-}).transform(config => ({ ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }), projects: Object.fromEntries(Object.entries(config.projects).map(([id, project]) => [id, { ...project, policy: validatePolicy({ ...defaultPolicy, ...config.policy, ...project.policy }) }])) }));
+}).transform(config => ({ ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }), projects: Object.fromEntries(Object.entries(config.projects).map(([id, project]) => [id, { ...project, policy: validatePolicy({ ...defaultPolicy, ...config.policy, ...project.policy }, `projects.${id}.policy`) }])) }));
 
 export type Capability = z.infer<typeof capabilitySchema>;
 export type FactoryConfig = z.infer<typeof configSchema>;
 
-function reference<T>(items: Record<string, T>, key: string, label: string): T {
-  if (!Object.hasOwn(items, key)) throw new VerbRefusal(`Unknown ${label}: ${key}`);
-  return items[key];
-}
-
 /** Parse trusted factory configuration and reject invalid topology before command execution. */
 export function parseConfig(input: unknown, baseDirectory = process.cwd()): FactoryConfig {
-  const config = configSchema.parse(input);
-  for (const project of Object.values(config.projects)) {
-    for (const rule of project.operatingRules ?? []) for (const role of rule.appliesTo) reference(config.roles, role, 'operating rule role');
-    project.root = resolve(baseDirectory, project.root);
-    validateContext(project);
-    validateDecisionCriteria(project);
-  }
-  if (config.capacitySource) {
-    config.capacitySource.cwd = resolve(baseDirectory, config.capacitySource.cwd);
-    config.capacitySource.cacheFile = resolve(baseDirectory, config.capacitySource.cacheFile);
-  }
-  validateRoles(config);
-  const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role');
-  if (coordinator.permissions.some((tool) => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {
-    throw new VerbRefusal('Coordinator cannot own specialist assignments, read domain context or submit specialist evidence');
-  }
-  for (const observer of config.topology.observers) {
-    const role = reference(config.roles, observer, 'observer role');
-    if (role.permissions.some((tool) => !['capacity.snapshot'].includes(tool))) {
-      throw new VerbRefusal(`Observer supports capacity only: ${observer}`);
-    }
-  }
+  const parsed = configSchema.safeParse(input);
+  if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, input);
+  const config = parsed.data;
+  if (Object.hasOwn(config.roles, 'root')) configProblem('roles.root', 'Role root was renamed; use supervisor', 'The supervisor role name', 'supervisor');
+  validateConfigReferences(config, baseDirectory);
   return config;
-}
-
-function validateContext(project: FactoryConfig['projects'][string]) {
-  for (const [name, path] of Object.entries(project.context)) {
-    let info;
-    try { info = statSync(resolve(project.root, path), { throwIfNoEntry: false }); }
-    catch { info = undefined; }
-    const kind = name === 'directory' ? 'directory' : 'file';
-    if (!info || !(kind === 'directory' ? info.isDirectory() : info.isFile())) {
-      throw new VerbRefusal(`Invalid context.${name}: expected existing ${kind} at ${JSON.stringify(resolve(project.root, path))}`);
-    }
-  }
-}
-
-function validateDecisionCriteria(project: FactoryConfig['projects'][string]) {
-  const criteria = Object.values(project.githubReadiness?.decisions ?? {}).map(policy => policy.criterion);
-  if (!unique(criteria)) throw new VerbRefusal('Decision criteria must be unique');
-  for (const criterion of criteria) {
-    if (!project.githubReadiness!.taskDefaults?.outcomes.some(row => row.id === criterion && ['review', 'decision'].includes(row.source))) throw new VerbRefusal('Decision criterion must name a configured review or decision outcome');
-  }
-}
-
-function validateRoles(config: FactoryConfig) {
-  if (Object.hasOwn(config.roles, 'root')) throw new VerbRefusal('Role root was renamed; use supervisor');
-  for (const role of Object.values(config.roles)) {
-    reference(config.profiles, role.profile, 'profile');
-    for (const candidate of role.candidates ?? []) {
-      const profile = reference(config.profiles, candidate.profile, 'candidate profile');
-      if (profile.provider !== candidate.provider || profile.model !== candidate.model) throw new VerbRefusal('Candidate selectors must match configured profile');
-    }
-  }
 }

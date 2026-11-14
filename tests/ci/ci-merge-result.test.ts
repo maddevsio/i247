@@ -1,6 +1,11 @@
+import * as github from '../../src/github/github-process.js';
+import * as priority from '../../src/ci/ci-priority.js';
+import * as throttle from '../../src/throttle/throttle-ci.js';
+import { dispatchCi } from '../../src/ci/queue-ci.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as api from '../../src/ci/ci-api.js';
-import { ciSnapshot } from '../../src/ci/ci.js';
+import { ciNext, ciSnapshot } from '../../src/ci/ci.js';
 import { mergeResultTitle, observeMergeResult } from '../../src/ci/ci-merge-result.js';
 import { runIdentityRefusal } from '../../src/ci/ci-run-verdict.js';
 import { requestSchema, type CiJob, type CiRun } from '../../src/ci/ci-evidence.js';
@@ -25,7 +30,7 @@ function fixture() {
     if (endpoint.endsWith(`/commits/${merge}`)) return commit;
     if (endpoint.includes('/runs?')) return { total_count: runs.length, workflow_runs: runs };
     if (endpoint.endsWith('/runs/42')) return run;
-    if (endpoint.endsWith('/attempts/1/jobs?per_page=100')) return { total_count: 1, jobs };
+    if (endpoint.endsWith('/attempts/1/jobs?per_page=100')) return { total_count: jobs.length, jobs };
     throw new Error(`Unexpected boundary ${endpoint}`);
   });
   const observe = (run?: string) => ciSnapshot(config, { project: 'example', sha: head, pr: '17', run });
@@ -109,7 +114,7 @@ it('names a stale native tuple distinctly and provides an explicit factory dispa
   const result = f.observe();
   const { ciNext } = await import('../../src/ci/ci.js');
   expect(result).toMatchObject({ status: 'stale', reason: 'merge_result_base_stale', base_sha: f.branch.commit.sha });
-  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'stale-merge-base', command: expect.stringContaining('i247 ci-dispatch') });
+  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'stale-merge-base', command: null, next: expect.stringContaining('guarded deliver') });
 });
 
 it('keeps factory evidence stable if GitHub subsequently refreshes its native merge', () => {
@@ -154,4 +159,44 @@ it('binds short titles to full dispatch inputs exposed by the native identity st
   expect(f.observe().status).toBe('no-run');
   bind('17', merge, head, base);
   expect(f.observe('42').status).toBe('pending');
+});
+
+it.each(['cancelled', 'skipped', 'neutral', 'timed_out', 'action_required', 'stale'])('recovers a merge run terminated as %s before any identity step', conclusion => {
+  const f = fixture();
+  const temp = temporaryDirectory('cancelled-merge-ci-');
+  f.config.projects.example.root = temp.path;
+  vi.stubEnv('XDG_CACHE_HOME', temp.path);
+  vi.spyOn(priority, 'admitCiDispatch').mockReturnValue(false);
+  vi.spyOn(throttle, 'admitThrottleCi').mockImplementation(() => {});
+  const request = vi.spyOn(github, 'githubExec').mockReturnValue('');
+  try {
+    f.runs.length = 0;
+    dispatchCi(f.config, 'example', 17, head, 'feature');
+    expect(request).toHaveBeenCalledTimes(1);
+    f.runs.push(f.run);
+    f.run.display_title = mergeResultTitle('17', merge, head, base);
+    f.run.conclusion = conclusion;
+    f.jobs[0].conclusion = 'cancelled';
+    f.jobs[0].steps = [];
+    expect(f.observe().status).toBe('cancelled');
+    f.jobs.length = 0;
+    const cancelled = f.observe();
+    expect(cancelled).toMatchObject({ status: 'cancelled', run: { id: 42 }, tested_sha: merge, base_sha: base });
+    expect(f.observe('42').status).toBe('cancelled');
+    expect(ciNext(cancelled, 'feature', '17')).toMatchObject({ state: 'cancelled', command: expect.stringContaining('ci-dispatch') });
+    dispatchCi(f.config, 'example', 17, head, 'feature');
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[1][1]).toEqual(expect.arrayContaining(['workflow', 'run', '--field', `expected_merge=${merge}`, '--field', `expected_base=${base}`]));
+    dispatchCi(f.config, 'example', 17, head, 'feature');
+    expect(request).toHaveBeenCalledTimes(2);
+    f.jobs.push({ ...nativeCiEvidence().jobs[0], steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, head, 'd'.repeat(40), false)}`, status: 'completed', conclusion: 'cancelled' }] });
+    expect(f.observe('42')).toMatchObject({ status: 'stale', reason: 'merge_result_identity_mismatch' });
+    f.jobs.length = 0;
+    f.run.conclusion = 'failure';
+    expect(f.observe('42').status).toBe('stale');
+    f.run.conclusion = 'success';
+    expect(f.observe('42').status).toBe('stale');
+    f.run.conclusion = null;
+    expect(f.observe('42').status).toBe('stale');
+  } finally { vi.unstubAllEnvs(); temp.remove(); }
 });

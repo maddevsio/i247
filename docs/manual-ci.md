@@ -11,15 +11,23 @@ i247 ci-status --project i247 --sha <full-head-sha> --pr <number> --ref <feature
 
 Read the returned `next` action:
 
-- `verified-green`: reuse this exact-SHA result.
+- `verified-green`: reuse this exact-head result for task-impl, review and acceptance, including a merge run on an older base.
 - `wait`: an applicable run is pending; wait for its event without another dispatch.
 - `needs-ci`: if authorized, execute the suggested command once for this candidate.
 - `manual-retry`: inspect the failed run and fix it before an explicit retry.
 - `cancelled`: cancellation cause is unknown; inspect before an explicit retry.
 - `superseded`: wait for the newer run on the same ref; do not retry the old run.
 - `behind-main`: integrate the base and dispatch the new head; no old-SHA dispatch.
+- `stale-merge-base`: retain head evidence; guarded delivery obtains current-base CI only for its candidate.
 - `stale-head`: observe the current PR head before requesting CI.
 - `unavailable`: reconcile missing facts; unknown is not green or permission to dispatch.
+
+`ci-status --wait` follows its selected run to completion even when main moves.
+The run's full head/base/merge identity and merge parents remain verified; base
+movement does not invalidate its evidence for the unchanged head. Only `deliver`
+and the delivery queue require the current base. They dispatch and wait for the
+selected candidate's merge CI themselves, then recheck freshness before merging.
+Other PRs keep their head evidence and independent decisions without another run.
 
 Never cancel running PR checks by hand unless hung for more than 10 minutes;
 a new dispatch supersedes the old run automatically. GitHub does not expose the
@@ -51,9 +59,55 @@ Project `ci` schema defaults are [generated from code](configuration.md#generate
 `precedence: cancel-when-saturated` counts queued and in-progress workflow runs
 and applies priority cancellation/refusal only at capacity. `never` disables
 precedence. Only identified queued ordinary runs can be cancelled; running work
-is never interrupted. i247 uses two dedicated ARM64 runners with saturation
-precedence and quick local verification. Repository runner variables are managed
-separately by administrators.
+is never interrupted. It cannot reserve a runner already occupied by ordinary work.
+
+## Reserved delivery runner lane
+
+`ci-dispatch --lane candidate` sends `runner_lane=candidate`; an omitted lane is
+ordinary. `deliver-queue` uses the delivery lane for its selected candidate.
+The shipped workflow chooses the JSON label array in `CI_CANDIDATE_RUNS_ON` for
+that lane and `CI_RUNS_ON` for ordinary dispatches and main pushes. Without the
+candidate variable it falls back to `CI_RUNS_ON`, then `ubuntu-latest`, preserving
+existing installations. Reservation requires configuring disjoint matching pools;
+a shared label alone does not reserve capacity.
+
+The live i247 runner labels are `Linux`, `arm64` and `i247-ci`; neither runner
+has a `self-hosted` label. GitHub label matching is case-insensitive. The shared
+fallback variable is `["linux","i247-ci"]`. To reserve disjoint pools, the
+repository administrator must:
+
+1. Verify the organization runner IDs and names (observed: `3072` is
+   `i247-ci-01`, `3073` is `i247-ci-02`), then add one lane label to each:
+
+   ```sh
+   gh api orgs/maddevsio/actions/runners --jq '.runners[] | {id, name, labels: [.labels[].name]}'
+   gh api --method POST orgs/maddevsio/actions/runners/3072/labels -f 'labels[]=i247-candidate'
+   gh api --method POST orgs/maddevsio/actions/runners/3073/labels -f 'labels[]=i247-ordinary'
+   ```
+
+   Keep the existing labels. If runner IDs have changed, use the IDs from the
+   first command for those exact names. These POST requests add labels without
+   replacing the runner's other custom labels.
+2. After the updated workflow lands, set the repository variables:
+
+   ```sh
+   gh variable set CI_CANDIDATE_RUNS_ON --repo maddevsio/i247 --body '["linux","i247-ci","i247-candidate"]'
+   gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","i247-ci","i247-ordinary"]'
+   ```
+
+   Ordinary CI must include `i247-ordinary`: leaving it at `["linux","i247-ci"]`
+   would also match the candidate runner and defeat the reservation.
+
+3. Let runs dispatched with the old broad labels drain before measuring. Dispatch
+   only the selected delivery through the reserved lane; implementer new-head CI
+   stays ordinary. Record the `check` job's `started_at - created_at` (not the
+   workflow `run_started_at`, which can equal dispatch while still queued) for
+   three consecutive deliveries. Record dispatch-to-job-start as well for AC-01.
+
+This leaves one runner for ordinary work and one for serial delivery. It adds no
+scheduler or gate; offline runners and candidate work already in progress remain
+observable capacity limits. Runner labels and variables are admin changes, not
+changes made by i247.
 
 See [generated schema defaults](configuration.md#generated-schema-defaults)
 for `delivery.freshness`. With a PR selector,

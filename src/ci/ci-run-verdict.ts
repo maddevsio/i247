@@ -32,6 +32,9 @@ export function mergeInputRefusal(run: CiRun, jobs: CiJob[], input: CiInput, tes
   if (run.display_title === mergeResultTitle(input.pr, tested, input.sha, base, false)) return null;
   const name = `Verify candidate identity · ${mergeResultTitle(input.pr, tested, input.sha, base, false)}`;
   if (jobs.some(job => job.steps?.some(step => step.name === name))) return null;
-  if (run.status !== 'completed' && !jobs.some(job => job.steps?.some(step => step.name.startsWith('Verify candidate identity · ')))) return 'merge_result_inputs_pending';
+  if (!jobs.some(job => job.steps?.some(step => step.name.startsWith('Verify candidate identity · ')))) {
+    if (run.status !== 'completed') return 'merge_result_inputs_pending';
+    if (['cancelled', 'skipped', 'neutral', 'timed_out', 'action_required', 'stale'].includes(run.conclusion ?? '')) return 'merge_result_inputs_interrupted';
+  }
   return 'merge_result_identity_mismatch';
 }

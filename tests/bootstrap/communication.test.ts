@@ -114,3 +114,15 @@ it('installs bounded silent send recovery in every role briefing and format', ()
     expect(rendered(source)).toContain(hook);
   }
 });
+
+it('derives urgent task message guidance from priority flags for every role and format', () => {
+  const config = configuration();
+  config.projects.example.priorities = ['critical', { name: 'ordinary', urgentMessages: false },
+    { name: 'expedite', urgentMessages: true, rank: 50 }, { name: 'incident', urgentMessages: true, rank: 100 }];
+  for (const role of Object.keys(config.roles)) {
+    const source = bootstrap.startupContext(validatedConfig(config), role, 'example');
+    const queue = JSON.parse(source).communicationRules.find((rule: { id: string }) => rule.id === 'queue');
+    expect(queue.text).toBe(`${catalog.find(rule => rule.id === 'queue')!.text} Messages assigning, unblocking or reporting on tasks with configured priorities incident, expedite also qualify as URGENT and may use steer.`);
+    expect(rendered(source).split(queue.text)).toHaveLength(2);
+  }
+});

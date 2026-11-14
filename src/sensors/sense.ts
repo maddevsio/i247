@@ -1,0 +1,45 @@
+import { execFileSync } from 'node:child_process';
+import { z } from 'zod';
+import { builtinSensors } from './builtin-sensors.js';
+import { sensorConfigSchema, type SensorConfig } from './sensor-config.js';
+import type { FactoryConfig } from '../config/config.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+
+const commandOutput = z.record(z.string(), z.json());
+
+function commandData(command: string[], cwd: string) {
+  return JSON.parse(execFileSync(command[0], command.slice(1), {
+    cwd, encoding: 'utf8', timeout: 30000, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
+  }));
+}
+
+function crossedThresholds(data: unknown, thresholds: SensorConfig['thresholds']) {
+  return thresholds.flatMap(threshold => {
+    let value: unknown = data;
+    for (const key of threshold.path.split('.')) value = value !== null && typeof value === 'object' && Object.hasOwn(value, key) ? (value as Record<string, unknown>)[key] : undefined;
+    return typeof value === 'number' && value > threshold.above ? [{ ...threshold, value }] : [];
+  });
+}
+
+/** One observation per selected sensor; no schedules, writes or inferred missing values. */
+export async function sense(config: FactoryConfig, project: string, sensor?: string, role?: string) {
+  if (!Object.hasOwn(config.projects, project)) throw new VerbRefusal('Unknown project');
+  const configured = config.projects[project].sensors ?? {};
+  const registry = { ...Object.fromEntries(Object.keys(builtinSensors).map(id => [id, sensorConfigSchema.parse({})])), ...configured };
+  if (sensor && !Object.hasOwn(registry, sensor)) throw new VerbRefusal(`Unknown sensor: ${sensor}`);
+  const selected = Object.entries(registry).filter(([id, settings]) => (!sensor || sensor === id) && settings.enabled && (!role || !settings.audience.length || settings.audience.includes(role)));
+  const sensors = [];
+  for (const [id, settings] of selected) {
+    const builtin = Object.hasOwn(builtinSensors, id) ? builtinSensors[id as keyof typeof builtinSensors] : undefined;
+    if (!settings.command && !builtin) throw new VerbRefusal(`Sensor ${id} requires a command`);
+    const schema = settings.command ? commandOutput : builtin!.schema;
+    const data = schema.parse(settings.command ? commandData(settings.command, config.projects[project].root) : await builtin!.read(config, project));
+    const thresholds = crossedThresholds(data, settings.thresholds);
+    sensors.push({ id, audience: settings.audience, schema: z.toJSONSchema(schema), data, actNow: thresholds.length > 0, thresholds });
+  }
+  return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
+}
+
+export function renderSense(report: Awaited<ReturnType<typeof sense>>) {
+  return report.sensors.map(sensor => `${sensor.id}${sensor.actNow ? ' · ACT NOW' : ''}: ${JSON.stringify(sensor.data)}\n`).join('');
+}

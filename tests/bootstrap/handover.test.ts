@@ -52,7 +52,8 @@ it('keeps missing candidates unknown and uses recorded PR evidence on restart', 
 it('routes CLI text and JSON with strict startup selectors', () => {
   const temp = temporaryDirectory('handover-');
   try {
-    const path = temp.path + '/config.yaml'; writeFileSync(path, stringify(configuration()));
+    const config = configuration(); delete config.projects.example.handover;
+    const path = temp.path + '/config.yaml'; writeFileSync(path, stringify(config));
     vi.mocked(observation.githubPages).mockReturnValue([]);
     const args = ['handover', '--config', path, '--project', 'example', '--role', 'coordinator', '--session', 'bound'];
     const write = vi.fn();

@@ -23,11 +23,15 @@ for repository setup, configuration, runtime installation and coordinator launch
   repository variable `CI_RUNS_ON` (a JSON array), defaulting to GitHub-hosted
   `ubuntu-latest`; see [manual CI](docs/manual-ci.md).
 
-Our installation uses a runner labelled `linux` and `fleet-ci`. Before running
+Runner lane reservation and the exact administrator steps are documented in
+[manual CI](docs/manual-ci.md#reserved-delivery-runner-lane). The shared-pool setup
+below remains the fallback until that configuration is applied.
+
+Our installation uses a runner labelled `linux` and `i247-ci`. Before running
 CI, the repository administrator configures it with:
 
 ```sh
-gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","fleet-ci"]'
+gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","i247-ci"]'
 ```
 
 Required CI evidence uses
@@ -70,7 +74,9 @@ records completed installs and cannot be promoted from marker timestamps. Make t
 preflight. `make setup` checks tools and authentication and forces a fresh install.
 Packages ship prebuilt dist and run without Git, tsx or a compiler; npm creates
 platform shims for the Node entry point, including Windows cmd/PowerShell shims.
-Builds refuse concurrent builders and source changes during compilation. Inspect
+Concurrent launchers wait up to three minutes on the existing build lock, reporting
+one progress line, and reuse the completed build if its source stamp matches.
+Builds refuse source changes during compilation. Inspect
 an abandoned `.state/build.lock` before removing it and retrying. Diagnostics stay
 on stderr and command output stays on stdout.
 Installation uses a checkout-local Node directory lock under `.state/`;
@@ -332,3 +338,26 @@ Keep role/session in startup flags. File extensions do not select the encoding:
 a leading `---` line detects Markdown; otherwise input is JSON. Use
 `--input-format json|markdown` to select explicitly, including with `--input -`.
 Prefer front matter + Markdown for long text and JSON for short requests.
+
+`i247 sense --project i247 [--sensor capacity|board|conflicts]` observes sensors
+in text or `--format json`. Built-ins reuse capacity, readiness board and conflict
+hotspot readers. Each result includes its output schema, observation time, data,
+`actNow` and crossed thresholds. Unknown capacity remains unknown.
+
+Projects can configure `sensors` by ID. Omitted built-ins are enabled; `enabled:
+false` disables one. `audience` selects interested roles (`--role` filters the
+report); an empty audience includes everyone. Additional IDs require `command`,
+an argv array executed without a shell in the project root. Commands must print
+a JSON object and finish within 30 seconds. Threshold `path` uses dot-separated
+fields (including array indexes); `above` signals only for a numeric value strictly
+above the configured bound. Missing or nonnumeric values do not signal.
+
+```yaml config=projects.example
+sensors:
+  conflicts:
+    thresholds: [{path: files.0.count, above: 2}]
+    audience: [supervisor, coordinator]
+  workload:
+    command: [node, scripts/workload.mjs]
+    thresholds: [{path: active, above: 4}]
+```

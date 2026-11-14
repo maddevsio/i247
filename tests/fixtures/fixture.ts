@@ -1,3 +1,4 @@
+import { parse, stringify } from 'yaml';
 import { afterAll } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -68,7 +69,12 @@ export function twoTargetConfigFile() {
   const temp = temporaryDirectory('example-targets-');
   const path = join(temp.path, 'examples', 'two-target.yaml');
   mkdirSync(join(temp.path, 'examples'));
-  writeFileSync(path, readFileSync('examples/two-target.yaml', 'utf8').replaceAll('    root:', '    delivery: { freshness: head-contains-base }\n    root:'));
+  const config = parse(readFileSync('examples/two-target.yaml', 'utf8'));
+  for (const [id, project] of Object.entries(config.projects) as [string, FactoryConfig['projects'][string]][]) {
+    project.root = `../targets/${id}`;
+    project.delivery = { freshness: 'head-contains-base' };
+  }
+  writeFileSync(path, stringify(config));
   for (const target of ['alpha', 'beta']) {
     const root = join(temp.path, 'targets', target);
     mkdirSync(join(root, 'docs'), { recursive: true });
