@@ -144,3 +144,25 @@ it.each(['success', 'cancelled'])('retains older %s evidence without displacing 
   expect(f.observe()).toMatchObject(older === 'success' ? { status: 'success', run: { id: 42 }, base_sha: base } : { status: 'pending', run: { id: 43 } });
   expect(ciSnapshot(f.config, { ...f.request, run: '43' })).toMatchObject({ status: 'pending', run: { id: 43 }, base_sha: moved });
 });
+
+it.each(['failure', 'cancelled', 'pending'] as const)('finds head green on page two past a newer %s among 101 runs', status => {
+  const f = fixture();
+  const newer: CiRun = { ...f.run, id: 43, status: status === 'pending' ? 'in_progress' : 'completed', conclusion: status === 'pending' ? null : status };
+  const newerJobs = f.jobs.map(job => ({ ...job, run_id: 43, status: newer.status, conclusion: newer.conclusion }));
+  const firstPage = [newer, ...Array.from({ length: 99 }, (_, index) => ({ ...f.run, id: 100 + index, display_title: 'Unrelated head' }))];
+  const boundary = f.read.getMockImplementation()!;
+  f.read.mockImplementation(endpoint => {
+    if (endpoint.endsWith('page=1')) return { total_count: 101, workflow_runs: firstPage };
+    if (endpoint.endsWith('page=2')) return { total_count: 101, workflow_runs: [f.run] };
+    if (endpoint.endsWith('/runs/43')) return newer;
+    if (endpoint.includes('/runs/43/attempts/')) return { total_count: newerJobs.length, jobs: newerJobs };
+    return boundary(endpoint);
+  });
+  expect(f.observe()).toMatchObject({ status: 'success', run: { id: 42 } });
+  expect(f.read).toHaveBeenCalledWith(expect.stringContaining('page=2'));
+  f.read.mockClear();
+  expect(ciSnapshot(f.config, { ...f.request, run: '43' })).toMatchObject({ status, run: { id: 43 } });
+  expect(f.read.mock.calls.some(([endpoint]) => /[?&]page=/.test(endpoint))).toBe(false);
+  f.run.conclusion = 'failure'; f.jobs[0].conclusion = 'failure';
+  expect(f.observe()).toMatchObject({ status, run: { id: 43 } });
+});

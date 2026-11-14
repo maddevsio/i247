@@ -11,13 +11,16 @@ export function retainedMergeCi(context: Context, pinned?: { merge: string; base
   const { root, input, evidence } = context;
   const pull = z.object({ head: z.object({ sha }) }).parse(ciApi(`${root}/pulls/${input.pr}`));
   if (pull.head.sha !== input.sha) return ciResult(evidence, 'stale', 'pr_identity_changed');
+  let fallback: ReturnType<typeof inspectRun> | null = null;
   for (const run of candidateRuns(context)) {
     const tuple = pinned ? verifiedTuple(context, pinned) : retainedTuple(context, run);
     if (!tuple) continue;
     const result = inspectRun({ ...context, testedSha: tuple.merge, evidence: { ...evidence, tested_sha: tuple.merge, base_sha: tuple.base } }, input.run || String(run.id));
-    if (result.status !== 'stale') return result;
+    if (result.status === 'stale') continue;
+    if (result.status === 'success' || input.run) return result;
+    fallback ??= result;
   }
-  return null;
+  return fallback;
 }
 
 function retainedTuple(context: Context, run: z.infer<typeof runSchema>) {
