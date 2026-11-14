@@ -28,3 +28,31 @@ it('validates verbs, flags and required fields without executing examples', () =
   expect(errors('make -s setup PHASE=gates', ['setup'], true)).toEqual([]);
   expect(errors('gmake invented', [], true)).toEqual(['Unknown Make target: invented']);
 });
+
+it('validates verbs and required flags after startup --config', () => {
+  for (const startup of ['--config factory.yaml', '--config=factory.yaml', '--config "path with spaces/factory.yaml" --quiet']) {
+    expect(errors(`i247 ${startup} task-status --project example --issue 1`, [], true)).toEqual([]);
+    expect(errors(`i247 ${startup} invented`, [], true)).toEqual(['Unknown i247 verb: invented']);
+    expect(errors(`i247 ${startup} task-status --invented`, [], true)).toContain('Unknown task-status flag: --invented');
+    expect(errors(`i247 ${startup} task-status --project example`, [], true).join()).toContain('issue');
+  }
+  expect(errors('i247 --config', [], true).join()).toContain('argument');
+  expect(errors('i247 --config factory.yaml config reference', [], true)).toEqual([]);
+  expect(errors('FLAG=1', [], true)).toEqual([]);
+  expect(errors('env FLAG=1 i247 help', [], true)).toEqual([]);
+  expect(errors('/runtime/bin/i247 --config factory.yaml ...', [], false)).toEqual([]);
+  expect(errors('/checkout/bin/i247 <verb> --flag value', [], false)).toEqual([]);
+});
+it('accepts Make option operands and ignores shell comments', () => {
+  expect(errors('make -C . -f Makefile --jobs 2 check # explanatory comment; make invented', ['check'], true)).toEqual([]);
+  expect(errors('make --directory=. --file Makefile -I "include directory" check # i247 invented', ['check'], true)).toEqual([]);
+  expect(errors('# make invented', [], true)).toEqual([]);
+  expect(errors('make -C . invented # explanation', ['check'], true)).toEqual(['Unknown Make target: invented']);
+});
+it('validates every chained command while preserving quoted separators', () => {
+  expect(errors('i247 help && i247 invented; make broken || i247 task-status --project example', ['check'], true).join()).toContain('issue');
+  expect(errors('i247 help&&i247 invented;make broken|i247 invented-again', ['check'], true)).toEqual([
+    'Unknown i247 verb: invented', 'Unknown Make target: broken', 'Unknown i247 verb: invented-again',
+  ]);
+  expect(errors("i247 task-new --project example --role coordinator --session worker --title 'a; i247 invented # text' --input-file task.md --priority medium && make check", ['check'], true)).toEqual([]);
+});

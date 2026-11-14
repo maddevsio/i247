@@ -169,3 +169,11 @@ checked against the production catalog. Inline commands may describe partial syn
 Complete inline invocations with a project selector also validate required fields;
 ellipses, optional brackets and alternative values explicitly denote syntax references. Continue long shell commands with a backslash. Relative Markdown links
 must resolve on disk, including Markdown heading anchors; external URLs are not fetched.
+
+Startup selectors such as `--config` may precede the i247 verb. Every invocation
+in a shell chain is checked; quoted separators stay inside arguments and shell
+comments are ignored. GNU Make option operands are consumed before validating
+its target names. Reference-style Markdown links (full, collapsed and shortcut)
+use normalized labels; their definitions, destinations and missing explicit
+references are checked with file and line diagnostics. Code spans and fences
+are excluded from Markdown link interpretation.

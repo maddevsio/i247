@@ -1,3 +1,4 @@
+import { markdownLinks } from './markdown-links.js';
 import { docLinkError } from './links.js';
 import { refreshDefaults } from './defaults.js';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -30,8 +31,9 @@ function documentErrors(root: string, file: string, baseline: unknown, targets: 
     for (const error of configExampleErrors(yaml, baseline)) report(match.index, `Invalid config example: ${error}`);
   }
   checkCommands(source, targets, report);
-  for (const match of source.matchAll(/\]\(([^\s)]+)\)/g)) {
-    for (const error of docLinkError(path, match[1])) report(match.index, error);
+  for (const link of markdownLinks(source)) {
+    const messages = 'error' in link ? [link.error] : docLinkError(path, link.target);
+    for (const message of messages) report(link.offset, message);
   }
   return errors;
 }
