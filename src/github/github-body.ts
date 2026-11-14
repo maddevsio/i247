@@ -1,5 +1,5 @@
 import { acEvidence } from '../pr/pr-body-input.js';
-import { upgradeRequirements } from './github-requirements.js';
+import { upgradeRequirements, snapshotHash } from './github-requirements.js';
 import { repositoryAlias } from './repository-alias.js';
 import type { Actor } from '../config/authorization.js';
 import { refuseUnfinishedCommand } from '../cli/command-receipt.js';
@@ -8,7 +8,6 @@ import * as commandStorage from '../cli/command-storage.js';
 import { boundHistory, type HistoryProtection } from './github-history.js';
 import { AdmissionBusy, VerbRefusal } from '../cli/verb-refusal.js';
 import { decisionNotesSchema } from '../config/decision-notes.js';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { managedSection } from '../cli/markdown-source.js';
 
@@ -18,7 +17,7 @@ const text = z.string().trim().min(1).max(4096);
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const reference = z.url();
 export const requirementsSchema = z.looseObject({ algorithm: z.literal('sha256'), hash: z.string().regex(/^[a-f0-9]{64}$/), snapshot: z.string() })
-  .refine(value => createHash('sha256').update(value.snapshot).digest('hex') === value.hash, 'Invalid requirements snapshot hash');
+  .refine(value => snapshotHash(value.snapshot) === value.hash, 'Invalid requirements snapshot hash');
 export const sliceSchema = z.looseObject({ issue: z.number().int().positive(), phase: z.enum(['not-started', 'implementing', 'blocked', 'reported-complete']),
   reason: text, next: text, trigger: text });
 const resultSchema = z.looseObject({ id: text, verdict: z.enum(['passed', 'failed', 'pending', 'blocked', 'unknown']), summary: text,
