@@ -35,7 +35,7 @@ export function inspectRun(context: RunObservation, runId: string) {
   if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== (input.mode === 'merge-result' ? run.head_sha : testedSha))) return finish('stale', 'job_identity_mismatch');
   if (input.mode === 'merge-result') {
     const mismatch = mergeInputRefusal(run, collection.jobs.filter(job => required.includes(job.name)), input, testedSha, evidence.base_sha!);
-    if (mismatch) return finish(run.status === 'completed' ? 'stale' : 'pending', mismatch);
+    if (mismatch) return finish(mismatch === 'merge_result_inputs_pending' ? 'pending' : 'stale', mismatch);
   }
   if (run.status === 'completed' && collection.jobs.every(job => job.status === 'completed')) completedJobs.set(key, evidence.jobs);
   return requiredJobResult(evidence, run, collection.jobs, required);

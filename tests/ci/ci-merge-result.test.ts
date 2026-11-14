@@ -141,15 +141,17 @@ it('binds short titles to full dispatch inputs exposed by the native identity st
     expect(f.observe('42')).toMatchObject({ status: 'stale', reason: 'merge_result_identity_mismatch' });
     expect(f.observe().status).toBe('no-run');
   }
-  bind('17', merge, head, base);
-  f.jobs[0].steps![0].conclusion = 'skipped';
-  expect(f.observe('42').status).toBe('stale');
   f.jobs[0].steps = undefined;
   expect(f.observe('42').status).toBe('stale');
   f.run.status = 'queued';
   f.jobs[0].status = 'queued';
   f.run.conclusion = null;
   expect(f.observe('42').status).toBe('pending');
+  f.jobs[0].steps = [{ name: 'Checkout', status: 'completed', conclusion: 'success' }];
+  expect(f.observe('42').status).toBe('pending');
+  bind('17', merge.slice(0, 39) + 'd', head, base);
+  expect(f.observe('42')).toMatchObject({ status: 'stale', reason: 'merge_result_identity_mismatch' });
+  expect(f.observe().status).toBe('no-run');
   bind('17', merge, head, base);
   expect(f.observe('42').status).toBe('pending');
 });

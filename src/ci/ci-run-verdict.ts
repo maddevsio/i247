@@ -31,5 +31,7 @@ function matchesMergeRun(run: CiRun, input: CiInput, tested: string, base: strin
 export function mergeInputRefusal(run: CiRun, jobs: CiJob[], input: CiInput, tested: string, base: string) {
   if (run.display_title === mergeResultTitle(input.pr, tested, input.sha, base, false)) return null;
   const name = `Verify candidate identity · ${mergeResultTitle(input.pr, tested, input.sha, base, false)}`;
-  return jobs.some(job => job.steps?.some(step => step.name === name && step.conclusion === 'success')) ? null : 'merge_result_identity_mismatch';
+  if (jobs.some(job => job.steps?.some(step => step.name === name))) return null;
+  if (run.status !== 'completed' && !jobs.some(job => job.steps?.some(step => step.name.startsWith('Verify candidate identity · ')))) return 'merge_result_inputs_pending';
+  return 'merge_result_identity_mismatch';
 }
