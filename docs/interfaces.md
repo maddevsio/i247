@@ -140,7 +140,8 @@ Task creation accepts `--state ready|auto|backlog`; omitted state and `ready` us
 from the configured priorities; omission is refused before any write. Backlog may
 omit priority and then leaves the native Priority field unset.
 
-Task editing accepts `--state auto|backlog`, default `auto`. Auto
+Task editing requires an explicit `--state auto|backlog` on every edit. Omission
+is refused without writes and names the current state and allowed values. Auto
 computes ready/waiting from native dependencies; backlog ignores readiness.
 Other values are refused before writes. Editing sets one state label and keeps
 unrelated labels. Only `--role supervisor` may move an existing backlog task to auto:
