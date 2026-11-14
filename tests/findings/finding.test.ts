@@ -202,3 +202,33 @@ it('publishes findings through a renamed capable role and refuses revoked author
   expect(() => s.run([], args)).toThrow('Forbidden: finding.write');
   expect(s.gh).not.toHaveBeenCalled();
 });
+
+it('updates row status without text, preserving history, fixes, timestamps and JSON output', () => {
+  vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-10T00:00:00Z'));
+  const s = scenario(); s.existing();
+  const base = s.args.slice(0, -2);
+  const before = rows.findingRows(s.issue().body)[0];
+  s.run(['--row', '1', '--status', 'fixing', '--fixed-by', '#2', '--format', 'json'], base);
+  expect(JSON.parse(s.output[0])).toMatchObject({ number: 142, html_url: s.issue().html_url });
+  expect(rows.findingRows(s.issue().body)[0]).toMatchObject({ problem: before.problem, seen: before.seen, fix: '#2', status: 'fixing' });
+  s.run(['--row', '1', '--status', 'verifying'], base);
+  expect(rows.findingRows(s.issue().body)[0].status).toBe('verifying (runtime verified at 2026-11-10T00:00:00.000Z)');
+  expect(() => s.run(['--row', '1', '--status', 'closed'], base)).toThrow('24 hours');
+  vi.setSystemTime(new Date('2026-11-11T00:00:00Z'));
+  s.run(['--row', '1', '--status', 'closed'], base);
+  expect(s.issue().state).toBe('closed');
+  expect(rows.findingRows(s.issue().body)[0]).toMatchObject({ status: 'closed', fix: '#2', seen: before.seen });
+  expect(() => s.run(['--row', '1', '--status', 'fixing'], base)).toThrow('closed → fixing; next allowed: none (closed; append an occurrence to reopen)');
+});
+it('names missing text and invalid transitions without writing', () => {
+  const s = scenario();
+  const base = s.args.slice(0, -2);
+  for (const extra of [[], ['--row', '1']]) {
+    expect(() => s.run(extra, base)).toThrow('requires finding text; supply --text or --input-file');
+  }
+  expect(s.gh).not.toHaveBeenCalled();
+  s.existing();
+  expect(() => s.run(['--row', '1', '--status', 'verifying'], base)).toThrow('open → verifying; next allowed: fixing');
+  expect(s.gh.mock.calls.some(call => call[1]!.includes('PATCH'))).toBe(false);
+  expect(() => s.run(['--row', '1', '--status', 'fixing', '--text', 'bad'], base)).toThrow('four nonempty sections');
+});
