@@ -33,3 +33,12 @@ it('binds a real board candidate to bulk GraphQL and the field-only REST attempt
   });
   expect(assertBudget('board one CI candidate', () => projectBoard(boardState.config, 'example')).tasks).toHaveLength(1);
 });
+
+it('binds the board sensor to its existing read-only observation budget', async () => {
+  const file = fixtureConfigFile();
+  try {
+    const output = vi.fn();
+    await assertBudget('sense board summary', () => runCli(['sense', '--config', file.path, '--project', 'example', '--sensor', 'board', '--format', 'json'], output));
+    expect(JSON.parse(output.mock.calls[0][0]).sensors[0].data).toEqual({ tasks: 0, actionable: 0 });
+  } finally { file.remove(); }
+});
