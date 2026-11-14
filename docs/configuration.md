@@ -147,6 +147,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.policy.taskReadyLabel`: `"ready"`
 - `projects.*.policy.taskWaitingLabel`: `"waiting"`
 - `projects.*.priorities`: `[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
+- `projects.*.scheduling.senderTag`: `"[i247 scheduler]"`
 - `projects.*.sensors.*.audience`: `[]`
 - `projects.*.sensors.*.enabled`: `true`
 - `projects.*.sensors.*.thresholds`: `[]`

@@ -30,7 +30,7 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const send = report.sensors.length > 0 && (settings.condition === 'threshold' ? active && !previous?.active : data !== previous?.data);
   if (!dryRun) { state[key] = { at: now, data, active, failed: send }; store.save(state); }
   if (!send) return;
-  const message = { role, threadId, message: `[i247 schedule:${id}] ${project}\n${renderSense(report)}` };
+  const message = { role, threadId, message: `${config.projects[project].scheduling!.senderTag} ${project} · ${id}\n${renderSense(report)}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
   try { driver.send(message); }
   catch { throw new VerbRefusal(`Schedule ${id}/${role}: T3 CLI delivery failed; outcome unknown; inspect schedule.json (no automatic retry)`); }

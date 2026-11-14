@@ -10,6 +10,7 @@ Configure one trial first. Add this under `projects.<project>` in your config:
 ```yaml config=projects.example
 scheduling:
   command: [/home/you/.t3/bin/t3]
+  senderTag: '[i247 scheduler]'
   threads:
     supervisor: actual-supervisor-thread-id
     coordinator: actual-coordinator-thread-id
@@ -31,7 +32,8 @@ interval is the minimum between observations, not an internal timer.
 Run `i247 schedule run --config /absolute/factory.yaml --project example
 --dry-run --format json` first. Dry-run prints the intended queue messages and
 leaves observation/delivery state unchanged. Then run without `--dry-run`.
-The sender marker `[i247 schedule:<id>]` identifies each digest in the message.
+The configurable `senderTag` prefixes each digest; its default is `[i247 scheduler]`.
+The message also names the project and schedule.
 `t3 thread send <thread> <message>` queues by default (no `--wait`); this sends to existing threads only; it never launches agents.
 
 For cron, use absolute paths and a user account with the T3 CLI authenticated.

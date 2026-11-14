@@ -4,6 +4,7 @@ import { runSchedules } from '../../src/schedules/schedule-run.js';
 import * as files from 'node:fs';
 it('sends only rising thresholds, respects intervals, and persists across passes for both roles', async () => {
   const { config, directory, set } = scheduleFixture();
+  config.projects.example.scheduling!.senderTag = '[quota timer]';
   const driver = { send: vi.fn() };
   const pass = (time: number) => runSchedules(config, 'example', false, { driver, now: () => time });
   try {
@@ -12,7 +13,7 @@ it('sends only rising thresholds, respects intervals, and persists across passes
     expect((await pass(9999)).messages).toEqual([]);
     expect((await pass(10000)).messages).toHaveLength(2);
     expect(driver.send.mock.calls.map(([message]) => message.threadId)).toEqual(['thread-s', 'thread-c']);
-    expect(driver.send.mock.calls[0][0].message).toContain('ACT NOW');
+    expect(driver.send.mock.calls[0][0].message).toContain('[quota timer] example · quota\nload · ACT NOW');
     expect((await pass(20000)).messages).toEqual([]);
     set(1); await pass(30000);
     set(7); expect((await pass(40000)).messages).toHaveLength(2);
