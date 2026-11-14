@@ -1,3 +1,4 @@
+import { sensorConfigSchema } from '../sensors/sensor-config.js';
 import { labelSchema } from './label.js';
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
@@ -49,6 +50,7 @@ export const configSchema = z.strictObject({
       staleQueuedMinutes: z.number().int().positive().default(60).describe('Ignore queued runs without jobs older than this many minutes when counting CI occupancy.'),
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
+    sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
     sinking: sinkingThresholds.optional().describe('Task return and age thresholds; defaults to 3 own returns, 3 external returns and 6 hours.'),
     decisions: text.default('docs/adr').describe("Independent decision policies or architecture decision directory."),
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),

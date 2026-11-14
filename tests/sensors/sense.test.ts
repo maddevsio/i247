@@ -1,0 +1,64 @@
+import { expect, it, vi } from 'vitest';
+import * as capacity from '../../src/throttle/throttle-runtime.js';
+import * as board from '../../src/board/board.js';
+import * as conflicts from '../../src/quality/conflict-hotspots.js';
+import { configuration } from '../fixtures/config-fixture.js';
+import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { sense, renderSense } from '../../src/sensors/sense.js';
+
+it('ports the existing observation owners and exposes schemas', async () => {
+  const config = configuration();
+  vi.spyOn(capacity, 'throttleCapacity').mockResolvedValue({ products: [] } as never);
+  vi.spyOn(board, 'projectBoard').mockReturnValue({ tasks: [1, 2], actionable: [1] } as never);
+  vi.spyOn(conflicts, 'conflictHotspots').mockReturnValue({ since: '1d', files: [] });
+  try {
+    const report = await sense(config, 'example');
+    expect(report.sensors.map(row => row.data)).toEqual([{ products: [] }, { tasks: 2, actionable: 1 }, { since: '1d', files: [] }]);
+    expect(report.sensors.every(row => row.schema.type === 'object' && !row.actNow)).toBe(true);
+    expect(capacity.throttleCapacity).toHaveBeenCalledWith(config, 'example');
+    expect(conflicts.conflictHotspots).toHaveBeenCalledWith('1d', config.projects.example.root);
+    expect(renderSense(report)).toContain('board: {"tasks":2,"actionable":1}');
+  } finally { vi.restoreAllMocks(); }
+});
+
+it('runs an argv command, signals numeric thresholds and filters enablement and audience', async () => {
+  const config = configuration();
+  const settings = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({load:{turns:4},nil:null,text:"5",cwd:process.cwd()}))'], audience: ['supervisor'],
+    thresholds: [{ path: 'load.turns', above: 3 }, { path: 'load.turns', above: 4 }, { path: 'nil.x', above: 0 }, { path: 'missing', above: 0 }, { path: 'text', above: 0 }] });
+  config.projects.example.sensors = Object.fromEntries(['capacity', 'board', 'conflicts'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
+  config.projects.example.sensors.turns = settings;
+  const report = await sense(config, 'example', undefined, 'supervisor');
+  expect(report.sensors).toHaveLength(1);
+  expect(report.sensors[0]).toMatchObject({ id: 'turns', actNow: true, data: { cwd: config.projects.example.root }, thresholds: [{ path: 'load.turns', above: 3, value: 4 }] });
+  expect(renderSense(report)).toContain('turns · ACT NOW');
+  expect((await sense(config, 'example', 'turns', 'reviewer')).sensors).toEqual([]);
+  expect((await sense(config, 'example', 'capacity')).sensors).toEqual([]);
+  expect((await sense(config, 'example', 'turns')).sensors).toHaveLength(1);
+});
+
+it('refuses unknown selectors, absent command, malformed output and failed processes', async () => {
+  const config = configuration();
+  await expect(sense(config, 'missing')).rejects.toThrow('Unknown project');
+  await expect(sense(config, 'example', 'missing')).rejects.toThrow('Unknown sensor');
+  config.projects.example.sensors = { custom: sensorConfigSchema.parse({}) };
+  await expect(sense(config, 'example', 'custom')).rejects.toThrow('requires a command');
+  for (const script of ['console.log("bad")', 'console.log("[]")', 'process.exit(1)']) {
+    config.projects.example.sensors.custom = sensorConfigSchema.parse({ command: [process.execPath, '-e', script] });
+    await expect(sense(config, 'example', 'custom')).rejects.toThrow();
+  }
+});
+
+it('shows only crossed thresholds for explicitly configured sensors', async () => {
+  const { sensorAlerts, renderSensorAlerts } = await import('../../src/sensors/sensor-alerts.js');
+  const config = configuration();
+  expect(await sensorAlerts(config, 'example')).toEqual([]);
+  const command = [process.execPath, '-e', 'console.log("{\\"active\\":5}")'];
+  config.projects.example.sensors = {
+    cold: sensorConfigSchema.parse({ command }),
+    warm: sensorConfigSchema.parse({ command, thresholds: [{ path: 'active', above: 10 }] }),
+    hot: sensorConfigSchema.parse({ command, thresholds: [{ path: 'active', above: 4 }] }),
+  };
+  const alerts = await sensorAlerts(config, 'example', 'supervisor');
+  expect(alerts).toEqual([{ id: 'hot', thresholds: [{ path: 'active', above: 4, value: 5 }] }]);
+  expect(renderSensorAlerts(alerts)).toBe('ACT NOW · hot: active=5 > 4\n');
+});
