@@ -19,6 +19,7 @@ export function observeMergeResult(root: string, input: CiInput) {
   return generated.parents.length === 2 && generated.parents[0].sha === pair.base && generated.parents[1].sha === pair.head ? { ...pair, merge: generated.sha } : null;
 }
 
-export function mergeResultTitle(pr: string, merge: string, head: string, base: string) {
+export function mergeResultTitle(pr: string, merge: string, head: string, base: string, short = true) {
+  if (short) return mergeResultTitle(pr, merge.slice(0, 7), head.slice(0, 7), base.slice(0, 7), false);
   return `PR #${pr} · merge ${merge} · head ${head} · base ${base} · Checks`;
 }

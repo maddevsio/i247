@@ -80,6 +80,7 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
     verifyCandidate(env, git.stdout.trim());
     result.pr = env.CANDIDATE_PR ?? '';
   } catch (error) { diagnostic = boundedDiagnostic(String(error)); }
+  if (diagnostic) process.stderr.write(`CI identity failed: ${diagnostic}\n`);
   result.stages.push({ name: 'identity', status: diagnostic ? 'failed' : 'passed', diagnostic, duration_ms: Date.now() - start, metrics: {} });
   persist(result);
   return diagnostic === null;

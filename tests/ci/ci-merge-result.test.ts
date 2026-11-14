@@ -3,7 +3,7 @@ import * as api from '../../src/ci/ci-api.js';
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { mergeResultTitle, observeMergeResult } from '../../src/ci/ci-merge-result.js';
 import { runIdentityRefusal } from '../../src/ci/ci-run-verdict.js';
-import { requestSchema } from '../../src/ci/ci-evidence.js';
+import { requestSchema, type CiJob, type CiRun } from '../../src/ci/ci-evidence.js';
 import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 
 const merge = 'c'.repeat(40);
@@ -14,9 +14,10 @@ function fixture() {
   const pull = { state: 'open', mergeable: true as boolean | null, head: { sha: head }, base: { sha: base, ref: 'main' }, merge_commit_sha: merge as string | null };
   const commit = { sha: merge, parents: [{ sha: base }, { sha: head }] };
   const native = nativeCiEvidence();
-  const run = { ...native.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, head, base) };
+  const run: CiRun = { ...native.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, head, base, false) };
   const runs = [run];
   const branch = { commit: { sha: base } };
+  const jobs: CiJob[] = native.jobs;
   vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
     if (endpoint.includes('/git/matching-refs/')) return [];
     if (endpoint.endsWith('/pulls/17')) return pull;
@@ -24,11 +25,11 @@ function fixture() {
     if (endpoint.endsWith(`/commits/${merge}`)) return commit;
     if (endpoint.includes('/runs?')) return { total_count: runs.length, workflow_runs: runs };
     if (endpoint.endsWith('/runs/42')) return run;
-    if (endpoint.endsWith('/attempts/1/jobs?per_page=100')) return { total_count: 1, jobs: native.jobs };
+    if (endpoint.endsWith('/attempts/1/jobs?per_page=100')) return { total_count: 1, jobs };
     throw new Error(`Unexpected boundary ${endpoint}`);
   });
   const observe = (run?: string) => ciSnapshot(config, { project: 'example', sha: head, pr: '17', run });
-  return { config, pull, commit, run, runs, branch, observe };
+  return { config, pull, commit, run, runs, branch, jobs, observe };
 }
 afterEach(() => vi.restoreAllMocks());
 
@@ -45,7 +46,7 @@ it('requires only fresh merge CI after base movement', () => {
   expect(f.observe()).toMatchObject({ status: 'stale', tested_sha: null });
   f.commit.parents[0].sha = f.branch.commit.sha;
   expect(f.observe()).toMatchObject({ status: 'no-run', base_sha: f.branch.commit.sha });
-  f.run.display_title = mergeResultTitle('17', merge, head, f.branch.commit.sha);
+  f.run.display_title = mergeResultTitle('17', merge, head, f.branch.commit.sha, false);
   expect(f.observe().status).toBe('success');
 });
 
@@ -70,7 +71,7 @@ it('rejects a pinned old run and ignores unrelated head runs for discovery', () 
   f.run.display_title = 'old head CI';
   expect(f.observe('42')).toMatchObject({ status: 'stale', reason: 'merge_result_identity_mismatch' });
   expect(f.observe().status).toBe('no-run');
-  f.run.display_title = mergeResultTitle('17', merge, head, base);
+  f.run.display_title = mergeResultTitle('17', merge, head, base, false);
   f.run.event = 'push';
   expect(f.observe('42').status).toBe('stale');
 });
@@ -78,7 +79,7 @@ it('rejects a pinned old run and ignores unrelated head runs for discovery', () 
 it('requires PR context and refuses merge runs without a base binding', () => {
   expect(() => requestSchema.parse({ sha: head, mode: 'merge-result' })).toThrow('merge-result requires PR');
   const input = requestSchema.parse({ sha: head, mode: 'merge-result', pr: '17' });
-  const run = { ...nativeCiEvidence().run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, head, base) };
+  const run = { ...nativeCiEvidence().run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, head, base, false) };
   expect(runIdentityRefusal(run, '42', merge, 'check.yml', input)).toBe('merge_result_identity_mismatch');
 });
 
@@ -94,6 +95,7 @@ it('resolves a current factory merge by full parents while native PR metadata re
     return boundary(endpoint);
   });
   f.run.display_title = mergeResultTitle('17', generated, head, current);
+  f.jobs[0].steps = [{ name: `Verify candidate identity · ${mergeResultTitle('17', generated, head, current, false)}`, status: 'completed', conclusion: 'success' }];
   expect(f.observe()).toMatchObject({ status: 'success', base_sha: current, tested_sha: generated, candidate_sha: head });
   for (const invalid of [[base, head], [current, base], [current]]) {
     parents = invalid;
@@ -119,6 +121,37 @@ it('keeps factory evidence stable if GitHub subsequently refreshes its native me
     if (endpoint.endsWith(`/commits/${generated}`)) return { sha: generated, parents: [{ sha: base }, { sha: head }] };
     return boundary(endpoint);
   });
-  f.run.display_title = mergeResultTitle('17', generated, head, base);
+  f.run.display_title = mergeResultTitle('17', generated, head, base, false);
   expect(f.observe()).toMatchObject({ status: 'success', tested_sha: generated });
+});
+
+
+it('binds short titles to full dispatch inputs exposed by the native identity step', () => {
+  const f = fixture();
+  f.run.display_title = mergeResultTitle('17', merge, head, base);
+  expect(f.run.display_title).toBe('PR #17 · merge ccccccc · head aaaaaaa · base bbbbbbb · Checks');
+  const bind = (pr: string, m: string, h: string, b: string) => {
+    f.jobs[0].steps = [{ name: `Verify candidate identity · ${mergeResultTitle(pr, m, h, b, false)}`, status: 'completed', conclusion: 'success' }];
+  };
+  bind('17', merge, head, base);
+  expect(f.observe().status).toBe('success');
+  for (const values of [['18', merge, head, base], ['17', merge.slice(0, 39) + 'd', head, base],
+    ['17', merge, head.slice(0, 39) + 'd', base], ['17', merge, head, base.slice(0, 39) + 'd']]) {
+    bind(values[0], values[1], values[2], values[3]);
+    expect(f.observe('42')).toMatchObject({ status: 'stale', reason: 'merge_result_identity_mismatch' });
+    expect(f.observe().status).toBe('no-run');
+  }
+  f.jobs[0].steps = undefined;
+  expect(f.observe('42').status).toBe('stale');
+  f.run.status = 'queued';
+  f.jobs[0].status = 'queued';
+  f.run.conclusion = null;
+  expect(f.observe('42').status).toBe('pending');
+  f.jobs[0].steps = [{ name: 'Checkout', status: 'completed', conclusion: 'success' }];
+  expect(f.observe('42').status).toBe('pending');
+  bind('17', merge.slice(0, 39) + 'd', head, base);
+  expect(f.observe('42')).toMatchObject({ status: 'stale', reason: 'merge_result_identity_mismatch' });
+  expect(f.observe().status).toBe('no-run');
+  bind('17', merge, head, base);
+  expect(f.observe('42').status).toBe('pending');
 });

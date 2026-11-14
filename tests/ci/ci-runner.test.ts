@@ -47,7 +47,9 @@ it('runs and persists phases, skips after failure, and always summarizes early o
   runCiPhase('summary', env);
   expect(report().stages.slice(0, 3)).toMatchObject([{ status: 'passed' }, { name: 'plan', status: 'unknown' }, { name: 'install', status: 'failed', diagnostic: 'Diagnostic unavailable' }]);
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'wrong-sha' } as ReturnType<typeof spawnSync>);
+  const diagnostic = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   expect(runCiPhase('identity', env)).toBe(false);
+  expect(diagnostic).toHaveBeenCalledWith(expect.stringContaining('CI identity failed: Error: Checkout and run SHA mismatch'));
   runCiPhase('summary', env);
   expect(report().stages[0]).toMatchObject({ name: 'identity', status: 'failed', diagnostic: expect.stringContaining('SHA mismatch') });
   writeFileSync(join(temporary.path, 'ci-result.json'), JSON.stringify({ version: 0 }));
@@ -111,7 +113,7 @@ it('appends health output through the same safe fence renderer without interpret
 it('runs final conformance on the merge candidate and records its tested SHA', () => {
   const merge = 'c'.repeat(40);
   const dispatch = { ...env, EXPECTED_MERGE: merge, EXPECTED_BASE: 'b'.repeat(40), EXPECTED_SHA: candidateSha,
-    GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF_NAME: 'feature', CANDIDATE_PR: '39',
+    GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF_NAME: 'main', GITHUB_SHA: 'b'.repeat(40), CANDIDATE_PR: '39',
     CANDIDATE_REF: 'feature', CANDIDATE_SHORT_SHA: 'aaaaaaa' };
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: merge } as ReturnType<typeof spawnSync>)

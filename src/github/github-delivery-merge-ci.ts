@@ -8,13 +8,14 @@ import { VerbRefusal } from '../cli/verb-refusal.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
-const suite = z.object({ app: z.object({ slug: z.string() }).nullable(), workflowRun: z.object({ displayTitle: z.string(), event: z.string(), runAttempt: z.number().int().positive(), url: z.string(), file: z.object({ path: z.string() }) }).passthrough().nullable() }).passthrough();
+const identityStep = z.object({ name: z.string(), steps: connection(z.object({ name: z.string() })).optional() }).passthrough();
+const suite = z.object({ checkRuns: connection(identityStep), app: z.object({ slug: z.string() }).nullable(), workflowRun: z.object({ displayTitle: z.string(), event: z.string(), runAttempt: z.number().int().positive(), url: z.string(), file: z.object({ path: z.string() }) }).passthrough().nullable() }).passthrough();
 const commit = z.object({ oid: sha, checkSuites: connection(suite) });
 const repository = z.object({ repository: z.object({ defaultBranchRef: z.object({ name: z.string(), target: commit }),
   pullRequest: z.object({ state: z.string(), mergeable: z.string(), headRefOid: sha, baseRefName: z.string(), commits: connection(z.object({ commit })) }),
 }) });
 
-/** A title supplies speculative read addresses, never authority for the merge tuple. */
+/** Input-derived step names (or legacy full titles) supply speculative read addresses. */
 export function deliveryMergeCi(settings: ReadinessConfig, pr: number, payload: unknown) {
   try { return observeMergeCi(settings, pr, payload); }
   catch (error) {
@@ -44,9 +45,13 @@ function observeMergeCi(settings: ReadinessConfig, pr: number, payload: unknown)
 function mergeClaim(settings: ReadinessConfig, pr: number, head: string, base: string, value: { row: z.infer<typeof suite>; head: string }) {
   const run = value.row.workflowRun;
   if (value.row.app?.slug !== 'github-actions' || !run || run.event !== 'workflow_dispatch' || run.file.path !== `.github/workflows/${settings.ciSource?.workflow}`) return [];
-  const merge = / · merge ([a-f0-9]{40}) · /.exec(run.displayTitle)?.[1];
+  const titles = value.row.checkRuns.nodes.filter(job => settings.requiredChecks.includes(job.name))
+    .flatMap(job => job.steps?.nodes ?? []).map(step => step.name).filter(name => name.startsWith('Verify candidate identity · '));
+  if (titles.length > 1) return [];
+  const title = titles.length ? titles[0].slice('Verify candidate identity · '.length) : run.displayTitle;
+  const merge = / · merge ([a-f0-9]{40}) · /.exec(title)?.[1];
   const id = /\/actions\/runs\/([1-9][0-9]*)$/.exec(run.url)?.[1];
-  return merge && id && run.displayTitle === mergeResultTitle(String(pr), merge, head, base) ? [{ ...value, merge, run: id }] : [];
+  return merge && id && title === mergeResultTitle(String(pr), merge, head, base, false) && [true, false].some(short => run.displayTitle === mergeResultTitle(String(pr), merge, head, base, short)) ? [{ ...value, merge, run: id }] : [];
 }
 
 function verifiedTuple(refs: unknown, tested: unknown, pair: { pr: number; head: string; base: string; merge: string }) {
