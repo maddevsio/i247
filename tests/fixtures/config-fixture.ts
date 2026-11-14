@@ -10,6 +10,7 @@ export function configuration(): FactoryConfig {
   config.projects.example.ci = { runners: 1, precedence: 'always', staleQueuedMinutes: 60, localCheck: 'full' };
   delete config.projects.example.operatingRules;
   delete config.projects.example.operational;
+  delete config.projects.example.sensors;
   delete config.projects.example.capacity.throttle;
   return config;
 }

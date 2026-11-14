@@ -36,6 +36,7 @@ export function configuration(): FactoryConfig {
   delete config.capacitySource;
   delete config.projects.example.operatingRules;
   delete config.projects.example.operational;
+  delete config.projects.example.sensors;
   delete config.projects.example.capacity.throttle;
   return config;
 }
