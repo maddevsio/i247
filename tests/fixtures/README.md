@@ -1,0 +1,64 @@
+# Owned test configuration
+
+`factory.yaml` is controlled test input, validated by the production schema. It
+is independent of the factory's operational `config/i247.yaml`; do not synchronize
+it when live roles, profiles, thresholds, labels, outcomes or timing change.
+Tests should change the inputs they own and keep exact behavior assertions.
+`fixture.ts` and `config-fixture.ts` retain their scenario-specific overrides.
+CI wait tests explicitly choose their clock policy.
+
+## Registry sweep for #486
+
+- `main.black-box-smoke.test.ts`: compare built help with the discovered command
+  catalog. Replay every owned success recording, require its schema and registered
+  verb, and preserve exact request assertions. New verbs do not require unrelated
+  recordings. `cli-help`, `cli-request` and registry tests already exercise
+  discovered registrations and per-command schemas.
+- `cli/cli.adr-task-context.test.ts`: own an accepted and a superseded ADR with
+  reciprocal links. Keep exact ID/title and area-filter assertions. ADR validation
+  already derives the repository record count from the directory.
+- `config/config-cli.check.test.ts`: validate controlled and example configuration
+  through the real CLI; keep unknown-key, wrong-type and reference failures strict.
+- Both configuration fixture loaders, label and task-status fixture loaders, and
+  direct readers in bootstrap/communication, supervisor bootstrap, profile input
+  validation, release admission, decision carry-over, PR state labels, task delivery
+  and throttle schema tests now read owned configuration. Their exact label,
+  outcome, profile, language and threshold assertions remain intact.
+- `ci/ci-wait.test.ts`: choose initial delay, cap and deadline explicitly for the
+  fake-clock scenarios instead of pinning inherited operational values.
+- `github/github-update-ownership.github-rule-refusals.test.ts`: remove the total
+  count of refusal statements; retain the refusal type policy in each module and
+  individual behavior/recovery assertions.
+- `github/github-inventory.j.github-boundary.test.ts`: scope concrete budget
+  fixture/cost assertions to owned inventory rows, including Make entry points.
+  A new non-GitHub verb need not add an unrelated GitHub recording.
+- Remaining label/outcome lists and counts describe controlled scenarios or owning
+  schema defaults. Workflow wiring assertions own their workflow contract. No
+  capacity test files were edited.
+
+## AC-01 scratch experiment
+
+Local branch `scratch/486-registry-additions` at `953f980d` contains these
+throwaway changes on top of the implementation:
+
+- `src/commands/scratch-probe/entry.ts` registers a new verb through the ordinary
+  directory mechanism, with optional project input and a controlled output.
+- `docs/adr/active/scratch-registry-probe.md` adds a valid accepted CLI-tagged ADR.
+- `src/config/config.ts` adds optional string `scratchProbe`; `config/i247.yaml`
+  sets it to `addition`.
+
+After `make build`, `npx vitest run --coverage=false` exercised 301 files / 2,219
+tests. It found the inventory-wide requirement above; 2,218 tests passed. After
+fixing that assertion, the final scratch recheck ran:
+
+```sh
+npx vitest run --coverage=false tests/main.black-box-smoke.test.ts \
+  tests/github/github-inventory.j.github-boundary.test.ts \
+  tests/cli/cli.adr-task-context.test.ts tests/config/config-cli.check.test.ts \
+  tests/ci/ci-wait.test.ts
+```
+
+All 5 files / 36 tests passed with the new verb, ADR and schema/config key present.
+The scratch additions are excluded from the implementation branch. Coverage is
+checked on the implementation by exact-revision CI; the throwaway verb has no
+own behavior coverage in this experiment.

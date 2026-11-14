@@ -1,5 +1,6 @@
 import * as ci from '../../src/ci/ci.js';
 import * as childProcess from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { waitForCi } from '../../src/ci/ci-wait.js';
 import { runCli } from '../../src/cli/cli.js';
@@ -7,7 +8,15 @@ import { scopedConfigFile, configuration, nativeCiEvidence, candidateSha } from 
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefing } from '../../src/output/briefing.js';
 
+// Timing scenarios own their policy instead of inheriting operational tuning.
 const fixtureFile = scopedConfigFile();
+const waitPolicy = { ciWaitInitialMs: 15000, ciWaitMaxMs: 60000, ciWaitTimeoutMs: 1800000 };
+function waitConfig() {
+  const config = configuration();
+  Object.assign(config.projects.example.policy, waitPolicy);
+  return config;
+}
+writeFileSync(fixtureFile.path, JSON.stringify(waitConfig()));
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
 const { run, jobs } = nativeCiEvidence();
@@ -28,7 +37,7 @@ it.each(['success', 'failure', 'cancelled'])('waits through discovery, queue and
   vi.mocked(childProcess.spawnSync).mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) } as ReturnType<typeof childProcess.spawnSync>);
   github('queued', null);
   const progress = vi.fn();
-  const waiting = waitForCi(configuration(), { project: 'example', sha: candidateSha }, progress);
+  const waiting = waitForCi(waitConfig(), { project: 'example', sha: candidateSha }, progress);
   await vi.advanceTimersByTimeAsync(15000);
   expect(progress).toHaveBeenCalledWith(expect.stringContaining('CI queued 15s'));
   github('in_progress', null);
@@ -118,7 +127,7 @@ it.each([
     if (slow) { vi.setSystemTime(start + 300); return evidence; }
     return { ...evidence, status: 'pending' };
   });
-  const waiting = waitForCi(configuration(), { project: 'example', sha: candidateSha }, vi.fn(), {
+  const waiting = waitForCi(waitConfig(), { project: 'example', sha: candidateSha }, vi.fn(), {
     initial: { ...evidence, status: 'pending' }, intervalMs: 100, timeoutMs,
   });
   await vi.advanceTimersByTimeAsync(timeoutMs);

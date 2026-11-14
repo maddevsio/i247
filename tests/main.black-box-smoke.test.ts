@@ -1,17 +1,21 @@
 import { availableParallelism } from 'node:os';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
+import { commandCatalog } from '../src/cli/command-catalog.js';
 import { readScenarios } from './fixtures/conformance/data.js';
 import { binaryVerbs, runScenario } from './fixtures/conformance/runner.js';
 import schemas from './fixtures/conformance/schemas.json' with { type: 'json' };
 
 // CI and capacity recordings include the workflow-wide occupancy report reads.
-it('runs each built verb once and validates success, response schema and recorded requests', async () => {
+it('runs each recorded verb once and validates success, response schema and recorded requests', async () => {
   const started = performance.now();
   const successes = readScenarios().filter(scenario => scenario.kind === 'success');
   const verbs = binaryVerbs();
-  expect(successes.map(scenario => scenario.verb).sort()).toEqual(verbs);
-  expect(Object.keys(schemas).sort()).toEqual(verbs);
+  expect(verbs).toEqual(commandCatalog.map(command => command.name).sort());
+  const recorded = successes.map(scenario => scenario.verb).sort();
+  expect(new Set(recorded).size).toBe(recorded.length);
+  expect(Object.keys(schemas).sort()).toEqual(recorded);
+  for (const verb of recorded) expect(verbs).toContain(verb);
   const queue = [...successes];
   const executed: string[] = [];
   const durations: Record<string, number> = {};
