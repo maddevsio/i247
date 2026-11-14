@@ -42,6 +42,7 @@ export const configSchema = z.strictObject({
       z.strictObject({ driver: z.literal('file').describe("Operational store implementation."), path: text.describe("Local overlay file outside git or under ignored .state/.") }),
       z.strictObject({ driver: z.literal('github-variables').describe("Operational store implementation.") }),
     ]).optional().describe("Selected operational value store."),
+    handover: z.strictObject({ driver: z.literal('github'), issue: z.number().int().positive().describe("Dedicated handover issue number in the project repository.") }).optional().describe("Visible role handover store; provision one issue per project."),
     ci: z.strictObject({
       runners: z.number().int().positive().default(1).meta({ operational: true, description: 'Available CI runner count.' }),
       precedence: z.enum(['always', 'cancel-when-saturated', 'never']).default('always').meta({ operational: true, description: 'When priority CI may displace queued ordinary runs.' }),
