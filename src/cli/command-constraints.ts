@@ -11,8 +11,10 @@ export const positiveSelector = z.string().regex(new RegExp(`^(?:[1-9][0-9]{0,14
 export function constrainCommand(command: string, schema: z.ZodObject) {
   if (command === 'config') return configCommandSchema(schema);
   if (command === 'adr') return adrCommandSchema(schema);
+  // Finding text admission belongs to the owner so status updates can omit it.
+  if (command === 'finding') return schema;
   const names = ['review', 'decide'].includes(command) ? ['notes', 'text']
-    : ['task-new', 'finding', 'task-update', 'task-decision'].includes(command) ? ['input-file', 'text']
+    : ['task-new', 'task-update', 'task-decision'].includes(command) ? ['input-file', 'text']
       : command === 'task-edit' ? ['input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'] : [];
   if (!names.length) return schema;
   return z.union(names.map(name => schema.extend({ [name]: schema.shape[name]!.nonoptional() })));

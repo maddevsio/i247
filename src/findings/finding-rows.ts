@@ -51,7 +51,8 @@ export function updateFindingRow(body: string, rowId: number | undefined, status
   }
   if (status) {
     requireRowTransition(row, status, now);
-    line = renderFindingRow(row.id, row.problem, row.seen, fix || row.fix, `${status} (${status === 'verifying' ? `runtime verified at ${now}; ` : ''}${safeEvidence})`);
+    const details = [status === 'verifying' ? `runtime verified at ${now}` : '', safeEvidence].filter(Boolean).join('; ');
+    line = renderFindingRow(row.id, row.problem, row.seen, fix || row.fix, `${status}${details ? ` (${details})` : ''}`);
   } else {
     line = renderFindingRow(row.id, row.problem, `${row.seen}<br>Occurrence at ${now}: ${safeEvidence}`, fix ? `${row.fix}, ${fix}` : row.fix, 'fixing');
   }
@@ -59,9 +60,12 @@ export function updateFindingRow(body: string, rowId: number | undefined, status
 }
 
 function requireRowTransition(row: ReturnType<typeof findingRows>[number], status: string, now: string) {
-  if (!(status === 'verifying' && row.state === 'verifying') && rowStates.indexOf(status as typeof rowStates[number]) !== rowStates.indexOf(row.state as typeof rowStates[number]) + 1) throw new Error('Invalid finding status transition');
+  if (!(status === 'verifying' && row.state === 'verifying') && rowStates.indexOf(status as typeof rowStates[number]) !== rowStates.indexOf(row.state as typeof rowStates[number]) + 1) {
+    const next = rowStates[rowStates.indexOf(row.state as typeof rowStates[number]) + 1] ?? 'none (closed; append an occurrence to reopen)';
+    throw new Error(`Invalid finding status transition ${row.state} → ${status}; next allowed: ${next}`);
+  }
   if (status === 'closed') {
-    const verified = /runtime verified at ([^\s;]+)/.exec(row.status);
+    const verified = /runtime verified at ([^\s;)]+)/.exec(row.status);
     const lastSeen = row.seen.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g) ?? [];
     const quietSince = verified ? Math.max(Date.parse(verified[1]), ...lastSeen.map(Date.parse)) : NaN;
     if (!Number.isFinite(quietSince) || Date.parse(now) - quietSince < 86400000) throw new Error('Closure requires runtime verification and 24 hours without recurrence');

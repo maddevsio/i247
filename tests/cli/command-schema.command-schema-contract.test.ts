@@ -16,7 +16,6 @@ it('preserves the safe-integer boundary in emitted JSON Schema and runtime valid
 const proseCases = [
   ['task-new', { project: 'i247', title: 'Task' }, 'input-file'],
   ['task-edit', { project: 'i247', issue: '287', state: 'auto' }, 'input-file'],
-  ['finding', { project: 'i247', class: 'race', title: 'Finding' }, 'input-file'],
   ['review', { project: 'i247', issue: '287', pr: '327', verdict: 'approve' }, 'notes'],
   ['decide', { project: 'i247', issue: '287', pr: '327', verdict: 'accept' }, 'notes'],
   ['task-update', { project: 'i247' }, 'input-file'],
@@ -44,4 +43,10 @@ it('preserves metadata-only edit requests in both schemas', () => {
     expect(edit.safeParse(payload).success).toBe(true);
     expect(schemas.commandSchema('task-edit').safeParse({ ...payload, role: 'coordinator', session: 'trusted' }).success).toBe(true);
   }
+});
+
+it('defers finding text admission to the owner for status-only updates', () => {
+  const payload = { project: 'i247', class: 'race', title: 'Finding', row: '1', status: 'fixing' };
+  expect(z.fromJSONSchema(schemas.schemaDocument('finding').input).safeParse(payload).success).toBe(true);
+  expect(schemas.commandSchema('finding').safeParse({ ...payload, role: 'coordinator', session: 'trusted' }).success).toBe(true);
 });
