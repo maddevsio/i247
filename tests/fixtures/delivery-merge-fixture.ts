@@ -1,3 +1,4 @@
+import liveRun from './workflow-run-live.json' with { type: 'json' };
 import * as child from 'node:child_process';
 import { vi } from 'vitest';
 import { githubFixture } from './github-fixture.js';
@@ -20,7 +21,8 @@ export function prepareConcurrent(onBase = false) {
   // Real GitHub shape: custom refs are invisible and the potential merge can have an old base.
   Object.assign(pull, { potentialMergeCommit: { oid: 'c'.repeat(40), parents: page([{ oid: 'e'.repeat(40) }, { oid: f.pull.head.sha }]) } });
   const suites = pull.commits.nodes[0].commit.checkSuites;
-  Object.assign(suites.nodes[0].workflowRun, { displayTitle: mergeResultTitle('17', retainedMerge, f.pull.head.sha, f.pull.base.sha), event: 'WORKFLOW_DISPATCH', url: 'https://github.com/maddevsio/i247/actions/runs/42' });
+  // Preserve the live event and metadata; substitute only fixture-bound identities.
+  Object.assign(suites.nodes[0].workflowRun, structuredClone(liveRun.workflowRun), { displayTitle: mergeResultTitle('17', retainedMerge, f.pull.head.sha, f.pull.base.sha), url: 'https://github.com/maddevsio/i247/actions/runs/42' });
   if (onBase) { Object.assign(data.repository.defaultBranchRef.target, { checkSuites: suites }); pull.commits.nodes[0].commit.checkSuites = page([]); }
   const evidence = nativeCiEvidence();
   if (onBase) evidence.jobs[0].head_sha = f.pull.base.sha;

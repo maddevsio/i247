@@ -1,0 +1,18 @@
+{
+  "repository": "maddevsio/i247",
+  "base": "0be15cd1d5edf4c4d67bc62f7129b4ab000fd18b",
+  "workflowRun": {
+    "displayTitle": "PR #415 · merge cdd92619dcf82b27498d17b898a099750dbce204 · head 947416932ecf7e618037c2b6e479985dea25ee45 · base 0be15cd1d5edf4c4d67bc62f7129b4ab000fd18b · Checks",
+    "url": "https://github.com/maddevsio/i247/actions/runs/43540854960",
+    "event": "workflow_dispatch",
+    "runAttempt": 1,
+    "createdAt": "2026-11-14T01:29:08Z",
+    "updatedAt": "2026-11-14T01:31:45Z",
+    "file": {
+      "path": ".github/workflows/check.yml"
+    },
+    "workflow": {
+      "name": "Check"
+    }
+  }
+}

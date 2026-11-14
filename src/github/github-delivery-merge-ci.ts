@@ -43,7 +43,7 @@ function observeMergeCi(settings: ReadinessConfig, pr: number, payload: unknown)
 
 function mergeClaim(settings: ReadinessConfig, pr: number, head: string, base: string, value: { row: z.infer<typeof suite>; head: string }) {
   const run = value.row.workflowRun;
-  if (value.row.app?.slug !== 'github-actions' || !run || run.event !== 'WORKFLOW_DISPATCH' || run.file.path !== `.github/workflows/${settings.ciSource?.workflow}`) return [];
+  if (value.row.app?.slug !== 'github-actions' || !run || run.event !== 'workflow_dispatch' || run.file.path !== `.github/workflows/${settings.ciSource?.workflow}`) return [];
   const merge = / · merge ([a-f0-9]{40}) · /.exec(run.displayTitle)?.[1];
   const id = /\/actions\/runs\/([1-9][0-9]*)$/.exec(run.url)?.[1];
   return merge && id && run.displayTitle === mergeResultTitle(String(pr), merge, head, base) ? [{ ...value, merge, run: id }] : [];

@@ -8,8 +8,10 @@ import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { VerbRefusal } from '../../src/cli/verb-refusal.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
-it.each([false, true])('verifies REST factory refs, parents and jobs in four requests/two rounds (base run=%s)', onBase => {
+it.each([false, true])('verifies the recorded lowercase event in four requests/two rounds (base run=%s)', onBase => {
   const fixture = prepareConcurrent(onBase);
+  const suites = onBase ? fixture.data.repository.defaultBranchRef.target.checkSuites : fixture.data.repository.pullRequest.commits.nodes[0].commit.checkSuites;
+  expect(suites.nodes[0].workflowRun.event).toBe('workflow_dispatch');
   const lines: string[] = [];
   assertBudget('delivery merge-result readiness snapshot', () => progress.withPhaseProgress('deliver', () => {
     progress.commandPhase('readiness');
@@ -75,7 +77,7 @@ function corruptClaim(data: ReturnType<typeof prepareConcurrent>['data'], failur
   }
   if (failure === 'missing-merge') Object.assign(run, { displayTitle: 'PR #17 · Checks' });
   if (failure === 'id') run.url = 'https://example.com/unknown';
-  if (failure === 'event') run.event = 'PUSH';
+  if (failure === 'event') run.event = 'push';
   if (failure === 'workflow') run.file.path = 'other';
   if (failure === 'app') suites.nodes[0].app.slug = 'other';
   if (failure === 'run') Object.assign(suites.nodes[0], { workflowRun: null });
