@@ -98,3 +98,19 @@ it('reserves steer for justified urgent cases and renders the canonical rule exa
     for (const output of [source, rendered(source)]) expect(output.split(rule.text)).toHaveLength(2);
   }
 });
+
+it('installs bounded silent send recovery in every role briefing and format', () => {
+  const config = configuration();
+  for (const role of Object.keys(config.roles)) {
+    const source = bootstrap.startupContext(config, role, 'example');
+    const hook = JSON.parse(source).communicationWorkaround;
+    for (const phrase of ['stable clientRequestId on every initial t3_thread_send',
+      'If the original send had no clientRequestId, never retry it; report delivery unknown',
+      'send that had a clientRequestId', 'retry once silently', 'identical arguments and clientRequestId',
+      'Do not report the first failure', 'Report only a second failure', 'both tool item IDs',
+      'delivery unknown', 'do not retry again', 'owner stop/pause always takes precedence']) {
+      expect(hook).toContain(phrase);
+    }
+    expect(rendered(source)).toContain(hook);
+  }
+});
