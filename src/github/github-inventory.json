@@ -73,14 +73,14 @@
     "verb": "ci-status",
     "fixture": "tests/cli/cli.github-inventory-ci.test.ts",
     "scenario": "pinned exact-head CI",
-    "REST": 3,
+    "REST": 8,
     "GraphQL": 0,
-    "coreCost": 3,
+    "coreCost": 8,
     "coreUnknown": false,
     "graphqlCost": 0,
     "graphqlUnknown": false,
     "estimatedGraphqlCost": 0,
-    "secondaryCost": 3,
+    "secondaryCost": 8,
     "writes": 0
   },
   {

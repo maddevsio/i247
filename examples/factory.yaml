@@ -14,6 +14,7 @@ projects:
       # always, cancel-when-saturated or never.
       precedence: always
       # full runs make check; quick runs the configured local subset.
+      staleQueuedMinutes: 60 # Queued runs older than this count only if they have jobs.
       localCheck: full
     # Validate composition without changing the reviewed head; alternative: head-contains-base.
     delivery:

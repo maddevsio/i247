@@ -7,7 +7,7 @@ export function configuration(): FactoryConfig {
   config.projects = { example: config.projects.i247 ?? config.projects.example };
   Object.assign(config.projects.example, { delivery: { freshness: 'head-contains-base' } });
   Object.assign(config.projects.example.githubReadiness!, { delivery: config.projects.example.delivery });
-  config.projects.example.ci = { runners: 1, precedence: 'always', localCheck: 'full' };
+  config.projects.example.ci = { runners: 1, precedence: 'always', staleQueuedMinutes: 60, localCheck: 'full' };
   delete config.projects.example.operatingRules;
   delete config.projects.example.operational;
   delete config.projects.example.capacity.throttle;

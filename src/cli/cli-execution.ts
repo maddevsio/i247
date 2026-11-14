@@ -2,6 +2,7 @@ import { authorize } from '../config/authorization.js';
 import { throttleCapacity } from '../throttle/throttle-runtime.js';
 import { loadConfig } from '../config/config-file.js';
 import * as cliOutput from '../output/cli.js';
+import * as occupancy from '../ci/ci-occupancy.js';
 import { VerbRefusal } from './verb-refusal.js';
 import { requireReleasedWriter } from '../github/writer-release.js';
 import { consumeCapacityReset } from '../capacity/capacity-reset.js';
@@ -14,7 +15,7 @@ export function showCliCapacity(context: CliContext) {
   if (!values.config || values.db !== undefined || positionals.length !== 1) throw new VerbRefusal('capacity requires config; no database or extra arguments');
   const config = loadConfig(values.config);
   authorize(config, { role: values.role ?? config.topology.coordinator, sessionId: values.session ?? 'operator' }, 'capacity.snapshot');
-  return throttleCapacity(config, values.project).then(snapshot => { output(snapshot, () => cliOutput.renderCapacity(snapshot)); });
+  return throttleCapacity(config, values.project).then(snapshot => { const result = { ...snapshot, ci_occupancy: occupancy.ciOccupancyReport(config, values.project) }; output(result, () => cliOutput.renderCapacity(result)); });
 
 }
 

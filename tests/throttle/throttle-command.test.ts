@@ -1,3 +1,4 @@
+import * as observation from '../../src/pr/pr-observation.js';
 import { writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as board from '../../src/board/board.js';
@@ -8,6 +9,7 @@ let scenario: ReturnType<typeof throttleScenario>;
 let path: string;
 let config: ReturnType<typeof throttleScenario>['config'];
 beforeEach(() => {
+  vi.spyOn(observation, 'github').mockReturnValue({ total_count: 0, workflow_runs: [] });
   scenario = throttleScenario(4); path = scenario.directory + '/config.json';
   config = scenario.config;
   writeFileSync(path, JSON.stringify(config));

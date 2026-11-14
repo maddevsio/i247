@@ -23,6 +23,7 @@ it('enumerates the current schema with defaults, descriptions and exact operatio
   expect(new Set(rows.map(row => row.key)).size).toBe(rows.length);
   const row = (key: string) => rows.find(item => item.key === key);
   expect(row('projects.*.ci.runners')).toMatchObject({ type: 'integer', default: '1', operational: 'yes', description: 'Available CI runner count.' });
+  expect(row('projects.*.ci.staleQueuedMinutes')).toMatchObject({ default: '60', operational: 'no' });
   expect(row('projects.*.ci.localCheck')).toMatchObject({ default: '"full"', operational: 'no' });
   expect(row('projects.*.capacity.throttle.providers.*.windows')).toMatchObject({ type: 'array', operational: 'yes' });
   expect(row('projects.*.operational.path')).toMatchObject({ type: 'string' });
