@@ -1,3 +1,4 @@
+import { acEvidence } from '../pr/pr-body-input.js';
 import { upgradeRequirements } from './github-requirements.js';
 import { repositoryAlias } from './repository-alias.js';
 import type { Actor } from '../config/authorization.js';
@@ -22,7 +23,7 @@ export const sliceSchema = z.looseObject({ issue: z.number().int().positive(), p
   reason: text, next: text, trigger: text });
 const resultSchema = z.looseObject({ id: text, verdict: z.enum(['passed', 'failed', 'pending', 'blocked', 'unknown']), summary: text,
   evidence: z.array(reference).max(20) }).refine(result => result.verdict !== 'passed' || result.evidence.length > 0, 'Passed result requires evidence');
-export const progressSchema = z.strictObject({ sha, reason: text, next: text, trigger: text, evidence: z.array(reference).max(20),
+export const progressSchema = z.strictObject({ notes: z.string().optional(), acEvidence: acEvidence.optional(), sha, reason: text, next: text, trigger: text, evidence: z.array(reference).max(20),
   requirementsHash: z.string().regex(/^[a-f0-9]{64}$/).optional(), role: text.optional(), sessionId: text.optional(), assignmentId: text.optional(), operationId: text.optional(), workCycle: z.number().int().positive().optional(), outcomes: z.array(resultSchema).max(30).optional(),
   slices: z.array(sliceSchema).max(5).refine(values => new Set(values.map(v => v.issue)).size === values.length, 'Duplicate progress slice'), at: z.iso.datetime() });
 const assignmentSchema = z.looseObject({ id: text, owner: text, role: text, sessionId: text, workCycle: z.number().int().positive(),

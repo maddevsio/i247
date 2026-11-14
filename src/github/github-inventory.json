@@ -143,15 +143,15 @@
     "verb": "task-decision",
     "fixture": "tests/cli/cli.github-inventory-raw.test.ts",
     "scenario": "raw scoped decision",
-    "REST": 32,
+    "REST": 31,
     "GraphQL": 0,
-    "coreCost": 32,
+    "coreCost": 31,
     "coreUnknown": false,
     "graphqlCost": 0,
     "graphqlUnknown": false,
     "estimatedGraphqlCost": 0,
-    "secondaryCost": 52,
-    "writes": 5
+    "secondaryCost": 47,
+    "writes": 4
   },
   {
     "verb": "verify",
@@ -266,18 +266,18 @@
     "writes": 2
   },
   {
-    "verb": "task-result",
+    "verb": "task-impl",
     "fixture": "tests/github/github-graphql.task-verb-observations.test.ts",
     "scenario": "publish result",
-    "REST": 32,
+    "REST": 31,
     "GraphQL": 0,
-    "coreCost": 32,
+    "coreCost": 31,
     "coreUnknown": false,
     "graphqlCost": 0,
     "graphqlUnknown": false,
     "estimatedGraphqlCost": 0,
-    "secondaryCost": 52,
-    "writes": 5
+    "secondaryCost": 47,
+    "writes": 4
   },
   {
     "verb": "review",
@@ -325,43 +325,43 @@
     "verb": "deliver",
     "fixture": "tests/github/github-graphql.task-verb-observations.test.ts",
     "scenario": "deliver with 0 peer PRs",
-    "REST": 21,
+    "REST": 19,
     "GraphQL": 6,
-    "coreCost": 21,
+    "coreCost": 19,
     "coreUnknown": false,
     "graphqlCost": 4,
     "graphqlUnknown": true,
     "estimatedGraphqlCost": 4,
-    "secondaryCost": 47,
-    "writes": 5
+    "secondaryCost": 41,
+    "writes": 4
   },
   {
     "verb": "deliver",
     "fixture": "tests/github/github-graphql.task-verb-observations.test.ts",
     "scenario": "deliver with 1 peer PRs",
-    "REST": 21,
+    "REST": 19,
     "GraphQL": 7,
-    "coreCost": 21,
+    "coreCost": 19,
     "coreUnknown": false,
     "graphqlCost": 4,
     "graphqlUnknown": true,
     "estimatedGraphqlCost": 5,
-    "secondaryCost": 52,
-    "writes": 6
+    "secondaryCost": 46,
+    "writes": 5
   },
   {
     "verb": "deliver",
     "fixture": "tests/github/github-graphql.task-verb-observations.test.ts",
     "scenario": "deliver with 3 peer PRs",
-    "REST": 21,
+    "REST": 19,
     "GraphQL": 7,
-    "coreCost": 21,
+    "coreCost": 19,
     "coreUnknown": false,
     "graphqlCost": 4,
     "graphqlUnknown": true,
     "estimatedGraphqlCost": 5,
-    "secondaryCost": 52,
-    "writes": 6
+    "secondaryCost": 46,
+    "writes": 5
   },
   {
     "verb": "task-new",
@@ -437,14 +437,14 @@
     "verb": "deliver-queue",
     "fixture": "tests/ci/ci.github-inventory-queue.test.ts",
     "scenario": "queue one ready candidate",
-    "REST": 36,
+    "REST": 37,
     "GraphQL": 9,
-    "coreCost": 36,
+    "coreCost": 37,
     "coreUnknown": false,
     "graphqlCost": 7,
     "graphqlUnknown": true,
     "estimatedGraphqlCost": 7,
-    "secondaryCost": 69,
+    "secondaryCost": 70,
     "writes": 6
   },
   {

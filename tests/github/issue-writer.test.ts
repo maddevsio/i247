@@ -51,7 +51,7 @@ it('names the trusted writer identity and age on contention, keeping refusal imm
   const { commandWaiting, withPhaseProgress } = await import('../../src/cli/command-progress.ts');
   const output = vi.fn();
   vi.spyOn(process.stderr, 'write').mockImplementation(line => { output(line); return true; });
-  withPhaseProgress('task-result', () => withIssueWriter('owner/repo', 8, () => {
+  withPhaseProgress('task-impl', () => withIssueWriter('owner/repo', 8, () => {
     expect(() => withIssueWriter('owner/repo', 8, () => undefined)).toThrow('Writer busy');
   }), { owner: 'implementer/actual-session' });
   expect(output).toHaveBeenCalledWith(expect.stringContaining('owner implementer/actual-session; age'));

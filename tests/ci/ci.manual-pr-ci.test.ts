@@ -35,7 +35,7 @@ it('repeated missing-current-CI checks publish guidance but never submit duplica
   for (let count = 0; count < 2; count++) {
     const result = observe();
     expect(result).toMatchObject({ ready: false, ci: { state: 'needs-ci', sha: candidateSha, ref: 'feature' } });
-    expect(f.pull.body).toContain('Current-SHA native CI: needs-ci');
+    expect(f.pull.body).toContain('- [ ] Full CI green');
     expect(result.ci?.command).toContain(`--sha '${candidateSha}' --ref 'feature'`);
   }
   onlyCiReads();
@@ -56,7 +56,7 @@ it('waits for the existing current pending run and suggests explicit retries onl
   wire.run.status = 'in_progress';
   wire.jobs[0].status = 'in_progress';
   for (let count = 0; count < 2; count++) expect(observe()).toMatchObject({ ready: false, ci: { state: 'wait', command: null, run: wire.run.html_url } });
-  expect(f.pull.body).toContain('Wait for this existing run');
+  expect(f.pull.body).toContain('- [ ] Full CI green');
   wire.run.status = 'completed';
   wire.jobs[0].status = 'completed';
   for (const conclusion of ['failure', 'cancelled']) {
@@ -108,7 +108,7 @@ it('reports new pending evidence after publication and reuses the completed atte
 it('direct publication uses verified workflow evidence even when a named check claims green', () => {
   runs = [];
   expect(publishReadiness(readinessForIssue(f.config.projects.example.githubReadiness!, 8), 17, candidateSha).changed).toBe(true);
-  expect(f.pull.body).toContain('configured workflow: no-run');
+  expect(f.pull.body).toContain('- [ ] Full CI green');
   expect(f.pull.body).not.toContain('✅ passed');
   onlyCiReads();
 });

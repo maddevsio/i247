@@ -66,7 +66,7 @@ it('resumes after carry-over publication without repeating merge preparation or 
   await withQueueRoot(async () => {
     add(1); queueState.behind.add(1); queueState.prepareMerge = true; queueState.cleanBaseMerge = true; queueState.failure = 'carry-publication';
     expect((await run()).skipped).toBe(1);
-    expect(queueState.pulls.get(1)!.body).toContain('carried from'); expect(queueState.merged).toEqual([]);
+    expect(queueState.pulls.get(1)!.body).toContain('- [ ] Independent review passed'); expect(queueState.merged).toEqual([]);
     queueState.failure = ''; expect((await run()).delivered).toBe(1);
     expect(queueState.merged).toEqual([1]); expect(queueState.dispatches).toEqual([]);
     expect(vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'git' && call[1]?.[0] === 'commit-tree')).toHaveLength(1);

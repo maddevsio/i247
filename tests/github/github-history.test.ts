@@ -79,7 +79,7 @@ function receiptRetentionCases() {
 
   it('keeps #154 unfinished command receipts and their references at the 30-to-31 boundary', () => {
     const state = canonicalState();
-    const command = commandReceipt({ role: 'implementer', sessionId: 'worker' }, { verb: 'task-result', issue: 8, pr: 17, head: candidateSha, alias: 'implementer-8', recovery: 'referenced' }, { result: 'original' }, bodyTime);
+    const command = commandReceipt({ role: 'implementer', sessionId: 'worker' }, { verb: 'task-impl', issue: 8, pr: 17, head: candidateSha, alias: 'implementer-8', recovery: 'referenced' }, { result: 'original' }, bodyTime);
     const finished = structuredClone(command);
     finished.id = 'completed-command';
     finishCommand(finished, bodyTime, 0);

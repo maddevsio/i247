@@ -14,7 +14,7 @@ it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary 
     assign('implementer', data.actors.implementer.sessionId);
   }
   expect(verbState.f.state().assignment!.scope).toEqual(protocol === 'legacy' ? ['SCOPE'] : ['SCOPE', 'REVIEW', 'ACCEPTANCE', 'CI']);
-  run('task-result', { pr: 17, summary: 'Bounded primary result' });
+  run('task-impl', { pr: 17, summary: 'Bounded primary result' });
   assign();
   expect(verbState.f.state().decisionAssignments[0].scope).toEqual(['REVIEW']);
   review(); assign('acceptor');
@@ -27,7 +27,7 @@ it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary 
 
 
 it('rejects a wrongly scoped review and recovers through release and reassign, including an existing receipt', () => {
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   assign();
   const wrong = verbState.f.state(); wrong.decisionAssignments[0].scope = ['SCOPE']; verbState.f.setState(wrong);
   expect(() => review('changes')).toThrow('no current-cycle review criterion');
@@ -41,7 +41,7 @@ it('rejects a wrongly scoped review and recovers through release and reassign, i
 
 
 it('refuses review success on retry when the configured review criterion or decision role is removed', () => {
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   assign(); review();
   const settings = verbState.f.config.projects.example.githubReadiness!;
   delete settings.decisionRoles;

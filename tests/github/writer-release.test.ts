@@ -65,7 +65,7 @@ it('blocks every publishing CLI route before GitHub access and leaves reads avai
   vi.mocked(processes.spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof processes.spawnSync>);
   const delivery = vi.spyOn(queue, 'deliverQueue').mockResolvedValue({ kind: 'deliver-queue', project: 'example', entries: [], delivered: 0, skipped: 0, remaining: 0 });
   try {
-    for (const command of ['deliver-queue', 'task-assign', 'task-reconcile', 'task-start', 'task-result', 'review', 'decide', 'task-release', 'task-ready', 'deliver', 'task-edit', 'task-new', 'github-call', 'pr-status-update', 'pr-check', 'task-deliver']) {
+    for (const command of ['deliver-queue', 'task-assign', 'task-reconcile', 'task-start', 'task-impl', 'review', 'decide', 'task-release', 'task-ready', 'deliver', 'task-edit', 'task-new', 'github-call', 'pr-status-update', 'pr-check', 'task-deliver']) {
       const input = (command === 'github-call' ? {} : schemaDocument(command).input) as { required?: string[]; anyOf?: { required?: string[] }[] };
       const required = input.anyOf?.[0]?.required ?? input.required ?? [];
       const fields = required.filter(key => !['config', 'project', 'role', 'session'].includes(key)).flatMap(key => [`--${key}`, key === 'verdict' ? 'approve' : '1']);

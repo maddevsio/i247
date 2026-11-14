@@ -12,7 +12,7 @@ export function prIntegration(pull: { mergeable?: boolean | null; mergeable_stat
   const conflict = pull.mergeable === false || pull.mergeable_state === 'dirty';
   const update = behind !== null && behind > 0 || pull.mergeable_state === 'behind';
   if (conflict || update && strategy === 'head-contains-base') return { criterion: conflict ? `⚠ conflicts with ${base}` : `behind ${base}`, owner,
-    next: `merge origin/${base} and resolve conflicts; rerun CI, task-result` };
+    next: `merge origin/${base} and resolve conflicts; rerun CI, task-impl` };
   if (pull.mergeable !== true || pull.mergeable_state === 'unknown') return { criterion: '❔ mergeability unknown', owner,
     next: 'Observe PR mergeability again before delivery' };
   return null;

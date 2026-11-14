@@ -11,16 +11,16 @@ it.each(['pending', 'published'])('refuses the second writer during the result %
   let observed = false;
   verbState.f.afterWrite(endpoint => {
     if (observed || !endpoint.endsWith('/issues/8')) return;
-    const receipt = verbState.f.state().requests.find(r => r.command?.verb === 'task-result');
+    const receipt = verbState.f.state().requests.find(r => r.command?.verb === 'task-impl');
     if (receipt?.publication?.status !== status || receipt.command!.finishedAt !== null) return;
     observed = true;
     const before = verbState.f.calls.filter(c => c.patch).length;
-    expect(() => review()).toThrow(`wait for implementer-8 task-result ${receipt.id} to finish since`);
+    expect(() => review()).toThrow(`wait for implementer-8 task-impl ${receipt.id} to finish since`);
     expect(verbState.f.calls.filter(c => c.patch)).toHaveLength(before);
     expect(verbState.comments).toHaveLength(0);
     expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.projects.example.githubReadiness!, 8).commands.find(r => r.requestId === receipt.id)).toMatchObject({ finishedAt: null });
   });
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   expect(observed).toBe(true);
   verbState.f.afterWrite();
   review();
@@ -38,10 +38,10 @@ it('runs the synthetic issue → assign → start → result → review → deli
   expect(assign('implementer', data.actors.implementer.sessionId).requestId).toBe(assignment.requestId);
   run('task-start'); run('task-start');
   expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenCalledWith('maddevsio/i247', 8, verbState.f.state().assignment!.id, data.actors.implementer, undefined, undefined);
-  const result = run('task-result', { pr: 17, summary: 'Verified implementation' });
+  const result = run('task-impl', { pr: 17, summary: 'Verified implementation' });
   expect(verbState.f.state().progress?.evidence).toContain('https://github.com/run/42');
   verbState.f.checks[0].conclusion = 'failure';
-  expect(run('task-result', { pr: 17, summary: 'Verified implementation' }).requestId).toBe(result.requestId);
+  expect(run('task-impl', { pr: 17, summary: 'Verified implementation' }).requestId).toBe(result.requestId);
   expect(verbState.f.state().progress?.evidence).toContain('https://github.com/run/42');
   verbState.f.checks[0].conclusion = 'success';
   assign(); assign();
@@ -67,16 +67,19 @@ it('runs the synthetic issue → assign → start → result → review → deli
 it('retains progress across publication failure and resumes the same command after restart', () => {
   run('task-start');
   verbState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('Outage'); });
-  expect(() => run('task-result', { pr: 17, summary: 'Done' })).toThrow('Publication pending');
-  const id = verbState.f.state().requests.at(-1)!.id;
+  expect(() => run('task-impl', { pr: 17, summary: 'Done' })).toThrow('Publication pending');
+  const interrupted = verbState.f.state();
+  const id = interrupted.requests.at(-1)!.id;
+  interrupted.requests.at(-1)!.command!.verb = 'task-result';
+  verbState.f.setState(interrupted);
   verbState.f.hook();
-  expect(run('task-result', { pr: 17, summary: 'Done' }).requestId).toBe(id);
+  expect(run('task-impl', { pr: 17, summary: 'Done' }).requestId).toBe(id);
   expect(verbState.f.state().requests).toHaveLength(2);
 });
 
 
 it('recovers an uncertain comment POST by reading back and writes CHANGES canonically', () => {
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   assign(); verbState.uncertain = 'comment';
   expect(() => review('changes')).toThrow('uncertain');
   const started = verbState.f.state().requests.findLast(r => r.command?.verb === 'review')!;
@@ -93,7 +96,7 @@ it('recovers an uncertain comment POST by reading back and writes CHANGES canoni
 
 
 it('requires comment readback and rejects a head change between decision and comment', () => {
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   assign(); verbState.readback = false;
   expect(() => review()).toThrow('comment readback');
   verbState.readback = true; review();
@@ -130,7 +133,7 @@ it('enforces roles, ownership, configured contracts, response identity and unamb
   expect(() => review()).toThrow('owned');
   expect(() => run('task-release', { targetRole: 'missing' }, data.actors.coordinator)).toThrow('Exactly one');
   verbState.f.pull.number = 99;
-  expect(() => run('task-result', { pr: 17, summary: 'Done' })).toThrow('another PR');
+  expect(() => run('task-impl', { pr: 17, summary: 'Done' })).toThrow('another PR');
   verbState.f.issues.get(8)!.number = 99;
   expect(() => run('task-start')).toThrow('another issue');
   delete verbState.f.config.projects.example.githubReadiness;
@@ -141,18 +144,18 @@ it('enforces roles, ownership, configured contracts, response identity and unamb
 it('handles absent metadata, result without green CI and coordinator decision role assignment', () => {
   verbState.f.issues.get(8)!.body = '## New task\n';
   assign('implementer', data.actors.implementer.sessionId);
-  expect(() => assign('acceptor')).toThrow('Current task-result');
-  run('task-result', { pr: 17, summary: 'Initial result' }); assign(); review(); assign('acceptor');
+  expect(() => assign('acceptor')).toThrow('Current task-impl');
+  run('task-impl', { pr: 17, summary: 'Initial result' }); assign(); review(); assign('acceptor');
   expect(verbState.f.state().decisionAssignments.at(-1)!.role).toBe('acceptor');
   verbState.f.checks[0].conclusion = 'failure';
-  run('task-result', { pr: 17, summary: 'Implemented, CI needs investigation' });
+  run('task-impl', { pr: 17, summary: 'Implemented, CI needs investigation' });
   expect(verbState.f.state().progress?.evidence).toHaveLength(1);
 });
 
 
 it('blocks delivery before readiness and recovers merge/closure failures without a duplicate merge', () => {
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow(ownerVerbRefusal.VerbRefusal);
-  run('task-result', { pr: 17, summary: 'Done' });
+  run('task-impl', { pr: 17, summary: 'Done' });
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('open, ready');
   verbState.f.pull.draft = false;
   verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Fix CI', requiredForDelivery: true });

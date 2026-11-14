@@ -68,8 +68,8 @@ it('skips request validation only for discovery, compatibility tools and parse-o
 });
 
 it('declares object outputs with additive facts, required result fields and inventory rows', () => {
-  expect(commandOutputSchema('task-result').safeParse({ command: 'task-result', alias: 'worker', next: 'inspect', future: { fact: true } }).success).toBe(true);
-  expect(commandOutputSchema('task-result').safeParse({}).success).toBe(false);
+  expect(commandOutputSchema('task-impl').safeParse({ command: 'task-impl', alias: 'worker', next: 'inspect', future: { fact: true } }).success).toBe(true);
+  expect(commandOutputSchema('task-impl').safeParse({}).success).toBe(false);
   expect(commandOutputSchema('board').safeParse({ tasks: [] }).success).toBe(true);
   expect(commandOutputSchema('github-inventory').safeParse([{ verb: 'board', REST: 1 }]).success).toBe(true);
 });
@@ -116,13 +116,13 @@ it('returns one sanitized refusal line for malformed stdin and schema violations
 
 it('validates the documented JSON write payload independently of trusted startup identity', () => {
   const payload = { project: 'i247', issue: '287', pr: '327', summary: 'Verified result' };
-  const input = z.fromJSONSchema(schemaDocument('task-result').input);
+  const input = z.fromJSONSchema(schemaDocument('task-impl').input);
   expect(input.safeParse(payload).success).toBe(true);
   expect(input.safeParse({ ...payload, role: 'implementer', session: 'forged' }).success).toBe(false);
   const temp = temporaryDirectory('payload-identity-');
   try {
     const file = join(temp.path, 'payload.json'); fs.writeFileSync(file, JSON.stringify(payload));
-    expect(requestValues('task-result', { input: file, role: 'implementer', session: 'trusted' }, ['task-result'])).toEqual({ ...payload, role: 'implementer', session: 'trusted' });
+    expect(requestValues('task-impl', { input: file, role: 'implementer', session: 'trusted' }, ['task-impl'])).toEqual({ ...payload, role: 'implementer', session: 'trusted' });
   } finally { temp.remove(); }
 });
 

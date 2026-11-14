@@ -40,7 +40,7 @@ export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr 
   if (recovery) return { ...base, ...recovery };
   if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: 'Wait for this existing run; do not dispatch a duplicate' };
   const dispatch = dispatchSuggestion(evidence, ref, pr);
-  if (evidence.reason === 'merge_result_base_stale') return { ...base, state: 'stale-merge-base', command: dispatch, inspect: null, next: 'Explicitly dispatch a factory merge for the current base and unchanged PR head; retain task-result, review and acceptance' };
+  if (evidence.reason === 'merge_result_base_stale') return { ...base, state: 'stale-merge-base', command: dispatch, inspect: null, next: 'Explicitly dispatch a factory merge for the current base and unchanged PR head; retain task-impl, review and acceptance' };
   if (evidence.status === 'failure' || evidence.status === 'cancelled') return { ...base, ...retryNext(evidence, dispatch) };
   if ((evidence.status === 'no-run' || evidence.status === 'stale') && ref) return { ...base, state: 'needs-ci', inspect: null,
     command: dispatch,
@@ -71,7 +71,7 @@ function retryNext(evidence: ReturnType<typeof ciSnapshot>, command: string | nu
 }
 
 function missingNext(evidence: ReturnType<typeof ciSnapshot>, pr: string) {
-  if (evidence.identity === 'merge-result') return 'CI operator: dispatch the current merge result; retain task-result, review and acceptance';
+  if (evidence.identity === 'merge-result') return 'CI operator: dispatch the current merge result; retain task-impl, review and acceptance';
   return pr ? `After make ${evidence.local_check ?? 'check'} locally, explicitly dispatch the current ref with this expected SHA; never rerun an old SHA as proof` : 'Supply PR=N to ci-status before requesting CI';
 }
 

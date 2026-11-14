@@ -1,3 +1,4 @@
+import { bodyFacts } from './pr-body-facts.js';
 import { publicationFacts, publicationSummary, pullDisposition } from './pr-publication-facts.js';
 import { createHash } from 'node:crypto';
 import { ciNext, ciSnapshot } from '../ci/ci.js';
@@ -16,7 +17,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   const ownership = readinessOwner(metadata);
   const recommendation = readinessRecommendation(first);
   return { version: 1, kind: 'pr-readiness', repository: config.repository, pr: facts.pull.number,
-    strategy: config.delivery.freshness, scope: config.scopeLabel, bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: ownership.cycle,
+    body: bodyFacts(config, facts), strategy: config.delivery.freshness, scope: config.scopeLabel, bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: ownership.cycle,
     disposition: pullDisposition(facts.pull),
     owner: ownership.owner,
     wait: recommendation.wait,
@@ -24,6 +25,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
     workerDeclaration: report ? { reason: report.reason, next: report.next } : null,
     publication: publicationSummary(pending, superseded),
     readiness: recommendation.readiness,
+    finalChecks: rows.map(row => ({ source: row.source, refs: row.refs, passed: row.verdict === 'passed' && (row.source === 'ci' || metadata!.decisions.some(decision => decision.sha === facts.pull.head.sha && decision.scope.includes(row.id))) })),
     stateLabel: prStateLabel(config, facts, rows), rows, blockers };
 }
 
@@ -53,7 +55,7 @@ function appendIntegrationBlockers(config: ReadinessConfig, facts: PrObservation
   const integration = prIntegration(facts.pull, facts.behind, metadata?.assignment?.owner, config.delivery.freshness);
   if (!facts.pull.merged && facts.pull.state === 'open' && facts.behind === null && config.delivery.freshness === 'head-contains-base' && !integration) {
     blockers.unshift({ criterion: 'Base ancestry unknown', owner: 'Implementer',
-      next: 'Merge the PR base branch, rerun CI, task-result' });
+      next: 'Merge the PR base branch, rerun CI, task-impl' });
   }
   if (!facts.pull.merged && facts.pull.state === 'open' && integration) blockers.unshift(integration);
 

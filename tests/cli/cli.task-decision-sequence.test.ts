@@ -12,7 +12,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 it('preserves exact-SHA CI readiness when the observed PR has no branch name', () => {
   verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Native candidate CI', source: 'ci', next: 'Observe configured checks', requiredForDelivery: true });
-  run('task-result', { pr: 17, summary: 'Verified candidate' });
+  run('task-impl', { pr: 17, summary: 'Verified candidate' });
   Reflect.deleteProperty(verbState.f.pull.head, 'ref');
   const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
   expect(prCheck(settings, 17).ci).toMatchObject({ state: 'verified-green', sha: data.candidateSha, ref: '', ref_url: null, command: null });
@@ -26,11 +26,11 @@ it('refuses assignment and acceptance until earlier review is published and pass
   expect(() => assign('acceptor')).toThrow('Earlier decision review');
   review(); assign('acceptor');
   verbState.f.pull.head.sha = data.previousSha;
-  run('task-result', { pr: 17, summary: 'New head verified' });
+  run('task-impl', { pr: 17, summary: 'New head verified' });
   expect(() => assign('acceptor')).toThrow('Earlier decision review');
   expect(() => decide()).toThrow('Earlier decision review');
   verbState.f.pull.head.sha = data.candidateSha;
-  run('task-result', { pr: 17, summary: 'Original head restored' });
+  run('task-impl', { pr: 17, summary: 'Original head restored' });
   expect(assign('acceptor').alias).toBe('acceptor-8');
   expect(decide()).toMatchObject({ result: { status: 'published' } });
 });
@@ -53,7 +53,7 @@ it.each(['clean', 'resolution', 'unavailable', 'missing base', 'disabled'])('gat
     if (args![0] === 'show') return `${data.candidateSha} ${base}`;
     return base;
   });
-  run('task-result', { pr: 17, summary: 'Merged candidate verified' });
+  run('task-impl', { pr: 17, summary: 'Merged candidate verified' });
   const status = prStatus(readinessForIssue({ ...settings, root: verbState.f.config.projects.example.root }, 8), observePr(readinessForIssue(settings, 8), 17));
   expect(status.rows.find(row => row.id === 'REVIEW')!.verdict).toBe(mode === 'clean' ? 'passed' : 'unknown');
   if (mode === 'clean') {
@@ -73,7 +73,7 @@ it.each(['clean', 'resolution', 'unavailable', 'missing base', 'disabled'])('gat
 it('refuses other writers during a pending result and permits the owning command retry', () => {
   configured();
   verbState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('Unavailable'); });
-  expect(() => run('task-result', { pr: 17, summary: 'Candidate' })).toThrow('Publication pending');
+  expect(() => run('task-impl', { pr: 17, summary: 'Candidate' })).toThrow('Publication pending');
   const pending = verbState.f.state().requests.at(-1)!.id;
   for (const [command, fields, actor] of [
     ['task-assign', { targetRole: 'reviewer', targetSession: 'reviewer' }, data.actors.coordinator],
@@ -83,22 +83,22 @@ it('refuses other writers during a pending result and permits the owning command
     ['task-ready', {}, data.actors.coordinator],
   ] as const) expect(() => run(command, fields, actor)).toThrow(pending);
   verbState.f.hook();
-  expect(run('task-result', { pr: 17, summary: 'Candidate' })).toMatchObject({ result: { status: 'published' } });
+  expect(run('task-impl', { pr: 17, summary: 'Candidate' })).toMatchObject({ result: { status: 'published' } });
 });
 
 
-it.each(['review', 'decide', 'task-result'])('keeps a failed %s invocation bound to its original head across CLI restart', command => {
+it.each(['review', 'decide', 'task-impl'])('keeps a failed %s invocation bound to its original head across CLI restart', command => {
   configured();
-  if (command !== 'task-result') assign();
+  if (command !== 'task-impl') assign();
   const directory = temporaryDirectory('bound-retry-');
   const notes = path.join(directory.path, 'notes.md');
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(notes, 'Reviewed original head');
   fs.writeFileSync(config, JSON.stringify(verbState.f.config));
-  const argv = ['--config', config, '--project', 'example', '--role', command === 'task-result' ? 'implementer' : 'reviewer',
-    '--session', command === 'task-result' ? data.actors.implementer.sessionId : data.actors.reviewer.sessionId,
+  const argv = ['--config', config, '--project', 'example', '--role', command === 'task-impl' ? 'implementer' : 'reviewer',
+    '--session', command === 'task-impl' ? data.actors.implementer.sessionId : data.actors.reviewer.sessionId,
     '--issue', '8', '--pr', '17', '--format', 'json',
-    ...(command === 'task-result' ? ['--summary', 'Verified original head'] : ['--verdict', 'approve', '--notes', notes]), command];
+    ...(command === 'task-impl' ? ['--summary', 'Verified original head'] : ['--verdict', 'approve', '--notes', notes]), command];
   verbState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('Unavailable'); });
   expect(() => ownerCli.runCli(argv, () => {})).toThrow('Publication pending');
   const retained = verbState.f.state();

@@ -10,7 +10,7 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
 
   const actionable = true;
   if (integration) return { actor: integration.owner, next: `${integration.criterion}: ${integration.next}`, actionable };
-  if (!passed('result')) return { actor: task.owner, next: passed('ci') ? 'Publish task-result (CI green)' : 'Complete candidate and publish task-result after CI', actionable };
+  if (!passed('result')) return { actor: task.owner, next: passed('ci') ? 'Publish task-impl (CI green)' : 'Complete candidate and publish task-impl after CI', actionable };
   if (!passed('ci')) return contract.delivery.freshness === 'head-contains-base'
     ? { actor: 'implementer', next: 'Inspect current-head CI', actionable }
     : { actor: 'CI operator', next: readiness.next, actionable };
