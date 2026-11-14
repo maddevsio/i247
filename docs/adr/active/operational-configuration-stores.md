@@ -8,6 +8,7 @@ tags:
 decided_by: Product owner (#349)
 issues:
   - https://github.com/maddevsio/i247/issues/349
+  - https://github.com/maddevsio/i247/issues/364
 supersedes: []
 superseded_by: null
 ---
@@ -25,11 +26,12 @@ superseded_by: null
 - GitHub keys — configured `capacity.throttle.github.core.thresholds` and `.graphql.thresholds` are operational.
 - Arrays — windows/thresholds replace as a unit; threshold rows include narrow-strategy `maxImplementers` and retain all schema constraints.
 - Contract — a driver reads a project-relative key/value mapping and writes one validated key; tracked values supply missing keys.
+- Unset — `config unset` removes one operational override via variable deletion or atomic file rewrite; absent overrides are no-ops.
 - Validation — unknown operational keys and invalid effective config refuse before writes; each invocation reads current policy.
 - File driver — atomically rename a private temporary YAML mapping outside git.
 - GitHub driver — read paginated Actions variables through the shared metered transport; create/update one `I247_` variable per key.
 - Names — uppercase the full dotted key, replacing punctuation with underscores; the live i247 config selects GitHub variables.
-- Authority — trusted coordinator/supervisor startup identity and released code authorize `config set`; payloads cannot select identity.
+- Authority — trusted coordinator/supervisor startup identity and released code authorize `config set` and `config unset`; payloads cannot select identity.
 - Sources — `config show` reports each effective operational value with its tracked or driver source.
 - History — keep no history, log comments or service issue for now, by explicit owner decision.
 - References — use the illustrative example and on-demand schema view; reference rendering never reads live operational stores.

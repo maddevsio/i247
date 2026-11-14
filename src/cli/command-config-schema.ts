@@ -7,6 +7,7 @@ export function configCommandSchema(base: z.ZodObject) {
     format: z.enum(['text', 'brief', 'md', 'markdown', 'html']).optional(),
   });
   return z.discriminatedUnion('command', [
-    standard.extend({ command: z.literal('show') }), standard.extend({ command: z.literal('set') }), reference,
+    standard.extend({ command: z.literal('show') }), standard.extend({ command: z.literal('set') }),
+    standard.extend({ command: z.literal('unset') }), reference,
   ]);
 }
