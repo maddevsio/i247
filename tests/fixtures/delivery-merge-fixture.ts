@@ -11,7 +11,7 @@ import { mergeResultRef } from '../../src/delivery/merge-result.js';
 
 const page = <T>(nodes: T[]) => ({ nodes, pageInfo: { hasNextPage: false } });
 export const retainedMerge = 'd'.repeat(40);
-export function prepareConcurrent(onBase = false) {
+export function prepareConcurrent(onBase = false, short = true) {
   const f = githubFixture();
   f.pull.base.sha = 'b'.repeat(40);
   f.config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
@@ -22,9 +22,14 @@ export function prepareConcurrent(onBase = false) {
   Object.assign(pull, { potentialMergeCommit: { oid: 'c'.repeat(40), parents: page([{ oid: 'e'.repeat(40) }, { oid: f.pull.head.sha }]) } });
   const suites = pull.commits.nodes[0].commit.checkSuites;
   // Preserve the live event and metadata; substitute only fixture-bound identities.
-  Object.assign(suites.nodes[0].workflowRun, structuredClone(liveRun.workflowRun), { displayTitle: mergeResultTitle('17', retainedMerge, f.pull.head.sha, f.pull.base.sha), url: 'https://github.com/maddevsio/i247/actions/runs/42' });
+  Object.assign(suites.nodes[0].workflowRun, structuredClone(liveRun.workflowRun), { displayTitle: mergeResultTitle('17', retainedMerge, f.pull.head.sha, f.pull.base.sha, short), url: 'https://github.com/maddevsio/i247/actions/runs/42' });
   if (onBase) { Object.assign(data.repository.defaultBranchRef.target, { checkSuites: suites }); pull.commits.nodes[0].commit.checkSuites = page([]); }
   const evidence = nativeCiEvidence();
+  const name = `Verify candidate identity · ${mergeResultTitle('17', retainedMerge, f.pull.head.sha, f.pull.base.sha, false)}`;
+  if (short) {
+    Object.assign(suites.nodes[0].checkRuns.nodes[0], { steps: page([{ name }]) });
+    Object.assign(evidence.jobs[0], { steps: [{ name, status: 'completed', conclusion: 'success' }] });
+  }
   if (onBase) evidence.jobs[0].head_sha = f.pull.base.sha;
   const replies = [
     { status: 0, stderr: '', stdout: JSON.stringify([{ ref: mergeResultRef({ pr: 17, head: f.pull.head.sha, base: f.pull.base.sha }), object: { sha: retainedMerge } }]) },

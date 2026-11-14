@@ -87,4 +87,6 @@ it('keeps the short title and full input identity separate', async () => {
   const step = workflow.jobs.check.steps.find((item: { run?: string }) => item.run === 'make ci-check PHASE=identity');
   expect(step.name).toContain('inputs.expected_merge, inputs.expected_sha, inputs.expected_base');
   expect(step['timeout-minutes']).toBe(5);
+  // GitHub numbers Setup Job as step 1; readiness queries identity at number 5.
+  expect(workflow.jobs.check.steps.indexOf(step) + 2).toBe(5);
 });

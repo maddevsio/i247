@@ -2,7 +2,7 @@ import { mergeResultTitle } from '../ci/ci-merge-result.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { z } from 'zod';
 import { ciEvidence, ciResult, jobSchema, requestSchema, runSchema } from '../ci/ci-evidence.js';
-import { requiredJobResult } from '../ci/ci-run-verdict.js';
+import { mergeInputRefusal, requiredJobResult } from '../ci/ci-run-verdict.js';
 import { githubCompleteConnection as boardConnection } from '../github/github-graphql-pagination.js';
 import { ciApi } from '../ci/ci-api.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
@@ -43,13 +43,14 @@ export function boardCi(settings: Pick<ReadinessConfig, 'repository' | 'required
   evidence.tested_sha = merge?.merge ?? sha;
   if (merge) { evidence.base_sha = merge.base; evidence.base_ref = merge.ref; }
   const runs = data.checkSuites.nodes.filter(row => row.app?.slug === 'github-actions' && row.workflowRun && row.workflowRun.file.path === `.github/workflows/${source.workflow}`)
-    .map(row => candidateRun(row, row.head ?? sha)).filter(run => ['push', 'workflow_dispatch'].includes(run.event)).filter(run => !merge || run.event === 'workflow_dispatch' && run.display_title === mergeResultTitle(String(merge.pr), merge.merge, sha, merge.base)).sort((a, b) => b.id - a.id);
+    .map(row => candidateRun(row, row.head ?? sha)).filter(run => ['push', 'workflow_dispatch'].includes(run.event)).filter(run => !merge || run.event === 'workflow_dispatch' && [true, false].some(short => run.display_title === mergeResultTitle(String(merge.pr), merge.merge, sha, merge.base, short))).sort((a, b) => b.id - a.id);
   const checks = data.checkSuites.nodes.flatMap(row => row.checkRuns.nodes);
   const successful = runs.filter(run => run.status === 'completed' && run.conclusion === 'success');
   let prior: ReturnType<typeof ciResult> | undefined;
   for (const run of [...successful, ...runs.filter(run => !successful.includes(run))]) {
     evidence.run = run;
     evidence.jobs = attemptJobs(settings, run, run.head_sha, checks, merge?.jobs);
+    if (merge && mergeInputRefusal(run, evidence.jobs.filter(job => required.includes(job.name)), input, merge.merge, merge.base)) return ciResult(evidence, 'stale', 'merge_result_identity_mismatch');
     const result = requiredJobResult(evidence, run, evidence.jobs, required);
     if (result.status === 'success') return result;
     if (!prior || result.status === 'pending') prior = result;

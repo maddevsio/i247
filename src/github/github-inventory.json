@@ -639,7 +639,7 @@
     "coreUnknown": false,
     "graphqlCost": 1,
     "graphqlUnknown": false,
-    "estimatedGraphqlCost": 1,
+    "estimatedGraphqlCost": 12,
     "secondaryCost": 4,
     "writes": 0,
     "sequentialRounds": 2

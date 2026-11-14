@@ -98,3 +98,33 @@ it.each(['workflow', 'rename', 'pagination', 'safe'])('retains file preflight fo
   Object.assign(data.repository.pullRequest.files, { nodes: [{ path: kind === 'workflow' ? '.github/workflows/check.yml' : 'src/file.ts', changeType: kind === 'rename' ? 'RENAMED' : 'MODIFIED' }], pageInfo: { hasNextPage: kind === 'pagination' } });
   expect(fixture.snapshot().workflowSafe).toBe(kind === 'safe');
 });
+
+
+it('keeps legacy full-title evidence in the same two-round budget', () => {
+  const f = prepareConcurrent(false, false);
+  assertBudget('delivery merge-result readiness snapshot', () => expect(f.snapshot().ci?.status).toBe('success'));
+  expect(f.rounds()).toBe(2);
+});
+
+it.each(['missing', 'truncated', 'duplicate', 'malformed', 'pr', 'head', 'base', 'merge', 'rest-step', 'rest-missing'])('falls back on %s identity-step doubt, including full-SHA prefix collisions', failure => {
+  const f = prepareConcurrent();
+  const check = f.data.repository.pullRequest.commits.nodes[0].commit.checkSuites.nodes[0].checkRuns.nodes[0];
+  const steps = check.steps!;
+  const collide = (sha: string) => sha.slice(0, 39) + 'e';
+  if (failure === 'missing') check.steps = undefined;
+  if (failure === 'truncated') steps.pageInfo.hasNextPage = true;
+  if (failure === 'duplicate') steps.nodes.push(steps.nodes[0]);
+  if (failure === 'malformed') steps.nodes[0].name = 'Verify candidate identity · invalid';
+  if (failure === 'pr') steps.nodes[0].name = steps.nodes[0].name.replace('PR #17', 'PR #18');
+  for (const [field, sha] of [['head', f.f.pull.head.sha], ['base', f.f.pull.base.sha], ['merge', retainedMerge]]) {
+    if (failure === field) steps.nodes[0].name = steps.nodes[0].name.replace(sha, collide(sha));
+  }
+  if (failure.startsWith('rest-')) {
+    const jobs = JSON.parse(f.replies[2].stdout);
+    if (failure === 'rest-missing') delete jobs.jobs[0].steps;
+    else jobs.jobs[0].steps[0].name = steps.nodes[0].name.replace(retainedMerge, collide(retainedMerge));
+    f.replies[2].stdout = JSON.stringify(jobs);
+  }
+  expect(f.snapshot().ci?.status).toBe('success');
+  expect(f.f.ciSpy).toHaveBeenCalled();
+});
