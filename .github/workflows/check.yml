@@ -60,6 +60,7 @@ jobs:
     # Bound shared-runner occupancy when a step hangs.
     timeout-minutes: 20
     env:
+      RUNNER_LANE: ${{ inputs.runner_lane }}
       MERGE_SHORT_SHA: ${{ inputs.merge_short_sha }}
       BASE_SHORT_SHA: ${{ inputs.base_short_sha }}
       EXPECTED_MERGE: ${{ inputs.expected_merge }}
