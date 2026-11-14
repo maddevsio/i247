@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import * as api from '../../src/ci/ci-api.js';
 import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
 
-function candidate() {
+function candidate(short = false) {
   const f = verbState.f;
   const state = f.state();
   state.assignment!.scope = ['SCOPE', 'REVIEW', 'ACCEPTANCE'];
@@ -21,7 +21,7 @@ function candidate() {
   f.pull.merge_commit_sha = merge;
   f.ciSpy.mockRestore();
   const native = data.nativeCiEvidence();
-  const observed = { ...native.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, f.pull.head.sha, base) };
+  const observed = { ...native.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, f.pull.head.sha, base, short) };
   vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
     if (endpoint.includes('/matching-refs/')) return [];
     if (endpoint.endsWith('/pulls/17')) return f.pull;
@@ -29,7 +29,7 @@ function candidate() {
     if (endpoint.endsWith(`/commits/${merge}`)) return { sha: merge, parents: [{ sha: f.pull.base.sha }, { sha: f.pull.head.sha }] };
     if (endpoint.includes('/runs?')) return { total_count: 1, workflow_runs: [observed] };
     if (endpoint.endsWith('/runs/42')) return observed;
-    return { total_count: 1, jobs: native.jobs };
+    return { total_count: 1, jobs: native.jobs.map(job => ({ ...job, steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, f.pull.head.sha, base, false)}`, status: 'completed', conclusion: 'success' }] })) };
   });
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((...args) => {
@@ -47,8 +47,8 @@ function candidate() {
   return { f, observed, merge, actual, before: f.state(), head: f.pull.head.sha };
 }
 
-it('delivers a behind clean PR without commits or repeated result/review/acceptance', () => {
-  const c = candidate();
+it('delivers a behind clean PR with short-title CI without commits or repeated decisions', () => {
+  const c = candidate(true);
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true, head: c.head });
   const after = c.f.state();
   expect(after.progress).toEqual(c.before.progress);
@@ -68,7 +68,7 @@ it('refuses old-base CI, retaining decisions until only CI becomes current', () 
   expect(mergeCalls()).toHaveLength(0);
   expect(c.f.state().progress).toEqual(c.before.progress);
   expect(c.f.state().decisions).toEqual(c.before.decisions);
-  c.observed.display_title = mergeResultTitle('17', c.merge, c.head, c.f.pull.base.sha);
+  c.observed.display_title = mergeResultTitle('17', c.merge, c.head, c.f.pull.base.sha, false);
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/branches/main') ? JSON.stringify({ commit: { sha: c.f.pull.base.sha } }) : transport(...args));
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
@@ -147,7 +147,7 @@ it('names redispatch after a failed merge regenerates the merge commit and retai
   runCli(['task-status', '--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json'], output);
   expect(JSON.parse(output.mock.calls[0][0]).ci.status).toBe('no-run');
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('ci-dispatch');
-  c.observed.display_title = mergeResultTitle('17', c.regenerated, c.head, c.f.pull.base.sha);
+  c.observed.display_title = mergeResultTitle('17', c.regenerated, c.head, c.f.pull.base.sha, false);
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (String(args?.[1]).endsWith('/commits/' + c.regenerated)) return JSON.stringify(commits.githubCommitResponse(c.regenerated, [c.f.pull.base.sha, c.head], c.f.pull.base.sha));
     if (args?.[0] === 'pr') { c.f.pull.merged = true; c.f.pull.merge_commit_sha = c.actual; return ''; }

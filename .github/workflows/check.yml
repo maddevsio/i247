@@ -1,11 +1,19 @@
 name: Check
 # Push events have no generated short-SHA input; retain their honest full SHA.
-run-name: "${{ inputs.expected_merge && format('PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base) || format('{0} · {1} · Checks', inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name, inputs.candidate_short_sha || github.sha) }}"
+run-name: "${{ inputs.expected_merge && format('PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.merge_short_sha, inputs.candidate_short_sha, inputs.base_short_sha) || format('{0} · {1} · Checks', inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name, inputs.candidate_short_sha || github.sha) }}"
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
+      merge_short_sha:
+        description: Generated from expected_merge by ci-dispatch
+        type: string
+        required: false
+      base_short_sha:
+        description: Generated from expected_base by ci-dispatch
+        type: string
+        required: false
       expected_merge:
         description: Exact generated merge SHA, when using merge-result
         type: string
@@ -44,6 +52,8 @@ jobs:
     # Bound shared-runner occupancy when a step hangs.
     timeout-minutes: 20
     env:
+      MERGE_SHORT_SHA: ${{ inputs.merge_short_sha }}
+      BASE_SHORT_SHA: ${{ inputs.base_short_sha }}
       EXPECTED_MERGE: ${{ inputs.expected_merge }}
       EXPECTED_BASE: ${{ inputs.expected_base }}
       EXPECTED_SHA: ${{ inputs.expected_sha }}
@@ -72,7 +82,7 @@ jobs:
         timeout-minutes: 5
         with:
           node-version: '22'
-      - name: Verify candidate identity
+      - name: "${{ inputs.expected_merge && format('Verify candidate identity · PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base) || 'Verify candidate identity' }}"
         timeout-minutes: 5
         run: make ci-check PHASE=identity
       - name: plan

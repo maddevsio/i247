@@ -28,6 +28,7 @@ it.each([true, false, null])('keeps readiness identical for mergeability %s in o
     expect(commandAccounting()).toMatchObject({ rest: 0, graphql: 1, writes: 0, points: 1 });
   });
   expect(graphqlBudget(deliverySnapshotQuery(17, 8))).toEqual({ cost: 1, nodes: 1376 });
+  expect(graphqlBudget(deliverySnapshotQuery(17, 8, true))).toEqual({ cost: 12, nodes: 2426 });
 });
 
 it('retains workflow identity and verifies exact attempt jobs independently', () => {

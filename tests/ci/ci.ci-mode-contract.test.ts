@@ -18,7 +18,7 @@ it.each(ciModeSchema.options)('observes advertised %s identity through flags and
     reply({ state: 'open', mergeable: true, head: { sha: head }, base: { sha: base, ref: 'main' }, merge_commit_sha: merge });
     if (mode === 'merge-result') reply({ commit: { sha: base } }, { sha: merge, parents: [{ sha: base }, { sha: head }] }, []);
     reply({ ...run, head_sha: mode === 'pr-merge' ? merge : head,
-      event: mode === 'pr-merge' ? 'pull_request' : 'workflow_dispatch', display_title: mergeResultTitle('4', merge, head, base) },
+      event: mode === 'pr-merge' ? 'pull_request' : 'workflow_dispatch', display_title: mergeResultTitle('4', merge, head, base, false) },
     { total_count: 1, jobs: [{ ...job, head_sha: mode === 'pr-merge' ? merge : head }] });
     const payload = { config: config.path, project: 'example', sha: head, pr: '4', run: '42', mode };
     writeFileSync(requestPath, JSON.stringify(payload));

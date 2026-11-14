@@ -27,9 +27,17 @@ export function verifyCandidate(env: NodeJS.ProcessEnv, gitSha: string, readPr =
 function verifyMergeCandidate(env: NodeJS.ProcessEnv, gitSha: string, readPr: (repository: string, pr: string) => { number: number; state: string; head: { sha: string; ref: string; repo: { full_name: string } }; base: { ref: string } }) {
   const { EXPECTED_MERGE: merge, EXPECTED_SHA: head, EXPECTED_BASE: base, CANDIDATE_PR: pr } = env;
   if (![merge, head, base].every(value => /^[a-f0-9]{40}$/.test(value ?? '')) || gitSha !== merge || ![head, base].includes(env.GITHUB_SHA) || env.GITHUB_EVENT_NAME !== 'workflow_dispatch') throw new Error('Merge candidate SHA mismatch');
-  const generated = candidateTitle(head!, env.CANDIDATE_REF!, pr);
-  if (!pr || env.CANDIDATE_SHORT_SHA !== generated.candidate_short_sha) throw new Error('Merge candidate title mismatch');
-  const pull = readPr(env.GITHUB_REPOSITORY!, pr);
-  if (String(pull.number) !== pr || pull.state !== 'open' || pull.head.sha !== head || pull.head.ref !== generated.candidate_ref || pull.head.repo.full_name !== env.GITHUB_REPOSITORY) throw new Error('Merge candidate PR mismatch');
+  const generated = mergeCandidateTitle(env);
+  const pull = readPr(env.GITHUB_REPOSITORY!, generated.candidate_pr);
+  if (pull.head.sha !== head) throw new Error(`Merge candidate PR mismatch: expected head ${head}; observed ${pull.head.sha}`);
+  if (String(pull.number) !== pr || pull.state !== 'open' || pull.head.ref !== generated.candidate_ref || pull.head.repo.full_name !== env.GITHUB_REPOSITORY) throw new Error('Merge candidate PR mismatch');
   verifyMergeCheckout(env, pull.base.ref);
+}
+
+function mergeCandidateTitle(env: NodeJS.ProcessEnv) {
+  const { EXPECTED_MERGE: merge, EXPECTED_SHA: head, EXPECTED_BASE: base, CANDIDATE_PR: pr } = env;
+  const generated = candidateTitle(head!, env.CANDIDATE_REF!, pr);
+  if ((env.MERGE_SHORT_SHA || env.BASE_SHORT_SHA) && (env.MERGE_SHORT_SHA !== merge!.slice(0, 7) || env.BASE_SHORT_SHA !== base!.slice(0, 7))) throw new Error('Merge candidate title mismatch');
+  if (!pr || env.CANDIDATE_SHORT_SHA !== generated.candidate_short_sha) throw new Error('Merge candidate title mismatch');
+  return generated;
 }
