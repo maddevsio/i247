@@ -30,7 +30,7 @@ it.each(['SIGINT', 'SIGTERM'] as const)('retains running files on %s and cleans 
   expect(publish).toHaveBeenCalledTimes(count);
 });
 
-it('finishes normal and timeout failures with a final line', async () => {
+it('finishes an empty failed run with a final line', async () => {
   const publish = vi.spyOn(CheckOutput.prototype, 'publish').mockResolvedValue();
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   const reporter = TestProgress();
@@ -61,4 +61,22 @@ it('completes synchronously even when the publisher has an unsettled request', (
   const reporter = TestProgress();
   reporter.onTestRunStart!([]);
   expect(reporter.onTestRunEnd!([], [], 'passed')).toBeUndefined();
+});
+
+
+it('names the still-running file in the final line when the run times out', async () => {
+  vi.useFakeTimers();
+  const publish = vi.spyOn(CheckOutput.prototype, 'publish').mockResolvedValue();
+  const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const reporter = TestProgress();
+  reporter.onTestRunStart!([{}] as TestSpecification[]);
+  reporter.onTestModuleQueued!({ relativeModuleId: 'tests/timeout.test.ts' } as TestModule);
+  setTimeout(() => reporter.onTestRunEnd!([], [], 'failed'), 60000);
+  await vi.advanceTimersByTimeAsync(60000);
+  const finalLine = 'files 0/1, tests 0 passed, 0 failed, 60s elapsed · failed · running: tests/timeout.test.ts (60s)';
+  expect(stdout).toHaveBeenLastCalledWith(finalLine + '\n');
+  expect(publish).toHaveBeenLastCalledWith(finalLine, [], true);
+  const count = publish.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(30000);
+  expect(publish).toHaveBeenCalledTimes(count);
 });
