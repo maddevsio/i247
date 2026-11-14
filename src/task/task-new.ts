@@ -1,5 +1,4 @@
 import * as nativeTasks from './task-native.js';
-import { readNativeIssue } from '../native/native-read.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { newTaskState } from './task-metadata.js';
 import { requestedPriority } from './task-priority.js';
@@ -9,8 +8,9 @@ import { commandReceipt, finishCommand } from '../cli/command-receipt.js';
 import { githubExec as execFileSync } from '../github/github-process.js';
 import { readFileSync } from 'node:fs';
 import { issueWriter } from '../findings/finding-authority.js';
+import { taskProvenance } from './task-provenance.js';
 import { renderTaskNew } from '../output/task-new.js';
-import { type TaskCommand, english, translations, taskText, references } from './task-template.js';
+import { type TaskCommand, english, translations, taskText } from './task-template.js';
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
 export const runTaskNew: TaskCommand = (values, positionals, write) => {
@@ -82,12 +82,8 @@ function prepareCreation(values: Parameters<TaskCommand>[0], positionals: string
 function creationState(value: string | boolean | undefined) { return taskState(value === 'ready' ? 'auto' : value); }
 
 function creationBody(project: Parameters<typeof nativeTasks.publishTaskNative>[0], values: Parameters<TaskCommand>[0], repository: string, locale: typeof english) {
-  const foundIn = references(values['found-in'] as string | undefined, 'Found in');
-  if (foundIn.length > 1) throw new VerbRefusal('Found in requires one finding');
-  let body = taskText((values.text as string | undefined) ?? readFileSync(String(values['input-file']), 'utf8'), locale, project.policy.taskInputBytes, project.ci.localCheck);
-  for (const number of foundIn) readNativeIssue(repository, number);
-  if (foundIn.length) body = body.replace(/(## [^\n]+\n)/, '$1\nFound in: #' + foundIn[0] + '\n');
-  return body;
+  const input = taskText((values.text as string | undefined) ?? readFileSync(String(values['input-file']), 'utf8'), locale, project.policy.taskInputBytes, project.ci.localCheck);
+  return taskProvenance(repository, input, values['found-in'] as string | undefined);
 }
 
 function creationPreflight(endpoint: string, body: string) {

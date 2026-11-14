@@ -114,8 +114,14 @@ it('retains an optional Found in row when editing requirements', () => {
   const withFinding = (body: string) => body.replace('## Problem / goal\n', '## Problem / goal\n\nFound in: #11\n');
   s.f.issues.get(8)!.body = withFinding(s.f.issues.get(8)!.body);
   files.writeFileSync(s.input, withFinding(template));
-  s.run(['--dry-run']);
-  expect(s.output[0]).toContain('Found in: #11');
+  expect(() => s.run()).toThrow('Input line "Found in: #11": the tool writes');
+  expect(s.f.calls.some(call => call.patch)).toBe(false);
+  files.writeFileSync(s.input, template);
+  s.run(['--format', 'json']);
+  expect(JSON.parse(s.output[0]).body.match(/^Found in:/gm)).toHaveLength(1);
+  const base = s.args.filter((_, i) => i !== s.args.indexOf('--input-file') && i !== s.args.indexOf('--input-file') + 1);
+  s.run(['--dry-run'], base);
+  expect(s.output[1]).toContain('Found in: #11');
 });
 
 

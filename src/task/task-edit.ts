@@ -14,6 +14,7 @@ import { taskState } from './task-state.js';
 import { loadConfig } from '../config/config-file.js';
 import { supersedePublications } from '../publication/publication-state.js';
 import * as template from './task-template.js';
+import * as provenance from './task-provenance.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { authorize } from '../config/authorization.js';
 import { managedSection, requirementsText } from '../cli/markdown-source.js';
@@ -28,7 +29,7 @@ export const runTaskEdit: template.TaskCommand = (values, positionals, write) =>
 type EditValues = Parameters<template.TaskCommand>[0];
 
 function requireEditValues(values: EditValues, positionals: string[]) {
-  const allowed = ['config', 'project', 'role', 'session', 'issue', 'input-file', 'text', 'dry-run', 'format', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'];
+  const allowed = ['config', 'project', 'role', 'session', 'issue', 'input-file', 'text', 'dry-run', 'format', 'state', 'priority', 'type', 'parent', 'depends', 'blocks', 'found-in'];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
       !values.config || !values.project || !values.role || !values.session) throw new VerbRefusal('task-edit requires config, project, trusted role/session and issue; no extra arguments');
 }
@@ -54,7 +55,6 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), labels: z.array(z.object({ name: z.string() })), pull_request: z.never().optional() });
   const original = schema.parse(github(endpoint));
   const previousState = editStates.requireEditState(project.policy, original.labels, values.state);
-  const locale = template.translations[project.language] ?? template.english;
   const input = (values.text ? String(values.text) : values['input-file'] ? fs.readFileSync(String(values['input-file']), 'utf8') : issueRequirements(original.body)).replaceAll('\r\n', '\n').trim();
   const state = bodyState.readBodyState(original.body, original.html_url);
   supersedePublications(settings, state, undefined, original.body);
@@ -66,7 +66,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
       return section ? [section] : [];
     }).sort((a, b) => a.start - b.start);
   if (sections.length === 2 && sections[0].end > sections[1].start) throw new VerbRefusal('Overlapping managed sections');
-  const requirements = template.taskText(input, locale, project.policy.taskInputBytes, project.ci.localCheck) + '\n';
+  const requirements = editRequirements(context, input, original.body);
   const { intent, ready, changes: nativeChanges } = nativeTasks.prepareTaskNative(project, values, number);
   const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
   if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto' && actor.role !== 'supervisor') throw new VerbRefusal('Only supervisor may leave backlog with task-edit --state auto');
@@ -75,13 +75,22 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   return { ...context, endpoint, schema, original, state, source: state ? source : body, requirements, labels, body, intent, nativeChanges, previousState };
 }
 
+function editRequirements(context: ReturnType<typeof editInputs>, input: string, body: string) {
+  const { project, values, settings } = context;
+  const locale = template.translations[project.language] ?? template.english;
+  const validated = template.taskText(input, locale, project.policy.taskInputBytes, project.ci.localCheck);
+  const previous = issueRequirements(body);
+  const requirements = !values.text && !values['input-file'] && !values['found-in'] ? validated : provenance.taskProvenance(settings.repository, validated, values['found-in'] as string | undefined, previous);
+  return requirements + '\n';
+}
+
 function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   const { values, settings, schema, endpoint, original, source, actor, number, requirements, priority, requestedState, labels, intent, nativeChanges } = edit;
   let { state, body } = edit;
   verifyBodyWriter(settings);
   if (JSON.stringify(schema.parse(github(endpoint))) !== JSON.stringify(original)) throw new VerbRefusal('Issue changed before edit; read again before retry');
   const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
-  const recovery = 'i247 task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'].filter(key => values[key] !== undefined).map(key => `--${key} ${quote(values[key]!)}`).join(' ');
+  const recovery = 'i247 task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks', 'found-in'].filter(key => values[key] !== undefined).map(key => `--${key} ${quote(values[key]!)}`).join(' ');
   const now = new Date().toISOString();
   state ??= newTaskState(original.html_url, requirementsText(source), now);
   const protection = historyProtection(settings, state);
