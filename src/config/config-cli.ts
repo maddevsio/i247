@@ -5,7 +5,6 @@ import { readOperational, writeOperational, removeOperational } from './operatio
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { applyOperational, operationalValues, parseOperationalValue } from './operational-values.js';
-import { loadConfig } from './config-file.js';
 import { ConfigValidationError } from './config-diagnostics.js';
 import { authorize } from './authorization.js';
 import { requireReleasedWriter } from '../github/writer-release.js';
@@ -52,7 +51,7 @@ function changeOperational(config: FactoryConfig, values: CliContext['values'], 
 
 function checkConfig(path: string, output: CliContext['output']) {
   try {
-    loadConfig(path);
+    readTrackedConfig(path);
     output({ valid: true, problems: [] }, () => `Config valid: ${path}\n`);
   } catch (error) {
     if (!(error instanceof ConfigValidationError)) throw error;

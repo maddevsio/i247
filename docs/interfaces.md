@@ -203,8 +203,7 @@ to refresh expired URLs. No GitHub changes are made.
 
 Run `i247 config check [--config path]` before using a configuration. It validates
 all projects with the existing schema, role/profile and decision outcome references,
-and context paths resolved relative to each project root. It also validates selected
-operational overlays. No project selector is required.
+and context paths resolved relative to each project root. No project selector is required.
 
 Text diagnostics name the config field path, problem, expected value and a correct
 example. `--format json` returns `{ "valid": true, "problems": [] }` on success;
