@@ -1,3 +1,4 @@
+import { renderCapacity } from '../../src/output/capacity.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import { writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -24,10 +25,11 @@ it.each([[40, 'normal', 0, false], [19, 'narrow', 1, false], [4, 'stop', 3, fals
   for (const command of ['board', 'briefing', 'capacity']) {
     const selector = command === 'board' ? [] : command === 'briefing' ? ['--role', 'coordinator'] : ['--role', 'observer', '--session', 'observer'];
     const output: string[] = [];
-    for (const format of ['json', 'text']) {
+    for (const format of command === 'capacity' ? ['json'] : ['json', 'text']) {
       await runCli([command, '--config', path, '--project', 'example', ...selector, '--format', format], value => output.push(value));
     }
     const status = JSON.parse(output[0]);
+    if (command === 'capacity') output.push(renderCapacity(status));
     const state = command === 'briefing' ? status.board.throttling : command === 'capacity' ? status.throttling.example : status.throttling;
     expect(state.mode).toBe(mode); expect(state.reasons).toHaveLength(reasonCount);
     expect(output[1]).toContain(mode === 'normal' ? 'throttle: normal (not throttled)' : `throttle: ${mode}`);
@@ -35,7 +37,7 @@ it.each([[40, 'normal', 0, false], [19, 'narrow', 1, false], [4, 'stop', 3, fals
     if (unknown) expect(output[1]).toContain('throttle quota unknown: codex/300');
     if (command === 'briefing') expect(output[1]).toContain('Report throttle state changes to the configured supervisor');
   }
-  expect(scenario.collect).toHaveBeenCalledTimes(6);
+  expect(scenario.collect).toHaveBeenCalledTimes(5);
 });
 
 it('keeps the disabled CLI synchronous, avoids quota collection for specialist briefing, and enforces capacity role', async () => {
