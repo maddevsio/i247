@@ -5,7 +5,7 @@ substitute its project key. They do not select the factory repository.
 
 The compatibility publishers `pr-status-update`, `pr-check` and `task-deliver`
 also require explicit trusted `ROLE` and `SESSION` (with `github.update` permission).
-Make's default coordinator/operator values do not establish that identity.
+Environment variables do not select that identity; pass trusted startup flags.
 Missing identity refuses before any GitHub observation or write, with exit 2 and
 one stderr diagnostic containing the command to run:
 
@@ -69,7 +69,7 @@ metadata cap is enforced with an explicit exit-2 refusal before an oversized wri
 
 Product acceptance runs the exact PR head as a user and checks every AC-NN.
 NOTES must contain a nonempty `## Checked` section with commands and observations.
-`humanHandoff: false` is the default. When true, NOTES also require a nonempty
+See [schema defaults](configuration.md#generated-schema-defaults) for `humanHandoff`. When true, NOTES also require a nonempty
 `## For a human` section with a URL/command, manual steps and expected result.
 Both sections are preserved in the PR comment. Reject with the failing AC-NN and
 reproduction. Assignment of a later configured purpose refuses until earlier required decisions are published and positive for the live PR head, including assignment retries. Assign acceptors after review passes; deliver after all required
@@ -128,7 +128,7 @@ independent assignments use the current primary cycle.
 `--match-head-commit`, verifies the merged head, then closes and reads back the
 issue. Missing criteria, independent decisions or configured CI block delivery.
 On an uncertain merge or closure, repeat `deliver`; it observes the external
-state before attempting another side effect. By default, `delivery.freshness: merge-result` requires green CI on the generated
+state before attempting another side effect. With `delivery.freshness: merge-result`, delivery requires green CI on the generated
 merge with the current base; task-impl and independent decisions remain valid
 for the unchanged head. Base movement requests only CI. Textual conflicts require
 the implementer. With `head-contains-base`, an open PR behind its live base is
@@ -270,13 +270,12 @@ that commit and observe a completed push before repeating an external operation.
 Changed PR heads, forks, drafts, invalid plans and nonempty remerge diffs fail closed.
 The default branch is observed anew for each item, since every delivery can advance it.
 
-`projects.<id>.deliveryQueue` also configures `stateDirectory` (default
-`.state/delivery-queue`, relative to project root), `gitTimeoutMs` (30000),
-`commitAuthorName` (`Project 24-7 factory`) and `commitAuthorEmail`
-(`factory@i247.invalid`). Keep the state directory across restarts and do not
+`projects.<id>.deliveryQueue` also configures `stateDirectory` (relative to
+project root), `gitTimeoutMs`, `commitAuthorName` and `commitAuthorEmail`.
+Their defaults are [generated from code](configuration.md#generated-schema-defaults). Keep the state directory across restarts and do not
 commit its files. Git credentials and the working tree stay outside the plans.
 
-Under the default `merge-result` strategy the queue leaves the branch unchanged
+Under the `merge-result` strategy the queue leaves the branch unchanged
 and obtains CI on the exact current merge result.
 
 After preparation the queue re-observes the live head and existing scoped readiness.
@@ -289,7 +288,8 @@ never automatically repeated. Keep these files across restarts. An interrupted c
 can leave an intent without a run; its absence is uncertain execution, not permission
 to dispatch again. Reconcile manually with the CI operator if discovery times out.
 
-Queue waits use `ciPollIntervalMs` (default 60000) and `ciWaitTimeoutMs` (1800000)
+Queue waits use `ciPollIntervalMs` and `ciWaitTimeoutMs`
+(see [schema defaults](configuration.md#generated-schema-defaults))
 under `projects.<id>.deliveryQueue`. The existing `gitTimeoutMs` also bounds the
 workflow dispatch process. Each subsequent CI observation waits the configured
 interval; polling pins the discovered run and never dispatches. Failed, stale,
@@ -313,8 +313,8 @@ i247 finding --project example --role coordinator --session actual-thread-id \
 Input contains the four nonempty sections from
 [the finding template](../.github/ISSUE_TEMPLATE/finding.md): Evidence, Impact,
 Immediate correction, Permanent fix. `findingClasses` in the project config
-validates classes before GitHub writes; defaults are race, stall, status-lie,
-contract, env, process and safety. The verb matches findings of the same title and class across open and closed
+validates classes before GitHub writes; see the
+[generated default classes](configuration.md#generated-schema-defaults). The verb matches findings of the same title and class across open and closed
 issues. A title without a class prefix is stored as Finding [class]: title.
 
 Without ROW, the command adds a problem row; PROBLEM defaults to TITLE. With
@@ -351,8 +351,8 @@ use list position. Rank ties retain configuration order, before dependency/age
 ordering. Board, coordinator briefing and delivery queue share this ranking.
 Task order follows the project's `priorities`.
 
-The built-in priorities are critical (100), high (80), medium (50), low (20).
-Only critical enables all three switches by default, as shown in
+The [generated built-in priorities](onboarding.md#3-write-and-validate-project-configuration)
+record ranks and privilege switches. Installation choices are shown in
 `examples/factory.yaml`. Use critical for a broken critical path of the product
 or factory cycle, not urgent features. Customize rank and switches in project
 configuration; plain `critical` alone grants no special behavior.
@@ -397,7 +397,8 @@ See [native metadata](native-metadata.md) for option mappings and explicit relat
 
 ## Sinking tasks and triage
 
-Project `sinking` thresholds default to 3 own returns, 3 external returns and 6 hours.
+Project `sinking` threshold defaults are
+[generated from the schema](configuration.md#generated-schema-defaults).
 Board and task-status derive counters from retained managed metadata without extra
 GitHub requests. Own returns count published failed review/acceptance decisions.
 External returns count recorded re-checks or revocations of passed decisions
@@ -435,5 +436,6 @@ Each row accepts status `verified`, `in-progress` or `failed`, evidence links an
 remaining work / owner. Verified rows require evidence. Unknown or duplicate AC IDs
 refuse. JSON requests use the same `ac-evidence` JSON string flag value.
 `githubReadiness.prBody.summaryLimit` and `notesLimit` bound worker prose in
-characters (defaults 600 and 400, maximum 1000 each); refusals name the limit.
+characters; the [publisher](../src/pr/pr-publication.ts) owns fallback limits
+and the [schema](../src/config/config.ts) owns bounds. Refusals name the limit.
 Full revision identifiers remain in machine evidence; PR presentation uses short IDs.

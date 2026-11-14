@@ -4,10 +4,10 @@ Optional `projects.<id>.capacity.throttle` restricts admission automatically.
 No setting preserves existing behavior and does not add capacity collection.
 The factory config explicitly opts this repository in; its values are policy
 choices, not defaults. The [design and stop addendum](https://github.com/maddevsio/i247/issues/301#issuecomment-6836686517)
-describe the agreed scope. This slice implements `narrow` and `stop`;
+describe the agreed scope. Implemented strategies are `notify`, `narrow` and `stop`;
 `critical-only` and `pause-new` remain future strategies and are rejected in config.
 
-```yaml
+```yaml config=projects.example
 capacity:
   throttle:
     providers:
@@ -65,8 +65,8 @@ and reset details. Unknown-quota details stay on their own line.
 Each cause retains its own reset time. Visibility-only providers are marked
 `spendCredits=true`; unknown inputs are shown explicitly. The coordinator reports
 state changes to its configured supervisor and continues permitted work without
-waiting for a reply. Reporting is outside factory code: no notify strategy,
-message transport, status-issue publisher or acknowledgment mechanism exists.
+waiting for a reply. `notify` reports a notice without restricting admission. Supervisor message
+transport, status-issue publication and acknowledgment remain outside factory code.
 
 CLI commands prepare one read-only capacity snapshot before invoking synchronous
 domain gates. Library callers using an opted-in config must call operations inside

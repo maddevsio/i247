@@ -25,7 +25,9 @@
     "healthgate": "npm run health && node --import tsx src/quality/health-main.ts --check",
     "quick": "node --import tsx src/quality/quick-check-main.ts",
     "organisation": "node --import tsx src/quality/organisation-main.ts",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "docs": "node --import tsx src/quality/organisation-main.ts",
+    "docs-refresh": "node --import tsx src/quality/organisation-main.ts --refresh"
   },
   "dependencies": {
     "graphql": "16.13.1",

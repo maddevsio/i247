@@ -103,8 +103,8 @@ in #167 are:
 | `bootstrap.ts` | Project context and role guidance |
 
 Tests follow these boundaries with common fixtures for shared transport and state.
-The task-header and priority algorithms retain their existing behavior pending
-replacement by native GitHub fields in #281.
+Task hierarchy and priority now use native GitHub fields; see
+[native metadata](native-metadata.md).
 
 The organisation gate runs in both `make quick` and `make check`. Source domains
 live below `src/`; `.organisation.json` lists permitted top-level entry points and

@@ -11,7 +11,7 @@ before and after the configured Make target. Execution has the configured timeou
 fixed output bounds and inherited Make control variables removed. Nonzero exits,
 spawn failures, signals, stale revisions or changed worktrees cannot pass.
 
-Stdout is a JSON result with command, checkout, before/after revisions, exit code,
+Use `--format json` for the complete result with command, checkout, before/after revisions, exit code,
 signal, error and bounded output. A failed result also fails the CLI command.
 Retain the actual output/log and publish references through the existing owned
 GitHub progress operation; the runner does not create a local evidence database
@@ -49,9 +49,10 @@ The last delivered change's owner fixes a failed main conformance phase.
 
 ## Configured local verification
 
-Project `ci.localCheck` selects `full` (default: `make check`) or `quick`
+Project `ci.localCheck` selects `full` (`make check`) or `quick`
+(see [schema defaults](configuration.md#generated-schema-defaults))
 (`make quick`) before pushing. Exact-head CI must always pass full `make check`
-with unchanged coverage and quality gates. Quick runs adr, typecheck, lint,
+with unchanged coverage and quality gates. Quick runs organisation (including documentation drift), adr, typecheck, lint,
 duplicates, deadcode and healthgate before Vitest tests related to tracked and
 untracked changes since the merge base with origin/main. It builds the CLI before
 related tests, as npm test does, so process tests use current code. It disables coverage
