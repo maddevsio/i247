@@ -5,12 +5,15 @@ import { readOperational, writeOperational, removeOperational } from './operatio
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { applyOperational, operationalValues, parseOperationalValue } from './operational-values.js';
+import { loadConfig } from './config-file.js';
+import { ConfigValidationError } from './config-diagnostics.js';
 import { authorize } from './authorization.js';
 import { requireReleasedWriter } from '../github/writer-release.js';
 
 export function runConfigCli({ values, positionals, output, write }: CliContext) {
   if (positionals[1] === 'reference') { write(renderConfigReference(values.format)); return; }
   if (!values.config) throw new VerbRefusal('config requires --config');
+  if (positionals[1] === 'check') { checkConfig(values.config, output); return; }
   const config = readTrackedConfig(values.config);
   const id = values.project!;
   operationalValues(config, id);
@@ -45,4 +48,15 @@ function changeOperational(config: FactoryConfig, values: CliContext['values'], 
   if (unset) delete current[values.key];
   else current[values.key] = value;
   return effective;
+}
+
+function checkConfig(path: string, output: CliContext['output']) {
+  try {
+    loadConfig(path);
+    output({ valid: true, problems: [] }, () => `Config valid: ${path}\n`);
+  } catch (error) {
+    if (!(error instanceof ConfigValidationError)) throw error;
+    output({ valid: false, problems: error.problems }, () => `${error.message}\n`);
+    process.exitCode = 2;
+  }
 }

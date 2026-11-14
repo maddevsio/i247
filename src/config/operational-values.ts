@@ -1,3 +1,4 @@
+import { schemaConfigError } from './config-diagnostics.js';
 import { z } from 'zod';
 import { parse } from 'yaml';
 import { configSchema, type FactoryConfig } from './config.js';
@@ -32,7 +33,9 @@ export function applyOperational(config: FactoryConfig, project: string, values:
     for (const part of parts.slice(0, -1)) target = target[part] as Record<string, unknown>;
     target[parts.at(-1)!] = value;
   }
-  return configSchema.parse(changed);
+  const parsed = configSchema.safeParse(changed);
+  if (!parsed.success) throw schemaConfigError(parsed.error, configSchema);
+  return parsed.data;
 }
 
 /** YAML input errors are refusals, without parser excerpts or subprocess data. */

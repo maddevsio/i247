@@ -1,0 +1,51 @@
+import * as fs from 'node:fs';
+import * as paths from 'node:path';
+import * as yaml from 'yaml';
+import { expect, it } from 'vitest';
+import * as cli from '../../src/cli/cli.js';
+import { configuration } from '../fixtures/config-fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+
+it.each([
+  ['unknown key', 'projects.example.ci.invented', (c: ReturnType<typeof configuration>) => Object.assign(c.projects.example.ci, { invented: true })],
+  ['wrong type', 'projects.example.ci.runners', (c: ReturnType<typeof configuration>) => Object.assign(c.projects.example.ci, { runners: 'two' })],
+  ['dangling role', 'projects.example.githubReadiness.decisions.review.roles[0]', (c: ReturnType<typeof configuration>) => { c.projects.example.githubReadiness!.decisions!.review.roles = ['missing']; }],
+  ['missing profile', 'roles.implementer.profile', (c: ReturnType<typeof configuration>) => { c.roles.implementer.profile = 'missing'; }],
+  ['bad path', 'projects.example.context.entry', (c: ReturnType<typeof configuration>) => { c.projects.example.context.entry = 'missing.md'; }],
+] as const)('reports actionable text and JSON for %s', async (_name, path, mutate) => {
+  const directory = temporaryDirectory('config-check-');
+  const previous = process.exitCode;
+  try {
+    const config = configuration();
+    mutate(config);
+    const file = paths.join(directory.path, 'config.yaml');
+    fs.writeFileSync(file, yaml.stringify(config));
+    const output: string[] = [];
+    await cli.runCli(['config', 'check', '--config', file, '--format', 'json'], text => output.push(text));
+    const result = JSON.parse(output.join(''));
+    expect(process.exitCode).toBe(2);
+    expect(result.valid).toBe(false);
+    expect(result.problems[0]).toMatchObject({ path, problem: expect.any(String), expected: expect.any(String), example: expect.anything() });
+    expect(result.problems[0].expected.length).toBeGreaterThan(0);
+    output.length = 0;
+    await cli.runCli(['config', 'check', '--config', file], text => output.push(text));
+    expect(output.join('')).toContain(`${path}:`);
+    expect(output.join('')).toContain('; expected:');
+    expect(output.join('')).toContain('; example:');
+  } finally { process.exitCode = previous; directory.remove(); }
+});
+
+it.each(['config/i247.yaml', 'examples/factory.yaml', 'examples/two-target.yaml'])('checks shipped configuration %s', async path => {
+  const output: string[] = [];
+  await cli.runCli(['config', 'check', '--config', path, '--format', 'json'], text => output.push(text));
+  expect(JSON.parse(output.join(''))).toEqual({ valid: true, problems: [] });
+  output.length = 0;
+  await cli.runCli(['config', 'check', '--config', path], text => output.push(text));
+  expect(output.join('')).toContain('Config valid:');
+});
+
+it('keeps unexpected filesystem failures diagnostic', () => {
+  const directory = temporaryDirectory('config-check-read-');
+  try { expect(() => cli.runCli(['config', 'check', '--config', directory.path], () => {})).toThrow('EISDIR'); }
+  finally { directory.remove(); }
+});
