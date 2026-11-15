@@ -142,3 +142,11 @@ it('keeps retained head green available for decisions and leaves fresh CI to gua
   expect(board.tasks.find(task => task.issue === 2)!.next).toEqual({ actor: 'coordinator', action: 'Run guarded deliver' });
   expect(ci.ciSnapshot).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ allowPreviousBase: true }));
 });
+
+it('excludes configured handover storage from board tasks and actions', () => {
+  boardState.config.projects.example.handover = { driver: 'github', issue: 55 };
+  boardState.issues = [issue(1), issue(55, null, null)];
+  const board = projectBoard(boardState.config, 'example');
+  expect(board.tasks.map(task => task.issue)).toEqual([1]);
+  expect(board.actionable.map(task => task.issue)).toEqual([1]);
+});
