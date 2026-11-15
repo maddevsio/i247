@@ -7,6 +7,69 @@ currently supported TypeScript YAML. Existing tools and configuration remain
 canonical until each owning slice ports. The [migration inventory](policies-migration.md)
 accounts for the existing inputs and pending working-rule changes.
 
+## Single source: rules, policies and facts
+
+This design covers rules **and** policies. A rule describes required behavior;
+a policy supplies configurable choices and operating values. Neither maintains
+a second prose copy of a value owned by configuration, the environment or a
+sensor. The [owner clarification and addenda](https://github.com/maddevsio/i247/issues/610#issuecomment-6900721923)
+refine this contract without changing the issue's acceptance criteria.
+
+A unit's text names fields, not installation-specific literals. Render the
+resolved effective config, including defaults and operational overrides, into
+the text. For example, the host-load line takes its limit from the same resolved
+sensor threshold used by evaluation; the text never independently says “10”.
+Likewise use configured languages, role topology, stage graph, CI target, limits,
+thread destinations and expiry references. Examples in this document use fixed
+fixture inputs to show outputs; they are not another store of live settings.
+A unit param referencing an existing config field is a binding to that field,
+not a copied default that can drift. Config-bound params cannot also be overridden
+under policies: edit the owning config field; config check rejects competing values. Schema defaults have one owner in the binary.
+
+Read cheap environment facts when delivering: cwd and actual worktree root,
+selected runtime/executable path, branch/detached HEAD, and the invoking session's
+thread id. Resolve recipient threads from current configured/canonical assignment
+references. Never substitute a guessed thread id or infer authority from cwd,
+branch, sender tags or message text. Commands render concrete observed selectors;
+placeholders are reserved for documentation or genuinely unavailable inputs.
+Config-backed paths, thresholds and role topology come from the selected effective
+config at delivery, not remembered startup prose. A start-class snapshot can be
+reused while its config revision and session binding remain unchanged; invalidate
+it after a relevant config/runtime change. Reading facts grants no write authority.
+
+Runtime state is sensor data: host load, runner occupancy, provider quotas/reset
+times, GitHub budget, free implementer slots, dirty primary checkout, waiting work
+and sinking age. Read it at delivery or obtain a timestamped observation from its
+sensor unit. Preserve unknown/stale/incomplete states. Do not write a current
+number or threshold into free-form rules, handovers, tick prompts or operator
+memory as the next decision's source. Historical evidence may quote an observed
+value with its timestamp/source; it cannot replace the next fresh observation.
+
+One sensor supports several delivery points by default. Register its collector,
+structured result, threshold evaluation and renderer once; briefing, verb notice,
+stage entry and threshold schedule use that unit. Within one delivery pass,
+collect once and share the same reading and resolved threshold across channels
+and matched points. A later delivery pass refreshes decision-sensitive facts;
+it does not reuse an old prompt's number. Expensive collectors follow explicit
+configured freshness bounds; cheap local facts are read live. The pure resolver
+receives the resulting snapshot through injected ports; it performs no hidden I/O.
+
+Every unit declares `freshness`, independently of its `kind`:
+
+| Class | Delivery point + reason |
+| --- | --- |
+| `at-delivery` | Verb/stage-entry/event delivery: the decision needs current facts after the agent's own actions, e.g. free slots and current head/base at review or delivery. |
+| `periodic` | Threshold schedule: independently changing state needs attention even while no agent acts, e.g. flow/waiting work, GitHub budget and sinking age. |
+| `both` | Action-time/stage-entry delivery plus threshold schedule: one sensor handles immediate decisions and independent change, e.g. host load, provider quotas and dirty primary checkout. |
+| `start` | Briefing/start: session-stable roles, stages, thresholds, paths and language render from config; refresh on config/session changes. |
+
+These classes state required freshness, not that all state changes have one
+physical cause. For example another worker can consume a slot: an at-delivery
+slot decision must still read current assignments. A periodic sensor may also be
+requested explicitly; adding an action-time consumer uses the same unit. The
+[migration map and duplicate inventory](policies-migration.md) assign each unit
+a delivery point and reason, rather than imposing a schedule on every rule.
+
 ## Unit contract
 
 A unit is declarative metadata plus registered pure evaluation/render functions.
@@ -22,7 +85,8 @@ root. Platform never imports task, CI, board, sensors or schedules.
 | `version` | Positive integer contract version; incompatible params/output changes increment it. Overrides pin it; no implicit upgrade. |
 | `kind` | `rule` guidance, `sensor` observation, `check` projection of an owning tool predicate, or `context` addressed knowledge/pointers. |
 | `applies` | Optional `roles`, `stages`, `verbs`, `events` lists: OR within a list, AND across supplied lists. Omission is unrestricted; empty lists are invalid. Resolve coordinator/decision audiences through configured topology, never literal role names. |
-| `params` | Named definitions with `type`, `default`, bounds/enum where relevant. Types: boolean, integer, number, string, duration, enum, and homogeneous lists. Every optional value has a default; required values explicitly say `required: true`. Unknown keys and coercion are refused. |
+| `params` | Named definitions with `type`, `default`, bounds/enum where relevant, or a typed `fromConfig` binding to an existing owning field (no second default). Types: boolean, integer, number, string, duration, enum, and homogeneous lists (including the owning schema’s threshold DTO). Every unbound optional value has a default; required values explicitly say `required: true`. Unknown keys and coercion are refused. |
+| `freshness` | Required `start`, `at-delivery`, `periodic` or `both`, with a delivery reason. Config validation checks required points; the collector freshness policy is explicit. |
 | `deliver` | Nonempty list of typed points: `briefing`, `turn` with verbs, `stage-entry` with stages, `schedule` with schedule ids, `event` with event names. |
 | `render` | Registered renderer id, version, deterministic compact/human variants, per-unit maximum bytes. Templates accept declared params and structured fact fields only. No shell, arbitrary expressions, I/O or recursive template evaluation. |
 | `until` | Optional typed expiry: `{issueClosed: {repository, number}}` or `{at: RFC3339}`. It is a sunset for advice, not an authorization override. |
@@ -48,7 +112,10 @@ kind, version, mandatory status, predicate or meaning. Conflicting or duplicate
 plugin ids refuse; a plugin cannot shadow a built-in. Invalid configuration is
 rejected before any external action. A plugin sensor is an argv command returning
 validated JSON, with timeout/output bounds, no implicit shell and no authority to
-publish task evidence. Human-readable error text is not executable guidance.
+publish task evidence. Human-readable error text is not executable guidance. `fromConfig` paths below
+are schema field references (sensor threshold paths and priority projections), not
+string interpolation or an expression language; #628 resolves them to typed
+values using owning schema descriptors.
 
 Illustrative future root `i247.yaml` fragment (text blocks describe the proposed
 schema; today’s TypeScript config validator does not accept these fields):
@@ -56,11 +123,13 @@ schema; today’s TypeScript config validator does not accept these fields):
 ```text
 projects:
   app:
+    sensors:
+      host-load:
+        thresholds: [{ path: load5, above: 10 }]
     policies:
       overrides:
         host-load-launch:
           version: 1
-          params: { above: 10 }
           deliver:
             - { point: turn, verbs: [task-assign, board] }
             - { point: schedule, schedules: [quotas] }
@@ -69,6 +138,7 @@ projects:
           enabled: false
       plugins:
         - id: app-build-backlog
+          freshness: at-delivery
           version: 1
           kind: sensor
           command: [app-build-metrics, --json]
@@ -101,7 +171,8 @@ resolution; #623 finishes distribution and onboarding after the port.
 
 Resolver input is a consumer tuple `{project, role, stage?, verb?, point, event?,
 schedule?, channel, locale, timezone, budgetBytes}` plus registry, validated
-configuration, expiry observations and supplied evaluation facts. Missing stage
+configuration, expiry observations and a delivery-time fact snapshot (with
+source timestamps, completeness and config revision). Missing stage
 or verb cannot match a unit requiring one. Inputs include the clock instant;
 no hidden clock, network or global current-role lookup is allowed.
 
@@ -114,7 +185,7 @@ no hidden clock, network or global current-role lookup is allowed.
    reasons and references. Never deduplicate different facts by equal text.
 4. Order mandatory projections first, then ascending `order`, then lexical id.
    Evaluate selected units from supplied facts; collect each sensor once per
-   invocation and reuse its result for all selected channels/delivery reasons.
+   delivery pass and reuse its result for all selected channels/delivery reasons.
 5. Render whole units within their byte caps, then admit whole lines within the
    consumer budget. Reserve bytes for mandatory lines and an omission notice.
    Never cut a UTF-8 character, reference, evidence identifier or imperative in half.
@@ -154,15 +225,19 @@ supply rendering support, and domain descriptors supply fact-specific variants.
 ## Validation and tests
 
 `i247 config check` validates registry uniqueness/version pins, role/stage/verb/
-event/schedule references, params/default types and bounds, required params,
-renderer/schema references, plugin process limits, supported formats and `until`.
+event/schedule references, params/default types and bounds, required params and typed config bindings,
+renderer/schema references, plugin process limits, supported formats, freshness
+classes with their required delivery points, and `until`.
 Report config path + problem + expected correction, using existing diagnostics.
 `minBundle > maxBundle` is a unit-owned semantic validation; no second config loader.
 Configuration overrides cannot weaken tool authorization or evidence invariants.
 
 Each ported unit must have a golden `input → structured result → rendered line`
 for both applicable channels, fixed clock and locale. Cover real threshold edges,
-unknown/partial facts, escaped values, expiry and per-unit size limits. Resolver
+unknown/partial facts, escaped values, expiry and per-unit size limits. Change
+config values and injected cwd/branch/runtime/thread facts between deliveries and
+assert that rendered text changes without editing its template; assert one sensor
+read and one threshold result are reused across channels in a single pass. Resolver
 fixtures exercise role × stage × verb, disabled units, overlapping delivery
 points, duplicates, override precedence, ordering, budget overflow and unknown
 expiry. Test real predicates and collectors with controlled ports; never a second
@@ -180,13 +255,14 @@ project choices, not new gates or claims of existing binary defaults.
 
 ```text
 id: host-load-launch
+freshness: both
 version: 1
 kind: sensor
 enabled: true
 order: 20
 applies: { roles: [coordinator] }
 params:
-  above: { type: number, default: 10, min: 0 }
+  thresholds: { type: list, items: threshold, fromConfig: sensors.host-load.thresholds }
 deliver:
   - { point: turn, verbs: [task-assign, board] }
   - { point: schedule, schedules: [quotas] }
@@ -203,6 +279,7 @@ instructs an unconditional load-based launch ban. Same reading/threshold at both
 
 ```text
 id: bundle-small-tasks
+freshness: start
 version: 1
 kind: rule
 enabled: true
@@ -228,15 +305,15 @@ briefing #640 consumes the same definition, not a copied string.
 
 ```text
 id: flow
+freshness: periodic
 version: 1
 kind: sensor
 enabled: true
 order: 30
 applies: { roles: [coordinator] }
 params:
-  decisionWait: { type: duration, default: 20m }
-  deliveryWait: { type: duration, default: 20m }
-  readyCount: { type: integer, default: 1, min: 1 }
+  waitingMinutes: { type: number, fromConfig: sensors.flow.waitingMinutes }
+  thresholds: { type: list, items: threshold, fromConfig: sensors.flow.thresholds }
 deliver:
   - { point: turn, verbs: [board, task-assign] }
   - { point: schedule, schedules: [flow] }
@@ -246,7 +323,8 @@ render: { id: flow, version: 1, maxBytes: 400 }
 #643 consumes board observations (#616), including green-without-decision-assignee
 age, approved-undelivered age, ready-unassigned count, implementer slots and idle
 runner counts. Beyond the configured age, waiting work with available capacity
-marks `actNow`; ready work needs at least `readyCount` and a known free slot.
+marks `actNow`; ready work must cross its configured count threshold and have
+a known free slot.
 Missing capacity is unknown, not available. Fixture: two green PRs without review
 owners for 21m, two idle of four runners and two ready tasks/free slots:
 `flow: 2 PRs green >20m without reviewer (#609 #611) · 2/4 runners idle · 2 ready
@@ -255,12 +333,13 @@ unassigned · act-now=yes`. Human: `Work waiting\n2 PRs need review: #609, #611.
 digest; explicit reads may still report quiet state. Reuse board facts without
 extra polling. #616 is already landed: today’s collector uses one
 `waitingMinutes` setting and the configured numeric count thresholds; the
-separate duration/count params above describe a proposed unit representation.
+params above bind those existing fields rather than maintaining second defaults.
 Runner slots are a board-derived estimate, not a pool-health observation.
 #644 owns due/threshold delivery, never assignment.
 
 ```text
 id: ci-dispatch-before-wait
+freshness: at-delivery
 version: 1
 kind: rule
 enabled: true
@@ -283,13 +362,14 @@ recovery protocol. An unknown issue observation retains advice with expiry unkno
 
 ```text
 id: steer-only-urgent
+freshness: start
 version: 1
 kind: rule
 enabled: true
 order: 40
 applies: {}
 params:
-  urgentPriorities: { type: list, items: string, default: [] }
+  urgentPriorities: { type: list, items: string, fromConfig: priorities.urgentMessages }
 deliver:
   - { point: briefing }
   - { point: event, events: [agent-message] }
