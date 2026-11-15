@@ -25,7 +25,7 @@ function retainedRequest(context: CandidateContext, candidate: Request | undefin
 
 export function verbReceipt(context: CandidateContext) {
   const { actor, input, decision, purpose, pull, issue, coordinator, assignment, state } = context;
-  const semantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: pull?.head.sha, ...(input.command === 'task-reconcile' ? { requirements: createHash('sha256').update(issueRequirements(issue.body)).digest('hex') } : {}), generation: coordinator ? null : assignment!.id });
+  const semantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: pull?.head.sha, ...(input.command === 'task-reconcile' ? { requirements: createHash('sha256').update(issueRequirements(issue.body, context.settings.taskSections)).digest('hex') } : {}), generation: coordinator ? null : assignment!.id });
   const prefix = `verb-${semantic}-`;
   const candidate = state?.requests.findLast(r => r.id.startsWith(prefix));
   const retained = retainedRequest(context, candidate);

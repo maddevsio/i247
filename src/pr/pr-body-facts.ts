@@ -13,7 +13,7 @@ export function bodyFacts(config: ReadinessConfig, facts: PrObservation, outcome
   const state = facts.metadata;
   const progress = currentProgress(facts);
   const prose = progress ? { summary: progress.reason, notes: progress.notes ?? '' } : bodyProse(facts.pull.body ?? '');
-  const criteria = acceptanceCriteria(state?.requirements.snapshot ?? '');
+  const criteria = acceptanceCriteria(state?.requirements.snapshot ?? '', config.taskSections);
   return { ...prose, issue: config.issue, acRows: criteria.map(id => {
     const evidence = progress?.acEvidence?.find(row => row.id === id);
     if (evidence?.status === 'in-progress' && evidence.remaining.startsWith('[gates]') && passed) return { id, status: 'verified' as const, evidence: [...new Set([...evidence.evidence, ...required.flatMap(row => row.refs)])], remaining: '' };

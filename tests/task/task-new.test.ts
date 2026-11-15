@@ -118,6 +118,7 @@ it('normalizes CRLF and leaves fenced examples outside structural validation', (
 it('localizes Russian fields and headings, accepts English fallback, and falls back for unknown locales', () => {
   const s = scenario();
     s.config.projects.example.language = 'ru';
+    s.config.projects.example.githubReadiness!.taskSections = ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'];
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     s.run(['--dry-run'], s.textArgs);
     const body: string = s.output[0].split('\n\n').slice(1).join('\n\n');
@@ -129,6 +130,7 @@ it('localizes Russian fields and headings, accepts English fallback, and falls b
     s.run(['--dry-run'], s.textArgs);
     expect(s.output[1].split('\n\n').slice(1).join('\n\n')).toContain('независимое ревью');
     s.config.projects.example.language = 'fr';
+    delete s.config.projects.example.githubReadiness!.taskSections;
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     files.writeFileSync(s.input, source);
     s.run(['--dry-run'], s.textArgs);

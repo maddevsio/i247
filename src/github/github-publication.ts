@@ -28,11 +28,11 @@ export function publicationError(error: unknown): Error {
 
 function finishPublication(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean, observations?: PublicationObservations, readback?: IssueResponse) {
   let observed = readback ?? issueResponse.parse(github(endpoint));
-  let state = readBodyState(observed.body, observed.html_url)!;
+  let state = readBodyState(observed.body, observed.html_url, settings.taskSections)!;
   let receipt = state.requests.find(r => r.id === requestId)!;
   if (!receipt.publication) return { changed, status: 'recorded', version: state.version, url: observed.html_url };
   try {
-    if (state.requirements.hash !== requirements(observed.body).hash || state.assignment?.workCycle !== receipt.publication.workCycle) throw new Error('Publication requirements/cycle are stale');
+    if (state.requirements.hash !== requirements(observed.body, settings.taskSections).hash || state.assignment?.workCycle !== receipt.publication.workCycle) throw new Error('Publication requirements/cycle are stale');
     if (receipt.publication.error !== null) {
       receipt.publication.error = null; state.version++; state.updatedAt = new Date().toISOString();
       observed = writeIssue(endpoint, observed, state, settings, observations);
@@ -41,7 +41,7 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     const published = prCheck(settings, receipt.publication.pr, receipt.publication.sha, observations);
     if (!published.published || published.head !== receipt.publication.sha) throw new Error('Authorized candidate publication did not complete');
     // The canonical issue readback remains owned here; writeIssue preflights it before mutation.
-    state = readBodyState(observed.body, observed.html_url)!;
+    state = readBodyState(observed.body, observed.html_url, settings.taskSections)!;
     receipt = state.requests.find(r => r.id === requestId)!;
     if (receipt.publication!.status === 'published' && !published.changed) {
       writePrStateLabel(settings, receipt.publication!.pr, published.stateLabel);
@@ -65,7 +65,7 @@ export function finishMutation(settings: ReadinessConfig, endpoint: string, requ
   const result = finishPublication(settings, endpoint, requestId, changed, observations, readback);
   if (settings.issueStateLabels) {
     const observed = readback ?? issueResponse.parse(github(endpoint));
-    const receipt = readBodyState(observed.body, observed.html_url)!.requests.find(r => r.id === requestId)!;
+    const receipt = readBodyState(observed.body, observed.html_url, settings.taskSections)!.requests.find(r => r.id === requestId)!;
     if (['assign', 'release'].includes(JSON.parse(receipt.operation!).action)) syncIssueStateLabel(settings);
   }
   if (!complete) return result;
@@ -80,7 +80,7 @@ function publicationFailure(error: unknown, settings: ReadinessConfig, endpoint:
   const reason = failure.message;
   try {
     const latest = issueResponse.parse(github(endpoint));
-    const retained = readBodyState(latest.body, latest.html_url)!;
+    const retained = readBodyState(latest.body, latest.html_url, settings.taskSections)!;
     const pending = retained.requests.find(r => r.id === requestId)!.publication!;
     pending.status = 'pending'; pending.error = reason;
     retained.version++; retained.updatedAt = new Date().toISOString();

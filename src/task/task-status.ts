@@ -1,20 +1,21 @@
 import { workflowResult } from '../config/workflow-admission.js';
 import { sinkingSignal } from './task-sinking.js';
-import { unmanagedIssueText } from '../cli/markdown-source.js';
-import { repositoryAlias } from '../github/repository-alias.js';
-import type { NativeIssue } from '../native/native-schema.js';
-import { readNativeIssue, nativeDependencies, nativePriority } from '../native/native-read.js';
-import { english, translations, taskText } from './task-template.js';
-import { createHash } from 'node:crypto';
-import { z } from 'zod';
-import { admissionRefusal } from './task-state.js';
 import * as commandStorage from '../cli/command-storage.js';
-import { evaluateAdvisory } from '../bootstrap/advisory.js';
+import { unmanagedIssueText, requirementsText as issueRequirements } from '../cli/markdown-source.js';
+import { readNativeIssue, nativeDependencies, nativePriority } from '../native/native-read.js';
+import { repositoryAlias } from '../github/repository-alias.js';
+import { taskHeadings } from './task-headings.js';
 import { resolvedDecision, decisionsFor } from '../config/decisions.js';
-import { publicationOwner, pendingPublications } from '../github/github-body.js';
+import type { NativeIssue } from '../native/native-schema.js';
+import { createHash } from 'node:crypto';
 import { github, readinessForIssue, type PrObservation } from '../pr/pr-observation.js';
+import { z } from 'zod';
+import { publicationOwner, pendingPublications } from '../github/github-body.js';
+import { observeTask, type TaskObservation } from './task-observation.js';
+import { admissionRefusal } from './task-state.js';
+import * as taskTemplate from './task-template.js';
+import { evaluateAdvisory } from '../bootstrap/advisory.js';
 import { supersedePublications } from '../publication/publication-state.js';
-import { issueRequirements, observeTask, type TaskObservation } from './task-observation.js';
 
 /** Project canonical ownership and worker declarations; never infer acceptance or running from labels. */
 function executionStatus(facts: TaskObservation) {
@@ -67,7 +68,7 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
 /** Shared projection for single-task and project-wide observations. */
 export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, observation: TaskObservation, dependencies: ReturnType<typeof nativeDependencies>, now: number,
   observePull: (number: number) => Pick<PrObservation['pull'], 'head' | 'base'> | null, nativeType?: NativeIssue['issueType']) {
-  const parent = taskStatus(observation);
+  const parent = taskStatus({ ...observation, taskSections: config.taskSections });
   const metadata = observation.metadata;
   const publicationPr = metadata?.requests.findLast(r => r.publication)?.publication?.pr;
   const pull = publicationPr ? observePull(publicationPr) : null;
@@ -131,7 +132,7 @@ function executionEvidence(facts: TaskObservation, assigned: TaskRecord, assignm
     && item.record.workCycle === assignment.workCycle && item.id > assigned.id);
   const reconciled = related.findLast(item => item.record.kind === 'requirements-reconcile');
   const expected = reconciled?.record.kind === 'requirements-reconcile' ? reconciled.record.requirements : assignment.requirements;
-  const observed = createHash('sha256').update(issueRequirements(facts.issue.body ?? '')).digest('hex');
+  const observed = createHash('sha256').update(issueRequirements(facts.issue.body ?? '', facts.taskSections)).digest('hex');
   const binding = related.findLast(item => item.record.kind === 'binding-receipt');
   const reported = related.findLast(item => item.record.kind === 'worker-progress');
   const requirementSource = reconciled ?? assigned;
@@ -189,8 +190,8 @@ function taskDiagnostic(config: StatusConfig, observation: TaskObservation, pare
   if (!observation.records.some(item => item.record.kind === 'assignment')) {
     try {
       const source = unmanagedIssueText(observation.issue.body ?? '').trim();
-      const locale = source.startsWith('## Проблема / цель') ? translations.ru : english;
-      taskText(source.trim(), locale, undefined, source.trim().split('\n').at(-1)!.includes('make quick') ? 'quick' : 'full');
+      const locale = taskHeadings(config);
+      taskTemplate.taskText(source.trim(), locale, undefined, source.trim().split('\n').at(-1)!.includes('make quick') ? 'quick' : 'full');
     } catch (error) {
       diagnostic = `not a factory task: ${(error as Error).message}; coordinator: task-edit to the template or relabel`;
     }

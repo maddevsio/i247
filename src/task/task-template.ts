@@ -1,14 +1,9 @@
+import { english } from './task-headings.js';
 import { defaultPolicy } from '../config/policy.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { markdownLines } from '../cli/markdown-source.js';
 
 export type TaskCommand = (values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void) => void;
-
-export const english = { sections: ['Problem / goal', 'In scope', 'Out of scope', 'Acceptance criteria'] };
-export const translations: Record<string, typeof english> = {
-  en: english,
-  ru: { sections: ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'] },
-};
 
 export function references(value: string | undefined, field: string): number[] {
   if (value === undefined) return [];
@@ -19,7 +14,7 @@ export function references(value: string | undefined, field: string): number[] {
   return numbers;
 }
 
-export function taskText(source: string, locale: typeof english, limit = defaultPolicy.taskInputBytes, localCheck: 'full' | 'quick' = 'full'): string {
+export function taskText(source: string, locale: { sections: string[] }, limit = defaultPolicy.taskInputBytes, localCheck: 'full' | 'quick' = 'full'): string {
   if (Buffer.byteLength(source) > limit || source.includes('<!--')) throw new VerbRefusal(`Task input exceeds ${limit} bytes or contains HTML comments`);
   const text = source.replaceAll('\r\n', '\n').trim();
   const lines = markdownLines(text);

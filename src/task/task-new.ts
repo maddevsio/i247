@@ -10,7 +10,8 @@ import { readFileSync } from 'node:fs';
 import { issueWriter } from '../findings/finding-authority.js';
 import { taskProvenance } from './task-provenance.js';
 import { renderTaskNew } from '../output/task-new.js';
-import { type TaskCommand, english, translations, taskText } from './task-template.js';
+import { type TaskCommand, taskText } from './task-template.js';
+import { taskHeadings } from './task-headings.js';
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
 export const runTaskNew: TaskCommand = (values, positionals, write) => {
@@ -70,7 +71,7 @@ function prepareCreation(values: Parameters<TaskCommand>[0], positionals: string
   const priority = requestedState === 'backlog' && values.priority === undefined ? null : requestedPriority(project.priorities, values.priority ?? '');
   const title = String(values.title).trim();
   if (!title || title.length > 256 || Array.from(title).some(character => character.charCodeAt(0) < 32)) throw new VerbRefusal('Title must be non-empty, single-line and at most 256 characters');
-  const locale = translations[project.language] ?? english;
+  const locale = taskHeadings(project.githubReadiness!);
   const repository = readiness.repository;
   const body = creationBody(project, values, repository, locale);
   const { intent, ready } = nativeTasks.prepareTaskNative(project, { ...values, ...(priority === null ? {} : { priority }) });
@@ -84,7 +85,7 @@ function creationState(value: string | boolean | undefined) {
   return taskState(value === 'ready' ? 'auto' : value);
 }
 
-function creationBody(project: Parameters<typeof nativeTasks.publishTaskNative>[0], values: Parameters<TaskCommand>[0], repository: string, locale: typeof english) {
+function creationBody(project: Parameters<typeof nativeTasks.publishTaskNative>[0], values: Parameters<TaskCommand>[0], repository: string, locale: { sections: string[] }) {
   const input = taskText((values.text as string | undefined) ?? readFileSync(String(values['input-file']), 'utf8'), locale, project.policy.taskInputBytes, project.ci.localCheck);
   return taskProvenance(repository, input, values['found-in'] as string | undefined);
 }

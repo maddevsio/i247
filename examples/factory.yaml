@@ -144,6 +144,8 @@ projects:
         timeoutMs: 1200000
     # GitHub identity, native CI, labels and independent decision gates.
     githubReadiness:
+      # Optional ordered heading names; English defaults, independent of language.
+      # taskSections: ["Problem / goal", "In scope", "Out of scope", "Acceptance criteria"]
       repository: example-org/example-repo
       bodyWriter: example-bot
       # Optional managed issue ownership label.
