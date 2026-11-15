@@ -37,7 +37,7 @@ it.each(['success', 'failure', 'cancelled'])('waits through discovery, queue and
   vi.mocked(childProcess.spawnSync).mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) } as ReturnType<typeof childProcess.spawnSync>);
   github('queued', null);
   const progress = vi.fn();
-  const waiting = waitForCi(waitConfig(), { project: 'example', sha: candidateSha }, progress);
+  const waiting = waitForCi(waitConfig(), { project: 'example', sha: candidateSha }, progress, { discover: true });
   await vi.advanceTimersByTimeAsync(15000);
   expect(progress).toHaveBeenCalledWith(expect.stringContaining('CI queued 15s'));
   github('in_progress', null);
@@ -49,11 +49,10 @@ it.each(['success', 'failure', 'cancelled'])('waits through discovery, queue and
   expect(paths.filter(path => path!.includes('/workflows/'))).toHaveLength(2);
 });
 
-it.each(['queued', 'no-run'])('bounds %s waits to 30 minutes with capped backoff and timeout evidence', async state => {
+it('bounds queued waits to 30 minutes with capped backoff and timeout evidence', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(run.created_at));
-  if (state === 'queued') github('queued', null);
-  else vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) } as ReturnType<typeof childProcess.spawnSync>);
+  github('queued', null);
   const delays = vi.spyOn(globalThis, 'setTimeout');
   const write = vi.fn();
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
@@ -159,4 +158,16 @@ it.each([false, true])('resolves factory policy or legacy defaults without a pro
   await vi.advanceTimersByTimeAsync(configured ? 1 : 15000);
   expect(await waiting).toMatchObject({ status: 'success' });
   expect(delays.mock.calls[0][1]).toBe(configured ? 1 : 15000);
+});
+
+it('exits an undispatched CLI wait with one dispatch hint and no polling', async () => {
+  vi.useFakeTimers();
+  vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) } as ReturnType<typeof childProcess.spawnSync>);
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const write = vi.fn();
+  await runCli(['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha, '--wait'], write);
+  expect(write.mock.calls[0][0]).toContain('CI no-run');
+  expect(stderr.mock.calls.filter(([message]) => String(message).includes('no candidate run for this head; dispatch with ci-dispatch'))).toHaveLength(1);
+  expect(vi.getTimerCount()).toBe(0);
+  expect(process.exitCode).toBe(2);
 });

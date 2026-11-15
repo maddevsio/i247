@@ -8,7 +8,7 @@ import { ciSnapshot } from './ci.js';
 export async function waitForCi(
   config: Parameters<typeof ciSnapshot>[0] & { policy?: Policy }, request: Parameters<typeof ciSnapshot>[1],
   progress: (message: string) => void,
-  options: { ignoreRun?: number; initial?: ReturnType<typeof ciSnapshot>; intervalMs?: number; timeoutMs?: number } = {},
+  options: { discover?: boolean; ignoreRun?: number; initial?: ReturnType<typeof ciSnapshot>; intervalMs?: number; timeoutMs?: number } = {},
 ) {
   const policy = request.project === undefined ? config.policy ?? defaultPolicy : config.projects![request.project].policy;
   const deadline = Date.now() + (options.timeoutMs ?? policy.ciWaitTimeoutMs);
@@ -23,7 +23,7 @@ export async function waitForCi(
     reportTestProgress(snapshot, progress, reported);
     const remaining = deadline - Date.now();
     if (remaining <= 0) return { ...snapshot, status: 'unavailable' as const, reason: 'wait_timeout' };
-    if (snapshot.status !== 'pending' && snapshot.status !== 'no-run') return snapshot;
+    if (terminalCandidate(snapshot, progress, options.discover)) return snapshot;
     if (snapshot.run) {
       selected = pinRun(selected, snapshot);
       if (snapshot.run.status === 'queued') {
@@ -47,4 +47,12 @@ function reportCiWait(snapshot: ReturnType<typeof ciSnapshot>) {
 function pinRun(request: Parameters<typeof ciSnapshot>[1], snapshot: ReturnType<typeof ciSnapshot>) {
   return { ...request, allowPreviousBase: true, run: String(snapshot.run!.id),
     ...(snapshot.identity === 'merge-result' ? { merge: { merge: snapshot.tested_sha!, base: snapshot.base_sha! } } : {}) };
+}
+
+function terminalCandidate(snapshot: ReturnType<typeof ciSnapshot>, progress: (message: string) => void, discover = false) {
+  if (snapshot.status === 'no-run' && !discover) {
+    progress('no candidate run for this head; dispatch with ci-dispatch\n');
+    return true;
+  }
+  return snapshot.status !== 'pending' && snapshot.status !== 'no-run';
 }
