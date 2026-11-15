@@ -8,7 +8,7 @@ import { issueResponse } from './github-update-input.js';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import { syncIssueStateLabel, writePrStateLabel } from '../pr/pr-state-label.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
-import { confirmPrCheck, prCheck, readbackFacts } from '../pr/pr-status.js';
+import { confirmPrCheck, prCheck, prStatus, readbackFacts } from '../pr/pr-status.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** Only fixed diagnostic facts escape; process messages can contain request bodies or credentials. */
@@ -49,7 +49,7 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     }
     receipt.publication!.status = 'published'; receipt.publication!.error = null;
     state.version++; state.updatedAt = new Date().toISOString();
-    writeIssue(endpoint, observed, state, settings, observations);
+    writeIssue(endpoint, observed, state, settings, observations, prStatus(settings, { ...published[readbackFacts]!, metadata: state }, published.nativeCi));
     const confirmed = confirmPrCheck(settings, receipt.publication!.pr, published, state);
     if (observations) observations.candidate = confirmed[readbackFacts];
     writePrStateLabel(settings, receipt.publication!.pr, confirmed.stateLabel);

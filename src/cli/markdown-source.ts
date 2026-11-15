@@ -32,7 +32,13 @@ export function unmanagedIssueText(body: string): string {
     const section = managedSection(body, start, end);
     if (section) body = body.slice(0, section.start) + body.slice(section.end);
   }
-  return body;
+  return restoreCriteria(body);
+}
+
+/** Restore requirement bullets before hashing the published table. */
+export function restoreCriteria(body: string): string {
+  return body.replace(/^\| Criterion \| Status \| Evidence \| Remaining work \/ owner \|\n\| --- \| --- \| --- \| --- \|\n((?:\| \*\*AC-\d+\*\*[^\n]*\n)+)/gm,
+    (_table, rows: string) => rows.trimEnd().split('\n').map(row => '- [ ] ' + row.split(' | ')[0].slice(2).replaceAll('&#124;', '|')).join('\n') + '\n');
 }
 
 /** Prefer template requirement sections; retain legacy extraction for older issue formats. */
