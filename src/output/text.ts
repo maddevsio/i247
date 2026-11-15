@@ -1,7 +1,5 @@
-export const displayTerminology = (value: string) => value.replaceAll('TASK-RESULT', 'TASK-IMPL').replaceAll('task-result', 'task-impl');
-
 const clean = (value: string) => {
-  const normalized = displayTerminology(value).replace(/[\r\n]+/g, ' ').replace(/⛔/gu, '❔');
+  const normalized = value.replace(/[\r\n]+/g, ' ').replace(/⛔/gu, '❔');
   const characters = Array.from(normalized);
   return characters.length > 300 ? characters.slice(0, 300).join('') + '… (full: --format json)' : normalized;
 };

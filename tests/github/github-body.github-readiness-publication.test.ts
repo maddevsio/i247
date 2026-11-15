@@ -9,7 +9,7 @@ import * as ownerTaskStatus from '../../src/task/task-status.js';
 it('publishes the issue 12 result and independent review from its own configured facts', () => {
   ownerGithubUpdateFixture.updateState.f.config.projects.example.githubReadiness!.taskDefaults = ownerGithubUpdateFixture.configuration().projects.example.githubReadiness!.taskDefaults;
   const state = ownerGithubUpdateFixture.canonicalState(12);
-  state.assignment!.scope = ['TASK-RESULT'];
+  state.assignment!.scope = ['TASK-IMPL'];
   const text = ownerGithubUpdateFixture.canonicalText + '\n## Acceptance criteria\n- [ ] **AC-01** — Independent decisions\n- [ ] **AC-02** — Live measurements after landing\n';
   state.requirements.snapshot = text;
   state.requirements.hash = createHash('sha256').update(text).digest('hex');
@@ -17,10 +17,9 @@ it('publishes the issue 12 result and independent review from its own configured
   const input = { ...ownerGithubUpdateFixture.result('issue12-result'), issue: 12, progress: { ...ownerGithubUpdateFixture.result().progress,
     acEvidence: [{ id: 'AC-01', status: 'in-progress', evidence: [], remaining: '[gates] Independent review and product acceptance' },
       { id: 'AC-02', status: 'in-progress', evidence: [], remaining: 'After landing: live measurements by coordinator' }],
-    outcomes: [{ id: 'TASK-RESULT', verdict: 'passed', summary: 'Issue 12 evidence', evidence: [ownerGithubUpdateFixture.taskUrl(12)] }] } };
+    outcomes: [{ id: 'TASK-IMPL', verdict: 'passed', summary: 'Issue 12 evidence', evidence: [ownerGithubUpdateFixture.taskUrl(12)] }] } };
   expect(ownerGithubUpdateFixture.update(input)).toMatchObject({ ready: false, status: 'published' });
   expect(ownerGithubUpdateFixture.updateState.f.state(12).progress!.outcomes![0].summary).toBe('Issue 12 evidence');
-  expect(ownerGithubUpdateFixture.updateState.f.pull.body).not.toContain('TASK-RESULT');
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).not.toContain('P8-OUTPUT');
   expect(ownerGithubUpdateFixture.updateState.f.state().progress).toBeNull();
   expect(ownerGithubUpdateFixture.updateState.f.state(12).progress?.sha).toBe(ownerGithubUpdateFixture.candidateSha);

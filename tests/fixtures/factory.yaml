@@ -105,7 +105,7 @@ projects:
       taskDefaults:
         scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
         outcomes:
-          - id: TASK-RESULT
+          - id: TASK-IMPL
             meaning: Assigned worker result for this issue and exact candidate
             source: result
             next: Assigned owner records scoped evidence through task-update
