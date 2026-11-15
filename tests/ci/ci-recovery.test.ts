@@ -84,6 +84,7 @@ it('uses the configured local gate in failure, missing-run and integration guida
   const f = fixture();
   f.config.projects.example.ci.localCheck = 'quick';
   const behind = f.observe();
+  expect(ciNext({ ...behind, reason: 'pr_conflicts' }, 'feature', '17').next).toMatch(/dispatch once.*green exact-SHA CI.*task-impl.*narrow independent re-check/);
   expect(ciNext({ ...behind, reason: 'pr_conflicts' }, 'feature', '17')).toMatchObject({ command: 'git fetch origin && git merge origin/main', next: expect.stringContaining('make quick locally') });
   expect(ciNext({ ...behind, status: 'failure', reason: 'unsuccessful_conclusion' }, 'feature', '17').next).toContain('make quick locally');
   expect(ciNext({ ...behind, status: 'no-run', reason: 'no_matching_run' }, 'feature', '17').next).toContain('make quick locally');

@@ -28,7 +28,8 @@ it.each([false, true])('briefs every role from the no-acceptor workflow (renamed
       expect(output).toContain('ci when Approved');
       expect(output).toContain('build when Changes requested');
     }
-    expect(JSON.parse(source).validation.ci).toContain('before independent decisions');
+    if (role === 'inspector') expect(JSON.parse(source).validation.ci).toContain('Reuse exact-SHA CI at its configured stage');
+    else expect(JSON.parse(source).validation.ci).toContain('before independent decisions');
     expect(source).not.toContain('On CI success publish task-impl immediately');
     if (role === 'builder') {
       expect(renderBriefing(source)).toContain('before independent decisions');

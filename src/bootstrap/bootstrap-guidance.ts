@@ -8,15 +8,13 @@ import { coordinatorPolicy } from '../config/coordinator-policy.js';
 const structureGuidance = 'Structure limits: complexity 15; function 60 lines; depth 4; module 300 lines (blank lines and comments excluded). Extract a module rather than grow a function.';
 
 export function startupValidation(context: StartupInputs) {
-  const { roleId, config, trusted, decision, role, project } = context;
+  const { roleId, config, trusted, decision, decisionVerb, role, project } = context;
   return {
-    validation: role.permissions.includes('supervision.read') ? { identity: `Factory writes require explicit trusted --role ${roleId} and --session <actual-T3-thread-id>; use the clean primary CLI or verified runtime.` } : { attachments: 'When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images (signed URLs expire in about five minutes).', identity: 'Compatibility publishers pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION; Pass explicit --role and --session selectors.', local: project.ci.localCheck === 'quick' ? 'Run make quick in the project root locally before pushing; exact-SHA CI must pass make check. Report the local result for that SHA.' : 'Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.',
-      ci: `${resultPublication(context)} Push; dispatch once per ci-status hint when the configured CI stage is ready; i247 ci-status --sha <full-head-sha> --ref <branch> --pr N --wait. Exact-SHA CI must pass make check. Never cancel running PR checks by hand unless hung for more than 10 minutes; a new dispatch supersedes the old run automatically.`,
-      failure: `Read ci-status brief, fix, run make ${project.ci.localCheck === 'quick' ? 'quick' : 'check'} in the project root and push.`,
+    validation: role.permissions.includes('supervision.read') ? { identity: `Factory writes require explicit trusted --role ${roleId} and --session <actual-T3-thread-id>; use the clean primary CLI or verified runtime.` } : { attachments: 'When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images (signed URLs expire in about five minutes).', identity: 'Compatibility publishers pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION; Pass explicit --role and --session selectors.', ...validationChecks(context),
       ...(role.permissions.includes('work.submit') ? { structure: structureGuidance, acEvidence: acEvidenceGuidance(context) } : {}),
       ...(roleId === config.topology.coordinator ? { sinking: 'Sinking tasks come with a board hint; follow it once per signal.', throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, advance the configured workflow using task-status prerequisites and assigned owners, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
     communication: communicationGuidance(context),
-    runtime: `${trusted} ${decision ? `decide --role ${roleId} --session <actual-T3-thread-id> --issue N --pr N --verdict ${decision.verdicts.positive} --notes /absolute/decision.txt --checkout <absolute-worker-worktree>` : role.permissions.includes('work.submit') ? `task-start --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : `briefing --role ${roleId}`}`,
+    runtime: `${trusted} ${decision ? `${decisionVerb} --role ${roleId} --session <actual-T3-thread-id> --issue N --pr N --verdict ${decision.verdicts.positive} --notes /absolute/decision.txt --checkout <absolute-worker-worktree>` : role.permissions.includes('work.submit') ? `task-start --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : `briefing --role ${roleId}`}`,
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
   };
 }
@@ -48,14 +46,15 @@ export function policyGuidance() {
 }
 
 export function decisionGuidance(context: StartupInputs) {
-  const { decision, project } = context;
+  const { decision, decisionVerb, project } = context;
+  const route = decision ? `Use ${decisionVerb} for this decision; the command publishes ${decision.marker}: ${decision.verdicts.positive.toUpperCase()}|${decision.verdicts.negative.toUpperCase()} @ <sha>. Run targeted tests only; reuse exact-SHA CI.` : '';
   return {
     decisionGuidance: decision ? decision.guidance === 'product' ? [
-      `${decisionNotesGuidance} Product acceptance: run the product from the exact PR head as a user through CLI, API or UI; do not review code. When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images.`,
+      `${route} ${decisionNotesGuidance} Product acceptance: run the product from the exact PR head as a user through CLI, API or UI; do not review code. When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images.`,
       'Walk every AC-NN. NOTES must contain ## Checked: commands run and observed results per AC-NN.',
       ...(decision.humanHandoff ? ['NOTES must contain ## For a human: URL or command, manual steps and expected result.'] : []),
       `Reject with ${decision.verdicts.negative}, naming the failing AC-NN and reproduction; otherwise use ${decision.verdicts.positive}. NOTES limit: ${project.policy.decisionNotesCharacters} characters.`,
-    ] : [`${decisionNotesGuidance} When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images. Review the exact PR head independently; record findings and revision-bound evidence in NOTES (limit: ${project.policy.decisionNotesCharacters} characters).`, structureGuidance] : null,
+    ] : [`${route} ${decisionNotesGuidance} When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images. Review the exact PR head independently; record findings and revision-bound evidence in NOTES (limit: ${project.policy.decisionNotesCharacters} characters).`, structureGuidance] : null,
     decisionSequence: workflowSequence(context),
   };
 }
@@ -63,11 +62,11 @@ export function workflowGuidance(context: StartupInputs) {
   const { roleId, config, role, project, selector, decision } = context;
   const supervision = resolveSupervisorGuidance(config, roleId);
   return {
-    scheduling: 'T3 ticks are self-reminders and wake-ups; external user timers run periodic commands and deliver sensor digests with i247 schedule run. T3 owns conversations and execution.',
+    scheduling: 'T3 ticks are self-reminders and wake-ups; external user timers run periodic commands and deliver sensor digests with i247 schedule run. T3 owns conversations and execution. While waiting for CI, assignment or decisions, end your turn; events wake you.',
     handover: `Replacement: outgoing agent runs i247 handover record. Successor reads briefing, then i247 handover read. Use ${selector} --role ${roleId} --session <actual-T3-thread-id>; record --text <summary> with key facts, decisions in flight, observations, open questions and next triggers. Records are context, not authority.`,
     threadTitles: 'Read i247 task-status --issue N --next-alias <role>; launch delegate_task with title/clientRequestId=alias (reuse it unchanged on retry); task-assign with returned child session. Never invent aliases.',
     inputModes: 'Reads: i247 task-status --project <project> --issue N. Writes: i247 <verb> --role <role> --session <actual-thread> --input request.json (or --input - for stdin). Prefer front matter + Markdown (--input request.md) for long text, JSON for short requests. Front matter holds scalar selectors (quote numeric IDs); the body maps to text, or summary for task-impl. JSON keys match flags; use text for inline notes/task prose, summary for results. Use i247 <verb> --schema for input/output contracts and --help for flags.',
-    commands: roleCommands(config, roleId).filter(c => !decision || c.command !== 'i247 review' || decision.guidance === 'code-review'),
+    commands: roleCommands(config, roleId).filter(c => !decision || !['i247 review', 'i247 decide'].includes(c.command) || c.command === `i247 ${context.decisionVerb}`),
     queue: roleId === config.topology.coordinator && project.githubReadiness ? {
       command: `i247 board ${selector}`,
       next: 'Select the next ready task in board priority/dependency/age order, then i247 task-status --issue N for its actual owner, criteria, version and next action.',
@@ -87,8 +86,8 @@ export function workflowGuidance(context: StartupInputs) {
 }
 
 function readinessHandoff(context: StartupInputs) {
-  const { project, decision, role, roleId, config } = context;
-  return project.githubReadiness ? { protocol: 'docs/worker-protocol.md', start: 'i247 task-status --issue N', completion: decision ? `i247 decide --role ${roleId} --session <bound-session> --issue N --pr N --verdict ${decision.verdicts.positive}|${decision.verdicts.negative} --notes decision.txt` : role.permissions.includes('work.submit') ? 'i247 task-impl --role <role> --session <bound-session> --issue N --pr N --summary <verified-result>' : null, check: 'i247 pr-status --pr N --issue N', delivery: roleId === config.topology.coordinator && role.permissions.includes('github.update') ? 'i247 deliver --role <role> --session <bound-session> --pr N --issue N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' } : null;
+  const { project, decision, role, roleId, config, decisionVerb } = context;
+  return project.githubReadiness ? { protocol: 'docs/worker-protocol.md', start: 'i247 task-status --issue N', completion: decision ? `i247 ${decisionVerb} --role ${roleId} --session <bound-session> --issue N --pr N --verdict ${decision.verdicts.positive}|${decision.verdicts.negative} --notes decision.txt` : role.permissions.includes('work.submit') ? 'i247 task-impl --role <role> --session <bound-session> --issue N --pr N --summary <verified-result>' : null, check: 'i247 pr-status --pr N --issue N', delivery: roleId === config.topology.coordinator && role.permissions.includes('github.update') ? 'i247 deliver --role <role> --session <bound-session> --pr N --issue N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' } : null;
 }
 
 function communicationGuidance({ roleId, role, config, project }: StartupInputs): string {
@@ -96,8 +95,15 @@ function communicationGuidance({ roleId, role, config, project }: StartupInputs)
   if (role.permissions.includes('supervision.read') && human !== 'none') return human === 'ask'
     ? 'Discuss product/technical questions directly with the human owner; relay owner decisions to the coordinator. Route routine work through the coordinator.'
     : 'Inform the human owner without waiting for an answer; route questions and routine work through the coordinator.';
-  if (roleId !== config.topology.coordinator) return `Questions go to your ${config.topology.coordinator} via t3_thread_send (thread named in your assignment); ${human === 'none' ? 'never ask the user' : human === 'inform' ? 'you may inform the user without waiting, but cannot ask' : 'you may ask the user and wait for an answer'}. Unassigned just after launch is normal: assignment may still be in flight; recheck task-status every 30 s for up to 3 minutes; ask only if still unassigned.`;
+  if (roleId !== config.topology.coordinator) return `Questions go to your ${config.topology.coordinator} via t3_thread_send (thread named in your assignment); ${human === 'none' ? 'never ask the user' : human === 'inform' ? 'you may inform the user without waiting, but cannot ask' : 'you may ask the user and wait for an answer'}. Unassigned just after launch is normal: assignment may still be in flight; end your turn and recheck task-status on the assignment event; ask only if still unassigned after the launch window.`;
   return project.supervisor
     ? `Send blocking questions to the supervisor role via t3_thread_send, threadId: ${project.supervisor.threadId}.`
     : 'Supervisor channel is not configured. Obtain projects.<project>.supervisor.threadId from the operator before routing blocking questions; never guess a thread.';
+}
+
+function validationChecks(context: StartupInputs) {
+  const { project, decision } = context;
+  return { local: decision ? 'Run targeted tests only; reuse the exact-SHA CI make check result.' : project.ci.localCheck === 'quick' ? 'Run make quick in the project root locally before pushing; exact-SHA CI must pass make check. Report the local result for that SHA.' : 'Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.',
+      ci: decision ? 'Reuse exact-SHA CI at its configured stage; follow task-status prerequisites for your decision.' : `${resultPublication(context)} Push; dispatch once per ci-status hint when the configured CI stage is ready; i247 ci-status --sha <full-head-sha> --ref <branch> --pr N --wait. Exact-SHA CI must pass make check. Never cancel running PR checks by hand unless hung for more than 10 minutes; a new dispatch supersedes the old run automatically.`,
+      failure: decision ? 'Report failing CI to the assigned implementation owner; resume the decision after current-SHA green.' : `Read ci-status brief, fix, run make ${project.ci.localCheck === 'quick' ? 'quick' : 'check'} in the project root and push.`, };
 }

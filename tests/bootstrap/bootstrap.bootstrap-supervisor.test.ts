@@ -26,7 +26,7 @@ it('routes coordinator blocking questions to the configured supervisor in JSON a
   expect(text).toContain(`communication_workaround: ${context.communicationWorkaround}`);
   const worker = JSON.parse(startupContext(parsed, 'implementer', 'example'));
   expect(worker.communication).toContain('Questions go to your dispatcher');
-  expect(worker.communication).toContain('Unassigned just after launch is normal: assignment may still be in flight; recheck task-status every 30 s for up to 3 minutes; ask only if still unassigned.');
+  expect(worker.communication).toContain('Unassigned just after launch is normal: assignment may still be in flight; end your turn and recheck task-status on the assignment event; ask only if still unassigned after the launch window.');
   expect(renderBriefing(JSON.stringify(worker))).toContain(worker.communication);
   expect(worker.validation.toolCancellation).toBeUndefined();
 });
