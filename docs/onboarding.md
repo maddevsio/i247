@@ -91,6 +91,18 @@ criteria and existing smoke selectors. Keep CONFIG and PROJECT consistent in
 all commands below; the example paths here remain illustrative.
 
 
+Map every `priorities[].option` to the exact option name in the target
+organization's native Priority field (for example, `Urgent` rather than
+`Critical`). List the options with:
+
+```sh
+gh api graphql -f query='query { organization(login:"YOUR_ORG") { issueFields(first:100) { nodes { ... on IssueFieldSingleSelect { name options { name } } } } } }'
+i247 config check --config /srv/factory/notetaker.yaml --project notetaker
+```
+
+With `--project`, config check reads the native catalog online and reports the
+available Priority options. Omit `--project` for offline configuration validation.
+
 From the factory checkout, validate each role against the exact file:
 
 ```sh
