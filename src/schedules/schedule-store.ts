@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 
-const receipt = z.strictObject({ at: z.number(), data: z.string(), active: z.boolean(), failed: z.boolean() });
+const receipt = z.strictObject({ at: z.number(), data: z.string(), active: z.boolean(), failed: z.boolean(), known: z.record(z.string(), z.object({ at: z.number(), data: z.string() })).optional() });
 const stateSchema = z.record(z.string(), receipt);
 export type ScheduleState = z.infer<typeof stateSchema>;
 
