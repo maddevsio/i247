@@ -51,6 +51,13 @@ it('checks out and validates the merge candidate without confusing it with the r
   verifyCandidate({ ...env, GITHUB_SHA: base, GITHUB_REF_NAME: 'main' }, merge, () => pull);
   expect(() => verifyCandidate({ ...env, CANDIDATE_REF: 'other' }, merge, () => pull)).toThrow('PR mismatch');
   verifyCandidate(env, merge, () => ({ ...pull, base: { sha: candidateSha, ref: 'main' }, merge_commit_sha: base }));
+  vi.mocked(spawnSync).mockImplementation((command, args) => ({ status: 0, stdout: command === 'gh' ? JSON.stringify({ commit: { sha: candidateSha } }) : args?.[0] === 'show' ? `${base} ${candidateSha}\n${merge}` : merge }) as ReturnType<typeof spawnSync>);
+  for (const RUNNER_LANE of ['ordinary', undefined]) {
+    vi.mocked(spawnSync).mockClear();
+    verifyCandidate({ ...env, RUNNER_LANE }, merge, () => pull);
+    expect(vi.mocked(spawnSync).mock.calls.every(([command]) => command === 'git')).toBe(true);
+  }
+  expect(() => verifyCandidate({ ...env, RUNNER_LANE: 'candidate' }, merge, () => pull)).toThrow('current base mismatch');
   for (const change of [{ EXPECTED_SHA: '' }, { EXPECTED_BASE: undefined }, { EXPECTED_BASE: '' }, { EXPECTED_MERGE: candidateSha },
     { GITHUB_SHA: 'd'.repeat(40) }, { GITHUB_EVENT_NAME: 'push' }]) {
     expect(() => verifyCandidate({ ...env, ...change }, merge, () => pull)).toThrow('SHA mismatch');
