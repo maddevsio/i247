@@ -1,8 +1,9 @@
 package native
 
 import (
-	"github.com/maddevsio/i247/internal/command"
 	"testing"
+
+	"github.com/maddevsio/i247/internal/command"
 )
 
 func TestRegistrationStaysUnready(t *testing.T) {
