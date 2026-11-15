@@ -18,8 +18,10 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
   const context = queueContext(config, projectId, actor, max);
   const { limit, settings } = context;
   const { candidates, entries } = queueSelection.queueCandidates(context);
+  const batched = settings.delivery.freshness === 'merge-result' && (context.project.delivery?.batch?.max ?? 3) > 1;
   return (async () => {
-    for (const item of candidates.slice(0, limit)) {
+    if (batched) await (await import('./delivery-queue-batch.js')).deliverQueueBatch(context, candidates.slice(0, limit), entries);
+    for (const item of batched ? [] : candidates.slice(0, limit)) {
       const contract = readinessForIssue(settings, item.issue);
       try {
         const { facts, status } = queuePreparation.prepareQueueCandidate(context, item, contract);

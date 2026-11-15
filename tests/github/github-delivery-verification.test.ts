@@ -1,3 +1,4 @@
+import * as batchFreshness from '../../src/delivery/delivery-batch-freshness.js';
 import { githubCommitResponse } from '../fixtures/github-commit-response.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as child from 'node:child_process';
@@ -167,4 +168,21 @@ it('uses recorded REST commit.tree nesting and refuses a fabricated top-level tr
   expect(verify()).toMatchObject({ status: 'matched', actualTree: '905e3c91ab87fe1f1165f945cd2f3191ac847e69', testedTree: '905e3c91ab87fe1f1165f945cd2f3191ac847e69' });
   prepare(); fabricated = true;
   expect(verify()).toMatchObject({ status: 'unknown', actualTree: null, testedTree: null });
+});
+
+it('retains exact batch candidate, position and attempt, and replaces a shared pending prefix on retry', () => {
+  const base = 'b'.repeat(40);
+  const ci = nativeCiEvidence();
+  const batch = { candidate: { base, merge, members: [{ issue: 8, pr: 17, head: head, base, merge, tree: merge }] }, position: 0, ci, expectedBase: base };
+  vi.spyOn(batchFreshness, 'verifyBatchFreshness').mockReturnValue({ base, merge });
+  verification.prepareDeliveryMerge(settings(), 17, head, batch);
+  expect(f.state().deliveryVerification).toMatchObject({ head: head, testedMerge: merge,
+    batch: { candidate: merge, position: 1, run: ci.run.html_url, attempt: 1 } });
+  const writes = () => vi.mocked(child.execFileSync).mock.calls.filter(call => call[1]?.includes('PATCH')).length;
+  const count = writes();
+  verification.prepareDeliveryMerge(settings(), 17, head, batch); expect(writes()).toBe(count);
+  batch.candidate.merge = 'd'.repeat(40); batch.ci.run.run_attempt = 2;
+  verification.prepareDeliveryMerge(settings(), 17, head, batch);
+  expect(writes()).toBeGreaterThan(count);
+  expect(f.state().deliveryVerification!.batch).toMatchObject({ candidate: 'd'.repeat(40), attempt: 2 });
 });

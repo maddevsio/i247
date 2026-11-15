@@ -17,7 +17,7 @@ import { githubExec, rethrowGithubRateLimit } from '../github/github-process.js'
 import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
 
 /** One durable intent per exact CI candidate; uncertain external execution is observed, never repeated. */
-export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) }), lane: 'ordinary' | 'candidate' = 'ordinary') {
+export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) }), lane: 'ordinary' | 'candidate' = 'ordinary', batch?: boolean) {
   if (initial.reason === 'merge_result_base_stale' && ref) {
     admitCiDispatch(config, projectId, pr);
     admitThrottleCi(config, projectId, pr, sha, initial);
@@ -34,7 +34,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
     if (guidance) throw new VerbRefusal(guidance.next);
     const precedence = admitCiDispatch(config, projectId, pr);
     admitThrottleCi(config, projectId, pr, sha, initial);
-    const binding = { repository: repositoryStorageKey(initial.repository!), workflow: initial.workflow!, sha, ref, pr, ...(lane === 'candidate' ? { lane } : {}), ...(initial.identity === 'merge-result' ? { merge: initial.tested_sha, base: initial.base_sha } : {}), ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
+    const binding = { repository: repositoryStorageKey(initial.repository!), workflow: initial.workflow!, sha, ref, pr, ...(lane === 'candidate' ? { lane } : {}), ...batchBinding(batch), ...(initial.identity === 'merge-result' ? { merge: initial.tested_sha, base: initial.base_sha } : {}), ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
     return withIssueWriter(binding.repository, pr, () => {
       const directory = resolve(project.root, settings.stateDirectory);
       mkdirSync(directory, { recursive: true });
@@ -52,7 +52,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
         if (precedence) {
           cancelPriorityRuns(config, projectId, pr);
         }
-        const fields = { ...(lane === 'candidate' ? { runner_lane: lane } : {}), expected_sha: sha, ...candidateTitle(sha, ref, String(pr)), ...(initial.identity === 'merge-result' ? { expected_merge: initial.tested_sha!, expected_base: initial.base_sha!, merge_short_sha: initial.tested_sha!.slice(0, 7), base_short_sha: initial.base_sha!.slice(0, 7) } : {}) };
+        const fields = { ...(lane === 'candidate' ? { runner_lane: lane } : {}), expected_sha: sha, ...candidateTitle(sha, ref, batch ? '' : String(pr)), ...(initial.identity === 'merge-result' ? { expected_merge: initial.tested_sha!, expected_base: initial.base_sha!, merge_short_sha: initial.tested_sha!.slice(0, 7), base_short_sha: initial.base_sha!.slice(0, 7) } : {}) };
         const pending = path + '.request';
         writeFileSync(pending, JSON.stringify({ ...binding, phase: 'workflow-request-uncertain' }), { mode: 0o600, flush: true });
         renameSync(pending, path);
@@ -88,3 +88,5 @@ export async function queueCi(config: FactoryConfig, projectId: string, pr: numb
     discover: true, initial, ignoreRun: ['cancelled', 'failure'].includes(initial.status) ? initial.run!.id : undefined, intervalMs: settings.ciPollIntervalMs, timeoutMs: settings.ciWaitTimeoutMs,
   });
 }
+
+function batchBinding(batch?: boolean) { return batch ? { batch: true } : {}; }

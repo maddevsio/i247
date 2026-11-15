@@ -113,6 +113,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.ci.runners`: `1`
 - `projects.*.ci.staleQueuedMinutes`: `60`
 - `projects.*.decisions`: `"docs/adr"`
+- `projects.*.delivery.batch.max`: `3`
 - `projects.*.delivery.freshness`: `"merge-result"`
 - `projects.*.deliveryQueue`: `{}`
 - `projects.*.deliveryQueue.ciPollIntervalMs`: `60000`

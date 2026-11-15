@@ -51,6 +51,7 @@ afterEach(() => { vi.useRealTimers(); });
 
 beforeEach(() => {
   queueState.config = configuration(); queueState.issues = new Map(); queueState.pulls = new Map(); queueState.behind = new Set(); queueState.branches = new Set(); queueState.merged = []; queueState.failure = ''; queueState.cleanBaseMerge = false; queueState.prepareMerge = false; queueState.rejectPush = false; queueState.currentPr = 1; queueState.advanceBase = false; queueState.liveBase = 'b'.repeat(40); queueState.parents = new Map(); queueState.dispatches = [];
+  queueState.config.projects.example.delivery = { freshness: queueState.config.projects.example.githubReadiness!.delivery.freshness, batch: { max: 1 } };
   queueState.native = nativeGithubFixture('maddevsio/i247', number => queueState.issues.get(number)?.state);
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
   vi.spyOn(boardCi, 'boardCi').mockImplementation(() => ci.ciSnapshot(queueState.config.projects.example.githubReadiness!, { sha: queueState.pulls.get(queueState.currentPr)!.head.sha }));

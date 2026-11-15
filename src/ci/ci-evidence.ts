@@ -39,7 +39,7 @@ export function ciEvidence(config: CiConfig, request: CiRequest, input: CiInput)
     repository: source?.repository ?? null, workflow: source?.workflow ?? null, required_jobs: required,
     local_check: localCheck(config, request),
     project: request.project ?? '', candidate_sha: input.sha, identity: input.mode, pr: input.pr, requested_run: input.run,
-    ...{} as { base_ref?: string },
+    ...{} as { base_ref?: string; batch?: { candidate: string; head: string; pr: number; position: number } },
     strategy: readiness?.delivery?.freshness ?? 'merge-result', base_sha: null as string | null, tested_sha: null as string | null, run: null as z.infer<typeof runSchema> | null,
     superseding_run: null as CiRun | null,
     jobs: [] as z.infer<typeof jobSchema>[],

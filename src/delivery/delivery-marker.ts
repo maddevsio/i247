@@ -16,6 +16,13 @@ export async function withDeliveryMarker<T>(project: Project, pr: number, head: 
   try { return await action(); } finally { rmSync(file, { force: true }); }
 }
 
+/** A batch shares the same marker lifecycle for each exact member head. */
+export function withDeliveryMarkers<T>(project: Project, members: { pr: number; head: string }[], action: () => Promise<T>) {
+  const marked = members.reduceRight<() => Promise<T>>((next, member) =>
+    () => withDeliveryMarker(project, member.pr, member.head, next), action);
+  return marked();
+}
+
 /** A crashed invocation stops hiding work after the existing CI wait budget. */
 export function localDeliveries(project: Project) {
   const directory = resolve(project.root, project.deliveryQueue.stateDirectory);

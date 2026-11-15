@@ -82,7 +82,9 @@ export const configSchema = z.strictObject({
       timeoutMs: z.number().int().min(1).max(1200000).describe("Verification timeout in milliseconds."),
     })).optional().describe("Allowed verification commands, keyed by check name."),
     capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500).meta({ operational: true }).describe("REST core reserve for ordinary assignment."), graphqlReserve: z.number().int().nonnegative().default(1500).meta({ operational: true }).describe("Independent GraphQL primary-point reserve.") }).prefault({}).describe("GitHub capacity policy."), throttle: throttleSchema.optional().describe("Optional quota admission and recovery policy.") }).prefault({}).describe("GitHub reserves and optional throttle policy."),
-    delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']).default('merge-result') }).optional().describe("Delivery freshness strategy; defaults to merge-result."),
+    delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']).default('merge-result'),
+      batch: z.strictObject({ max: z.number().int().positive().safe().default(3).describe("Maximum decided PRs in one candidate CI; 1 retains serial delivery.") }).optional().describe("Batch delivery settings; omitted max defaults to 3."),
+    }).optional().describe("Delivery freshness strategy; defaults to merge-result."),
     deliveryQueue: z.strictObject({
       stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.number().int().positive().default(30000).describe("Git subprocess timeout in milliseconds."),
       ciPollIntervalMs: z.number().int().positive().default(60000).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.number().int().positive().default(1800000).describe("Read-only CI wait deadline in milliseconds."),

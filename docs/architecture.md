@@ -56,6 +56,16 @@ interface. The GitHub adapter persists the observed merge/base tuple before the 
 then records a post-merge first-parent comparison and warns on a mismatch or
 unavailable proof. This detects an accepted residual race; no atomic base guard
 is claimed. Already-merged recovery does not request new merge-result CI.
+`deliver-queue` composes up to `delivery.batch.max` decided PRs (default 3) in queue
+order. Its retained manifest binds every exact head and ordered prefix tree to an
+immutable synthetic branch; the existing CI dispatcher verifies that composition
+SHA once. Each guarded merge rechecks the exact run attempt, member identity and
+live base, then compares its delivered tree with its tested prefix. Per-PR
+verification records the batch candidate, run attempt and one-based position.
+Conflicts return implementer guidance while composition continues; conclusively
+red CI splits and recomposes each half against its current base. Unknown outcomes
+stop the batch. Setting max to 1 retains the single-PR freshness path.
+
 The adapter keeps publication guards and merge/readback before issue closure,
 durable delivery recording and label refresh, then branch cleanup and dependent
 promotion. Merge-result deletion uses an exact lease; a failed deletion whose

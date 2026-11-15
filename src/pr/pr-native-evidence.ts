@@ -64,6 +64,7 @@ function verifiedNativeCi(config: ReadinessConfig, facts: PrObservation, verifie
 }
 
 function currentCiIdentity(config: ReadinessConfig, facts: PrObservation, ci: ReturnType<typeof ciSnapshot>) {
-  return config.delivery.freshness === 'head-contains-base' || ci.identity === 'merge-result' && ci.pr === String(facts.pull.number)
+  return config.delivery.freshness === 'head-contains-base' || ci.batch !== undefined && ci.batch.pr === facts.pull.number
+    && ci.batch.head === facts.pull.head.sha && ci.batch.candidate === ci.tested_sha && ci.candidate_sha === ci.tested_sha || ci.identity === 'merge-result' && ci.pr === String(facts.pull.number)
     && ci.candidate_sha === facts.pull.head.sha && facts.pull.base !== undefined && ci.base_sha !== null;
 }

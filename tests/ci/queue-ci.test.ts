@@ -280,3 +280,12 @@ it('surfaces GitHub dispatch stderr and explains observation-only retries', () =
   expect(requests()).toHaveLength(1);
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('not re-sent'));
 });
+
+it('dispatches a batch composition through the same durable intent without claiming one PR head', () => {
+  const f = setup();
+  dispatchCi(config, 'example', 17, candidateSha, 'feature', undefined, 'candidate', true);
+  dispatchCi(config, 'example', 17, candidateSha, 'feature', undefined, 'candidate', true);
+  expect(requests()).toHaveLength(1);
+  expect(requests()[0][1]).toContain('candidate_pr=');
+  expect(JSON.parse(fs.readFileSync(f.intent(), 'utf8'))).toMatchObject({ batch: true, lane: 'candidate', pr: 17 });
+});

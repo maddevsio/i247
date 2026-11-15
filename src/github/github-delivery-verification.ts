@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { readBodyState, type BodyState } from './github-body.js';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import { writeDeliveryState } from './github-delivery-record.js';
+import { verifyBatchFreshness, type BatchDelivery } from '../delivery/delivery-batch-freshness.js';
 import { verifyDeliveryFreshness } from '../delivery/delivery-freshness.js';
 import type { DeliveryPull, DeliveryVerification } from '../delivery/delivery-forge.js';
 
@@ -9,13 +10,15 @@ const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const issueBody = (settings: ReadinessConfig) => z.object({ body: z.string() }).parse(github(`repos/${settings.repository}/issues/${settings.issue}`)).body;
 
 /** The saved observed base survives uncertain merge execution and later base movement. */
-export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head: string) {
-  const candidate = verifyDeliveryFreshness(settings, pr, head);
+export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head: string, batch?: BatchDelivery) {
+  const candidate = batch ? verifyBatchFreshness(settings, pr, head, batch) : verifyDeliveryFreshness(settings, pr, head);
   if (!candidate) return;
+  const batchEvidence = batch ? { candidate: batch.candidate.merge, run: batch.ci.run!.html_url, attempt: batch.ci.run!.run_attempt, position: batch.position + 1 } : undefined;
   writeDeliveryState(settings, issueBody(settings), (state, at) => {
     const saved = state.deliveryVerification;
-    if (saved?.pr === pr && saved.head === head && saved.expectedBase === candidate.base && saved.testedMerge === candidate.merge && saved.status === 'pending') return false;
+    if (saved?.pr === pr && saved.head === head && saved.expectedBase === candidate.base && saved.testedMerge === candidate.merge && saved.status === 'pending' && JSON.stringify(saved.batch) === JSON.stringify(batchEvidence)) return false;
     state.deliveryVerification = { ...saved, pr, head, expectedBase: candidate.base, testedMerge: candidate.merge,
+      batch: batchEvidence,
       mergeCommit: null, actualParent: null, status: 'pending', warning: null, at };
     return true;
   });
