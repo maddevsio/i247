@@ -1,4 +1,5 @@
 import { assign, data, mergeCalls, recoverDelivery, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as ownerTaskCheckout from '../../src/task/task-checkout.js';
@@ -177,4 +178,12 @@ it('derives stable aliases, advances aliases with the cycle and derives configur
   expect(assign()).toMatchObject({ alias: 'reviewer-8-c2' });
   delete verbState.f.config.projects.example.githubReadiness!.decisionRoles;
   expect(() => assign('unknown-role')).toThrow('no duplicate ownership');
+});
+
+it('preserves an explicit trusted-runtime checkout through worker publication', () => {
+  vi.mocked(ownerTaskCheckout.bindTaskCheckout).mockClear();
+  runTaskVerb(verbState.f.config, data.actors.implementer, { command: 'task-start', projectId: 'example', issue: 8 }, undefined, undefined, '/worker');
+  const calls = vi.mocked(ownerTaskCheckout.bindTaskCheckout).mock.calls;
+  expect(calls).toHaveLength(2);
+  expect(calls.every(call => call[4] === '/worker')).toBe(true);
 });

@@ -451,6 +451,30 @@
           "-z"
         ],
         "stdout": "worktree $ROOT/main\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/main\u0000\u0000worktree $ROOT\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/feature/task\u0000\u0000"
+      },
+      {
+        "args": [
+          "rev-parse",
+          "--git-common-dir"
+        ],
+        "stdout": "$ROOT/common"
+      },
+      {
+        "args": [
+          "remote",
+          "get-url",
+          "origin"
+        ],
+        "stdout": "https://github.com/maddevsio/project-24-7.git"
+      },
+      {
+        "args": [
+          "worktree",
+          "list",
+          "--porcelain",
+          "-z"
+        ],
+        "stdout": "worktree $ROOT/main\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/main\u0000\u0000worktree $ROOT\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/feature/task\u0000\u0000"
       }
     ]
   }

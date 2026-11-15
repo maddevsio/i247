@@ -248,3 +248,8 @@ CI keeps its explicit installation flow.
 Trusted CLI startup role/session defines identity, never operation payloads.
 Commands enforce role, ownership and transitions. Persist state before side
 effects, retry explicitly, and never claim exactly-once external execution.
+
+Before compiling stale output, the source launcher checks tracked build inputs in
+primary checkouts with one scoped `git status --porcelain`. Dirty sources refuse
+with their paths and a warning that a worker may be writing outside its worktree.
+Ignored launcher state and linked development worktrees do not trigger this guard.

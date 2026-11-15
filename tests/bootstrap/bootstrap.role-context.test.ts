@@ -65,3 +65,10 @@ it.each(['docs', 'missing-role-context.md', 'x'.repeat(300)])('rejects role file
   expect(() => parseConfig(config)).toThrow('roles.implementer.context[0].path');
   expect(() => parseConfig(config)).toThrow(path);
 });
+
+it('tells implementers their invocation cwd and forbids primary checkout edits', () => {
+  const config = parseConfig(configuration());
+  const text = renderBriefing(startupContext(config, 'implementer', 'example'));
+  expect(text).toContain(`Your cwd is ${process.cwd()}; never edit the primary checkout.`);
+  expect(renderBriefing(startupContext(config, 'coordinator', 'example'))).not.toContain('Your cwd is');
+});

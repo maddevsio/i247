@@ -1,6 +1,7 @@
+import * as checkout from '../../src/task/task-checkout.js';
 import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { inspect } from 'node:util';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import * as ownerGithubUpdate from '../../src/github/github-update.js';
 import * as ownerPrObservation from '../../src/pr/pr-observation.js';
 import { prCheck, prStatus, readinessMarkdown } from '../../src/pr/pr-status.js';
@@ -204,4 +205,11 @@ it('preserves the pending receipt through a sanitized transient publisher refusa
   expect(ownerGithubUpdateFixture.updateState.f.state().requests.at(-1)?.publication?.status).toBe('pending');
   ownerGithubUpdateFixture.updateState.f.hook();
   expect(ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' }).status).toBe('published');
+});
+
+it('requires the linked worker checkout for compatibility updates before publishing', () => {
+  vi.mocked(checkout.bindTaskCheckout).mockImplementationOnce(() => { throw new Error('Task binding requires your linked worktree and its own branch'); });
+  expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow('Task binding requires your linked worktree');
+  expect(ownerGithubUpdateFixture.updateState.f.calls.some(call => call.patch)).toBe(false);
+  expect(ownerGithubUpdateFixture.updateState.f.state().progress).toBeNull();
 });
