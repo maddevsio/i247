@@ -14,6 +14,8 @@ import { VerbRefusal } from './verb-refusal.js';
 import * as sensors from '../sensors/sensor-alerts.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
 
+import { assignmentAlias } from '../bootstrap/agent-alias.js';
+
 export function showCommandHelp(context: CliContext) {
   const { values, positionals, name, output } = context;
   if (!values.config || !values.project || positionals.length !== 2) throw new VerbRefusal('command-help requires config, project and command');
@@ -42,11 +44,13 @@ export function showBriefing(invocation: CliContext) {
   if (!values.config || !values.role || !values.project) throw new VerbRefusal('briefing requires --config PATH --role ROLE --project PROJECT');
   if (positionals.length !== 1 || values.db !== undefined || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config, --role and --project; task context is optional separate input');
   const config = loadConfig(values.config);
-  const context = JSON.parse(startupContext(config, values.role, values.project, values.config));
+  const task = values.issue ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue)) : undefined;
+  const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
+  const alias = assignment ? assignmentAlias(Number(values.issue), assignment) : undefined;
+  const context = JSON.parse(startupContext(config, values.role, values.project, values.config, alias));
   if (values.role === config.topology.coordinator && config.projects[values.project].githubReadiness) context.board = throttleBoard(config, values.project, boardOwner.projectBoard(config, values.project));
   if (values.issue) {
-    const { settings } = githubContext.githubCommandContext(values as Record<string, string | undefined>, false);
-    context.adrs = adrOwner.matchedAdrs(config.projects[values.project], taskStatus.projectTaskStatus(settings, Number(values.issue)).labels);
+    context.adrs = adrOwner.matchedAdrs(config.projects[values.project], task!.labels);
   }
   return sensors.withSensorAlerts(config, values.project, values.role, alerts => {
     context.sensorAlerts = alerts;

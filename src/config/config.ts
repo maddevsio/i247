@@ -71,6 +71,7 @@ export const configSchema = z.strictObject({
       until: z.string().regex(/^(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#[1-9][0-9]*$/).nullable().describe("Issue reference ending the temporary rule, or null."),
       source: z.string().trim().min(1).describe("Evidence or value source."),
     })).refine(rows => unique(rows.map(row => row.id)), 'Rule IDs must be unique').optional().describe("Bounded owner-approved operating rules."),
+    senderNames: z.record(z.string(), text).optional().describe('Sender tag overrides keyed by full assignment alias.'),
     language: language.default('en').describe("Artifact language code."),
     context: dictionary(text).describe("Context documents, keyed by purpose."),
     verification: dictionary(z.strictObject({
@@ -134,6 +135,7 @@ export const configSchema = z.strictObject({
     profile: identifier.describe("Configured profile ID."),
     language: language.optional(),
     agentLanguage: language.optional(),
+    senderTag: text.optional().describe('Message sender tag template; {N} is the assignment alias suffix, including cycle and replacement.'),
     candidates: z.array(z.strictObject({ profile: identifier.describe("Configured profile ID."), provider: z.enum(['codex', 'claude', 'opencode', 'kimi']).describe("Configured provider identifier."), model: z.string().trim().min(1).describe("Exact configured model identifier.") })).min(1).max(32).optional().describe("Ordered advisory role candidates."),
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique').describe("Capabilities granted to this role."),
   })).refine(nonempty, 'At least one role is required').describe("Role permissions and profiles, keyed by role ID."),

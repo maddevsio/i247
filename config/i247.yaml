@@ -206,6 +206,7 @@ profiles:
 
 roles:
   supervisor:
+    senderTag: "SUPER"
     language: ru
     agentLanguage: en
     profile: supervisor
@@ -220,6 +221,7 @@ roles:
       - task.backlog
       - supervision.read
   coordinator:
+    senderTag: "CRD-{N}"
     language: en
     profile: coordinator
     permissions:
@@ -231,6 +233,7 @@ roles:
       - task.triage
       - capacity.snapshot
   implementer:
+    senderTag: "IMP-{N}"
     language: en
     profile: default
     permissions:
@@ -238,12 +241,14 @@ roles:
       - verification.run
       - work.submit
   reviewer:
+    senderTag: "REV-{N}"
     language: en
     profile: decision
     permissions:
       - github.decision
       - review.record
   acceptor:
+    senderTag: "ACC-{N}"
     language: en
     profile: decision
     permissions:

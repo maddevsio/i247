@@ -342,8 +342,10 @@ profiles:
 # Profile selection, optional ordered candidates and allowed capabilities.
 
 roles:
+# Sender tags prefix agent messages; {N} preserves the assignment alias suffix.
   # T3 destination for coordinator questions.
   supervisor:
+    senderTag: "SUPER"
     language: ru
     agentLanguage: en
     profile: supervisor
@@ -358,6 +360,7 @@ roles:
       - task.backlog
       - supervision.read
   coordinator:
+    senderTag: "CRD-{N}"
     language: en
     profile: coordinator
     permissions:
@@ -369,6 +372,7 @@ roles:
       - task.triage
       - capacity.snapshot
   implementer:
+    senderTag: "IMP-{N}"
     language: en
     profile: default
     permissions:
@@ -381,12 +385,14 @@ roles:
         provider: codex
         model: gpt-6.1-sol
   reviewer:
+    senderTag: "REV-{N}"
     language: en
     profile: decision
     permissions:
       - github.decision
       - review.record
   acceptor:
+    senderTag: "ACC-{N}"
     language: en
     profile: decision
     permissions:
