@@ -25,6 +25,7 @@ it('reports retained lifecycle timestamps and signals measured lead time', async
   const report = await sense(config, 'example', 'lead-time');
   expect(report.sensors[0]).toMatchObject({ actNow: true, data: { maxLeadTimeMs: 7200000, tasks: [{ startedAt, readyAt: '2026-11-10T21:00:00Z', deliveredAt, startToReadyMs: 3600000, readyToDeliveredMs: 3600000 }] } });
   expect(renderSense(report)).toContain('start→ready median 3600.0s, max 3600.0s');
+  expect(renderSense(report)).toMatch(/^lead-time: start→ready .* · act-now=yes\n$/);
   expect(read.mock.calls[0][0]).toContain('state=all');
   read.mockImplementation(path => path.includes('/pulls/') ? { merged_at: deliveredAt } : path.includes('/check-runs') ? { check_runs: [{ name: 'other', conclusion: 'success', completed_at: deliveredAt }, { name: 'check', conclusion: 'failure', completed_at: deliveredAt }] } : [row()]);
   expect((await sense(config, 'example', 'lead-time')).sensors[0].data).toMatchObject({ tasks: [{ readyAt: null }] });
@@ -64,6 +65,7 @@ it('ports the latest green full dispatch run stages and completed slowest test a
   expect(read.mock.calls[0][0]).toContain('event=workflow_dispatch&status=success');
   expect(check).toHaveBeenCalledWith(config.projects.example.githubReadiness!.ciSource!.repository, { sha: 'b'.repeat(40), run: String(run.id), attempt: String(run.run_attempt) });
   expect(renderSense(report)).toContain('steps median 0.1s, max 0.1s');
+  expect(renderSense(report)).toMatch(/^ci-times: steps median .* · act-now=yes\n$/);
   expect((await sense(config, 'example', 'ci-times', 'reviewer')).sensors).toEqual([]);
   check.mockReturnValue(null); tests.mockReturnValue(null);
   expect((await sense(config, 'example', 'ci-times')).sensors[0]).toMatchObject({ actNow: false, data: { run: null, steps: null, slowestTests: null, maxTestMs: null } });

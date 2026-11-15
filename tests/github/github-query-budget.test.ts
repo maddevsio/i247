@@ -7,7 +7,7 @@ it('bounds a 100-candidate query by connections and nodes, rather than HTTP requ
   const query = `query{repository{pullRequests(first:100){nodes{commit{${boardSuiteFields}}}}}}`;
   expect(graphqlBudget(query)).toEqual({ cost: 6, nodes: 5600 });
   lintOwnedQuery(boardQuery);
-  expect(graphqlBudget(boardQuery)).toEqual({ cost: 11, nodes: 10300 });
+  expect(graphqlBudget(boardQuery)).toEqual({ cost: 11, nodes: 10320 });
   expect(prepareGraphqlQuery('query{viewer{login}}', false)).toContain('rateLimit{cost remaining resetAt}');
   expect(prepareGraphqlQuery('mutation{change{id}}', true)).toBe('mutation{change{id}}');
   expect(prepareGraphqlQuery(boardQuery, false)).toBe(boardQuery);

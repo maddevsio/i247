@@ -18,7 +18,7 @@ it.each(['i247', 'project-24-7'])('rebuilds open-task inventory with %s evidence
   const task = { decisions: [], nativeState: 'open', issue: 1, phase: 'pending', owner: 'implementer-1', thread: 't3-thread://worker', next: 'retry same request', progress: { revision: 'a'.repeat(40), refs: [`https://github.com/maddevsio/${repository}/pull/17`] }, publication: [{ pr: 12, status: 'superseded' }, { pr: 17, status: 'pending' }] };
   vi.mocked(status.projectTaskStatus).mockReturnValue(task as unknown as ReturnType<typeof status.projectTaskStatus>);
   vi.mocked(observation.github).mockReturnValue({ number: 17, state: 'open', merged: false, head: { sha: 'a'.repeat(40) } });
-  const result = handover(config, 'example', 'coordinator', 'bound');
+  const result = handover(config, 'example', 'coordinator', 'bound', true);
   expect(result.tasks).toHaveLength(1);
   expect(result.tasks[0].candidate?.number).toBe(17);
   expect(result.tasks[0].pendingPublications).toEqual([{ pr: 17, status: 'pending' }]);
@@ -30,9 +30,9 @@ it.each(['i247', 'project-24-7'])('rebuilds open-task inventory with %s evidence
   expect(handover(config, 'example', 'implementer', 'bound').kind).toBe('handover');
   expect(() => handover(config, 'example', 'missing', 'bound')).toThrow('configured role');
   expect(() => handover(config, 'example', 'coordinator', ' ')).toThrow('session');
-  expect(() => handover(config, 'missing', 'coordinator', 'bound')).toThrow('readiness');
+  expect(() => handover(config, 'missing', 'coordinator', 'bound', true)).toThrow('readiness');
   delete config.projects.example.githubReadiness;
-  expect(() => handover(config, 'example', 'coordinator', 'bound')).toThrow('readiness');
+  expect(() => handover(config, 'example', 'coordinator', 'bound', true)).toThrow('readiness');
 });
 it('keeps missing candidates unknown and uses recorded PR evidence on restart', () => {
   const config = configuration();
@@ -40,13 +40,13 @@ it('keeps missing candidates unknown and uses recorded PR evidence on restart', 
   vi.mocked(observation.githubPages).mockReturnValue([{ number: 1 }]);
   const task = { decisions: [], nativeState: 'open', issue: 1, phase: 'unknown', owner: 'Unassigned', thread: 'unknown', next: 'assign', publication: [{ pr: 12, status: 'superseded' }, { pr: 17, status: 'pending' }], progress: null };
   vi.mocked(status.projectTaskStatus).mockReturnValue(task as unknown as ReturnType<typeof status.projectTaskStatus>);
-  expect(renderHandover(handover(config, 'example', 'coordinator', 'bound'))).toContain('PR/head: unknown');
-  expect(renderHandover(handover(config, 'example', 'coordinator', 'bound'))).toContain('permanent [active]');
+  expect(renderHandover(handover(config, 'example', 'coordinator', 'bound', true))).toContain('PR/head: unknown');
+  expect(renderHandover(handover(config, 'example', 'coordinator', 'bound', true))).toContain('permanent [active]');
   vi.mocked(status.projectTaskStatus).mockReturnValue({ ...task, progress: { revision: 'a'.repeat(40), refs: ['https://example.com', 'https://github.com/maddevsio/i247/pull/17'] } } as unknown as ReturnType<typeof status.projectTaskStatus>);
-  expect(handover(config, 'example', 'coordinator', 'bound').tasks[0].candidate?.number).toBe(17);
+  expect(handover(config, 'example', 'coordinator', 'bound', true).tasks[0].candidate?.number).toBe(17);
   vi.mocked(status.projectTaskStatus).mockReturnValue({ ...task, progress: { revision: 'a'.repeat(40), refs: ['https://github.com/other/project-24-7/pull/17'] } } as unknown as ReturnType<typeof status.projectTaskStatus>);
   vi.mocked(observation.github).mockClear();
-  expect(handover(config, 'example', 'coordinator', 'bound').tasks[0].candidate).toBeNull();
+  expect(handover(config, 'example', 'coordinator', 'bound', true).tasks[0].candidate).toBeNull();
   expect(observation.github).not.toHaveBeenCalled();
 });
 it('routes CLI text and JSON with strict startup selectors', () => {
@@ -59,6 +59,10 @@ it('routes CLI text and JSON with strict startup selectors', () => {
     const write = vi.fn();
     runCli(args, write); expect(write.mock.calls[0][0]).toContain('handover · example');
     runCli([...args, '--format', 'json'], write); expect(JSON.parse(write.mock.calls[1][0]).tasks).toEqual([]);
+    expect(write.mock.calls[0][0]).toContain('i247 board --project example');
+    vi.mocked(observation.githubPages).mockClear();
+    runCli([...args, '--inventory'], write);
+    expect(observation.githubPages).toHaveBeenCalledWith(expect.stringContaining('/issues?state=open'), expect.anything());
     for (const flag of ['--config', '--project', '--role', '--session']) {
       const missing = [...args]; missing.splice(missing.indexOf(flag), 2);
       expect(() => runCli(missing, write)).toThrow('handover requires');

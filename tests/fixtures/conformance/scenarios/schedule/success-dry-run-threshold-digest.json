@@ -36,7 +36,7 @@
           "role": "supervisor",
           "threadId": "thread-s",
           "status": "dry-run",
-          "message": "[i247 scheduler] example \u00b7 quota\nload \u00b7 ACT NOW: {\"value\":4}\n"
+          "message": "[i247 scheduler] example \u00b7 quota\nload: value=4 \u00b7 act-now=yes\n"
         }
       ]
     }

@@ -1,6 +1,6 @@
 {
   "verb": "handover",
-  "name": "empty recorded inventory",
+  "name": "latest role records and board pointer",
   "kind": "success",
   "args": [
     "--config",
@@ -17,20 +17,13 @@
   "files": {
     "$fixture": "684e7fc5ddd81f20"
   },
-  "transport": [
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/issues?state=open&per_page=100&page=1"
-      ],
-      "stdout": []
-    }
-  ],
+  "transport": [],
   "expected": {
     "exit": 0,
     "output": {
       "kind": "handover",
-      "tasks": []
+      "tasks": [],
+      "next": "Task inventory: i247 board --project example. Use handover read --inventory for full task details."
     }
   }
 }
