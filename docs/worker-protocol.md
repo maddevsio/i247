@@ -34,12 +34,12 @@ Write issues, PRs, review comments, commits and docs in the project's configured
    post-landing live measurements, unmarked. Publication exit 0 confirms readback, even while
    delivery is pending. Repeat the same meaning-only command after an uncertain
    publication; never replace an uncertain operation with a new request.
-7. An independent reviewer checks the PR against the active ADRs matched by
-   `i247 briefing --role reviewer --project example --issue N`, opening selected
-   decisions with `i247 adr show <id> --project example`, and publishes their own review and current-cycle decision
-   through the linked command reference. Independent product acceptance uses `decide` with configured verdicts and
-   guidance; assign acceptors after review passes. The author and coordinator
-   cannot supply specialist verdicts.
+7. Follow the configured workflow's stages, owners and prerequisites shown by
+   briefing and task-status. Each assigned independent decision owner reads their
+   role's briefing (including matched ADRs), checks the exact candidate and
+   publishes their own decision through the linked command reference. Use the
+   configured decision guidance and verdicts. The author and coordinator cannot
+   supply specialist verdicts.
 8. After independent decisions and CI, the authorized coordinator uses guarded
    delivery from the command reference. Resolve blockers with their owners.
    A changed head SHA needs current evidence and independent decisions again.

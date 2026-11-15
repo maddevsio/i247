@@ -1,0 +1,16 @@
+import { readWorkflow, workflowStages } from '../config/workflow.js';
+import { decisionsFor } from '../config/decision-policy.js';
+import type { StartupInputs } from './bootstrap-project.js';
+
+/** Describe the same resolved graph used by admission, including return edges. */
+export function workflowSequence({ config, project }: StartupInputs): string {
+  const model = readWorkflow(config, project);
+  const prefix = 'Assign only when task-status shows no pending publication. ';
+  if (!model) {
+    const decisions = project.githubReadiness ? Object.entries(decisionsFor(project.githubReadiness)) : [];
+    return prefix + `Configured decisions in prerequisite order: ${decisions.map(([name, policy]) => `${name} (${policy.roles.join(', ')})`).join(' → ') || 'none'}. Deliver after all required configured outcomes pass.`;
+  }
+  return prefix + `Workflow starts at ${model.initial}. ` + workflowStages(model).map(stage =>
+    `${stage.id} (${stage.roles.join(', ')}): entry ${stage.entry.join('; ')}; output ${stage.output}; criteria ${stage.criteria.map(row => row.id).join(', ') || 'none'}; ${stage.terminal ? 'terminal' : stage.transitions.map(edge => `${edge.to} when ${edge.when}`).join('; ')}`,
+  ).join('. ') + '. Follow task-status for the current stage and prerequisites; deliver after all required configured outcomes pass.';
+}
