@@ -1,3 +1,4 @@
+import { awaitingDecision } from '../task/task-decision-assignees.js';
 import { firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { Task, BoardFacts } from './board-row.js';
@@ -22,6 +23,8 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
       : { actor: 'CI operator', next: readiness.next, actionable };
     const purpose = Object.entries(decisionsFor(contract)).find(([purpose, policy]) => policy.criterion === row.id || !policy.criterion && purpose === (row.source === 'review' ? 'review' : 'acceptance'));
     if (!purpose) return { actor: config.topology.coordinator, next: row.next, actionable };
+    const awaiting = awaitingDecision(task, row.id);
+    if (awaiting) return { actor: config.topology.coordinator, next: awaiting, actionable: false };
     const [name, policy] = purpose;
     return { actor: policy.kind === 'human' ? 'human' : config.topology.coordinator, next: `Obtain independent ${name} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})`, actionable };
   }

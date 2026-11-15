@@ -286,7 +286,7 @@ Read the returned route and the factory docs/coordinator-entry.md,
 docs/worker-protocol.md and docs/task-verbs.md in the runtime.
 Reconcile board, actual assignments, pending publications and PR facts first.
 Work only on owner-approved GitHub scope; ask supervisor for missing product decisions.
-Use independent top-level T3 specialist dialogs with direct user contact.
+Follow the coordinator briefing for specialist launch method, thread identity and human contact policy.
 Coordinator: claude-opus-5-5 medium; implementer: gpt-6.1-sol high;
 reviewer and acceptor: gpt-6.1-sol medium, independently assigned.
 Use task-assign with TARGET_ROLE and actual TARGET_SESSION, then follow the

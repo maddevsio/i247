@@ -7,7 +7,7 @@ import { nativePriority, readNativeIssue } from '../native/native-read.js';
 import { nativeCatalog } from '../native/native-catalog.js';
 import { requireNativeDependencies } from '../native/native-admission.js';
 
-import { agentAlias, assignmentAlias } from '../bootstrap/agent-alias.js';
+import { nextAssignmentAlias, assignmentAlias } from '../bootstrap/agent-alias.js';
 import type { FactoryConfig } from '../config/config.js';
 import * as githubProcess from '../github/github-process.js';
 import { GithubReserve, VerbRefusal } from '../cli/verb-refusal.js';
@@ -33,7 +33,7 @@ function checkAssignmentReserve(context: ReceiptContext, input: AssignmentInput)
 
 function assignmentOwner(context: ReceiptContext, input: AssignmentInput, purpose: string | undefined) {
   const { state } = context;
-  return agentAlias(input.targetRole, input.issue, purpose ? state!.assignment!.workCycle : (state?.assignment?.workCycle ?? 0) + 1, purpose ? state!.decisionAssignments.filter(a => a.role === input.targetRole && a.workCycle === state!.assignment!.workCycle).length + 1 : 1);
+  return nextAssignmentAlias(input.issue, input.targetRole, state, Boolean(purpose));
 }
 
 function threadReference(config: FactoryConfig, session: string) {

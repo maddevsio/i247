@@ -17,7 +17,7 @@ export function githubCommandInput(command: string, values: Values, positionals:
   const gate = command === 'pr-check' || command === 'task-deliver';
   const publishing = gate || command === 'pr-status-update';
   const selector = task ? values.issue : values.pr;
-  const allowed = ['config', 'project', 'format', 'issue', ...(publishing ? ['role', 'session'] : []), ...(task ? ['attachments'] : ['pr']), ...(gate ? ['sha'] : command === 'pr-status-update' ? ['prose-file', 'expected-body-hash'] : [])];
+  const allowed = ['config', 'project', 'format', 'issue', ...(publishing ? ['role', 'session'] : []), ...(task ? ['attachments', 'next-alias'] : ['pr']), ...(gate ? ['sha'] : command === 'pr-status-update' ? ['prose-file', 'expected-body-hash'] : [])];
   requireStatusSelectors(values, selector, positionals, allowed);
   requirePublicationGuards(command, values);
   return { task, gate, publishing, selector: selector! };
