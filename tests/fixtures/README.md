@@ -4,7 +4,7 @@
 is independent of the factory's operational `config/i247.yaml`; do not synchronize
 it when live roles, profiles, thresholds, labels, outcomes or timing change.
 Tests should change the inputs they own and keep exact behavior assertions.
-`fixture.ts` and `config-fixture.ts` retain their scenario-specific overrides.
+`configuration.ts` and `config-fixture.ts` retain their scenario-specific overrides.
 CI wait tests explicitly choose their clock policy.
 
 ## Registry sweep for #486
@@ -62,3 +62,36 @@ All 5 files / 36 tests passed with the new verb, ADR and schema/config key prese
 The scratch additions are excluded from the implementation branch. Coverage is
 checked on the implementation by exact-revision CI; the throwaway verb has no
 own behavior coverage in this experiment.
+
+## Conflict isolation (#432)
+
+Observed remerge diffs identify two independent edit patterns:
+
+- `1e698cc1` (#371 after #396): CLI stdin capture and subprocess fixture additions
+  both extended `main-fixture.ts` imports and its final function. They now live in
+  `main-invoke.ts` and `main-process.ts`. CLI config lifetime and refusal assertions
+  live in `main-config.ts` and `main-refusal.ts`.
+- `c39d786e` and `4652d6b9`: config source selection and unrelated workflow/source
+  cleanup both changed `fixture.ts`. The loader is now `configuration.ts`;
+  the shared baseline `config-fixture.ts` owns CI/delivery and configured source
+  defaults, while policy, readiness and scenario source isolation own modules under
+  `configuration/`. Actors, CI identities/evidence, config files, config examples
+  and scoped lifetime each have a separate fixture module.
+
+New helpers are imported from their owning module directly. The two original
+entry files retain fixed compatibility exports for existing tests; do not extend
+them when adding a helper. Existing test imports and assertions stay unchanged.
+Existing domain fixtures remain owned by their domains.
+
+Conformance additions have no central append list: `conformance/verbs/<verb>.json`
+owns that verb's schema, group and publication flag; `registry.ts` discovers them.
+Each recording owns `conformance/fixtures/<first-hex>/<item>.json`, and each scenario owns
+`conformance/scenarios/<verb>/<kind>-<name>.json`. Add a file for a new item;
+change only the owning file for an existing item. The production command registry
+already discovers `src/commands/<verb>/entry.ts`; configuration examples already
+have individual files and documentation discovers their marked fragments.
+
+The split preserves all 103 scenarios, 40 schemas, 429 recorded fixture values,
+group membership and publication classifications (deep comparison against the
+parent revision). Test declarations and assertions are unchanged apart from
+imports and references to the newly owning import modules.

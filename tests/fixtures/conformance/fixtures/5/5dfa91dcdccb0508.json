@@ -1,0 +1,12 @@
+{
+  "args": [
+    "api",
+    "repos/maddevsio/project-24-7/issues/8"
+  ],
+  "input": "",
+  "stdout": {
+    "$fixture": "1d0d06fac748cd9b"
+  },
+  "exit": 0,
+  "stderr": ""
+}

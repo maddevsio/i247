@@ -1,0 +1,16 @@
+{
+  "total_count": 1,
+  "check_runs": [
+    {
+      "id": 1,
+      "name": "check",
+      "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/maddevsio/project-24-7/actions/runs/1",
+      "app": {
+        "slug": "github-actions"
+      }
+    }
+  ]
+}

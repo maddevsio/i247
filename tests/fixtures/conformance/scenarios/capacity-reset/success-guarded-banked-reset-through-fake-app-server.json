@@ -1,0 +1,45 @@
+{
+  "verb": "capacity-reset",
+  "name": "guarded banked reset through fake app server",
+  "kind": "success",
+  "args": [
+    "--config",
+    "config.json",
+    "--project",
+    "example",
+    "--provider",
+    "codex",
+    "--role",
+    "coordinator",
+    "--session",
+    "director",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "config.json": {
+      "$fixture": "a82bcbd6dab36157"
+    }
+  },
+  "transport": [],
+  "processes": {
+    "codex": [
+      {
+        "args": [
+          "app-server",
+          "--listen",
+          "stdio://"
+        ],
+        "stdout": "{\"id\":0,\"result\":{}}\n{\"id\":1,\"result\":{\"account\":{\"type\":\"chatgpt\"}}}\n{\"id\":2,\"result\":{\"rateLimits\":{\"primary\":{\"usedPercent\":99,\"windowDurationMins\":300,\"resetsAt\":1893456000}},\"rateLimitResetCredits\":{\"availableCount\":3}}}\n{\"id\":3,\"result\":{\"account\":{\"type\":\"chatgpt\"}}}\n{\"id\":4,\"result\":{\"outcome\":\"reset\"}}\n"
+      }
+    ]
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "provider": "codex",
+      "outcome": "reset",
+      "remainingBankedResets": 2
+    }
+  }
+}

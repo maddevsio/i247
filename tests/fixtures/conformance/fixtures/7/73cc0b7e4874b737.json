@@ -1,0 +1,17 @@
+{
+  "args": [
+    "api",
+    "graphql",
+    "--include",
+    "--method",
+    "POST",
+    "--input",
+    "-"
+  ],
+  "input": {
+    "$fixture": "76740336f2bdc78d"
+  },
+  "stdout": {
+    "$fixture": "33fa0e72860d5217"
+  }
+}

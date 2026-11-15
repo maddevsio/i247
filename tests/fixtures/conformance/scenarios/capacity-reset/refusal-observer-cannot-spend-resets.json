@@ -1,0 +1,29 @@
+{
+  "verb": "capacity-reset",
+  "name": "observer cannot spend resets",
+  "kind": "refusal",
+  "args": [
+    "--config",
+    "config.json",
+    "--project",
+    "example",
+    "--provider",
+    "codex",
+    "--role",
+    "observer",
+    "--session",
+    "director",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "config.json": {
+      "$fixture": "a82bcbd6dab36157"
+    }
+  },
+  "transport": [],
+  "expected": {
+    "exit": 2,
+    "stderr": "refused: Only the coordinator may consume a reset"
+  }
+}

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { commandCatalog } from '../src/cli/command-catalog.js';
 import { readScenarios } from './fixtures/conformance/data.js';
 import { binaryVerbs, runScenario } from './fixtures/conformance/runner.js';
-import schemas from './fixtures/conformance/schemas.json' with { type: 'json' };
+import { schemas } from './fixtures/conformance/registry.js';
 
 // CI and capacity recordings include the workflow-wide occupancy report reads.
 it('runs each recorded verb once and validates success, response schema and recorded requests', async () => {

@@ -1,0 +1,19 @@
+{
+  "verb": "handover",
+  "name": "unknown payload field",
+  "kind": "refusal",
+  "args": [
+    "--input",
+    "-",
+    "--format",
+    "json"
+  ],
+  "input": {
+    "unexpected": "rejected"
+  },
+  "transport": [],
+  "expected": {
+    "exit": 2,
+    "stderr": "refused:"
+  }
+}

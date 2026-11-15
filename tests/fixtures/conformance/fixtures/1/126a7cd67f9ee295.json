@@ -1,0 +1,26 @@
+{
+  "labels": [],
+  "number": 17,
+  "body": "Closes #8\n\nHuman context.\n",
+  "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+  "base": {
+    "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ref": "main"
+  },
+  "draft": false,
+  "state": "open",
+  "merged": false,
+  "mergeable": true,
+  "mergeable_state": "clean",
+  "merge_commit_sha": null,
+  "head": {
+    "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ref": "feature/task",
+    "repo": {
+      "full_name": "maddevsio/project-24-7"
+    }
+  },
+  "user": {
+    "login": "author"
+  }
+}

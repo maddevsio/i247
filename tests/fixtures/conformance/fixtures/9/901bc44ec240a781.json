@@ -1,0 +1,13 @@
+{
+  "viewer": {
+    "login": "blitz-1306"
+  },
+  "repository": {
+    "$fixture": "33fee17fddfb9805"
+  },
+  "rateLimit": {
+    "cost": 1,
+    "remaining": 5000,
+    "resetAt": "2099-01-01T00:00:00Z"
+  }
+}

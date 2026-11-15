@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process';
 import { chmodSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import * as fs from 'node:fs';
 import { temporaryDirectory } from './fixtures/temp-directory.js';
 import { fixtureResponder } from './fixtures/conformance/responder.js';
 
@@ -33,4 +34,26 @@ it('keeps fixture processes strict across calls, inputs, outputs, exits and work
     expect(await call('git', ['extra'])).toEqual({ code: 99, stdout: '', stderr: 'Unexpected git request 2: ["extra"]\n' });
     expect(readFileSync(join(root, 'git-cursor'), 'utf8')).toBe('2');
   } finally { stop(); temp.remove(); }
+});
+
+vi.mock('node:fs', async original => {
+  const actual = await original<typeof import('node:fs')>();
+  return { ...actual, readdirSync: vi.fn(actual.readdirSync) };
+});
+
+it('keeps scenario registration, smoke scheduling and publications stable under reversed discovery', async () => {
+  const actual = await vi.importActual<typeof fs>('node:fs');
+  const before = await import('./fixtures/conformance/data.js');
+  const registry = await import('./fixtures/conformance/registry.js');
+  const scenarios = before.readScenarios();
+  const order = (value: typeof registry) => ({ groups: Object.entries(value.groups),
+    schemas: Object.keys(value.schemas), publications: value.publications });
+  vi.mocked(fs.readdirSync).mockImplementation(((...args: Parameters<typeof fs.readdirSync>) =>
+    actual.readdirSync(...args).reverse()) as typeof fs.readdirSync);
+  vi.resetModules();
+  try {
+    const reversed = await import('./fixtures/conformance/data.js');
+    expect(reversed.readScenarios()).toEqual(scenarios);
+    expect(order(await import('./fixtures/conformance/registry.js'))).toEqual(order(registry));
+  } finally { vi.mocked(fs.readdirSync).mockImplementation(actual.readdirSync); }
 });

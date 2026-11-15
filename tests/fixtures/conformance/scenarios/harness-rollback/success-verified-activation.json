@@ -1,0 +1,62 @@
+{
+  "verb": "harness-rollback",
+  "name": "verified activation",
+  "kind": "success",
+  "args": [
+    "--config",
+    "config.json",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "config.json": {
+      "version": 1,
+      "projects": {
+        "example": {
+          "root": ".",
+          "context": {}
+        }
+      },
+      "profiles": {
+        "default": {
+          "provider": "claude",
+          "model": "fixture",
+          "effort": "medium"
+        }
+      },
+      "roles": {
+        "coordinator": {
+          "profile": "default",
+          "permissions": []
+        }
+      },
+      "topology": {
+        "coordinator": "coordinator",
+        "observers": []
+      },
+      "harnessSmoke": [
+        {
+          "project": "example",
+          "config": "config.json",
+          "issue": 8,
+          "pr": 17
+        }
+      ]
+    },
+    "runtime/old/src/commands.json": "[{\"name\":\"briefing\"},{\"name\":\"task-status\"},{\"name\":\"pr-status\"},{\"name\":\"capacity\"},{\"name\":\"board\"}]",
+    "runtime/previous-release/.keep": ""
+  },
+  "links": {
+    "runtime/current": "old",
+    "runtime/previous": "previous-release"
+  },
+  "transport": [],
+  "processes": {},
+  "expected": {
+    "exit": 0,
+    "output": {
+      "command": "harness-rollback",
+      "status": "verified"
+    }
+  }
+}

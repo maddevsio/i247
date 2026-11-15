@@ -1,0 +1,22 @@
+{
+  "verb": "command-help",
+  "name": "main path",
+  "kind": "success",
+  "args": [
+    "github-inventory",
+    "--format",
+    "json",
+    "--project",
+    "example",
+    "--config",
+    "config.json"
+  ],
+  "files": {
+    "$fixture": "684e7fc5ddd81f20"
+  },
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": {}
+  }
+}

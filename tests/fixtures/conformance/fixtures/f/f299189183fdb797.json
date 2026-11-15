@@ -1,0 +1,11 @@
+{
+  "args": [
+    "api",
+    "repos/maddevsio/project-24-7",
+    "--include"
+  ],
+  "input": "",
+  "stdout": "HTTP/2 200\r\nX-OAuth-Scopes: repo, workflow\r\n\r\n{\"default_branch\":\"main\"}",
+  "exit": 0,
+  "stderr": ""
+}
