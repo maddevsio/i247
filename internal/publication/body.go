@@ -82,7 +82,7 @@ func ReadBodyState(body, issue string) (Record, error) {
 	if err := json.Unmarshal([]byte(match[1]), &state); err != nil {
 		return nil, fmt.Errorf("publication: %w", err)
 	}
-	if text(state["issue"]) != issue && !creatingIssue(state, issue) {
+	if repositoryAlias(text(state["issue"])) != repositoryAlias(issue) && !creatingIssue(state, issue) {
 		return nil, protocolError("Production metadata names a different issue")
 	}
 	return state, nil
@@ -90,7 +90,7 @@ func ReadBodyState(body, issue string) (Record, error) {
 
 func creatingIssue(state Record, issue string) bool {
 	index := strings.LastIndex(issue, "/")
-	if index < 0 || state["issue"] != issue[:index]+"/0" {
+	if index < 0 || repositoryAlias(text(state["issue"])) != repositoryAlias(issue[:index]+"/0") {
 		return false
 	}
 	for _, item := range entries(state["requests"]) {

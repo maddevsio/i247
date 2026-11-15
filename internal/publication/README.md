@@ -57,3 +57,10 @@ unchanged recorded black-box scenarios of the consuming task and PR slices.
 Local timing (race instrumentation, uncached package run): Go reported 1.219s;
 wall time including compilation was 5.85s. CLI timing is inapplicable to this
 shared-only slice; no public verb is registered here.
+
+Rate-limit adapters retain a cause implementing `RateLimited() bool` through
+wrapping. `Finisher` propagates that classification before sanitizing or recording
+a pending error, including quota errors encountered during failure recovery.
+`TestRateLimitRecovery` covers projection, recovery read/save and head observation.
+`TestRepositoryCompatibility` covers the permanent repository rename without
+rewriting retained evidence URLs or accepting similarly named repositories.

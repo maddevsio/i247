@@ -176,8 +176,14 @@ func (f Finisher) publish(ctx context.Context, observed, state Record, id string
 }
 
 func (f Finisher) failure(ctx context.Context, id string, cause error) error {
+	if rateLimited(cause) {
+		return cause
+	}
 	reason := Error(cause)
-	movedHead := f.retainFailure(ctx, id, reason)
+	movedHead, err := f.retainFailure(ctx, id, reason)
+	if err != nil {
+		return err
+	}
 	if movedHead != "" {
 		return fault.Refusal{Reason: fmt.Sprintf("Publication pending: %s; canonical result preserved; head moved to %s; wait for task-impl on it (task-status), then review that SHA", reason, movedHead)}
 	}
@@ -194,25 +200,35 @@ func confirmedBlockers(blockers []Blocker) []Blocker {
 	return filtered
 }
 
-func (f Finisher) retainFailure(ctx context.Context, id, reason string) string {
+func (f Finisher) retainFailure(ctx context.Context, id, reason string) (string, error) {
 	observed, err := f.Store.Read(ctx)
 	if err != nil {
-		return ""
+		return "", recoveryError(err)
 	}
 	state := clone(observed)
 	pending := object(Receipt(state, id)["publication"])
 	if pending == nil {
-		return ""
+		return "", nil
 	}
 	movedHead := ""
 	if Receipt(state, id)["tool"] == "github.decision" {
 		head, err := f.Projector.CurrentHead(ctx, integer(pending["pr"]))
+		if rateLimited(err) {
+			return "", fmt.Errorf("observe publication head: %w", err)
+		}
 		if err == nil && head != text(pending["sha"]) {
 			movedHead = head
 		}
 	}
 	pending["status"] = "pending"
 	pending["error"] = reason
-	_, _ = f.save(ctx, observed, state)
-	return movedHead
+	_, err = f.save(ctx, observed, state)
+	return movedHead, recoveryError(err)
+}
+
+func recoveryError(err error) error {
+	if rateLimited(err) {
+		return err
+	}
+	return nil
 }
