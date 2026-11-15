@@ -58,6 +58,6 @@ func RefusePendingPublication(state Record, requestID string, actor *Actor, now 
 	if pending == nil {
 		return nil
 	}
-	owner := PublicationOwner(state, text(pending["id"]))
+	owner := Owner(state, text(pending["id"]))
 	return fault.Refusal{Reason: fmt.Sprintf("Publication pending: requestId=%s; owner=%s/%s (%s) must retry the same command; wait for %s", pending["id"], owner["role"], owner["owner"], owner["sessionId"], pending["id"])}
 }

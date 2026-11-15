@@ -28,7 +28,7 @@ func (w Writer) request(ctx context.Context, endpoint string, body *string) (Rec
 	request := githubtransport.Request{Args: []string{"api", endpoint}}
 	if body != nil {
 		if err := AssertBodyBudget(*body); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("publication: %w", err)
 		}
 		request.Args = append(request.Args, "--method", "PATCH", "--input", "-")
 		request.Mutation = true
@@ -37,13 +37,9 @@ func (w Writer) request(ctx context.Context, endpoint string, body *string) (Rec
 	envelope, _ := json.Marshal(request)
 	payload, err := w.Transport.Request(ctx, envelope)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("publication: %w", err)
 	}
-	var result Record
-	if err := json.Unmarshal(payload, &result); err != nil {
-		return nil, err
-	}
-	return result, nil
+	return decodeObject(payload)
 }
 
 // Read observes the issue without acquiring a write reservation.
@@ -54,23 +50,23 @@ func (w Writer) Read(ctx context.Context, repository string, issue int) (Record,
 // Write returns the verified readback, allowing callers to reuse that observation.
 func (w Writer) Write(ctx context.Context, repository string, issue int, before Record, body string) (Record, error) {
 	if err := AssertBodyBudget(body); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("publication: %w", err)
 	}
 	release, err := w.Reservation.Acquire(ctx, repository, issue)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("publication: %w", err)
 	}
 	defer release()
 	endpoint := fmt.Sprintf("repos/%s/issues/%d", repository, issue)
 	preflight, err := w.request(ctx, endpoint, nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("publication: %w", err)
 	}
 	if !reflect.DeepEqual(preflight, before) {
 		return nil, fault.Refusal{Reason: "Issue changed before write: issue body; reconcile and explicitly retry"}
 	}
 	if _, err := w.request(ctx, endpoint, &body); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("publication: %w", err)
 	}
 	readback, err := w.request(ctx, endpoint, nil)
 	if err != nil {

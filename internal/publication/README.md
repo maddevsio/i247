@@ -1,0 +1,59 @@
+# Shared publication contracts
+
+This package registers no CLI verbs. Task and PR owners supply their domain
+validation, requirements extraction, history protection and readiness rendering
+through `CanonicalStore` and `Projector`. The executable composes those services;
+publication imports only foundation and platform contracts.
+
+`Record` values come from decoded, domain-validated JSON (numbers are `float64`).
+Helpers mutate only their owned receipt fields, preserving unknown fields in
+state, commands and publication records. An absent metadata block reads as an
+empty record. `ReplaceBodyState` retains surrounding prose, protects newer schema
+versions and accepts the owning history policy as a pruning callback. Its stable
+JSON key ordering is not a complete task/PR CLI rendering contract.
+
+`Writer.Write` reserves one repository/issue, reobserves the full issue, PATCHes
+only after equality, and verifies exact BODY readback. Composition supplies the
+host-wide reservation adapter; unit tests never acquire a real host lock or call
+GitHub. The reservation covers preflight through readback and releases on every
+outcome. No uncertain mutation is repeated automatically.
+
+`Finisher.Finish` starts from the persisted receipt. A failed projection leaves
+the canonical result and original command start intact, records a safe pending
+error where possible, and names the same-request retry. Confirmation precedes
+command completion. An already completed command causes no extra canonical
+write. A decision whose head moved gets the task-impl/review recovery instruction.
+`Projector.Confirm` must reject changed facts and candidates; `CanonicalStore.Save`
+must validate, render, preflight, persist and verify its canonical readback.
+
+The identity inputs to `CommandReceipt` are original compact JSON in TS property
+order. They must not be reconstructed with sorted Go map keys before hashing.
+
+## Controlled evidence
+
+The package tests exercise production functions with fixed time, in-memory state,
+scripted transport and a controlled process through the real platform adapter.
+No unit test performs filesystem, network, build or Make effects. TestMain checks
+for leaked goroutines. The race run covers 100% of publication statements.
+
+| Behavior / branch | Test evidence |
+| --- | --- |
+| foreign unfinished admission, 30-minute stale boundary, same-owner continuation | TestAdmission |
+| oldest pending same-request bypass and specialist comment ownership | TestAdmission, TestCommandHistoryAndOwners |
+| stale requirements/cycle, moved/closed/merged PR, missing observation, per-PR cache | TestPendingAndSupersession |
+| retained tool identity, legacy selector, recursive/unknown retries | TestStateRecovery |
+| unknown metadata, fenced markers, malformed markers, creation placeholder, newer schema | TestBodyRoundTrip, TestMalformedBodies |
+| UTF-8 byte cap, pruning, protected overflow, encoding refusal | TestBodyBudgets |
+| concurrent change, reservation failure, PATCH failure, unavailable/mismatched readback | TestWriterFailures |
+| JSON stdin and shell metacharacters through platform process boundary | TestWriterThroughPlatformProcess |
+| safe pending error, original start, confirmation and exact retry | TestFinishExplicitRetry |
+| recorded-only, blocked and already-finished outcomes | TestFinishRecordedAndBlocked, TestCompletedReceiptsDoNotWriteAgain |
+| every store/projection failure boundary and moved decision head | TestFinishFailures, TestDecisionPublicationFailure |
+| private diagnostic redaction and safe changed-field allowlist | TestSafeDiagnostics |
+
+These shared contracts do not switch a public verb to Go or substitute for the
+unchanged recorded black-box scenarios of the consuming task and PR slices.
+
+Local timing (race instrumentation, uncached package run): Go reported 1.219s;
+wall time including compilation was 5.85s. CLI timing is inapplicable to this
+shared-only slice; no public verb is registered here.

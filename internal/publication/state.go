@@ -47,14 +47,14 @@ func RetainedOperation(state Record, id, tool, project string) (Record, error) {
 	receipt := Receipt(state, id)
 	operation := text(receipt["operation"])
 	if operation == "" || text(receipt["tool"]) != tool {
-		return nil, fmt.Errorf("Unknown/legacy retry receipt; provide the original request without inventing a new ID")
+		return nil, protocolError("Unknown/legacy retry receipt; provide the original request without inventing a new ID")
 	}
 	var input Record
 	if err := json.Unmarshal([]byte(operation), &input); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("publication: %w", err)
 	}
 	if text(input["action"]) == "retry" {
-		return nil, fmt.Errorf("Invalid recursive retry receipt")
+		return nil, protocolError("Invalid recursive retry receipt")
 	}
 	if input["projectId"] == "sample" && project == "i247" {
 		input["projectId"] = project
@@ -129,8 +129,8 @@ func CompactCommands(state Record) {
 	}
 }
 
-// PublicationOwner routes comment recovery to the decision's specialist.
-func PublicationOwner(state Record, id string) Record {
+// Owner routes comment recovery to the decision's specialist.
+func Owner(state Record, id string) Record {
 	for _, item := range entries(state["decisions"]) {
 		decision := object(item)
 		if decision["id"] == id || "comment-"+text(decision["id"]) == id {
@@ -170,10 +170,7 @@ func SupersedePublications(state Record, requirementsHash string, observe func(i
 	for _, item := range entries(state["requests"]) {
 		receipt := object(item)
 		publication := object(receipt["publication"])
-		if publication == nil || publication["status"] == "superseded" {
-			continue
-		}
-		if publication["status"] != "pending" && (receipt["command"] == nil || object(receipt["command"])["finishedAt"] != nil) {
+		if retiredOrCompleted(receipt) {
 			continue
 		}
 		if object(state["requirements"])["hash"] != requirementsHash || object(state["assignment"])["workCycle"] != publication["workCycle"] {
@@ -209,4 +206,9 @@ func joinedNext(blockers []Blocker) string {
 		return "Delivery ready"
 	}
 	return strings.Join(next, "; ")
+}
+
+func retiredOrCompleted(receipt Record) bool {
+	publication := object(receipt["publication"])
+	return publication == nil || publication["status"] == "superseded" || (publication["status"] != "pending" && (receipt["command"] == nil || object(receipt["command"])["finishedAt"] != nil))
 }

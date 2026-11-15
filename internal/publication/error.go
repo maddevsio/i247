@@ -1,17 +1,22 @@
 package publication
 
 import (
-	"encoding/json"
+	"errors"
 	"regexp"
 	"strings"
 )
 
-var httpError = regexp.MustCompile(`(?i)\bHTTP[ :]+([45]\d{2})\b`)
-var safeError = regexp.MustCompile(`^(BODY readback mismatch|Publication readback mismatch|PR facts changed before publication|Publication candidate SHA is stale|Issue changed before write|Publication requirements/cycle (?:are stale|changed)|Authorized candidate publication did not complete|Confirmed candidate changed)\b`)
-var changedError = regexp.MustCompile(`^(?:PR facts changed before publication|Issue changed before write): ([a-z_, ]+); reconcile and explicitly retry$`)
+var (
+	httpError    = regexp.MustCompile(`(?i)\bHTTP[ :]+([45]\d{2})\b`)
+	safeError    = regexp.MustCompile(`^(BODY readback mismatch|Publication readback mismatch|PR facts changed before publication|Publication candidate SHA is stale|Issue changed before write|Publication requirements/cycle (?:are stale|changed)|Authorized candidate publication did not complete|Confirmed candidate changed)\b`)
+	changedError = regexp.MustCompile(`^(?:PR facts changed before publication|Issue changed before write): ([a-z_, ]+); reconcile and explicitly retry$`)
+)
 
-// PublicationError exposes only fixed safe diagnostic facts, never process text.
-func PublicationError(err error) string {
+// Error exposes only fixed safe diagnostic facts, never process text.
+func Error(err error) string {
+	for errors.Unwrap(err) != nil {
+		err = errors.Unwrap(err)
+	}
 	detail := err.Error()
 	if match := httpError.FindStringSubmatch(detail); match != nil {
 		return "GitHub API error (HTTP " + match[1] + ")"
@@ -38,4 +43,6 @@ func PublicationError(err error) string {
 	return result
 }
 
-func decodeRecord(payload []byte, target *Record) error { return json.Unmarshal(payload, target) }
+type protocolError string
+
+func (e protocolError) Error() string { return string(e) }

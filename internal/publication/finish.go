@@ -15,7 +15,10 @@ type CanonicalStore interface {
 	Save(context.Context, Record, Record) (Record, error)
 }
 
+// Blocker retains a truthful readiness refusal and its recovery action.
 type Blocker struct{ Criterion, Next string }
+
+// Projection is the PR owner's verified observation.
 type Projection struct {
 	Published, Changed bool
 	Head               string
@@ -28,8 +31,10 @@ type Projector interface {
 	Publish(context.Context, int, string) (Projection, error)
 	Confirm(context.Context, int, Projection, Record) (Projection, error)
 	Label(context.Context, int, Projection) error
+	CurrentHead(context.Context, int) (string, error)
 }
 
+// Result describes publication independently of delivery readiness.
 type Result struct {
 	Changed             bool
 	Status              string
@@ -51,15 +56,34 @@ type Finisher struct {
 
 func (f Finisher) save(ctx context.Context, before, state Record) (Record, error) {
 	Touch(state, f.Clock.Now())
-	return f.Store.Save(ctx, before, state)
+	saved, err := f.Store.Save(ctx, before, state)
+	if err != nil {
+		return nil, fmt.Errorf("save canonical publication: %w", err)
+	}
+	return saved, nil
 }
 
 func clone(state Record) Record {
-	payload, _ := EncodeJSON(state)
-	var result Record
-	// Validated canonical JSON is the sole input to this private copy boundary.
-	_ = decodeRecord(payload, &result)
+	result := make(Record, len(state))
+	for key, value := range state {
+		result[key] = cloneValue(value)
+	}
 	return result
+}
+
+func cloneValue(value any) any {
+	switch item := value.(type) {
+	case map[string]any:
+		return clone(item)
+	case []any:
+		result := make([]any, len(item))
+		for i, entry := range item {
+			result[i] = cloneValue(entry)
+		}
+		return result
+	default:
+		return value
+	}
 }
 
 // Finish preserves the original receipt start and only marks command completion
@@ -67,7 +91,7 @@ func clone(state Record) Record {
 func (f Finisher) Finish(ctx context.Context, id string, changed, complete bool) (Result, error) {
 	observed, err := f.Store.Read(ctx)
 	if err != nil {
-		return Result{}, err
+		return Result{}, fmt.Errorf("publication: %w", err)
 	}
 	state := clone(observed)
 	receipt := Receipt(state, id)
@@ -86,13 +110,20 @@ func (f Finisher) Finish(ctx context.Context, id string, changed, complete bool)
 	}
 	observed, err = f.Store.Read(ctx)
 	if err != nil {
-		return Result{}, err
+		return Result{}, fmt.Errorf("publication: %w", err)
 	}
 	state = clone(observed)
-	FinishCommand(Receipt(state, id), f.Clock.Now(), 0)
-	saved, err := f.save(ctx, observed, state)
+	command := object(Receipt(state, id)["command"])
+	if command == nil || command["finishedAt"] != nil {
+		result.Version = integer(state["version"])
+		return result, nil
+	}
+	now := f.Clock.Now()
+	FinishCommand(Receipt(state, id), now, 0)
+	Touch(state, now)
+	saved, err := f.Store.Save(ctx, observed, state)
 	if err != nil {
-		return Result{}, err
+		return Result{}, fmt.Errorf("publication: %w", err)
 	}
 	result.Version = integer(saved["version"])
 	return result, nil
@@ -102,63 +133,86 @@ func (f Finisher) publish(ctx context.Context, observed, state Record, id string
 	receipt := Receipt(state, id)
 	publication := object(receipt["publication"])
 	if object(state["requirements"])["hash"] != f.RequirementsHash(state) || object(state["assignment"])["workCycle"] != publication["workCycle"] {
-		return Result{}, fmt.Errorf("Publication requirements/cycle are stale")
+		return Result{}, protocolError("Publication requirements/cycle are stale")
 	}
 	if publication["error"] != nil {
 		publication["error"] = nil
 		saved, err := f.save(ctx, observed, state)
 		if err != nil {
-			return Result{}, err
+			return Result{}, fmt.Errorf("publication: %w", err)
 		}
 		observed = saved
+		state = clone(saved)
+		publication = object(Receipt(state, id)["publication"])
 	}
 	projection, err := f.Projector.Publish(ctx, integer(publication["pr"]), text(publication["sha"]))
 	if err != nil {
-		return Result{}, err
+		return Result{}, fmt.Errorf("publication: %w", err)
 	}
 	if !projection.Published || projection.Head != text(publication["sha"]) {
-		return Result{}, fmt.Errorf("Authorized candidate publication did not complete")
+		return Result{}, protocolError("Authorized candidate publication did not complete")
 	}
 	if publication["status"] != "published" || projection.Changed {
 		publication["status"] = "published"
 		publication["error"] = nil
 		saved, err := f.save(ctx, observed, state)
 		if err != nil {
-			return Result{}, err
+			return Result{}, fmt.Errorf("publication: %w", err)
 		}
 		state = saved
 		confirmed, err := f.Projector.Confirm(ctx, integer(publication["pr"]), projection, state)
 		if err != nil {
-			return Result{}, err
+			return Result{}, fmt.Errorf("publication: %w", err)
 		}
 		changed = changed || projection.Changed || confirmed.Changed
 		projection = confirmed
-		filtered := []Blocker{}
-		for _, blocker := range projection.Blockers {
-			if blocker.Criterion != "Incoming required table was missing/stale; truthful table now published" {
-				filtered = append(filtered, blocker)
-			}
-		}
-		projection.Blockers = filtered
+		projection.Blockers = confirmedBlockers(projection.Blockers)
 	}
 	if err := f.Projector.Label(ctx, integer(publication["pr"]), projection); err != nil {
-		return Result{}, err
+		return Result{}, fmt.Errorf("publication: %w", err)
 	}
 	ready := len(projection.Blockers) == 0
 	return Result{Changed: changed, Status: "published", Version: integer(state["version"]), URL: text(state["issue"]), Head: projection.Head, RetryRef: id, Ready: ready, Complete: ready, Blockers: projection.Blockers, Next: joinedNext(projection.Blockers)}, nil
 }
 
 func (f Finisher) failure(ctx context.Context, id string, cause error) error {
-	reason := PublicationError(cause)
-	observed, err := f.Store.Read(ctx)
-	if err == nil {
-		state := clone(observed)
-		pending := object(Receipt(state, id)["publication"])
-		if pending != nil {
-			pending["status"] = "pending"
-			pending["error"] = reason
-			_, _ = f.save(ctx, observed, state)
-		}
+	reason := Error(cause)
+	movedHead := f.retainFailure(ctx, id, reason)
+	if movedHead != "" {
+		return fault.Refusal{Reason: fmt.Sprintf("Publication pending: %s; canonical result preserved; head moved to %s; wait for task-impl on it (task-status), then review that SHA", reason, movedHead)}
 	}
 	return fault.Refusal{Reason: fmt.Sprintf("Publication pending: %s; canonical result preserved. Retry the same command with requestId=%s; no new decision or cycle.", reason, id)}
+}
+
+func confirmedBlockers(blockers []Blocker) []Blocker {
+	filtered := []Blocker{}
+	for _, blocker := range blockers {
+		if blocker.Criterion != "Incoming required table was missing/stale; truthful table now published" {
+			filtered = append(filtered, blocker)
+		}
+	}
+	return filtered
+}
+
+func (f Finisher) retainFailure(ctx context.Context, id, reason string) string {
+	observed, err := f.Store.Read(ctx)
+	if err != nil {
+		return ""
+	}
+	state := clone(observed)
+	pending := object(Receipt(state, id)["publication"])
+	if pending == nil {
+		return ""
+	}
+	movedHead := ""
+	if Receipt(state, id)["tool"] == "github.decision" {
+		head, err := f.Projector.CurrentHead(ctx, integer(pending["pr"]))
+		if err == nil && head != text(pending["sha"]) {
+			movedHead = head
+		}
+	}
+	pending["status"] = "pending"
+	pending["error"] = reason
+	_, _ = f.save(ctx, observed, state)
+	return movedHead
 }

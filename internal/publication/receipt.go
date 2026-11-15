@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"time"
 )
 
@@ -11,13 +12,13 @@ import (
 // The caller supplies validated actor/request JSON rather than a Go map whose
 // sorted keys would silently change the stable same-request identity.
 func CommandReceipt(actorJSON, requestJSON json.RawMessage, details Record, now time.Time) (Record, error) {
-	var actor Record
-	if err := decodeRecord(actorJSON, &actor); err != nil {
+	actor, err := decodeObject(actorJSON)
+	if err != nil {
 		return nil, err
 	}
 	var request any
 	if err := json.Unmarshal(requestJSON, &request); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("publication: %w", err)
 	}
 	payload := append([]byte(`{"actor":`), actorJSON...)
 	payload = append(payload, []byte(`,"request":`)...)
