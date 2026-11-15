@@ -17,7 +17,6 @@
     "json"
   ],
   "gitignore": true,
-  "output": "dist/code-quality/duplicates",
   "failOnEmpty": true,
   "minLines": 5,
   "minTokens": 50,
@@ -26,5 +25,30 @@
   "ignoreLiterals": true,
   "similarity": 0.85,
   "minNodes": 20,
-  "maxGapLines": 3
+  "maxGapLines": 3,
+  "deadCode": {
+    "includeTests": true,
+    "includeEntryExports": true,
+    "categories": [
+      "unused-file",
+      "unused-export",
+      "unused-symbol",
+      "unused-import",
+      "unused-member"
+    ],
+    "entry": [
+      "**/adr-check-main.ts",
+      "**/ci-runner-main.ts",
+      "**/test-progress/reporter.ts",
+      "**/github-auth-main.ts",
+      "**/health-main.ts",
+      "**/install-dependencies-main.ts",
+      "**/quick-check-main.ts",
+      "**/organisation-main.ts",
+      "**/vitest.conformance.config.ts",
+      "**/tests/fixtures/conformance/transport.mjs",
+      "**/tests/fixtures/conformance/process.mjs",
+      "**/commands/*/entry.ts"
+    ]
+  }
 }

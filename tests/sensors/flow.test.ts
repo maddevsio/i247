@@ -1,3 +1,6 @@
+import { withDeliveryMarker } from '../../src/delivery/delivery-marker.js';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as tracked from '../../src/config/tracked-config.js';
@@ -92,4 +95,33 @@ it('validates operational waiting age and count thresholds', () => {
   const changed = applyOperational(config, 'example', { 'sensors.flow.waitingMinutes': 5, 'sensors.flow.thresholds': [{ path: 'greenWaiting', above: 2 }] });
   expect(changed.projects.example.sensors!.flow.waitingMinutes).toBe(5);
   expect(() => applyOperational(config, 'example', { 'sensors.flow.waitingMinutes': -1 })).toThrow();
+});
+
+
+it('reports only deliver-owned markers as delivering, leaving standalone CI actionable', async () => {
+  const config = setup(), directory = temporaryDirectory('flow-delivery-');
+  const project = config.projects.example;
+  project.root = directory.path;
+  const state = join(directory.path, project.deliveryQueue.stateDirectory);
+  mkdirSync(state, { recursive: true });
+  const decided = owned(1, 2);
+  decided.decisionAssignments[0].role = 'inspector'; decided.decisions[0].role = 'inspector';
+  boardState.issues = [issue(1, decided)]; boardState.pulls = [pull(1)];
+  const board = boards.projectBoard(config, 'example'), head = board.tasks[0].pr!.head;
+  const digest = async () => renderSense(await sense(config, 'example', 'flow'));
+  try {
+    for (const extension of ['dispatch', 'merge-result', 'json']) {
+      writeFileSync(join(state, 'ci.' + extension), JSON.stringify({ pr: 101, head, sha: head }));
+    }
+    expect(await digest()).toContain('act-now=yes');
+    await withDeliveryMarker(project, 101, 'b'.repeat(40), async () => {
+      expect(await digest()).toContain('act-now=yes');
+    });
+    await withDeliveryMarker(project, 101, head, async () => {
+      expect(await digest()).toContain('1 delivering (#101)');
+      expect(await digest()).toContain('act-now=no');
+    });
+    expect(await digest()).toContain('1 decided not delivering (#101)');
+    expect(await digest()).toContain('act-now=yes');
+  } finally { directory.remove(); }
 });
