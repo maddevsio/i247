@@ -30,8 +30,11 @@ func TestDiscovery(t *testing.T) {
 		cwd, override string
 		fs            filesystem
 	}{
-		{"relative", "", fs}, {"/missing", "", fs}, {"/repo", "missing.yaml", fs},
-		{"/repo", "", filesystem{err: errors.New("stat")}}, {"/repo", "explicit", filesystem{err: errors.New("stat")}},
+		{"relative", "", fs},
+		{"/missing", "", fs},
+		{"/repo", "missing.yaml", fs},
+		{"/repo", "", filesystem{err: errors.New("stat")}},
+		{"/repo", "explicit", filesystem{err: errors.New("stat")}},
 	} {
 		if _, err := Discover(test.fs, test.cwd, test.override); err == nil {
 			t.Fatalf("accepted %+v", test)

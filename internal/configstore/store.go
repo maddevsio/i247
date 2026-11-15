@@ -2,6 +2,7 @@ package configstore
 
 import (
 	"context"
+	"fmt"
 	"maps"
 
 	"github.com/maddevsio/i247/internal/fault"
@@ -41,7 +42,7 @@ func Overlay(tracked, overrides Values, source string, schema Schema) (Snapshot,
 		effective[key], sources[key] = value, source
 	}
 	if err := schema.Validate(effective); err != nil {
-		return Snapshot{}, err
+		return Snapshot{}, fmt.Errorf("validate operational values: %w", err)
 	}
 	return Snapshot{Values: effective, Sources: sources}, nil
 }
@@ -70,10 +71,10 @@ func Change(ctx context.Context, store Store, tracked, current Values, key strin
 			return next, nil
 		}
 		if err := store.Unset(ctx, key); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("remove operational override: %w", err)
 		}
 	} else if err := store.Set(ctx, key, value, exists); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("write operational override: %w", err)
 	}
 	return next, nil
 }

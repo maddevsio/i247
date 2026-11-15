@@ -47,30 +47,12 @@ func validateValue(param Param, value any) error {
 		duration, ok := value.(time.Duration)
 		valid = ok && duration >= 0
 	case "integer", "number":
-		number, ok := numeric(value)
-		valid = ok && !math.IsNaN(number) && !math.IsInf(number, 0)
-		if valid && param.Type == "integer" {
-			valid = math.Trunc(number) == number
-		}
-		if valid && param.Min != nil {
-			valid = number >= *param.Min
-		}
-		if valid && param.Max != nil {
-			valid = number <= *param.Max
-		}
+		valid = validNumber(param, value)
 	case "enum":
 		text, ok := value.(string)
 		valid = ok && slices.Contains(param.Enum, text)
 	case "list":
-		list := reflect.ValueOf(value)
-		valid = param.Items != nil && list.IsValid() && list.Kind() == reflect.Slice
-		if valid {
-			for index := 0; index < list.Len(); index++ {
-				if err := validateValue(*param.Items, list.Index(index).Interface()); err != nil {
-					return err
-				}
-			}
-		}
+		return validateList(param, value)
 	}
 	if !valid {
 		return fmt.Errorf("expected %s with declared bounds", param.Type)
@@ -89,4 +71,28 @@ func numeric(value any) (float64, bool) {
 	default:
 		return 0, false
 	}
+}
+
+func validNumber(param Param, value any) bool {
+	number, ok := numeric(value)
+	if !ok || math.IsNaN(number) || math.IsInf(number, 0) {
+		return false
+	}
+	if param.Type == "integer" && math.Trunc(number) != number {
+		return false
+	}
+	return (param.Min == nil || number >= *param.Min) && (param.Max == nil || number <= *param.Max)
+}
+
+func validateList(param Param, value any) error {
+	list := reflect.ValueOf(value)
+	if param.Items == nil || !list.IsValid() || list.Kind() != reflect.Slice {
+		return fmt.Errorf("expected homogeneous list")
+	}
+	for index := 0; index < list.Len(); index++ {
+		if err := validateValue(*param.Items, list.Index(index).Interface()); err != nil {
+			return err
+		}
+	}
+	return nil
 }

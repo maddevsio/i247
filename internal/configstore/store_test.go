@@ -46,6 +46,13 @@ func TestOverlayAndChange(t *testing.T) {
 	if err != nil || store.writes != 2 {
 		t.Fatal(err)
 	}
+}
+
+func TestRefuseBeforeWrite(t *testing.T) {
+	tracked, current := Values{"ci.runners": 1}, Values{"ci.runners": 2}
+	store := &memoryStore{writes: 2}
+	ctx := context.Background()
+	allow := func() error { return nil }
 	for _, test := range []struct {
 		key       string
 		value     any
@@ -65,5 +72,11 @@ func TestOverlayAndChange(t *testing.T) {
 		if _, err := Change(ctx, store, tracked, current, "ci.runners", 2, unset, allow, schema{}); err == nil {
 			t.Fatal("lost write error")
 		}
+	}
+}
+
+func TestUnknownStoreKey(t *testing.T) {
+	if _, err := Overlay(Values{"ci.runners": 1}, Values{"unknown": true}, "store", schema{}); err == nil {
+		t.Fatal("unknown store key accepted")
 	}
 }

@@ -10,7 +10,8 @@ import (
 // Resolve evaluates each selected unit once using the delivery's shared snapshot.
 // Callers collect sensor observations before this pure operation.
 func Resolve(input Input) (Result, error) {
-	if err := Validate(input); err != nil {
+	params, err := prepare(input)
+	if err != nil {
 		return Result{}, err
 	}
 	units := slices.Clone(input.Units)
@@ -32,14 +33,14 @@ func Resolve(input Input) (Result, error) {
 	var candidates []Selected
 	mandatory := 0
 	for _, unit := range units {
-		selected, err := selectUnit(unit, input)
+		selected, err := selectUnit(unit, input, params[unit.ID])
 		if err != nil {
 			return Result{}, err
 		}
-		if selected == nil {
+		if selected.ID == "" {
 			continue
 		}
-		candidates = append(candidates, *selected)
+		candidates = append(candidates, selected)
 		if unit.Mandatory {
 			mandatory++
 		}
@@ -47,14 +48,14 @@ func Resolve(input Input) (Result, error) {
 	return fit(candidates, mandatory, input.Consumer.BudgetBytes)
 }
 
-func selectUnit(unit Unit, input Input) (*Selected, error) {
+func selectUnit(unit Unit, input Input, params map[string]any) (Selected, error) {
 	override := input.Overrides[unit.ID]
 	disabled := unit.Disabled
 	if override.Enabled != nil {
 		disabled = !*override.Enabled
 	}
 	if disabled || !applicable(unit.Applies, input.Consumer) {
-		return nil, nil
+		return Selected{}, nil
 	}
 	deliveries := unit.Deliver
 	if override.Deliver != nil {
@@ -63,31 +64,27 @@ func selectUnit(unit Unit, input Input) (*Selected, error) {
 	points := matchedPoints(deliveries, input.Consumer)
 	ended, unknown := expired(unit.Until, input)
 	if len(points) == 0 || ended {
-		return nil, nil
-	}
-	params, err := resolveParams(unit, override, input.Config)
-	if err != nil {
-		return nil, err
+		return Selected{}, nil
 	}
 	evaluation, err := unit.Evaluate(params, input.Facts[unit.ID])
 	if err != nil {
-		return nil, err
+		return Selected{}, err
 	}
 	evaluation.ID, evaluation.Version = unit.ID, unit.Version
 	if evaluation.State == "not-applicable" {
-		return nil, nil
+		return Selected{}, nil
 	}
 	text, err := unit.Render(RenderInput{Evaluation: evaluation, Params: params, Channel: input.Consumer.Channel, Format: input.Consumer.Format, Locale: input.Consumer.Locale, Timezone: input.Consumer.Timezone})
 	if err != nil {
-		return nil, err
+		return Selected{}, err
 	}
 	if unknown {
 		text += " (expiry unknown)"
 	}
 	if !utf8.ValidString(text) || len(text) > unit.MaxBytes {
-		return nil, fmt.Errorf("policies.%s: rendered unit exceeds byte cap or invalid UTF-8", unit.ID)
+		return Selected{}, fmt.Errorf("policies.%s: rendered unit exceeds byte cap or invalid UTF-8", unit.ID)
 	}
-	return &Selected{ID: unit.ID, Version: unit.Version, Points: points, ExpiryUnknown: unknown, Evaluation: evaluation, Text: text}, nil
+	return Selected{ID: unit.ID, Version: unit.Version, Points: points, ExpiryUnknown: unknown, Evaluation: evaluation, Text: text}, nil
 }
 
 func omission(count int) string { return fmt.Sprintf("policies: %d omitted; see briefing", count) }
