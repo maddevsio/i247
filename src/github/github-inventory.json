@@ -713,5 +713,19 @@
     "estimatedGraphqlCost": 12,
     "secondaryCost": 2,
     "writes": 0
+  },
+  {
+    "verb": "schedule",
+    "fixture": "tests/schedules/schedule-cli.test.ts",
+    "scenario": "schedule command digest",
+    "REST": 0,
+    "GraphQL": 0,
+    "coreCost": 0,
+    "coreUnknown": false,
+    "graphqlCost": 0,
+    "graphqlUnknown": false,
+    "estimatedGraphqlCost": 0,
+    "secondaryCost": 0,
+    "writes": 0
   }
 ]
