@@ -129,3 +129,35 @@ change lands. Replace the trial config path with the tracked config path:
 
 A dry run shows a supervisor alert only when a configured sensor threshold is
 crossed; silence below threshold is expected. It does not prove live delivery.
+
+## Sensor observations and configuration
+
+`i247 sense --project i247 [--sensor capacity|board|conflicts]` observes sensors
+in compact text (one line per sensor) or `--format json`. An all-sensor read
+starts independent observations with a 10-second budget each; slow readers return
+`pending/slow` with unknown act-now state. Built-ins reuse capacity, readiness board
+and conflict hotspot readers. Board observes recent workflow runs once for all PRs;
+CI outside that bounded observation remains unknown and points to `ci-status`. Each result includes its output schema, observation time, data,
+`actNow` and crossed thresholds. Unknown capacity remains unknown.
+
+Projects can configure `sensors` by ID. Omitted built-ins are enabled; `enabled:
+false` disables one. `audience` selects interested roles (`--role` filters the
+report); an empty audience includes everyone. Additional IDs require `command`,
+an argv array executed without a shell in the project root. Commands must print
+a JSON object and finish within 30 seconds. Threshold `path` uses dot-separated
+fields (including array indexes); `above` signals only for a numeric value strictly
+above the configured bound. Missing or nonnumeric values do not signal.
+
+```yaml config=projects.example
+sensors:
+  conflicts:
+    thresholds: [{path: files.0.count, above: 2}]
+    audience: [supervisor, coordinator]
+  workload:
+    command: [node, scripts/workload.mjs]
+    thresholds: [{path: active, above: 4}]
+```
+
+`i247 schedule run --project i247 [--dry-run]` performs one configured sensor
+observation/delivery pass. External timers own cadence; T3 ticks remain
+self-reminders and wake-ups. Use `i247 schedule loop --project i247` for a foreground scheduler (60 s tick). See [the cross-platform startup and recovery guide](external-schedules.md).

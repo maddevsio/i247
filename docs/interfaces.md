@@ -210,3 +210,105 @@ example. `--format json` returns `{ "valid": true, "problems": [] }` on success;
 invalid configurations return `valid: false` and problems with `path`, `problem`,
 `expected` and `example`, exiting with code 2. Config loading in other commands
 uses the same diagnostic formatter.
+
+## Progress and command discovery
+
+Long commands report phases, elapsed time and wait heartbeats on stderr. Use
+`--quiet` to suppress progress, including dependency installation; for Make setup
+use `I247_QUIET_PROGRESS=1 make setup`. Stdout and JSON results stay unchanged.
+
+Use `i247 help --role implementer` for role-relevant tools and stage guidance,
+or `i247 help --all` for the full catalog. Add `--project i247 --issue N` to
+show only the current workflow stage’s verbs for that role, with a one-line reason. `command-help` requires an explicit role.
+Task creation requires explicit `--state auto|backlog` (`ready` remains an alias for `auto`).
+The [CLI audit](cli-audit-442.md) records retained defaults and remaining parity work.
+
+Commands print compact text by default; use `--format json` for complete machine-readable facts.
+`--format brief` and `--format markdown` are text aliases. `briefing` replaces the former bootstrap command.
+
+Selected read-only commands also support `--format html`; stdout contains only a generated file path. See [HTML views and saved owner reports](html-views.md).
+
+## Command examples
+
+Generic command examples below use `--project example`. Set `CONFIG` to your own
+configuration with that key, or substitute your configured project id. For this
+repository, the default configuration uses `--project i247`. Replace example
+issue, PR and SHA values with your assigned task and candidate.
+
+| Command | Purpose |
+| --- | --- |
+| `i247 briefing --role implementer --project example` | Read role and project context |
+| `i247 finding --project example --role coordinator --session actual-thread-id --class race --title "Defect" --input-file finding.md` | Record a factory finding or append an occurrence |
+| `i247 task-new --state auto --project example --role coordinator --session actual-thread-id --title "Bounded task" --input-file task.md --priority medium` | Create a task through the validated template |
+| `i247 task-status --project example --issue 65` | Read owner, blockers and next action |
+| [Meaning-only write commands](task-verbs.md) | Assign, start, report, review, release and deliver |
+| `i247 decide --project example --role acceptor --session thread --issue 65 --pr 123 --verdict accept --notes notes.md` | Publish the role’s configured independent decision |
+| `i247 pr-status --project example --pr 123 --issue 65` | Read PR readiness |
+| `i247 ci-status --project example --sha full-sha --pr 123 --ref feature-branch` | Observe candidate CI and suggested action |
+| `i247 pr-check --project example --role coordinator --session actual-thread-id --pr 123 --issue 65 --sha full-sha` | Check delivery prerequisites |
+| `i247 task-deliver --project example --role coordinator --session actual-thread-id --pr 123 --issue 65 --sha full-sha` | Evaluate the delivery gate |
+| `make check` | Run all quality gates |
+
+## CLI migration and request encodings
+
+Migration for running agents (#286): factory Make targets have been removed.
+Use `<checkout>/bin/i247 <verb> --flag value` or the package-installed `i247`.
+For live writes use `<runtime>/bin/i247`; continue using `make setup`,
+`make check` and the hosted `make ci-check` entry point. Pass `--role` and
+`--session` explicitly; environment variables do not select identity. Text now
+travels directly in flags (`--summary 'text'`, `--title 'text'`); existing
+Markdown/operation file inputs use `--input-file`. Caller cwd is preserved, and
+`--checkout` remains available for an explicit worker checkout.
+
+Existing legacy storage is reused in place; new installations use i247. See
+[rename compatibility](adr/active/i247-compatible-rename.md) for runtime, cache and lock fallback.
+
+Each verb accepts the same request through flags or `--input request.json`.
+Use `--input -` to read a JSON object from stdin. JSON keys match flag names;
+number selectors use decimal strings, and switches use booleans. Keep trusted
+`--role` and `--session` in startup flags. Do not mix request flags or positionals with JSON; project belongs in the payload.
+`--config`, `--format` and `--quiet` may remain startup flags if absent from the object.
+Use the startup `--quiet` flag to suppress dependency-bootstrap progress too.
+`i247 <verb> --schema` prints payload and JSON output schemas; trusted identity
+stays in startup flags. For configured decision verdict enums, include
+`--project`, `--role` and the selected `--config` when requesting the schema;
+`--help` and `command-help <verb>` derive parameters from the input schema.
+
+For reads: `i247 task-status --project i247 --issue 287 --format json`.
+For text writes:
+
+```sh
+printf '%s\n' '{"project":"i247","issue":"287","pr":"123","summary":"Verified result"}' |
+  i247 task-impl --role implementer --session "$T3CODE_THREAD_ID" --input -
+```
+
+`review` and `decide` accept inline `text` instead of a `notes` path.
+`task-new`, `task-edit`, `finding`, `task-update` and `task-decision` accept
+inline `text` instead of `input-file` (operation JSON is a string for the latter two).
+Existing file flags remain supported. Text is the default output; `--format json`
+selects machine output (`brief` and `markdown` remain text aliases).
+
+Long-text verbs (`review`, `decide`, `task-impl`, `task-new`, `task-edit`,
+`finding`) also accept YAML front matter followed by a Markdown body:
+
+```markdown
+---
+project: i247
+issue: "289"
+pr: "123"
+---
+Verified the assigned criteria with current evidence.
+```
+
+Save this as `result.md` and run `i247 task-impl --role implementer
+--session "$T3CODE_THREAD_ID" --input result.md`. The body maps to `summary`
+for `task-impl`, and `text` for the other verbs; `--help` and `--schema`
+include each verb's body field and example. Body bytes after the closing
+`---` line are preserved, including leading/trailing whitespace and line endings.
+Front matter accepts scalar values only; quote numeric IDs because the shared
+schema requires decimal strings. Boolean switches use YAML booleans. Duplicate
+keys, aliases, all explicit YAML tags, nested values and body fields in front matter refuse.
+Keep role/session in startup flags. File extensions do not select the encoding:
+a leading `---` line detects Markdown; otherwise input is JSON. Use
+`--input-format json|markdown` to select explicitly, including with `--input -`.
+Prefer front matter + Markdown for long text and JSON for short requests.

@@ -209,3 +209,53 @@ window coverage and responses. Unknown or unreadable responses retain a
 sanitized configured fallback. Ordinary Claude capacity/reset reading and backoff
 remain owned by #330; missing reset data remains unknown. Tests use fake HTTP
 and process boundaries and never spend real credits or resets.
+
+## Quota observations and retry behavior
+
+`i247 capacity` also shows GitHub REST core and independent GraphQL remaining/limit and their UTC reset times,
+using the quota-free `gh api rate_limit` endpoint. Failed observations stay unknown.
+GitHub rate-limit refusals exit 2 with one sanitized stderr line; retry the same
+command after the reset. Core quota observations use the same gh credentials for
+capacity and assignment; differing reset windows use the smaller remaining count.
+Transient REST and GraphQL reads retry at most three times with 10/20 second backoff, then refuse
+with a sanitized diagnostic. Retry-After is honoured; delays beyond the read budget return a refusal instead of sleeping.
+Transient writes refuse with exit 2 and an explicit same-command retry; retries observe the outcome before repeating a mutation.
+
+`i247 capacity` collects subscription quotas in TypeScript by default, without Fleet or Python.
+Codex uses the local `codex app-server` account/rate-limit read endpoints; Claude uses
+read-only OAuth usage with credentials from `$CLAUDE_CONFIG_DIR/.credentials.json`
+or `~/.claude/.credentials.json`. Tokens are never refreshed, logged or cached.
+Read `products[].quota` for windows, Codex banked reset counts/expiries and credit
+balances, and `observed_at`/`freshness`. Capacity observations are read-only; coordinator-only `capacity-reset` consumes banked resets through configured ordered throttle remedies (see [capacity](capacity.md)). Resets and balances in ordinary observations are display only;
+unexposed values remain unknown.
+OpenCode reads the active local Go credential and its usage endpoint; Kimi reads its
+2.x OAuth store, using an explicitly configured `KIMI_API_KEY` only after OAuth expiry.
+Successful observations are saved without secrets under `$XDG_CACHE_HOME/i247/capacity`
+(or `~/.cache/i247/capacity`). On 429 or a transient provider failure, the same
+provider/account's latest success remains visible for up to one hour with
+`status: unknown`, `freshness: last_known` and its original observation age.
+Failures never replace saved successes; without a matching success, capacity stays unknown.
+
+Optional `capacitySource: { command: [program, arg], cwd: /path, cacheFile: ../.state/capacity.json }`
+selects an external JSON source. Paths are relative to the config file. Only successful
+external snapshots are cached for 60 seconds; malformed output includes a fixed
+JSON/schema diagnostic without source contents. External commands receive the environment
+without `MAKEFLAGS`, `MFLAGS` and `MAKELEVEL`. See [capacity](capacity.md).
+
+## GitHub request accounting
+
+`i247 github-inventory` lists the reviewed per-verb request budgets by REST and
+GraphQL transport (`--format json` for fixture data). Each row names a tested
+scenario; pagination, retries and CI attempt verification can add work. Commands
+print REST/GraphQL request counts and observed GraphQL primary points; `+unknown`
+means a charged request did not return a usable cost. GraphQL admission uses
+`projects.<project>.capacity.github.graphqlReserve` (see [generated defaults](configuration.md#generated-schema-defaults)), independently
+of the existing core reserve. Configured priority reserve authority applies to
+both buckets. `capacity` reports each bucket's reserve and low/available status.
+
+The board bulk reader uses the shared GraphQL client, small nested connections,
+complete-page guards and an explicit query cost/node calculation. CI identifies
+workflow/head/event/run attempt through GraphQL. Since CheckRun has no attempt
+field, candidate jobs retain a REST attempt-membership check; that fallback adds
+one request per inspected run, rather than rediscovering CI for unrelated PRs.
+The board preserves unknown facts and refuses incomplete GraphQL collections.
