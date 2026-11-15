@@ -1,3 +1,6 @@
+import { bootstrapLabels } from './config-labels.js';
+import { nativeCatalog } from '../native/native-catalog.js';
+import { priorityOptions } from '../native/native-priority.js';
 import type { FactoryConfig } from './config.js';
 import { renderConfigReference } from './config-reference-output.js';
 import { readTrackedConfig } from './tracked-config.js';
@@ -5,16 +8,24 @@ import { readOperational, writeOperational, removeOperational } from './operatio
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { applyOperational, operationalValues, parseOperationalValue } from './operational-values.js';
-import { ConfigValidationError } from './config-diagnostics.js';
+import { ConfigValidationError, configProblem } from './config-diagnostics.js';
 import { authorize } from './authorization.js';
 import { requireReleasedWriter } from '../github/writer-release.js';
 
 export function runConfigCli({ values, positionals, output, write }: CliContext) {
   if (positionals[1] === 'reference') { write(renderConfigReference(values.format)); return; }
   if (!values.config) throw new VerbRefusal('config requires --config');
-  if (positionals[1] === 'check') { checkConfig(values.config, output); return; }
+  if (positionals[1] === 'check') { checkConfig(values.config, output, values.project); return; }
   const config = readTrackedConfig(values.config);
   const id = values.project!;
+  if (positionals[1] === 'labels') {
+    if (!values.role || !values.session) throw new VerbRefusal('config labels requires --role --session');
+    authorize(config, { role: values.role, sessionId: values.session }, 'github.update');
+    requireReleasedWriter(config.projects[id].githubReadiness?.testFixture === true, values.config, id);
+    const labels = bootstrapLabels(config.projects[id]);
+    output({ labels }, () => `Configured labels ready: ${labels.join(', ')}\n`);
+    return;
+  }
   operationalValues(config, id);
   const project = config.projects[id];
   const current = readOperational(config, id, values.config);
@@ -49,10 +60,20 @@ function changeOperational(config: FactoryConfig, values: CliContext['values'], 
   return effective;
 }
 
-function checkConfig(path: string, output: CliContext['output']) {
+function checkConfig(path: string, output: CliContext['output'], id?: string) {
   try {
-    readTrackedConfig(path);
-    output({ valid: true, problems: [] }, () => `Config valid: ${path}\n`);
+    const config = readTrackedConfig(path);
+    const project = id ? config.projects[id] : undefined;
+    const catalog = project?.githubReadiness ? nativeCatalog(project.githubReadiness.repository) : null;
+    if (catalog) {
+      for (const [index, [, option]] of Object.entries(priorityOptions(project!.priorities)).entries()) {
+        if (catalog.field.options.filter(item => item.name === option).length !== 1) {
+          configProblem(`projects.${id}.priorities[${index}].option`, `Native Priority option ${option} missing or ambiguous`, `Available options: ${catalog.field.options.map(item => item.name).join(', ')}`, catalog.field.options.map(item => item.name));
+        }
+      }
+    }
+    const options = catalog?.field.options.map(item => item.name);
+    output({ valid: true, problems: [], options }, () => `Config valid: ${path}\n${options ? 'Native Priority options: ' + options.join(', ') + '\n' : ''}`);
   } catch (error) {
     if (!(error instanceof ConfigValidationError)) throw error;
     output({ valid: false, problems: error.problems }, () => `${error.message}\n`);
