@@ -28,10 +28,10 @@ function fixture() {
 it('delivers through a test forge with guarded ordering and retry observations', () => {
   const f = fixture();
   expect(f.run()).toMatchObject({ head: candidateSha, merged: true, closed: true, promoted: [9] });
-  expect(f.calls).toEqual(['readiness', 'compare', 'merge', 'readback', 'cleanup', 'issue', 'close', 'issue', 'record', 'labels', 'dependents']);
+  expect(f.calls).toEqual(['readiness', 'compare', 'merge', 'readback', 'issue', 'close', 'issue', 'record', 'labels', 'cleanup', 'dependents']);
   f.calls.length = 0;
   f.run();
-  expect(f.calls).toEqual(['readiness', 'readback', 'cleanup', 'issue', 'issue', 'record', 'labels', 'dependents']);
+  expect(f.calls).toEqual(['readiness', 'readback', 'issue', 'issue', 'record', 'labels', 'cleanup', 'dependents']);
 });
 
 it('refuses a newly behind base before merge', () => {
