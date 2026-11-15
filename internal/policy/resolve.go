@@ -30,7 +30,7 @@ func Resolve(input Input) (Result, error) {
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	var candidates []Selected
+	candidates := make([]Selected, 0, len(units))
 	mandatory := 0
 	for _, unit := range units {
 		selected, err := selectUnit(unit, input, params[unit.ID])

@@ -30,7 +30,8 @@ type Snapshot struct {
 
 // Overlay validates key eligibility before applying store precedence.
 func Overlay(tracked, overrides Values, source string, schema Schema) (Snapshot, error) {
-	effective := maps.Clone(tracked)
+	effective := make(Values, len(tracked)+len(overrides))
+	maps.Copy(effective, tracked)
 	sources := make(map[string]string, len(tracked))
 	for key := range tracked {
 		sources[key] = "tracked"
@@ -53,7 +54,8 @@ func Change(ctx context.Context, store Store, tracked, current Values, key strin
 	if err := authorize(); err != nil {
 		return nil, err
 	}
-	next := maps.Clone(current)
+	next := make(Values, len(current)+1)
+	maps.Copy(next, current)
 	if _, ok := tracked[key]; !ok {
 		return nil, fault.Refusal{Reason: "Not an operational key: " + key}
 	}

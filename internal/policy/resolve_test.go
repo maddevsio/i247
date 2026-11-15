@@ -105,10 +105,8 @@ func TestBudgetOrderingAndOverrides(t *testing.T) {
 	first.Mandatory = true
 	input := inputFor(second)
 	input.Units = []Unit{second, first}
-	result, err := Resolve(input)
-	if err != nil || result.Selected[0].ID != "mandatory" {
-		t.Fatalf("%+v %v", result, err)
-	}
+	result := requireFirst(t, input, "mandatory")
+	var err error
 	input.Consumer.BudgetBytes = len(result.Text) - 1
 	_, err = Resolve(input)
 	var budgetError BudgetError

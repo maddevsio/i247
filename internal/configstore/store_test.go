@@ -80,3 +80,11 @@ func TestUnknownStoreKey(t *testing.T) {
 		t.Fatal("unknown store key accepted")
 	}
 }
+
+func TestFirstOverrideWithEmptyStore(t *testing.T) {
+	store := &memoryStore{}
+	next, err := Change(context.Background(), store, Values{"ci.runners": 1}, nil, "ci.runners", 2, false, func() error { return nil }, schema{})
+	if err != nil || next["ci.runners"] != 2 || store.writes != 1 {
+		t.Fatalf("%v %v", next, err)
+	}
+}
