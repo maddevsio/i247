@@ -1,7 +1,8 @@
 # i247 conformance scenarios
 
 `make check` runs `tests/main.black-box-smoke.test.ts`: one successful invocation per
-verb plus one help invocation to verify catalog completeness. It validates output
+recorded verb plus one help invocation compared with the discovered command catalog.
+New verbs own their behavior tests and need not extend unrelated recordings. It validates output
 against `schemas.json`, recorded from the binary's `--schema`, and checks recorded
 requests. At most six isolated child processes overlap ordinary throttle waits; the target is
 30 seconds or less. `make quick` selects this smoke when related files change. Delivery and delivery-queue
@@ -10,8 +11,8 @@ retry recordings also replay here, preserving their exact ordered request assert
 `make conformance` runs the full success/refusal/retry matrix and validates responses
 against both the recorded schemas and the executable's current `--schema` output.
 Equivalent schema declarations need not have identical JSON structure. Both Make
-entry points build `dist/main.js` first. Tests execute only the compiled CLI and
-never load application modules. Automation runs the full matrix as a separate CI
+entry points build `dist/main.js` first. Behavior scenarios execute only the compiled CLI. The smoke catalog comparison
+loads source registration metadata to detect missing built commands. Automation runs the full matrix as a separate CI
 phase on merge-result candidates, pushes to main and before harness install/update. A failed matrix
 prevents runtime activation; the last delivered owner fixes a failure on main.
 The unit suite still enforces 100% source coverage on every mandatory check.

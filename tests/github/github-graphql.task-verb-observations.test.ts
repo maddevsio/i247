@@ -126,11 +126,12 @@ it('refuses assignment during another actor command, shows stale recovery and pe
 });
 
 
-it('preserves a refusal before the first receipt without manufacturing completion metadata', () => {
+it('allows a first receipt above the soft target with a notice', () => {
   verbState.f.issues.get(8)!.body = '## New task\n';
   verbState.f.config.projects.example.githubReadiness!.metadataBudgetBytes = 1;
-  expect(() => assign('implementer', 'new-owner')).toThrow(ownerVerbRefusal.VerbRefusal);
-  expect(verbState.f.issues.get(8)!.body).toBe('## New task\n');
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  expect(() => assign('implementer', 'new-owner')).not.toThrow();
+  expect(stderr).toHaveBeenCalledWith(expect.stringContaining('notice: body exceeds 1-byte target'));
 });
 
 
@@ -219,3 +220,11 @@ function observeLabelRefresh(count: number) {
   });
   return refreshCalls;
 }
+
+it('rejects assigning a non-worker to a new issue without manufacturing completion metadata', () => {
+  const body = '## New task\n';
+  verbState.f.issues.get(8)!.body = body;
+  expect(() => assign('coordinator', 'other-coordinator')).toThrow('Forbidden: work.submit');
+  expect(verbState.f.issues.get(8)!.body).toBe(body);
+  expect(verbState.f.calls.some(call => call.patch)).toBe(false);
+});

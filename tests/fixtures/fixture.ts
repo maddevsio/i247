@@ -16,7 +16,7 @@ export const actors = {
 };
 
 export function configuration(): FactoryConfig {
-  const config = loadConfig(new URL('../../config/i247.yaml', import.meta.url).pathname);
+  const config = loadConfig(new URL('./factory.yaml', import.meta.url).pathname);
   config.projects = { example: config.projects.i247 ?? config.projects.example };
   // Generic scenarios keep schema defaults independent of the installation policy.
   config.policy = { ...defaultPolicy };
@@ -39,6 +39,7 @@ export function configuration(): FactoryConfig {
   delete config.projects.example.githubReadiness!.issueStateLabels;
   delete config.capacitySource;
   delete config.projects.example.operatingRules;
+  delete config.projects.example.workflow;
   delete config.projects.example.operational;
   delete config.projects.example.capacity.throttle;
   return config;

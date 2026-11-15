@@ -8,7 +8,6 @@ import { deliverCandidate } from '../../src/cli/verb-publication.js';
 it('uses the live default tip for status, check and delivery despite an unchanged PR snapshot', () => {
   deliveryCandidate();
   const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
-  const cached = observePr(settings, 17);
   const staleBase = verbState.f.pull.base.sha;
   const tip = 'e'.repeat(40);
   let containsTip = false;
@@ -25,10 +24,6 @@ it('uses the live default tip for status, check and delivery despite an unchange
   const status = () => prStatus(settings, observePr(settings, 17));
   expect(status()).toMatchObject({ wait: 'behind main — worker' });
   expect(prCheck(settings, 17).ready).toBe(false);
-  expect(() => deliverCandidate(settings, 17, { ci: new Map(), briefs: new Map(), candidate: cached }))
-    .toThrow('merge origin/main');
-  expect(verbState.f.pull.merged).toBe(false);
-  expect(verbState.f.issues.get(8)!.state).toBe('open');
   expect(verbState.f.pull.base.sha).toBe(staleBase);
   containsTip = true;
   expect(status().blockers).toEqual([]);

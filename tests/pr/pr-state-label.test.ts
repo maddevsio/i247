@@ -17,7 +17,7 @@ afterEach(() => vi.restoreAllMocks());
 
 function labeled() {
   const f = githubFixture();
-  const example = loadConfig(new URL('../../config/i247.yaml', import.meta.url).pathname).projects.i247.githubReadiness!;
+  const example = loadConfig(new URL('../fixtures/factory.yaml', import.meta.url).pathname).projects.i247.githubReadiness!;
   example.delivery = { freshness: 'head-contains-base' };
   const config = observation.readinessForIssue(example, 8);
   const facts = observation.observePr(config, 17);

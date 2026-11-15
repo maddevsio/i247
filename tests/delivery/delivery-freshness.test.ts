@@ -14,9 +14,9 @@ function fixture() {
   return { settings, comparison, evidence, read, run };
 }
 afterEach(() => vi.restoreAllMocks());
-it('keeps the old behind-base refusal verbatim and reuses fresh head evidence', () => {
+it('does not impose a main-merge rule on head CI projects', () => {
   const f = fixture();
-  expect(f.run).toThrow('Delivery blocked: behind main: merge origin/main and resolve conflicts; rerun CI, task-impl');
+  expect(f.run).not.toThrow();
   expect(f.read).not.toHaveBeenCalled();
   f.comparison.behind = 0;
   expect(f.run).not.toThrow();

@@ -22,7 +22,8 @@ protected. The effective decision behind a revoked or ineligible latest marker
 is protected too, including failed decisions, so pruning cannot revive approval.
 Active assignment membership alone does not protect
 decisions on superseded heads or the completed requests they reference. If protected state
-alone cannot fit, publication refuses with exit 2 before any GitHub mutation.
+exceeds the soft target, publication emits a notice and proceeds. The 65536-byte
+hard cap still refuses with exit 2 before any GitHub mutation.
 The refusal lists the three largest protected fields and their byte sizes,
 including visibleBody when the issue text outside metadata dominates.
 Read-only ownership and concurrency preflights remain necessary.
@@ -153,6 +154,9 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.sinking.ageHours`: `6`
 - `projects.*.sinking.externalReturns`: `3`
 - `projects.*.sinking.ownReturns`: `3`
+- `projects.*.workflow.stages.*.criteria`: `[]`
+- `projects.*.workflow.stages.*.terminal`: `false`
+- `projects.*.workflow.stages.*.transitions`: `[]`
 <!-- defaults:end -->
 
 ## Documentation checks
