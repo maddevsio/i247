@@ -1,0 +1,67 @@
+{
+  "verb": "sense",
+  "name": "existing conflict sensor",
+  "kind": "success",
+  "args": [
+    "--project",
+    "example",
+    "--config",
+    "config.json",
+    "--sensor",
+    "conflicts",
+    "--format",
+    "json"
+  ],
+  "transport": [],
+  "processes": {
+    "git": [
+      {
+        "args": [
+          "log",
+          "--all",
+          "--merges",
+          "--max-parents=2",
+          "*",
+          "--format=%H"
+        ],
+        "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+      },
+      {
+        "args": [
+          "show",
+          "--format=",
+          "--remerge-diff",
+          "--name-only",
+          "-z",
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "stdout": "src/shared.ts\u0000"
+      }
+    ]
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "kind": "sense",
+      "project": "example",
+      "sensors": [
+        {
+          "id": "conflicts",
+          "actNow": false,
+          "data": {
+            "since": "1d",
+            "files": [
+              {
+                "file": "src/shared.ts",
+                "count": 1
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "files": {
+    "$fixture": "684e7fc5ddd81f20"
+  }
+}

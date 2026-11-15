@@ -1,0 +1,30 @@
+{
+  "verb": "briefing",
+  "name": "main path",
+  "kind": "success",
+  "args": [
+    "--format",
+    "json",
+    "--config",
+    "file-2.json",
+    "--role",
+    "observer",
+    "--project",
+    "example"
+  ],
+  "files": {
+    "file-2.json": {
+      "$fixture": "544cd5ddfd585dea"
+    },
+    "common/.keep": "",
+    "main/.keep": ""
+  },
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "role": "observer"
+    }
+  },
+  "processes": {}
+}

@@ -1,0 +1,16 @@
+{
+  "nodes": [
+    {
+      "url": "https://github.com/maddevsio/project-24-7/actions/runs/1",
+      "name": "check",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "startedAt": null,
+      "completedAt": null,
+      "detailsUrl": "https://github.com/maddevsio/project-24-7/actions/runs/1"
+    }
+  ],
+  "pageInfo": {
+    "hasNextPage": false
+  }
+}

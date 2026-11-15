@@ -1,0 +1,74 @@
+{
+  "args": [
+    "api",
+    "graphql",
+    "--include",
+    "--method",
+    "POST",
+    "--input",
+    "-"
+  ],
+  "input": {
+    "$fixture": "a9ee1fbb1605f738"
+  },
+  "stdout": {
+    "data": {
+      "repository": {
+        "issues": {
+          "nodes": [
+            {
+              "id": "issue-8",
+              "number": 8,
+              "url": "https://github.com/maddevsio/project-24-7/issues/8",
+              "state": "OPEN",
+              "parent": null,
+              "issueType": {
+                "id": "task",
+                "name": "Task"
+              },
+              "blockedBy": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false,
+                  "endCursor": null
+                }
+              },
+              "blocking": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false,
+                  "endCursor": null
+                }
+              },
+              "subIssues": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false,
+                  "endCursor": null
+                }
+              },
+              "issueFieldValues": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false,
+                  "endCursor": null
+                }
+              }
+            }
+          ],
+          "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": null
+          }
+        }
+      },
+      "rateLimit": {
+        "cost": 1,
+        "remaining": 4999,
+        "resetAt": "2026-11-13T01:00:00Z"
+      }
+    }
+  },
+  "exit": 0,
+  "stderr": ""
+}

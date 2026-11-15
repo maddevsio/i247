@@ -1,0 +1,68 @@
+{
+  "verb": "board",
+  "name": "main path",
+  "kind": "success",
+  "args": [
+    "--config",
+    "file-1.json",
+    "--project",
+    "example",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "4891e5392916c47d"
+  },
+  "transport": [
+    {
+      "args": [
+        "api",
+        "graphql",
+        "--include",
+        "--method",
+        "POST",
+        "--input",
+        "-"
+      ],
+      "input": "{\"query\":\"query($owner:String!,$name:String!){repository(owner:$owner,name:$name){\\n issues(first:100,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor} nodes{id number url state parent { id number url state } issueType { id name } blockedBy(first:5) { nodes { id number url state } pageInfo { hasNextPage endCursor } } blocking(first:5) { nodes { id number url state } pageInfo { hasNextPage endCursor } } subIssues(first:5) { nodes { id number url state } pageInfo { hasNextPage endCursor } } issueFieldValues(first:5) { nodes { __typename ... on IssueFieldSingleSelectValue { optionId value field { ... on IssueFieldSingleSelect { id name } } } } pageInfo { hasNextPage endCursor } } title body updatedAt labels(first:20){pageInfo{hasNextPage endCursor} nodes{name}}}}\\n findings:issues(first:100,labels:[\\\"finding\\\"],orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor} nodes{id number url state parent { id number url state } issueType { id name } blockedBy(first:5) { nodes { id number url state } pageInfo { hasNextPage endCursor } } blocking(first:5) { nodes { id number url state } pageInfo { hasNextPage endCursor } } subIssues(first:5) { nodes { id number url state } pageInfo { hasNextPage endCursor } } issueFieldValues(first:5) { nodes { __typename ... on IssueFieldSingleSelectValue { optionId value field { ... on IssueFieldSingleSelect { id name } } } } pageInfo { hasNextPage endCursor } } title body updatedAt labels(first:20){pageInfo{hasNextPage endCursor} nodes{name}}}}\\n pullRequests(first:100,states:OPEN){pageInfo{hasNextPage endCursor} nodes{id number body url state isDraft merged mergeCommit{oid}\\n headRefOid headRefName baseRefOid baseRefName author{login} mergeable mergeStateStatus\\n labels(first:20){pageInfo{hasNextPage endCursor} nodes{name}}}}\\n } rateLimit{cost remaining resetAt}}\",\"variables\":{\"owner\":\"maddevsio\",\"name\":\"project-24-7\"}}",
+      "stdout": {
+        "data": {
+          "repository": {
+            "issues": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": []
+            },
+            "findings": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": []
+            },
+            "pullRequests": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": []
+            }
+          },
+          "rateLimit": {
+            "cost": 11
+          }
+        }
+      }
+    },
+    {
+      "$fixture": "91f5e1c1672068d9"
+    }
+  ],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "kind": "board",
+      "tasks": []
+    }
+  },
+  "processes": {}
+}

@@ -1,0 +1,14 @@
+{
+  "args": [
+    "api",
+    "--hostname",
+    "github.com",
+    "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100"
+  ],
+  "input": "",
+  "stdout": {
+    "$fixture": "bc77a49807d36c51"
+  },
+  "exit": 0,
+  "stderr": ""
+}

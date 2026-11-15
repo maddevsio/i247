@@ -1,0 +1,310 @@
+{
+  "verb": "capacity",
+  "name": "recorded advisory quota",
+  "kind": "success",
+  "args": [
+    "--config",
+    "config.json",
+    "--role",
+    "coordinator",
+    "--session",
+    "director",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "config.json": {
+      "version": 1,
+      "policy": {
+        "ciWaitInitialMs": 15000,
+        "ciWaitMaxMs": 60000,
+        "ciWaitTimeoutMs": 1800000,
+        "capacityReuseMs": 60000,
+        "capacityFreshMs": 300000,
+        "capacityHistoryMs": 3600000,
+        "taskReadyLabel": "ready",
+        "taskWaitingLabel": "waiting",
+        "taskBacklogLabel": "backlog",
+        "decisionNotesCharacters": 16000,
+        "taskInputBytes": 60000
+      },
+      "projects": {
+        "$fixture": "2f12f997d54da711"
+      },
+      "profiles": {
+        "supervisor": {
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium"
+        },
+        "coordinator": {
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium"
+        },
+        "default": {
+          "provider": "codex",
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        },
+        "decision": {
+          "provider": "codex",
+          "model": "gpt-6.1-sol",
+          "effort": "medium"
+        }
+      },
+      "roles": {
+        "supervisor": {
+          "profile": "supervisor",
+          "permissions": [
+            "capacity.snapshot",
+            "github.update",
+            "config.operational",
+            "task.create",
+            "task.edit",
+            "finding.write",
+            "task.triage",
+            "task.backlog",
+            "supervision.read"
+          ]
+        },
+        "coordinator": {
+          "profile": "coordinator",
+          "permissions": [
+            "github.update",
+            "capacity.snapshot",
+            "config.operational",
+            "task.create",
+            "task.edit",
+            "finding.write",
+            "task.triage"
+          ]
+        },
+        "implementer": {
+          "profile": "default",
+          "permissions": [
+            "github.update",
+            "verification.run",
+            "work.submit"
+          ]
+        },
+        "reviewer": {
+          "profile": "decision",
+          "permissions": [
+            "github.decision",
+            "review.record"
+          ]
+        },
+        "acceptor": {
+          "profile": "decision",
+          "permissions": [
+            "github.decision",
+            "acceptance.record"
+          ]
+        },
+        "observer": {
+          "profile": "default",
+          "permissions": [
+            "capacity.snapshot"
+          ]
+        }
+      },
+      "topology": {
+        "coordinator": "coordinator",
+        "observers": [
+          "observer"
+        ]
+      },
+      "capacitySource": {
+        "command": [
+          "quota-fixture"
+        ],
+        "cwd": ".",
+        "cacheFile": "capacity-cache.json"
+      }
+    }
+  },
+  "transport": [
+    {
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "rate_limit"
+      ],
+      "stdout": {
+        "resources": {
+          "core": {
+            "remaining": 5000,
+            "limit": 5000,
+            "reset": 1893456000
+          },
+          "graphql": {
+            "remaining": 5000,
+            "limit": 5000,
+            "reset": 1893456000
+          }
+        }
+      }
+    },
+    {
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "rate_limit"
+      ],
+      "stdout": {
+        "resources": {
+          "core": {
+            "remaining": 5000,
+            "limit": 5000,
+            "reset": 1893456000
+          },
+          "graphql": {
+            "remaining": 5000,
+            "limit": 5000,
+            "reset": 1893456000
+          }
+        }
+      }
+    },
+    {
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "rate_limit"
+      ],
+      "stdout": {
+        "resources": {
+          "core": {
+            "remaining": 5000,
+            "limit": 5000,
+            "reset": 1893456000
+          },
+          "graphql": {
+            "remaining": 5000,
+            "limit": 5000,
+            "reset": 1893456000
+          }
+        }
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?status=queued&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?status=in_progress&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?status=waiting&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?status=requested&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?status=pending&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/other/repo/actions/workflows/check.yml/runs?status=queued&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/other/repo/actions/workflows/check.yml/runs?status=in_progress&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/other/repo/actions/workflows/check.yml/runs?status=waiting&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/other/repo/actions/workflows/check.yml/runs?status=requested&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/other/repo/actions/workflows/check.yml/runs?status=pending&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    }
+  ],
+  "processes": {
+    "quota-fixture": [
+      {
+        "args": [],
+        "stdout": "{\"schema_version\":2,\"kind\":\"agent_capacity_snapshot\",\"advisory\":true,\"generated_at\":\"$NOW\",\"local_cli\":[{\"product\":\"codex\",\"quota\":{\"status\":\"unknown\",\"reason\":\"not_logged_in\",\"source\":\"codex.app_server.account_rate_limits_read\",\"observed_at\":null,\"ordinary_usage_allowed\":null,\"pools\":[]}}]}"
+      }
+    ]
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "status": "available",
+      "source": "command"
+    }
+  }
+}

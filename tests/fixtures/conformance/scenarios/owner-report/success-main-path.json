@@ -1,0 +1,23 @@
+{
+  "verb": "owner-report",
+  "name": "main path",
+  "kind": "success",
+  "args": [
+    "--input-file",
+    "report.json",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "report.json": {
+      "day": "2026-11-13"
+    }
+  },
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "day": "2026-11-13"
+    }
+  }
+}
