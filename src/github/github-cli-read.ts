@@ -1,3 +1,6 @@
+import * as assignmentIdentity from '../bootstrap/agent-alias.js';
+import { VerbRefusal } from '../cli/verb-refusal.js';
+import { decisionsFor } from '../config/decisions.js';
 import { matchedAdrs } from '../adr/adr-project.js';
 import * as prOutput from '../output/pr-status.js';
 import * as taskOutput from '../output/task-status.js';
@@ -13,6 +16,15 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
   const { config, settings } = context;
 
   const { images, ...observed } = projectTaskStatus(settings, Number(selector), undefined, true);
+  if (values['next-alias']) {
+    const role = values['next-alias'];
+    if (!Object.hasOwn(config.roles, role)) throw new VerbRefusal('Unknown assignment role');
+    const decision = Object.values(decisionsFor(settings)).some(policy => policy.roles.includes(role));
+    if (decision && !observed.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
+    const alias = assignmentIdentity.nextAssignmentAlias(Number(selector), role, observed, decision);
+    write(values.format === 'json' ? `${JSON.stringify({ alias })}\n` : `${alias}\n`);
+    return;
+  }
   const status = { ...taskCandidate(settings, observed, config), adrs: matchedAdrs(config.projects[values.project!], observed.labels) };
   status.next = status.next.replace('--project <project>', `--project ${values.project}`);
   const finish = (attachments: Awaited<ReturnType<typeof downloadAttachments>>) => {

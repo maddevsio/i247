@@ -1,4 +1,7 @@
 import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
+import { prStatus } from '../../src/pr/pr-status.js';
+import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as githubProcess from '../../src/github/github-process.js';
 import * as fs from 'node:fs';
@@ -75,6 +78,28 @@ it('blocks primary assignment before writes for backlog, waiting and missing rea
   expect(verbState.f.calls.some(c => c.patch)).toBe(false);
   verbState.f.issues.get(8)!.labels = [{ name: 'backlog' }];
   expect(assign().command).toBe('task-assign');
+});
+it('clears remerge re-check hints after publishing approval on the new head', () => {
+  configured(); assign(); review();
+  const base = 'c'.repeat(40);
+  verbState.f.pull.base.sha = base;
+  const transport = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (command !== 'git') return transport(command, args, options);
+    if (args!.includes('--remerge-diff')) return 'resolution patch';
+    if (args![0] === 'show') return `${data.candidateSha} ${base}`;
+    return args![1] === data.candidateSha ? 'd'.repeat(40) : base;
+  });
+  verbState.f.pull.head.sha = data.previousSha;
+  verbState.f.ciSpy.mockReturnValue({ ...data.nativeCiEvidence(), candidate_sha: data.previousSha });
+  run('task-impl', { pr: 17, summary: 'Resolved base merge' });
+  const project = verbState.f.config.projects.example;
+  const settings = readinessForIssue({ ...project.githubReadiness!, root: project.root }, 8);
+  expect(prStatus(settings, observePr(settings, 17)).next).toContain('range-diff');
+  const result = run('review', { pr: 17, verdict: 'approve', notes: 'Re-checked resolved base merge' }, data.actors.reviewer);
+  expect(result.next).not.toContain('Carry-over unavailable');
+  expect(result.next).not.toContain('range-diff');
+  expect(result.next).toContain('Accept');
 });
 it('includes selected launch hints and explicit notices while completing assignments', async () => {
   const runtime = await import('../../src/throttle/throttle-runtime.js');

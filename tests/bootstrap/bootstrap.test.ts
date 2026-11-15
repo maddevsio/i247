@@ -182,8 +182,9 @@ it.each(['factory', 'two-target'])('configures an independent supervisor profile
 it('requires a stable delegate clientRequestId matching the full assignment alias in JSON and text briefing', () => {
   const source = startupContext(configuration(), 'coordinator', 'example');
   const guidance = JSON.parse(source).threadTitles;
-  expect(guidance).toContain('-c<cycle>');
-  expect(guidance).toContain('-<ordinal>');
-  expect(guidance).toContain('Set delegate_task clientRequestId to this exact assignment alias; reuse it unchanged when retrying the same launch.');
-  expect(renderBriefing(source)).toContain(guidance);
+  expect(guidance).toContain('--issue N --next-alias <role>');
+  expect(guidance.indexOf('task-status')).toBeLessThan(guidance.indexOf('delegate_task'));
+  expect(guidance.indexOf('delegate_task')).toBeLessThan(guidance.indexOf('task-assign'));
+  expect(guidance).toContain('reuse it unchanged on retry');
+  expect(renderBriefing(source)).toContain('--issue N --next-alias <role>');
 });

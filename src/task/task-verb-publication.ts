@@ -5,7 +5,7 @@ import { agentAlias, assignmentAlias } from '../bootstrap/agent-alias.js';
 import { currentDecision, readBodyState } from '../github/github-body.js';
 import { finishGithubCommand, recordGithubDecision, updateGithubTask } from '../github/github-update.js';
 import { github, verifyBodyWriter } from '../pr/pr-observation.js';
-import type { PublicationObservations } from '../pr/pr-status.js';
+import { prStatus, type PublicationObservations } from '../pr/pr-status.js';
 import { publishReviewComment } from '../cli/verb-publication.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 
@@ -44,7 +44,15 @@ function completedVerb(context: ReceiptContext, result: ReturnType<typeof update
   const assignedState = input.command === 'task-assign' ? readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)! : state!;
   const alias = input.command === 'task-assign' ? assignmentAlias(input.issue, [assignedState.assignment, ...assignedState.decisionAssignments].find(a => a?.active && a.role === input.targetRole)!) : coordinator ? agentAlias(actor.role, input.issue, state!.assignment!.workCycle) : assignmentAlias(input.issue, assignment!);
   if (input.command === 'task-triage') return { command: input.command, requestId, alias, result, next: triageNotification(input.issue, readBodyState(observations.issue!.body, issue.html_url)!.triage!) };
-  return { command: input.command, requestId, alias, senderTag: senderTag(context.config, input.projectId, input.command === 'task-assign' ? input.targetRole : actor.role, alias), result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : (input.command === 'review' || input.command === 'decide') ? (result as { next: string }).next : 'Read task-status for the current owner and next action' };
+  return { command: input.command, requestId, alias, senderTag: senderTag(context.config, input.projectId, input.command === 'task-assign' ? input.targetRole : actor.role, alias), result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : (input.command === 'review' || input.command === 'decide') ? publishedDecisionNext(context, observations) : 'Read task-status for the current owner and next action' };
+}
+
+/** Select the following step from final published decisions, rather than an intermediate hint. */
+function publishedDecisionNext(context: ReceiptContext, observations: PublicationObservations) {
+  const candidate = observations.candidate!;
+  const metadata = readBodyState(observations.issue!.body, context.issue.html_url);
+  const current = prStatus(context.settings, { ...candidate, metadata }, observations.ci.get(candidate.pull.head.sha));
+  return current.blockers[0]?.next ?? 'Delivery ready';
 }
 
 function finishRefusedVerb(context: ReceiptContext, error: unknown) {
