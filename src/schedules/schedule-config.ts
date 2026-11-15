@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const schedulingSchema = z.strictObject({
-  command: z.array(z.string().min(1)).min(1).describe('T3 CLI executable and prefix argv.'),
+  command: z.array(z.string().min(1)).min(1).meta({ operational: true }).describe('T3 CLI executable and prefix argv; bare t3 resolves through PATH then ~/.t3/bin/t3.'),
   senderTag: z.string().trim().min(1).default('[i247 scheduler]').describe('Message prefix identifying the external sender.'),
   threads: z.record(z.string().min(1), z.string().min(1)).describe('Audience role to existing T3 thread ID.'),
   schedules: z.record(z.string().regex(/^[a-z][a-z0-9_-]*$/), z.strictObject({
