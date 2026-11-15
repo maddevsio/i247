@@ -32,7 +32,8 @@ it('renders current AC evidence and clears verification when the candidate chang
   expect(body.split('\n').filter(line => line.startsWith('| ')).every(line => line.split('|').length === 6)).toBe(true);
   expect(body).toContain('🔴 Failed');
   expect(body).toContain('&lt;script&gt;&#124;x y&amp;z');
-  expect(body).not.toMatch(/[a-f0-9]{40}|<!--|Scope:|Publication:/);
+  expect(body.replace(/\]\([^)]*\)/g, ']')).not.toMatch(/[a-f0-9]{40}|<!--|Scope:|Publication:/);
+  expect(body).toContain(`[${data.candidateSha.slice(0, 7)}](https://github.com/org/repo/commit/${data.candidateSha})`);
   verbState.f.pull.head.sha = data.previousSha;
   const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
   const markdown = readinessMarkdown(prStatus(settings, observePr(settings, 17)));
