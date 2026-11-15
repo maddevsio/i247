@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ciSnapshot } from '../ci/ci.js';
-import { deliveryMergeCi } from './github-delivery-merge-ci.js';
+import { deliveryMergeCi, mergeCiFields } from './github-delivery-merge-ci.js';
 import { deliveryCi, incompleteDeliverySnapshot, legacyDeliverySnapshot } from './github-delivery-fallback.js';
 import type { PublicationObservations } from '../pr/pr-publication-types.js';
 import * as fields from '../board/board-query.js';
@@ -12,7 +12,7 @@ const suiteFields = fields.boardSuiteFields.replace('workflowRun{', 'workflowRun
 
 /** One owned candidate query; large collections use the legacy complete readers. */
 export function deliverySnapshotQuery(pr: number, number: number, mergeResult = false) {
-  const evidence = mergeResult ? suiteFields.replace('nodes{name status', 'nodes{steps(first:1,number:5){pageInfo{hasNextPage} nodes{name}} name status') : suiteFields;
+  const evidence = mergeResult ? mergeCiFields : suiteFields;
   return `query($owner:String!,$name:String!){viewer{login} repository(owner:$owner,name:$name){
     issue(number:${number}){number body url}
     defaultBranchRef{name target{... on Commit{${evidence.replace("first:5", "first:100")}}} compare(headRef:"refs/pull/${pr}/head"){behindBy headTarget{oid}}}

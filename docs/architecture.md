@@ -93,7 +93,11 @@ refuses before writes. Merge refusals report invocation write requests and wheth
 each completed or has an unknown outcome. The default
 `merge-result` strategy additionally observes the generated merge and its ordered
 parents, current base, and tuple-bound workflow run/jobs. Immediately before merge,
-the forge rechecks current-base merge CI without changing the PR head.
+the forge rechecks current-base merge CI without changing the PR head. This fresh
+observation uses the same two-round CI reader: a GraphQL default-base/head-suite
+query followed by concurrent ref, commit-parent and exact-attempt job reads.
+It does not reuse readiness CI across publication writes. Uncertain evidence
+retains the complete CI reader and the existing freshness refusal text.
 Pagination and additional workflow runs are exceptional paths that make extra
 reads while preserving existing readiness verdicts and refusals; the normal-path
 budget does not create a new refusal condition. Already verified exact-head CI in the
