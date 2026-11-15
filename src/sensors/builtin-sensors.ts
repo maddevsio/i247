@@ -1,3 +1,4 @@
+import { flowSensor } from './flow.js';
 import { telemetrySensors } from './telemetry-sensors.js';
 import { z } from 'zod';
 import { throttleCapacity } from '../throttle/throttle-runtime.js';
@@ -8,6 +9,7 @@ import type { FactoryConfig } from '../config/config.js';
 /** Adapters keep observation in the existing owners. */
 export const builtinSensors = {
   ...telemetrySensors,
+  flow: flowSensor,
   capacity: {
     schema: z.object({ products: z.array(z.json()) }).catchall(z.json()),
     read: (config: FactoryConfig, project: string) => throttleCapacity(config, project),
