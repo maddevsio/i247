@@ -1,11 +1,10 @@
-import { sensorProcess } from './sensor-process.js';
-import { timingBrief } from './timing-summary.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
-import { builtinSensors } from './builtin-sensors.js';
-import { sensorConfigSchema, type SensorConfig } from './sensor-config.js';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
+import { builtinSensors } from './builtin-sensors.js';
+import { sensorProcess } from './sensor-process.js';
+import { sensorConfigSchema, type SensorConfig } from './sensor-config.js';
 
 const commandOutput = z.record(z.string(), z.json());
 
@@ -47,17 +46,4 @@ export async function sense(config: FactoryConfig, project: string, sensor?: str
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
 }
 
-function keyNumbers(data: unknown, prefix = ''): string[] {
-  if (data === null || typeof data !== 'object') return [];
-  return Object.entries(data).flatMap(([key, value]) => {
-    const path = prefix + key;
-    if (typeof value === 'number') return [`${path}=${value}`];
-    if (Array.isArray(value)) return [`${path}=${value.length}`];
-    return keyNumbers(value, `${path}.`);
-  });
-}
-
-export function renderSense(report: Awaited<ReturnType<typeof sense>>) {
-  return report.sensors.map(sensor => `${sensor.id}: ${sensor.status === 'observed' ? timingBrief(sensor.id, sensor.data!) ?? (keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed') : sensor.status} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`).join('');
-
-}
+export { renderSense } from './sense-render.js';
