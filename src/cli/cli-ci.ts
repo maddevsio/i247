@@ -1,5 +1,7 @@
+import { dispatchContractGuidance } from '../ci/ci-dispatch-contract.js';
 import { ciOccupancyReport } from '../ci/ci-occupancy.js';
 import { progressQuiet } from './command-progress.js';
+import { requireCliOptions, type CliContext } from './cli-input.js';
 import * as ciBrief from '../ci/ci-brief.js';
 import * as ciWait from '../ci/ci-wait.js';
 import * as ci from '../ci/ci.js';
@@ -8,7 +10,6 @@ import * as cliOutput from '../output/cli.js';
 import { dispatchCi } from '../ci/queue-ci.js';
 import { VerbRefusal } from './verb-refusal.js';
 
-import { requireCliOptions, type CliContext } from './cli-input.js';
 
 export function dispatchCliCi(context: CliContext) {
   const values = requireCliOptions(context, ['config', 'project', 'pr', 'sha', 'ref'], ['config', 'project', 'pr', 'sha', 'ref', 'lane', 'format'], 'ci-dispatch requires config, project, PR, SHA, REF and optional lane only');
@@ -28,6 +29,8 @@ export function showCliCi(context: CliContext) {
   const request = { allowPreviousBase: true, sha: values.sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project };
   const finish = (snapshot: ReturnType<typeof ci.ciSnapshot>) => {
     const next = ci.ciNext(snapshot, values.ref ?? '', snapshot.pr);
+    const contract = snapshot.status === 'no-run' ? dispatchContractGuidance(snapshot, values.ref ?? '') : null;
+    if (contract) Object.assign(next, contract, { state: 'bootstrap-required' });
     const result = { brief: ciBrief.ciActionableBrief(snapshot, next), ...snapshot, next, ci_occupancy: ciOccupancyReport(config, values.project) };
     output(result, () => cliOutput.renderCi(result));
   };

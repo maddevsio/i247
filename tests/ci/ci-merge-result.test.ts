@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as github from '../../src/github/github-process.js';
 import * as priority from '../../src/ci/ci-priority.js';
 import * as throttle from '../../src/throttle/throttle-ci.js';
@@ -24,6 +25,7 @@ function fixture() {
   const branch = { commit: { sha: base } };
   const jobs: CiJob[] = native.jobs;
   vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
+    if (endpoint.includes('/contents/.github/workflows/')) return { content: readFileSync('.github/workflows/check.yml').toString('base64') };
     if (endpoint.includes('/git/matching-refs/')) return [];
     if (endpoint.endsWith('/pulls/17')) return pull;
     if (endpoint.endsWith('/branches/main')) return branch;
