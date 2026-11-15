@@ -1,6 +1,5 @@
-import groups from '../fixtures/conformance/groups.json' with { type: 'json' };
+import { groups, publications } from '../fixtures/conformance/registry.js';
 import { readScenarios } from '../fixtures/conformance/data.js';
-import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { binaryVerbs } from '../fixtures/conformance/runner.js';
 
@@ -11,7 +10,6 @@ describe('built i247 black-box conformance', () => {
   });
   it('covers the executable catalog with success, refusal and publication recovery', () => {
     const verbs = binaryVerbs();
-    const publications = JSON.parse(readFileSync('tests/fixtures/conformance/publication-verbs.json', 'utf8')) as string[];
     expect(verbs.length).toBeGreaterThan(0);
     expect(Object.values(groups).flat().sort()).toEqual(verbs);
     expect([...new Set(scenarios.map(s => s.verb))].sort()).toEqual(verbs);

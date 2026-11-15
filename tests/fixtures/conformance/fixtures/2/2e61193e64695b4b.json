@@ -1,0 +1,12 @@
+{
+  "args": [
+    "api",
+    "repos/maddevsio/project-24-7/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100&filter=latest"
+  ],
+  "input": "",
+  "stdout": {
+    "$fixture": "a2be9c2b69ab1952"
+  },
+  "exit": 0,
+  "stderr": ""
+}

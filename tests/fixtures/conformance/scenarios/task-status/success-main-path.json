@@ -1,0 +1,55 @@
+{
+  "verb": "task-status",
+  "name": "main path",
+  "kind": "success",
+  "args": [
+    "--format",
+    "json",
+    "--config",
+    "file-2.json",
+    "--project",
+    "example",
+    "--issue",
+    "8",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "927f5ded259f18e7"
+  },
+  "transport": [
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8",
+        "-H",
+        "Accept: application/vnd.github.full+json"
+      ],
+      "input": "",
+      "stdout": {
+        "$fixture": "10490bbe1a150f8a"
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8/comments?per_page=100&page=1",
+        "-H",
+        "Accept: application/vnd.github.full+json"
+      ],
+      "input": "",
+      "stdout": []
+    },
+    {
+      "$fixture": "e430036f7c808271"
+    }
+  ],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "kind": "task-status",
+      "issue": 8
+    }
+  },
+  "processes": {}
+}

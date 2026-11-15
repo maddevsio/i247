@@ -1,0 +1,13 @@
+{
+  "app": {
+    "slug": "github-actions"
+  },
+  "status": "COMPLETED",
+  "conclusion": "SUCCESS",
+  "createdAt": "2026-11-13T00:00:00Z",
+  "updatedAt": "2026-11-13T00:00:00Z",
+  "workflowRun": null,
+  "checkRuns": {
+    "$fixture": "f9fe90c7a7bd9f8a"
+  }
+}

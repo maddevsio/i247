@@ -1,7 +1,7 @@
 import { afterAll, describe, it } from 'vitest';
 import { readScenarios } from './data.js';
 import { runScenario } from './runner.js';
-import groups from './groups.json' with { type: 'json' };
+import { groups } from './registry.js';
 
 export function conformanceGroup(group: keyof typeof groups) {
   const verbs: readonly string[] = groups[group];

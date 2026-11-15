@@ -1,0 +1,73 @@
+{
+  "verb": "deliver-queue",
+  "name": "main path",
+  "kind": "success",
+  "args": [
+    "--config",
+    "file-1.json",
+    "--project",
+    "example",
+    "--role",
+    "coordinator",
+    "--session",
+    "bound",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "4891e5392916c47d"
+  },
+  "transport": [
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues?state=open&per_page=100&page=1"
+      ],
+      "input": "",
+      "stdout": []
+    },
+    {
+      "$fixture": "91f5e1c1672068d9"
+    },
+    {
+      "args": [
+        "api",
+        "graphql",
+        "--include",
+        "--method",
+        "POST",
+        "--input",
+        "-"
+      ],
+      "input": {
+        "$fixture": "a9ee1fbb1605f738"
+      },
+      "stdout": {
+        "data": {
+          "repository": {
+            "issues": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false,
+                "endCursor": null
+              }
+            }
+          },
+          "rateLimit": {
+            "cost": 1,
+            "remaining": 4999,
+            "resetAt": "2026-11-13T01:00:00Z"
+          }
+        }
+      }
+    }
+  ],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "kind": "deliver-queue",
+      "entries": []
+    }
+  },
+  "processes": {}
+}

@@ -1,0 +1,258 @@
+[
+  {
+    "$fixture": "d3271990c44326ac"
+  },
+  {
+    "$fixture": "d3271990c44326ac"
+  },
+  {
+    "$fixture": "d3271990c44326ac"
+  },
+  {
+    "args": [
+      "api",
+      "user"
+    ],
+    "input": "",
+    "stdout": {
+      "login": "blitz-1306"
+    }
+  },
+  {
+    "$fixture": "35d8f743c878cf35"
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100&filter=latest"
+    ],
+    "input": "",
+    "stdout": {
+      "total_count": 1,
+      "check_runs": [
+        {
+          "id": 1,
+          "name": "check",
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "status": "completed",
+          "conclusion": "success",
+          "html_url": "https://github.com/maddevsio/project-24-7/actions/runs/1",
+          "app": {
+            "slug": "github-actions"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17/reviews?per_page=100&page=1"
+    ],
+    "input": "",
+    "stdout": []
+  },
+  {
+    "$fixture": "d3271990c44326ac"
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7"
+    ],
+    "input": "",
+    "stdout": {
+      "default_branch": "main"
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/branches/main"
+    ],
+    "input": "",
+    "stdout": {
+      "commit": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "input": "",
+    "stdout": {
+      "behind_by": 0
+    }
+  },
+  {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100"
+    ],
+    "stdout": {
+      "total_count": 1,
+      "workflow_runs": [
+        {
+          "id": 42,
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "head_branch": "feature",
+          "path": ".github/workflows/check.yml",
+          "event": "push",
+          "run_attempt": 1,
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-10T18:59:36Z",
+          "updated_at": "2026-11-10T18:59:36Z",
+          "html_url": "https://github.com/run/42"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/maddevsio/project-24-7/actions/runs/42"
+    ],
+    "stdout": {
+      "id": 42,
+      "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "head_branch": "feature",
+      "path": ".github/workflows/check.yml",
+      "event": "push",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-10T18:59:36Z",
+      "updated_at": "2026-11-10T18:59:36Z",
+      "html_url": "https://github.com/run/42"
+    }
+  },
+  {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/maddevsio/project-24-7/actions/runs/42/attempts/1/jobs?per_page=100"
+    ],
+    "stdout": {
+      "total_count": 1,
+      "jobs": [
+        {
+          "id": 100,
+          "run_id": 42,
+          "run_attempt": 1,
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "check",
+          "status": "completed",
+          "conclusion": "success",
+          "html_url": "https://github.com/job/100",
+          "started_at": "2026-11-10T18:59:36Z",
+          "completed_at": "2026-11-10T18:59:36Z",
+          "runner_name": "fixture",
+          "labels": []
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100"
+    ],
+    "stdout": {
+      "total_count": 1,
+      "workflow_runs": [
+        {
+          "id": 42,
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "head_branch": "feature",
+          "path": ".github/workflows/check.yml",
+          "event": "push",
+          "run_attempt": 1,
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-10T18:59:36Z",
+          "updated_at": "2026-11-10T18:59:36Z",
+          "html_url": "https://github.com/run/42"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/maddevsio/project-24-7/actions/runs/42"
+    ],
+    "stdout": {
+      "id": 42,
+      "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "head_branch": "feature",
+      "path": ".github/workflows/check.yml",
+      "event": "push",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-10T18:59:36Z",
+      "updated_at": "2026-11-10T18:59:36Z",
+      "html_url": "https://github.com/run/42"
+    }
+  },
+  {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100"
+    ],
+    "stdout": {
+      "total_count": 1,
+      "workflow_runs": [
+        {
+          "id": 42,
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "head_branch": "feature",
+          "path": ".github/workflows/check.yml",
+          "event": "push",
+          "run_attempt": 1,
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-10T18:59:36Z",
+          "updated_at": "2026-11-10T18:59:36Z",
+          "html_url": "https://github.com/run/42"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/maddevsio/project-24-7/actions/runs/42"
+    ],
+    "stdout": {
+      "id": 42,
+      "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "head_branch": "feature",
+      "path": ".github/workflows/check.yml",
+      "event": "push",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-10T18:59:36Z",
+      "updated_at": "2026-11-10T18:59:36Z",
+      "html_url": "https://github.com/run/42"
+    }
+  }
+]

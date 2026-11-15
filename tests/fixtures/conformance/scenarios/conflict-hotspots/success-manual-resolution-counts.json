@@ -1,0 +1,50 @@
+{
+  "verb": "conflict-hotspots",
+  "name": "manual resolution counts",
+  "kind": "success",
+  "args": [
+    "--since",
+    "1d",
+    "--format",
+    "json"
+  ],
+  "transport": [],
+  "processes": {
+    "git": [
+      {
+        "args": [
+          "log",
+          "--all",
+          "--merges",
+          "--max-parents=2",
+          "*",
+          "--format=%H"
+        ],
+        "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+      },
+      {
+        "args": [
+          "show",
+          "--format=",
+          "--remerge-diff",
+          "--name-only",
+          "-z",
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "stdout": "src/shared.ts\u0000"
+      }
+    ]
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "since": "1d",
+      "files": [
+        {
+          "file": "src/shared.ts",
+          "count": 1
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "verb": "ci-status",
+  "name": "exact run green",
+  "kind": "success",
+  "args": [
+    "--config",
+    "config.json",
+    "--project",
+    "example",
+    "--sha",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "--run",
+    "42",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "684e7fc5ddd81f20"
+  },
+  "transport": [
+    {
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "repos/maddevsio/project-24-7/actions/runs/42"
+      ],
+      "stdout": {
+        "id": 42,
+        "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "head_branch": "feature",
+        "path": ".github/workflows/check.yml",
+        "event": "push",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-11-10T18:59:36Z",
+        "updated_at": "2026-11-10T18:59:36Z",
+        "html_url": "https://github.com/run/42"
+      }
+    },
+    {
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "repos/maddevsio/project-24-7/actions/runs/42/attempts/1/jobs?per_page=100"
+      ],
+      "stdout": {
+        "total_count": 1,
+        "jobs": [
+          {
+            "id": 100,
+            "run_id": 42,
+            "run_attempt": 1,
+            "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "name": "check",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/job/100",
+            "started_at": "2026-11-10T18:59:36Z",
+            "completed_at": "2026-11-10T18:59:36Z",
+            "runner_name": "fixture",
+            "labels": []
+          }
+        ]
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?status=queued&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?status=in_progress&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?status=waiting&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?status=requested&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?status=pending&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    }
+  ],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "status": "success"
+    }
+  }
+}

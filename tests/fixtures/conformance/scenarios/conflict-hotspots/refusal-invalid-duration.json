@@ -1,0 +1,14 @@
+{
+  "verb": "conflict-hotspots",
+  "name": "invalid duration",
+  "kind": "refusal",
+  "args": [
+    "--since",
+    "invalid"
+  ],
+  "transport": [],
+  "expected": {
+    "exit": 2,
+    "stderr": "--since requires a positive duration"
+  }
+}

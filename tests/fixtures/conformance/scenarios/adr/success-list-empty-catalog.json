@@ -1,0 +1,29 @@
+{
+  "verb": "adr",
+  "name": "list empty catalog",
+  "kind": "success",
+  "args": [
+    "list",
+    "--config",
+    "config.json",
+    "--project",
+    "example",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "config.json": {
+      "$fixture": "ec62ad4a14856aff"
+    },
+    "adrs/tags.json": [
+      "cli"
+    ],
+    "adrs/active/.gitkeep": "",
+    "adrs/archived/.gitkeep": ""
+  },
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": []
+  }
+}

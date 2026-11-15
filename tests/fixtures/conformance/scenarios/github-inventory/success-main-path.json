@@ -1,0 +1,14 @@
+{
+  "verb": "github-inventory",
+  "name": "main path",
+  "kind": "success",
+  "args": [
+    "--format",
+    "json"
+  ],
+  "files": {},
+  "transport": [],
+  "expected": {
+    "exit": 0
+  }
+}

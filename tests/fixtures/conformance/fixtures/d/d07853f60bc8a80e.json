@@ -1,0 +1,16 @@
+{
+  "args": [
+    "api",
+    "repos/maddevsio/project-24-7/issues/8",
+    "--method",
+    "PATCH",
+    "--input",
+    "-"
+  ],
+  "input": {
+    "$fixture": "c27185b1aec74d07"
+  },
+  "stdout": "",
+  "exit": 1,
+  "stderr": "gh: publication unavailable"
+}

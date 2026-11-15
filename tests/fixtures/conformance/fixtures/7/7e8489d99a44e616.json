@@ -1,0 +1,85 @@
+{
+  "args": [
+    "api",
+    "graphql",
+    "--include",
+    "--method",
+    "POST",
+    "--input",
+    "-"
+  ],
+  "input": {
+    "$fixture": "cba719886bdfe11d"
+  },
+  "stdout": {
+    "data": {
+      "organization": {
+        "issueFields": {
+          "nodes": [
+            {
+              "__typename": "IssueFieldSingleSelect",
+              "id": "priority",
+              "name": "Priority",
+              "options": [
+                {
+                  "id": "urgent",
+                  "name": "Urgent"
+                },
+                {
+                  "id": "high",
+                  "name": "High"
+                },
+                {
+                  "id": "medium",
+                  "name": "Medium"
+                },
+                {
+                  "id": "low",
+                  "name": "Low"
+                },
+                {
+                  "id": "custom",
+                  "name": "Custom"
+                }
+              ]
+            }
+          ],
+          "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": null
+          }
+        },
+        "issueTypes": {
+          "nodes": [
+            {
+              "id": "task",
+              "name": "Task",
+              "isEnabled": true
+            },
+            {
+              "id": "bug",
+              "name": "Bug",
+              "isEnabled": true
+            },
+            {
+              "id": "feature",
+              "name": "Feature",
+              "isEnabled": true
+            }
+          ],
+          "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": null
+          }
+        }
+      },
+      "rateLimit": {
+        "cost": 1,
+        "remaining": 4999,
+        "resetAt": "2026-11-13T01:00:00Z"
+      }
+    }
+  },
+  "exit": 0,
+  "stderr": ""
+}

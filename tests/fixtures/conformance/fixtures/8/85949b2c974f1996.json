@@ -1,0 +1,42 @@
+{
+  "id": "pull-17",
+  "number": 17,
+  "body": {
+    "$fixture": "59bb43b2344c3e59"
+  },
+  "url": "https://github.com/maddevsio/project-24-7/pull/17",
+  "state": "OPEN",
+  "isDraft": false,
+  "merged": false,
+  "mergeCommit": null,
+  "headRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "headRefName": "feature/task",
+  "baseRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "baseRefName": "main",
+  "author": {
+    "login": "author"
+  },
+  "mergeable": "MERGEABLE",
+  "mergeStateStatus": "CLEAN",
+  "labels": {
+    "nodes": [],
+    "pageInfo": {
+      "hasNextPage": false
+    }
+  },
+  "headRepository": {
+    "nameWithOwner": "maddevsio/project-24-7"
+  },
+  "reviews": {
+    "nodes": [],
+    "pageInfo": {
+      "hasNextPage": false
+    }
+  },
+  "commits": {
+    "$fixture": "636adab61d4811f2"
+  },
+  "files": {
+    "$fixture": "719b3a5f3ed32f94"
+  }
+}

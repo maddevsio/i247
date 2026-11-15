@@ -1,0 +1,105 @@
+{
+  "verb": "ci-dispatch",
+  "name": "persist and request current head",
+  "kind": "success",
+  "args": [
+    "--config",
+    "config.json",
+    "--project",
+    "example",
+    "--pr",
+    "17",
+    "--sha",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "--ref",
+    "feature",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "684e7fc5ddd81f20"
+  },
+  "transport": [
+    {
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "repos/maddevsio/project-24-7/pulls/17"
+      ],
+      "stdout": {
+        "head": {
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "merge_commit_sha": null,
+        "state": "open"
+      }
+    },
+    {
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "repos/maddevsio/project-24-7/pulls/17"
+      ],
+      "stdout": {
+        "head": {
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "base": {
+          "ref": "main"
+        },
+        "mergeable": true
+      }
+    },
+    {
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "repos/maddevsio/project-24-7/compare/main...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "stdout": {
+        "behind_by": 0
+      }
+    },
+    {
+      "args": [
+        "workflow",
+        "run",
+        "check.yml",
+        "--repo",
+        "maddevsio/project-24-7",
+        "--ref",
+        "feature",
+        "--field",
+        "expected_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "--field",
+        "candidate_short_sha=aaaaaaa",
+        "--field",
+        "candidate_ref=feature",
+        "--field",
+        "candidate_pr=17"
+      ],
+      "stdout": ""
+    }
+  ],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "status": "no-run"
+    }
+  }
+}

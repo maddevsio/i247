@@ -1,0 +1,185 @@
+{
+  "verb": "task-new",
+  "name": "main path",
+  "kind": "success",
+  "args": [
+    "--config",
+    "file-0.json",
+    "--project",
+    "example",
+    "--role",
+    "coordinator",
+    "--session",
+    "actual-thread",
+    "--title",
+    "New task",
+    "--priority",
+    "high",
+    "--input-file",
+    "file-12.json",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "0f7ef6dad95e39ff"
+  },
+  "transport": [
+    {
+      "$fixture": "91f5e1c1672068d9"
+    },
+    {
+      "args": [
+        "api",
+        "--paginate",
+        "--jq",
+        ".[]",
+        "repos/maddevsio/project-24-7/issues?state=open&per_page=100"
+      ],
+      "input": "",
+      "stdout": ""
+    },
+    {
+      "args": [
+        "api",
+        "--method",
+        "POST",
+        "repos/maddevsio/project-24-7/issues",
+        "--input",
+        "-"
+      ],
+      "input": "{\"title\":\"New task\",\"body\":\"<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 1,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/0\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T07:03:10.219Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"b77c148f83f32de8755764706d4638c31dc000e84c17e4ee2389df2537b79225\\\",\\n    \\\"snapshot\\\": \\\"## Problem / goal\\\\n\\\\nCreate bounded tasks.\\\\n\\\\n## In scope\\\\n\\\\n- Validation.\\\\n\\\\n## Out of scope\\\\n\\\\n- Migration.\\\\n\\\\n## Acceptance criteria\\\\n\\\\n- [ ] **AC-01** \u2014 Validates input.\\\\n- [ ] **AC-02** \u2014 make check and CI check are green on the head SHA; independent review.\\\"\\n  },\\n  \\\"assignment\\\": null,\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": null,\\n  \\\"progress\\\": null,\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"command-c7b8af5cfb4f429440b4ed57e1e9372894fda5971d3f5d423442eab2fbfa1e30\\\",\\n      \\\"digest\\\": \\\"c7b8af5cfb4f429440b4ed57e1e9372894fda5971d3f5d423442eab2fbfa1e30\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-new\\\",\\n        \\\"issue\\\": 0,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"coordinator\\\",\\n        \\\"role\\\": \\\"coordinator\\\",\\n        \\\"sessionId\\\": \\\"actual-thread\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T07:03:10.219Z\\\",\\n        \\\"finishedAt\\\": null,\\n        \\\"exit\\\": null,\\n        \\\"recovery\\\": \\\"Inspect GitHub for the created issue before explicitly repeating the original task-new request (--input-file file-12.json)\\\"\\n      },\\n      \\\"publication\\\": null\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Problem / goal\\n\\nCreate bounded tasks.\\n\\n## In scope\\n\\n- Validation.\\n\\n## Out of scope\\n\\n- Migration.\\n\\n## Acceptance criteria\\n\\n- [ ] **AC-01** \u2014 Validates input.\\n- [ ] **AC-02** \u2014 make check and CI check are green on the head SHA; independent review.\",\"labels\":[\"waiting\"]}",
+      "stdout": {
+        "number": 90,
+        "html_url": "https://github.com/maddevsio/project-24-7/issues/90",
+        "body": {
+          "$fixture": "5de51d72b809cc70"
+        }
+      }
+    },
+    {
+      "$fixture": "5ec1b363b1412906"
+    },
+    {
+      "$fixture": "5fce59ffd25291b7"
+    },
+    {
+      "$fixture": "91f5e1c1672068d9"
+    },
+    {
+      "$fixture": "91f5e1c1672068d9"
+    },
+    {
+      "$fixture": "5fce59ffd25291b7"
+    },
+    {
+      "$fixture": "5fce59ffd25291b7"
+    },
+    {
+      "$fixture": "5fce59ffd25291b7"
+    },
+    {
+      "args": [
+        "api",
+        "graphql",
+        "--include",
+        "--method",
+        "POST",
+        "--input",
+        "-"
+      ],
+      "input": "{\"query\":\"mutation{change:setIssueFieldValue(input:{issueId:\\\"issue-90\\\",issueFields:[{fieldId:\\\"priority\\\",singleSelectOptionId:\\\"high\\\"}]}){clientMutationId}}\",\"variables\":{}}",
+      "stdout": {
+        "data": {
+          "change": {
+            "clientMutationId": null
+          }
+        }
+      }
+    },
+    {
+      "$fixture": "587f1e86d1f4d26c"
+    },
+    {
+      "$fixture": "587f1e86d1f4d26c"
+    },
+    {
+      "args": [
+        "api",
+        "graphql",
+        "--include",
+        "--method",
+        "POST",
+        "--input",
+        "-"
+      ],
+      "input": "{\"query\":\"mutation{change:updateIssue(input:{id:\\\"issue-90\\\",issueTypeId:\\\"task\\\"}){clientMutationId}}\",\"variables\":{}}",
+      "stdout": {
+        "data": {
+          "change": {
+            "clientMutationId": null
+          }
+        }
+      }
+    },
+    {
+      "$fixture": "d63059ecc854c22d"
+    },
+    {
+      "$fixture": "d63059ecc854c22d"
+    },
+    {
+      "$fixture": "d63059ecc854c22d"
+    },
+    {
+      "$fixture": "d63059ecc854c22d"
+    },
+    {
+      "$fixture": "5ec1b363b1412906"
+    },
+    {
+      "args": [
+        "api",
+        "--method",
+        "PATCH",
+        "repos/maddevsio/project-24-7/issues/90",
+        "--input",
+        "-"
+      ],
+      "input": "{\"body\":\"<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 2,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/90\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T07:03:13.326Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"b77c148f83f32de8755764706d4638c31dc000e84c17e4ee2389df2537b79225\\\",\\n    \\\"snapshot\\\": \\\"## Problem / goal\\\\n\\\\nCreate bounded tasks.\\\\n\\\\n## In scope\\\\n\\\\n- Validation.\\\\n\\\\n## Out of scope\\\\n\\\\n- Migration.\\\\n\\\\n## Acceptance criteria\\\\n\\\\n- [ ] **AC-01** \u2014 Validates input.\\\\n- [ ] **AC-02** \u2014 make check and CI check are green on the head SHA; independent review.\\\"\\n  },\\n  \\\"assignment\\\": null,\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": null,\\n  \\\"progress\\\": null,\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"command-c7b8af5cfb4f429440b4ed57e1e9372894fda5971d3f5d423442eab2fbfa1e30\\\",\\n      \\\"digest\\\": \\\"c7b8af5cfb4f429440b4ed57e1e9372894fda5971d3f5d423442eab2fbfa1e30\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-new\\\",\\n        \\\"issue\\\": 90,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"coordinator\\\",\\n        \\\"role\\\": \\\"coordinator\\\",\\n        \\\"sessionId\\\": \\\"actual-thread\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T07:03:10.219Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T07:03:13.326Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": null\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Problem / goal\\n\\nCreate bounded tasks.\\n\\n## In scope\\n\\n- Validation.\\n\\n## Out of scope\\n\\n- Migration.\\n\\n## Acceptance criteria\\n\\n- [ ] **AC-01** \u2014 Validates input.\\n- [ ] **AC-02** \u2014 make check and CI check are green on the head SHA; independent review.\",\"labels\":[\"ready\"]}",
+      "stdout": {}
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/90"
+      ],
+      "input": "",
+      "stdout": {
+        "body": "<!-- project-24-7:metadata:start -->\n<details><summary>Production metadata v1 (managed)</summary>\n\n```json\n{\n  \"schemaVersion\": 1,\n  \"version\": 2,\n  \"issue\": \"https://github.com/maddevsio/project-24-7/issues/90\",\n  \"updatedAt\": \"2026-11-13T07:03:13.326Z\",\n  \"requirements\": {\n    \"algorithm\": \"sha256\",\n    \"hash\": \"b77c148f83f32de8755764706d4638c31dc000e84c17e4ee2389df2537b79225\",\n    \"snapshot\": \"## Problem / goal\\n\\nCreate bounded tasks.\\n\\n## In scope\\n\\n- Validation.\\n\\n## Out of scope\\n\\n- Migration.\\n\\n## Acceptance criteria\\n\\n- [ ] **AC-01** \u2014 Validates input.\\n- [ ] **AC-02** \u2014 make check and CI check are green on the head SHA; independent review.\"\n  },\n  \"assignment\": null,\n  \"decisionAssignments\": [],\n  \"binding\": null,\n  \"progress\": null,\n  \"decisions\": [],\n  \"requirementsHistory\": [],\n  \"legacy\": {\n    \"disposition\": \"historical-provenance-only\",\n    \"references\": []\n  },\n  \"requests\": [\n    {\n      \"id\": \"command-c7b8af5cfb4f429440b4ed57e1e9372894fda5971d3f5d423442eab2fbfa1e30\",\n      \"digest\": \"c7b8af5cfb4f429440b4ed57e1e9372894fda5971d3f5d423442eab2fbfa1e30\",\n      \"command\": {\n        \"verb\": \"task-new\",\n        \"issue\": 90,\n        \"pr\": null,\n        \"head\": null,\n        \"alias\": \"coordinator\",\n        \"role\": \"coordinator\",\n        \"sessionId\": \"actual-thread\",\n        \"startedAt\": \"2026-11-13T07:03:10.219Z\",\n        \"finishedAt\": \"2026-11-13T07:03:13.326Z\",\n        \"exit\": 0\n      },\n      \"publication\": null\n    }\n  ]\n}\n```\n</details>\n<!-- project-24-7:metadata:end -->\n\n## Problem / goal\n\nCreate bounded tasks.\n\n## In scope\n\n- Validation.\n\n## Out of scope\n\n- Migration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Validates input.\n- [ ] **AC-02** \u2014 make check and CI check are green on the head SHA; independent review.",
+        "labels": [
+          {
+            "name": "ready"
+          }
+        ]
+      }
+    }
+  ],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "issue": 90,
+      "label": "ready"
+    }
+  },
+  "processes": {
+    "git": [
+      {
+        "args": [
+          "rev-parse",
+          "HEAD"
+        ],
+        "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ]
+  }
+}
