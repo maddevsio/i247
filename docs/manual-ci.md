@@ -169,3 +169,25 @@ the checked base before merge and compares it with the actual squash commit's
 first parent afterward. A mismatch or unavailable proof is warned about and
 recorded; the merge has already happened. Full main-push CI runs on that actual
 commit. See the [delivery freshness decision](adr/active/validate-delivery-freshness-on-the-merge-result.md).
+
+## Repository runner setup
+
+- Mandatory CI in every target repository, with the `workflow` and
+  `requiredChecks` configured for that project. The runner is chosen by the
+  repository variable `CI_RUNS_ON` (a JSON array), defaulting to GitHub-hosted
+  `ubuntu-latest`; see [manual CI](manual-ci.md).
+
+Runner lane reservation and the exact administrator steps are documented in
+[manual CI](manual-ci.md#reserved-delivery-runner-lane). The shared-pool setup
+below remains the fallback until that configuration is applied.
+
+Our installation uses a runner labelled `linux` and `i247-ci`. Before running
+CI, the repository administrator configures it with:
+
+```sh
+gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","i247-ci"]'
+```
+
+Required CI evidence uses
+only the configured `requiredChecks` (`check` here); optional jobs may remain
+queued, be skipped or be cancelled without blocking delivery.

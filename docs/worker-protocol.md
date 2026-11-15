@@ -135,3 +135,26 @@ the previous tested commit does not prove the regenerated commit. Keep the
 head-bound result and independent decisions. Run `ci-status` with `--sha`, `--pr`
 and `--ref`, follow its explicit `ci-dispatch` suggestion if needed, then retry
 `deliver` after green. Do not repair managed metadata manually.
+
+## Example implementation route
+
+For example, after bootstrap, read issue 65 and its assignment with
+`i247 task-status --project example --issue 65 --format json`. Create a feature branch,
+make the change, run the configured local gate, push and open a PR to main with `Closes #65`.
+Use the [write command reference](task-verbs.md) to publish your result under the current assignment, then observe CI for the full
+pushed SHA. Run the suggested CI command once if no run exists; reuse green CI
+or wait for an existing run. Request independent review of that SHA. The reviewer
+starts the PR comment with `Review: APPROVE|CHANGES @ <sha>` and records their own
+assigned decision. Follow [worker protocol](worker-protocol.md) through
+acceptance, guarded merge and issue closure; a green check alone is not acceptance.
+
+Keep one writer per conflicting checkout, file set and PR body. Do not restart
+stopped workers. Use the actual assigned T3 thread ID as `SESSION`; role selection
+is a trusted local operator boundary, not authentication against shell users.
+
+## Observed CI and approved scope
+
+Read JSON status as the CI result; command exit success alone does not prove CI success. Configured contract selectors
+and required checks govern readiness. Supervisor handles current user-approved GitHub
+tasks and explicit manual reconciliation within the delegated product scope.
+See [coordinator entry](coordinator-entry.md) for routing policy.
