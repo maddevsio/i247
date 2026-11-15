@@ -18,7 +18,7 @@ export function issueBody(before: IssueResponse, state: BodyState, settings: Rea
 function executionSection(before: IssueResponse, state: BodyState, settings: ReadinessConfig, body: string) {
 
   const pending = pendingPublications(state);
-  const currentRequirements = requirements(before.body).hash === state.requirements.hash;
+  const currentRequirements = requirements(before.body, settings.taskSections).hash === state.requirements.hash;
   const start = '<!-- project-24-7:execution:start -->';
   const end = '<!-- project-24-7:execution:end -->';
   const lines = [start, '| Field | Current slice status |', '| --- | --- |',

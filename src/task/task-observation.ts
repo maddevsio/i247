@@ -55,7 +55,7 @@ export function observeTask(config: ReadinessConfig, number: number, attachments
   const endpoint = `repos/${config.repository}/issues/${number}`;
   const issue = issueSchema.parse(github(endpoint, undefined, attachments));
   if (issue.number !== number) throw new Error('GitHub returned a different issue');
-  const metadata = readBodyState(issue.body ?? '', issue.html_url);
+  const metadata = readBodyState(issue.body ?? '', issue.html_url, config.taskSections);
   const comments = !metadata || attachments ? githubPages(`${endpoint}/comments`, commentSchema, attachments) : [];
   const images = attachments ? imageAttachments(issue, comments) : [];
   if (metadata) return { issue, records: bodyRecords(metadata), metadata, images, source: 'managed-body' as const };
@@ -74,4 +74,4 @@ export function observeTask(config: ReadinessConfig, number: number, attachments
   records.sort((a, b) => a.id - b.id);
   return { issue, records, metadata: null, images, source: 'legacy-comments-read-only' as const };
 }
-export type TaskObservation = Omit<ReturnType<typeof observeTask>, 'images'> & { images?: ReturnType<typeof imageAttachments> };
+export type TaskObservation = Omit<ReturnType<typeof observeTask>, 'images'> & { taskSections?: string[]; images?: ReturnType<typeof imageAttachments> };

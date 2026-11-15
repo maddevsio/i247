@@ -23,12 +23,12 @@ export function admitPublicationWriter(settings: ReadinessConfig, actor: Actor) 
 }
 
 /** Retire stale candidates through one path; saved decisions retain their original evidence. */
-export function supersedePublications(settings: Pick<ReadinessConfig, 'repository'>, state: BodyState | null,
+export function supersedePublications(settings: Pick<ReadinessConfig, 'repository' | 'taskSections'>, state: BodyState | null,
   observePull = (number: number): PublicationPull | null => z.object({ head: z.object({ sha: z.string() }), state: z.string(), merged: z.boolean() }).parse(github(`repos/${settings.repository}/pulls/${number}`)),
   body?: string,
 ) {
   if (!state) return;
-  const requirementsHash = body === undefined ? state.requirements.hash : createHash('sha256').update(issueRequirements(body)).digest('hex');
+  const requirementsHash = body === undefined ? state.requirements.hash : createHash('sha256').update(issueRequirements(body, settings.taskSections)).digest('hex');
   const pulls = new Map<number, PublicationPull>();
   for (const receipt of state.requests) {
     const publication = receipt.publication;
@@ -50,7 +50,7 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
 
 /** A body writer retires observed receipts durably, preserving all other metadata. */
 export function retiredPublicationBody(settings: HistorySettings, body: string, url: string, observedPull?: Parameters<typeof historyProtection>[2]) {
-  const state = readBodyState(body, url);
+  const state = readBodyState(body, url, settings.taskSections);
   const original = JSON.stringify(state);
   supersedePublications(settings, state, undefined, body);
   if (!state) { assertBodyBudget(body, settings.metadataBudgetBytes); return body; }

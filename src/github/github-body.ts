@@ -63,7 +63,7 @@ export function pendingPublications(state: BodyState | null) {
 }
 
 /** One bounded BODY protocol. Human tables and review-comment JSON are never parsed as evidence. */
-export function readBodyState(body: string, issue: string): BodyState | null {
+export function readBodyState(body: string, issue: string, sections?: string[]): BodyState | null {
   const located = managedSection(body, metadataStart, metadataEnd);
   if (!located) return null;
   const section = located.content;
@@ -73,7 +73,7 @@ export function readBodyState(body: string, issue: string): BodyState | null {
   const state = bodyStateSchema.parse(JSON.parse(match[1]));
   const creating = repositoryAlias(state.issue) === repositoryAlias(issue).replace(/\/[1-9]\d*$/, '/0') && state.requests.some(r => r.command?.verb === 'task-new' && r.command.issue === 0 && r.command.finishedAt === null);
   if (repositoryAlias(state.issue) !== repositoryAlias(issue) && !creating) throw new Error('Production metadata names a different issue');
-  if (state.schemaVersion === 1) upgradeRequirements(state, body);
+  if (state.schemaVersion === 1) upgradeRequirements(state, body, sections);
   return state;
 }
 

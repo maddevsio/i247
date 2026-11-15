@@ -5,13 +5,14 @@ import type { PublicationObservations } from '../pr/pr-status.js';
 
 import type { OwnedVerbInput } from './task-verb-input.js';
 import type { ReceiptContext } from './task-verb-receipt.js';
+import { taskHeadings } from './task-headings.js';
 
 function resultOperation(context: ReceiptContext, input: Extract<OwnedVerbInput, { command: 'task-impl' }>, observations: PublicationObservations) {
   const { config, pull, assignment, common, settings } = context;
   const summary = conciseProse(input.summary, settings.prBody?.summaryLimit ?? 600, 'Summary');
   const notes = conciseProse(input.notes ?? '', settings.prBody?.notesLimit ?? 400, 'Notes');
-  const criteria = acceptanceCriteria(context.state!.requirements.snapshot);
-  if (input.acEvidence?.some(row => !criteria.includes(row.id))) throw new VerbRefusal('AC evidence outside current issue acceptance criteria');
+  const criteria = acceptanceCriteria(context.state!.requirements.snapshot, settings.taskSections);
+  if (input.acEvidence?.some(row => !criteria.includes(row.id))) throw new VerbRefusal(`AC evidence outside current issue acceptance criteria; expected task headings: ${taskHeadings(settings).sections.map(name => `## ${name}`).join(', ')}`);
   const ci = ciSnapshot(config, { project: input.projectId, sha: pull!.head.sha, pr: String(input.pr) });
   observations.ci.set(pull!.head.sha, ci);
   const evidence = [pull!.html_url, ...(ci.status === 'success' ? [ci.run!.html_url] : [])];
