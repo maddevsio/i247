@@ -12,6 +12,7 @@ export function validateWorkflow(config: FactoryConfig, project: Project, path: 
   const stageReference = (id: string, at: string) => {
     if (!Object.hasOwn(workflow.stages, id)) configProblem(at, `Unknown workflow stage: ${id}`, 'Name an existing workflow stage', names[0]);
   };
+  validateEntry(config, workflow, path, stageReference);
   stageReference(workflow.initial, `${path}.initial`);
   for (const [id, stage] of Object.entries(workflow.stages)) {
     const at = `${path}.stages.${id}`;
@@ -39,4 +40,11 @@ export function validateWorkflow(config: FactoryConfig, project: Project, path: 
   for (const id of names) {
     if (!reached.has(id)) configProblem(`${path}.stages.${id}`, `Unreachable workflow stage: ${id}`, `Add a transition reachable from ${model.initial} or remove the stage`, { to: id, when: 'Describe the entry condition' });
   }
+}
+
+function validateEntry(config: FactoryConfig, workflow: NonNullable<Project['workflow']>, path: string, stageReference: (id: string, at: string) => void) {
+  workflow.entry?.roles.forEach((role, i) => {
+    if (!Object.hasOwn(config.roles, role)) configProblem(`${path}.entry.roles[${i}]`, `Unknown workflow role: ${role}`, 'Name a configured role', config.topology.coordinator);
+  });
+  for (const [type, stage] of Object.entries(workflow.entry?.startsWith ?? {})) stageReference(stage, `${path}.entry.startsWith.${type}`);
 }

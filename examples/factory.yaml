@@ -238,6 +238,11 @@ projects:
     # Existing project documents: entry first, directory on demand, then named files.
     # Descriptive model; decision owners inherit existing roles and criteria.
     workflow:
+      # Process entry precedes assignment; initial remains the per-task default stage.
+      entry:
+        roles: [supervisor]
+        method: Owner delegates scope to supervisor; supervisor creates tasks with task-new; coordinator picks ready tasks from board.
+        startsWith: { feature: implementation }
       initial: implementation
       stages:
         implementation:
@@ -344,6 +349,7 @@ roles:
 # Sender tags prefix agent messages; {N} preserves the assignment alias suffix.
   # T3 destination for coordinator questions.
   supervisor:
+    human: ask
     senderTag: "SUPER"
     language: ru
     agentLanguage: en
@@ -359,6 +365,7 @@ roles:
       - task.backlog
       - supervision.read
   coordinator:
+    human: inform
     senderTag: "CRD-{N}"
     language: en
     profile: coordinator
@@ -371,6 +378,7 @@ roles:
       - task.triage
       - capacity.snapshot
   implementer:
+    human: none
     senderTag: "IMP-{N}"
     context:
       - { path: docs/worker-protocol.md, why: Follow the assigned implementation and verification route. }
@@ -386,6 +394,7 @@ roles:
         provider: codex
         model: gpt-6.1-sol
   reviewer:
+    human: none
     senderTag: "REV-{N}"
     context:
       - { path: docs/worker-protocol.md, why: Check independent review and exact revision evidence. }
@@ -396,6 +405,7 @@ roles:
       - github.decision
       - review.record
   acceptor:
+    human: none
     senderTag: "ACC-{N}"
     context:
       - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Verify acceptance criteria and publish product acceptance evidence. }
