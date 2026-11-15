@@ -71,6 +71,7 @@ export const configSchema = z.strictObject({
       until: z.string().regex(/^(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#[1-9][0-9]*$/).nullable().describe("Issue reference ending the temporary rule, or null."),
       source: z.string().trim().min(1).describe("Evidence or value source."),
     })).refine(rows => unique(rows.map(row => row.id)), 'Rule IDs must be unique').optional().describe("Bounded owner-approved operating rules."),
+    senderNames: z.record(z.string(), text).optional().describe('Sender tag overrides keyed by full assignment alias.'),
     language: language.default('en').describe("Artifact language code."),
     context: dictionary(text).describe("Context documents, keyed by purpose."),
     verification: dictionary(z.strictObject({
@@ -134,6 +135,7 @@ export const configSchema = z.strictObject({
     profile: identifier.describe("Configured profile ID."),
     language: language.optional(),
     agentLanguage: language.optional(),
+    senderTag: text.optional().describe('Message sender tag template; {N} is the assignment alias suffix, including cycle and replacement.'),
     context: z.array(z.strictObject({
       path: z.string().trim().min(1).max(1024).describe("File relative to each project root."),
       section: z.string().trim().min(1).max(120).optional().describe("Section to read within the file."),
