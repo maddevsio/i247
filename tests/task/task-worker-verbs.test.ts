@@ -55,22 +55,3 @@ it('unticks independent final acceptance when exact-head decisions become stale'
   expect(render()).toContain('- [ ] Independent review passed');
   expect(render()).toContain('- [ ] Product acceptance passed');
 });
-
-it('republishes an empty old-name result and delivers with the existing independent decisions', () => {
-  const settings = configured();
-  assign(); review(); assign('acceptor'); decide(); assign('business'); decide('business');
-  const f = verbState.f;
-  const state = f.state();
-  const decisions = structuredClone(state.decisions);
-  settings.taskDefaults!.outcomes[0].id = 'TASK-IMPL';
-  state.assignment!.scope = state.assignment!.scope.map(id => id === 'SCOPE' ? 'TASK-RESULT' : id);
-  state.progress!.outcomes = [];
-  f.setState(state);
-  run('task-impl', { pr: 17, summary: 'Republished migrated implementation' });
-  expect(f.state().progress!.outcomes).toEqual([expect.objectContaining({ id: 'TASK-IMPL', verdict: 'passed' })]);
-  expect(f.state().decisions).toEqual(decisions);
-  f.pull.draft = false;
-  run('deliver', { pr: 17 }, data.actors.coordinator);
-  expect(f.pull.merged).toBe(true);
-  expect(f.issues.get(8)!.state).toBe('closed');
-});

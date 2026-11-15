@@ -1,4 +1,3 @@
-import { upgradeImplementationScope } from './github-body-migration.js';
 import { acEvidence } from '../pr/pr-body-input.js';
 import { upgradeRequirements, snapshotHash } from './github-requirements.js';
 import { repositoryAlias } from './repository-alias.js';
@@ -74,10 +73,7 @@ export function readBodyState(body: string, issue: string): BodyState | null {
   const state = bodyStateSchema.parse(JSON.parse(match[1]));
   const creating = repositoryAlias(state.issue) === repositoryAlias(issue).replace(/\/[1-9]\d*$/, '/0') && state.requests.some(r => r.command?.verb === 'task-new' && r.command.issue === 0 && r.command.finishedAt === null);
   if (repositoryAlias(state.issue) !== repositoryAlias(issue) && !creating) throw new Error('Production metadata names a different issue');
-  if (state.schemaVersion === 1) {
-    upgradeRequirements(state, body);
-    upgradeImplementationScope(state);
-  }
+  if (state.schemaVersion === 1) upgradeRequirements(state, body);
   return state;
 }
 
