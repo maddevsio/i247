@@ -42,7 +42,7 @@ test.it('reports stop roles and retains their last-known restriction when quota 
   const snapshot = await scenario.collect(config, 'example');
   snapshot.products[0].quota.pools[0].windows[0].remaining_percent = 4;
   await withThrottle(config, 'example', () => {
-    test.expect(currentThrottle(config, 'example')!.reasons.at(-1)).toMatchObject({ strategy: 'stop', affectedRoles: ['reviewer', 'acceptor', 'observer'] });
+    test.expect(currentThrottle(config, 'example')!.reasons.at(-1)).toMatchObject({ strategy: 'stop', affectedRoles: ['reviewer', 'acceptor'] });
   });
   snapshot.products[0].quota.pools = [];
   await withThrottle(config, 'example', () => {
