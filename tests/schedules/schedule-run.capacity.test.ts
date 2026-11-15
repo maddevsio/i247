@@ -19,18 +19,20 @@ it('compares compact quota briefs, ignoring observation times and ages but sendi
     save();
     const digest = (await pass(0, true)).messages[0].message;
     expect(digest.split('\n').filter(Boolean)).toHaveLength(2);
-    expect(digest).toContain('capacity: codex available 7d 68% left open · GitHub REST 3200/5000 · GitHub GraphQL unknown · throttle normal · act-now=no');
+    expect(digest).toContain('capacity: codex available 7d 68% left open reset 2026-11-01T00:00Z · GitHub REST 3200/5000 · GitHub GraphQL unknown · throttle normal · act-now=no');
     await pass(0);
     quota.observed_at = '2026-11-02T00:00:00Z'; quota.age_seconds = 60; quota.freshness = 'cache_fresh';
-    window.resets_at = '2026-11-03T00:00:00Z'; save();
+    window.resets_at = '2026-11-01T00:00:00.500Z'; save();
     expect((await pass(10000)).messages).toEqual([]);
     window.remaining_percent = 68.2; save();
     expect((await pass(20000)).messages).toEqual([]);
-    window.remaining_percent = 69.1; save();
+    window.resets_at = '2026-11-03T00:00:00Z'; save();
     expect((await pass(30000)).messages).toHaveLength(2);
-    data.throttling.example.mode = 'narrow'; save();
+    window.remaining_percent = 69.1; save();
     expect((await pass(40000)).messages).toHaveLength(2);
-    window.state = 'exhausted'; save();
+    data.throttling.example.mode = 'narrow'; save();
     expect((await pass(50000)).messages).toHaveLength(2);
+    window.state = 'exhausted'; save();
+    expect((await pass(60000)).messages).toHaveLength(2);
   } finally { directory.remove(); }
 });
