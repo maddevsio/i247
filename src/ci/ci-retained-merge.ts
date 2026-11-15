@@ -13,15 +13,17 @@ export function retainedMergeCi(context: Context, pinned?: { merge: string; base
   const pull = z.object({ head: z.object({ sha }) }).parse(ciApi(`${root}/pulls/${input.pr}`));
   if (pull.head.sha !== input.sha) return ciResult(evidence, 'stale', 'pr_identity_changed');
   let fallback: ReturnType<typeof inspectRun> | null = null;
+  let found = false;
   for (const run of candidateRuns(context)) {
+    found = true;
     const tuple = pinned ? verifiedTuple(context, pinned) : retainedTuple(context, run);
     if (!tuple) continue;
-    const result = inspectRun({ ...context, testedSha: tuple.merge, evidence: { ...evidence, tested_sha: tuple.merge, base_sha: tuple.base } }, input.run || String(run.id));
+    const result = inspectRun({ ...context, testedSha: tuple.merge, evidence: { ...evidence, tested_sha: tuple.merge, base_sha: tuple.base } }, input.run || String(run.id), run);
     if (result.status === 'stale') continue;
     if (result.status === 'success' || input.run) return result;
     fallback ??= result;
   }
-  return fallback;
+  return fallback ?? (found ? null : ciResult(evidence, 'no-run', 'no_matching_run'));
 }
 
 function retainedTuple(context: Context, run: z.infer<typeof runSchema>) {
@@ -42,12 +44,14 @@ function retainedTuple(context: Context, run: z.infer<typeof runSchema>) {
 
 function* candidateRuns({ root, input, source }: Context) {
   if (input.run) { yield runSchema.parse(ciApi(`${root}/actions/runs/${input.run}`)); return; }
+  const head = z.object({ commit: z.object({ committer: z.object({ date: z.iso.datetime() }) }) }).parse(ciApi(`${root}/commits/${input.sha}`));
+  const since = head.commit.committer.date;
   for (let page = 1; ; page++) {
-    const list = z.object({ total_count: z.number(), workflow_runs: z.array(runSchema) }).parse(ciApi(`${root}/actions/workflows/${source.workflow}/runs?per_page=100&page=${page}`));
-    const candidates = list.workflow_runs.filter(run => run.event === 'workflow_dispatch' && run.path === `.github/workflows/${source.workflow}`
+    const list = z.object({ total_count: z.number(), workflow_runs: z.array(runSchema) }).parse(ciApi(`${root}/actions/workflows/${source.workflow}/runs?event=workflow_dispatch&created=${encodeURIComponent(`>=${since}`)}&per_page=100&page=${page}`));
+    const candidates = list.workflow_runs.filter(run => Date.parse(run.created_at) >= Date.parse(since) && run.event === 'workflow_dispatch' && run.path === `.github/workflows/${source.workflow}`
       && new RegExp(`^PR #${input.pr} · merge [a-f0-9]+ · head (${input.sha}|${input.sha.slice(0, 7)}) · base [a-f0-9]+ · Checks$`).test(run.display_title ?? ''));
     yield* candidates.sort((a, b) => Number(b.conclusion === 'success') - Number(a.conclusion === 'success') || b.id - a.id);
-    if (!list.workflow_runs.length || page * 100 >= list.total_count) return;
+    if (!list.workflow_runs.length || list.workflow_runs.some(run => Date.parse(run.created_at) < Date.parse(since)) || page * 100 >= list.total_count) return;
   }
 }
 

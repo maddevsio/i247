@@ -17,7 +17,7 @@ function fixture() {
   const pull = { state: 'open', mergeable: true, head: { sha: head }, base: { ref: 'main', sha: base }, merge_commit_sha: merge };
   const branch = { commit: { sha: moved } };
   const commit = { sha: merge, parents: [{ sha: base }, { sha: head }] };
-  const singles = new Map<string, unknown>([['/pulls/17', pull], ['/branches/main', branch], [`/commits/${merge}`, commit], ['/runs/42', run]]);
+  const singles = new Map<string, unknown>([[`/commits/${head}`, { commit: { committer: { date: run.created_at } } }], ['/pulls/17', pull], ['/branches/main', branch], [`/commits/${merge}`, commit], ['/runs/42', run]]);
   const read = vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
     for (const [suffix, value] of singles) if (endpoint.endsWith(suffix)) return value;
     if (endpoint.includes('/matching-refs/')) return [];
@@ -89,7 +89,7 @@ it('discovers retained runs past the first page and ignores unrelated events and
   expect(f.observe().status).toBe('success');
   expect(f.read).toHaveBeenCalledWith(expect.stringContaining('page=2'));
   f.runs.length = 0;
-  expect(f.observe().status).toBe('stale');
+  expect(f.observe().status).toBe('no-run');
 });
 
 it('keeps waiting through base movement before a queued run has any identity step', async () => {
@@ -176,4 +176,33 @@ it('retains merge evidence whose required job is on the second page', () => {
     : boundary(endpoint));
   expect(f.observe()).toMatchObject({ status: 'success', jobs: expect.arrayContaining(f.jobs) });
   expect(f.read).toHaveBeenCalledWith(expect.stringContaining('/jobs?per_page=100&page=2'));
+});
+
+it('bounds a 3,000-run history by event and head committer date and exits an undispatched wait', async () => {
+  const f = fixture();
+  const boundary = f.read.getMockImplementation()!;
+  f.branch.commit.sha = base;
+  const history = Array.from({ length: 3000 }, (_, index) => ({ ...f.run, id: 4000 - index,
+    display_title: 'Unrelated head', created_at: '2020-01-01T00:00:00Z' }));
+  f.read.mockImplementation(endpoint => {
+    if (endpoint.includes('/runs?')) {
+      const query = new URLSearchParams(endpoint.split('?')[1]);
+      if (query.has('head_sha')) return { total_count: 0, workflow_runs: [] };
+      expect(query.get('event')).toBe('workflow_dispatch');
+      expect(query.get('created')).toBe(`>=${f.run.created_at}`);
+      const page = Number(query.get('page'));
+      return { total_count: history.length, workflow_runs: history.slice((page - 1) * 100, page * 100) };
+    }
+    return boundary(endpoint);
+  });
+  const progress = vi.fn();
+  await waitForCi(f.config, f.request, progress);
+  expect(f.read.mock.calls.filter(([endpoint]) => endpoint.includes('/runs?'))).toHaveLength(1);
+  expect(progress).toHaveBeenCalledExactlyOnceWith('no candidate run for this head; dispatch with ci-dispatch\n');
+});
+
+it('uses at most five REST reads for a pinned merge-result poll', () => {
+  const f = fixture();
+  expect(ciSnapshot(f.config, { ...f.request, run: '42', merge: { merge, base } })).toMatchObject({ status: 'success' });
+  expect(f.read.mock.calls).toHaveLength(4);
 });
