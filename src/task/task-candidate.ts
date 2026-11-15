@@ -31,7 +31,7 @@ export function taskCandidate(config: ReadinessConfig, status: Status, factory: 
     if (status.progress) projectOpenCandidate(config, evidence, factory);
     else if (status.requirementsCurrent) projectUnreportedCandidate(config, evidence);
   }
-  return { ...projected, stage: observedWorkflowStage(config.workflow, row => candidateCriterionPassed(evidence, row), status.nativeState === 'closed' && candidate?.merged === true), pull: candidate, ci, summary: taskSummary(projected, ci) };
+  return { ...projected, stage: observedWorkflowStage(config.workflow, row => candidateCriterionPassed(config, evidence, row), status.nativeState === 'closed' && candidate?.merged === true), pull: candidate, ci, summary: taskSummary(projected, ci) };
 }
 
 function readCandidate(config: ReadinessConfig, status: Status) {
@@ -101,7 +101,7 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
 function projectCandidateCi(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
   const { projected, ci } = evidence;
   projected.phase = `⏳ pending — ${config.delivery.freshness === 'head-contains-base' ? 'exact-head' : 'merge-result'} CI required`;
-  if (ci?.reason === 'merge_result_base_stale' && missingDecisions(config, evidence.decisions).length === 0) {
+  if (staleBaseHandled(config, ci, evidence.decisions)) {
     projected.next = `${deliveryOwner(config, factory)}: run guarded deliver (refreshes base CI)`;
   } else {
     projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: obtain green merge-result CI for this head; retain task-impl, review and acceptance';
@@ -114,16 +114,21 @@ function deliveryOwner(config: ReadinessConfig, factory: FactoryConfig) {
   return (roles.length ? roles : [factory.topology.coordinator]).join(', ');
 }
 
-function candidateCriterionPassed({ status, decisions, ci }: CandidateEvidence, row: ReadinessConfig['outcomes'][number]) {
+function candidateCriterionPassed(config: ReadinessConfig, { status, decisions, ci }: CandidateEvidence, row: ReadinessConfig['outcomes'][number]) {
   if (row.source === 'result') return status.criteria.find(criterion => criterion.id === row.id)!.verdict === 'passed';
-  if (row.source === 'ci') return ci?.status === 'success';
+  if (row.source === 'ci') return ci?.status === 'success' || staleBaseHandled(config, ci, decisions);
   return decisions.some(decision => decision.scope === row.id && decision.decision?.verdict === 'passed');
+}
+
+/** A stale merge-result base with every required decision passed is refreshed by guarded delivery, not a CI operator. */
+function staleBaseHandled(config: ReadinessConfig, ci: CandidateEvidence['ci'], decisions: Status['decisions']) {
+  return ci?.reason === 'merge_result_base_stale' && missingDecisions(config, decisions).length === 0;
 }
 
 function projectWorkflowHint(config: ReadinessConfig, evidence: CandidateEvidence) {
   if (!config.workflow) return false;
   const { projected, decisions } = evidence;
-  const incomplete = firstIncompleteWorkflowStage(workflowStages(config.workflow), row => candidateCriterionPassed(evidence, row));
+  const incomplete = firstIncompleteWorkflowStage(workflowStages(config.workflow), row => candidateCriterionPassed(config, evidence, row));
   if (!incomplete || incomplete.criterion.source === 'ci') return false;
   const { stage, criterion } = incomplete;
   if ('decision' in stage.owner) {
