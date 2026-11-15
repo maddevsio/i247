@@ -1,0 +1,1 @@
+{"role":"coordinator","includes":["sense","config","schedule","ci-dispatch"],"excludes":["task-impl","review","decide"]}
