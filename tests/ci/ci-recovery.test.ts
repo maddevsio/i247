@@ -94,7 +94,11 @@ it('does not attribute unrelated workflow, event or branch runs to cancellation'
   f.runs.push({ ...f.run, id: 44, head_branch: 'other' }, { ...f.run, id: 45, path: '.github/workflows/other.yml' },
     { ...f.run, id: 46, event: 'pull_request' });
   expect(f.observe().reason).toBe('cancellation_cause_unknown');
-  f.runs.push({ ...f.run, id: 43 }, { ...f.run, id: 47 });
+  const boundary = f.read.getMockImplementation()!;
+  const unrelated = Array.from({ length: 100 }, (_, index) => ({ ...f.run, id: 100 + index, event: 'pull_request' }));
+  f.read.mockImplementation(endpoint => endpoint.includes('/runs?')
+    ? { total_count: 102, workflow_runs: endpoint.endsWith('page=2') ? [{ ...f.run, id: 43 }, { ...f.run, id: 47 }] : unrelated }
+    : boundary(endpoint));
   expect(f.observe()).toMatchObject({ superseding_run: { id: 47 } });
 });
 

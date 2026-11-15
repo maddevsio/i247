@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ciCollection } from './ci-collection.js';
 import { ciApi } from './ci-api.js';
 import { ciResult, runSchema, sha, type CiEvidence, type CiInput } from './ci-evidence.js';
 
@@ -15,10 +16,9 @@ export function headFreshness(root: string, input: CiInput, evidence: CiEvidence
 /** GitHub does not expose who cancelled a run; only newer-run evidence proves supersession. */
 export function cancelledRecovery(root: string, evidence: CiEvidence) {
   const run = evidence.run!;
-  const list = z.object({ total_count: z.number().int().nonnegative(), workflow_runs: z.array(runSchema) })
-    .parse(ciApi(`${root}/actions/workflows/${evidence.workflow}/runs?branch=${encodeURIComponent(run.head_branch)}&per_page=100`));
-  if (list.total_count !== list.workflow_runs.length) return ciResult(evidence, 'unavailable', 'incomplete_runs');
-  const newer = list.workflow_runs.filter(candidate => candidate.id > run.id && candidate.head_branch === run.head_branch
+  const runs = ciCollection(`${root}/actions/workflows/${evidence.workflow}/runs?branch=${encodeURIComponent(run.head_branch)}&created=${encodeURIComponent('>=' + run.created_at)}&per_page=100`, 'workflow_runs', runSchema);
+  if (!runs) return ciResult(evidence, 'unavailable', 'incomplete_runs');
+  const newer = runs.filter(candidate => candidate.id > run.id && candidate.head_branch === run.head_branch
     && candidate.path === run.path && ['push', 'workflow_dispatch'].includes(candidate.event)).sort((a, b) => b.id - a.id)[0];
   return newer ? { ...ciResult(evidence, 'stale', 'superseded_by_newer_run'), superseding_run: newer }
     : ciResult(evidence, 'cancelled', 'cancellation_cause_unknown');

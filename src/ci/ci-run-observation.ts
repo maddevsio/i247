@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ciCollection } from './ci-collection.js';
 import { ciApi } from './ci-api.js';
 import { ciResult, jobSchema, runSchema, sha, type CiEvidence, type CiInput, type CiJob } from './ci-evidence.js';
 import { mergeInputRefusal, requiredJobResult, runIdentityRefusal } from './ci-run-verdict.js';
@@ -28,16 +29,15 @@ export function inspectRun(context: RunObservation, runId: string) {
   if (refusal) return finish('stale', refusal);
   const key = JSON.stringify([source.repository, source.workflow, testedSha, runId, run.run_attempt]);
   const cached = run.status === 'completed' ? completedJobs.get(key) : undefined;
-  const collection = cached ? { total_count: cached.length, jobs: cached } : z.object({ total_count: z.number().int().nonnegative(), jobs: z.array(jobSchema) })
-    .parse(ciApi(`${root}/actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`));
-  evidence.jobs = [...collection.jobs].sort((a, b) => a.id - b.id);
-  if (collection.total_count !== collection.jobs.length) return finish('unavailable', 'incomplete_jobs');
-  if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== (input.mode === 'merge-result' ? run.head_sha : testedSha))) return finish('stale', 'job_identity_mismatch');
+  const jobs = cached ?? ciCollection(`${root}/actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`, 'jobs', jobSchema);
+  if (!jobs) return finish('unavailable', 'incomplete_jobs');
+  evidence.jobs = [...jobs].sort((a, b) => a.id - b.id);
+  if (jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== (input.mode === 'merge-result' ? run.head_sha : testedSha))) return finish('stale', 'job_identity_mismatch');
   if (input.mode === 'merge-result') {
-    const mismatch = mergeInputRefusal(run, collection.jobs.filter(job => required.includes(job.name)), input, testedSha, evidence.base_sha!);
+    const mismatch = mergeInputRefusal(run, jobs.filter(job => required.includes(job.name)), input, testedSha, evidence.base_sha!);
     if (mismatch === 'merge_result_inputs_interrupted') return finish('cancelled', mismatch);
     if (mismatch) return finish(mismatch === 'merge_result_inputs_pending' ? 'pending' : 'stale', mismatch);
   }
-  if (run.status === 'completed' && collection.jobs.every(job => job.status === 'completed')) completedJobs.set(key, evidence.jobs);
-  return requiredJobResult(evidence, run, collection.jobs, required);
+  if (run.status === 'completed' && jobs.every(job => job.status === 'completed')) completedJobs.set(key, evidence.jobs);
+  return requiredJobResult(evidence, run, jobs, required);
 }
