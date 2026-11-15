@@ -69,13 +69,6 @@ projects:
           - mcp:launch:0d2e415afb17d4136c5daf286bcc65d38094bd6fdec21aea156faf8660e03af0
       coordinator-turn-rate:
         audience: [supervisor]
-        command:
-          - node
-          - --input-type=module
-          - -e
-          - "import {coordinatorTurnRate} from './dist/sensors/coordinator-turn-rate.js'; console.log(JSON.stringify(coordinatorTurnRate(...process.argv.slice(1))))"
-          - t3
-          - mcp:launch:0d2e415afb17d4136c5daf286bcc65d38094bd6fdec21aea156faf8660e03af0
     notifications:
       channels:
         owner-telegram:
