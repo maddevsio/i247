@@ -13,12 +13,11 @@ type ReferenceRow struct{ Key, Type, Default, Operational, Description string }
 
 type rawField map[string]json.RawMessage
 
-func decodeRaw(source json.RawMessage) rawField {
-	var value rawField
-	// The caller supplies embedded, already validated JSON schema fragments.
-	// Invalid JSON is handled by readSchema before reference traversal.
+func decodeReference[T any](source json.RawMessage) T {
+	var value T
 	if err := json.Unmarshal(source, &value); err != nil {
-		return nil
+		var zero T
+		return zero
 	}
 	return value
 }
@@ -29,7 +28,7 @@ func Reference(format string) (string, error) {
 		return "", err
 	}
 	rows := make(map[string]ReferenceRow)
-	visitReference(decodeRaw(schemaJSON), "", nil, true, rows)
+	visitReference(decodeReference[rawField](schemaJSON), "", nil, true, rows)
 	keys := make([]string, 0, len(rows))
 	for key := range rows {
 		keys = append(keys, key)
@@ -84,14 +83,14 @@ func visitReference(schema rawField, key string, inherited json.RawMessage, requ
 			if key != "" {
 				next = key + "." + name
 			}
-			visitReference(decodeRaw(child), next, decodeRaw(value)[name], rawContains(schema["required"], name), rows)
+			visitReference(decodeReference[rawField](child), next, decodeReference[rawField](value)[name], rawContains(schema["required"], name), rows)
 		}
 	}
 	if additional := schema["additionalProperties"]; len(additional) > 0 && additional[0] == '{' {
-		visitReference(decodeRaw(additional), key+".*", nil, false, rows)
+		visitReference(decodeReference[rawField](additional), key+".*", nil, false, rows)
 	}
 	if items := schema["items"]; len(items) > 0 {
-		visitReference(decodeRaw(items), key+"[]", nil, false, rows)
+		visitReference(decodeReference[rawField](items), key+"[]", nil, false, rows)
 	}
 	variants := schema["anyOf"]
 	if len(variants) == 0 {
@@ -100,7 +99,7 @@ func visitReference(schema rawField, key string, inherited json.RawMessage, requ
 	var alternatives []json.RawMessage
 	if err := json.Unmarshal(variants, &alternatives); err == nil {
 		for _, variant := range alternatives {
-			visitReference(decodeRaw(variant), key, value, required, rows)
+			visitReference(decodeReference[rawField](variant), key, value, required, rows)
 		}
 	}
 }
@@ -111,14 +110,6 @@ func rawContains(source json.RawMessage, value string) bool {
 		return false
 	}
 	return slices.Contains(values, value)
-}
-
-func rawText(source json.RawMessage) string {
-	var value string
-	if err := json.Unmarshal(source, &value); err != nil {
-		return ""
-	}
-	return value
 }
 
 func compactJSON(source json.RawMessage) string {
@@ -141,7 +132,7 @@ func referenceRow(schema rawField, key string, value json.RawMessage, required b
 }
 
 func referenceType(schema rawField) string {
-	if kind := rawText(schema["type"]); kind != "" {
+	if kind := decodeReference[string](schema["type"]); kind != "" {
 		return kind
 	}
 	var kinds []string
@@ -157,7 +148,7 @@ func referenceType(schema rawField) string {
 		return "unknown"
 	}
 	for _, variant := range alternatives {
-		kind := referenceType(decodeRaw(variant))
+		kind := referenceType(decodeReference[rawField](variant))
 		if !slices.Contains(kinds, kind) {
 			kinds = append(kinds, kind)
 		}
@@ -166,7 +157,7 @@ func referenceType(schema rawField) string {
 }
 
 func referenceDescription(schema rawField, required bool) string {
-	if description := rawText(schema["description"]); description != "" {
+	if description := decodeReference[string](schema["description"]); description != "" {
 		return strings.Join(strings.Fields(description), " ")
 	}
 	var parts []string
