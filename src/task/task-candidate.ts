@@ -1,5 +1,5 @@
 import * as decisionOwnership from './task-decision-assignees.js';
-import { firstIncompleteWorkflowStage, observedWorkflowStage, workflowStages } from '../config/workflow.js';
+import { deliveryStageRoles, firstIncompleteWorkflowStage, observedWorkflowStage, workflowStages } from '../config/workflow.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { integrationFields, prIntegration } from '../pr/pr-integration.js';
 import { z } from 'zod';
@@ -92,15 +92,26 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
   } else if (!config.workflow && decisionBeforeCi(config, evidence)) {
     projectCandidateDecisions(config, evidence);
   } else if (ci?.status !== 'success') {
-    projectCandidateCi(config, evidence);
+    projectCandidateCi(config, evidence, factory);
   } else {
     projectCandidateDecisions(config, evidence);
   }
 }
 
-function projectCandidateCi(config: ReadinessConfig, { projected, ci }: CandidateEvidence) {
-    projected.phase = `⏳ pending — ${config.delivery.freshness === 'head-contains-base' ? 'exact-head' : 'merge-result'} CI required`;
+function projectCandidateCi(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
+  const { projected, ci } = evidence;
+  projected.phase = `⏳ pending — ${config.delivery.freshness === 'head-contains-base' ? 'exact-head' : 'merge-result'} CI required`;
+  if (ci?.reason === 'merge_result_base_stale' && missingDecisions(config, evidence.decisions).length === 0) {
+    projected.next = `${deliveryOwner(config, factory)}: run guarded deliver (refreshes base CI)`;
+  } else {
     projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: obtain green merge-result CI for this head; retain task-impl, review and acceptance';
+  }
+}
+
+/** Resolve the role that runs guarded delivery from the configured workflow, never a role-name literal. */
+function deliveryOwner(config: ReadinessConfig, factory: FactoryConfig) {
+  const roles = config.workflow ? deliveryStageRoles(config.workflow) : [];
+  return (roles.length ? roles : [factory.topology.coordinator]).join(', ');
 }
 
 function candidateCriterionPassed({ status, decisions, ci }: CandidateEvidence, row: ReadinessConfig['outcomes'][number]) {
@@ -124,11 +135,16 @@ function projectWorkflowHint(config: ReadinessConfig, evidence: CandidateEvidenc
 
 function projectCandidateDecisions(config: ReadinessConfig, evidence: CandidateEvidence) {
   const { decisions, projected } = evidence;
-  const missing = decisions.filter(d => (config.outcomes.some(row => row.id === d.scope && row.requiredForDelivery) || Object.values(config.decisions ?? {}).some(policy => policy.criterion === d.scope)) && d.decision?.verdict !== 'passed');
+  const missing = missingDecisions(config, decisions);
   projected.phase = missing.length ? '⏳ pending — independent decisions required' : '✅ ready — candidate evidence complete';
   projected.reason = missing.length ? 'Required current-head decisions are missing or not passed.' : 'Current result, exact-head CI and required independent decisions passed.';
   projected.next = missing.length ? missing.filter(d => (evidence.ci?.status === 'success' || beforeCi(config, d.scope))).map(d => candidateDecisionNext(config, d, projected)).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
   projected.trigger = missing.length ? 'Missing current-head decisions published and passed' : 'Guarded delivery for this exact head';
+}
+
+/** Required decisions for delivery that are not yet passed on the current head. */
+function missingDecisions(config: ReadinessConfig, decisions: Status['decisions']) {
+  return decisions.filter(d => (config.outcomes.some(row => row.id === d.scope && row.requiredForDelivery) || Object.values(config.decisions ?? {}).some(policy => policy.criterion === d.scope)) && d.decision?.verdict !== 'passed');
 }
 
 function candidateDecisionNext(config: ReadinessConfig, d: Status['decisions'][number], status: Status) {

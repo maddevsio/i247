@@ -53,6 +53,28 @@ it('runs the alternative installation from build through inspect to verified del
   expect(prStatus(settings, observePr(settings, 17)).stage).toBe('done');
 });
 
+it('names the delivery-stage owner for a stale merge-result base after approval (AC-01)', () => {
+  expect(staleBaseNext(true)).toBe('lead: run guarded deliver (refreshes base CI)');
+});
+
+it('keeps the guarded-delivery hint when a stale base is not the only remaining gap', () => {
+  expect(staleBaseNext(false)).toBe('Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance');
+});
+
+function staleBaseNext(reviewed: boolean) {
+  const { f, builder, lead } = alternative();
+  run('task-start', {}, builder);
+  run('task-impl', { pr: 17, summary: 'Stale-base head' }, builder);
+  if (reviewed) {
+    run('task-assign', { targetRole: 'inspector', targetSession: 'inspector' }, lead);
+    run('decide', { pr: 17, verdict: 'approve', notes: 'Reviewed the head' }, { role: 'inspector', sessionId: 'inspector' });
+  }
+  f.ciSpy.mockReturnValue({ ...data.nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
+  const settings = readinessForIssue({ ...f.config.projects.example.githubReadiness!, workflow: workflowApi.readWorkflow(f.config, f.config.projects.example) }, 8);
+  settings.delivery = { freshness: 'merge-result' };
+  return taskCandidate(settings, projectTaskStatus(settings, 8), f.config).next;
+}
+
 it('uses edges rather than registry order for decisions and ignores return edges', () => {
   const { f, project, builder, lead } = alternative();
   const settings = project.githubReadiness!;

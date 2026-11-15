@@ -51,3 +51,12 @@ export function observedWorkflowStage(model: Workflow | undefined, passed: Param
   return (delivered ? stages.find(stage => stage.terminal) : firstIncompleteWorkflowStage(stages, passed)?.stage
     ?? stages.find(stage => !('roles' in stage.owner) && !('decision' in stage.owner) && !stage.terminal))?.id;
 }
+
+/** Roles of the delivery stage: the non-terminal stage whose forward transition reaches the terminal stage. */
+export function deliveryStageRoles(model: Workflow): string[] {
+  const stages = workflowStages(model);
+  const terminal = stages.find(stage => stage.terminal);
+  if (!terminal) return [];
+  const delivery = stages.find(stage => stage.transitions.some(edge => edge.to === terminal.id));
+  return delivery ? delivery.roles : [];
+}

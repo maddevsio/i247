@@ -1,4 +1,4 @@
-import { observedWorkflowStage, readWorkflow } from '../../src/config/workflow.js';
+import { deliveryStageRoles, observedWorkflowStage, readWorkflow } from '../../src/config/workflow.js';
 import { dirname, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { expect, it } from 'vitest';
@@ -54,6 +54,23 @@ it('keeps legacy configuration without a workflow and supports stages without re
   const model = readWorkflow(parseConfig(config), project)!;
   expect(model.stages.done.criteria).toEqual([]);
   expect(observedWorkflowStage(model, () => true)).toBeUndefined();
+});
+
+it('resolves delivery stage roles from the configured workflow without role-name literals', () => {
+  const config = current();
+  expect(deliveryStageRoles(readWorkflow(config, config.projects.i247)!)).toEqual(['coordinator']);
+  const alternative = parseConfig(parse(readFileSync('tests/fixtures/workflow-no-acceptor.yaml', 'utf8')), dirname(resolve('tests/fixtures/workflow-no-acceptor.yaml')));
+  expect(deliveryStageRoles(readWorkflow(alternative, alternative.projects.compact)!)).toEqual(['lead']);
+});
+
+it('returns no delivery roles for a workflow without a terminal or delivery stage', () => {
+  const config = configuration();
+  const project = config.projects.example;
+  delete project.githubReadiness;
+  project.workflow = { initial: 'done', stages: { done: { owner: { coordinator: true }, entry: ['Assigned'], output: 'Finished', criteria: [], terminal: true, transitions: [] } } };
+  expect(deliveryStageRoles(readWorkflow(parseConfig(config), project)!)).toEqual([]);
+  project.workflow = { initial: 'work', stages: { work: { owner: { coordinator: true }, entry: ['Assigned'], output: 'Worked', criteria: [], terminal: false, transitions: [] } } };
+  expect(deliveryStageRoles(readWorkflow(parseConfig(config), project)!)).toEqual([]);
 });
 
 it.each([
