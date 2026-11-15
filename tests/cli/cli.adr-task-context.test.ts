@@ -30,6 +30,8 @@ it('task status and specialist briefing show matching active IDs/titles only', (
     runCli(['briefing', ...args, '--role', role], write);
     expect(output).toContain('owned-cli — Owned CLI decision');
     expect(output).not.toContain('## Context');
+    runCli(['briefing', ...args, '--role', role, '--section', 'all'], write);
+    expect(output).toContain('ADR owned-cli — Owned CLI decision');
   }
   const state = f.state();
   state.decisionAssignments = [{ ...state.assignment!, role: 'reviewer', owner: 'reviewer-8-c2-2', workCycle: 2, active: false }];
