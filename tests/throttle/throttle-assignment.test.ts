@@ -4,7 +4,9 @@ import { applyOwnership } from '../../src/github/github-update-ownership.js';
 import { withOwnershipThrottle } from '../../src/throttle/throttle-assignment.js';
 import type { Update } from '../../src/github/github-update-input.js';
 import { replaceBodyState } from '../../src/github/github-body.js';
-import { withThrottle } from '../../src/throttle/throttle-runtime.js';
+import { withThrottle, throttleKey } from '../../src/throttle/throttle-runtime.js';
+import { withThrottleStore } from '../../src/throttle/throttle-store.js';
+import { saveThrottleLedger } from '../../src/throttle/throttle-ledger.js';
 import { canonicalState, canonicalText, taskUrl } from '../fixtures/github-fixture.js';
 import { actors, candidateSha, configuration } from '../fixtures/fixture.js';
 import { throttleNow, throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
@@ -118,5 +120,32 @@ it('reserves rework within its existing implementation lane', async () => {
     expect(applyOwnership(config, actors.coordinator, input, state, settings, new Date(throttleNow).toISOString())).toBe(true);
     expect(state.assignment!.workCycle).toBe(2);
     expect(assign(12)).toBe(true);
+  });
+});
+
+it('counts legacy reservations but excludes another provider role from implementation occupancy', async () => {
+  const foreign = lane(20);
+  foreign.state.assignment!.role = 'foreign';
+  foreign.row.body = replaceBodyState(canonicalText, foreign.state);
+  await withThrottle(config, 'example', () => {
+    withThrottleStore(throttleKey(config, 'example'), path => saveThrottleLedger(path + '.slots', {
+      assignments: [{ issue: 21, request: 'legacy', assignment: null },
+        { issue: 22, request: 'foreign', assignment: null, role: 'foreign' }], ci: [],
+    }));
+    expect(assign()).toBe(true);
+    expect(process.stderr.write).toHaveBeenCalledWith('notice: 1/1 implementation lanes occupied; proceeding with assignment\n');
+  });
+});
+
+it('does not reserve an assignment on another provider', async () => {
+  config.roles.builder = { ...config.roles.implementer, profile: 'coordinator' };
+  const pages = vi.spyOn(observation, 'githubPages').mockReturnValue([]);
+  await withThrottle(config, 'example', () => {
+    const state = canonicalState(12); state.assignment = null; state.binding = null;
+    expect(applyOwnership(config, actors.coordinator, { projectId: 'example', issue: 12, requestId: 'builder', expectedVersion: 1,
+      action: 'assign', targetId: 'builder', targetOwner: 'builder', targetRole: 'builder', targetSession: 'builder',
+      targetReference: 't3-thread://thread/builder', scope: ['TASK-IMPL'] }, state,
+    observation.readinessForIssue(config.projects.example.githubReadiness!, 12), new Date(throttleNow).toISOString())).toBe(true);
+    expect(pages).not.toHaveBeenCalled();
   });
 });

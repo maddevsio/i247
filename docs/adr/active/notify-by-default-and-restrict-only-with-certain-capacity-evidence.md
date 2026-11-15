@@ -8,6 +8,7 @@ tags:
 decided_by: Product owner
 issues:
   - https://github.com/maddevsio/i247/issues/383
+  - https://github.com/maddevsio/i247/issues/379
 supersedes:
   - ordered-throttle-remedies
   - available-credits-precede-resets-in-configured-remedy-order
@@ -27,9 +28,13 @@ superseded_by: null
 - Fallback — unavailable remedies fall back to the level strategy; a restrictive list terminator is optional.
 - Reset planning — a planned reset is a notice without a cap; consumption requires the trusted coordinator.
 - Reset safety — retain fresh identity checks, durable intent, shared exclusion, reserve/window accounting and explicit retry.
-- Exhaustion — shipped policies stop below 1% remaining after available explicit remedies.
+- Exhaustion — shipped policies stop below 1% remaining after available explicit remedies, except Claude’s 5-hour window which stops below 5%.
 - Evidence — unknown availability never authorizes spending or a new restriction.
-- Opt-in — explicit `narrow` retains its global implementation/CI limits and hysteresis.
+- Provider scope — resolve roles through `roles.<role>.profile` and `profiles.<profile>.provider`; capacity lists affected roles for each active threshold.
+- Opt-in — `narrow` caps only implementation roles (`work.submit`) on that provider, retaining hysteresis.
+- Coordination — use existing reset and stop; narrow does not cap coordination work.
+- CI — no model-provider role consumes CI today; provider thresholds never reduce CI lanes or delivery queue attempts.
+- GitHub — thresholds retain shared implementation/CI limits.
 - Compatibility — explicit legacy `spendCredits` stays visibility-only; configured remedy order takes precedence.
 - Spending — planning does not consume credits or resets; retain existing recovery and secret-handling rules.
 - Rollout — new restrictions start in notify mode and need field evidence before activation.
@@ -43,4 +48,4 @@ superseded_by: null
 
 - Defaults — shipped configuration changes without modifying operational stores or executing live reset/consume operations.
 - Live policy — record proposed settings in the PR for the owner to apply later.
-- Follow-up — re-evaluate #379 in a comment; role routing remains separate from this implementation.
+- Claude policy — restore 5-hour notify below 20%, stop below 5%, and existing weekly resets; coordinator owns operational rollout.

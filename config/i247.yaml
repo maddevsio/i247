@@ -35,7 +35,7 @@ projects:
               - windowMinutes: 300
                 thresholds:
                   - { id: low, belowPercent: 20, recoverPercent: 25, strategy: notify }
-                  - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
+                  - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
               - windowMinutes: 10080
                 thresholds:
                   - { id: low, belowPercent: 2, recoverPercent: 5, strategy: notify }

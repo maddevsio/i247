@@ -11,26 +11,31 @@ import { withThrottleStore } from './throttle-store.js';
 const issueSchema = z.object({ number: z.number(), state: z.string(), body: z.string().nullable(), html_url: z.url(), pull_request: z.unknown().optional() });
 
 /** Existing ownership validation runs first on the unpersisted state; reservation precedes its write. */
-export function withOwnershipThrottle<T>(config: FactoryConfig, input: Update, operation: () => T): T {
+export function withOwnershipThrottle<T>(config: FactoryConfig, input: Update, operation: () => T, role?: string): T {
   const result = operation();
   if (!['assign', 'assign-decision', 'rework'].includes(input.action)) return result;
   const status = requireThrottle(config, input.projectId);
   if (status?.mode !== 'narrow' || input.action === 'assign-decision') return result;
+  const target = input.action === 'assign' ? input.targetRole : role;
+  const reasons = status.reasons.filter(reason => !reason.visibilityOnly && reason.cap !== null && reason.affectedRoles!.includes(target!));
+  if (!reasons.length) return result;
+  const cap = Math.min(...reasons.map(reason => reason.cap!));
+  const roles = reasons.flatMap(reason => reason.affectedRoles!);
   withThrottleStore(throttleKey(config, input.projectId), path => {
     const ledgerPath = path + '.slots';
     const ledger = readThrottleLedger(ledgerPath);
     const repository = config.projects[input.projectId].githubReadiness!.repository;
     const issues = githubPages(`repos/${repository}/issues?state=all`, issueSchema).filter(issue => issue.pull_request === undefined);
     const results = config.projects[input.projectId].githubReadiness!.taskDefaults!.outcomes.filter(row => row.source === 'result').map(row => row.id);
-    const lanes = assignmentLanes(issues, ledger, results);
-    if (!lanes.has(input.issue) && lanes.size >= status.maxImplementers!) process.stderr.write(`notice: ${lanes.size}/${status.maxImplementers} implementation lanes occupied; proceeding with assignment\n`);
-    if (!ledger.assignments.some(slot => slot.issue === input.issue)) ledger.assignments.push({ issue: input.issue, request: input.requestId, assignment: input.action === 'assign' ? input.targetId : null });
+    const lanes = assignmentLanes(issues, ledger, results, roles);
+    if (!lanes.has(input.issue) && lanes.size >= cap) process.stderr.write(`notice: ${lanes.size}/${cap} implementation lanes occupied; proceeding with assignment\n`);
+    if (!ledger.assignments.some(slot => slot.issue === input.issue)) ledger.assignments.push({ issue: input.issue, request: input.requestId, assignment: input.action === 'assign' ? input.targetId : null, role: target });
     saveThrottleLedger(ledgerPath, ledger);
   });
   return result;
 }
 
-function assignmentLanes(issues: z.infer<typeof issueSchema>[], ledger: ThrottleLedger, results: string[]): Set<number> {
+function assignmentLanes(issues: z.infer<typeof issueSchema>[], ledger: ThrottleLedger, results: string[], roles: string[]): Set<number> {
   const states = issues.map(issue => ({ issue, state: readBodyState(issue.body ?? '', issue.html_url) }));
   ledger.assignments = ledger.assignments.filter(slot => {
     const found = states.find(entry => entry.issue.number === slot.issue);
@@ -40,9 +45,9 @@ function assignmentLanes(issues: z.infer<typeof issueSchema>[], ledger: Throttle
     if (slot.assignment !== null && (state?.assignment?.id === slot.assignment || state?.assignmentHistory?.some(entry => entry.assignment.id === slot.assignment))) return false;
     return !state?.requests.some(request => request.id === slot.request);
   });
-  const lanes = new Set(ledger.assignments.map(slot => slot.issue));
+  const lanes = new Set(ledger.assignments.filter(slot => slot.role === undefined || roles.includes(slot.role)).map(slot => slot.issue));
   for (const { state, issue } of states) {
-    if (issue.state !== 'open' || !state?.assignment?.active) continue;
+    if (issue.state !== 'open' || !state?.assignment?.active || !roles.includes(state.assignment.role)) continue;
     const progress = state.progress;
     const scopes = results.filter(id => state.assignment!.scope.includes(id));
     const complete = progress && state.requirements.hash === requirements(issue.body!).hash && scopes.length > 0 && scopes.every(id => currentResult(state, id, progress.sha)?.verdict === 'passed') && pendingPublications(state).length === 0;
