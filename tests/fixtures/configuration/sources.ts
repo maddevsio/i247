@@ -5,8 +5,4 @@ export function sourcesConfiguration(config: FactoryConfig) {
   delete config.projects.example.githubReadiness!.stateLabels;
   delete config.projects.example.githubReadiness!.issueStateLabels;
   delete config.capacitySource;
-  delete config.projects.example.operatingRules;
-  delete config.projects.example.workflow;
-  delete config.projects.example.operational;
-  delete config.projects.example.capacity.throttle;
 }

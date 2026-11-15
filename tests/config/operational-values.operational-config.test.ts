@@ -20,6 +20,7 @@ it('derives allowed paths from schema metadata, validates whole config and refus
   const config = configuration();
   expect(policy.operationalValues(config, 'example')).toEqual({
     'supervision.maxActiveImplementers': 4, 'supervision.featureFreeze': false,
+    'capacity.github.reserve': 1000, 'capacity.github.graphqlReserve': 1500,
     'ci.runners': 1, 'ci.precedence': 'always', 'supervisor.threadId': config.projects.example.supervisor!.threadId,
     'deliveryAuthority.threadId': config.projects.example.deliveryAuthority!.threadId,
   });
@@ -44,7 +45,7 @@ it('sets atomically, survives a fresh load and shows effective values with sourc
   const request = join(s.temp.path, 'request.json');
   fs.writeFileSync(request, JSON.stringify({ command: 'show', project: 'example' }));
   runCli(['config', '--config', s.file, '--input', request, '--format', 'json'], text => output.push(text));
-  expect(JSON.parse(output.pop()!).values[0].source).toBe('file');
+  expect(JSON.parse(output.pop()!).values.find((row: { key: string }) => row.key === 'ci.runners').source).toBe('file');
 });
 
 it('refuses invalid requests without changing the file store', () => {
@@ -120,7 +121,7 @@ it('sets and refuses through the GitHub CLI driver before any mutation, with JSO
     expect(vi.mocked(githubExec).mock.calls.every(call => !call[1].includes('--method'))).toBe(true);
   }
   run('ci.runners', '7');
-  expect(JSON.parse(output.pop()!).values[0]).toEqual({ key: 'ci.runners', value: 7, source: 'github-variables' });
+  expect(JSON.parse(output.pop()!).values.find((row: { key: string }) => row.key === 'ci.runners')).toEqual({ key: 'ci.runners', value: 7, source: 'github-variables' });
   vi.mocked(githubExec).mockReturnValue('{"name":"I247_CI_RUNNERS","value":"7"}');
   expect(configFile.loadConfig(s.file).projects.example.ci.runners).toBe(7);
   vi.mocked(githubExec).mockReturnValue('{"name":"I247_CI_RUNNERS","value":"0"}');

@@ -73,7 +73,8 @@ Observed remerge diffs identify two independent edit patterns:
   live in `main-config.ts` and `main-refusal.ts`.
 - `c39d786e` and `4652d6b9`: config source selection and unrelated workflow/source
   cleanup both changed `fixture.ts`. The loader is now `configuration.ts`;
-  policy, CI/delivery, readiness and source isolation each own a module under
+  the shared baseline `config-fixture.ts` owns CI/delivery and configured source
+  defaults, while policy, readiness and scenario source isolation own modules under
   `configuration/`. Actors, CI identities/evidence, config files, config examples
   and scoped lifetime each have a separate fixture module.
 
