@@ -1,7 +1,8 @@
-import { flowBrief } from './flow.js';
-import { durationBrief } from './duration-brief.js';
 import type { sense } from './sense.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import { hostLoadBrief } from './host-load.js';
+import { flowBrief } from './flow.js';
+import { durationBrief } from './duration-brief.js';
 import { capacityBrief } from './capacity-brief.js';
 import { timingBrief } from './timing-summary.js';
 
@@ -17,6 +18,9 @@ function keyNumbers(data: unknown, prefix = ''): string[] {
 }
 
 export function renderSense(report: Awaited<ReturnType<typeof sense>>) {
-  return report.sensors.map(sensor => `${sensor.id}: ${sensor.status === 'observed' ? (sensor.id === 'capacity' ? capacityBrief(sensor.data as CapacitySnapshot) : sensor.id === 'flow' ? flowBrief(sensor.data as Parameters<typeof flowBrief>[0]) : timingBrief(sensor.id, sensor.data!)) ?? (keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed') : sensor.status} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`).join('');
+  return report.sensors.map(sensor => {
+    if (sensor.id === 'host-load' && sensor.status === 'observed') return hostLoadBrief(sensor.data as { load5: number | null; cpus: number }, sensor.thresholds) + '\n';
+    return `${sensor.id}: ${sensor.status === 'observed' ? (sensor.id === 'capacity' ? capacityBrief(sensor.data as CapacitySnapshot) : sensor.id === 'flow' ? flowBrief(sensor.data as Parameters<typeof flowBrief>[0]) : timingBrief(sensor.id, sensor.data!)) ?? (keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed') : sensor.status} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`;
+  }).join('');
 
 }
