@@ -78,5 +78,5 @@ it('CLI verify returns JSON result and fails clearly without SQLite persistence'
  vi.mocked(spawnSync).mockImplementation(()=>{throw new Error('failed');});
  expect(()=>runCli(['--format','json',...args],output)).toThrow('Verification failed');
  for(const selector of ['--config','--role','--session','--project','--revision','--check','--checkout']){const missing=args.slice();missing.splice(missing.indexOf(selector),2);expect(()=>runCli(missing,output)).toThrow('requires');}
- expect(()=>runCli(['--format', 'json', ...args,'--db','legacy'],output)).toThrow('schema-valid input');
+ expect(()=>runCli(['--format', 'json', ...args,'--summary','irrelevant'],output)).toThrow('schema-valid input');
 });

@@ -68,6 +68,6 @@ it('routes CLI text and JSON with strict startup selectors', () => {
       expect(() => runCli(missing, write)).toThrow('handover requires');
     }
     expect(() => runCli([...args, 'extra'], write)).toThrow('handover requires');
-    expect(() => runCli([...args, '--db', 'x'], write)).toThrow('handover requires');
+    expect(() => runCli([...args, '--summary', 'x'], write)).toThrow('handover requires');
   } finally { temp.remove(); }
 });

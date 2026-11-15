@@ -40,7 +40,7 @@ it('delivers CLI markdown/json read-only and explicit publication while rejectin
   for (const bad of ['0', '-1', '1;echo stolen', '9007199254740992']) {
     expect(() => ownerCli.runCli([...args, '--pr', bad, 'pr-status'], write)).toThrow();
   }
-  for (const extra of [['--db', '/forbidden'], ['--role', 'coordinator'], ['--session', 'forged'], ['extra']]) {
+  for (const extra of [['--summary', '/forbidden'], ['--role', 'coordinator'], ['--session', 'forged'], ['extra']]) {
     expect(() => ownerCli.runCli([...args, ...extra, 'pr-status'], write)).toThrow();
   }
   for (const format of ['invalid', '']) expect(() => ownerCli.runCli([...args, '--format', format, 'pr-status'], write)).toThrow();
