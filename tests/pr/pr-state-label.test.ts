@@ -239,7 +239,7 @@ it('uses workflow edges for labels when a decision precedes CI', () => {
   const model = readWorkflow(installation, installation.projects.i247)!;
   model.stages.implementation.transitions = [{ to: 'review', when: 'Result' }];
   model.stages.review.transitions = [{ to: 'ci', when: 'Approved' }];
-  model.stages.ci.transitions = [{ to: 'acceptance', when: 'Green' }];
+  model.stages.ci.transitions = [{ to: 'delivery', when: 'Green' }];
   config.workflow = model;
   rows[1].verdict = 'pending'; rows[2].verdict = 'unknown';
   expect(stateLabels.prStateLabel(config, facts, rows)!.state).toBe('in-review');

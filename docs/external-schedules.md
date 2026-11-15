@@ -246,3 +246,23 @@ Windows readings are unknown. The coordinator decides how to act on the notice.
 List `host-load` in a schedule's `sensors` to deliver the identical brief and
 threshold result in a digest; `condition: threshold` sends on a rising crossing.
 `i247 config reference` documents the validated `at` and threshold fields.
+### Flow digest
+
+The `flow` built-in reuses a board snapshot. Configure `sensors.flow`
+and a coordinator schedule with `sensors: [flow]` and `condition: threshold`.
+`waitingMinutes` (default 20) applies to green decision waits, decided PRs and
+ready unassigned tasks. Count thresholds use `greenWaiting`, `decidedWaiting`
+and `readyWaiting`; the latter counts only when implementer slots are free.
+These waiting-age and count settings are schema-validated operational keys,
+for example `config set --key sensors.flow.waitingMinutes --value 10`.
+
+Decision stages come from workflow decision owners. Active current-cycle
+assignments suppress unassigned-decision alerts. Waiting age starts at the later
+of successful CI's update and recorded decisions; ready-task age uses the issue
+update. Missing timestamps do not establish a wait. Free implementer slots use
+`supervision.maxActiveImplementers` less active submission-role assignments;
+an absent ceiling remains unknown. Runner slots are configured `ci.runners`
+less distinct in-progress jobs in the board, clamped at zero. This is board
+occupancy, not an observation of runner health or unrelated workflows.
+`flowFacts` remains the pure snapshot projection. The factory also configures
+`at: [task-assign, board]` for flow, using the generic advisory notice mechanism.

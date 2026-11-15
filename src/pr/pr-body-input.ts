@@ -1,3 +1,5 @@
+import { markdownLines } from '../cli/markdown-source.js';
+import { english } from '../task/task-headings.js';
 import { z } from 'zod';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 
@@ -8,9 +10,13 @@ export const acEvidence = z.array(z.strictObject({
 })).max(30).refine(rows => new Set(rows.map(row => row.id)).size === rows.length, 'Duplicate AC evidence')
   .refine(rows => rows.every(row => row.status !== 'verified' || row.evidence.length > 0), 'Verified AC requires evidence');
 
-export function acceptanceCriteria(snapshot: string): string[] {
-  const section = snapshot.split(/^## Acceptance criteria\s*$/m)[1] ?? '';
-  return [...section.split(/^## /m)[0].matchAll(/^\s*- \[[ xX]\]\s*\*\*(AC-\d+)\*\*/gm)].map(match => match[1]);
+export function acceptanceCriteria(snapshot: string, sections = english.sections): string[] {
+  const lines = markdownLines(snapshot);
+  const heading = lines.findIndex(item => !item.code && item.line.trimEnd() === `## ${sections[3]}`);
+  if (heading < 0) return [];
+  const tail = lines.slice(heading + 1);
+  const end = tail.findIndex(item => !item.code && /^## /.test(item.line));
+  return (end < 0 ? tail : tail.slice(0, end)).flatMap(item => item.code ? [] : [...item.line.matchAll(/^\s*- \[[ xX]\]\s*\*\*(AC-\d+)\*\*/g)].map(match => match[1]));
 }
 
 export function conciseProse(value: string, limit: number, label: string): string {

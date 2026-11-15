@@ -9,7 +9,7 @@ it('records bounded per-AC implementation evidence and keeps gate outcomes separ
   settings.prBody = { summaryLimit: 20, notesLimit: 10 };
   expect(() => run('task-impl', { pr: 17, summary: 'x'.repeat(21) })).toThrow('Summary limit is 20');
   expect(() => run('task-impl', { pr: 17, summary: 'Done', notes: 'x'.repeat(11) })).toThrow('Notes limit is 10');
-  expect(() => run('task-impl', { pr: 17, summary: 'Done', acEvidence: [{ id: 'AC-99', status: 'failed', evidence: [], remaining: '' }] })).toThrow('outside current issue');
+  expect(() => run('task-impl', { pr: 17, summary: 'Done', acEvidence: [{ id: 'AC-99', status: 'failed', evidence: [], remaining: '' }] })).toThrow('expected task headings: ## Problem / goal, ## In scope, ## Out of scope, ## Acceptance criteria');
   run('task-impl', { pr: 17, summary: 'Done', notes: 'Limited', acEvidence: [] });
   expect(verbState.f.state().progress).toMatchObject({ reason: 'Done', notes: 'Limited', acEvidence: [] });
 });
@@ -54,4 +54,18 @@ it('unticks independent final acceptance when exact-head decisions become stale'
   verbState.f.pull.head.sha = data.previousSha;
   expect(render()).toContain('- [ ] Independent review passed');
   expect(render()).toContain('- [ ] Product acceptance passed');
+});
+
+it('publishes configured Russian AC evidence through task-impl and issue readiness', () => {
+  const settings = verbState.f.config.projects.example.githubReadiness!;
+  settings.taskSections = ['Проблема / цель', 'В рамках', 'Вне рамок', 'Критерии готовности'];
+  const snapshot = settings.taskSections.map((name, index) => `## ${name}\n${index === 3 ? '- [ ] **AC-01** — Проверка' : 'Описание'}`).join('\n\n');
+  const state = verbState.f.state();
+  state.requirements = { algorithm: 'sha256', hash: createHash('sha256').update(snapshot).digest('hex'), snapshot };
+  verbState.f.setState(state, snapshot);
+  const row = { id: 'AC-01', status: 'verified', evidence: ['https://github.com/org/repo/commit/' + data.candidateSha], remaining: '' };
+  run('task-impl', { pr: 17, summary: 'Configured headings.', acEvidence: [row] });
+  expect(verbState.f.state().progress?.acEvidence).toEqual([row]);
+  expect(verbState.f.pull.body).toContain('- AC-01:');
+  expect(verbState.f.issues.get(8)!.body).toContain('🟢 Verified');
 });

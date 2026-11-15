@@ -18,7 +18,7 @@ export function initialState(config: ReadinessConfig, actor: Actor, issue: numbe
   validateLegacyOwner(assignment, binding, url, actor, allowAssign, allowRelease);
   const old = related.findLast(r => r.record.kind === 'requirements-reconcile') ?? entry;
   const oldRequirements = old?.record.kind === 'requirements-reconcile' || old?.record.kind === 'assignment' ? old.record.requirements : null;
-  return { schemaVersion: 1, version: 1, issue: url, updatedAt: now, requirements: requirements(body),
+  return { schemaVersion: 1, version: 1, issue: url, updatedAt: now, requirements: requirements(body, config.taskSections),
     assignment: assignment?.kind === 'assignment' ? { id: assignment.requestId, owner: assignment.owner, role: assignment.role, sessionId: z.object({ threadId: text }).parse(binding!.record).threadId,
       workCycle: assignment.workCycle, scope: ['P8-IMPLEMENTATION'], reference: entry.url, at: entry.timestamp, active: true } : null,
     binding: binding?.record.kind === 'binding-receipt' ? { threadId: binding.record.threadId, link: binding.record.link, reference: binding.url } : null,

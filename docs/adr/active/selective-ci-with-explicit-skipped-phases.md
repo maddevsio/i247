@@ -6,6 +6,7 @@ date: 2026-11-13
 tags:
   - ci
   - verification
+  - language-neutral
 decided_by: Product owner (#361)
 issues:
   - https://github.com/maddevsio/i247/issues/361
@@ -44,3 +45,5 @@ superseded_by: null
 - AC-01 — prove selection with a live docs-only probe after implementation.
 - AC-03 — prove the full matrix on the first main push after delivery.
 - Review — independent review and acceptance remain required.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

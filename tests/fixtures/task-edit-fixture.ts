@@ -26,6 +26,14 @@ export function editing() {
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
   return { f, path, input, output, args, run };
 }
+export function localizedEditing() {
+  const scenario = editing();
+  const headings = ['Проблема / цель', 'В рамках', 'Вне рамок', 'Критерии готовности'];
+  scenario.f.config.projects.example.githubReadiness!.taskSections = headings;
+  files.writeFileSync(scenario.path, JSON.stringify(scenario.f.config));
+  return { ...scenario, headings };
+}
+
 export function interruptRequirementsPatch(s: ReturnType<typeof editing>, observe: () => void) {
   let writes = 0;
   s.f.hook((endpoint, patch) => {

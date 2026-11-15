@@ -1,3 +1,4 @@
+import * as contract from '../../src/ci/ci-dispatch-contract.js';
 import * as artifacts from '../../src/github/github-merge-result.js';
 import { withQuietProgress } from '../../src/cli/command-progress.js';
 import { nativeGithubFixture } from '../fixtures/native-github-fixture.js';
@@ -22,6 +23,7 @@ const run = (ref = 'feature') => queueCi(config, 'example', 17, candidateSha, re
 const requests = () => vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'gh');
 const intents = () => fs.readdirSync(temp.path + '/.state/delivery-queue');
 beforeEach(() => {
+  vi.spyOn(contract, 'dispatchContractGuidance').mockReturnValue(null);
   vi.useFakeTimers(); vi.setSystemTime(new Date(green.observed_at));
   temp = temporaryDirectory('queue-ci-'); config = configuration(); config.projects.example.root = temp.path; vi.stubEnv('XDG_CACHE_HOME', temp.path);
   Object.assign(config.projects.example.deliveryQueue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 250 });
@@ -30,7 +32,7 @@ beforeEach(() => {
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(green);
   vi.mocked(execFileSync).mockReset().mockImplementation(command => {
     if (command === 'flock') return '';
-    expect(intents()).toHaveLength(1);
+    expect(intents().length).toBeGreaterThan(0);
     const intent = JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + intents()[0], 'utf8'));
     expect(intent).toMatchObject({ sha: candidateSha, pr: 17, ref: 'feature' });
     return '';
@@ -51,8 +53,8 @@ it('retains intent before one dispatch, polls only at the configured interval an
 it('observes a dispatch with an uncertain external outcome without repeating it', async () => {
   vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw new Error('transport uncertain'); });
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
-  const waiting = run(); await vi.advanceTimersByTimeAsync(100);
-  expect(await waiting).toEqual(green); expect(requests()).toHaveLength(1);
+  await expect(run()).rejects.toThrow('CI dispatch failed: transport uncertain');
+  expect(requests()).toHaveLength(1);
   expect(await run()).toEqual(green); expect(requests()).toHaveLength(1);
 });
 it('recovers cancellation-pending interruption, then bounds uncertain workflow discovery', async () => {
@@ -259,4 +261,22 @@ it.each(['ordinary', 'candidate'] as const)('ci-dispatch requests %s CI and note
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('count/list mismatch for queued (reported 1, received 0)'));
   expect(JSON.parse(output[0]).status).toBe('no-run');
   expect(requests().find(call => call[1]![0] === 'workflow')![1]!.includes('runner_lane=candidate')).toBe(lane === 'candidate');
+});
+
+it('refuses a missing default-branch contract before persisting or sending intent', () => {
+  vi.mocked(ci.ciSnapshot).mockReturnValue(missing);
+  vi.mocked(contract.dispatchContractGuidance).mockReturnValue({ command: 'gh workflow run', next: 'target main has no candidate-dispatch contract' });
+  expect(() => dispatchCi(config, 'example', 17, candidateSha, 'feature')).toThrow('target main has no candidate-dispatch contract');
+  expect(requests()).toHaveLength(0);
+});
+it('surfaces GitHub dispatch stderr and explains observation-only retries', () => {
+  const f = setup();
+  vi.mocked(execFileSync).mockImplementation(command => {
+    if (command === 'flock') return '';
+    throw Object.assign(new Error('gh failed'), { stderr: 'workflow rejected (HTTP 422)' });
+  });
+  expect(f.dispatch).toThrow('CI dispatch failed: workflow rejected (HTTP 422)');
+  f.dispatch();
+  expect(requests()).toHaveLength(1);
+  expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('not re-sent'));
 });

@@ -3,7 +3,7 @@ id: "graphql-rules"
 title: "Owned GraphQL queries and deprecation safety"
 status: "accepted"
 date: "2026-11-12"
-tags: ["github"]
+tags: ["github", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/277", "https://github.com/maddevsio/i247/issues/278"]
 supersedes: []
@@ -36,3 +36,5 @@ superseded_by: null
 - Transport — introduce no competing client.
 - Actions facts — retain REST where parity is unproven.
 - Removal dates — distinguish type-specific rules.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

@@ -85,8 +85,8 @@ export function observePr(config: ReadinessConfig, number: number, observedIssue
   const reviews = githubPages(`${base}/pulls/${number}/reviews`, reviewSchema);
   const issue = observedIssue ?? z.object({ body: z.string().nullable(), html_url: url }).parse(github(`${base}/issues/${config.issue}`));
   const body = issue.body ?? '';
-  let metadata: BodyState | null = readBodyState(body, issue.html_url);
-  if (metadata && createHash('sha256').update(requirementsText(body)).digest('hex') !== metadata.requirements.hash) metadata = null;
+  let metadata: BodyState | null = readBodyState(body, issue.html_url, config.taskSections);
+  if (metadata && createHash('sha256').update(requirementsText(body, config.taskSections)).digest('hex') !== metadata.requirements.hash) metadata = null;
   return { pull, behind: baseBehind(config, pull), checks: checks.check_runs.sort((a, b) => a.id - b.id), reviews: reviews.sort((a, b) => a.id - b.id),
     issueBodyHash: createHash('sha256').update(body).digest('hex'), metadata };
 }

@@ -26,7 +26,7 @@ export function applyWorkerUpdate(config: FactoryConfig, actor: Actor, input: Up
 
         const current = observeTask(settings, input.issue).issue;
 
-        refreshRequirements(state, current.body ?? '');
+        refreshRequirements(state, current.body ?? '', settings.taskSections);
   }
 }
 

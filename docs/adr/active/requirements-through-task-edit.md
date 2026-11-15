@@ -3,7 +3,7 @@ id: "requirements-through-task-edit"
 title: "Change requirements only through task-edit"
 status: "accepted"
 date: "2026-11-12"
-tags: ["roles", "github"]
+tags: ["roles", "github", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/130", "https://github.com/maddevsio/i247/issues/291"]
 supersedes: []
@@ -28,3 +28,5 @@ superseded_by: null
 
 - Changed snapshot — reread and reconcile through supported commands.
 - Comment extras — report to coordinator.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

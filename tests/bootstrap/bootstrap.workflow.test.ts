@@ -43,13 +43,15 @@ it.each([false, true])('briefs every role from the no-acceptor workflow (renamed
 
 it('preserves the configured i247 sequence and roles for every specialist', () => {
   const config = readTrackedConfig('config/i247.yaml');
+  expect(config.roles.acceptor).toBeDefined();
   for (const role of Object.keys(config.roles)) {
     const source = startupContext(config, role, 'i247');
     const sequence = JSON.parse(source).decisionSequence;
-    const stages = ['implementation (implementer)', 'ci (implementer)', 'review (reviewer)', 'acceptance (acceptor)', 'delivery (coordinator)', 'done (coordinator)'];
+    const stages = ['implementation (implementer)', 'ci (implementer)', 'review (reviewer)', 'delivery (coordinator)', 'done (coordinator)'];
+    expect(sequence).not.toContain('acceptance (acceptor)');
     for (const stage of stages) expect(sequence).toContain(stage);
     expect(stages.map(stage => sequence.indexOf(stage))).toEqual(stages.map(stage => sequence.indexOf(stage)).sort((a, b) => a - b));
-    expect(renderBriefing(source)).toContain('acceptance when Review approves');
+    expect(renderBriefing(source)).toContain('delivery when Review approves');
     if (role === 'implementer') expect(JSON.parse(source).validation.ci).toContain('On CI success publish task-impl immediately.');
   }
 });

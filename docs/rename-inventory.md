@@ -19,7 +19,7 @@ Baseline: c48034b. Each row identifies an original line containing the old name;
 | `README.md:213` | (d) |
 | `docs/adr/active/one-verification-command.md:8` | (a) |
 | `docs/adr/active/coordinator-profile.md:8` | (a) |
-| `docs/adr/active/native-github-metadata.md:8` | (a) |
+| `docs/adr/archived/native-github-metadata.md:8` | (a) |
 | `docs/adr/active/graphql-rules.md:8` | (a) |
 | `docs/adr/active/structure-limits.md:8` | (a) |
 | `docs/adr/active/i247-cli.md:8` | (a) |
