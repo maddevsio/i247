@@ -112,7 +112,9 @@ cannot produce remerge diffs for them.
 The `lead-time`, `ci-times` and `coordinator-turn-rate` built-ins extend `sense`.
 Lead time samples the latest 100 updated GitHub issue/PR records and uses managed
 execution start, delivered-head acceptance time (or successful required-check completion),
-and PR merge time. These derived observations add no stored timestamp and grant no readiness.
+and PR merge time. One REST read supplies the issue sample; one bounded GraphQL
+query batches delivered PR merge times and exact-head check timestamps. Brief sensor
+durations use whole hours/minutes (sub-minute durations show `0m`); JSON retains milliseconds. These derived observations add no stored timestamp and grant no readiness.
 Brief output includes median/max start→ready, ready→delivered and total durations.
 `maxLeadTimeMs` supports numeric thresholds. CI timing scans the latest 100 successful
 workflow dispatches for a full report with passed tests from a merged candidate,
