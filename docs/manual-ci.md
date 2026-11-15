@@ -44,6 +44,11 @@ installation. A moved ref fails validation rather than verifying a different hea
 Only the configured workflow's current-attempt required jobs count. A verified
 green run is reusable; an older successful attempt within a rerun is not.
 
+After identity verification, actionlint validates the checked-out candidate's
+`.github/workflows/*.yml`, including expression contexts. Dispatch runs main's
+workflow, so this explicit validation catches invalid candidate workflows before
+delivery. ShellCheck is disabled; this step checks workflow validity only.
+
 CI always installs locked dependencies and runs the full gate. Structured
 [results](ci-brief.md) and [cache behavior](npm-cache.md) explain diagnostics.
 

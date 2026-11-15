@@ -95,8 +95,11 @@ it('keeps identity position and excludes all expensive steps on a short pass', (
   const workflow = readFileSync('.github/workflows/check.yml', 'utf8');
   const steps = workflow.split(/^ {6}- /m).slice(1);
   expect(steps[3]).toContain('Verify candidate identity');
+  expect(steps[4]).toContain('name: Validate candidate workflows');
+  expect(steps[4]).toContain('"$tool/actionlint" -shellcheck= .github/workflows/*.yml');
   const decision = steps.findIndex(item => item.includes('id: delivered'));
-  expect(decision).toBe(5);
+  expect(steps[5]).toContain('name: Free disk before checks');
+  expect(decision).toBe(6);
   expect(steps[decision]).toContain('continue-on-error: true');
   for (const item of steps.slice(decision + 1, -1)) expect(item).toContain("if: steps.delivered.outputs.shortpass != 'true'");
 });
