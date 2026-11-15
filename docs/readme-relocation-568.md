@@ -1,7 +1,13 @@
 # Documentation relocation and agent-rule review (#568)
 
 The implementer briefing and its linked worker protocol are the source of truth
-for role rules. The following inventories refer to the parent revision's line numbers.
+for role rules. The inventories use line numbers from the original files before
+#568. Default text briefing currently omits `status.policies` and
+`status.coordinationPolicy` (see `src/output/briefing.ts`); JSON presence does not
+prove startup delivery. Branch, writer-ownership and independent-evidence rules
+therefore remain in auto-loaded AGENTS.md. Hermetic-test rules also remain there:
+no briefing requires the optional quality guide, and numeric CI gates do not
+enforce these semantic test-design constraints.
 No README behavior was deleted as stale; existing details were relocated intact,
 with relative links adjusted. Introductory wording, duplicate pointers and setup
 examples were consolidated in the new README.
@@ -41,22 +47,22 @@ The onboarding prerequisites link now targets the renamed README heading.
 | 9: approved issues/manual reconciliation define scope | Moved to [principles](principles.md#scope-boundaries); briefing admission and workflow entry own role guidance. |
 | 9: use i247 factory verbs | Removed duplicate; briefing commands and runtime own invocation. |
 | 9: Make checks/setup | Retained as repository essentials. |
-| 9–10: feature branches, PRs, no ordinary main pushes | Removed duplicate; briefing's worker-protocol route step 2/4 requires a feature branch and PR. |
+| 9–10: feature branches, PRs, no ordinary main pushes | Retained as explicit startup essentials; default text briefing omits the shared policy, so the worker-protocol branch/PR examples do not guarantee the no-main-push prohibition for every role. |
 | 12–13: coordinator observes/assigns/advances; specialists implement/analyse/review/accept independently | Removed duplicate; [principles roles](principles.md#roles), coordinator entry and worker protocol own responsibilities. |
 | 13–14: questions to coordinator; user may contact specialists | Removed duplicate; briefing communication owns routing; owner intervention remains in principles. |
 | 15: role routes | Retained as context links. |
-| 16: one writer per resource/PR body | Removed duplicate; worker protocol step 2 and write-command reference own serialization. |
-| 16: release before reassignment | Removed duplicate; briefing links the [release/reassignment reference](task-verbs.md). |
+| 16: one writer per resource/PR body | Retained as a startup essential; default text omits coordinationPolicy and does not universally deliver writer ownership. |
+| 16: release before reassignment | Retained as a startup essential alongside one-writer ownership; the omitted coordinationPolicy cannot deliver this rule to every role. |
 | 17: never revive stopped workers | Removed duplicate; worker protocol step 2 owns this rule. |
 | 17: supported publishers, no manual body edits | Removed duplicate; worker protocol steps 3/6 and managed-metadata recovery require the supported commands. |
 | 19: configured local check, make quick here | Retained; agrees with briefing validation.local. |
 | 19–23: exact-SHA make check, 100% coverage, zero clones/dead code; no threshold weakening/ignores/unused exports/test facades/suppressions/scope evasion | Retained as enforced quality essentials; detailed prohibition also in [quality](code-quality.md#test-behavior-and-boundaries). |
-| 24–25: owning functions/CLI, controlled process/filesystem/clock, real behavior/observed failures | Moved to [quality](code-quality.md#test-behavior-and-boundaries); engineering guidance beyond startup. |
-| 26: avoid real Make/build/network except wiring smoke | Moved to the same quality section; test design belongs there. |
-| 27: mocks exercise real decisions, no parallel test implementation | Moved to the same quality section; test design belongs there. |
+| 24–25: owning functions/CLI, controlled process/filesystem/clock, real behavior/observed failures | Retained in AGENTS and also documented in [quality](code-quality.md#test-behavior-and-boundaries); no briefing requires that guide, and numeric CI does not enforce hermetic test design. |
+| 26: avoid real Make/build/network except wiring smoke | Retained in AGENTS and also documented in the same quality section; optional navigation cannot guarantee startup delivery. |
+| 27: mocks exercise real decisions, no parallel test implementation | Retained in AGENTS and also documented in the same quality section; optional navigation cannot guarantee startup delivery. |
 | 29: trusted startup identity, not payload | Moved to [architecture](architecture.md#side-effect-and-identity-boundaries); briefing authority/identity and task-verbs own operational identity. |
 | 30: enforce roles/ownership/transitions | Moved to the same architecture section; describes implementation responsibility. |
-| 30–32: exact revision, independent review/acceptance, no self/coordinator evidence | Removed duplicate; briefing validation.ci and worker protocol steps 6–8 own evidence. |
+| 30–32: exact revision, independent review/acceptance, no self/coordinator evidence | Exact-revision checks retained. Explicit independent review/acceptance, no self-review and no coordinator-authored worker evidence retained as startup essentials; default text omits the shared policy despite decision-command enforcement. |
 | 32–33: Review prefix and supported assigned decision | Removed duplicate; [worker protocol example](worker-protocol.md#example-implementation-route) and task-verbs retain both requirements. |
 | 34–35: persist before effects, explicit retry, no exactly-once claim | Moved to architecture's side-effect section; worker protocol/task-verbs own recovery actions. |
 | 35: never commit credentials/local state | Retained as pre-briefing repository hygiene. |
@@ -66,6 +72,6 @@ The onboarding prerequisites link now targets the renamed README heading.
 | 39–40: no integrations/routing heuristics/agent loop/UI without requirement | Moved to principles scope boundaries; retains scope without embedding role rules at startup. |
 | 41: unknown capacity stays unknown | Moved to principles scope boundaries; capacity docs own observation semantics. |
 
-CLAUDE.md remains a symlink to AGENTS.md. All its resulting documentation links
-are checked by the documentation drift gate; no separate content or link rewrite
-is needed.
+CLAUDE.md remains a symlink to AGENTS.md, so both Claude and Codex auto-load the
+retained startup essentials. The documentation drift gate checks their resulting
+documentation links. No separate link rewrite is needed.
