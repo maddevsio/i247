@@ -75,7 +75,7 @@ it('refuses invalid inputs and unauthorized callers before writes', () => {
   const s = scenario();
   const change = (flag: string, value: string) => s.args.map((arg,i) => i === s.args.indexOf('--'+flag)+1 ? value : arg);
   for (const [flag,value] of [['class','invalid'],['role','observer'],['role','implementer'],['project','missing'],['title','   '],['title','line\nbreak']]) expect(() => s.run([],change(flag,value))).toThrow();
-  for (const extra of [['extra'],['--db','bad'],['--row','0'],['--status','bad'],['--fixed-by','1']]) expect(() => s.run(extra)).toThrow();
+  for (const extra of [['extra'],['--summary','bad'],['--row','0'],['--status','bad'],['--fixed-by','1']]) expect(() => s.run(extra)).toThrow();
   fs.writeFileSync(s.input,'invalid'); expect(() => s.run()).toThrow('four nonempty');
   expect(s.gh).not.toHaveBeenCalled();
 });

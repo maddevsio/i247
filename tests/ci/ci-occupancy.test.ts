@@ -86,7 +86,7 @@ it('shows ignored runs in ci-status and capacity JSON and text output without wr
   for (const verb of ['ci-status', 'capacity']) {
     for (const format of ['json', 'text']) {
       const output: string[] = [];
-      await runCli([verb, ...(verb === 'ci-status' ? ['--sha', nativeCiEvidence().candidate_sha] : []), '--config', 'fixture.yaml', '--project', 'example', '--format', format], value => output.push(value));
+      await runCli([verb, ...(verb === 'ci-status' ? ['--sha', nativeCiEvidence().candidate_sha] : ['--role', 'coordinator', '--session', 'reader']), '--config', 'fixture.yaml', '--project', 'example', '--format', format], value => output.push(value));
       if (format === 'json') expect(JSON.parse(output[0]).ci_occupancy.example.ignored).toEqual([{ id: 42, age_minutes: 120 }]);
       else {
         expect(output[0]).toContain('ci_occupancy.example.ignored: id: 42');

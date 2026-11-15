@@ -132,7 +132,7 @@ from native dependencies. Comments and PR bodies are outside this operation.
 
 ## Advisory capacity command
 
-`i247 capacity [--config path]` is factory-wide and advisory. Unavailable or missing
+`i247 capacity --role id --session actual-thread-id [--config path]` is factory-wide and advisory. Unavailable or missing
 observations stay unknown and never authorize a launch. See [capacity](capacity.md).
 
 Task creation accepts `--state ready|auto|backlog`; omitted state and `ready` use

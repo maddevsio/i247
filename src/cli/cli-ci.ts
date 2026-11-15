@@ -23,7 +23,7 @@ export function dispatchCliCi(context: CliContext) {
 
 export function showCliCi(context: CliContext) {
   const { values, positionals, output } = context;
-  if (!values.config || !values.project || values.db !== undefined || positionals.length !== 1) throw new VerbRefusal('ci-status requires config and project; no database or extra arguments');
+  if (!values.config || !values.project || positionals.length !== 1) throw new VerbRefusal('ci-status requires config and project; no extra arguments');
   const config = loadConfig(values.config);
   const request = { allowPreviousBase: true, sha: values.sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project };
   const finish = (snapshot: ReturnType<typeof ci.ciSnapshot>) => {

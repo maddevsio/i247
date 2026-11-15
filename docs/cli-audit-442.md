@@ -9,7 +9,7 @@ This records the bounded AC-01/AC-02 delivery and remaining work.
 | task-new omitted state → auto → READY | Fixed: explicit state in request schema and owning function; omission test proves no GitHub calls. Existing ready/auto/backlog tests retained. |
 | task-edit omitted state | Already refused by owning admission; retain existing omission/current-state tests. |
 | command-help omitted role → coordinator | Fixed: explicit role required in schema and owning handler; CLI regression test. |
-| capacity omitted role/session → configured coordinator/operator | Retained read-only compatibility behavior; no task transition or publication. Explicit identity cleanup remains a follow-up decision. |
+| capacity omitted role/session → configured coordinator/operator | Removed in #548: reads require explicit role/session, matching briefing and runtime smoke instructions. |
 | handover omitted subcommand → read | Retained safe read default; record remains explicit. |
 | harness install/update ref → origin/main; runtime → configured runtime location | Retained documented installation defaults; harness verb explicitly requests mutation. |
 | ci-status omitted mode → configured delivery policy | Retained read policy, advertised in help; dispatch is a separate explicit verb. |
@@ -70,3 +70,32 @@ Every registered verb and its advertised flags was checked against the shared sc
 - Dynamic stage recommendations currently come from briefing/task-status; help provides those entry points without live issue/board reads.
 - Any removal of compatibility verbs or rarely used flags requires observed usage and migration scope.
 
+
+## Rare-flag cleanup (#548)
+
+Read-only sample taken 2026-11-15: one REST request for the 20 most recently
+updated closed issue/PR records; exclude PRs. The 11 issues were
+[#552](https://github.com/maddevsio/i247/issues/552), #531, #535, #515, #532,
+#524, #512, #430, #528, #519 and #499. Their managed metadata retained 146
+command receipts dated 2026-11-14T13:57:23.232Z through
+2026-11-15T10:04:22.985Z, and 136 operation records.
+Verb counts: task-new 10, task-assign 30, task-start 9, task-impl 24, review 17,
+task-update 34, decide 15, task-edit 7.
+
+| Removed flag | Receipt/operation evidence | Documentation/briefing evidence | Owning-code evidence |
+| --- | --- | --- | --- |
+| `--db` | 0 literal flag references in sampled issue bodies; 0 `db` keys in retained operations | 0 flag references in README, docs and src/bootstrap before this audit | Global parser registration only; no command schema accepts it; owner checks only refused it |
+| `--task` | 0 literal flag references in sampled issue bodies; 0 `task` keys in retained operations | 0 flag references in README, docs and src/bootstrap before this audit | Global parser registration and type only; no command schema or consumer |
+
+Count literal flags with `--(db|task)([^a-z-]|$)` so task verbs do not count
+as `--task`. Receipts retain normalized operations, not original argv; invocation
+counts for individual flags are therefore unknown. This bounded recent sample
+does not prove historical non-use. Removal rests on the missing supported
+schema/consumer as well as the observed zeros. Both flags now fail at argument
+parsing. Tests of unrelated request-field refusal retain that behavior using
+registered fields; dedicated tests cover both removed flags.
+
+Other flags remain: zero observations in a short sample alone do not justify
+removing a supported operation. Daily agent selectors are unchanged.
+Capacity now requires explicit role/session in its command metadata and owner;
+briefing and runtime smoke already supply both. Documentation examples now do too.

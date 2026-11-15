@@ -49,9 +49,7 @@ it('keeps the disabled CLI synchronous, avoids quota collection for specialist b
   expect(() => runCli(['board', '--config', path, '--project', 'example', '--role', 'coordinator'], vi.fn())).toThrow('board requires');
   expect(() => runCli(['board'], vi.fn())).toThrow('board requires');
   for (const selectors of [[], ['--role', 'observer'], ['--session', 'reader']]) {
-    const reads: string[] = [];
-    await runCli(['capacity', '--config', path, '--format', 'json', ...selectors], value => reads.push(value));
-    expect(JSON.parse(reads[0]).throttling.example.mode).toBe('stop');
+    expect(() => runCli(['capacity', '--config', path, ...selectors], vi.fn())).toThrow('capacity requires');
   }
   scenario.collect.mockClear();
   delete config.projects.example.capacity.throttle; writeFileSync(path, JSON.stringify(config));
