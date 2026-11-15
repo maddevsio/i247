@@ -37,7 +37,7 @@ export function ciActionableBrief(evidence: ReturnType<typeof ciSnapshot>, next:
     brief.failed_stage = checkBrief(fallback).failed_stage;
     brief.diagnostic = 'Diagnostic unavailable';
   }
-  const tail = brief.failed_stage ? failedStepTail(evidence) : null;
+  const tail = !report && brief.failed_stage ? failedStepTail(evidence) : null;
   if (tail) brief.diagnostic = tail;
   brief.sha = evidence.candidate_sha;
   brief.status = briefStatus(evidence, report, brief);

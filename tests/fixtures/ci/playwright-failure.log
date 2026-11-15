@@ -1,0 +1,11 @@
+check	frontend-e2e	2026-11-15T10:00:00.000Z Running 1 test using 1 worker
+check	frontend-e2e	2026-11-15T10:00:00.001Z   ✘  1 [chromium] › smoke.spec.ts:3:1 › opens the application (8ms)
+check	frontend-e2e	2026-11-15T10:00:00.002Z   1) [chromium] › smoke.spec.ts:3:1 › opens the application
+check	frontend-e2e	2026-11-15T10:00:00.003Z     Error: browserType.launch:
+check	frontend-e2e	2026-11-15T10:00:00.004Z     ╔══════════════════════════════════════════════════════╗
+check	frontend-e2e	2026-11-15T10:00:00.005Z     ║ Host system is missing dependencies to run browsers. ║
+check	frontend-e2e	2026-11-15T10:00:00.006Z     ║ Please install them with the following command:     ║
+check	frontend-e2e	2026-11-15T10:00:00.007Z     ║     sudo npx playwright install-deps                ║
+check	frontend-e2e	2026-11-15T10:00:00.008Z     ╚══════════════════════════════════════════════════════╝
+check	frontend-e2e	2026-11-15T10:00:00.009Z     at smoke.spec.ts:3:1
+check	other-step	Error: unrelated step failure
