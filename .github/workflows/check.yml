@@ -274,6 +274,13 @@ jobs:
       - name: Clean launcher package and report free disk
         if: always()
         shell: bash
+        env:
+          CACHE_ROOT: ${{ steps.local.outputs.root }}
         run: |
+          # Retain at most the ref cache selected by this run; remove legacy content.
+          for entry in "$HOME/.cache/i247/npm-content-v1/"*; do
+            if test "$entry" != "$CACHE_ROOT"; then rm -rf -- "$entry"; fi
+          done
+          rm -rf -- "$HOME/.cache/project-24-7/npm-content-v1"
           if test -n "${I247_PACKAGE_TEMP:-}"; then rm -rf -- "$I247_PACKAGE_TEMP"; fi
           df -Pk "$RUNNER_TEMP" | awk 'NR == 2 { printf "::notice::Free disk after checks on %s = %s KiB\n", ENVIRON["RUNNER_NAME"], $4 }'
