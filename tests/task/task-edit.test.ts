@@ -1,5 +1,5 @@
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
-import { editing, execution, template } from '../fixtures/task-edit-fixture.js';
+import { editing, execution, template, localizedEditing } from '../fixtures/task-edit-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import { execFileSync } from 'node:child_process';
 import * as files from 'node:fs';
@@ -222,14 +222,27 @@ it('requires explicit state and backlog capability for a renamed editor before a
 });
 
 it('adopts existing issues using configured Russian headings', () => {
-  const s = editing();
-  const headings = ['Проблема / цель', 'В рамках', 'Вне рамок', 'Критерии готовности'];
-  s.f.config.projects.example.githubReadiness!.taskSections = headings;
-  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  const s = localizedEditing();
+  const { headings } = s;
   const russian = ['Problem / goal', 'In scope', 'Out of scope', 'Acceptance criteria'].reduce((text, name, index) => text.replace(`## ${name}`, `## ${headings[index]}`), template);
   s.f.issues.get(8)!.body = `## History\nOld context\n\n${russian}\n## Discussion\nOther text`;
   s.run([], s.args.filter((_, index) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(index)));
   const state = s.f.state();
   expect(state.requirements.snapshot).toBe(russian.trim());
   expect(s.f.issues.get(8)!.body).not.toContain('Old context');
+});
+
+it('adopts an unmanaged issue with a supplied template when headings are configured', () => {
+  const s = localizedEditing();
+  const { headings } = s;
+  s.f.issues.get(8)!.body = 'Existing external issue, without factory headings.';
+  const withoutInput = s.args.filter((_, index) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(index));
+  expect(() => s.run([], withoutInput)).toThrow(`expected headings: ${headings.map(name => `## ${name}`).join(', ')}`);
+  expect(s.f.calls.some(call => call.patch)).toBe(false);
+  s.run();
+  const state = s.f.state();
+  expect(state.assignment).toBeNull();
+  for (const heading of headings) expect(state.requirements.snapshot).toContain(`## ${heading}`);
+  expect(state.requirements.snapshot).toContain('New requirements.');
+  expect(s.f.issues.get(8)!.body).not.toContain('Existing external issue');
 });

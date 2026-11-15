@@ -16,7 +16,7 @@ import * as template from './task-template.js';
 import * as provenance from './task-provenance.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { authorize } from '../config/authorization.js';
-import { managedSection, requirementsText } from '../cli/markdown-source.js';
+import { managedSection, requirementsText, unmanagedIssueText } from '../cli/markdown-source.js';
 import * as editStates from './task-edit-state.js';
 import { taskHeadings } from './task-headings.js';
 
@@ -79,9 +79,16 @@ function editRequirements(context: ReturnType<typeof editInputs>, input: string,
   const { project, values, settings } = context;
   const locale = taskHeadings(project.githubReadiness!);
   const validated = template.taskText(input, locale, project.policy.taskInputBytes, project.ci.localCheck);
-  const previous = requirementsText(body, settings.taskSections).replaceAll('\r\n', '\n').trim();
+  const replacing = Boolean(values.text || values['input-file']);
+  const previous = (replacing ? replacementContext(body, settings.taskSections) : requirementsText(body, settings.taskSections)).replaceAll('\r\n', '\n').trim();
   const requirements = provenance.taskProvenance(settings.repository, values.text || values['input-file'] ? validated : undefined, values['found-in'] as string | undefined, previous);
   return requirements + '\n';
+}
+
+/** A validated replacement can repair unmanaged bodies without task headings. */
+function replacementContext(body: string, sections?: string[]) {
+  try { return requirementsText(body, sections); }
+  catch { return unmanagedIssueText(body); }
 }
 
 function prepareEdit(edit: ReturnType<typeof observeEdit>) {
