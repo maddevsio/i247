@@ -60,6 +60,7 @@ jobs:
     # Bound shared-runner occupancy when a step hangs.
     timeout-minutes: 20
     env:
+      TMPDIR: ${{ runner.temp }}
       RUNNER_LANE: ${{ inputs.runner_lane }}
       MERGE_SHORT_SHA: ${{ inputs.merge_short_sha }}
       BASE_SHORT_SHA: ${{ inputs.base_short_sha }}
@@ -94,6 +95,9 @@ jobs:
       - name: "${{ inputs.expected_merge && format('Verify candidate identity · PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base) || 'Verify candidate identity' }}"
         timeout-minutes: 5
         run: make ci-check PHASE=identity
+      - name: Free disk before checks
+        continue-on-error: true
+        run: df -Pk "$RUNNER_TEMP" | awk 'NR == 2 { printf "::notice::Free disk before checks on %s = %s KiB\n", ENVIRON["RUNNER_NAME"], $4 }'
       - name: Reuse delivered tree verification
         id: delivered
         continue-on-error: true
@@ -266,3 +270,9 @@ jobs:
             dist/code-quality/complexity/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Clean launcher package and report free disk
+        if: always()
+        shell: bash
+        run: |
+          if test -n "${I247_PACKAGE_TEMP:-}"; then rm -rf -- "$I247_PACKAGE_TEMP"; fi
+          df -Pk "$RUNNER_TEMP" | awk 'NR == 2 { printf "::notice::Free disk after checks on %s = %s KiB\n", ENVIRON["RUNNER_NAME"], $4 }'

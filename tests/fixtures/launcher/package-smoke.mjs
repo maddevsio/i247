@@ -49,7 +49,7 @@ try {
   if (process.env.GITHUB_ENV) {
     const adapter = join(temp, 'i247-conformance');
     writeFileSync(adapter, `#!/bin/sh\nset -eu\nroot=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)\nexec "$I247_CONFORMANCE_NODE" "$root/prefix/node_modules/i247/bin/i247.mjs" "$@"\n`, { mode: 0o755 });
-    appendFileSync(process.env.GITHUB_ENV, `I247_CONFORMANCE_BINARY=${adapter}\n`);
+    appendFileSync(process.env.GITHUB_ENV, `I247_PACKAGE_TEMP=${temp}\nI247_CONFORMANCE_BINARY=${adapter}\n`);
     retained = true; // The following CI matrix owns this job-scoped package.
   }
   console.log('Packed offline installation: help and config reference passed; Node npm bin supports Windows shims.');
