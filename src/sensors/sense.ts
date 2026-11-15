@@ -6,11 +6,14 @@ import { builtinSensors } from './builtin-sensors.js';
 import { sensorProcess } from './sensor-process.js';
 import { sensorConfigSchema, type SensorConfig } from './sensor-config.js';
 
+import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
+
 const commandOutput = z.record(z.string(), z.json());
 
 function commandData(command: string[], cwd: string) {
-  return JSON.parse(execFileSync(command[0], command.slice(1), {
-    cwd, encoding: 'utf8', timeout: 30000, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
+  const resolved = cliCommand(command);
+  return JSON.parse(execFileSync(resolved[0], resolved.slice(1), {
+    cwd, env: nodeEnvironment(), encoding: 'utf8', timeout: 30000, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
   }));
 }
 

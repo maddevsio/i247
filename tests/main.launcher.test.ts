@@ -1,3 +1,5 @@
+import { loopSchedules } from '../src/schedules/schedule-loop.js';
+import { scheduleFixture } from './fixtures/schedule-fixture.js';
 import * as fs from 'node:fs';
 import * as child from 'node:child_process';
 import { join, resolve } from 'node:path';
@@ -215,3 +217,35 @@ function installedMain(contents: string) {
   fs.mkdirSync(join(temp.path, 'dist'), { recursive: true });
   fs.writeFileSync(join(temp.path, 'dist/main.js'), contents);
 }
+
+it('rebuilds after a revision bump inside a minimal-PATH loop pass using absolute node', async () => {
+  const { config, directory } = scheduleFixture();
+  vi.useFakeTimers();
+  vi.stubEnv('PATH', '/usr/bin:/bin');
+  const original = vi.mocked(child.spawnSync).getMockImplementation()!;
+  let revision = 'a'.repeat(40);
+  vi.mocked(child.spawnSync).mockImplementation((...args) => {
+    const [command, parameters] = args;
+    if (command === 'node') throw new Error('spawnSync node ENOENT');
+    if (parameters?.[0] === 'rev-parse') return { status: 0, stdout: revision } as ReturnType<typeof child.spawnSync>;
+    return original(...args);
+  });
+  prepare(temp.path);
+  commands = [];
+  revision = 'b'.repeat(40);
+  config.projects.example.sensors!.load.command = ['node', 'bin/i247', 'sense'];
+  vi.mocked(child.execFileSync).mockImplementation(command => {
+    expect(command).toBe(process.execPath);
+    prepare(temp.path);
+    return JSON.stringify({ value: 2 });
+  });
+  const report = vi.fn(() => { process.emit('SIGTERM'); });
+  try {
+    await loopSchedules(config, 'example', report);
+    expect(report).toHaveBeenCalledOnce();
+    expect(commands.filter(args => args.includes('--outDir'))).toEqual([
+      [process.execPath, 'node_modules/typescript/bin/tsc', '-p', 'tsconfig.build.json', '--outDir', join(temp.path, '.i247-build-output')],
+    ]);
+    expect(savedStamp(join(temp.path, 'dist/.build-stamp.json')).sha).toBe(revision);
+  } finally { vi.useRealTimers(); vi.unstubAllEnvs(); directory.remove(); }
+});

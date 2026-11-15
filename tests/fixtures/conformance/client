@@ -10,4 +10,8 @@ printf '%s' "$command" > "$root/client-ready"
 read -r status < "$root/client-response"
 cat "$root/client-stdout"
 cat "$root/client-stderr" >&2
+# App-server clients keep stdin open until their owner terminates the session.
+if [ "$command" = codex ]; then
+  while IFS= read -r request; do :; done
+fi
 exit "$status"
