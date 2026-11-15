@@ -1,3 +1,4 @@
+import { observedWorkflowStage, workflowStages } from '../config/workflow.js';
 import { bodyFacts } from './pr-body-facts.js';
 import { publicationFacts, publicationSummary, pullDisposition } from './pr-publication-facts.js';
 import { createHash } from 'node:crypto';
@@ -19,6 +20,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   return { version: 1, kind: 'pr-readiness', repository: config.repository, pr: facts.pull.number,
     body: bodyFacts(config, facts, rows), strategy: config.delivery.freshness, scope: config.scopeLabel, bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: ownership.cycle,
     disposition: pullDisposition(facts.pull),
+    stage: observedWorkflowStage(config.workflow, row => rows.find(mark => mark.id === row.id)!.verdict === 'passed', facts.pull.merged),
     owner: ownership.owner,
     wait: recommendation.wait,
     next: recommendation.next,
@@ -35,8 +37,9 @@ function scopedBlockers(rows: { id: string; status: string; owner: string; next:
 }
 
 function readinessBlockers(config: ReadinessConfig, facts: PrObservation, rows: Parameters<typeof scopedBlockers>[0], verifiedCi: ReturnType<typeof ciSnapshot> | null | undefined, pending: ReturnType<typeof publicationFacts>['pending']) {
-  const blockers = scopedBlockers(rows);
-  appendCiBlockers(facts, verifiedCi, blockers);
+  const ordered = config.workflow ? workflowStages(config.workflow).flatMap(stage => stage.criteria.map(criterion => rows.find(row => row.id === criterion.id)!)) : rows;
+  const blockers = scopedBlockers([...new Map([...ordered, ...rows].map(row => [row.id, row])).values()]);
+  if (!config.workflow) appendCiBlockers(facts, verifiedCi, blockers);
   if (pending) blockers.unshift({ criterion: 'Publication pending', owner: config.bodyWriter, next: `Retry operation ${pending.id} with the same request` });
   appendIntegrationBlockers(config, facts, blockers);
   return blockers;

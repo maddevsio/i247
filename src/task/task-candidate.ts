@@ -1,4 +1,4 @@
-import { firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
+import { firstIncompleteWorkflowStage, observedWorkflowStage, workflowStages } from '../config/workflow.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { integrationFields, prIntegration } from '../pr/pr-integration.js';
 import { z } from 'zod';
@@ -30,7 +30,7 @@ export function taskCandidate(config: ReadinessConfig, status: Status, factory: 
     if (status.progress) projectOpenCandidate(config, evidence, factory);
     else if (status.requirementsCurrent) projectUnreportedCandidate(config, evidence);
   }
-  return { ...projected, pull: candidate, ci, summary: taskSummary(projected, ci) };
+  return { ...projected, stage: observedWorkflowStage(config.workflow, row => candidateCriterionPassed(evidence, row), status.nativeState === 'closed' && candidate?.merged === true), pull: candidate, ci, summary: taskSummary(projected, ci) };
 }
 
 function readCandidate(config: ReadinessConfig, status: Status) {
@@ -102,14 +102,16 @@ function projectCandidateCi(config: ReadinessConfig, { projected, ci }: Candidat
     projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: obtain green merge-result CI for this head; retain task-impl, review and acceptance';
 }
 
+function candidateCriterionPassed({ status, decisions, ci }: CandidateEvidence, row: ReadinessConfig['outcomes'][number]) {
+  if (row.source === 'result') return status.criteria.find(criterion => criterion.id === row.id)!.verdict === 'passed';
+  if (row.source === 'ci') return ci?.status === 'success';
+  return decisions.some(decision => decision.scope === row.id && decision.decision?.verdict === 'passed');
+}
+
 function projectWorkflowHint(config: ReadinessConfig, evidence: CandidateEvidence) {
   if (!config.workflow) return false;
-  const { projected, status, decisions, ci } = evidence;
-  const incomplete = firstIncompleteWorkflowStage(workflowStages(config.workflow), row => {
-    if (row.source === 'result') return status.criteria.find(criterion => criterion.id === row.id)!.verdict === 'passed';
-    if (row.source === 'ci') return ci?.status === 'success';
-    return decisions.some(decision => decision.scope === row.id && decision.decision?.verdict === 'passed');
-  });
+  const { projected, decisions } = evidence;
+  const incomplete = firstIncompleteWorkflowStage(workflowStages(config.workflow), row => candidateCriterionPassed(evidence, row));
   if (!incomplete || incomplete.criterion.source === 'ci') return false;
   const { stage, criterion } = incomplete;
   if ('decision' in stage.owner) {

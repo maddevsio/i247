@@ -1,3 +1,4 @@
+import { firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
 import { prIntegration } from './pr-integration.js';
 import { z } from 'zod';
 import { readBodyState } from '../github/github-body.js';
@@ -18,14 +19,19 @@ export function prStateLabel(config: ReadinessConfig, facts: PrObservation, rows
   if (!facts.pull.draft) {
     if (decisions.some(row => row.verdict === 'failed' || row.verdict === 'blocked')) state = 'changes-requested';
     else if (integration?.next.startsWith('merge origin/')) state = 'needs-update';
-    else if (passed(sources('result'))) {
-      if (passed(sources('ci'))) {
-        state = !passed(sources('review')) ? 'in-review' : !passed(sources('decision')) ? 'in-acceptance'
-          : passed(rows.filter(row => row.requiredForDelivery)) && !integration && knownBase(config, facts) ? 'ready-to-deliver' : 'in-progress';
-      }
+    else {
+      const incomplete = firstIncompleteCriterion(config, rows);
+      state = incomplete?.source === 'review' ? 'in-review' : incomplete?.source === 'decision' ? 'in-acceptance'
+        : !incomplete && passed(rows.filter(row => row.requiredForDelivery)) && !integration && knownBase(config, facts) ? 'ready-to-deliver' : 'in-progress';
     }
   }
   return desiredPrStateLabel(config, facts.pull.number, facts.pull.labels, state);
+}
+
+function firstIncompleteCriterion(config: ReadinessConfig, rows: Row[]) {
+  const passed = (id: string) => rows.find(row => row.id === id)!.verdict === 'passed';
+  return config.workflow ? firstIncompleteWorkflowStage(workflowStages(config.workflow), criterion => passed(criterion.id))?.criterion
+    : config.outcomes.find(criterion => !passed(criterion.id));
 }
 
 function desiredPrStateLabel(config: ReadinessConfig, pr: number, labels: { name: string }[], state: keyof NonNullable<ReadinessConfig['stateLabels']>) {

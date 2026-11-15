@@ -43,7 +43,7 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
     readiness!.blockers.unshift({ criterion: 'Priority delivery gate', owner: context.config.topology.coordinator, next: gate });
     action.next = gate + '; implementation, review and acceptance may continue';
   }
-  return { issue: task.issue, title: task.title, priority: nativePolicy.taskPriority(project.priorities, option), priorityPolicy: nativePolicy.priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
+  return { issue: task.issue, title: task.title, priority: nativePolicy.taskPriority(project.priorities, option), priorityPolicy: nativePolicy.priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, stage: readiness?.stage ?? contract.workflow?.initial, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
     pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor: action.actor, action: action.next }, actionable: action.actionable,
     sinking: task.sinking, dependencies: task.dependencies, readiness, source: task.source };
 }
