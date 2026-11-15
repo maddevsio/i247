@@ -1,4 +1,5 @@
 import type { CliContext } from '../cli/cli-input.js';
+import { readTrackedConfig } from '../config/tracked-config.js';
 import { loadConfig } from '../config/config-file.js';
 import { sense, renderSense } from './sense.js';
 
@@ -7,7 +8,11 @@ export function withActionSensors<T>(context: CliContext, action: () => T | Prom
   const { values, command } = context;
   if (!values.config || !values.project) return action();
   let config;
-  try { config = loadConfig(values.config); }
+  try {
+    const tracked = readTrackedConfig(values.config);
+    if (!Object.values(tracked.projects[values.project]?.sensors ?? {}).some(settings => settings.at?.includes(command))) return action();
+    config = loadConfig(values.config);
+  }
   catch { return action(); }
   const project = values.project;
   const selected = Object.entries(config.projects[project]?.sensors ?? {})

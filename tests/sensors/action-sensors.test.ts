@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { runContext } from '../../src/cli/cli-dispatch.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { withActionSensors } from '../../src/sensors/action-sensors.js';
+import * as trackedConfig from '../../src/config/tracked-config.js';
 import * as configFile from '../../src/config/config-file.js';
 import * as verbs from '../../src/cli/verb-cli.js';
 import os from 'node:os';
@@ -18,6 +19,7 @@ it('prints the same host-load brief at task-assign and in a threshold digest, on
   config.projects.example.sensors = { 'host-load': sensorConfigSchema.parse({ at: ['task-assign'], thresholds: [{ path: 'load5', above: 10 }] }) };
   config.projects.example.scheduling!.schedules.quota.sensors = ['host-load'];
   config.projects.example.scheduling!.schedules.quota.audience = ['coordinator'];
+  vi.spyOn(trackedConfig, 'readTrackedConfig').mockReturnValue(config);
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
   vi.spyOn(admission, 'admitCliWriter').mockImplementation(() => {});
   const action = vi.spyOn(verbs, 'runVerbCommand').mockImplementation(() => {});
@@ -43,7 +45,8 @@ it('prints the same host-load brief at task-assign and in a threshold digest, on
 
 it('keeps action sensors advisory, honors enablement and audience, and supports command plugins', async () => {
   const config = configuration();
-  const read = vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
+  const read = vi.spyOn(trackedConfig, 'readTrackedConfig').mockReturnValue(config);
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const context = cliInput(['board', '--config', 'fixture', '--project', 'example', '--role', 'coordinator'], vi.fn());
   const action = vi.fn(() => 'done');
@@ -58,6 +61,8 @@ it('keeps action sensors advisory, honors enablement and audience, and supports 
   };
   expect(await withActionSensors(context, action)).toBe('done');
   expect(stderr.mock.calls.map(row => row[0])).toEqual(['NOTICE · broken: unavailable\n', 'NOTICE · plugin: value=4 · act-now=no\n']);
+  config.projects.example.sensors = { off: sensorConfigSchema.parse({ enabled: false, at: ['board'] }) };
+  expect(withActionSensors(context, action)).toBe('done');
   context.values.project = 'missing';
   expect(withActionSensors(context, action)).toBe('done');
 });
