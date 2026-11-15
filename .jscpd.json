@@ -5,11 +5,15 @@
     "vitest.config.ts",
     "eslint.config.js",
     "vitest.conformance.config.ts",
-    "bin"
+    "bin",
+    "internal",
+    "cmd",
+    "scripts"
   ],
   "format": [
     "typescript",
-    "javascript"
+    "javascript",
+    "go"
   ],
   "threshold": 0,
   "reporters": [

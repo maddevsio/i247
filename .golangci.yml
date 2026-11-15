@@ -1,0 +1,54 @@
+version: "2"
+run:
+  timeout: 3m
+  tests: true
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - gosec
+    - revive
+    - gocritic
+    - gocognit
+    - cyclop
+    - nestif
+    - maintidx
+    - unparam
+    - unused
+    - ineffassign
+    - errorlint
+    - wrapcheck
+    - exhaustive
+    - nolintlint
+    - funlen
+    - nilnil
+    - nilerr
+  settings:
+    cyclop:
+      max-complexity: 15
+    gocognit:
+      min-complexity: 20
+    nestif:
+      min-complexity: 5
+    funlen:
+      lines: 60
+      statements: 40
+      ignore-comments: true
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+  exclusions:
+    generated: disable
+    presets: []
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  exclusions:
+    generated: disable

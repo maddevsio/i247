@@ -141,3 +141,56 @@ scenarios. Avoid real Make/build/network except minimal Make wiring smoke.
 Mocks exercise real decisions; never add a parallel test-only implementation.
 Do not add coverage ignores, unused exports, test-only production facades,
 scanner suppressions or evade scan scope to satisfy the gates.
+
+## Go migration gates (wave 0)
+
+The foundation pins Go 1.27.4 via `toolchain` and hosted setup-go. Tool dependencies
+live in `scripts/go-tools/go.mod` and its checksum file, separate from the shipped
+binary's module. `make go-generate` discovers `internal/*/register.go`; all Go
+build, test and analysis targets depend on generation. The resulting composition
+file is untracked. Registration rejects duplicate verb names. Only a descriptor
+marked ready contributes to the executable capability manifest; wave 0 keeps
+command-help unready until its complete conformance contract passes.
+
+| Concern | Tool | Why |
+| --- | --- | --- |
+| Duplicate code | jscpd | One repository scanner includes Go and TS; no dupl. |
+| Per-package unused declarations | golangci unused / unparam | Finds unused declarations and parameters within packages. |
+| Whole-program unreachable code | x/tools deadcode | Complements package checks with executable and test reachability. |
+| Static correctness | golangci staticcheck, govet, ineffassign | Aggregated analyses; no separate staticcheck invocation. |
+| Error handling | errcheck, errorlint, wrapcheck | Checks ignored errors, error chains and contextual boundary wrapping respectively. |
+| Nil correctness | nilnil, nilerr; pinned NilAway | Invalid nil return pairs, error-dependent returns, and interprocedural nil-flow respectively. |
+| Security of source | golangci gosec | Checks unsafe source patterns. |
+| Vulnerable dependencies/toolchain | govulncheck | Checks reachable published vulnerabilities rather than duplicating source lint. |
+| Cyclomatic / cognitive complexity | cyclop / gocognit | Separate path-count and comprehension budgets; no jscpd Go complexity pass. |
+| Nesting / maintainability | nestif / maintidx | Nested conditions and aggregate maintainability respectively. |
+| Readability / function size | revive, gocritic, funlen | Naming/style, targeted code diagnostics, and a 60-line/40-statement function budget. |
+| Exhaustive enum switches | exhaustive | Detects omitted enum members. |
+| Suppression hygiene | nolintlint | Requires a named linter and explanation; no blanket exclusions or presets. |
+| Formatting / imports | golangci gofumpt / goimports | One formatting pipeline, with no separate formatter gate. |
+| Test progress / reports | gotestsum | Named progress, JSON and JUnit output under ignored `dist/go/`. |
+| Goroutine leaks | goleak in TestMain | Checks package tests leave no background work. |
+| Race safety | go test -race | Checks conflicting memory access while running real contracts. |
+
+Coverage is an unfinished wave-0 gate at the foundation checkpoint: `go-test`
+emits a statement profile, which does **not** prove branch coverage. Full coverage
+instrumentation, negative gate evidence and measured warm/local and ARM CI timings
+must land before #627 is reported complete. The local Go budget is approximately
+60 seconds for cached lint and tests; full CI Go gates have a five-minute budget.
+Cold tool compilation is recorded separately from cached execution. No linter
+has been dropped at this checkpoint.
+
+Foundation checkpoint measurements on the factory host, 2026-11-16: cached
+`make go-lint go-test` took 2.45 seconds; cached build, lint, tests, vulnerability,
+deadcode and NilAway targets together took 21.25 seconds. These are scaffold
+measurements, exclude initial tool compilation, and do not establish ARM CI time.
+Deleting `cmd/i247/registry_gen.go` followed by `make go-build` regenerated the
+composition and built the executable successfully. `make quick` passed with the
+TS gates retained and the new Go lint/test targets enabled.
+
+A disposable Go package containing `os.Chdir("/")` without checking its error
+was rejected by the committed configuration: `errcheck` reported an unchecked
+error and gosec reported G104. The package was removed after the recorded run;
+it was analyzed, never executed. This proves the negative lint gate. G104 overlaps
+errcheck in this observed example; concern ownership is pending reconciliation,
+with neither linter disabled and no suppression added at this checkpoint.

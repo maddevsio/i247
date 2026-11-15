@@ -10,3 +10,5 @@ coverage/
 .i247-build-output/
 .npm-cache/
 .verified-runtime.json
+# Wave-0 Go composition is regenerated before build, tests and analysis.
+cmd/i247/registry_gen.go

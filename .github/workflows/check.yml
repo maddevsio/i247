@@ -199,6 +199,14 @@ jobs:
           printf '%s\n' "$CACHE_KEY" > "$CACHE_ROOT/install-complete.next"
           mv "$CACHE_ROOT/install-complete.next" "$CACHE_ROOT/install-complete"
           printf 'npm ci duration_seconds=%s; successful-install hint recorded, gates still required\n' "$((SECONDS-started))"
+      - uses: actions/setup-go@v6
+        if: steps.delivered.outputs.shortpass != 'true'
+        timeout-minutes: 5
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: |
+            go.sum
+            scripts/go-tools/go.sum
       - name: organisation
         if: steps.delivered.outputs.shortpass != 'true'
         run: make ci-check PHASE=organisation
@@ -228,6 +236,10 @@ jobs:
       - name: build
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=build
+      - name: Go foundation gates
+        if: steps.delivered.outputs.shortpass != 'true'
+        timeout-minutes: 5
+        run: make go-build go-lint go-test go-vuln go-deadcode go-nilaway
       - name: smoke
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=smoke
