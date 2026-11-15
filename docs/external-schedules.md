@@ -9,7 +9,7 @@ Configure one trial first. Add this under `projects.<project>` in your config:
 
 ```yaml config=projects.example
 scheduling:
-  command: [/home/you/.t3/bin/t3]
+  command: [t3]
   senderTag: '[i247 scheduler]'
   threads:
     supervisor: actual-supervisor-thread-id
@@ -66,3 +66,31 @@ verify no pass is running before removing its lock directory.
 
 The one-hour live quota delivery trial to supervisor and coordinator (issue #441,
 AC-02) is staged after landing; fixtures and dry-run do not establish live delivery.
+
+## i247 deployment
+
+The tracked `config/i247.yaml` owns the quota digest (900 seconds, changed
+observations) and supervisor act-now alerts (900 seconds, threshold crossings).
+It also configures the coordinator turn-rate and startup-friction command adapters.
+Both use `t3` from PATH. Startup friction alerts above thirty matching incoming
+messages in one keyword group in the latest 100 messages; this is a sample count,
+not a per-agent startup measurement. Tune this explicit initial threshold from
+observed friction rather than treating every routine CI mention as an incident.
+
+From the deployed checkout, verify before enabling delivery:
+
+```sh
+bin/i247 config check
+bin/i247 sense --project i247 --sensor coordinator-turn-rate --role supervisor
+bin/i247 schedule run --project i247 --dry-run --format json
+```
+
+The supervisor switches the existing `i247-schedule-trial` cron entry after this
+change lands. Replace the trial config path with the tracked config path:
+
+```cron
+* * * * * PATH=/absolute/node/bin:/home/you/.t3/bin:/usr/bin:/bin /absolute/i247/bin/i247 schedule run --config /absolute/i247/config/i247.yaml --project i247 --format json >> /absolute/logs/i247-schedule.log 2>&1
+```
+
+A dry run shows a supervisor alert only when a configured sensor threshold is
+crossed; silence below threshold is expected. It does not prove live delivery.
