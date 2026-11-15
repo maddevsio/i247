@@ -28,6 +28,14 @@ projects:
                 thresholds:
                   - { id: low, belowPercent: 20, recoverPercent: 25, strategy: notify }
                   - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
+          opencode:
+            windows:
+              - windowMinutes: 300
+                thresholds:
+                  - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
+              - windowMinutes: 10080
+                thresholds:
+                  - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
           claude:
             onThreshold: [reset]
             keepResets: 1
@@ -266,6 +274,10 @@ roles:
       - { path: docs/worker-protocol.md, why: Follow the assigned implementation and verification route. }
     language: en
     profile: default
+    candidates:
+      - { provider: codex, model: gpt-6.1-sol, effort: high }
+      - { provider: opencode, model: opencode-go/deepseek-v4.1-flash }
+      - { provider: opencode, model: opencode-go/deepseek-v4-pro }
     permissions:
       - github.update
       - verification.run

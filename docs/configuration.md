@@ -269,21 +269,31 @@ records the single source and delivery requirement.
 
 ## Role candidates
 
-Roles may optionally declare an ordered `candidates` list. Each entry specifies
-`profile`, `provider` and `model`; provider and model must exactly match that
-configured profile. For example:
+Roles may declare ordered `candidates` directly from the provider's model pool;
+no named candidate profile is required. Optional `effort` passes through to the launch hint:
 
 ```yaml config=roles.implementer
 candidates:
-  - profile: default
-    provider: codex
-    model: configured-in-t3
+  - { provider: codex, model: gpt-6.1-sol, effort: high }
+  - { provider: opencode, model: opencode-go/deepseek-v4.1-flash }
 ```
 
-`i247 capacity` includes each role's configured candidates, their advisory
-provider-level observation and freshness, and a next action. It does not infer
-candidates from the role's default profile or authorize a launch. A provider
-observation does not establish model-specific availability. Missing checks or observations stay unknown.
+`task-assign` returns a `launch` object in JSON and a launch hint in text. It
+selects the first candidate with fresh, complete provider quota above every
+observed window's `belowPercent` threshold (equality is eligible). Observed
+windows without an explicit rule inherit the provider's highest entry threshold;
+missing configured windows remain unknown.
+A provider crossing a threshold is skipped until that window resets; this
+cooldown persists in the existing project-local throttle store across commands.
+All observed provider windows participate, including OpenCode monthly quota;
+the latest-reset exhausted window binds the reported provider cooldown.
+After reset, fresh observed quota is required before preferring that provider again.
+Missing policy, stale observations, incomplete pools and expired windows stay
+unknown and are skipped. If all candidates are exhausted or unknown, assignment
+still proceeds with an explicit notice for the coordinator to choose a launch.
+Provider observations do not prove model-specific availability. Roles without
+candidates keep their configured profile. Coordinator and supervisor stay on Claude;
+OpenCode candidates currently apply only to implementer, pending reviewer quality evidence.
 
 ## Inspecting the effective configuration
 
