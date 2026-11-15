@@ -389,4 +389,4 @@ sensors:
 
 `i247 schedule run --project i247 [--dry-run]` performs one configured sensor
 observation/delivery pass. External timers own cadence; T3 ticks remain
-self-reminders and wake-ups. See [the cron trial and recovery guide](docs/external-schedules.md).
+self-reminders and wake-ups. Use `i247 schedule loop --project i247` for a foreground scheduler (60 s tick). See [the cross-platform startup and recovery guide](docs/external-schedules.md).

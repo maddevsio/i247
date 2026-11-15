@@ -1,0 +1,29 @@
+import type { FactoryConfig } from '../config/config.js';
+import { scheduleRunner } from './schedule-run.js';
+
+/** Signals finish the active pass, wake an idle loop, and release its single lock. */
+export async function loopSchedules(config: FactoryConfig, project: string, report: (result: Awaited<ReturnType<ReturnType<typeof scheduleRunner>['pass']>>) => void, tickSeconds = 60, dryRun = false) {
+  const runner = scheduleRunner(config, project, dryRun);
+  let stopped = false;
+  let wake: (() => void) | undefined;
+  const stop = () => { stopped = true; wake?.(); };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  try {
+    while (!stopped) {
+      const started = Date.now();
+      try { report(await runner.pass()); }
+      catch (error) { process.stderr.write(`schedule loop: ${String(error)}\n`); }
+      if (stopped) break;
+      await new Promise<void>(resolve => {
+        const timer = setTimeout(resolve, Math.max(0, tickSeconds * 1000 - (Date.now() - started)));
+        wake = () => { clearTimeout(timer); resolve(); };
+      });
+      wake = undefined;
+    }
+  } finally {
+    process.off('SIGINT', stop);
+    process.off('SIGTERM', stop);
+    runner.release();
+  }
+}
