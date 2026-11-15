@@ -123,3 +123,22 @@ it('uses localCheck in reduced readiness observations and tolerates older eviden
   expect(ciNext({ ...legacy, reason: 'pr_conflicts' }, 'feature', '17').next).toContain('make check locally');
   expect(ciNext({ ...legacy, status: 'no-run', reason: 'no_matching_run' }, 'feature', '17').next).toContain('make check locally');
 });
+
+it.each([1, 10, null])('bounds cancellation discovery and retains supersession proven on page %s at the search cap', hitPage => {
+  const f = fixture('merge-result');
+  f.run.head_branch = 'main';
+  const boundary = f.read.getMockImplementation()!;
+  const pages: number[] = [];
+  f.read.mockImplementation(endpoint => {
+    if (!endpoint.includes('/runs?')) return boundary(endpoint);
+    const page = Number(new URLSearchParams(endpoint.split('?')[1]).get('page') ?? 1);
+    pages.push(page);
+    const runs = page > 10 ? [] : Array.from({ length: 100 }, (_, index) => ({ ...f.run, id: page * 100 + index, event: 'pull_request' }));
+    if (page === hitPage) runs[0] = { ...f.run, id: 43 };
+    return { total_count: 1001, workflow_runs: runs };
+  });
+  expect(f.observe()).toMatchObject(hitPage === null
+    ? { status: 'unavailable', reason: 'incomplete_runs' }
+    : { status: 'stale', reason: 'superseded_by_newer_run', superseding_run: { id: 43 } });
+  expect(pages).toEqual(Array.from({ length: hitPage ?? 10 }, (_, index) => index + 1));
+});

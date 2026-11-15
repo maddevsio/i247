@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ciCollection } from './ci-collection.js';
 import { ciApi } from './ci-api.js';
-import { ciResult, runSchema, sha, type CiEvidence, type CiInput } from './ci-evidence.js';
+import { ciResult, runSchema, sha, type CiEvidence, type CiInput, type CiRun } from './ci-evidence.js';
 
 /** Observe live ancestry on the GitHub boundary, never the worker's cached main. */
 export function headFreshness(root: string, input: CiInput, evidence: CiEvidence) {
@@ -16,10 +16,11 @@ export function headFreshness(root: string, input: CiInput, evidence: CiEvidence
 /** GitHub does not expose who cancelled a run; only newer-run evidence proves supersession. */
 export function cancelledRecovery(root: string, evidence: CiEvidence) {
   const run = evidence.run!;
-  const runs = ciCollection(`${root}/actions/workflows/${evidence.workflow}/runs?branch=${encodeURIComponent(run.head_branch)}&created=${encodeURIComponent('>=' + run.created_at)}&per_page=100`, 'workflow_runs', runSchema);
+  const supersedes = (candidate: CiRun) => candidate.id > run.id && candidate.head_branch === run.head_branch
+    && candidate.path === run.path && ['push', 'workflow_dispatch'].includes(candidate.event);
+  const runs = ciCollection(`${root}/actions/workflows/${evidence.workflow}/runs?branch=${encodeURIComponent(run.head_branch)}&created=${encodeURIComponent('>=' + run.created_at)}&per_page=100`, 'workflow_runs', runSchema, page => page.some(supersedes));
   if (!runs) return ciResult(evidence, 'unavailable', 'incomplete_runs');
-  const newer = runs.filter(candidate => candidate.id > run.id && candidate.head_branch === run.head_branch
-    && candidate.path === run.path && ['push', 'workflow_dispatch'].includes(candidate.event)).sort((a, b) => b.id - a.id)[0];
+  const newer = runs.filter(supersedes).sort((a, b) => b.id - a.id)[0];
   return newer ? { ...ciResult(evidence, 'stale', 'superseded_by_newer_run'), superseding_run: newer }
     : ciResult(evidence, 'cancelled', 'cancellation_cause_unknown');
 }
