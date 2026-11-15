@@ -138,20 +138,10 @@ slowest test files and median/max step and slowest-test durations;
 missing/expired artifacts stay unknown. Existing sensor `audience`, `enabled` and
 `thresholds` settings apply to all three adapters.
 
-Coordinator turn rate needs its existing `command` override configured as
-below (after building):
-
-```yaml config=projects.example
-sensors:
-  coordinator-turn-rate:
-    command:
-      - node
-      - --input-type=module
-      - -e
-      - "import {coordinatorTurnRate} from './dist/sensors/coordinator-turn-rate.js'; console.log(JSON.stringify(coordinatorTurnRate(...process.argv.slice(1))))"
-      - /path/to/t3
-      - coordinator-thread-id
-```
+Coordinator turn rate uses `scheduling.command` (the T3 CLI executable and any
+prefix arguments) and `scheduling.threads.coordinator`. Use an absolute executable
+path when T3 is absent from the invoking shell's PATH. No sensor command override
+or inline script is needed; missing scheduling settings keep the rate unknown.
 
 This read-only adapter calls `t3 thread show --json --messages 100`.
 The installed CLI omits message timestamps, so recent turns per hour stay

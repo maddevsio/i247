@@ -2,9 +2,9 @@ import { readT3Thread } from './t3-thread.js';
 import { z } from 'zod';
 
 /** Lifetime run average; the CLI does not expose a timestamped recent-run window. */
-export function coordinatorTurnRate(cli?: string, thread?: string) {
+export function coordinatorTurnRate(cli?: string | string[], thread?: string) {
   const unknown = { turnsPerHour: null, source: thread ?? null };
-  if (!cli || !thread) return { ...unknown, reason: 'Configure the T3 CLI path and coordinator thread id through the command sensor adapter.' };
+  if (!cli || !thread) return { ...unknown, reason: 'Configure the T3 CLI path and coordinator thread id in scheduling.command and scheduling.threads.coordinator.' };
   try {
     const value = readT3Thread(cli, thread);
     const activity = z.object({ thread: z.object({ threadId: z.literal(thread), runCount: z.number().int().nonnegative(), createdAt: z.iso.datetime().optional() }),
