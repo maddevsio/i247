@@ -26,3 +26,12 @@ export function resultPublication({ config, project }: StartupInputs): string {
   }
   return 'On CI success publish task-impl immediately.';
 }
+
+/** Gate-only evidence names only decisions present in the resolved process. */
+export function acEvidenceGuidance({ config, project }: StartupInputs): string {
+  const policies = project.githubReadiness ? decisionsFor(project.githubReadiness) : {};
+  const model = readWorkflow(config, project);
+  const decisions = model ? workflowStages(model).flatMap(stage => 'decision' in stage.owner ? [policies[stage.owner.decision]] : []) : Object.values(policies);
+  const gates = ['CI green', ...new Set(decisions.map(policy => policy.guidance === 'product' ? 'product acceptance' : 'independent review'))].join('; ');
+  return `For a gate-only "${gates}" AC, task-impl --ac-evidence: status in-progress; remaining "[gates] ${gates}". Unmarked pending rows stay unchanged; keep post-landing live work unmarked.`;
+}
