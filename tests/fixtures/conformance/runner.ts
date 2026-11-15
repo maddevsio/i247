@@ -30,7 +30,7 @@ afterAll(() => {
 const binary = resolve(process.env.I247_CONFORMANCE_BINARY ?? 'tests/fixtures/conformance/i247-built');
 
 function processOptions(root: string) {
-  const env = { PATH: `${root}/bin:${process.env.PATH}`, HOME: root, XDG_CACHE_HOME: `${root}/cache`,
+  const env = { PATH: `${root}/bin`, HOME: root, XDG_CACHE_HOME: `${root}/cache`,
     HARNESS_RUNTIME: `${root}/runtime`, NODE_COMPILE_CACHE: compilationCache, I247_CONFORMANCE_ROOT: root, I247_CONFORMANCE_NODE: process.execPath, LANG: 'C.UTF-8' };
   return { cwd: root, env, encoding: 'utf8' as const, timeout: 30000, maxBuffer: 8 * 1024 * 1024 };
 }
@@ -50,6 +50,8 @@ function launch(args: string[], root: string, input?: unknown) {
 
 function prepare(root: string, scenario: Scenario) {
   mkdirSync(join(root, 'bin'));
+  // Only the shell fixtures' core utilities are real; all other commands are recorded or absent.
+  for (const tool of ['cat', 'dirname']) symlinkSync(`/usr/bin/${tool}`, join(root, 'bin', tool));
   writeFileSync(join(root, 'bin/gh'), readFileSync('tests/fixtures/conformance/client', 'utf8'));
   chmodSync(join(root, 'bin/gh'), 0o755);
   writeFileSync(join(root, 'processes.jsonl'), '');
