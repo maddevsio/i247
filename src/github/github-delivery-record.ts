@@ -1,5 +1,3 @@
-import { issueReadiness } from './issue-readiness.js';
-import type { prStatus } from '../pr/pr-readiness.js';
 import { readBodyState, replaceBodyState, type BodyState } from './github-body.js';
 import { historyProtection } from '../runtime/history-protection.js';
 import { withIssueWriter } from './issue-writer.js';
@@ -8,7 +6,7 @@ import { VerbRefusal } from '../cli/verb-refusal.js';
 import { z } from 'zod';
 
 /** Persist canonical delivery evidence with the existing writer and readback guards. */
-export function writeDeliveryState(settings: ReadinessConfig, beforeBody: string, update: (state: BodyState, at: string) => boolean, readiness?: (state: BodyState) => ReturnType<typeof prStatus>) {
+export function writeDeliveryState(settings: ReadinessConfig, beforeBody: string, update: (state: BodyState, at: string) => boolean) {
   return withIssueWriter(settings.repository, settings.issue, () => {
     const endpoint = `repos/${settings.repository}/issues/${settings.issue}`;
     const state = readBodyState(beforeBody, `https://github.com/${settings.repository}/issues/${settings.issue}`);
@@ -17,7 +15,7 @@ export function writeDeliveryState(settings: ReadinessConfig, beforeBody: string
     if (!update(state, at)) return;
     state.version++;
     state.updatedAt = at;
-    const body = replaceBodyState(beforeBody, state, settings.metadataBudgetBytes, readiness ? body => issueReadiness(body, readiness(state)) : undefined, historyProtection(settings, state));
+    const body = replaceBodyState(beforeBody, state, settings.metadataBudgetBytes, undefined, historyProtection(settings, state));
     verifyBodyWriter(settings);
     const read = () => z.object({ body: z.string() }).parse(github(endpoint)).body;
     if (read() !== beforeBody) throw new VerbRefusal('Issue changed before delivery record; retry deliver');

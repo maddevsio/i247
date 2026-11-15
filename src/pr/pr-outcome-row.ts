@@ -9,8 +9,8 @@ export function outcomeRow(row: ReadinessConfig['outcomes'][number], config: Rea
   const metadata = facts.metadata;
   const { native, purpose, resolved, decision } = decisionEvidence(row, config, facts, verifiedCi);
   const outcome = workerEvidence(row, config, facts);
-  const result = scopedResult(native, outcome, decision, resolved, purpose, metadata, config);
-  return { id: row.id, source: row.source, meaning: row.meaning, requiredForDelivery: row.requiredForDelivery || Object.values(config.decisions ?? {}).some(p => p.criterion === row.id), sourceRefs: [`https://github.com/${config.repository}/issues/${config.issue}`], ...result, sha: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown', next: result.verdict === 'passed' ? 'No action for this scoped criterion' : resolved?.recheck ?? row.next };
+  const result = scopedResult(native, outcome, decision, resolved, purpose, metadata);
+  return { id: row.id, source: row.source, meaning: row.meaning, requiredForDelivery: row.requiredForDelivery || Object.values(config.decisions ?? {}).some(p => p.criterion === row.id), sourceRefs: [metadata?.issue ?? `https://github.com/${config.repository}/issues/${config.issue}`], ...result, sha: facts.pull.head.sha, cycle: metadata?.assignment?.workCycle ?? 'unknown', next: result.verdict === 'passed' ? 'No action for this scoped criterion' : resolved?.recheck ?? row.next };
 }
 
 function decisionEvidence(row: ReadinessConfig['outcomes'][number], config: ReadinessConfig, facts: PrObservation, verifiedCi?: ReturnType<typeof ciSnapshot> | null) {
@@ -33,9 +33,9 @@ function workerEvidence(row: ReadinessConfig['outcomes'][number], config: Readin
   return outcome;
 }
 
-function scopedResult(native: ReturnType<typeof nativeResult>, outcome: ReturnType<typeof workerEvidence>, decision: ReturnType<typeof decisionEvidence>['decision'], resolved: ReturnType<typeof decisionEvidence>['resolved'], purpose: string, metadata: PrObservation['metadata'], config: ReadinessConfig) {
+function scopedResult(native: ReturnType<typeof nativeResult>, outcome: ReturnType<typeof workerEvidence>, decision: ReturnType<typeof decisionEvidence>['decision'], resolved: ReturnType<typeof decisionEvidence>['resolved'], purpose: string, metadata: PrObservation['metadata']) {
   const icons = { passed: '✅ passed', failed: '❌ failed', pending: '⏳ pending', blocked: '⛔ blocked', unknown: '❔ unknown' };
   return outcome ? { verdict: outcome.verdict, status: `${icons[outcome.verdict]} — worker result: ${outcome.summary}`, owner: `${metadata!.progress!.role} / ${metadata!.assignment!.owner}`, refs: outcome.evidence } : decision && native.verdict !== 'blocked' ? { verdict: decision.verdict, status: `${decision.verdict === 'passed' ? '✅ passed' : decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked'} — ${decision.reason}${resolved!.carriedFrom ? `; ${purpose} ✅ (carried from ${resolved!.carriedFrom.slice(0, 7)})` : ''}`,
-    owner: `${decision.role} / ${decision.sessionId}`, refs: [`https://github.com/${config.repository}/issues/${config.issue}`, ...decision.evidence] } : native;
+    owner: `${decision.role} / ${decision.sessionId}`, refs: [metadata!.issue, ...decision.evidence] } : native;
 
 }

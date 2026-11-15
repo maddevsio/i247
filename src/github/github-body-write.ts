@@ -1,4 +1,3 @@
-import { prStatus } from '../pr/pr-readiness.js';
 import { bodyStateSchema, readBodyState, type BodyState } from './github-body.js';
 import { issueBody } from './github-execution-view.js';
 import { boundHistory } from './github-history.js';
@@ -10,14 +9,12 @@ import { github, observePull, type ReadinessConfig } from '../pr/pr-observation.
 import type { PublicationObservations } from '../pr/pr-status.js';
 import { supersedePublications } from '../publication/publication-state.js';
 
-export function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig, observations?: PublicationObservations, readiness?: ReturnType<typeof prStatus>) {
+export function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig, observations?: PublicationObservations) {
   const pull = observations?.candidate?.pull;
   supersedePublications(settings, state, pull ? number => number === pull.number ? pull : observePull(settings, number) : undefined, before.body);
   const protection = historyProtection(settings, state, pull);
   boundHistory(state, undefined, protection.heads, false, protection.carried);
-  const candidate = observations?.candidate;
-  const status = readiness ?? (candidate ? prStatus(settings, { ...candidate, metadata: state }, observations.ci.get(candidate.pull.head.sha)) : undefined);
-  const body = issueBody(before, bodyStateSchema.parse(state), settings, protection, status);
+  const body = issueBody(before, bodyStateSchema.parse(state), settings, protection);
   return withIssueWriter(settings.repository, settings.issue, () => {
   const preflight = issueResponse.parse(github(endpoint));
   if (JSON.stringify(preflight) !== JSON.stringify(before)) throw new Error(`Issue changed before write: ${readBodyState(preflight.body, preflight.html_url)?.version !== readBodyState(before.body, before.html_url)?.version ? 'issue metadata version' : 'issue body'}; reconcile and explicitly retry`);

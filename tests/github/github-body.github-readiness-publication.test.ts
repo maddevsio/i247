@@ -33,12 +33,12 @@ it('publishes the issue 12 result and independent review from its own configured
   expect(ownerGithubUpdateFixture.updateState.f.state(12).decisions).toHaveLength(1);
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('Independent review');
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('## Summary');
-  expect(ownerGithubUpdateFixture.updateState.f.issues.get(12)!.body).toContain('| **AC-01** — Independent decisions | 🟡');
+  expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('| AC-01 | 🟡');
   ownerGithubUpdateFixture.update({ ...assigned, expectedVersion: ownerGithubUpdateFixture.updateState.f.state(12).version, requestId: 'issue12-accept-assignment', purpose: 'acceptance', targetId: 'accept-12', targetRole: 'acceptor', targetSession: ownerGithubUpdateFixture.actors.acceptor.sessionId, scope: ['TASK-ACCEPTANCE'] }, ownerGithubUpdateFixture.actors.coordinator);
   expect(ownerGithubUpdateFixture.decide({ ...review, expectedVersion: ownerGithubUpdateFixture.updateState.f.state(12).version, requestId: 'issue12-accept', assignmentId: 'accept-12', purpose: 'acceptance', scope: ['TASK-ACCEPTANCE'] })).toMatchObject({ ready: true });
-  expect(ownerGithubUpdateFixture.updateState.f.issues.get(12)!.body).toContain('| **AC-01** — Independent decisions | 🟢 Verified');
-  expect(ownerGithubUpdateFixture.updateState.f.issues.get(12)!.body).not.toContain('| **AC-01** — Independent decisions | 🟡');
-  expect(ownerGithubUpdateFixture.updateState.f.issues.get(12)!.body).toContain('| **AC-02** — Live measurements after landing | 🟡 In progress | Pending | After landing: live measurements by coordinator |');
+  expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('| AC-01 | 🟢 Verified');
+  expect(ownerGithubUpdateFixture.updateState.f.pull.body).not.toContain('| AC-01 | 🟡');
+  expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('| AC-02 | 🟡 In progress | Pending | After landing: live measurements by coordinator |');
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).not.toContain('[evidence]');
 
 });
