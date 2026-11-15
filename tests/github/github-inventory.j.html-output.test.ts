@@ -55,6 +55,7 @@ it('groups board facts by stage and priority while preserving PR heads and findi
   const source = render('board', board);
   for (const fact of ['#123', 'fedcba', 'build', 'inspect', 'ship', 'low', 'fixing', '&lt;img src=x&gt;']) expect(source).toContain(fact);
   expect(source).not.toContain('<img');
+  expect(render('board', { workflowStages, tasks: [], findings: [] })).toContain('build · 0 tasks');
   expect(render('board', { tasks: [], findings: [] })).toContain('0 tasks');
 });
 
