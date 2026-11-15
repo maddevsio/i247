@@ -44,7 +44,7 @@ export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr 
   if (recovery) return { ...base, ...recovery };
   if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: 'End your turn while waiting for this existing run; events wake you; do not dispatch a duplicate' };
   const dispatch = dispatchSuggestion(evidence, ref, pr);
-  if (evidence.reason === 'merge_result_base_stale') return { ...base, state: 'stale-merge-base', command: null, inspect: null, next: 'Retain head evidence for review and acceptance; guarded deliver obtains current-base CI for its candidate' };
+  if (evidence.reason === 'merge_result_base_stale') return { ...base, state: 'stale-merge-base', command: null, inspect: null, next: 'no action: deliver refreshes base CI' };
   if (evidence.status === 'failure' || evidence.status === 'cancelled') return { ...base, ...retryNext(evidence, dispatch) };
   if ((evidence.status === 'no-run' || evidence.status === 'stale') && ref) return { ...base, state: 'needs-ci', inspect: null,
     command: dispatch,
