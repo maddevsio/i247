@@ -25,7 +25,7 @@ export function observeBoard(project: FactoryConfig['projects'][string]) {
   const pages = (key: 'issues' | 'findings', args: string) => boardPages(settings.repository, key,
     `${key === 'findings' ? 'findings:' : ''}issues(first:100,${args},after:$cursor){nodes{${query.boardIssueFields}} pageInfo{hasNextPage endCursor}}`, schema.boardIssueSource, repository[key]);
   const rows = [...pages('issues', 'states:OPEN,orderBy:{field:CREATED_AT,direction:DESC}'), ...pages('findings', 'labels:["finding"],orderBy:{field:CREATED_AT,direction:DESC}')];
-  const issues = [...new Map(rows.map(issue => [issue.id, issue])).values()].map(issue => {
+  const issues = [...new Map(rows.map(issue => [issue.id, issue])).values()].filter(issue => issue.number !== project.handover?.issue).map(issue => {
     assertNativeIdentity(settings.repository, issue.number, issue);
     return schema.boardIssue.parse({ ...issue, ...completeNativeIssue(issue), labels: completeBoardLabels(issue.id, issue.labels) });
   });

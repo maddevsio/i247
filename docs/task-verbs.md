@@ -104,9 +104,16 @@ its command receipt with exit 2.
 See the [owned-evidence decision](adr/active/owned-exact-revision-evidence.md)
 for the publication and explicit-recovery boundary.
 
-`task-assign` prints the thread title to use: `<role>-<issue>`, with `-c<cycle>`
-for cycles after the first. Title T3 threads with this harness-derived alias.
-It is stable across reruns. Set `delegate_task` `clientRequestId` to that exact assignment alias and reuse it unchanged on a launch retry. Optional top-level config `t3.environmentId` supplies
+Before launching a specialist, read `i247 task-status --project example --issue N
+--next-alias <role>`. This read-only preview prints `<role>-<issue>`, with
+`-c<cycle>` after the first cycle and `-<ordinal>` for decision replacements.
+Launch with `delegate_task`, using that alias as its title and `clientRequestId`;
+reuse it unchanged on launch retries. Then run `task-assign` with the returned
+child session. The assignment records the same alias if ownership has not changed;
+release an active assignment before replacing it. A child may briefly observe
+Unassigned while assignment is in flight.
+
+Optional top-level config `t3.environmentId` supplies
 the environment for T3 links. With it set, task-status text adds a `thread:`
 link. Other text identity fields show aliases; JSON retains the original thread identity.
 
