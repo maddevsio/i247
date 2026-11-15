@@ -9,7 +9,7 @@ import { requireCliOptions, type CliContext } from './cli-input.js';
 export function showHandover(context: CliContext) {
   const { output } = context;
   const positionals = context.positionals;
-  const values = requireCliOptions({ ...context, positionals: positionals.slice(0, 1) }, ['config', 'project', 'role', 'session'], ['config', 'project', 'role', 'session', 'format', 'text'], 'handover requires config, project, role and session');
+  const values = requireCliOptions({ ...context, positionals: positionals.slice(0, 1) }, ['config', 'project', 'role', 'session'], ['config', 'project', 'role', 'session', 'format', 'text', 'inventory'], 'handover requires config, project, role and session');
   const config = loadConfig(values.config);
   if (!Object.hasOwn(config.roles, values.role)) throw new VerbRefusal('handover requires a configured role');
   const project = config.projects[values.project];
@@ -23,6 +23,6 @@ export function showHandover(context: CliContext) {
     return;
   }
   if (values.text) throw new VerbRefusal('--text requires handover record');
-  const result = { ...handover(config, values.project, values.role, values.session), records: driver ? latestHandovers(driver) : [] };
+  const result = { ...handover(config, values.project, values.role, values.session, values.inventory === true), records: driver ? latestHandovers(driver) : [] };
   output(result, () => renderHandover(result) + result.records.map(record => `\n${record.role} · ${record.session} · ${record.recordedAt}\n${record.text}\n`).join(''));
 }

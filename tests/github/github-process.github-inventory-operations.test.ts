@@ -14,6 +14,7 @@ it('binds task status and handover to owned assigned issue reads without a candi
   for (const key of [...issues.keys()]) if (key !== 8) issues.delete(key);
   issues.get(8)!.labels = [{ name: 'waiting' }];
   assertBudget('one assigned task handover', () => handover(verbState.f.config, 'example', 'coordinator', 'root'));
+  assertBudget('explicit task inventory handover', () => handover(verbState.f.config, 'example', 'coordinator', 'root', true));
 });
 it('binds assignment, release, start, reconciliation and readiness publications', () => {
   assertBudget('triage sinking task', () => run('task-triage', { action: 'keep', reason: 'Deliver this scope' }, data.actors.coordinator));

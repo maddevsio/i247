@@ -16,7 +16,7 @@ it('accepts CLI selectors and renders text and JSON through the registered comma
     for (const format of ['text', 'json']) {
       const write = vi.fn();
       await runCli(['sense', '--config', path, '--project', 'example', '--sensor', 'custom', '--format', format], write);
-      expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"actNow": false' : 'custom: {"value":2}');
+      expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"actNow": false' : 'custom: value=2 · act-now=no');
     }
     await expect(showSense(input.cliInput(['sense'], vi.fn()))).rejects.toThrow('sense requires config and project');
   } finally { directory.remove(); }

@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -33,7 +33,11 @@ it('reports every top-level domain file, orphan test and over-limit directory', 
 it.each([0, -1, 1.5])('rejects invalid file limit %s', maxFilesPerDirectory => {
   expect(() => organisationErrors('', { ...policy, maxFilesPerDirectory })).toThrow('positive integer');
 });
-it('runs from the repository by default and fails closed on missing configuration', () => {
-  expect(() => runOrganisationCheck()).not.toThrow();
+it('uses the current directory by default and fails closed on missing configuration', () => {
+  const root = fixture([]);
+  writeFileSync(join(root, '.organisation.json'), JSON.stringify(policy));
+  const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
+  try { expect(() => runOrganisationCheck()).not.toThrow(); }
+  finally { cwd.mockRestore(); }
   expect(() => runOrganisationCheck(fixture([]))).toThrow('ENOENT');
 });

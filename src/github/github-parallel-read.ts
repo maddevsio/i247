@@ -6,16 +6,16 @@ import { countGithubCall } from './github-accounting.js';
 import { githubRequest } from './github-request.js';
 
 const reply = z.object({ status: z.number().int().nonnegative(), stdout: z.string(), stderr: z.string() });
-const repliesSchema = z.tuple([reply, reply, reply]);
+const repliesSchema = z.array(reply);
 type Reply = z.infer<typeof reply>;
 const args = (path: string) => ['api', '--hostname', 'github.com', path, '--include'];
 
-/** Fixed read-only batch: all three admissions remain held until the children finish. */
-export function parallelGithubReads(paths: [string, string, string]) {
+/** Read-only batch: all admissions remain held until the children finish. */
+export function parallelGithubReads(paths: string[]) {
   const admit = (index: number): Reply[] => {
     if (index === paths.length) {
       paths.forEach(path => countGithubCall('gh', args(path)));
-      return repliesSchema.parse(JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./github-parallel-main.js', import.meta.url))], {
+      return repliesSchema.length(paths.length).parse(JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./github-parallel-main.js', import.meta.url))], {
         input: JSON.stringify(paths), encoding: 'utf8', timeout: 35000, maxBuffer: 4 * 1024 * 1024,
       })));
     }
