@@ -10,7 +10,7 @@ it('accepts CLI selectors and renders text and JSON through the registered comma
   const directory = temporaryDirectory('sense-cli-');
   const path = directory.path + '/factory.json';
   const config = configuration();
-  config.projects.example.sensors = { custom: { enabled: true, audience: [], thresholds: [], command: [process.execPath, '-e', 'console.log("{\\"value\\":2}")'] } };
+  config.projects.example.sensors = { custom: { enabled: true, waitingMinutes: 20, audience: [], thresholds: [], command: [process.execPath, '-e', 'console.log("{\\"value\\":2}")'] } };
   files.writeFileSync(path, JSON.stringify(config));
   try {
     for (const format of ['text', 'json']) {
@@ -27,7 +27,7 @@ it('shows crossings on board and briefing without showing uncrossed readings', a
   const boardOwner = await import('../../src/board/board.js');
   const { showBoard, showBriefing } = await import('../../src/cli/cli-read.js');
   const config = configuration();
-  config.projects.example.sensors = { board: { enabled: true, audience: [], thresholds: [{ path: 'tasks', above: 0 }] } };
+  config.projects.example.sensors = { board: { enabled: true, waitingMinutes: 20, audience: [], thresholds: [{ path: 'tasks', above: 0 }] } };
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
   vi.spyOn(boardOwner, 'projectBoard').mockReturnValue({ project: 'example', repository: 'fixture/repo', tasks: [], actionable: [], findings: [] } as never);
   try {
