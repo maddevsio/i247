@@ -152,6 +152,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.sensors.*.audience`: `[]`
 - `projects.*.sensors.*.enabled`: `true`
 - `projects.*.sensors.*.thresholds`: `[]`
+- `projects.*.sensors.*.waitingMinutes`: `20`
 - `projects.*.sinking.ageHours`: `6`
 - `projects.*.sinking.externalReturns`: `3`
 - `projects.*.sinking.ownReturns`: `3`
