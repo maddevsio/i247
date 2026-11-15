@@ -31,7 +31,7 @@ const binary = resolve(process.env.I247_CONFORMANCE_BINARY ?? 'tests/fixtures/co
 
 function processOptions(root: string) {
   const env = { TMPDIR: tmpdir(), PATH: `${root}/bin`, HOME: root, XDG_CACHE_HOME: `${root}/cache`,
-    HARNESS_RUNTIME: `${root}/runtime`, NODE_COMPILE_CACHE: compilationCache, I247_CONFORMANCE_ROOT: root, I247_CONFORMANCE_NODE: process.execPath, LANG: 'C.UTF-8' };
+    HARNESS_RUNTIME: `${root}/runtime`, NODE_COMPILE_CACHE: compilationCache, I247_CONFORMANCE_ROOT: root, I247_CONFORMANCE_NODE: process.execPath, NODE_OPTIONS: `--import=${resolve('tests/fixtures/conformance/process.mjs')}`, LANG: 'C.UTF-8' };
   return { cwd: root, env, encoding: 'utf8' as const, timeout: 30000, maxBuffer: 8 * 1024 * 1024 };
 }
 

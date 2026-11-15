@@ -10,7 +10,7 @@ import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { capacityResultSchema, externalCapacitySchema, type CapacitySnapshot } from './capacity-schema.js';
 import { current } from './capacity-freshness.js';
-import { cliCommand } from '../runtime/cli-command.js';
+import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 
 type Snapshot = CapacitySnapshot & { detail?: string };
 
@@ -29,7 +29,7 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>, freshMill
   try {
     const command = cliCommand(source.command);
     result = spawnSync(command[0], command.slice(1), {
-      env, cwd: source.cwd, encoding: 'utf8', timeout: 30000, maxBuffer: 65536, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'],
+      env: nodeEnvironment(env), cwd: source.cwd, encoding: 'utf8', timeout: 30000, maxBuffer: 65536, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch {
     return unknown('command', 'command_failed');
