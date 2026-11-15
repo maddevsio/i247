@@ -1,0 +1,228 @@
+{
+  "verb": "github-inventory",
+  "name": "complete catalog without pagination or truncation",
+  "kind": "success",
+  "args": [
+    "--format",
+    "json"
+  ],
+  "files": {},
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": [
+      {
+        "verb": "briefing",
+        "scenario": "coordinator briefing"
+      },
+      {
+        "verb": "briefing",
+        "scenario": "implementer briefing"
+      },
+      {
+        "verb": "command-help",
+        "scenario": "local command help"
+      },
+      {
+        "verb": "task-status",
+        "scenario": "assigned task status"
+      },
+      {
+        "verb": "pr-status",
+        "scenario": "exact-head PR status"
+      },
+      {
+        "verb": "ci-status",
+        "scenario": "pinned exact-head CI"
+      },
+      {
+        "verb": "ci-dispatch",
+        "scenario": "dispatch missing CI"
+      },
+      {
+        "verb": "ci-check",
+        "scenario": "preinstall dispatch identity"
+      },
+      {
+        "verb": "pr-check",
+        "scenario": "pr-check ready candidate"
+      },
+      {
+        "verb": "task-update",
+        "scenario": "raw task checkpoint"
+      },
+      {
+        "verb": "task-decision",
+        "scenario": "raw scoped decision"
+      },
+      {
+        "verb": "verify",
+        "scenario": "local exact-revision verification"
+      },
+      {
+        "verb": "capacity",
+        "scenario": "capacity both quota buckets"
+      },
+      {
+        "verb": "pr-status-update",
+        "scenario": "publish PR readiness"
+      },
+      {
+        "verb": "task-deliver",
+        "scenario": "task-deliver ready candidate"
+      },
+      {
+        "verb": "task-assign",
+        "scenario": "assign reviewer"
+      },
+      {
+        "verb": "task-reconcile",
+        "scenario": "reconcile changed requirements"
+      },
+      {
+        "verb": "task-triage",
+        "scenario": "triage sinking task"
+      },
+      {
+        "verb": "task-start",
+        "scenario": "start assigned task"
+      },
+      {
+        "verb": "task-impl",
+        "scenario": "publish result"
+      },
+      {
+        "verb": "review",
+        "scenario": "publish review"
+      },
+      {
+        "verb": "decide",
+        "scenario": "publish acceptance"
+      },
+      {
+        "verb": "task-release",
+        "scenario": "release implementer"
+      },
+      {
+        "verb": "deliver",
+        "scenario": "deliver with 0 peer PRs"
+      },
+      {
+        "verb": "deliver",
+        "scenario": "deliver with 1 peer PRs"
+      },
+      {
+        "verb": "deliver",
+        "scenario": "deliver with 3 peer PRs"
+      },
+      {
+        "verb": "task-new",
+        "scenario": "create ready task"
+      },
+      {
+        "verb": "task-ready",
+        "scenario": "ready unassigned task"
+      },
+      {
+        "verb": "task-cleanup",
+        "scenario": "cleanup delivered checkout"
+      },
+      {
+        "verb": "task-edit",
+        "scenario": "edit assigned requirements"
+      },
+      {
+        "verb": "handover",
+        "scenario": "one assigned task handover"
+      },
+      {
+        "verb": "handover",
+        "scenario": "explicit task inventory handover"
+      },
+      {
+        "verb": "deliver-queue",
+        "scenario": "queue one ready candidate"
+      },
+      {
+        "verb": "board",
+        "scenario": "empty board"
+      },
+      {
+        "verb": "board",
+        "scenario": "board one CI candidate"
+      },
+      {
+        "verb": "finding",
+        "scenario": "create finding with reference"
+      },
+      {
+        "verb": "github-call",
+        "scenario": "generic task checkpoint"
+      },
+      {
+        "verb": "help",
+        "scenario": "local help"
+      },
+      {
+        "verb": "github-inventory",
+        "scenario": "local inventory"
+      },
+      {
+        "verb": "setup",
+        "scenario": "setup auth observation"
+      },
+      {
+        "verb": "harness-install",
+        "scenario": "runtime install wrapper delegates smoke CLI"
+      },
+      {
+        "verb": "harness-update",
+        "scenario": "runtime update wrapper delegates smoke CLI"
+      },
+      {
+        "verb": "harness-rollback",
+        "scenario": "runtime rollback wrapper restores previous release"
+      },
+      {
+        "verb": "adr",
+        "scenario": "local architecture decision catalog validation"
+      },
+      {
+        "verb": "owner-report",
+        "scenario": "saved owner report without observations"
+      },
+      {
+        "verb": "deliver",
+        "scenario": "delivery readiness snapshot with native CI"
+      },
+      {
+        "verb": "deliver",
+        "scenario": "delivery merge-result readiness snapshot"
+      },
+      {
+        "verb": "config",
+        "scenario": "operational config show"
+      },
+      {
+        "verb": "config",
+        "scenario": "operational config set"
+      },
+      {
+        "verb": "capacity-reset",
+        "scenario": "explicit quota reset without GitHub calls"
+      },
+      {
+        "verb": "conflict-hotspots",
+        "scenario": "local conflict hotspots"
+      },
+      {
+        "verb": "sense",
+        "scenario": "sense board summary"
+      },
+      {
+        "verb": "schedule",
+        "scenario": "schedule command digest"
+      }
+    ]
+  }
+}

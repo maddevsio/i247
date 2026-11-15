@@ -1,0 +1,334 @@
+{
+  "verb": "github-inventory",
+  "name": "unavailable costs remain explicitly unknown",
+  "kind": "success",
+  "args": [
+    "--format",
+    "json"
+  ],
+  "files": {},
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": [
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 12,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 2,
+        "coreUnknown": false,
+        "graphqlCost": 1,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 10,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 8,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 4,
+        "coreUnknown": true,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 1,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 18,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 9,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 31,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 16,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 18,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 10,
+        "coreUnknown": false,
+        "graphqlCost": 2,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 10,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 8,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 9,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 31,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 37,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 37,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 9,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 16,
+        "coreUnknown": false,
+        "graphqlCost": 4,
+        "graphqlUnknown": true
+      },
+      {
+        "coreCost": 16,
+        "coreUnknown": false,
+        "graphqlCost": 4,
+        "graphqlUnknown": true
+      },
+      {
+        "coreCost": 16,
+        "coreUnknown": false,
+        "graphqlCost": 4,
+        "graphqlUnknown": true
+      },
+      {
+        "coreCost": 5,
+        "coreUnknown": true,
+        "graphqlCost": 13,
+        "graphqlUnknown": true
+      },
+      {
+        "coreCost": 7,
+        "coreUnknown": false,
+        "graphqlCost": 1,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 2,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 12,
+        "coreUnknown": false,
+        "graphqlCost": 6,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 2,
+        "coreUnknown": false,
+        "graphqlCost": 1,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 33,
+        "coreUnknown": false,
+        "graphqlCost": 7,
+        "graphqlUnknown": true
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 12,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 1,
+        "coreUnknown": false,
+        "graphqlCost": 13,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 4,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 9,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": true,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 1,
+        "coreUnknown": false,
+        "graphqlCost": 1,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 3,
+        "coreUnknown": false,
+        "graphqlCost": 1,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": true,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 1,
+        "coreUnknown": true,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 12,
+        "graphqlUnknown": false
+      },
+      {
+        "coreCost": 0,
+        "coreUnknown": false,
+        "graphqlCost": 0,
+        "graphqlUnknown": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,228 @@
+{
+  "verb": "github-inventory",
+  "name": "local inventory without OAuth scope observations",
+  "kind": "success",
+  "args": [
+    "--format",
+    "json"
+  ],
+  "files": {},
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": [
+      {
+        "verb": "briefing",
+        "writes": 0
+      },
+      {
+        "verb": "briefing",
+        "writes": 0
+      },
+      {
+        "verb": "command-help",
+        "writes": 0
+      },
+      {
+        "verb": "task-status",
+        "writes": 0
+      },
+      {
+        "verb": "pr-status",
+        "writes": 0
+      },
+      {
+        "verb": "ci-status",
+        "writes": 0
+      },
+      {
+        "verb": "ci-dispatch",
+        "writes": 1
+      },
+      {
+        "verb": "ci-check",
+        "writes": 0
+      },
+      {
+        "verb": "pr-check",
+        "writes": 0
+      },
+      {
+        "verb": "task-update",
+        "writes": 2
+      },
+      {
+        "verb": "task-decision",
+        "writes": 4
+      },
+      {
+        "verb": "verify",
+        "writes": 0
+      },
+      {
+        "verb": "capacity",
+        "writes": 0
+      },
+      {
+        "verb": "pr-status-update",
+        "writes": 1
+      },
+      {
+        "verb": "task-deliver",
+        "writes": 0
+      },
+      {
+        "verb": "task-assign",
+        "writes": 2
+      },
+      {
+        "verb": "task-reconcile",
+        "writes": 2
+      },
+      {
+        "verb": "task-triage",
+        "writes": 2
+      },
+      {
+        "verb": "task-start",
+        "writes": 2
+      },
+      {
+        "verb": "task-impl",
+        "writes": 4
+      },
+      {
+        "verb": "review",
+        "writes": 9
+      },
+      {
+        "verb": "decide",
+        "writes": 9
+      },
+      {
+        "verb": "task-release",
+        "writes": 2
+      },
+      {
+        "verb": "deliver",
+        "writes": 4
+      },
+      {
+        "verb": "deliver",
+        "writes": 5
+      },
+      {
+        "verb": "deliver",
+        "writes": 5
+      },
+      {
+        "verb": "task-new",
+        "writes": 4
+      },
+      {
+        "verb": "task-ready",
+        "writes": 2
+      },
+      {
+        "verb": "task-cleanup",
+        "writes": 0
+      },
+      {
+        "verb": "task-edit",
+        "writes": 3
+      },
+      {
+        "verb": "handover",
+        "writes": 0
+      },
+      {
+        "verb": "handover",
+        "writes": 0
+      },
+      {
+        "verb": "deliver-queue",
+        "writes": 6
+      },
+      {
+        "verb": "board",
+        "writes": 0
+      },
+      {
+        "verb": "board",
+        "writes": 0
+      },
+      {
+        "verb": "finding",
+        "writes": 1
+      },
+      {
+        "verb": "github-call",
+        "writes": 2
+      },
+      {
+        "verb": "help",
+        "writes": 0
+      },
+      {
+        "verb": "github-inventory",
+        "writes": 0
+      },
+      {
+        "verb": "setup",
+        "writes": 0
+      },
+      {
+        "verb": "harness-install",
+        "writes": 0
+      },
+      {
+        "verb": "harness-update",
+        "writes": 0
+      },
+      {
+        "verb": "harness-rollback",
+        "writes": 0
+      },
+      {
+        "verb": "adr",
+        "writes": 0
+      },
+      {
+        "verb": "owner-report",
+        "writes": 0
+      },
+      {
+        "verb": "deliver",
+        "writes": 0
+      },
+      {
+        "verb": "deliver",
+        "writes": 0
+      },
+      {
+        "verb": "config",
+        "writes": 0
+      },
+      {
+        "verb": "config",
+        "writes": 1
+      },
+      {
+        "verb": "capacity-reset",
+        "writes": 0
+      },
+      {
+        "verb": "conflict-hotspots",
+        "writes": 0
+      },
+      {
+        "verb": "sense",
+        "writes": 0
+      },
+      {
+        "verb": "schedule",
+        "writes": 0
+      }
+    ]
+  }
+}
