@@ -30,7 +30,14 @@ function runtimeConformance(release: string, env: NodeJS.ProcessEnv, run: typeof
 }
 
 export function runtimeRoot(): string {
-  return resolve(process.env.HARNESS_RUNTIME ?? join(storagePath(join(homedir(), '.local/share')), 'runtime'));
+  if (process.env.HARNESS_RUNTIME) return resolve(process.env.HARNESS_RUNTIME);
+  const launcher = process.env.I247_INVOKED_LAUNCHER;
+  if (launcher) {
+    const parent = dirname(dirname(resolve(launcher)));
+    if (existsSync(join(parent, 'current'))) return parent;
+    if (existsSync(join(parent, '.verified-runtime.json'))) return dirname(parent);
+  }
+  return resolve(join(storagePath(join(homedir(), '.local/share')), 'runtime'));
 }
 
 function target(path: string): string | null {
