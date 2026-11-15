@@ -52,12 +52,21 @@ export function bindTaskCheckout(repository: string, issue: number, assignmentId
   const context = taskCheckout(identity, checkout);
   const list = context.trees();
   const own = list.find(w => w.path === context.cwd);
-  if (!own || own.path === list[0].path || (own.branch ? own.branch === list[0].branch : !decisionHead || own.sha !== decisionHead)) throw new VerbRefusal('Task binding requires your linked worktree and its own branch');
+  if (!own || own.path === list[0].path || (own.branch ? own.branch === list[0].branch : !decisionHead || own.sha !== decisionHead)) throw new VerbRefusal(`Task binding requires your linked worktree and its own branch; next: ${checkoutHint(issue, decisionHead)} in a linked worker worktree, then retry`);
+  requireDetached(own.branch, decisionHead);
   const branch = own.branch ?? null;
   if (context.record) {
-    if (context.record.path !== own.path || context.record.branch !== branch || context.record.token !== context.fingerprint(own.path) || context.record.plan) throw new VerbRefusal('Task checkout already bound or cleanup started');
+    if (context.record.path !== own.path || context.record.branch !== branch || context.record.token !== context.fingerprint(own.path) || context.record.plan) throw new VerbRefusal(`Task checkout already bound or cleanup started; next: ${checkoutHint(issue, decisionHead)}; restore the assigned checkout or finish task-cleanup before reassignment`);
     return;
   }
   if (context.occupied(own.path, branch)) throw new VerbRefusal('Checkout or branch is already bound to another task/session');
   context.save({ identity: { ...identity, repository: repositoryStorageKey(identity.repository) }, path: own.path, token: context.fingerprint(own.path), branch, plan: null });
+}
+
+function requireDetached(branch: string | undefined, head: string | undefined) {
+  if (head && branch) throw new VerbRefusal(`Decision requires the detached exact PR head; next: git switch --detach ${head}; then retry`);
+}
+
+function checkoutHint(issue: number, head?: string) {
+  return head ? `git switch --detach ${head}` : `git switch -c task/${issue} origin/HEAD`;
 }
