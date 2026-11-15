@@ -1,6 +1,7 @@
 import { acceptanceCriteria, conciseProse } from '../pr/pr-body-input.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { ciSnapshot } from '../ci/ci.js';
+import { defaultPrProseLimits } from '../config/pr-prose-limits.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 
 import type { OwnedVerbInput } from './task-verb-input.js';
@@ -9,8 +10,8 @@ import { taskHeadings } from './task-headings.js';
 
 function resultOperation(context: ReceiptContext, input: Extract<OwnedVerbInput, { command: 'task-impl' }>, observations: PublicationObservations) {
   const { config, pull, assignment, common, settings } = context;
-  const summary = conciseProse(input.summary, settings.prBody?.summaryLimit ?? 600, 'Summary');
-  const notes = conciseProse(input.notes ?? '', settings.prBody?.notesLimit ?? 400, 'Notes');
+  const summary = conciseProse(input.summary, settings.prBody?.summaryLimit ?? defaultPrProseLimits.summaryLimit, 'Summary');
+  const notes = conciseProse(input.notes ?? '', settings.prBody?.notesLimit ?? defaultPrProseLimits.notesLimit, 'Notes');
   const criteria = acceptanceCriteria(context.state!.requirements.snapshot, settings.taskSections);
   if (input.acEvidence?.some(row => !criteria.includes(row.id))) throw new VerbRefusal(`AC evidence outside current issue acceptance criteria; expected task headings: ${taskHeadings(settings).sections.map(name => `## ${name}`).join(', ')}`);
   const ci = ciSnapshot(config, { project: input.projectId, sha: pull!.head.sha, pr: String(input.pr) });

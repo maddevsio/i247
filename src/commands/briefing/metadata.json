@@ -1,6 +1,6 @@
 {
   "name": "briefing",
-  "inputs": "--role id --project id [--config path] [--issue N]",
+  "inputs": "--role id --project id [--config path] [--issue N] [--section name]",
   "description": "Read role bootstrap",
   "permission": null,
   "order": 2,

@@ -217,7 +217,7 @@ it('updates both operational routing keys and reports tracked and file sources t
 it('persists supervisor policy overrides and refreshes the rendered briefing without tracked writes', async () => {
   const s = scenario();
   const { startupContext } = await import('../../src/bootstrap/bootstrap.js');
-  const { renderBriefing } = await import('../../src/output/briefing.js');
+  const { renderBriefingDetails: renderBriefing } = await import('../../src/output/briefing.js');
   const tracked = fs.readFileSync(s.file, 'utf8');
   for (const [key, value] of [['supervision.maxActiveImplementers', '3'], ['supervision.featureFreeze', 'true']]) {
     runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'supervisor',

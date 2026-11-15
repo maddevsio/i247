@@ -72,7 +72,7 @@ it('defaults all read-only public projections to text and supports both legacy t
     const outputs: string[] = [];
     for (const format of [[], ['--format', 'text'], ['--format', 'brief'], ['--format', 'markdown']]) await cli.runCli([...command, ...format], value => outputs.push(value));
     expect(new Set(outputs).size).toBe(1);
-    expect(outputs[0].trim().split('\n').at(-1)).toMatch(/^next:/);
+    expect(outputs[0].split('\n').some(line => line.startsWith('next:'))).toBe(true);
     expect(outputs[0]).not.toContain('null');
   }
   expect(() => cli.runCli(['context-get'], () => {})).toThrow('Unknown command');
@@ -150,7 +150,7 @@ it('keeps identity aliases stable across briefing, Make defaults and verb text a
   const config = configuration();
   const context = JSON.parse((await import('../../src/bootstrap/bootstrap.js')).startupContext(config, 'coordinator', 'example'));
   expect(context.threadTitles).toContain('--issue N --next-alias <role>');
-  const briefing = (await import('../../src/output/briefing.js')).renderBriefing(JSON.stringify(context));
+  const briefing = (await import('../../src/output/briefing.js')).renderBriefingDetails(JSON.stringify(context));
   for (const field of ['language: en', 'artifacts: Write issues', 'taskTemplate: .github/ISSUE_TEMPLATE/task.md', 'thread_titles:', 'i247 task-assign', 'taskCreation: Create tasks only with', 'i247 task-new', 'validation.local: Run make check', 'validation.ci:', 'validation.failure:']) expect(briefing).toContain(field);
   expect(context.commands.map((c: {command:string}) => c.command)).toEqual(expect.arrayContaining(['i247 task-assign', 'i247 task-release', 'i247 deliver']));
   const outputs: string[] = [];

@@ -22,9 +22,10 @@ it('renders briefing with large context pointers without inheriting the JSON boo
     writeFileSync(path, (await import('yaml')).stringify(config));
     const output: string[] = [];
     runCli(['--config', path, '--role', 'implementer', '--project', 'example', 'briefing'], value => output.push(value));
-    expect(output[0]).toContain('context.product: ' + config.projects.example.context.product.slice(0, 300) + '… (full: --format json)');
-    expect(output[0]).toContain('commands: i247 task-impl');
-    expect(output[0].trim().split('\n').at(-1)).toMatch(/^next:/);
+    expect(output[0]).toContain('sections: context: project');
+    expect(Buffer.byteLength(output[0])).toBeLessThanOrEqual(4096);
+    expect(output[0]).toContain('tools: runtime, commands');
+    expect(output[0].split('\n').some(line => line.startsWith('next:'))).toBe(true);
     runCli(['--config', path, '--role', 'implementer', '--project', 'example', '--format', 'json', 'briefing'], value => output.push(value));
     expect(JSON.parse(output[1]).project.context.product).toBe(config.projects.example.context.product);
   } finally { temp.remove(); }
@@ -62,7 +63,7 @@ it('validates optional reserved context paths and briefs entry, directory, then 
       const source = startupContext(parsed, 'implementer', 'example');
       const expected = ['entry', 'directory', 'product'].filter(key => key in context);
       expect(Object.keys(JSON.parse(source).project.context)).toEqual(expected);
-      const text = briefingOutput.renderBriefing(source);
+      const text = briefingOutput.renderBriefingDetails(source);
       expect(text.split('\n').filter(line => line.startsWith('context.')).map(line => line.split(':')[0])).toEqual(expected.map(key => `context.${key}`));
       if ('entry' in context) expect(text).toContain('context.entry: docs/start.md (read first)');
       if ('directory' in context) expect(text).toContain('context.directory: docs (further context on demand)');

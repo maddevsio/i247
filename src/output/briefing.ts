@@ -1,8 +1,9 @@
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import { renderSensorAlerts } from '../sensors/sensor-alerts.js';
 import type { startupContext } from '../bootstrap/bootstrap.js';
 import { renderBoard } from './board.js';
 import { facts, text } from './text.js';
-export function renderBriefing(source: ReturnType<typeof startupContext>): string {
+export function renderBriefingDetails(source: ReturnType<typeof startupContext>): string {
   const status = JSON.parse(source);
   const alerts = renderSensorAlerts(status.sensorAlerts ?? []);
   const context = Object.fromEntries(Object.entries(status.project.context).map(([key, path]) => [key, key === 'entry' ? `${path} (read first)` : key === 'directory' ? `${path} (further context on demand)` : path]));
@@ -22,4 +23,13 @@ export function renderBriefing(source: ReturnType<typeof startupContext>): strin
     scheduling: status.scheduling, input_modes: status.inputModes, launch: status.launch, supervision: status.supervision,
     commands: status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`), cleanup: status.cleanup,
   }, status.next, [`decisionSequence: ${status.decisionSequence}`, ...policies, ...communication.map(rule => `communication_rules: ${rule}`), `communication_workaround: ${status.communicationWorkaround}`]) + alerts + (status.board ? renderBoard(status.board) : '');
+}
+
+export { renderBriefing } from './briefing-compact.js';
+
+export function renderBriefingSection(source: string, section: string): string {
+  if (section === 'all') return renderBriefingDetails(source);
+  const context = JSON.parse(source);
+  if (!Object.hasOwn(context, section)) throw new VerbRefusal(`Unknown briefing section: ${section}`);
+  return JSON.stringify(context[section], null, 2) + '\n';
 }

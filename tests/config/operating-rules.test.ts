@@ -34,7 +34,7 @@ it('observes local and cross-repository expiry without assuming failed reads exp
 });
 it('shows role rules in both briefing formats including specialist guidance', async () => {
   const { startupContext } = await import('../../src/bootstrap/bootstrap.js');
-  const { renderBriefing } = await import('../../src/output/briefing.js');
+  const { renderBriefingDetails: renderBriefing } = await import('../../src/output/briefing.js');
   const config = configuration();
   config.projects.example.operatingRules = [{ ...rule, appliesTo: ['coordinator', 'reviewer'] }];
   vi.mocked(observation.github).mockReturnValue({ state: 'closed' });

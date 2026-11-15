@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { parseConfig } from '../../src/config/config.js';
 import { defaultPolicy } from '../../src/config/policy.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
-import { renderBriefing } from '../../src/output/briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/output/briefing.js';
 import { validateNotesLength } from '../../src/config/decision-notes.js';
 import { configuration } from '../fixtures/fixture.js';
 

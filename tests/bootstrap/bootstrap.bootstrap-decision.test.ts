@@ -16,7 +16,7 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
   ];
   for (const role of ['reviewer', 'acceptor']) {
     const source = bootstrapOwner.startupContext(config, role, 'example');
-    for (const output of [source, briefingOutput.renderBriefing(source)]) {
+    for (const output of [source, briefingOutput.renderBriefingDetails(source)]) {
       for (const instruction of instructions) expect(output).toContain(instruction);
     }
     for (const command of role === 'reviewer' ? ['review', 'decide'] : ['decide']) {
@@ -46,7 +46,7 @@ it('directs every specialist to download and inspect task-status attachments imm
   for (const role of ['implementer', 'reviewer', 'acceptor']) {
     const source = bootstrapOwner.startupContext(config, role, 'example');
     expect(source).toContain('--attachments <your-worktree>/.state/attachments');
-    expect(briefingOutput.renderBriefing(source)).toContain('look at the images');
+    expect(briefingOutput.renderBriefingDetails(source)).toContain('look at the images');
   }
 });
 
@@ -56,10 +56,10 @@ it('briefs implementers and code reviewers on the enforced structure limits', ()
   for (const role of ['implementer', 'reviewer']) {
     const source = bootstrapOwner.startupContext(config, role, 'example');
     expect(source).toContain(guidance);
-    const rendered = briefingOutput.renderBriefing(source);
+    const rendered = briefingOutput.renderBriefingDetails(source);
     expect(rendered.split('\n').filter(line => line.includes(guidance))).toHaveLength(1);
   }
-  const product = briefingOutput.renderBriefing(bootstrapOwner.startupContext(config, 'acceptor', 'example'));
+  const product = briefingOutput.renderBriefingDetails(bootstrapOwner.startupContext(config, 'acceptor', 'example'));
   expect(product).not.toContain(guidance);
   expect(product.trim().split('\n').filter(line => !line.startsWith('policies:')).length).toBeLessThanOrEqual(10);
 });
