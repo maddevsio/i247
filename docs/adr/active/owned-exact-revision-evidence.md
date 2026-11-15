@@ -3,7 +3,7 @@ id: "owned-exact-revision-evidence"
 title: "Owned exact-revision evidence and explicit recovery"
 status: "accepted"
 date: "2026-11-13"
-tags: ["roles", "github"]
+tags: ["roles", "github", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/294"]
 supersedes: []
@@ -35,3 +35,5 @@ superseded_by: null
 - Command contracts — retain enforced role, ownership, transition and readback details with their implementation owners.
 - Entry instructions — keep the concise operational rules in AGENTS.
 - Migration — remove repeated decision prose; do not change existing authorization or retry behavior.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

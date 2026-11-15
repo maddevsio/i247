@@ -6,6 +6,7 @@ date: 2026-11-12
 tags:
   - t3
   - cli
+  - language-neutral
 decided_by: product owner
 issues:
   - https://github.com/maddevsio/i247/issues/291
@@ -34,3 +35,7 @@ superseded_by: allow-t3-cli-message-delivery
 
 - Integration — await a separate requirement with scope and rationale.
 - Integration work — keep deferred.
+- Historical scope — [PR #443](https://github.com/maddevsio/i247/pull/443) supersedes message-delivery deferral;
+- Detail — [PR #469](https://github.com/maddevsio/i247/pull/469) ships sensor delivery. Only CLI agent launch remains deferred.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

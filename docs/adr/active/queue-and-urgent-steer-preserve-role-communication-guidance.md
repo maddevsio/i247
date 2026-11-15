@@ -6,6 +6,7 @@ date: 2026-11-13
 tags:
   - cli
   - roles
+  - language-neutral
 decided_by: Owner through issue
 issues:
   - https://github.com/maddevsio/i247/issues/366
@@ -39,3 +40,5 @@ superseded_by: null
 
 - Tests — Cover each role, overrides and fallback; reject duplicated rule text in documents or prompt templates.
 - Runtime — No source integrations, scheduler or transport changes are introduced.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

@@ -3,7 +3,7 @@ id: "supervisor-role"
 title: "Supervisor role"
 status: "accepted"
 date: "2026-11-12"
-tags: ["roles", "t3"]
+tags: ["roles", "t3", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/291"]
 supersedes: []
@@ -35,3 +35,5 @@ superseded_by: null
 
 - Roles docs and config — describe supervisor separately from the owner.
 - Supervisor briefing and onboarding — describe duties, limits and supported commands (#296).
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

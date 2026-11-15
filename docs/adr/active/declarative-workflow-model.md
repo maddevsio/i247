@@ -3,7 +3,7 @@ id: declarative-workflow-model
 title: Declarative workflow model
 status: accepted
 date: "2026-11-14"
-tags: [configuration, roles]
+tags: [configuration, roles, language-neutral]
 decided_by: Product owner direction in issue 439
 issues: ["https://github.com/maddevsio/i247/issues/439"]
 supersedes: []
@@ -46,3 +46,11 @@ superseded_by: null
 - Authority — model changes alone cannot grant authority, publish evidence or transition a task.
 - Scope — no scheduler, expressions or execution state are introduced.
 - Implementation — independent review and product acceptance remain required for this change.
+
+- Admission adoption — [PR #503](https://github.com/maddevsio/i247/pull/503) follows configured workflow prerequisites.
+- Stage display — [PR #510](https://github.com/maddevsio/i247/pull/510) uses the model for status and readiness.
+- Focused help — [PR #551](https://github.com/maddevsio/i247/pull/551) derives issue-scoped guidance from stages.
+- Entry/contact — [PR #562](https://github.com/maddevsio/i247/pull/562) configures workflow entry and role human contact.
+- Briefing — [PR #582](https://github.com/maddevsio/i247/pull/582) derives owners and publication timing; no expression engine is added.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

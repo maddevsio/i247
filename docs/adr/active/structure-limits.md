@@ -3,7 +3,7 @@ id: "structure-limits"
 title: "Structure limits without suppressions"
 status: "accepted"
 date: "2026-11-12"
-tags: ["structure", "verification"]
+tags: ["structure", "verification", implementation-bound]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/167"]
 supersedes: []
@@ -34,3 +34,5 @@ superseded_by: null
 
 - Behavior and assertions — preserve with 100% coverage.
 - Health report — add and explain metric discrepancy in #167.
+
+- implementation-bound (TS/Node) — Go: replace ESLint enforcement with Go tooling while preserving the accepted limits unless a later decision changes them.

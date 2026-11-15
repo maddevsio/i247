@@ -6,6 +6,7 @@ date: 2026-11-14
 tags:
   - t3
   - cli
+  - language-neutral
 decided_by: product owner
 issues:
   - https://github.com/maddevsio/i247/issues/434
@@ -36,3 +37,8 @@ superseded_by: null
 
 - Implementation — this records permission and scope; scheduler and message-delivery implementation require separate tasks.
 - Launch scope — the earlier launch deferral remains in force; no scheduler, agent loop or UI is added here.
+- Shipped digests — [PR #469](https://github.com/maddevsio/i247/pull/469) implements external sensor delivery.
+- Foreground loop — [PR #557](https://github.com/maddevsio/i247/pull/557) adds periodic sensor passes.
+- Retained deferral — CLI agent launch stays deferred; see [sensor digests](external-sensor-digests.md).
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

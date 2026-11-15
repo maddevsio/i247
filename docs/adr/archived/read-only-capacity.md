@@ -5,6 +5,7 @@ status: superseded
 date: 2026-11-12
 tags:
   - capacity
+  - language-neutral
 decided_by: product owner
 issues:
   - https://github.com/maddevsio/i247/issues/290
@@ -34,3 +35,5 @@ superseded_by: "ordered-throttle-remedies"
 - Provider probes — keep read-only.
 - Claude consume endpoint — do not call.
 - Unknown data — preserve as unknown.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.
