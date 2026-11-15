@@ -89,3 +89,19 @@ it('enforces triage role and active assignment and prints the supervisor line', 
   state.assignment = null;
   expect(() => recordTriage(config, actors.coordinator, { requestId: 'x', decision: 'keep', reason: 'x' }, state, settings, after)).toThrow('Active implementer');
 });
+
+// #563: review and acceptance on 1b114598 were renewed after the 6ad46029 main merge.
+it('counts the published review and acceptance rechecks in the #563 history once per passed decision', () => {
+  const state = canonicalState();
+  const previous = '1b114598b7147406750d8eb1b5313ecd16e7928b';
+  const merged = '6ad460295df57d1d35c836560b43a23be325c9d3';
+  decision(state, 'review-before-merge', 'passed', later, previous);
+  decision(state, 'acceptance-before-merge', 'passed', later, previous);
+  state.decisions.at(-1)!.purpose = 'acceptance';
+  state.decisions.at(-1)!.role = 'acceptor';
+  decision(state, 'review-recheck', 'passed', after, merged);
+  decision(state, 'acceptance-recheck', 'passed', after, merged);
+  state.decisions.at(-1)!.purpose = 'acceptance';
+  state.decisions.at(-1)!.role = 'acceptor';
+  expect(sinkingSignal(state, limits, Date.parse(after))).toMatchObject({ externalReturns: 2, line: expect.stringContaining('2 external') });
+});

@@ -29,9 +29,9 @@ const outcomeRows = z.array(z.strictObject({
   .refine(rows => rows.some(row => row.requiredForDelivery), 'At least one delivery criterion required');
 
 export const sinkingThresholds = z.strictObject({
-  ownReturns: z.number().int().positive().default(3),
-  externalReturns: z.number().int().positive().default(3),
-  ageHours: z.number().positive().finite().default(6),
+  ownReturns: z.number().int().positive().default(3).meta({ operational: true }),
+  externalReturns: z.number().int().positive().default(3).meta({ operational: true }),
+  ageHours: z.number().positive().finite().default(6).meta({ operational: true }),
 });
 export const configSchema = z.strictObject({
   version: z.literal(1).describe('Configuration format version.'),

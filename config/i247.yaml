@@ -7,6 +7,7 @@ projects:
     operational: { driver: github-variables }
     handover: { driver: github, issue: 461 }
     ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
+    sinking: { ageHours: 2, ownReturns: 2, externalReturns: 2 }
     root: ..
     priorities:
       - { name: critical, rank: 100, urgentMessages: true, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true }

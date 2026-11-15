@@ -254,3 +254,16 @@ it('allows a host command override only when scheduling is configured', () => {
   expect(config.projects.example.scheduling.command).toEqual(['t3']);
   expect(() => policy.applyOperational(config, 'example', { 'scheduling.command': [] })).toThrow();
 });
+
+it('lets the supervisor tune each configured sinking threshold without changing tracked values', () => {
+  const s = scenario();
+  s.config.projects.example.sinking = { ageHours: 6, ownReturns: 3, externalReturns: 3 };
+  fs.writeFileSync(s.file, yaml.stringify(s.config));
+  const tracked = fs.readFileSync(s.file, 'utf8');
+  for (const key of ['sinking.ageHours', 'sinking.ownReturns', 'sinking.externalReturns']) {
+    runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'supervisor',
+      '--session', 'actual', '--key', key, '--value', '2'], () => {});
+  }
+  expect(configFile.loadConfig(s.file).projects.example.sinking).toEqual({ ageHours: 2, ownReturns: 2, externalReturns: 2 });
+  expect(fs.readFileSync(s.file, 'utf8')).toBe(tracked);
+});
