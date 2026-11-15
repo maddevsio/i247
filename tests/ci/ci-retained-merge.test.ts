@@ -36,7 +36,7 @@ it('retains a full-tuple green for the unchanged head while delivery still requi
   expect(ciNext(f.observe(), 'feature', '17')).toMatchObject({ state: 'verified-green', command: null });
   const strict = ciSnapshot(f.config, { ...f.request, allowPreviousBase: false });
   expect(strict).toMatchObject({ status: 'stale', reason: 'merge_result_base_stale' });
-  expect(ciNext(strict, 'feature', '17')).toMatchObject({ command: null, next: expect.stringContaining('guarded deliver') });
+  expect(ciNext(strict, 'feature', '17')).toMatchObject({ command: null, next: expect.stringContaining('deliver refreshes base CI') });
   f.run.display_title = mergeResultTitle('17', merge, head, base, false);
   expect(f.observe().status).toBe('success');
 });

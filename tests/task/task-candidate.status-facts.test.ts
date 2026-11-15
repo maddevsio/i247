@@ -156,5 +156,5 @@ it('leaves stale-base CI to guarded delivery instead of requesting a coordinator
   const c = candidate();
   c.config.delivery = { freshness: 'merge-result' };
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
-  expect(c.project().next).toContain('Guarded deliver obtains current-base CI only for its selected candidate');
+  expect(c.project().next).toBe('coordinator: run guarded deliver (refreshes base CI)');
 });
