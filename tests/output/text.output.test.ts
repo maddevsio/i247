@@ -240,10 +240,9 @@ it('keeps verdict distinctions and configured criterion labels without claiming 
   expect(renderTask(status, { project: 'example', config: 'config' })).toContain('decisions: CUSTOM Needs changes');
   const pr = prStatus(config, observer.observePr(config, 17));
   const row = pr.rows[0];
-  pr.rows = ['TASK-RESULT', 'TASK-CHECK', 'TASK-REVIEW', 'TASK-ACCEPTANCE', 'CUSTOM'].map((id, index) => ({ ...row, id, verdict: index === 0 ? 'passed' : 'unknown' }));
+  pr.rows = ['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW', 'TASK-ACCEPTANCE', 'CUSTOM'].map((id, index) => ({ ...row, id, verdict: index === 0 ? 'passed' : 'unknown' }));
   const original = JSON.stringify(pr);
   expect(renderPr(pr, null)).toContain('summary: result ✅ aaaaaaa · CI ❔ missing · review ❔ missing · acceptance ❔ missing · CUSTOM ❔ missing');
-  expect(renderPr(pr, null)).not.toContain('criteria: TASK-RESULT');
   expect(JSON.stringify(pr)).toBe(original);
 });
 

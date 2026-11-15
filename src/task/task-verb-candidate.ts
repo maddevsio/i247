@@ -6,7 +6,7 @@ import { github } from '../pr/pr-observation.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 
 import type { VerbContext } from './task-verb-context.js';
-import { hash, receiptCommand, positive, type OwnedVerbInput } from './task-verb-input.js';
+import { hash, positive, type OwnedVerbInput } from './task-verb-input.js';
 
 export function prepareVerbCandidate(context: VerbContext, input: OwnedVerbInput, checkout?: string, progress?: (message: string) => void) {
   const { decision, actor, settings, candidateFacts } = context;
@@ -29,7 +29,7 @@ function rejectChangedHead(context: CandidateContext) {
     for (const receipt of state!.requests) {
       if (!receipt.publication) continue;
       const originalHead = receipt.publication.sha;
-      const originalSemantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : receiptCommand(input.command) }, head: originalHead, generation: assignment!.id });
+      const originalSemantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: originalHead, generation: assignment!.id });
       if ((receipt.id.startsWith(`verb-${originalSemantic}-`) || receipt.id.startsWith(`comment-verb-${originalSemantic}-`)) && originalHead !== pull.head.sha) {
         throw new VerbRefusal(`head changed since the original request (${originalHead} → ${pull.head.sha}); re-check the new head`);
       }

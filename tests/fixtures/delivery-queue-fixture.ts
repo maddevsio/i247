@@ -21,7 +21,7 @@ export function add(number: number, labels: string[] = [], at = bodyTime) {
   state.assignment!.scope = outcomes.map(row => row.id);
   state.progress = { sha: candidateSha, reason: 'Done', next: 'Decide', trigger: 'Review', evidence: [taskUrl(number)], slices: [], at,
     requirementsHash: state.requirements.hash, role: 'implementer', sessionId: 'builder', assignmentId: state.assignment!.id, operationId: 'result', workCycle: 1,
-    outcomes: [{ id: 'TASK-RESULT', verdict: 'passed', summary: 'Done', evidence: [taskUrl(number)] }] };
+    outcomes: [{ id: 'TASK-IMPL', verdict: 'passed', summary: 'Done', evidence: [taskUrl(number)] }] };
   for (const [role, purpose, scope] of [['reviewer', 'review', 'TASK-REVIEW'], ['acceptor', 'acceptance', 'TASK-ACCEPTANCE']]) {
     state.decisionAssignments.push({ ...state.assignment!, id: role, owner: role, role, sessionId: role, scope: [scope] });
     state.decisions.push({ id: role, pr: number, assignmentId: role, purpose, role, sessionId: role, sha: candidateSha, requirementsHash: state.requirements.hash, workCycle: 1, scope: [scope], verdict: 'passed', evidence: [taskUrl(number)], reason: 'Independent proof', at, revokedAt: null });

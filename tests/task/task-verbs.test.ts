@@ -70,7 +70,6 @@ it('retains progress across publication failure and resumes the same command aft
   expect(() => run('task-impl', { pr: 17, summary: 'Done' })).toThrow('Publication pending');
   const interrupted = verbState.f.state();
   const id = interrupted.requests.at(-1)!.id;
-  interrupted.requests.at(-1)!.command!.verb = 'task-result';
   verbState.f.setState(interrupted);
   verbState.f.hook();
   expect(run('task-impl', { pr: 17, summary: 'Done' }).requestId).toBe(id);

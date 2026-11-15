@@ -22,12 +22,12 @@ export const body = header('—');
 export function owned(number: number, stage = 0) {
   const state = ownerGithubFixture.canonicalState(number);
   state.requirements = { algorithm: 'sha256', hash: createHash('sha256').update(body).digest('hex'), snapshot: body };
-  state.assignment!.scope = ['TASK-RESULT'];
+  state.assignment!.scope = ['TASK-IMPL'];
   state.assignment!.owner = `implementer-${number}`;
   if (stage > 0) {
     state.progress = { sha: ownerFixture.candidateSha, requirementsHash: state.requirements.hash, role: 'implementer', sessionId: state.assignment!.sessionId,
       assignmentId: state.assignment!.id, operationId: 'result', workCycle: 1, at: ownerGithubFixture.bodyTime, reason: 'Implemented', next: 'Review', trigger: 'CI', evidence: [ownerGithubFixture.taskUrl(number)], slices: [],
-      outcomes: [{ id: 'TASK-RESULT', verdict: 'passed', summary: 'Done', evidence: [ownerGithubFixture.taskUrl(number)] }] };
+      outcomes: [{ id: 'TASK-IMPL', verdict: 'passed', summary: 'Done', evidence: [ownerGithubFixture.taskUrl(number)] }] };
     receipt(state, 'result');
   }
   for (const purpose of ['review', 'acceptance'] as const) {
