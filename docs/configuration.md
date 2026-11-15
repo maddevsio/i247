@@ -201,3 +201,105 @@ asking requires `ask`. Integrations use `resolveHumanContact(config, roleId)`
 from `src/config/human-contact.ts` with the trusted caller's role.
 Briefings show the configured entry and resolved contact mode in JSON and text,
 including independent decision briefings.
+
+## Project configuration and briefing context
+
+The live config at `config/i247.yaml` targets this repository. See
+[operational stores and config commands](operational-config.md). For your own target, copy
+`examples/factory.yaml`, set its project root, GitHub repository, body writer,
+CI workflow/checks and agent profiles, then pass `--config path/to/config.yaml`
+and its project key as `PROJECT` to each command. Roots resolve relative to
+the config file; see the [two-target example](../examples/two-target.yaml).
+
+## Shared and role-specific context
+
+The live default config is [config/i247.yaml](../config/i247.yaml). For another
+repository, copy it and set the project root, repository, body writer, CI workflow,
+roles and profiles. Roots are relative to the config file. Pass `--config path`
+and the same `PROJECT` to each project command. The
+[two-target example](../examples/two-target.yaml) shows separate projects.
+Both examples use `claude` / `claude-opus-5-5` for the coordinator profile.
+Both examples define a separate `supervisor` profile on the same provider/model.
+Bootstrap lists the role's commands and context; it does not claim an assignment.
+
+Project `context` accepts optional reserved keys and named documents:
+
+```yaml config=projects.example
+context:
+  entry: README.md
+  directory: docs
+  architecture: docs/architecture.md
+```
+
+Set either reserved key, both, or neither. Paths resolve relative to the project
+root and must exist; `entry` and named documents must be files, `directory` must
+be a directory. Briefing lists the entry to read first, the directory for further
+context on demand, then named documents; it does not inline file contents.
+
+Roles can append an optional `roles.<role>.context` list to shared context:
+
+```yaml config=roles.implementer
+context:
+  - path: docs/worker-protocol.md
+    section: Worker protocol
+    why: Follow the assigned implementation and verification route.
+```
+
+Briefing includes shared context first, then only the selected role's entries in
+list order. Omitted or empty lists add nothing. Each list allows at most 32 entries;
+file paths (1–1024 characters) resolve against each project root and must be files.
+`why` is required (1–200 characters); optional `section` (1–120 characters)
+labels a section without checking its contents. These limits apply after trimming.
+There is no selection by task type or stage.
+
+Projects may set `supervisor: { threadId: <T3-thread-id> }` to name the supervisor
+role channel for coordinator blocking questions. Coordinator briefing reports an
+unconfigured channel explicitly; delivery authority remains configured separately.
+See the [transport workaround](coordinator-entry.md#tool-cancellation) for
+cancelled tool calls and [Communication](principles.md#communication) for
+role and channel languages.
+
+Supervisor startup and operating guidance comes from
+`i247 briefing --role supervisor --project i247`.
+Optional `projects.<project>.supervision.maxActiveImplementers` (positive integer)
+and `featureFreeze` (boolean) declare owner policy for that briefing; omitted
+values remain unknown. They guide supervision and do not add assignment enforcement.
+The [supervisor briefing decision](adr/active/supervisor-briefing-owns-startup-and-supervision-guidance.md)
+records the single source and delivery requirement.
+
+## Role candidates
+
+Roles may declare ordered `candidates` directly from the provider's model pool;
+no named candidate profile is required. Optional `effort` passes through to the launch hint:
+
+```yaml config=roles.implementer
+candidates:
+  - { provider: codex, model: gpt-6.1-sol, effort: high }
+  - { provider: opencode, model: opencode-go/deepseek-v4.1-flash }
+```
+
+`task-assign` returns a `launch` object in JSON and a launch hint in text. It
+selects the first candidate with fresh, complete provider quota above every
+observed window's `belowPercent` threshold (equality is eligible). Observed
+windows without an explicit rule inherit the provider's highest entry threshold;
+missing configured windows remain unknown.
+A provider crossing a threshold is skipped until that window resets; this
+cooldown persists in the existing project-local throttle store across commands.
+All observed provider windows participate, including OpenCode monthly quota;
+the latest-reset exhausted window binds the reported provider cooldown.
+After reset, fresh observed quota is required before preferring that provider again.
+Missing policy, stale observations, incomplete pools and expired windows stay
+unknown and are skipped. If all candidates are exhausted or unknown, assignment
+still proceeds with an explicit notice for the coordinator to choose a launch.
+Provider observations do not prove model-specific availability. Roles without
+candidates keep their configured profile. Coordinator and supervisor stay on Claude;
+OpenCode candidates currently apply only to implementer, pending reviewer quality evidence.
+
+## Inspecting the effective configuration
+
+Use `i247 <verb> --help` / `--schema` for commands.
+`i247 config reference --format text|md|html` renders a compact configuration
+reference from the current schema; `i247 config show --project i247` shows
+effective operational values. See the [commented example](../examples/factory.yaml),
+[config schema](../src/config/config.ts) and [workflow](../.github/workflows/check.yml).
+Generated reference documents are not committed or generated during delivery.

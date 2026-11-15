@@ -38,18 +38,26 @@ it('dry-runs changed digests without advancing state and filters sensor audience
   } finally { directory.remove(); }
 });
 
-it('records uncertain delivery before sending and refuses automatic retry', async () => {
-  const { config, directory, set } = scheduleFixture();
+it.each(['threshold', 'changed'] as const)('retries an uncertain %s digest only when due, including after restart', async condition => {
+  const { config, directory, set } = scheduleFixture(condition);
+  config.projects.example.scheduling!.schedules.quota.audience = ['supervisor'];
   set(5);
-  const driver = { send: vi.fn(() => {
+  const log = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const driver = { send: vi.fn().mockImplementationOnce(() => {
     expect(files.readFileSync(directory.path + '/.state/schedule.json', 'utf8')).toContain('"failed":true');
     throw new Error('private subprocess output');
   }) };
+  const pass = (time: number) => runSchedules(config, 'example', false, { driver, now: () => time });
   try {
-    await expect(runSchedules(config, 'example', false, { driver })).rejects.toThrow('outcome unknown');
-    await expect(runSchedules(config, 'example', false, { driver })).rejects.toThrow('previous delivery outcome unknown');
+    await expect(pass(0)).rejects.toThrow('digest will retry at the next due interval');
+    expect((await pass(9999)).messages).toEqual([]);
     expect(driver.send).toHaveBeenCalledTimes(1);
-  } finally { directory.remove(); }
+    expect((await pass(10000)).messages).toHaveLength(1);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('retrying digest after uncertain delivery; duplicates possible'));
+    expect(files.readFileSync(directory.path + '/.state/schedule.json', 'utf8')).toContain('"failed":false');
+    expect((await pass(20000)).messages).toEqual([]);
+    expect(driver.send).toHaveBeenCalledTimes(2);
+  } finally { log.mockRestore(); directory.remove(); }
 });
 
 it('ignores numeric observation ages in custom sensor briefs', async () => {

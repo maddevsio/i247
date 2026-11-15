@@ -20,26 +20,28 @@ Write issues, PRs, review comments, commits and docs in the project's configured
    and open a PR to main with `Closes #N`. CI runs `make check`
    on the exact SHA; report the local result for that SHA. The gate requires 100% statements/branches/functions/lines,
    zero duplicates and zero dead code. No threshold changes or suppressions.
-5. Read CI guidance from `pr-check` or `ci-status`. Reuse exact-SHA green; wait for
+5. Observe CI at its configured workflow stage, following briefing and task-status
+   prerequisites. Read CI guidance from `pr-check` or `ci-status`. Reuse exact-SHA green; wait for
    pending CI. If no run exists, an authorized worker runs the suggested dispatch
    once. On failure read the `ci-status` brief, fix, run the configured local gate and push.
    Never cancel running PR checks by hand unless hung for more than 10 minutes;
    a new dispatch supersedes the old run automatically.
    Inspect failures before retrying. Status commands do not start CI.
-6. After CI succeeds, publish your own scoped result for the current PR head using
-   the linked command reference. For the standard “CI green; independent review; product
+6. Publish your own scoped result for the current PR head using the linked command
+   reference at the point shown by briefing: before independent decisions when
+   they precede CI, or immediately after CI succeeds for the default i247 process. For the standard “CI green; independent review; product
    acceptance” AC, use `status: in-progress` and
    `remaining: "[gates] CI green; independent review; product acceptance"` only
    when gates are the sole remaining work. Leave other pending work, including
    post-landing live measurements, unmarked. Publication exit 0 confirms readback, even while
    delivery is pending. Repeat the same meaning-only command after an uncertain
    publication; never replace an uncertain operation with a new request.
-7. An independent reviewer checks the PR against the active ADRs matched by
-   `i247 briefing --role reviewer --project example --issue N`, opening selected
-   decisions with `i247 adr show <id> --project example`, and publishes their own review and current-cycle decision
-   through the linked command reference. Independent product acceptance uses `decide` with configured verdicts and
-   guidance; assign acceptors after review passes. The author and coordinator
-   cannot supply specialist verdicts.
+7. Follow the configured workflow's stages, owners and prerequisites shown by
+   briefing and task-status. Each assigned independent decision owner reads their
+   role's briefing (including matched ADRs), checks the exact candidate and
+   publishes their own decision through the linked command reference. Use the
+   configured decision guidance and verdicts. The author and coordinator cannot
+   supply specialist verdicts.
 8. After independent decisions and CI, the authorized coordinator uses guarded
    delivery from the command reference. Resolve blockers with their owners.
    A changed head SHA needs current evidence and independent decisions again.
@@ -135,3 +137,26 @@ the previous tested commit does not prove the regenerated commit. Keep the
 head-bound result and independent decisions. Run `ci-status` with `--sha`, `--pr`
 and `--ref`, follow its explicit `ci-dispatch` suggestion if needed, then retry
 `deliver` after green. Do not repair managed metadata manually.
+
+## Example implementation route
+
+For example, after bootstrap, read issue 65 and its assignment with
+`i247 task-status --project example --issue 65 --format json`. Create a feature branch,
+make the change, run the configured local gate, push and open a PR to main with `Closes #65`.
+Use the [write command reference](task-verbs.md) to publish your result under the current assignment, then observe CI for the full
+pushed SHA. Run the suggested CI command once if no run exists; reuse green CI
+or wait for an existing run. Request independent review of that SHA. The reviewer
+starts the PR comment with `Review: APPROVE|CHANGES @ <sha>` and records their own
+assigned decision. Follow [worker protocol](worker-protocol.md) through
+acceptance, guarded merge and issue closure; a green check alone is not acceptance.
+
+Keep one writer per conflicting checkout, file set and PR body. Do not restart
+stopped workers. Use the actual assigned T3 thread ID as `SESSION`; role selection
+is a trusted local operator boundary, not authentication against shell users.
+
+## Observed CI and approved scope
+
+Read JSON status as the CI result; command exit success alone does not prove CI success. Configured contract selectors
+and required checks govern readiness. Supervisor handles current user-approved GitHub
+tasks and explicit manual reconciliation within the delegated product scope.
+See [coordinator entry](coordinator-entry.md) for routing policy.

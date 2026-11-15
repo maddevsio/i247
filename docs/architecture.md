@@ -212,3 +212,39 @@ with a fresh one (or start a second coordinator on a small task) at least daily
 and after briefing, AGENTS.md, worker-protocol or config-presentation changes.
 Review the sensor after each run and record the evidence and resulting fixes on
 the task issue. The canonical operational practice is in supervisor briefing.
+
+## Launcher, builds and installation locks
+
+The Node launcher executes compiled `dist` with source maps. In a checkout it
+compares the build's HEAD and dirty-tree content hash before execution and rebuilds
+on mismatch. Dependencies are checked only when the lockfile hash changes or the
+installed dependency marker is missing. Missing hash evidence forces an initial
+locked install; newer filesystem timestamps cannot authorize that admission.
+A waiter reuses dependencies only with a matching hash receipt written under the
+install lock after successful `npm ci`; the launcher cannot mint that receipt.
+The old launcher-owned stamp is ignored; `.state/dependencies-installed.json`
+records completed installs and cannot be promoted from marker timestamps. Make targets retain their automatic dependency
+preflight. `make setup` checks tools and authentication and forces a fresh install.
+Packages ship prebuilt dist and run without Git, tsx or a compiler; npm creates
+platform shims for the Node entry point, including Windows cmd/PowerShell shims.
+Concurrent launchers wait up to three minutes on the existing build lock, reporting
+one progress line, and reuse the completed build if its source stamp matches.
+Builds refuse source changes during compilation. Inspect
+an abandoned `.state/build.lock` before removing it and retrying. Diagnostics stay
+on stderr and command output stays on stdout.
+Installation uses a checkout-local Node directory lock under `.state/`;
+concurrent callers wait and recheck the dependency marker before installing.
+Setup holds its process group so surviving npm children retain exclusion after
+the installer exits. Abandoned holder records are recovered only once that group
+is gone, with the same recovery diagnostic.
+Linux and macOS are supported natively; Windows is supported through WSL.
+Shell entry points use POSIX sh; the Makefile requires GNU Make (on macOS,
+invoke `gmake` if the installed `make` is not GNU Make). Locking, timestamps and
+path handling use Node built-ins without GNU-only shell flags.
+CI keeps its explicit installation flow.
+
+## Side-effect and identity boundaries
+
+Trusted CLI startup role/session defines identity, never operation payloads.
+Commands enforce role, ownership and transitions. Persist state before side
+effects, retry explicitly, and never claim exactly-once external execution.

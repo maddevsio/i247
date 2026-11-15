@@ -97,3 +97,13 @@ cd /media/blitz/hdd/development/project-24-7
 This is an operator migration step after merge, not a development verification
 command. Regression tests exercise flat-current/grouped-release and the reverse
 with isolated filesystem fixtures and controlled process boundaries.
+
+## Live coordinator entry point
+
+Live coordinators must use a verified runtime, never a development checkout.
+Run `i247 harness-install --config /absolute/factory.yaml --ref origin/main` once;
+subsequent explicit updates use `harness-update` with the same arguments. These
+commands default to `~/.local/share/i247/runtime`; override
+`HARNESS_RUNTIME` for another location. Invoke live commands with
+`<runtime>/bin/i247 --config /absolute/factory.yaml ...`.
+See [runtime updates](harness-runtime.md).

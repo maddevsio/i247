@@ -9,7 +9,7 @@ All commands are existing factory commands; repository and T3 setup is manual.
 
 ## 1. Check prerequisites
 
-Install and authenticate the tools in the [README prerequisites](../README.md#prerequisites-and-quick-start).
+Install and authenticate the tools in the [README prerequisites](../README.md#prerequisites).
 From a clean factory checkout whose HEAD matches `origin/main`:
 
 ```sh

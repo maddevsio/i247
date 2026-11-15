@@ -1,3 +1,4 @@
+import { cliCommand } from '../runtime/cli-command.js';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { z } from 'zod';
@@ -22,7 +23,7 @@ export function readCodexLimits(beforeConsume?: BeforeConsume): Promise<Reading>
 function startCodex() {
   const env = { ...process.env };
   delete env.MAKEFLAGS; delete env.MFLAGS; delete env.MAKELEVEL;
-  return spawn('codex', ['app-server', '--listen', 'stdio://'], { cwd: tmpdir(), env, stdio: ['pipe', 'pipe', 'ignore'] });
+  return spawn(cliCommand(['codex'])[0], ['app-server', '--listen', 'stdio://'], { cwd: tmpdir(), env, stdio: ['pipe', 'pipe', 'ignore'] });
 }
 
 function startSession(resolve: (reading: Reading) => void, reject: (error: unknown) => void, beforeConsume?: BeforeConsume) {

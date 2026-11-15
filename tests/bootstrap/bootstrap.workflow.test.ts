@@ -1,0 +1,68 @@
+import { expect, it } from 'vitest';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { parseConfig } from '../../src/config/config.js';
+import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { renderBriefing } from '../../src/output/briefing.js';
+import { configuration } from '../fixtures/fixture.js';
+
+it.each([false, true])('briefs every role from the no-acceptor workflow (renamed: %s)', renamed => {
+  const config = readTrackedConfig('tests/fixtures/workflow-no-acceptor.yaml');
+  if (renamed) {
+    config.roles.dispatcher = config.roles.lead;
+    delete config.roles.lead;
+    config.topology.coordinator = 'dispatcher';
+    config.projects.compact.workflow!.entry!.roles = ['dispatcher', 'builder'];
+  }
+  // Review precedes CI in the observed alternative process.
+  const stages = config.projects.compact.workflow!.stages;
+  stages.build.criteria = ['TASK-IMPL'];
+  stages.inspect.transitions[1].to = 'ci';
+  stages.ci = { owner: { coordinator: true }, entry: ['Review passed'], output: 'CI evidence', terminal: false, criteria: ['TASK-CHECK'], transitions: [{ to: 'ship', when: 'CI passed' }] };
+  for (const role of Object.keys(config.roles)) {
+    const source = startupContext(parseConfig(config), role, 'compact');
+    const sequence = JSON.parse(source).decisionSequence;
+    for (const output of [source, renderBriefing(source)]) {
+      expect(output).not.toMatch(/acceptor|reviewer|assign review after results/i);
+      expect(output).toContain('inspect (inspector)');
+      expect(output).toContain(`ci (${config.topology.coordinator})`);
+      expect(output).toContain('ci when Approved');
+      expect(output).toContain('build when Changes requested');
+    }
+    expect(JSON.parse(source).validation.ci).toContain('before independent decisions');
+    expect(source).not.toContain('On CI success publish task-impl immediately');
+    if (role === 'builder') expect(renderBriefing(source)).toContain('before independent decisions');
+    expect(sequence.indexOf('inspect (')).toBeLessThan(sequence.indexOf('ci ('));
+    expect(sequence.indexOf('ci (')).toBeLessThan(sequence.indexOf('ship ('));
+    if (role !== config.topology.coordinator) expect(JSON.parse(source).communication).toContain(`your ${config.topology.coordinator}`);
+  }
+});
+
+it('preserves the configured i247 sequence and roles for every specialist', () => {
+  const config = readTrackedConfig('config/i247.yaml');
+  for (const role of Object.keys(config.roles)) {
+    const source = startupContext(config, role, 'i247');
+    const sequence = JSON.parse(source).decisionSequence;
+    const stages = ['implementation (implementer)', 'ci (implementer)', 'review (reviewer)', 'acceptance (acceptor)', 'delivery (coordinator)', 'done (coordinator)'];
+    for (const stage of stages) expect(sequence).toContain(stage);
+    expect(stages.map(stage => sequence.indexOf(stage))).toEqual(stages.map(stage => sequence.indexOf(stage)).sort((a, b) => a - b));
+    expect(renderBriefing(source)).toContain('acceptance when Review approves');
+    if (role === 'implementer') expect(JSON.parse(source).validation.ci).toContain('On CI success publish task-impl immediately.');
+  }
+});
+
+it('describes legacy decisions without inventing absent roles or stages', () => {
+  const config = configuration();
+  expect(JSON.parse(startupContext(config, 'coordinator', 'example')).decisionSequence).toContain('review (reviewer) → acceptance (acceptor)');
+  delete config.projects.example.githubReadiness;
+  expect(JSON.parse(startupContext(config, 'implementer', 'example')).decisionSequence).toContain('prerequisite order: none');
+});
+
+
+it('retains CI-first result guidance for workflows without independent decisions', () => {
+  const config = readTrackedConfig('tests/fixtures/workflow-no-acceptor.yaml');
+  const stages = config.projects.compact.workflow!.stages;
+  stages.build.transitions = [{ to: 'ship', when: 'Candidate ready' }];
+  delete stages.inspect;
+  const source = startupContext(parseConfig(config), 'builder', 'compact');
+  expect(JSON.parse(source).validation.ci).toContain('On CI success publish task-impl immediately.');
+});
