@@ -1,6 +1,6 @@
 # Policy migration inventory
 
-Companion to [the design](policies.md), AC-02 for #610. Baseline: `176276b1f16f335d2fed5996aadd6ac18925fee1`.
+Companion to [the design](policies.md), AC-02 for #610. Baseline: `2f1f309a8680d2dd31bcd4772899096cf6e0f751`.
 Inventory derived from all `src/bootstrap/*.ts` string/template AST nodes and both
 communication JSON catalogs, plus `config/i247.yaml`; source locations below refer
 to that baseline. Rows identify source occurrences, not copied canonical prose.
@@ -287,6 +287,38 @@ Reconcile against main again when each Go owner ports.
 | #614 compact/human channel formatter and timezone/language/format selection | channel-format | context | schedule,event | #642; #628 renderer contract | start: briefing renders session/config guidance; invalidate after relevant changes |
 | #610 supervisor bundling example | bundle-small-tasks | rule | briefing,turn(task-new,board) | #636 registration; #640 consumer | start: briefing renders session/config guidance; invalidate after relevant changes |
 | #591 dispatch-before-wait interim instruction | ci-dispatch-before-wait | rule | turn(ci-status) | #632; until observed #591 closed | at-delivery: verb/stage/event needs current binding, result or prerequisite facts |
+
+## Known delivery gaps after the #571 probe
+
+The [corrected post-landing probe](https://github.com/maddevsio/i247/issues/571#issuecomment-6901249248)
+ran the built CLI at `176276b1` and confirmed that all three agents saw the full
+briefing. Five of seven original divergences were fixed; detached checkout and
+limits/conflict-order planning remained partial. This supersedes the earlier
+claim that every probe saw only an output tail. Launcher rebuild-wait output
+crowding the briefing is a separate observed delivery concern, not the proven
+cause of the remaining checklist gaps.
+
+The following rows are **known delivery gaps**, not missing implementations of
+all underlying checks. #571's landed tool rules remain current in the table
+above. The [supervisor carry-forward](https://github.com/maddevsio/i247/issues/571#issuecomment-6901328163)
+assigns the immediate text-briefing/probe fixes to [#649](https://github.com/maddevsio/i247/issues/649).
+The Go units below retain that obligation when their owning slices port; #610
+adds documentation only. A future #649 fix is not marked shipped without its
+landing and live-probe evidence.
+
+| Probe gap / current source | Unit / kind | Required replacement | Go owner / immediate follow-up | Freshness: delivery point + reason |
+| --- | --- | --- | --- | --- |
+| (a) Decision agents plan exact-head review with --checkout, but omit git switch --detach SHA; task-checkout.ts already validates detached candidate binding | decision-checkout / check plus addressed command context | Render the concrete detach command from the current candidate SHA and verified worker worktree; include it before the review/decision command | #636 predicate and command unit; #640 briefing consumer; #649 short-line/live probe | at-delivery: stage-entry or review/decide notice must target the actual candidate and checkout |
+| (b) Implementer's task-impl plan omits the notes limit; pr-body-input.ts already owns configured publication limits | publication-limits / check plus addressed rule | Render githubReadiness.prBody.notesLimit or the publisher's owning default, currently 400 in the probe; keep it distinct from the reviewer's 16000-character decision-notes limit | #638 publication limit; #636 task-impl route; #640 consumer; #649 briefing/probe | at-delivery: task-impl notice must report its actual configured limit; startup guidance renders the same binding |
+| (c) Implementer's plan omits merge-main → CI → task-impl → narrow independent re-check; ci-recovery-guidance.ts already carries this recovery hint | ci-failure-recovery / rule | Render observed default branch and configured local check: integrate base/conflict resolution → local check → push → dispatch once per ci-status hint → green exact-candidate CI → task-impl → narrow re-check | #632 CI recovery unit; #636 result/review route; #640 consumer; #649 briefing/probe | at-delivery: conflict/CI-return event or verb notice needs the current branch, candidate and workflow prerequisites |
+| (d) Generic acceptance-packets wording in bootstrap-guidance.ts policyGuidance still reaches implementer although acceptance is off | scope-decision-owner / context, workflow-applicable | Render scope routing from deliveryAuthority; include acceptance-packet routing only when the resolved workflow actually requires a configured product-acceptance decision; otherwise omit that clause and state no acceptance decision for the role | #628 applicability; #636 workflow/decision facts; #640 briefing consumer; #649 immediate fix | start: briefing derives addressed decision guidance from current workflow; invalidate on workflow/config changes |
+| Launcher rebuild/wait progress can crowd the briefing out of the agent's view; distinct from the corrected full-output probe | briefing-delivery-budget / context | Keep stdout briefing complete and bounded, use short stderr build/wait notices, order role-relevant rules first and point to detail sections; do not infer truncation solely from an incomplete checklist | #627 launcher/command contract; #628 budget renderer; #640 consumer; #649 delivery/probe | at-delivery: each briefing invocation must fit the actual output channel even during rebuild |
+
+Acceptance is disabled in the current factory workflow. Scope questions still go
+to the configured decision owner; that routing does not itself create a product
+acceptance stage. Unit applicability and rendered wording must follow the same
+resolved workflow used by tool admission. Closure evidence for these gaps belongs
+to #649's tests and live probe, not to this migration-map entry.
 
 ## Prose duplicates and their single-source replacements
 
