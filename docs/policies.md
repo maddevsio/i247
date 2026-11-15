@@ -245,15 +245,19 @@ render: { id: flow, version: 1, maxBytes: 400 }
 
 #643 consumes board observations (#616), including green-without-decision-assignee
 age, approved-undelivered age, ready-unassigned count, implementer slots and idle
-runner counts. At or past the configured age, waiting work with available capacity
+runner counts. Beyond the configured age, waiting work with available capacity
 marks `actNow`; ready work needs at least `readyCount` and a known free slot.
 Missing capacity is unknown, not available. Fixture: two green PRs without review
 owners for 21m, two idle of four runners and two ready tasks/free slots:
-`flow: 2 PRs green >=20m without reviewer (#609 #611) · 2/4 runners idle · 2 ready
+`flow: 2 PRs green >20m without reviewer (#609 #611) · 2/4 runners idle · 2 ready
 unassigned · act-now=yes`. Human: `Work waiting\n2 PRs need review: #609, #611.
 2 runners idle; 2 tasks ready. Action needed.` No waiting work means no threshold
 digest; explicit reads may still report quiet state. Reuse board facts without
-extra polling. #644 owns due/threshold delivery, never assignment.
+extra polling. #616 is already landed: today’s collector uses one
+`waitingMinutes` setting and the configured numeric count thresholds; the
+separate duration/count params above describe a proposed unit representation.
+Runner slots are a board-derived estimate, not a pool-health observation.
+#644 owns due/threshold delivery, never assignment.
 
 ```text
 id: ci-dispatch-before-wait

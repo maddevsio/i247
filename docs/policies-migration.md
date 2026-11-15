@@ -1,6 +1,6 @@
 # Policy migration inventory
 
-Companion to [the design](policies.md), AC-02 for #610. Baseline: `da1098322c556b6f224e78da0caf04baf211494d`.
+Companion to [the design](policies.md), AC-02 for #610. Baseline: `4d420be00f4d220e8ff21a8afee6364bfe084a87`.
 Inventory derived from all `src/bootstrap/*.ts` string/template AST nodes and both
 communication JSON catalogs, plus `config/i247.yaml`; source locations below refer
 to that baseline. Rows identify source occurrences, not copied canonical prose.
@@ -166,15 +166,19 @@ text. `all`, coordinator and supervisor applicability is retained via topology.
 
 ## Configuration and imported guidance
 
-Current explicit sensor keys are **startup-friction** and
+Current explicit sensor keys are **flow**, **startup-friction** and
 **coordinator-turn-rate**. `capacity` is additionally configured by schedule
 reference; include it even though there is no `sensors.capacity` override.
-Host-load and flow are pending additions described below, not invented baseline keys.
+Flow (#616) landed as `f5138248180f13b2af0f92fd135fd32d23593cbb`.
+Host-load remains a pending addition described below. #571 and #606 were still
+unlanded at this baseline; #614 had not started.
 
 | Config path / source | Unit | Kind | Delivery | Owner |
 | --- | --- | --- | --- | --- |
+| projects.i247.sensors.flow (coordinator audience, waitingMinutes 20; greenWaiting/decidedWaiting/readyWaiting above 0) | flow | sensor | schedule(flow), explicit sense | #643 |
 | projects.i247.sensors.startup-friction (command, audience, maxGroupMessages above 30) | startup-friction | sensor | schedule(act-now), explicit sense | #643 |
 | projects.i247.sensors.coordinator-turn-rate (audience) | coordinator-turn-rate | sensor | explicit sense; schedule when configured | #643 |
+| scheduling.schedules.flow (interval 300s, sensors flow, coordinator audience, threshold) | flow | sensor | schedule(flow) | #643 unit, #644 delivery |
 | scheduling.schedules.quotas.sensors capacity, interval 900s, changed, audiences | capacity | sensor | schedule(quotas) | #634 collector, #643 unit, #644 delivery |
 | scheduling.schedules.act-now startup-friction, interval 900s, threshold | startup-friction | sensor | schedule(act-now) | #643 unit, #644 delivery |
 | operatingRules.head-contains-main text/appliesTo/until/source | head-contains-main | rule | briefing,turn(deliver),handover | #641 |
@@ -228,6 +232,25 @@ the owning source rather than copied into this inventory.
 | cli/command-catalog.ts roleCommands, decisionNotesGuidance | command-route, decision-notes | context/rule | briefing,turn | #627 descriptors, #636 decision notes |
 | config/operating-rules.ts operatingRules rendering/state/expiry; config/policy.ts nondefault value projection | operating-rule adapters / rule; policy-values / context | rule/context | briefing,handover | #628 definitions, #640 consumer |
 
+
+### Landed flow sensor (#616)
+
+The current `src/sensors/flow.ts` owns `flowFacts`, `waitingPull`, `flowSensor`
+and `flowBrief`: one board projection, no extra CI/runner/task polling. Map all
+of these to `flow` / sensor / explicit sense and threshold schedule / #643,
+with #640 supplying board facts and #644 owning schedule delivery.
+
+Its current age comparison is strictly greater than `waitingMinutes` (20 in
+this factory), using the latest CI/decision timestamp for PRs and task updated
+time for ready work. Decision-assigned PRs are excluded. Required passed
+readiness rows identify decided PRs waiting for delivery. Ready counts require
+a known positive free implementer slot count. Runner slots are configured
+capacity less observed running board jobs, not a live runner-health probe.
+The canonical brief includes green/decided/ready counts, PR references, idle
+runner slots and free implementer slots; missing slot ceilings render unknown.
+`at:` remains the unlanded #606 extension, so action-time flow delivery stays
+a future obligation rather than a claim about current configuration.
+
 ## Concurrent working-rule deltas
 
 These are explicit migration obligations alongside the baseline, not claims that
@@ -245,7 +268,6 @@ ports. #571's reviewed candidate is PR #631 at
 | #571 decision-notes.ts notes diagnostics; pr-body-input.ts summary/notes limits | publication-limits | check | turn(decide,task-impl) | #636 decisions, #638 PR presentation |
 | #571 ci-recovery-guidance.ts conflict path integration → local check → push → dispatch once → green CI → task-impl → narrow re-check | ci-failure-recovery | rule | turn(ci-status),event(returned) | #632 |
 | #606 PR #637 host-load builtin, generic sensors.at and verb notices, shared schedule brief | host-load-launch | sensor | turn(task-assign,board),schedule | #643; #644 delivery |
-| #616 flow pending green/decision/delivery/ready-slot/idle-runner observations | flow | sensor | turn(board,task-assign),schedule(threshold) | #643; #640 board facts; #644 delivery |
 | #614 compact/human channel formatter and timezone/language/format selection | channel-format | context | schedule,event | #642; #628 renderer contract |
 | #610 supervisor bundling example | bundle-small-tasks | rule | briefing,turn(task-new,board) | #636 registration; #640 consumer |
 | #591 dispatch-before-wait interim instruction | ci-dispatch-before-wait | rule | turn(ci-status) | #632; until observed #591 closed |
