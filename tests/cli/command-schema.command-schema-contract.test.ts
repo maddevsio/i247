@@ -14,7 +14,7 @@ it('preserves the safe-integer boundary in emitted JSON Schema and runtime valid
 });
 
 const proseCases = [
-  ['task-new', { project: 'i247', title: 'Task' }, 'input-file'],
+  ['task-new', { project: 'i247', title: 'Task', state: 'auto' }, 'input-file'],
   ['task-edit', { project: 'i247', issue: '287', state: 'auto' }, 'input-file'],
   ['review', { project: 'i247', issue: '287', pr: '327', verdict: 'approve' }, 'notes'],
   ['decide', { project: 'i247', issue: '287', pr: '327', verdict: 'accept' }, 'notes'],

@@ -16,10 +16,10 @@ import { requireCliOptions, type CliContext } from './cli-input.js';
 
 export function showCommandHelp(context: CliContext) {
   const { values, positionals, name, output } = context;
-  if (!values.config || !values.project || positionals.length !== 2) throw new VerbRefusal('command-help requires config, project and command');
+  if (!values.config || !values.project || !values.role || positionals.length !== 2) throw new VerbRefusal('command-help requires config, project, role and command');
   const config = loadConfig(values.config);
   if (!Object.hasOwn(config.projects, values.project)) throw new VerbRefusal('Unknown project');
-  const result = commands.commandHelp(config, values.role ?? config.topology.coordinator, name!, values.project, values.config);
+  const result = commands.commandHelp(config, values.role, name!, values.project, values.config);
   output(result, () => cliOutput.renderHelp(result));
   return;
 

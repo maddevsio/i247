@@ -223,8 +223,8 @@ Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
 `ready` before any write. Decision assignments retain their existing rules.
 `task-new` requires explicit `--priority <configured-name>` unless `--state backlog`;
 backlog without priority leaves the native Priority field unset. `--state ready` is a creation alias
-for `auto`. `task-new` defaults to `--state auto`; `task-edit` requires an explicit
-`--state auto|backlog` on every edit. State is an enumeration, not a flag.
+for `auto`. `task-new` and `task-edit` require an explicit
+`--state auto|backlog` on every request. State is an enumeration, not a flag.
 Auto computes ready/waiting from dependencies; backlog
 sets only backlog. Edits preserve unrelated labels and set exactly one state label.
 Backlog is never promoted by `task-ready` or delivery of a dependency.

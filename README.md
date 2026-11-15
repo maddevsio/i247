@@ -132,6 +132,11 @@ Long commands report phases, elapsed time and wait heartbeats on stderr. Use
 `--quiet` to suppress progress, including dependency installation; for Make setup
 use `I247_QUIET_PROGRESS=1 make setup`. Stdout and JSON results stay unchanged.
 
+Use `i247 help --role implementer` for role-relevant tools and stage guidance,
+or `i247 help --all` for the full catalog. `command-help` requires an explicit role.
+Task creation requires explicit `--state auto|backlog` (`ready` remains an alias for `auto`).
+The [CLI audit](docs/cli-audit-442.md) records retained defaults and remaining parity work.
+
 Commands print compact text by default; use `--format json` for complete machine-readable facts.
 `--format brief` and `--format markdown` are text aliases. `briefing` replaces the former bootstrap command.
 
@@ -146,7 +151,7 @@ issue, PR and SHA values with your assigned task and candidate.
 | --- | --- |
 | `i247 briefing --role implementer --project example` | Read role and project context |
 | `i247 finding --project example --role coordinator --session actual-thread-id --class race --title "Defect" --input-file finding.md` | Record a factory finding or append an occurrence |
-| `i247 task-new --project example --role coordinator --session actual-thread-id --title "Bounded task" --input-file task.md --priority medium` | Create a task through the validated template |
+| `i247 task-new --state auto --project example --role coordinator --session actual-thread-id --title "Bounded task" --input-file task.md --priority medium` | Create a task through the validated template |
 | `i247 task-status --project example --issue 65` | Read owner, blockers and next action |
 | [Meaning-only write commands](docs/task-verbs.md) | Assign, start, report, review, release and deliver |
 | `i247 decide --project example --role acceptor --session thread --issue 65 --pr 123 --verdict accept --notes notes.md` | Publish the role’s configured independent decision |
