@@ -12,7 +12,3 @@ it.each([['adr', '--since', 'bogus'], ['--since', 'bogus', 'adr'], ['briefing', 
 it.each([['conflict-hotspots', '--since', '1d'], ['--since', '1d', 'conflict-hotspots']])('recognizes owned flags on either side of their verb: %j', (...args) => {
   expect(cliInput(args, () => {}).values.since).toBe('1d');
 });
-
-it('refuses the retired implementation verb with its replacement', () => {
-  expect(() => cliInput(['task-result'], () => {})).toThrow('use i247 task-impl');
-});

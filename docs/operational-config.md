@@ -27,7 +27,8 @@ unknown `I247_` variables and invalid values refuse rather than falling back.
 GitHub variable reads use the shared metered transport with pagination.
 Read/write permissions for Actions repository variables are required.
 
-Operational keys include configured `supervision.maxActiveImplementers` and
+Operational keys include `capacity.github.reserve` and `capacity.github.graphqlReserve`,
+plus configured `supervision.maxActiveImplementers` and
 `supervision.featureFreeze` owner policy for the supervisor briefing, plus configured `supervisor.threadId` and
 `deliveryAuthority.threadId` routing addresses, `ci.runners`, `ci.precedence`, each configured provider's
 `capacity.throttle.providers.<provider>.spendCredits` and `.windows`, plus

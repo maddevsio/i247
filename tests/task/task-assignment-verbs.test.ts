@@ -1,6 +1,13 @@
 import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as githubProcess from '../../src/github/github-process.js';
+import * as fs from 'node:fs';
+import * as yaml from 'yaml';
+import { operationalScenario } from '../fixtures/operational-config-fixture.js';
+import { runCli } from '../../src/cli/cli.js';
+import * as configFile from '../../src/config/config-file.js';
+import * as graphql from '../../src/github/github-graphql.js';
+import * as released from '../../src/github/writer-release.js';
 import * as ownerTaskStatus from '../../src/task/task-status.js';
 
 
@@ -32,13 +39,29 @@ it('reconciles changed requirements only for the owner and retains explicit retr
 
 
 
-it('enforces only the assigning project reserve and permits equality and unknown', () => {
-  const core = { remaining: 999, limit: 5000, resets_at: '2026-11-11T14:33:00Z' };
-  vi.mocked(githubProcess.githubCore).mockReturnValue(core);
-  expect(() => assign()).toThrow('GitHub reserve: 999 left < 1000, resets 14:33');
+it.each(['reserve', 'graphqlReserve'] as const)('uses operational %s overrides for assignment and restores tracked admission on unset', key => {
+  const s = operationalScenario();
+  verbState.f.config.projects.example.operational = s.config.projects.example.operational;
+  fs.writeFileSync(s.file, yaml.stringify(verbState.f.config));
+  const tracked = fs.readFileSync(s.file, 'utf8');
+  vi.spyOn(released, 'requireReleasedWriter').mockReturnValue();
+  const quota = { remaining: 999, limit: 5000, resets_at: '2026-11-11T14:33:00Z' };
+  vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(key === 'graphqlReserve' ? quota : null);
+  vi.mocked(githubProcess.githubCore).mockReturnValue(key === 'reserve' ? quota : null);
+  const invoke = (command: string, value: string[] = []) => runCli(['config', command, '--config', s.file,
+    '--project', 'example', '--role', 'coordinator', '--session', 'actual', '--key', `capacity.github.${key}`, ...value], () => {});
+  const refresh = () => { verbState.f.config = configFile.loadConfig(s.file); };
+  refresh();
+  expect(() => assign()).toThrow(/GitHub.*reserve: 999 left/);
   expect(() => run('task-start')).not.toThrow();
-  verbState.f.config.projects.example.capacity.github.reserve = 999;
+  for (const value of ['-1', '1.5', 'true']) expect(() => invoke('set', ['--value', value])).toThrow();
+  invoke('set', ['--value', '999']);
+  refresh();
   expect(() => assign()).not.toThrow();
+  invoke('unset');
+  refresh();
+  expect(() => assign('second')).toThrow(/GitHub.*reserve: 999 left/);
+  expect(fs.readFileSync(s.file, 'utf8')).toBe(tracked);
 });
 
 

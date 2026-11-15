@@ -1,3 +1,5 @@
+import { schedulingSchema } from '../schedules/schedule-config.js';
+import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from '../sensors/sensor-config.js';
 import { labelSchema } from './label.js';
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
@@ -49,7 +51,9 @@ export const configSchema = z.strictObject({
       staleQueuedMinutes: z.number().int().positive().default(60).describe('Ignore queued runs without jobs older than this many minutes when counting CI occupancy.'),
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
+    scheduling: schedulingSchema.optional(),
     sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
+    workflow: workflowSchema.optional(),
     sinking: sinkingThresholds.optional().describe('Task return and age thresholds; defaults to 3 own returns, 3 external returns and 6 hours.'),
     decisions: text.default('docs/adr').describe("Independent decision policies or architecture decision directory."),
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),
@@ -73,7 +77,7 @@ export const configSchema = z.strictObject({
       target: identifier.describe("Allowed repository Make target."),
       timeoutMs: z.number().int().min(1).max(1200000).describe("Verification timeout in milliseconds."),
     })).optional().describe("Allowed verification commands, keyed by check name."),
-    capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500).describe("REST core reserve for ordinary assignment."), graphqlReserve: z.number().int().nonnegative().default(1500).describe("Independent GraphQL primary-point reserve.") }).prefault({}).describe("GitHub capacity policy."), throttle: throttleSchema.optional().describe("Optional quota admission and recovery policy.") }).prefault({}).describe("GitHub reserves and optional throttle policy."),
+    capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500).meta({ operational: true }).describe("REST core reserve for ordinary assignment."), graphqlReserve: z.number().int().nonnegative().default(1500).meta({ operational: true }).describe("Independent GraphQL primary-point reserve.") }).prefault({}).describe("GitHub capacity policy."), throttle: throttleSchema.optional().describe("Optional quota admission and recovery policy.") }).prefault({}).describe("GitHub reserves and optional throttle policy."),
     delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']).default('merge-result') }).optional().describe("Delivery freshness strategy; defaults to merge-result."),
     deliveryQueue: z.strictObject({
       stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.number().int().positive().default(30000).describe("Git subprocess timeout in milliseconds."),

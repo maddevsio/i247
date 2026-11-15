@@ -4,7 +4,9 @@ import { requirementsText as issueRequirements } from '../cli/markdown-source.js
 
 export const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-export const requirements = (body: string) => { const snapshot = issueRequirements(body); return { algorithm: 'sha256' as const, hash: createHash('sha256').update(snapshot).digest('hex'), snapshot }; };
+export const snapshotHash = (snapshot: string) => createHash('sha256').update(snapshot).digest('hex');
+
+export const requirements = (body: string) => { const snapshot = issueRequirements(body); return { algorithm: 'sha256' as const, hash: snapshotHash(snapshot), snapshot }; };
 
 export function refreshRequirements(state: BodyState, body: string) {
   const next = requirements(body);

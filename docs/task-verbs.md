@@ -436,7 +436,7 @@ i247 task-impl --project example --role implementer --session worker-thread --is
 ```
 
 Each row accepts status `verified`, `in-progress` or `failed`, evidence links and
-remaining work / owner. Verified rows require evidence. Unknown or duplicate AC IDs
+remaining work / owner. Prefix `remaining` with `[gates]` only when the sole remaining work is current result, CI, review and acceptance. Publication verifies these marked pending rows once all required current outcome facts pass. Unmarked rows, including post-landing live measurements, remain unchanged. Verified rows require evidence. Unknown or duplicate AC IDs
 refuse. JSON requests use the same `ac-evidence` JSON string flag value.
 `githubReadiness.prBody.summaryLimit` and `notesLimit` bound worker prose in
 characters; the [publisher](../src/pr/pr-publication.ts) owns fallback limits
