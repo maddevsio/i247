@@ -48,16 +48,24 @@ it('renders fixture inventory numbers and escapes every dynamic string', () => {
 it('groups board facts by stage and priority while preserving PR heads and finding rows', () => {
   const base = { title: '<img src=x>', priority: 'low', owner: 'worker', phase: 'pending', startedAt: null, pr: null, marks: {}, readiness: null,
     dependencies: { complete: true, items: [] }, labels: [], next: { actor: 'owner', action: 'work' } };
-  const tasks = [base, { ...base, labels: ['waiting'] }, { ...base, dependencies: { complete: false, items: [] } },
-    { ...base, dependencies: { complete: true, items: [{ satisfied: false }] } }, { ...base, startedAt: 'today' }, { ...base, labels: ['ready'] },
-    { ...base, pr: { number: 123, head: 'abcdef' }, readiness: { stateLabel: { state: 'ready-to-deliver' }, readiness: 'ready' } },
-    { ...base, pr: { number: 124, head: 'defabc' }, next: { actor: 'coordinator', action: 'Obtain independent review' } },
-    { ...base, pr: { number: 125, head: 'fedcba' } }].map((task, index) => ({ ...task, issue: index + 1 }));
-  const board = { tasks, findings: [{ number: 29, title: 'Finding <x>', rows: [{ state: 'fixing', seen: 7 }] }] };
+  const workflowStages = ['build', 'inspect', 'ship'];
+  const tasks = workflowStages.map((stage, index) => ({ ...base, stage, issue: index + 1,
+    pr: { number: index + 123, head: 'fedcba' } }));
+  const board = { workflowStages, tasks, findings: [{ number: 29, title: 'Finding <x>', rows: [{ state: 'fixing', seen: 7 }] }] };
   const source = render('board', board);
-  for (const fact of ['#123', 'fedcba', 'Review / acceptance', 'Ready to deliver', 'Blocked / waiting', 'low', 'fixing', '&lt;img src=x&gt;']) expect(source).toContain(fact);
+  for (const fact of ['#123', 'fedcba', 'build', 'inspect', 'ship', 'low', 'fixing', '&lt;img src=x&gt;']) expect(source).toContain(fact);
   expect(source).not.toContain('<img');
+  expect(render('board', { workflowStages, tasks: [], findings: [] })).toContain('build · 0 tasks');
   expect(render('board', { tasks: [], findings: [] })).toContain('0 tasks');
+});
+
+it('renders a plain task table when no workflow is configured', () => {
+  const source = render('board', { tasks: [{ issue: 8, title: 'Legacy task', priority: 'low',
+    pr: null, next: { action: 'Implement' } }], findings: [] });
+  expect(source).toContain('<th>Task</th>');
+  expect(source).toContain('<td>#8 Legacy task</td>');
+  expect(source).toContain('<td>Implement</td>');
+  expect(source).not.toContain('class="bar-row"');
 });
 
 it('builds the owner report from supplied receipts only and makes missing observations explicit', () => {

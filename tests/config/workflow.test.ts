@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { observedWorkflowStage, readWorkflow } from '../../src/config/workflow.js';
 import { dirname, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { expect, it } from 'vitest';
 import { parseConfig } from '../../src/config/config.js';
 import { ConfigValidationError } from '../../src/config/config-diagnostics.js';
-import { readWorkflow } from '../../src/config/workflow.js';
+import { readFileSync } from 'node:fs';
 import { configuration } from '../fixtures/config-fixture.js';
 
 function current() {
@@ -27,6 +27,10 @@ it('validates an alternative topology without a separate acceptor', () => {
   const file = 'tests/fixtures/workflow-no-acceptor.yaml';
   const config = parseConfig(parse(readFileSync(file, 'utf8')), dirname(resolve(file)));
   const model = readWorkflow(config, config.projects.compact)!;
+  expect(observedWorkflowStage(model, () => false)).toBe('build');
+  expect(observedWorkflowStage(model, () => true)).toBe('ship');
+  expect(observedWorkflowStage(model, () => true, true)).toBe('done');
+  expect(observedWorkflowStage(undefined, () => false)).toBeUndefined();
   expect(model.stages.inspect.roles).toEqual(['inspector']);
   expect(model.stages.ship.roles).toEqual(['lead']);
   expect(Object.keys(model.stages)).toEqual(['build', 'inspect', 'ship', 'done']);
@@ -40,7 +44,9 @@ it('keeps legacy configuration without a workflow and supports stages without re
   project.workflow = { initial: 'done', stages: { done: {
     owner: { coordinator: true }, entry: ['Assigned'], output: 'Finished', criteria: [], terminal: true, transitions: [],
   } } };
-  expect(readWorkflow(parseConfig(config), project)!.stages.done.criteria).toEqual([]);
+  const model = readWorkflow(parseConfig(config), project)!;
+  expect(model.stages.done.criteria).toEqual([]);
+  expect(observedWorkflowStage(model, () => true)).toBeUndefined();
 });
 
 it.each([
