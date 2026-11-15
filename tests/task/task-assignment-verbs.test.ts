@@ -101,3 +101,11 @@ it('clears remerge re-check hints after publishing approval on the new head', ()
   expect(result.next).not.toContain('range-diff');
   expect(result.next).toContain('Accept');
 });
+it('includes selected launch hints and explicit notices while completing assignments', async () => {
+  const runtime = await import('../../src/throttle/throttle-runtime.js');
+  const candidate = { provider: 'opencode' as const, model: 'opencode-go/deepseek-v4.1-flash' };
+  const launch = vi.spyOn(runtime, 'candidateLaunch').mockReturnValue({ candidate, reasons: ['codex below threshold until reset'], notice: null });
+  expect(assign().next).toContain(`codex below threshold until reset → launch ${JSON.stringify(candidate)}`);
+  launch.mockReturnValue({ candidate: null, reasons: [], notice: 'No candidate has verified quota; assignment proceeds' });
+  expect(assign().next).toContain('No candidate has verified quota; assignment proceeds');
+});
