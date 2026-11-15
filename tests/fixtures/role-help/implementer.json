@@ -1,1 +1,1 @@
-{"role":"implementer","includes":["task-start","task-impl"],"excludes":["task-assign","review","decide","board"]}
+{"role":"implementer","includes":["task-start","task-impl","board","sense"],"excludes":["task-assign","review","decide"]}
