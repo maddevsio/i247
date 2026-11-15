@@ -1,6 +1,6 @@
 {
   "verb": "capacity-reset",
-  "name": "observer cannot spend resets",
+  "name": "reviewer cannot spend resets",
   "kind": "refusal",
   "args": [
     "--config",
@@ -10,7 +10,7 @@
     "--provider",
     "codex",
     "--role",
-    "observer",
+    "reviewer",
     "--session",
     "director",
     "--format",

@@ -40,7 +40,7 @@ values.role == 'implementer'
 switch (actor.role) { case 'supervisor': break; default: break; }
 const display = {owner: 'supervisor'}
 const display = {[field]: 'supervisor'}
-const unused = 'observer'
+const unused = 'reviewer'
 const arbitrary = \`supervisor\`
 type Id = 'implementer'`.split('\n');
 
@@ -55,7 +55,7 @@ it('allows configured roles, capabilities, longer prose, comments, schemas and e
   const files = {
     'main.ts': `role === config.topology.coordinator; role.permissions.includes('work.submit'); const prose = 'Ask the supervisor'; // 'supervisor'`,
     'config/config.ts': `const roles = ['supervisor', 'coordinator'];`,
-    'examples/fixture.ts': `const roles = ['implementer', 'reviewer', 'acceptor', 'observer'];`,
+    'examples/fixture.ts': `const roles = ['implementer', 'reviewer', 'acceptor'];`,
     'asset.txt': 'supervisor',
   };
   const directory = sourceFixture(files);
@@ -72,12 +72,12 @@ it('allows only the explicit JSON audience fields rendered through configured br
   const directory = sourceFixture(files);
   try {
     expect(literalPolicy.roleLiteralErrors(directory.path, Object.keys(files))).toEqual([]);
-    fs.writeFileSync(path.join(directory.path, 'src/bootstrap/communication-audiences.json'), '{"authority":"supervisor","observer":false}');
+    fs.writeFileSync(path.join(directory.path, 'src/bootstrap/communication-audiences.json'), '{"authority":"supervisor","reviewer":false}');
     expect(literalPolicy.roleLiteralErrors(directory.path, Object.keys(files))).toHaveLength(2);
   } finally { directory.remove(); }
 });
 
-it.each([['main.js', "const allowed = ['observer'];"], ['data.json', '{"allowed":["supervisor"]}'], ['view.tsx', "const view = <div title='supervisor'/>;"]])('checks role literals in %s as well as TypeScript', (name, content) => {
+it.each([['main.js', "const allowed = ['reviewer'];"], ['data.json', '{"allowed":["supervisor"]}'], ['view.tsx', "const view = <div title='supervisor'/>;"]])('checks role literals in %s as well as TypeScript', (name, content) => {
   const directory = sourceFixture({ [name]: content });
   try {
     expect(literalPolicy.roleLiteralErrors(directory.path, [name])).toEqual([`Role-name literal: src/${name}:1`]);
