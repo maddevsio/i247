@@ -14,3 +14,15 @@ export function workflowSequence({ config, project }: StartupInputs): string {
     `${stage.id} (${stage.roles.join(', ')}): entry ${stage.entry.join('; ')}; output ${stage.output}; criteria ${stage.criteria.map(row => row.id).join(', ') || 'none'}; ${stage.terminal ? 'terminal' : stage.transitions.map(edge => `${edge.to} when ${edge.when}`).join('; ')}`,
   ).join('. ') + '. Follow task-status for the current stage and prerequisites; deliver after all required configured outcomes pass.';
 }
+
+/** A decision before CI needs the implementation result before that decision. */
+export function resultPublication({ config, project }: StartupInputs): string {
+  const model = readWorkflow(config, project);
+  if (model) {
+    const stages = workflowStages(model);
+    const decision = stages.findIndex(stage => 'decision' in stage.owner);
+    const ci = stages.findIndex(stage => stage.criteria.some(row => row.source === 'ci'));
+    if (decision >= 0 && ci > decision) return 'Publish task-impl for the configured result stage before independent decisions; observe CI when task-status reaches its configured stage.';
+  }
+  return 'On CI success publish task-impl immediately.';
+}
