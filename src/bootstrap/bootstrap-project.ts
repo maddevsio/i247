@@ -35,6 +35,7 @@ export function startupProject(context: StartupInputs) {
     policy: Object.fromEntries(Object.entries(project.policy).filter(([key, value]) => value !== policy.defaultPolicy[key as keyof typeof policy.defaultPolicy])),
     operatingRules: operatingRules(project, roleId),
     role: roleId,
+    roleContext: context.role.context ?? [],
     project: { id: projectId, root: project.root, language: project.language, context: { ...Object.fromEntries(['entry', 'directory'].filter(key => Object.hasOwn(project.context, key)).map(key => [key, project.context[key]])), ...Object.fromEntries(Object.entries(project.context).filter(([key]) => !['entry', 'directory'].includes(key))) } },
   };
 }
