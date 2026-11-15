@@ -142,3 +142,13 @@ it('keeps retained head green available for decisions and leaves fresh CI to gua
   expect(board.tasks.find(task => task.issue === 2)!.next).toEqual({ actor: 'coordinator', action: 'Run guarded deliver' });
   expect(ci.ciSnapshot).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ allowPreviousBase: true }));
 });
+
+it('gives an adoption command for an existing issue with no native type or metadata', () => {
+  boardState.issues = [issue(50, null, null)];
+  native(50).issueType = null;
+  const task = projectBoard(boardState.config, 'example').tasks[0];
+  expect(task.next.actor).toBe('coordinator');
+  expect(task.next.action).toContain('i247 task-edit --project <project>');
+  expect(task.next.action).toContain('--issue 50 --type <native-type> --priority <configured-priority> --state auto');
+  expect(task.actionable).toBe(false);
+});

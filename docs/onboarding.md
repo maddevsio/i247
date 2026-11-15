@@ -169,6 +169,21 @@ explicitly authorize task scope and delivery authority. Optional
 `deliveryAuthority` config is described in [factory.yaml](../examples/factory.yaml);
 do not copy another project's supervisor thread or authority.
 
+## Adopt existing issues after bootstrap
+
+The dispatcher/coordinator adopts existing target issues after bootstrap, before
+assigning them. Reconcile their body with the factory task template and choose
+the configured priority and enabled native issue type, then run:
+
+```sh
+/srv/factory/runtime/bin/i247 task-edit --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --issue 50 --type Task --priority medium --state auto
+```
+
+The first edit creates managed metadata and sets the native type and Priority.
+`--priority` names a configured policy whose `option` maps to the native option.
+Only the supervisor may move an issue already in backlog with `--state auto`.
+Board's adoption hint supplies the next command for issues with no type or metadata.
+
 ## 6. Create the first approved tasks
 
 Give the coordinator a bounded owner-approved task. For example, save this input
