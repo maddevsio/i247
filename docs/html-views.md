@@ -17,7 +17,7 @@ The owner report reads saved facts and never performs observations:
 
 ```sh
 bin/i247 board --project i247 --format json > board.json
-bin/i247 capacity --project i247 --format json > capacity.json
+bin/i247 capacity --project i247 --role coordinator --session actual-thread-id --format json > capacity.json
 bin/i247 task-status --project i247 --issue 295 --format json > task.json
 node --input-type=module -e '
 import fs from "node:fs";

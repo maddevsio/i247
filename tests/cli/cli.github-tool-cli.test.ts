@@ -17,7 +17,7 @@ it('runs a GitHub-only immutable-role tool command without a Store or actor fiel
     const missing = startup(); missing.splice(missing.indexOf(flag), 2);
     expect(() => cli.runCli(['--format', 'json', ...missing, 'github-call'], output)).toThrow('requires');
   }
-  expect(() => cli.runCli(['--format', 'json', ...startup(), '--db', '/forbidden.sqlite', 'github-call'], output)).toThrow('no database');
+  expect(() => cli.runCli(['--format', 'json', ...startup(), '--db', '/forbidden.sqlite', 'github-call'], output)).toThrow('Unknown option');
   expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update', 'extra'], output)).toThrow('requires tool');
   expect(() => cli.runCli(['--format', 'json', ...startup(), 'github-call'], output)).toThrow('requires tool');
   expect(() => cli.runCli(['--format', 'json', ...startup(), 'github-call', 'github.update'], output)).toThrow('input-file');

@@ -1,5 +1,7 @@
 # Subscription capacity
 
+Reads require explicit startup `--role` and `--session`, with `capacity.snapshot` permission. Neither identity field has a default.
+
 `i247 capacity` uses the factory's TypeScript collectors by default. No Fleet
 checkout or Python executable is needed. Fleet's
 [`agent_capacity.py`](https://example.invalid/fleet-reference/tools/agents/agent_capacity.py)

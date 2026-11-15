@@ -46,7 +46,7 @@ it('reads notes and maps meaning arguments, rejecting malformed selectors and ex
   expect(() => ownerCli.runCli([...reviewer, '--pr', '17', '--verdict', 'approve', '--notes', notes, 'review'], () => {})).toThrow('owned');
   ownerCli.runCli([...args, '--checkout', '/worker/result', '--pr', '17', '--summary', 'Result', 'task-impl'], value => expect(value).toMatch(/^next:/));
   expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/i247', 8, verbState.f.state().assignment!.id, data.actors.implementer, '/worker/result', undefined);
-  for (const extra of [[], ['--db', 'forbidden'], ['--summary', 'irrelevant']]) {
+  for (const extra of [[], ['--notes', 'forbidden'], ['--summary', 'irrelevant']]) {
     const selected = extra.length ? args : args.slice(0, -2);
     expect(() => ownerCli.runCli([...selected, ...extra, 'task-start'], () => {})).toThrow('schema-valid');
   }
