@@ -53,6 +53,7 @@
     "deliver",
     "deliver-queue",
     "ci-dispatch",
-    "capacity-reset"
+    "capacity-reset",
+    "schedule"
   ]
 }
