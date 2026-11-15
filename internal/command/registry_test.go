@@ -1,6 +1,7 @@
 package command
 
 import (
+	"context"
 	"reflect"
 	"testing"
 )
@@ -15,7 +16,7 @@ func TestRegistry(t *testing.T) {
 		t.Fatalf("incomplete slice dispatched: %v", got)
 	}
 	for _, name := range []string{"verify", "config"} {
-		if err := registry.Register(Descriptor{Name: name, Ready: true}); err != nil {
+		if err := registry.Register(Descriptor{Name: name, Ready: true, Handler: func(context.Context, Request) error { return nil }}); err != nil {
 			t.Fatal(err)
 		}
 	}
