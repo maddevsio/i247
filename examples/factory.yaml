@@ -373,6 +373,8 @@ roles:
       - capacity.snapshot
   implementer:
     senderTag: "IMP-{N}"
+    context:
+      - { path: docs/worker-protocol.md, why: Follow the assigned implementation and verification route. }
     language: en
     profile: default
     permissions:
@@ -386,6 +388,9 @@ roles:
         model: gpt-6.1-sol
   reviewer:
     senderTag: "REV-{N}"
+    context:
+      - { path: docs/worker-protocol.md, why: Check independent review and exact revision evidence. }
+      - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Publish the assigned review through the supported command. }
     language: en
     profile: decision
     permissions:
@@ -393,6 +398,8 @@ roles:
       - review.record
   acceptor:
     senderTag: "ACC-{N}"
+    context:
+      - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Verify acceptance criteria and publish product acceptance evidence. }
     language: en
     profile: decision
     permissions:
