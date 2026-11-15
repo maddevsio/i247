@@ -277,11 +277,15 @@ and the implementer's real session selected by T3, the coordinator uses:
 ```
 
 Confirm owner/session readback; assignment alone does not prove execution started.
-Explicitly inventory conflicting resources before assigning. For an existing PR,
-`task-status`, `pr-status` and `board` report observed merge conflicts or a head
-behind its base and route integration to the implementer: merge `origin/<base>`,
-resolve conflicts, rerun CI and publish `task-impl`. Unknown mergeability asks
-for another observation before delivery; it never authorizes a merge.
+Explicitly inventory conflicting resources before assigning. For a clean PR behind
+its base, `merge-result` freshness leaves the branch unchanged: guarded `deliver`
+obtains current-base CI on a factory merge-result ref for its selected candidate;
+unchanged-head `task-impl`, review and acceptance remain valid. On `pr_conflicts`
+(or a behind head with `head-contains-base` freshness), the implementer merges
+`origin/<base>`, resolves conflicts, reruns CI and republishes `task-impl`; reviewers
+and acceptors narrowly re-check any decisions that cannot carry over (see
+[worker protocol](worker-protocol.md)). Board ancestry remains unknown. Unknown
+mergeability requires another observation before delivery; it never authorizes a merge.
 
 ## 8. Supervise and resume
 
