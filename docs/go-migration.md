@@ -20,6 +20,8 @@ All cycles in the top-level graph are inside the one 24-node component. Enumerat
 Level 0 contains `model` (config values, task/PR/evidence DTOs; no loading or execution), `fault` (typed refusal/unknown-effect errors and exit mapping), `ports` (low-level GitHub request/response transport, process, filesystem, clock, state and output interfaces), and `command` (verb request/response and registration descriptors). These packages import only the standard library. Transport/output ports own their wire envelopes and use primitive values or byte payloads; domain DTOs stay in model and adapters perform conversion. No sibling core imports; no core package imports an adapter or CLI slice.
 From wave 0, the public executable contract is the installed `i247` resolved through PATH. Command descriptors, generated briefings, schedule invocations and process ports carry that command name, never a source-checkout executable path or runtime environment directory. Transitional TS dispatch stays private behind that installed entry point.
 
+Observed legacy assumption: both `bin/i247` and `bin/i247.mjs` currently inject the default config as `<installation>/config/i247.yaml` (the `process.argv` assignment at line 28). Replace that injection, rather than copying it into Go: the composition root parses an explicit config override and passes the invocation cwd to one `configstore` resolver. With no override, the resolver walks cwd and its parents and selects the nearest `i247.yaml`; with an override it uses that file. Missing configuration produces the configured refusal/onboarding guidance, never a fallback under the binary installation. No domain repeats this resolution or derives config/assets from the executable directory.
+
 Config discovery is a shared command bootstrap concern: `configstore` searches from cwd upwards for committed `i247.yaml`; explicit `--config` overrides discovery. Paths in the config resolve relative to its owning repository/config root, not the executable installation. Every repository owns its own config; i247’s file configures i247 only. These contracts are established in the early layout so #623 can finish installation/onboarding without rewriting every slice. The #623 default template is embedded in the binary, not copied from i247’s own operational config.
 
 Level 1 platform packages import only level 0: `configstore` loads/validates config and operational values through injected store interfaces; `throttle` owns request admission; `githubtransport` implements transport using injected admission, process and accounting interfaces; `output` renders core DTOs; `policy` owns pure readiness/ownership/decision rules. Sibling services are wired by composition, never sibling imports. Runtime-specific validation is injected into configstore, not imported from runtime/CI/sensors.
@@ -74,7 +76,7 @@ Cycle edge cuts (each row covers all observed SCC-internal outgoing edges from t
 | sensors | 6 | board, delivery | sensors | sense |
 | schedules | 7 | sensors, notifications | schedules | schedule |
 | existing #536 completion | 8 | all batch slices, then serialized Node removal | final integration | all migrated verbs |
-| existing #623 — LAST wave | 9 | #536 | installed distribution + onboarding | init, start, --version; root config discovery |
+| existing #623 — LAST wave | 9 | #536 and every batch slice | installed distribution + onboarding | init, start, --version; root config discovery |
 The executable `cmd/i247` is the composition root, logically above all slices; its scaffolding is owned by wave 0 rather than imported by domains. Build-time discovery generates an untracked aggregator from each `internal/<pkg>/register.go` plus package-local readiness descriptors. The wave-0 generator owns that mechanism and rejects duplicate verbs; later PRs never edit an import list or central registry. Go has no runtime source discovery: this is generation before compilation, not dynamic Go imports.
 Wave 0 also owns the ARM `i247-ci` build job with actions/setup-go, pinned module/tool dependencies, hermetic shared helpers and mixed-runtime conformance selection. Retain existing TS gates and add Go compilation, 100% coverage gates, govulncheck, deadcode (golang.org/x/tools), staticcheck and jscpd duplicate/complexity checks; no threshold reductions or exclusions. Standard Go coverage alone measures statements, so wave 0 must prove how the full configured coverage contract is enforced before claiming the migration gate green.
 
@@ -102,20 +104,45 @@ Ownership uses literal file paths and recursive directory prefixes (trailing sla
 All shared test helpers, shared fixture blobs, module/lockfiles, launcher registry/generator, CI workflow and Makefile remain wave-0-owned throughout migration. Later dependency requests are queued to that owner and serialized before the requesting slice; never edit go.mod/go.sum in parallel. Prefer standard library dependencies; predeclare approved tools/libraries in wave 0. New verb fixtures stay under their owned scenario directories. Existing shared fixture blobs are read-only to later waves.
 Wave 8 completes #536 with Node removal as a serialized integration step after every slice, external sensor/schedule smoke and #595 architecture decision handling. The wave-0 owner retains root/shared-file ownership for that integration; assign a separate cleanup task only after all slice writers release and explicitly transfer paths. Do not delete TS implementations in parallel slice PRs. Record old/new CLI cold-start and suite wall times per wave without weakening behavior gates. This completes the port before the LAST wave, #623; #536 must not depend on #623, which would reverse the existing depends edge.
 
-## LAST wave 9: existing #623 (depends on #536; absorbs #589)
+## LAST wave 9: existing #623 (depends on #536 and every slice; absorbs #589)
 
-This is the final migration task, after all slices and #536 completion. Reference existing issue #623; do not create another task for this scope. Its native edge is `#623 --depends #536`; the batch metadata records the same external edge separately from its 15 draft requests.
+This is the final migration task, after all slices and #536 completion. Reference existing issue #623; do not create another task for this scope. Its native depends set must include #536 AND all 15 migration slices: foundation, platform, native, publication, ci, runtime, capacity, local, task, pr, board, delivery, notifications, sensors and schedules. These are direct edges, not only the transitive edge through #536. `finalWave.depends` records #536 plus the in-batch ids; the supervisor resolves those ids to native issue numbers and updates existing #623 after publishing the drafts. No new #623 request is created.
 
 - Ship one Go binary for linux/darwin/windows × amd64/arm64 on GitHub releases, with an install one-liner; if release distribution is blocked, document the blocker and ship clone plus the planned Make `install` target as the fallback. Both routes install `i247` on PATH and prove the planned version flag on a clean machine/container.
 - Commit `i247.yaml` at each target repository’s root. Move i247’s own operational config to its root and update all callers/references. Preserve cwd-upwards discovery and the explicit `--config` override designed in the earlier waves.
 - Add the `init` verb (interactive or with defaults) from the embedded commented standard-topology template: coordinator, implementer, reviewer, scheduling and sensors. Detect repository, default branch, CI workflow and language; do not seed other repositories from i247’s own config.
 - Add the state-driven `start` verb: prerequisites → config → config check → one-time bootstrap PR/human merge → handover storage → coordinator launch prompt → schedules. This absorbs #589.
-- Make every briefing, schedule, document and agent prompt invoke installed `i247`. Finish removal of checkout-relative execution and runtime-directory requirements from the normal path. Add an approximately ten-line README “Install & start” section.
+- Make every briefing, schedule, document and agent prompt invoke the installed `i247` by command name through PATH (with any explicit config override preserved), not a captured install directory or checkout path. Finish removal of checkout-relative execution and runtime-directory requirements from the normal path. Add an approximately ten-line README “Install & start” section.
 - Record dogfood transcripts on i247 and a fresh notetaker checkout, including default initialization → config validation → startup and the owner’s one-time bootstrap merge. A fresh agent given only “turn on i247 in this repo” must reach a running coordinator through `start`. Keep real-machine dogfood evidence separate from hermetic unit/process tests.
 
-#623’s conformance additions cover installation/version, root discovery from nested cwd, explicit config override, per-repository isolation, embedded-template defaults/repository detection, each `start` state/refusal/resume, and PATH invocation by briefings/schedules. These new verbs are outside the current 42-verb TS catalog; add their package-local registrations only in #623.
+### #623 installed-binary and onboarding tests (separate from 42-verb parity)
 
-Ownership is transferred after #536’s writers release: #623 owns distribution/install wiring, root `i247.yaml`, the removal of the old operational config location, README/caller references, and `internal/onboarding/` with its local registration/tests. Shared module, build, launcher, Makefile, CI and fixture paths remain exclusively wave-0-owned during port waves; #623 may change them only after that explicit final transfer. There is no parallel owner or duplicate draft for #623.
+The installed executable embeds its built-in config template, schemas/registration metadata and default briefing/prompt material. Project-specific context comes from the selected target repository or explicit configured resources. By #536 completion and #623 installation, execution and embedded assets work without a TS checkout, Node, npm, tsx or dist files; the transitional TS fallback described for early waves is removed. A clean temporary installation must prove this rather than borrowing assets from the build checkout.
+
+These additions are separate from the unchanged 42-verb TS parity inventory below; register the new onboarding verbs locally in #623:
+
+| Contract | Required hermetic tests / acceptance evidence |
+| --- | --- |
+| Discovery/composition | Nested cwd finds nearest ancestor root config; explicit config overrides discovery; absent config refuses/guides startup; two target repositories stay isolated; moving the installed executable does not alter config or relative resource resolution. |
+| Standalone distribution/assets | Run the installed executable from a clean directory with only its binary, selected target files and controlled external-tool fixtures. No TS/source checkout, Node/npm/tsx, dist or install-relative config/assets are available. Prove version, config validation, schema/help, embedded defaults and briefing/prompt assets still work. |
+| init | Embedded standard-topology defaults, interactive/defaults modes, detected repository facts, valid commented config in target root, existing-file handling and per-target isolation; prove i247’s own operational config is not copied. |
+| start | Every state-driven prerequisite/config/bootstrap/handover/coordinator/schedule step, refusal and resume. Control filesystem/process/clock boundaries; record the separate fresh-agent and notetaker dogfood transcripts including the one-time human bootstrap merge. |
+| PATH callers | Briefing output, schedule process argv and generated agent prompts invoke command name i247 through controlled PATH, retain explicit overrides, and work after relocation of the executable without captured checkout/install paths. |
+| Final install | Clean-machine/container install/version proof for release binaries or the documented fallback, then i247 and notetaker install/init/start transcripts. |
+
+
+Ownership is transferred only after ALL earlier slice and integration writers explicitly release their paths, including #536 completion: #623 owns distribution/install wiring, root `i247.yaml`, the removal of the old operational config location, README/caller references, and `internal/onboarding/` with its local registration/tests. Shared module, build, launcher, Makefile, CI and fixture paths remain exclusively wave-0-owned during port waves; #623 may change them only after that explicit final transfer. There is no parallel owner or duplicate draft for #623. The supervisor records the release-to-#623 handoff before assignment; until that record exists the earlier owner remains the sole writer. The final transfer includes the following resources, not just onboarding’s new package:
+
+| Transferred paths/resources | Owner before release → owner after all releases |
+| --- | --- |
+| Makefile, scripts/install/distribution wiring, module/lockfiles and launcher/registry | wave-0/integration writer → #623 |
+| .github/workflows/check.yml and release workflow wiring | wave-0/integration writer → #623 |
+| root i247.yaml and deletion/update of the legacy operational config location | existing config/integration writer → #623 |
+| README.md, AGENTS.md, docs and generated operator guidance | their existing writers → #623 |
+| briefing, schedule and prompt caller implementations/assets | board/schedules/package owners → #623 |
+| shared fixtures, runner/helpers needed for standalone installation tests | wave-0 fixture owner → #623 |
+| internal/onboarding registration and tests | new paths → #623 |
+
 
 
 ## Sub-issue publication

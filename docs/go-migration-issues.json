@@ -879,11 +879,26 @@
     "issue": 623,
     "wave": 9,
     "depends": [
-      536
+      536,
+      "foundation",
+      "platform",
+      "native",
+      "publication",
+      "ci",
+      "runtime",
+      "capacity",
+      "local",
+      "task",
+      "pr",
+      "board",
+      "delivery",
+      "notifications",
+      "sensors",
+      "schedules"
     ],
     "absorbs": [
       589
     ],
-    "scope": "Existing issue; LAST wave: install Go binary on PATH, per-target root i247.yaml, embedded-template init and state-driven start. No task-new draft."
+    "scope": "Existing issue; LAST wave after #536 and every migration slice: standalone installed Go binary with embedded assets, cwd-upwards per-target root i247.yaml discovery/explicit override, PATH callers, init/start and explicit transfer of released root/shared ownership. No task-new draft."
   }
 }
