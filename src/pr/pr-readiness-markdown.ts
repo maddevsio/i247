@@ -23,7 +23,7 @@ export function replaceReadiness(body: string, section: string): string {
   const starts = body.split(start).length - 1;
   const ends = body.split(end).length - 1;
   if (starts !== ends || starts > 1 || starts === 1 && body.indexOf(end) < body.indexOf(start)) throw new Error('Malformed or duplicate readiness markers; repair explicitly before retry');
-  const headings = body.match(/^#{1,6}[ \t]+.*$/gm) ?? [];
+  const headings = body.match(/^ {0,3}#{1,6}[ \t]+.*$|^ {0,3}\S.*\r?\n {0,3}(?:=+|-+)[ \t]*$/gm) ?? [];
   if (headings.some(heading => !/^## (Summary|Evidence|Readiness|Notes|Final acceptance)[ \t]*$/.test(heading))) {
     throw new Error('PR body contains an unmanaged section; move it to Notes or an issue comment before retry');
   }

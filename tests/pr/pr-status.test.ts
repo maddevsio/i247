@@ -162,10 +162,11 @@ it('renders final checkboxes and run references from resolved facts', () => {
   expect(ownerPrStatus.readinessMarkdown(status).match(/- \[ \]/g)).toHaveLength(3);
 });
 
-it('refuses an extra implementer section without overwriting its operator commands', () => {
+it.each(['## Supervisor cleanup', ' ## Cleanup', '  ## Cleanup', '   ## Cleanup', 'Cleanup\n---', 'Cleanup\n==='])(
+  'refuses an extra implementer section %s without overwriting its operator commands', heading => {
   ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16);
   const original = ownerPrStatusFixture.prState.current.body!;
-  const extra = '\n## Supervisor cleanup\n\ngh label delete obsolete\n';
+  const extra = `\n${heading}\n\ngh label delete obsolete\n`;
   ownerPrStatusFixture.prState.current.body = original + extra;
   const writes = ownerPrStatusFixture.prState.writes.length;
   expect(() => ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16)).toThrow('move it to Notes or an issue comment');
