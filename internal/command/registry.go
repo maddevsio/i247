@@ -25,9 +25,6 @@ func (r *Registry) Register(entry Descriptor) error {
 	if _, exists := r.entries[entry.Name]; exists {
 		return fmt.Errorf("duplicate command: %s", entry.Name)
 	}
-	if entry.Ready && entry.Handler == nil {
-		return fmt.Errorf("ready command has no handler: %s", entry.Name)
-	}
 	r.entries[entry.Name] = entry
 	return nil
 }
@@ -36,7 +33,7 @@ func (r *Registry) Register(entry Descriptor) error {
 func (r *Registry) Capabilities() []string {
 	ready := make([]string, 0, len(r.entries))
 	for name, entry := range r.entries {
-		if entry.Ready {
+		if entry.Ready && entry.Handler != nil {
 			ready = append(ready, name)
 		}
 	}

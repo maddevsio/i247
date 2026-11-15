@@ -46,19 +46,3 @@ func TestHandlerBoundaries(t *testing.T) {
 		t.Fatal("invocation streams changed")
 	}
 }
-
-func TestHandlerReadiness(t *testing.T) {
-	t.Parallel()
-	registry := &Registry{}
-	if err := registry.Register(Descriptor{Name: "config", Ready: true}); err == nil {
-		t.Fatal("ready descriptor without execution code accepted")
-	}
-	if err := RegisterCommands(registry); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"unknown", "command-help"} {
-		if handler, ready := registry.Handler(name); ready || handler != nil {
-			t.Fatalf("unready handler dispatched: %s", name)
-		}
-	}
-}

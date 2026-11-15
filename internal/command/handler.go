@@ -28,7 +28,7 @@ type Handler func(context.Context, Request) error
 // before execution. An execution failure must never trigger fallback or replay.
 func (r *Registry) Handler(name string) (Handler, bool) {
 	entry, exists := r.entries[name]
-	if !exists || !entry.Ready {
+	if !exists || !entry.Ready || entry.Handler == nil {
 		return nil, false
 	}
 	return entry.Handler, true
