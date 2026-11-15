@@ -162,8 +162,9 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
 }
 
 {
-  it('discovers only the latest run for the explicit full SHA and configured workflow', () => {
-    reply({ total_count: 1, workflow_runs: [run] }, run, { total_count: 1, jobs: [job] });
+  it('discovers main pushes by full SHA and workflow without a SHA in the title', () => {
+    const main = { ...run, event: 'push', head_branch: 'main', display_title: 'main · Checks' };
+    reply({ total_count: 1, workflow_runs: [main] }, main, { total_count: 1, jobs: [job] });
     expect(ciSnapshot(config(), { project: 'example', sha: head }).status).toBe('success');
     expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain(`repos/maddevsio/i247/actions/workflows/check.yml/runs?head_sha=${head}&per_page=100`);
   });

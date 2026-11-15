@@ -12,7 +12,7 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   expect(workflow.permissions.actions).toBe('read');
   expect(workflow.on.push).toEqual({ branches: ['main'] });
   expect(workflow.on.workflow_dispatch.inputs.expected_sha).toMatchObject({ required: true, type: 'string' });
-  expect(workflow['run-name']).toContain('inputs.candidate_short_sha || github.sha');
+  expect(workflow['run-name']).not.toContain('github.sha');
   expect(workflow['run-name']).toContain('PR #{0}');
   const steps = workflow.jobs.check.steps as { name?: string; uses?: string; if?: string; id?: string; with?: Record<string, string>; env?: Record<string, string>; run?: string }[];
   expect(workflow.jobs.check['runs-on']).toBe("${{ fromJSON(inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '[\"ubuntu-latest\"]') }}");
@@ -104,4 +104,15 @@ it('selects disjoint configured runner pools for delivery and ordinary dispatche
   expect(select({}, vars)).toEqual(['self-hosted', 'ordinary']);
   expect(select({ runner_lane: 'candidate' }, { CI_RUNS_ON: vars.CI_RUNS_ON })).toEqual(['self-hosted', 'ordinary']);
   expect(select({}, {})).toEqual(['ubuntu-latest']);
+});
+
+
+it('omits the SHA on main pushes and preserves short head dispatch titles', () => {
+  const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
+  const expression = workflow['run-name'].slice(3, -2);
+  const format = (template: string, ...args: string[]) => template.replace(/\{(\d+)\}/g, (_, index: string) => args[Number(index)]);
+  const title = new Function('inputs', 'github', 'format', `return ${expression}`);
+  const github = { ref_name: 'main', sha: 'a'.repeat(40) };
+  expect(title({}, github, format)).toBe('main · Checks');
+  expect(title({ candidate_pr: '17', candidate_short_sha: 'aaaaaaa' }, github, format)).toBe('PR #17 · aaaaaaa · Checks');
 });
