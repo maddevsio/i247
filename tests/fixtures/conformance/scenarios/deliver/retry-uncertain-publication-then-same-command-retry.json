@@ -109,43 +109,6 @@
       "$fixture": "02dda8ea809e3b73"
     },
     {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/branches/feature%2Ftask"
-      ],
-      "input": "",
-      "stdout": {
-        "protected": false,
-        "commit": {
-          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        }
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/git/refs/heads/feature%2Ftask",
-        "--method",
-        "DELETE"
-      ],
-      "input": "",
-      "stdout": "",
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/branches/feature%2Ftask"
-      ],
-      "input": "",
-      "stdout": "",
-      "exit": 1,
-      "stderr": "gh: Not Found (HTTP 404)"
-    },
-    {
       "$fixture": "966777dfed64b710"
     },
     {
@@ -192,6 +155,39 @@
       "$fixture": "02dda8ea809e3b73"
     },
     {
+      "$fixture": "6a22f2fe82f821cf"
+    },
+    {
+      "$fixture": "6a22f2fe82f821cf"
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/branches/feature%2Ftask"
+      ],
+      "input": "",
+      "stdout": {
+        "protected": false,
+        "commit": {
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/git/refs/heads/feature%2Ftask",
+        "--method",
+        "DELETE"
+      ],
+      "input": "",
+      "stdout": "",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
       "args": [
         "api",
         "repos/maddevsio/project-24-7/branches/feature%2Ftask"
@@ -200,12 +196,6 @@
       "stdout": "",
       "exit": 1,
       "stderr": "gh: Not Found (HTTP 404)"
-    },
-    {
-      "$fixture": "6a22f2fe82f821cf"
-    },
-    {
-      "$fixture": "6a22f2fe82f821cf"
     },
     {
       "$fixture": "99ad1927376856f4"

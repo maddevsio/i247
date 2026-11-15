@@ -70,3 +70,9 @@ it('removes an old pair even with a different retained pair and tolerates unrela
   cleanupGithubMerges(repository, { ...pair, head });
   expect(artifacts).toEqual([other]);
 });
+
+it('propagates deletion failures when the observed object still exists', () => {
+  artifacts = [{ ref, object: { sha: merge } }]; state = 'closed';
+  vi.mocked(processBoundary.githubExec).mockImplementation(() => { throw new Error('git push unavailable'); });
+  expect(() => cleanupGithubMerges(repository)).toThrow('git push unavailable');
+});
