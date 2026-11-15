@@ -6,10 +6,10 @@ export const supervisorGuidance = {
   startup: {
     start: 'Read i247 briefing --role supervisor, then i247 handover read for resume state, then the board.',
     recovery: 'If the handover log is missing, recover facts from the board and coordinator; never invent state.',
-    tick: 'On each T3 supervision tick reread briefing and board; check active owners, stalled work, CI/review/acceptance blockers, findings, capacity and configured owner rules. Route actions through the coordinator; record facts and next triggers in the handover log.',
+    tick: 'On each T3 supervision tick reread briefing and board; check active owners, stalled work, CI/review/acceptance blockers, findings and configured owner rules; act on scheduler capacity digests. Route actions through the coordinator; record facts and next triggers in the handover log.',
   },
   loadCheck: {
-    cadence: 'On supervision ticks, run a load check about every 2 hours.',
+    cadence: 'External user timers run periodic load checks and deliver sensor digests; T3 ticks are self-reminders and wake-ups. Act on digests rather than polling load on ticks.',
     coordinator: 'Check coordinator turn rate since the previous load check.',
     conflicts: "Check conflict hotspots and top files with git show --remerge-diff --name-only over the last day's merges.",
     ci: 'Check CI step times from the latest green main run and the slowest test files.',

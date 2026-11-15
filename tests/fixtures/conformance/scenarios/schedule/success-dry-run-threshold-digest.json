@@ -1,0 +1,44 @@
+{
+  "verb": "schedule",
+  "name": "dry-run threshold digest",
+  "kind": "success",
+  "args": [
+    "run",
+    "--config",
+    "config.json",
+    "--project",
+    "example",
+    "--dry-run",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "config.json": {
+      "$fixture": "76f447da997f8927"
+    }
+  },
+  "transport": [],
+  "processes": {
+    "sensor": [
+      {
+        "args": [],
+        "stdout": "{\"value\":4}"
+      }
+    ]
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "kind": "schedule",
+      "dryRun": true,
+      "messages": [
+        {
+          "role": "supervisor",
+          "threadId": "thread-s",
+          "status": "dry-run",
+          "message": "[i247 scheduler] example \u00b7 quota\nload \u00b7 ACT NOW: {\"value\":4}\n"
+        }
+      ]
+    }
+  }
+}

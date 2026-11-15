@@ -16,7 +16,7 @@ function expectMode(config: ReturnType<typeof configuration>, mode: string) {
   return runtime.withThrottle(config, 'example', () => { expect(runtime.currentThrottle(config, 'example')?.mode).toBe(mode); });
 }
 
-it('keeps unconfigured synchronous callers unchanged and refuses unprepared configured gates', () => {
+it('keeps unconfigured synchronous callers unchanged and keeps unprepared capacity unknown', () => {
   const config = configuration();
   const collect = scenario.collect;
   expect(runtime.withThrottle(config, 'example', () => 42)).toBe(42);
@@ -24,14 +24,14 @@ it('keeps unconfigured synchronous callers unchanged and refuses unprepared conf
   expect(runtime.throttleQueueLimit(config, 'example', 9)).toBe(9);
   expect(collect).not.toHaveBeenCalled();
   config.projects.example.capacity.throttle = throttlePolicy();
-  expect(() => runtime.requireThrottle(config, 'example')).toThrow('observation required');
+  expect(runtime.requireThrottle(config, 'example')).toBeUndefined();
 });
 
 it('shares one observed snapshot, persists hysteresis, and automatically lifts at reset inside a command', async () => {
   const config = scenario.config;
   const collect = scenario.collect.mockResolvedValue(throttleSnapshot(4));
   await runtime.withThrottle(config, 'example', async () => {
-    expect(() => runtime.requireThrottle(config, 'example')).toThrow('stop');
+    expect(runtime.requireThrottle(config, 'example')?.mode).toBe('stop');
     expect((await runtime.throttleCapacity(config, 'example')).throttling).toMatchObject({ example: { mode: 'stop' } });
     expect(collect).toHaveBeenCalledOnce();
     vi.mocked(Date.now).mockReturnValue(Date.parse(throttleReset));
@@ -83,7 +83,7 @@ it('fences confirmed credential switches without clearing a restriction when ide
   await expectMode(config, 'stop');
   files.writeFileSync(path, JSON.stringify({ binding: 'b'.repeat(64) }));
   await expectMode(config, 'narrow');
-  await expect(runtime.throttleCapacity(config)).rejects.toThrow('observation required');
+  expect((await runtime.throttleCapacity(config)).throttling).toEqual({ example: undefined });
 });
 
 it('retains throttle history identity after repository rename and handles unconfigured repositories', () => {

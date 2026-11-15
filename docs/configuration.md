@@ -22,7 +22,8 @@ protected. The effective decision behind a revoked or ineligible latest marker
 is protected too, including failed decisions, so pruning cannot revive approval.
 Active assignment membership alone does not protect
 decisions on superseded heads or the completed requests they reference. If protected state
-alone cannot fit, publication refuses with exit 2 before any GitHub mutation.
+exceeds the soft target, publication emits a notice and proceeds. The 65536-byte
+hard cap still refuses with exit 2 before any GitHub mutation.
 The refusal lists the three largest protected fields and their byte sizes,
 including visibleBody when the issue text outside metadata dominates.
 Read-only ownership and concurrency preflights remain necessary.
@@ -147,6 +148,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.policy.taskReadyLabel`: `"ready"`
 - `projects.*.policy.taskWaitingLabel`: `"waiting"`
 - `projects.*.priorities`: `[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
+- `projects.*.scheduling.senderTag`: `"[i247 scheduler]"`
 - `projects.*.sensors.*.audience`: `[]`
 - `projects.*.sensors.*.enabled`: `true`
 - `projects.*.sensors.*.thresholds`: `[]`

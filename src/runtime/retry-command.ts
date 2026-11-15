@@ -1,3 +1,5 @@
+import { setTimeout } from 'node:timers/promises';
+import { AdmissionBusy } from '../cli/verb-refusal.js';
 import { fileURLToPath } from 'node:url';
 
 /** Replay the selected installation from any cwd, preserving literal operator args. */
@@ -7,4 +9,23 @@ export function transientRetryCommand(entry: string) {
     fileURLToPath(new URL('../node_modules/tsx/dist/loader.mjs', entry)), fileURLToPath(entry)];
   const args = process.argv.slice(launcher ? 4 : 2);
   return [...program, ...args].map(value => `'${value.replaceAll("'", "'\\''")}'`).join(' ');
+}
+
+
+/** Retry only pre-effect admission failures, after the invocation has released its locks. */
+export async function waitForAdmission<T>(operation: () => T | Promise<T>, boundary = {
+  now: () => performance.now(), pause: (ms: number) => setTimeout(ms),
+}) {
+  const deadline = boundary.now() + 120000;
+  let reported = false;
+  for (;;) {
+    try { return await operation(); }
+    catch (error) {
+      if (!(error instanceof AdmissionBusy)) throw error;
+      const remaining = deadline - boundary.now();
+      if (remaining <= 0) throw error;
+      if (!reported) { process.stderr.write(`Waiting up to 120s: ${error.message}\n`); reported = true; }
+      await boundary.pause(Math.min(1000, remaining));
+    }
+  }
 }

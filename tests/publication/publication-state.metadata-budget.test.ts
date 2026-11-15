@@ -64,7 +64,7 @@ it('refuses an impossible protected body before any GitHub mutation', () => {
   f.issues.get(8)!.body = legacyBody(state, fixtures.canonicalText.padEnd(35000, 'p'));
   expect(() => updateGithubTask(f.config, actors.implementer, checkpoint())).toThrow(VerbRefusal);
   expect(f.calls.every(call => !call.patch)).toBe(true);
-  expect(() => updateGithubTask(f.config, actors.implementer, checkpoint())).toThrow('60000-byte target');
+  expect(() => updateGithubTask(f.config, actors.implementer, checkpoint())).toThrow('65536-byte cap');
 });
 
 it('uses an overridden project byte target on the next metadata write', () => {
@@ -77,7 +77,7 @@ it('uses an overridden project byte target on the next metadata write', () => {
 
 it('refuses oversized unmanaged bodies and transport payloads without a GitHub call', () => {
   vi.mocked(execFileSync).mockClear();
-  expect(() => publication.retiredPublicationBody({ repository: 'example/repo', metadataBudgetBytes: 500 }, 'x'.repeat(501), 'https://github.com/example/repo/issues/8')).toThrow(VerbRefusal);
+  expect(publication.retiredPublicationBody({ repository: 'example/repo', metadataBudgetBytes: 500 }, 'x'.repeat(501), 'https://github.com/example/repo/issues/8')).toBe('x'.repeat(501));
   expect(() => observation.github('repos/example/repo/issues/8', { body: 'x'.repeat(65537) })).toThrow(VerbRefusal);
   expect(execFileSync).not.toHaveBeenCalled();
 });

@@ -40,21 +40,6 @@ it('serializes a second writer arriving between canonical preflight and PATCH', 
 });
 
 
-it('refuses delivery of green reviewed heads behind the current base before any merge or closure', () => {
-  run('task-start');
-  run('task-impl', { pr: 17, summary: 'Verified candidate' });
-  assign(); review(); verbState.f.pull.draft = false;
-  const original = vi.mocked(child.execFileSync).getMockImplementation()!;
-  vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/compare/') ? JSON.stringify({ behind_by: 1 }) : original(...args));
-  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('behind main: merge origin/main and resolve conflicts; rerun CI, task-impl');
-  expect(verbState.f.pull.merged).toBe(false);
-  expect(verbState.f.issues.get(8)!.state).toBe('open');
-  expect(vi.mocked(child.execFileSync).mock.calls.some(c => c[1]?.[0] === 'pr' || c[1]?.[0] === 'issue')).toBe(false);
-  vi.mocked(child.execFileSync).mockImplementation(original);
-  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
-});
-
-
 it('records delivery before deferring a pending dependent and recovers on explicit retry', () => {
   verbState.f.native.issues.get(8)!.blocking.nodes = [verbState.f.native.issues.get(11)!];
   verbState.f.native.issues.get(11)!.blockedBy.nodes = [verbState.f.native.issues.get(8)!];

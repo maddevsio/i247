@@ -26,6 +26,8 @@ it('routes coordinator blocking questions to the configured supervisor in JSON a
   expect(text).toContain(`communication_workaround: ${context.communicationWorkaround}`);
   const worker = JSON.parse(startupContext(parsed, 'implementer', 'example'));
   expect(worker.communication).toContain('Questions go to your coordinator');
+  expect(worker.communication).toContain('Unassigned just after launch is normal: assignment may still be in flight; recheck task-status every 30 s for up to 3 minutes; ask only if still unassigned.');
+  expect(renderBriefing(JSON.stringify(worker))).toContain(worker.communication);
   expect(worker.validation.toolCancellation).toBeUndefined();
 });
 
@@ -66,7 +68,7 @@ it('starts a supervisor from rendered guidance without worker validation', () =>
     'On owner resume', 're-enable the existing T3 ticks', 'wake the coordinator',
     'main checkout is read-only', 'i247 adr list/show/new/check',
     'Whoever trips a gate fixes it', 'backlog are supervisor decisions',
-    ..."about every 2 hours|coordinator turn rate since the previous load check|conflict hotspots and top files|git show --remerge-diff --name-only|last day's merges|CI step times from the latest green main run|slowest test files|Record the result through i247 handover record|append saturation facts to finding #147|through i247 finding with evidence|send the owner one reminder line".split('|'),
+    ..."External user timers run periodic load checks|T3 ticks are self-reminders and wake-ups|i247 schedule run|coordinator turn rate since the previous load check|conflict hotspots and top files|git show --remerge-diff --name-only|last day's merges|CI step times from the latest green main run|slowest test files|Record the result through i247 handover record|append saturation facts to finding #147|through i247 finding with evidence|send the owner one reminder line".split('|'),
     ...'When owner decisions or the process change|supervisor may change the coordinator tick and its own supervision tick|prompt, interval, on/off|through T3 schedule_task|Keep the coordinator tick consistent with the briefing|record every tick change through i247 handover record'.split('|'),
   ]) expect(text).toContain(phrase);
   for (const instruction of [...Object.values(context.supervision.loadCheck), ...Object.values(context.supervision.control)] as string[]) {

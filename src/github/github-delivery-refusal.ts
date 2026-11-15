@@ -1,3 +1,4 @@
+import { fastForwardPrimary } from './writer-release.js';
 import { z } from 'zod';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
@@ -26,6 +27,7 @@ export function mergeGithubDelivery(settings: ReadinessConfig, pr: number, head:
     const writes = commandAccounting()?.writeLog.map(entry => `${entry.operation} (${entry.outcome})`).join(', ') ?? 'unknown (accounting unavailable)';
     throw new VerbRefusal(`Merge refused: ${reason}; writes in this invocation: ${writes}; inspect task-status and PR merge state, then retry the same deliver command. If GitHub regenerated the merge commit, ci-status names the required ci-dispatch for the current merge; unchanged head decisions remain valid.`);
   }
+  fastForwardPrimary(settings.testFixture);
 }
 
 function mergeReason(error: unknown) {

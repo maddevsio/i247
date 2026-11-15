@@ -124,11 +124,11 @@ it('resumes an unfinished task-edit receipt saved before transition identities w
 });
 
 
-it('refuses an impossible requested edit before any receipt or requirements PATCH', () => {
+it('refuses oversized requested input before any receipt or requirements PATCH', () => {
   const s = edits.editing();
   const original = s.f.issues.get(8)!.body;
-  files.writeFileSync(s.input, edits.template.replace('New requirements.', 'x'.repeat(59000)));
-  expect(() => s.run()).toThrow('60000-byte target');
+  files.writeFileSync(s.input, edits.template.replace('New requirements.', 'x'.repeat(65000)));
+  expect(() => s.run()).toThrow('Task input exceeds 60000 bytes');
   expect(s.f.calls.filter(call => call.patch)).toHaveLength(0);
   expect(s.f.issues.get(8)!.body).toBe(original);
   expect(s.f.state().requests).toEqual([]);
