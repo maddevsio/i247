@@ -19,11 +19,11 @@ export function testedCandidateSha(root: string, input: CiInput) {
   return testedSha;
 }
 
-export function inspectRun(context: RunObservation, runId: string) {
+export function inspectRun(context: RunObservation, runId: string, observedRun?: z.infer<typeof runSchema>) {
   const { root, source, input, testedSha, evidence, required, completedJobs } = context;
   const finish = (status: Parameters<typeof ciResult>[1], reason: string) => ciResult(evidence, status, reason);
   evidence.jobs = [];
-  const run = runSchema.parse(ciApi(`${root}/actions/runs/${runId}`));
+  const run = observedRun ?? runSchema.parse(ciApi(`${root}/actions/runs/${runId}`));
   evidence.run = run;
   const refusal = runIdentityRefusal(run, runId, testedSha, source.workflow, input, evidence.base_sha);
   if (refusal) return finish('stale', refusal);

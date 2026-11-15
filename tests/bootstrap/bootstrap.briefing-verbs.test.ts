@@ -82,7 +82,7 @@ it('keeps product briefing within ten lines and makes human handoff explicit onl
   policy.humanHandoff = true;
   expect(brief()).toContain('NOTES must contain ## For a human');
   expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
-  expect(renderBriefing(startupContext(config, 'coordinator', 'example'))).toContain('Assign acceptors after review passed');
+  expect(renderBriefing(startupContext(config, 'coordinator', 'example'))).toContain('acceptance (acceptor)');
 });
 
 it('advertises finding to a configured supervisor with publication authority', () => {

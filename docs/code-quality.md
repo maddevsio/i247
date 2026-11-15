@@ -106,3 +106,36 @@ paths: `tests/task/task-status.test.ts` owns `src/task/task-status.ts`, and
 `task-status.requirements.test.ts` is a named variant of that same owner. Shared
 helpers and data live in `tests/fixtures/`. Every test must name an existing source
 owner; fixture helpers are counted toward their directory's file limit too.
+
+## Local and hosted checks
+
+Every finished change must pass `make check`: typecheck, lint, tests with
+100% statements, branches, functions and lines coverage, zero JSCPD duplicates,
+zero dead-code findings, and build. Do not weaken thresholds or add suppressions.
+GitHub Actions must pass `check` for the exact candidate SHA.
+
+ESLint limits complexity to 15, function length to 60, nesting depth to 4 and
+module length to 300 for source and tests; blank lines and comments do not count
+toward length. `make health` prints source health and complexity with the files driving the score.
+`make check` enforces four committed raw-count ceilings (clones, cloned lines,
+dead-code findings and dead-code lines); the baseline may only tighten. Health
+and complexity scores are informational. See [code structure and reports](code-quality.md)
+for the rule boundaries and the dead-code analysis scope.
+
+Vitest runs locally and in CI, including `make check`, default to one
+quarter of the available CPUs, rounded down with a minimum of one worker. Set
+`VITEST_MAX_WORKERS` to override this cap; runs print the selected value in one
+line. The cap is defined only in `vitest.config.ts`. The hosted unit step explicitly
+sets two workers on the observed two-CPU runner; other phases retain the default.
+Forks remain the default because executable/runtime tests require process-level
+working-directory changes. See the [suite review](test-suite-review.md) for
+measurements.
+
+## Test behavior and boundaries
+
+Tests call owning functions or the CLI with controlled process, filesystem and
+clock boundaries. Cover real behavior and observed failures, not hypothetical
+scenarios. Avoid real Make/build/network except minimal Make wiring smoke.
+Mocks exercise real decisions; never add a parallel test-only implementation.
+Do not add coverage ignores, unused exports, test-only production facades,
+scanner suppressions or evade scan scope to satisfy the gates.

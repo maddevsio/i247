@@ -121,3 +121,11 @@ labels guide communication; trusted CLI identity still determines authority.
 
 Transport cancellation is tracked separately; the briefing points to the
 [current workaround](coordinator-entry.md#tool-cancellation).
+
+## Scope boundaries
+
+GitHub issues and explicit manual reconciliation define approved scope. T3 owns
+execution and schedules; external sensor digests are scoped by
+[#441](https://github.com/maddevsio/i247/issues/441). Source integrations, model
+routing heuristics, an agent loop or UI require a separate requirement.
+Keep unknown capacity unknown.
