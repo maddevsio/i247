@@ -94,7 +94,11 @@ it('does not attribute unrelated workflow, event or branch runs to cancellation'
   f.runs.push({ ...f.run, id: 44, head_branch: 'other' }, { ...f.run, id: 45, path: '.github/workflows/other.yml' },
     { ...f.run, id: 46, event: 'pull_request' });
   expect(f.observe().reason).toBe('cancellation_cause_unknown');
-  f.runs.push({ ...f.run, id: 43 }, { ...f.run, id: 47 });
+  const boundary = f.read.getMockImplementation()!;
+  const unrelated = Array.from({ length: 100 }, (_, index) => ({ ...f.run, id: 100 + index, event: 'pull_request' }));
+  f.read.mockImplementation(endpoint => endpoint.includes('/runs?')
+    ? { total_count: 102, workflow_runs: endpoint.endsWith('page=2') ? [{ ...f.run, id: 43 }, { ...f.run, id: 47 }] : unrelated }
+    : boundary(endpoint));
   expect(f.observe()).toMatchObject({ superseding_run: { id: 47 } });
 });
 
@@ -118,4 +122,23 @@ it('uses localCheck in reduced readiness observations and tolerates older eviden
   expect(ciNext(legacy, 'feature', '17')).toMatchObject({ state: 'superseded', inspect: null });
   expect(ciNext({ ...legacy, reason: 'pr_conflicts' }, 'feature', '17').next).toContain('make check locally');
   expect(ciNext({ ...legacy, status: 'no-run', reason: 'no_matching_run' }, 'feature', '17').next).toContain('make check locally');
+});
+
+it.each([1, 10, null])('bounds cancellation discovery and retains supersession proven on page %s at the search cap', hitPage => {
+  const f = fixture('merge-result');
+  f.run.head_branch = 'main';
+  const boundary = f.read.getMockImplementation()!;
+  const pages: number[] = [];
+  f.read.mockImplementation(endpoint => {
+    if (!endpoint.includes('/runs?')) return boundary(endpoint);
+    const page = Number(new URLSearchParams(endpoint.split('?')[1]).get('page') ?? 1);
+    pages.push(page);
+    const runs = page > 10 ? [] : Array.from({ length: 100 }, (_, index) => ({ ...f.run, id: page * 100 + index, event: 'pull_request' }));
+    if (page === hitPage) runs[0] = { ...f.run, id: 43 };
+    return { total_count: 1001, workflow_runs: runs };
+  });
+  expect(f.observe()).toMatchObject(hitPage === null
+    ? { status: 'unavailable', reason: 'incomplete_runs' }
+    : { status: 'stale', reason: 'superseded_by_newer_run', superseding_run: { id: 43 } });
+  expect(pages).toEqual(Array.from({ length: hitPage ?? 10 }, (_, index) => index + 1));
 });
