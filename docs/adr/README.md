@@ -21,3 +21,8 @@ Reference checks apply the same rules in all scanned files. Bare `ADR <slug>`
 and quoted identifiers name a decision; use a standalone acronym or plural
 when discussing decisions generically. Local links are resolved from their
 containing document and must point to the actual active or archived file.
+
+Every active and archived decision carries `language-neutral` or `implementation-bound`
+and a Go binding note for the Go migration (#536). Binding describes
+the decision itself; a TypeScript path alone does not bind a policy to Node.
+Accepted scope and shipped implementation are distinguished in Consequences.

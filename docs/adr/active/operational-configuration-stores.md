@@ -5,6 +5,7 @@ status: accepted
 date: 2026-11-13
 tags:
   - configuration
+  - language-neutral
 decided_by: Product owner (#349)
 issues:
   - https://github.com/maddevsio/i247/issues/349
@@ -49,3 +50,5 @@ superseded_by: null
 - Retry — uncertain GitHub writes require observation and an explicit same-command retry; exactly-once execution is not claimed.
 - Cutover — the coordinator performs live-path cutover and a harmless GitHub-variable change/revert after merge.
 - Isolation — branch code does not change live settings; [operator guide](../../operational-config.md) documents commands and mapping.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

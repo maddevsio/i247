@@ -3,7 +3,7 @@ id: "operating-policy-and-protocol"
 title: "Operating policy versus protocol constants"
 status: "accepted"
 date: "2026-11-13"
-tags: ["configuration"]
+tags: ["configuration", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/174", "https://github.com/maddevsio/i247/issues/294"]
 supersedes: []
@@ -43,3 +43,5 @@ superseded_by: null
 - Execution — defer runtime/check timeouts and process buffers.
 - Coordination — defer cadence/stale-receipt policy; T3 still owns schedules.
 - Validation — defer configurable text/title bounds; platform constraints still apply.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

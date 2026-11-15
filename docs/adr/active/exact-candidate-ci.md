@@ -3,7 +3,7 @@ id: "exact-candidate-ci"
 title: "Exact-candidate CI evidence"
 status: "accepted"
 date: "2026-11-13"
-tags: ["ci", "verification"]
+tags: ["ci", "verification", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/207", "https://github.com/maddevsio/i247/issues/246", "https://github.com/maddevsio/i247/issues/294"]
 supersedes: []
@@ -17,7 +17,8 @@ superseded_by: null
 
 ## Decision
 
-- Feature candidates — dispatch explicitly after local make check; feature pushes and PRs do not start CI.
+- Feature candidates — dispatch explicitly after the configured local gate; feature pushes and PRs do not start CI.
+- Local gate — i247 uses `make quick`; exact-SHA CI runs `make check` ([PR #458](https://github.com/maddevsio/i247/pull/458)).
 - Main — retain push-triggered verification.
 - Candidate — verify checkout, run and expected SHA plus supplied PR identity before installation.
 - Evidence — use the configured workflow current-attempt required jobs for the exact candidate.
@@ -34,3 +35,5 @@ superseded_by: null
 - Workflow mechanics — read runner, trigger, concurrency and timeout settings in the workflow source.
 - Dispatch — use ADR one-ci-dispatch-path shared-path policy and persisted intent; inspect failures before an explicit retry.
 - Acceptance — green CI supplies exact-candidate check evidence, not independent product acceptance.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

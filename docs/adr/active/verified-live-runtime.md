@@ -3,7 +3,7 @@ id: "verified-live-runtime"
 title: "Verified live runtime and explicit activation"
 status: "accepted"
 date: "2026-11-13"
-tags: ["configuration", "verification"]
+tags: ["configuration", "verification", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/133", "https://github.com/maddevsio/i247/issues/294", "https://github.com/maddevsio/i247/issues/288"]
 supersedes: []
@@ -33,3 +33,5 @@ superseded_by: null
 - Implementation — retain smoke selectors, isolation, comparison and journal recovery in the runtime reference.
 - Worker checkouts — use the supported CHECKOUT selector when invoking trusted code elsewhere.
 - Recovery — retain explicit rollback and retry instructions; do not promise exactly-once external execution.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

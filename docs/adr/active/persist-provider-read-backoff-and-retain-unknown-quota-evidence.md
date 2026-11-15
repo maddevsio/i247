@@ -5,6 +5,7 @@ status: accepted
 date: 2026-11-13
 tags:
   - capacity
+  - language-neutral
 decided_by: product owner (backoff); implementer (conservative unknown policy)
 issues:
   - https://github.com/maddevsio/i247/issues/330
@@ -42,3 +43,5 @@ superseded_by: null
 - Storage — corrupt backoff records refuse reads; storage failure remains unknown. Cooldown may outlive an incident.
 - Verification — controlled clock, process and HTTP regressions cover deadlines and identities without live provider calls.
 - Concurrency — already in-flight requests may complete concurrently; no exactly-once read guarantee is claimed.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

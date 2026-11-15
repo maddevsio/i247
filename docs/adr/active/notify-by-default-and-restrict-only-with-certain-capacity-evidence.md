@@ -5,6 +5,7 @@ status: accepted
 date: 2026-11-13
 tags:
   - capacity
+  - language-neutral
 decided_by: Product owner
 issues:
   - https://github.com/maddevsio/i247/issues/383
@@ -49,3 +50,9 @@ superseded_by: null
 - Defaults — shipped configuration changes without modifying operational stores or executing live reset/consume operations.
 - Live policy — record proposed settings in the PR for the owner to apply later.
 - Claude policy — restore 5-hour notify below 20%, stop below 5%, and existing weekly resets; coordinator owns operational rollout.
+- Admission — [PR #465](https://github.com/maddevsio/i247/pull/465) makes quota-stop, missing throttle data and lane occupancy advisory.
+- Precedence — [PR #490](https://github.com/maddevsio/i247/pull/490) permits ordinary CI with priority notices.
+- Retained gates — explicit narrow queue bounds, identity, ownership and delivery checks remain.
+- Provider roles — [PR #550](https://github.com/maddevsio/i247/pull/550) scopes provider strategies to configured roles.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

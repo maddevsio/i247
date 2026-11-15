@@ -3,7 +3,7 @@ id: "i247-cli"
 title: "i247 CLI with repository Make targets"
 status: "accepted"
 date: "2026-11-12"
-tags: ["cli"]
+tags: ["cli", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/286"]
 supersedes: []
@@ -35,3 +35,5 @@ superseded_by: null
 - Cutover — implement and document in #286.
 - Trust boundary — retain runtime/clean-main requirements.
 - Target verification — retain make check.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.
