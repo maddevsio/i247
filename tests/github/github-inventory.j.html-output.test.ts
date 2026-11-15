@@ -59,6 +59,15 @@ it('groups board facts by stage and priority while preserving PR heads and findi
   expect(render('board', { tasks: [], findings: [] })).toContain('0 tasks');
 });
 
+it('renders a plain task table when no workflow is configured', () => {
+  const source = render('board', { tasks: [{ issue: 8, title: 'Legacy task', priority: 'low',
+    pr: null, next: { action: 'Implement' } }], findings: [] });
+  expect(source).toContain('<th>Task</th>');
+  expect(source).toContain('<td>#8 Legacy task</td>');
+  expect(source).toContain('<td>Implement</td>');
+  expect(source).not.toContain('class="bar-row"');
+});
+
 it('builds the owner report from supplied receipts only and makes missing observations explicit', () => {
   const source = render('owner-report', { day: '2026-11-13', capacity, board: { repository: 'maddevsio/i247', tasks: [{ issue: 8, pr: { number: 108 }, readiness: { readiness: 'pending' } }, { issue: 9, pr: { number: 109 } }, { issue: 10, pr: null }], findings: [{ number: 99, rows: [{ state: 'fixing' }, { state: 'closed' }] }] }, tasks: [
     { issue: 1, delivery: { pr: 101, sha: 'a'.repeat(40), at: '2026-11-13T12:00:00Z' }, pull: { number: 101 }, ci: { status: 'pending' } },

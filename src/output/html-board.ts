@@ -8,13 +8,18 @@ export function boardHtml(board: Board, summary = false): string {
     const count = board.tasks.filter(task => task.stage === label).length;
     return { label, value: board.tasks.length ? count / board.tasks.length * 100 : 0, detail: `${count} tasks` };
   }));
+  if (!stages.length) return taskTable(board, board.tasks);
   return stages.map(label => {
     const tasks = board.tasks.filter(task => task.stage === label);
-    return `<section><h2>${escapeHtml(label)} · ${tasks.length} tasks</h2>${htmlTable(['Task', 'Priority', 'PR', 'Revision', 'Next action'], tasks.map(task => [
-      `#${task.issue} ${task.title}`, task.priority, task.pr ? `#${task.pr.number}` : 'no PR yet',
-      htmlSha(task.pr?.head, board.repository), task.next.action,
-    ]))}</section>`;
+    return `<section><h2>${escapeHtml(label)} · ${tasks.length} tasks</h2>${taskTable(board, tasks)}</section>`;
   }).join('');
+}
+
+function taskTable(board: Board, tasks: Board['tasks']) {
+  return htmlTable(['Task', 'Priority', 'PR', 'Revision', 'Next action'], tasks.map(task => [
+    `#${task.issue} ${task.title}`, task.priority, task.pr ? `#${task.pr.number}` : 'no PR yet',
+    htmlSha(task.pr?.head, board.repository), task.next.action,
+  ]));
 }
 
 export function findingsHtml(board: { findings: { number: number; title?: string; rows: { state?: string }[] }[] }): string {
