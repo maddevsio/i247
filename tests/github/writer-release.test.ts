@@ -35,6 +35,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
   const spawn = vi.mocked(processes.spawnSync).mockImplementation((_cmd, args) => {
     if (_cmd === 'gh') return repositoryResult ?? { status: 0, stdout: JSON.stringify({ default_branch: defaultBranch }) } as ReturnType<typeof processes.spawnSync>;
     const command = (args as string[]).join(' ');
+    if (command.startsWith('merge-base')) return { status: 1 } as ReturnType<typeof processes.spawnSync>;
     const stdout = command === 'rev-parse HEAD' ? 'a' : command.startsWith('status') ? dirty : command.startsWith('symbolic-ref') ? branch : command === `rev-parse origin/${defaultBranch}` ? remote : common;
     return { status: 0, stdout } as ReturnType<typeof processes.spawnSync>;
   });

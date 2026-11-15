@@ -16,17 +16,18 @@ let scenario: ReturnType<typeof throttleScenario>;
 beforeEach(() => {
   scenario = throttleScenario();
   config = scenario.config;
+  vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   initial = { ...nativeCiEvidence(), status: 'no-run', run: null };
   vi.spyOn(observation, 'github').mockReturnValue({ total_count: 0, workflow_runs: [] });
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(initial);
 });
 afterEach(() => { scenario.close(); });
 
-it('reserves the narrow CI lane across restarts and keeps uncertain dispatches occupied', async () => {
+it('notices occupied narrow CI lanes across restarts', async () => {
   await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 17, candidateSha, initial); });
   await withThrottle(config, 'example', () => {
     admitThrottleCi(config, 'example', 17, candidateSha, initial);
-    expect(() => admitThrottleCi(config, 'example', 18, 'b'.repeat(40), initial)).toThrow('outcome uncertain');
+    expect(() => admitThrottleCi(config, 'example', 18, 'b'.repeat(40), initial)).not.toThrow();
   });
   vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
   await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 18, 'b'.repeat(40), initial); });
@@ -37,22 +38,28 @@ it('retains a retry reservation until a different terminal run is observed', asy
   await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 17, candidateSha, initial); });
   vi.mocked(ci.ciSnapshot).mockReturnValue(initial);
   await withThrottle(config, 'example', () => {
-    expect(() => admitThrottleCi(config, 'example', 18, 'b'.repeat(40), initial)).toThrow('uncertain');
+    expect(() => admitThrottleCi(config, 'example', 18, 'b'.repeat(40), initial)).not.toThrow();
   });
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), run: { ...nativeCiEvidence().run, id: 43 } });
   await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 18, 'b'.repeat(40), initial); });
 });
 
-it('refuses active CI occupancy', async () => {
+it('notices active or incomplete CI occupancy without blocking admission', async () => {
   vi.mocked(observation.github).mockReturnValue({ total_count: 1, workflow_runs: [{ id: 42, head_sha: candidateSha, status: 'queued' }] });
-  await withThrottle(config, 'example', () => { expect(() => admitThrottleCi(config, 'example', 17, candidateSha, initial)).toThrow('lane occupied'); });
+  await withThrottle(config, 'example', () => { expect(() => admitThrottleCi(config, 'example', 17, candidateSha, initial)).not.toThrow(); });
+  vi.mocked(observation.github).mockReturnValue({ total_count: 2, workflow_runs: [] });
+  await withThrottle(config, 'example', () => { expect(() => admitThrottleCi(config, 'example', 17, candidateSha, initial)).not.toThrow(); });
+  expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('CI occupancy note: count/list mismatch'));
+
 });
 
-it('the shared dispatcher refuses stop before workflow dispatch; spendCredits leaves the policy gate open', async () => {
-  const execute = vi.spyOn(processOwner, 'githubExec');
+it('the shared dispatcher proceeds with a quota stop notice', async () => {
+  const execute = vi.spyOn(processOwner, 'githubExec').mockReturnValue('' as never);
+  config.projects.example.deliveryQueue.stateDirectory = scenario.directory + '/dispatch';
   scenario.collect.mockResolvedValue(throttleSnapshot(4));
-  await withThrottle(config, 'example', () => { expect(() => dispatchCi(config, 'example', 17, candidateSha, 'feature', initial)).toThrow('stop'); });
-  expect(execute).not.toHaveBeenCalled();
+  await withThrottle(config, 'example', () => { expect(dispatchCi(config, 'example', 17, candidateSha, 'feature', initial)).toBe(initial); });
+  expect(execute).toHaveBeenCalled();
+  expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('proceeding'));
   config.projects.example.capacity.throttle!.providers.codex!.spendCredits = true;
   await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 17, candidateSha, initial); });
   expect(observation.github).not.toHaveBeenCalled();
@@ -83,7 +90,10 @@ it('ordinary dispatch proceeds with priority notices and retains its throttle re
   expect(note).toHaveBeenCalledWith('critical #8 has no current run; consider it first\n');
   expect(workflows()).toHaveLength(1);
   expect(workflows()[0][1]).toEqual(expect.arrayContaining(['workflow', 'run', '--ref', 'ordinary']));
-  await expect(dispatch(18, candidateSha, 'critical')).rejects.toThrow('dispatch outcome uncertain');
-  await expect(dispatch(19, 'c'.repeat(40), 'peer')).rejects.toThrow('dispatch outcome uncertain');
-  expect(workflows()).toHaveLength(1);
+  expect(await dispatch(18, candidateSha, 'critical')).toBe(initial);
+  expect(workflows()[1][1]).toEqual(expect.arrayContaining(['workflow', 'run', '--ref', 'critical']));
+  expect(await dispatch(19, 'c'.repeat(40), 'peer')).toBe(initial);
+  expect(workflows()).toHaveLength(3);
+  expect(note).toHaveBeenCalledWith(expect.stringContaining('CI lane occupied or dispatch outcome uncertain; proceeding'));
+
 });

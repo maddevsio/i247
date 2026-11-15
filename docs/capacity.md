@@ -168,7 +168,11 @@ list at provider or window scope: `[credits, reset]` or `[reset]`. Unavailable
 remedies fall back to the threshold strategy; see
 [generated schema defaults](configuration.md#generated-schema-defaults).
 Crossed notify levels appear as `notice` without capping implementation or CI.
-Shipped policies stop below 1% remaining; `narrow` requires explicit opt-in.
+Shipped policies report `stop` below 1% remaining; `narrow` requires explicit opt-in.
+Quota `stop`, unavailable throttle observations and occupied implementation/CI lanes
+emit notices on stderr and let the operation proceed. Unknown observations remain
+unknown. The existing delivery, identity and write-ownership gates still apply.
+Explicit `narrow` queue limits continue to bound each queue invocation.
 The coordinator relays a newly observed notice to the supervisor in one line. Credits require fresh evidence of available credit. Exhausted ordinary usage does not veto
 the separate credit pool. `onThreshold` alone controls remedy order; legacy
 `spendCredits` is ignored when that list is configured. Capacity text and JSON name

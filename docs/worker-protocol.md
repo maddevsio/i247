@@ -27,7 +27,11 @@ Write issues, PRs, review comments, commits and docs in the project's configured
    a new dispatch supersedes the old run automatically.
    Inspect failures before retrying. Status commands do not start CI.
 6. After CI succeeds, publish your own scoped result for the current PR head using
-   the linked command reference. Publication exit 0 confirms readback, even while
+   the linked command reference. For the standard “CI green; independent review; product
+   acceptance” AC, use `status: in-progress` and
+   `remaining: "[gates] CI green; independent review; product acceptance"` only
+   when gates are the sole remaining work. Leave other pending work, including
+   post-landing live measurements, unmarked. Publication exit 0 confirms readback, even while
    delivery is pending. Repeat the same meaning-only command after an uncertain
    publication; never replace an uncertain operation with a new request.
 7. An independent reviewer checks the PR against the active ADRs matched by
