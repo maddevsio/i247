@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
-import { renderBriefing } from '../../src/output/briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/output/briefing.js';
 import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { configuration, nativeCiEvidence } from '../fixtures/fixture.js';
 import { ciNext } from '../../src/ci/ci.js';

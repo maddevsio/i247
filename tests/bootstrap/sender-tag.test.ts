@@ -1,6 +1,6 @@
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { senderTag } from '../../src/bootstrap/sender-tag.js';
-import { renderBriefing } from '../../src/output/briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/output/briefing.js';
 import { parseConfig } from '../../src/config/config.js';
 import { expect, it } from 'vitest';
 import { configuration } from '../fixtures/fixture.js';

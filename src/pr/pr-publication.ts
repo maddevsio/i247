@@ -1,3 +1,4 @@
+import { defaultPrProseLimits } from '../config/pr-prose-limits.js';
 import { createHash } from 'node:crypto';
 import type { Actor } from '../config/authorization.js';
 import { ciSnapshot } from '../ci/ci.js';
@@ -42,8 +43,8 @@ export function publishWithJobs(config: prObservation.ReadinessConfig, number: n
     if (Buffer.byteLength(prose.text) > 32768 || prose.text.includes(start) || prose.text.includes(end)) throw new Error('Invalid guarded prose input');
     Object.assign(status.body, bodyProse(prose.text));
   }
-  status.body.summary = conciseProse(status.body.summary, config.prBody?.summaryLimit ?? 600, 'Summary');
-  status.body.notes = conciseProse(status.body.notes, config.prBody?.notesLimit ?? 400, 'Notes');
+  status.body.summary = conciseProse(status.body.summary, config.prBody?.summaryLimit ?? defaultPrProseLimits.summaryLimit, 'Summary');
+  status.body.notes = conciseProse(status.body.notes, config.prBody?.notesLimit ?? defaultPrProseLimits.notesLimit, 'Notes');
   const section = readinessMarkdown(status);
   const current = first.pull.body ?? '';
   let body: string;

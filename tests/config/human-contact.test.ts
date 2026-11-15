@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { parseConfig } from '../../src/config/config.js';
 import { resolveHumanContact } from '../../src/config/human-contact.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
-import { renderBriefing } from '../../src/output/briefing.js';
+import * as briefingOutput from '../../src/output/briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
 it.each(['config/i247.yaml', 'examples/factory.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('renders configured entry and human modes from %s without operational reads', file => {
@@ -14,7 +14,7 @@ it.each(['config/i247.yaml', 'examples/factory.yaml', 'tests/fixtures/workflow-n
     const context = JSON.parse(source);
     expect(context.workflowEntry).toEqual(project.workflow!.entry);
     expect(context.humanContact).toBe(role.human);
-    const text = renderBriefing(source);
+    const text = briefingOutput.renderBriefingDetails(source);
     expect(text).toContain(project.workflow!.entry!.method);
     expect(text).toContain(role.human);
     expect(resolveHumanContact(config, roleId)).toBe(role.human);
@@ -73,7 +73,7 @@ it.each(['none', 'inform', 'ask'] as const)('keeps the complete supervisor brief
   delete config.projects.i247.supervision;
   const source = startupContext(config, 'supervisor', 'i247');
   const context = JSON.parse(source);
-  const text = renderBriefing(source);
+  const text = briefingOutput.renderBriefingDetails(source);
   const questions = human === 'ask' ? 'discuss product/technical questions with the owner' : 'route product/technical questions through the coordinator';
   expect(context.supervision.duties).toContain(questions);
   expect(context.next).toContain(questions);

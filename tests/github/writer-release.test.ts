@@ -1,5 +1,5 @@
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
-import { renderBriefing } from '../../src/output/briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/output/briefing.js';
 import * as queue from '../../src/delivery/deliver-queue.js';
 import * as processes from 'node:child_process';
 import * as fs from 'node:fs';
