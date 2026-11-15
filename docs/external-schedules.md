@@ -113,8 +113,12 @@ notifications:
       events: [schedule-digest, sensor-alert, message]
 ```
 
-Provide the named environment variable to the invoking process using your
-operational secret tooling. Never place its value in config, command arguments,
+Choose exactly one reference: `tokenEnv` names an environment variable, or
+`tokenFile` names a UTF-8 file containing the credential (surrounding whitespace
+is trimmed). For example, replace the `tokenEnv` line with
+`tokenFile: ~/.config/i247/telegram.token`. A `~/` prefix expands through
+`os.homedir()` for the invoking user; other paths are used as supplied.
+Provide the environment variable or file through your operational secret tooling. Never place its value in config, command arguments,
 fixtures or the repository. The driver calls [Telegram Bot API sendMessage](https://core.telegram.org/bots/api#sendmessage).
 It sends plain text and has no inbound reply handler.
 

@@ -12,7 +12,7 @@ it('posts plain text at a controlled HTTP boundary using only an environment cre
   const environment = vi.spyOn(process, 'env', 'get').mockReturnValue(new Proxy({}, { get: (_target, name) => String(name) }));
   const http = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"ok":true}'));
   try {
-    await telegramDriver('chat-id', 'CREDENTIAL_REFERENCE', http).send(message);
+    await telegramDriver('chat-id', { tokenEnv: 'CREDENTIAL_REFERENCE' }, http).send(message);
     expect(http).toHaveBeenCalledWith(expect.stringContaining('/sendMessage'), expect.objectContaining({
       method: 'POST', body: JSON.stringify({ chat_id: 'chat-id', text: message.message }),
     }));
@@ -24,15 +24,15 @@ it('refuses missing credentials and sanitizes HTTP, API, JSON and transport fail
   const environment = vi.spyOn(process, 'env', 'get').mockReturnValue({});
   const http = vi.fn<typeof fetch>();
   try {
-    await expect(telegramDriver('chat', 'MISSING', http).send(message)).rejects.toThrow('Missing notification credential');
+    await expect(telegramDriver('chat', { tokenEnv: 'MISSING' }, http).send(message)).rejects.toThrow('Missing notification credential');
     expect(http).not.toHaveBeenCalled();
     environment.mockReturnValue(new Proxy({}, { get: (_target, name) => String(name) }));
     for (const response of [new Response('{}', { status: 400 }), new Response('{"ok":false}'), new Response('invalid')]) {
       http.mockResolvedValueOnce(response);
-      await expect(telegramDriver('chat', 'REFERENCE', http).send(message)).rejects.toThrow('Telegram delivery failed; outcome unknown');
+      await expect(telegramDriver('chat', { tokenEnv: 'REFERENCE' }, http).send(message)).rejects.toThrow('Telegram delivery failed; outcome unknown');
     }
     http.mockRejectedValueOnce(new Error('sensitive transport contents'));
-    await expect(telegramDriver('chat', 'REFERENCE', http).send(message)).rejects.toThrow('Telegram delivery failed; outcome unknown');
+    await expect(telegramDriver('chat', { tokenEnv: 'REFERENCE' }, http).send(message)).rejects.toThrow('Telegram delivery failed; outcome unknown');
     expect(http).toHaveBeenCalledTimes(4);
   } finally { environment.mockRestore(); }
 });
