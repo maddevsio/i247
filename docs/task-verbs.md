@@ -464,3 +464,16 @@ or acceptance authority. GitHub comments remain visible history; no local journa
 migration runs. If a write fails, inspect the issue before explicitly retrying;
 retries can append another comment. Another store implements `HandoverDriver`
 (`read`, `append`) without changing latest-per-role selection.
+
+When a project defines `workflow`, primary assignment must name an owner of its
+initial stage. Decision assignment and recording require the preceding stages'
+result, CI and independent decision evidence for the candidate. Published evidence
+and proven base-merge carry-over retain their existing authority rules.
+
+Tool hints and decision prerequisites read the resolved workflow from its initial
+stage, visiting transitions in declaration order once per stage. Already visited
+return edges do not add prerequisites; failed evidence and existing rework/cycle
+commands handle returns. Transition `when` and stage `entry` text remain guidance,
+not executable expressions. Stage IDs, role IDs and decision registry insertion
+order do not define the sequence. Projects without a workflow retain their
+existing configured outcome and decision ordering.

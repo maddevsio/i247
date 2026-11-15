@@ -1,3 +1,4 @@
+import { requireWorkflowRole } from '../config/workflow-admission.js';
 import * as decisionAssignment from '../github/github-decision-assignment.js';
 import type { VerbContext } from './task-verb-context.js';
 import { githubGraphqlQuota } from '../github/github-graphql.js';
@@ -67,6 +68,7 @@ export function alreadyAssigned(context: VerbContext) {
   const { input, state, policies, settings } = context;
   if (input.command !== 'task-assign' || !state?.assignment?.active) return;
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
+  if (!purpose) requireWorkflowRole(settings, input.targetRole);
   const scope = assignmentScope(context, purpose);
   const assignment = (purpose ? state.decisionAssignments : [state.assignment]).find(a =>
     a.active && a.workCycle === state.assignment!.workCycle && a.role === input.targetRole

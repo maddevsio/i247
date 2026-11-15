@@ -48,6 +48,6 @@ profiles:
   default: { provider: codex, model: example, effort: high }
 roles:
   lead: { profile: default, permissions: [github.update] }
-  builder: { profile: default, permissions: [work.submit] }
+  builder: { profile: default, permissions: [github.update, work.submit] }
   inspector: { profile: default, permissions: [github.decision] }
 topology: { coordinator: lead, observers: [] }

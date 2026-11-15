@@ -1,4 +1,5 @@
 import { sensorProcess } from './sensor-process.js';
+import { timingBrief } from './timing-summary.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import { builtinSensors } from './builtin-sensors.js';
@@ -57,5 +58,6 @@ function keyNumbers(data: unknown, prefix = ''): string[] {
 }
 
 export function renderSense(report: Awaited<ReturnType<typeof sense>>) {
-  return report.sensors.map(sensor => `${sensor.id}: ${sensor.status === 'observed' ? keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed' : sensor.status} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`).join('');
+  return report.sensors.map(sensor => `${sensor.id}: ${sensor.status === 'observed' ? timingBrief(sensor.id, sensor.data!) ?? (keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed') : sensor.status} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`).join('');
+
 }

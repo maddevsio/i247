@@ -95,6 +95,7 @@ it('keeps the short title and full input identity separate', async () => {
 it('selects disjoint configured runner pools for delivery and ordinary dispatches and main pushes', () => {
   const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
   expect(workflow.on.workflow_dispatch.inputs.runner_lane).toMatchObject({ type: 'choice', options: ['ordinary', 'candidate'], default: 'ordinary' });
+  expect(workflow.jobs.check.env.RUNNER_LANE).toBe('${{ inputs.runner_lane }}');
   const expression = workflow.jobs.check['runs-on'].slice(3, -2).replace('fromJSON', 'JSON.parse');
   const select = new Function('inputs', 'vars', `return ${expression}`);
   const vars = { CI_RUNS_ON: '["self-hosted","ordinary"]', CI_CANDIDATE_RUNS_ON: '["self-hosted","candidate"]' };

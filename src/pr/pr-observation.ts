@@ -1,3 +1,4 @@
+import type { Workflow } from '../config/workflow.js';
 import type { Policy } from '../config/policy.js';
 import { integrationFields } from './pr-integration.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
@@ -9,7 +10,7 @@ import { githubExec as execFileSync } from '../github/github-process.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 
-type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string; policy?: Policy; sinking?: FactoryConfig['projects'][string]['sinking'] };
+type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string; workflow?: Workflow; policy?: Policy; sinking?: FactoryConfig['projects'][string]['sinking'] };
 export type ReadinessConfig = ProjectReadiness & NonNullable<ProjectReadiness['taskDefaults']> & { issue: number };
 
 /** Every issue uses the same configured task criteria. */
