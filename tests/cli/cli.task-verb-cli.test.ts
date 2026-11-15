@@ -1,4 +1,4 @@
-import { args, data, fixtureFile, verbState } from '../fixtures/task-verb-fixture.js';
+import { args, assign, data, fixtureFile, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -124,4 +124,18 @@ it('passes implementation notes and AC JSON through the shared verb input', () =
 
 it('refuses an unknown delivery project before dispatching CI', () => {
   expect(() => ownerCli.runCli([...args, '--project', 'unknown', '--pr', '17', 'deliver'], () => {})).toThrow();
+});
+
+it('shows the configured sender tag in decision JSON and text output', () => {
+  run('task-impl', { pr: 17, summary: 'Done' });
+  assign();
+  verbState.f.config.roles.reviewer.senderTag = 'CHECK-{N}';
+  fs.writeFileSync(fixtureFile.path, JSON.stringify(verbState.f.config));
+  const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = data.actors.reviewer.sessionId;
+  const command = [...reviewer, 'review', '--pr', '17', '--verdict', 'approve', '--text', 'Checked assigned scope'];
+  let output = '';
+  ownerCli.runCli(command, value => { output = value; });
+  expect(output).toContain('next: CHECK-8:');
+  ownerCli.runCli([...command, '--format', 'json'], value => { output = value; });
+  expect(JSON.parse(output)).toMatchObject({ senderTag: 'CHECK-8', alias: 'reviewer-8' });
 });

@@ -8,7 +8,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>): strin
   const context = Object.fromEntries(Object.entries(status.project.context).map(([key, path]) => [key, key === 'entry' ? `${path} (read first)` : key === 'directory' ? `${path} (further context on demand)` : path]));
   const roleContext = status.roleContext.map((entry: { path: string; section?: string; why: string }) => `${entry.path}${entry.section ? ' § ' + entry.section : ''} — ${entry.why}`);
   const adrs = (status.adrs ?? []).map((adr: { id: string; title: string }) => `ADR ${adr.id} — ${adr.title}`);
-  const communication: string[] = status.communicationRules.map((rule: { text: string }) => rule.text);
+  const communication: string[] = [`Sender tag: ${status.senderTag}. ${status.senderTagGuidance} Per-agent names: ${JSON.stringify(status.senderNames)}.`, ...status.communicationRules.map((rule: { text: string }) => rule.text)];
   const languages = `Communication languages: replies ${status.communicationLanguages.replies}; agents ${status.communicationLanguages.agents}; artifacts ${status.communicationLanguages.artifacts}.`;
   const policy = Object.entries(status.policy).map(([key, value]) => `policy.${key}: ${value}`);
   const rules = status.operatingRules.map((r: { id: string; state: string; text: string; guidance: string }) => `${r.id} [${r.state}] (${r.guidance}): ${r.text}`);

@@ -111,5 +111,11 @@ resolved languages without translating the rule catalog. In i247 the supervisor
 replies to the owner in Russian, agents communicate in English, and artifacts
 remain in English. See the [configuration](../config/i247.yaml).
 
+Role `senderTag` templates label agent messages; `{N}` expands to the assignment
+alias suffix, preserving cycle and replacement (for example `REV-8-c2-2`).
+Project `senderNames` can override a full alias with a per-agent name. Briefings
+show the resolved tag when assigned, or the template without task context. These
+labels guide communication; trusted CLI identity still determines authority.
+
 Transport cancellation is tracked separately; the briefing points to the
 [current workaround](coordinator-entry.md#tool-cancellation).
