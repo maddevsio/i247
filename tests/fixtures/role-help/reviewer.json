@@ -1,0 +1,1 @@
+{"role":"reviewer","includes":["review","task-status","ci-status"],"excludes":["task-assign","task-impl","board"]}

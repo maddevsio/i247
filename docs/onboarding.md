@@ -180,8 +180,8 @@ Notetaker users need to understand how to run the application locally.
 In the coordinator's trusted session, dry-run first, then publish:
 
 ```sh
-/srv/factory/runtime/bin/i247 task-new --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium --dry-run
-/srv/factory/runtime/bin/i247 task-new --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium
+/srv/factory/runtime/bin/i247 task-new --state auto --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium --dry-run
+/srv/factory/runtime/bin/i247 task-new --state auto --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium
 ```
 
 Built-in priorities (higher ranks go first):

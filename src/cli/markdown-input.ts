@@ -6,7 +6,7 @@ export function markdownEncoding(command: string) {
   const field = command === 'task-impl' ? 'summary'
     : ['review', 'decide', 'task-new', 'task-edit', 'finding'].includes(command) ? 'text' : undefined;
   if (!field) return undefined;
-  const selectors = command === 'task-new' ? 'title: Example task\n'
+  const selectors = command === 'task-new' ? 'title: Example task\nstate: auto\n'
     : command === 'finding' ? 'title: Example finding\nclass: defect\n'
       : `issue: "289"\n${['review', 'decide', 'task-impl'].includes(command) ? 'pr: "123"\n' : ''}`;
   const verdict = command === 'review' ? 'verdict: approve\n' : command === 'decide' ? 'verdict: accept\n' : command === 'task-edit' ? 'state: auto\n' : '';

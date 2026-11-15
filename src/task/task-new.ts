@@ -79,7 +79,10 @@ function prepareCreation(values: Parameters<TaskCommand>[0], positionals: string
   return { role, project, readiness, title, repository, body, label, payload, intent, requestedState };
 }
 
-function creationState(value: string | boolean | undefined) { return taskState(value === 'ready' ? 'auto' : value); }
+function creationState(value: string | boolean | undefined) {
+  if (value === undefined) throw new VerbRefusal('task-new requires --state auto|backlog (ready aliases auto)');
+  return taskState(value === 'ready' ? 'auto' : value);
+}
 
 function creationBody(project: Parameters<typeof nativeTasks.publishTaskNative>[0], values: Parameters<TaskCommand>[0], repository: string, locale: typeof english) {
   const input = taskText((values.text as string | undefined) ?? readFileSync(String(values['input-file']), 'utf8'), locale, project.policy.taskInputBytes, project.ci.localCheck);
