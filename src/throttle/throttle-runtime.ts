@@ -16,6 +16,7 @@ import { throttleSource } from './throttle-source.js';
 import { scopeThrottleBuckets, ciThrottleNarrow } from './throttle-roles.js';
 
 import { selectCandidate } from '../capacity/candidate-selection.js';
+import { candidateBuckets } from '../capacity/candidate-buckets.js';
 
 type Prepared = { snapshot: CapacitySnapshot; observedAt: number; identity: string };
 const observations = new AsyncLocalStorage<Map<string, Prepared>>();
@@ -112,7 +113,7 @@ export function candidateLaunch(config: FactoryConfig, projectId: string, role: 
   return withThrottleStore(throttleKey(config, projectId), path => {
     const identity = digest(config, projectId);
     const previous = readThrottleState(path + '.candidates', identity);
-    const buckets = throttleBuckets(project.capacity.throttle!, snapshot, project.policy.capacityFreshMs, Date.now());
+    const buckets = candidateBuckets(project.capacity.throttle!, snapshot, project.policy.capacityFreshMs, Date.now());
     // Candidate cooldowns end at reset, even if a same-window sample rises again.
     for (const bucket of buckets) bucket.levels = bucket.levels.map(level => ({ ...level, recoverPercent: 101 }));
     const restrictions = evaluateThrottle(buckets, previous, Date.now()).reasons;

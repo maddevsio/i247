@@ -2,7 +2,7 @@ import type { ThrottleBucket } from '../throttle/throttle-evaluate.js';
 import type { ThrottleReason } from '../throttle/throttle-schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { CapacitySnapshot } from './capacity-schema.js';
-import { throttleBuckets } from '../throttle/throttle-observation.js';
+import { candidateBuckets } from './candidate-buckets.js';
 
 type Candidate = NonNullable<FactoryConfig['roles'][string]['candidates']>[number];
 
@@ -12,12 +12,12 @@ export function selectCandidate(config: FactoryConfig, projectId: string, role: 
   if (!candidates) return undefined;
   const project = config.projects[projectId];
   const policy = project.capacity.throttle;
-  const buckets = policy && snapshot ? throttleBuckets(policy, snapshot, project.policy.capacityFreshMs, now) : [];
+  const buckets = policy && snapshot ? candidateBuckets(policy, snapshot, project.policy.capacityFreshMs, now) : [];
   const reasons: string[] = [];
   for (const candidate of candidates) {
     const windows = buckets.filter(bucket => bucket.key.startsWith(candidate.provider + '/'));
-    const retained = restrictions.find(reason => reason.bucket.startsWith(candidate.provider + '/') && (reason.reset === null || Date.parse(reason.reset) > now));
-    const low = windows.find(bucket => bucket.fresh && bucket.remaining! < bucket.levels[0].belowPercent);
+    const retained = latestReset(restrictions.filter(reason => reason.bucket.startsWith(candidate.provider + '/') && (reason.reset === null || Date.parse(reason.reset) > now)));
+    const low = latestReset(windows.filter(bucket => bucket.fresh && bucket.remaining! < bucket.levels[0].belowPercent));
     if (retained || low) {
       reasons.push(lowReason(retained, low));
     } else if (!windows.length || windows.some(bucket => !bucket.fresh || !bucket.complete)) {
@@ -38,4 +38,8 @@ function lowReason(retained: ThrottleReason | undefined, low: ThrottleBucket | u
   const below = retained?.below ?? low!.levels[0].belowPercent;
   const reset = retained ? retained.reset : low!.reset;
   return `${bucket} below ${below}% until ${reset ?? 'unknown reset'}`;
+}
+
+function latestReset<T extends { reset: string | null }>(windows: T[]): T | undefined {
+  return windows.sort((a, b) => (b.reset === null ? Infinity : Date.parse(b.reset)) - (a.reset === null ? Infinity : Date.parse(a.reset)))[0];
 }

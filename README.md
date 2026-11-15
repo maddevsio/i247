@@ -233,9 +233,13 @@ candidates:
 
 `task-assign` returns a `launch` object in JSON and a launch hint in text. It
 selects the first candidate with fresh, complete provider quota above every
-configured window's highest `belowPercent` threshold (equality is eligible).
+observed window's `belowPercent` threshold (equality is eligible). Observed
+windows without an explicit rule inherit the provider's highest entry threshold;
+missing configured windows remain unknown.
 A provider crossing a threshold is skipped until that window resets; this
 cooldown persists in the existing project-local throttle store across commands.
+All observed provider windows participate, including OpenCode monthly quota;
+the latest-reset exhausted window binds the reported provider cooldown.
 After reset, fresh observed quota is required before preferring that provider again.
 Missing policy, stale observations, incomplete pools and expired windows stay
 unknown and are skipped. If all candidates are exhausted or unknown, assignment

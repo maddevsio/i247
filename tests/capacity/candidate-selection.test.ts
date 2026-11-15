@@ -70,3 +70,101 @@ it('retains a low observation with unknown reset and leaves unconfigured roles a
   });
   expect(selectCandidate(config, 'example', 'absent', snapshot, throttleNow)).toBeUndefined();
 });
+
+it('checks Codex 5h even when only 7d policy is configured and binds to the latest exhausted reset', async () => {
+  const { config, snapshot, select } = setup();
+  config.projects.example.capacity.throttle!.providers.codex = { ...config.projects.example.capacity.throttle!.providers.codex!, windows: [
+    { ...config.projects.example.capacity.throttle!.providers.codex!.windows[0], windowMinutes: 10080 },
+  ] };
+  const windows = snapshot.products[0].quota.pools[0].windows;
+  const later = '2026-11-13T02:00:00Z';
+  windows.push({ ...windows[0], window_minutes: 10080, remaining_percent: 80 });
+  windows[0].remaining_percent = 0;
+  expect(select()?.candidate).toEqual(second);
+  expect(select()?.reasons[0]).toContain('codex/300');
+  windows[1].remaining_percent = 0;
+  windows[1].resets_at = later;
+  expect(select()?.reasons[0]).toContain(`codex/10080 below 20% until ${later}`);
+  windows[0].resets_at = null;
+  expect(select()?.reasons[0]).toContain('unknown reset');
+  windows[0].resets_at = throttleReset;
+  windows[1].resets_at = null;
+  expect(select()?.reasons[0]).toContain('unknown reset');
+  windows[1].resets_at = later;
+  await runtime.withThrottle(config, 'example', () => {
+    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.reasons[0]).toContain(later);
+    vi.mocked(Date.now).mockReturnValue(Date.parse(throttleReset));
+    snapshot.products[0].quota.observed_at = throttleReset;
+    windows[0].remaining_percent = 90;
+    windows[0].resets_at = '2026-11-13T06:00:00Z';
+    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toBeNull();
+    vi.mocked(Date.now).mockReturnValue(Date.parse(later));
+    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toBeNull();
+    snapshot.products[0].quota.observed_at = later;
+    windows[1].remaining_percent = 80;
+    windows[1].resets_at = '2026-11-20T02:00:00Z';
+    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toEqual(first);
+  });
+});
+
+it('checks OpenCode monthly quota, unknown windows and reset recovery across anonymous pools', async () => {
+  const { config, snapshot, select } = setup();
+  const quota = snapshot.products[1].quota;
+  const monthly: typeof quota.pools[number]['windows'][number] = { ...quota.pools[0].windows[0], window_minutes: null, remaining_percent: 0 };
+  quota.pools.push({ windows: [monthly] });
+  expect(select()).toMatchObject({ candidate: null, reasons: expect.arrayContaining([`opencode/monthly below 20% until ${throttleReset}`]) });
+  monthly.remaining_percent = null;
+  expect(select()?.reasons[1]).toBe('opencode quota unknown; not selected');
+  monthly.remaining_percent = 0;
+  quota.pools[0].windows[0].remaining_percent = 0;
+  quota.pools[0].windows[0].resets_at = '2026-11-13T00:30:00Z';
+  await runtime.withThrottle(config, 'example', () => {
+    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.reasons[1]).toContain('opencode/monthly');
+    vi.mocked(Date.now).mockReturnValue(Date.parse(throttleReset));
+    monthly.remaining_percent = 90;
+    monthly.resets_at = '2026-12-13T01:00:00Z';
+    quota.pools[0].windows[0].remaining_percent = 90;
+    quota.pools[0].windows[0].resets_at = '2026-11-13T06:00:00Z';
+    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toBeNull();
+    quota.observed_at = throttleReset;
+    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toEqual(second);
+  });
+});
+
+it('requires observed fresh quota for each provider and applies explicit window thresholds', () => {
+  const { config, snapshot, select } = setup();
+  const provider = config.projects.example.capacity.throttle!.providers.codex!;
+  provider.windows.push({ ...provider.windows[0], windowMinutes: 10080, thresholds: [{ id: 'weekly', belowPercent: 30, recoverPercent: 35, strategy: 'notify' }] });
+  const quota = snapshot.products[0].quota;
+  quota.pools[0].windows.push({ ...quota.pools[0].windows[0], window_minutes: 10080, remaining_percent: 80 });
+  quota.pools[0].windows[0].remaining_percent = 80;
+  expect(select()?.candidate).toEqual(first);
+  provider.windows[1].thresholds[0].belowPercent = 10;
+  expect(select()?.candidate).toEqual(first);
+  quota.status = 'unknown';
+  expect(select()?.candidate).toBeNull();
+  quota.status = 'available';
+  quota.observed_at = null;
+  expect(select()?.candidate).toBeNull();
+  quota.observed_at = new Date(throttleNow + 1).toISOString();
+  expect(select()?.candidate).toBeNull();
+  quota.observed_at = new Date(throttleNow).toISOString();
+  quota.pools = [];
+  expect(select()?.candidate).toBeNull();
+  snapshot.products = [];
+  expect(select()?.candidate).toBeNull();
+});
+
+it('keeps an expired observed pool unknown even alongside a healthy pool of the same duration', () => {
+  const { snapshot, select } = setup();
+  const windows = snapshot.products[0].quota.pools[0].windows;
+  windows[0].remaining_percent = 80;
+  const expired = { ...windows[0], resets_at: new Date(throttleNow - 1).toISOString() };
+  windows.push(expired);
+  expect(select()?.candidate).toEqual(second);
+  expired.resets_at = throttleReset;
+  expired.state = 'expired_window';
+  expect(select()?.candidate).toEqual(second);
+  expired.state = 'open';
+  expect(select()?.candidate).toEqual(first);
+});
