@@ -1,3 +1,7 @@
+import { verifyDeliveryFreshness } from '../../src/delivery/delivery-freshness.js';
+import { withGithubCommand, commandAccounting } from '../../src/github/github-accounting.js';
+import { lintOwnedQuery } from '../fixtures/graphql-query-policy.js';
+import { graphqlBudget } from '../../src/github/github-query-budget.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as progress from '../../src/cli/command-progress.js';
@@ -127,4 +131,40 @@ it.each(['missing', 'truncated', 'duplicate', 'malformed', 'pr', 'head', 'base',
   }
   expect(f.snapshot().ci?.status).toBe('success');
   expect(f.f.ciSpy).toHaveBeenCalled();
+});
+
+it.each([false, true])('rechecks live base, retained ref, parents and exact jobs in two rounds (base run=%s)', onBase => {
+  const f = prepareConcurrent(onBase);
+  withGithubCommand(() => {
+    expect(verifyDeliveryFreshness(f.settings(), 17, f.f.pull.head.sha)).toEqual({ base: f.f.pull.base.sha, merge: retainedMerge });
+    expect(commandAccounting()).toMatchObject({ calls: 4, rest: 3, graphql: 1, writes: 0 });
+  });
+  expect(f.rounds()).toBe(2);
+  expect(f.f.ciSpy).not.toHaveBeenCalled();
+  const call = vi.mocked(child.execFileSync).mock.calls.find(call => call[1]?.[1] === 'graphql')!;
+  const query = JSON.parse((call[2] as { input: string }).input).query;
+  lintOwnedQuery(query);
+  expect(graphqlBudget(query)).toEqual({ cost: 12, nodes: 2206 });
+});
+
+it.each(['base', 'ref', 'jobs', 'head', 'claim'])('keeps the exact existing refusal on %s change', field => {
+  const f = prepareConcurrent();
+  const head = f.f.pull.head.sha;
+  if (field === 'base') f.data.repository.defaultBranchRef.target.oid = 'e'.repeat(40);
+  if (field === 'ref') f.replies[0].stdout = '[]';
+  if (field === 'jobs') f.replies[2].stdout = JSON.stringify({ total_count: 0, jobs: [] });
+  if (field === 'claim') f.data.repository.pullRequest.mergeable = 'UNKNOWN';
+  const requestedHead = field === 'head' ? 'f'.repeat(40) : head;
+  f.f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'stale', tested_sha: null });
+  expect(() => verifyDeliveryFreshness(f.settings(), 17, requestedHead)).toThrow(
+    `Delivery blocked: merge-result CI required for head ${requestedHead} and current base ${f.data.repository.defaultBranchRef.target.oid}; retry guarded deliver for PR #17 to obtain current-base CI; retain task-impl, review and acceptance`);
+  expect(f.f.ciSpy).toHaveBeenCalledWith(f.settings(), { sha: requestedHead, pr: '17', mode: 'merge-result' });
+});
+
+it('uses fresh successful fallback evidence without borrowing cached readiness CI', () => {
+  const f = prepareConcurrent();
+  f.replies[0].stdout = '[]';
+  const evidence = { ...nativeCiEvidence(), tested_sha: retainedMerge, base_sha: f.f.pull.base.sha };
+  f.f.ciSpy.mockReturnValue(evidence);
+  expect(verifyDeliveryFreshness(f.settings(), 17, f.f.pull.head.sha)).toEqual({ base: f.f.pull.base.sha, merge: retainedMerge });
 });

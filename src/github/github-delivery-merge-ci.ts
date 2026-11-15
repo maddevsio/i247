@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { boardSuiteFields } from '../board/board-query.js';
 import { boardCi } from '../board/board-ci.js';
 import { mergeResultRef } from '../delivery/merge-result.js';
 import { mergeResultTitle } from '../ci/ci-merge-result.js';
@@ -6,6 +7,9 @@ import { githubCompleteConnection as connection } from './github-graphql-paginat
 import { parallelGithubReads } from './github-parallel-read.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
+
+export const mergeCiFields = boardSuiteFields.replace('workflowRun{', 'workflowRun{displayTitle ')
+  .replace('nodes{name status', 'nodes{steps(first:1,number:5){pageInfo{hasNextPage} nodes{name}} name status');
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const identityStep = z.object({ name: z.string(), steps: connection(z.object({ name: z.string() })).optional() }).passthrough();
