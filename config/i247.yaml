@@ -66,7 +66,7 @@ projects:
         source: "supervisor 2026-11-11"
     sensors:
       startup-friction:
-        audience: [supervisor]
+        audience: [supervisor, owner]
         # Incoming keyword matches in the latest 100 messages, not unique agents.
         thresholds: [{ path: maxGroupMessages, above: 30 }]
         command:
@@ -78,6 +78,13 @@ projects:
           - mcp:launch:0d2e415afb17d4136c5daf286bcc65d38094bd6fdec21aea156faf8660e03af0
       coordinator-turn-rate:
         audience: [supervisor]
+    notifications:
+      channels:
+        owner-telegram:
+          driver: telegram
+          tokenFile: ~/.config/i247/telegram.token
+          chatIdFile: ~/.config/i247/telegram.chat
+          events: [schedule-digest, sensor-alert, message]
     scheduling:
       command: [t3]
       senderTag: '[i247 scheduler · automated, no agent, no LLM tokens]'
@@ -88,12 +95,12 @@ projects:
         quotas:
           intervalSeconds: 900
           sensors: [capacity]
-          audience: [supervisor, coordinator]
+          audience: [supervisor, coordinator, owner]
           condition: changed
         act-now:
           intervalSeconds: 900
           sensors: [startup-friction]
-          audience: [supervisor]
+          audience: [supervisor, owner]
           condition: threshold
     supervision: { maxActiveImplementers: 4, featureFreeze: false }
     supervisor:

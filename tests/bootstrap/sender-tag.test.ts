@@ -32,7 +32,7 @@ it('supports another topology, configurable role templates and per-agent names',
   config.roles = { ...roles, dispatcher: coordinator };
   config.topology.coordinator = 'dispatcher';
   delete coordinator.senderTag;
-  expect(senderTag(config, 'example', 'dispatcher')).toBe('CRD-{N}');
+  expect(senderTag(config, 'example', 'dispatcher')).toBe('CRD');
   coordinator.senderTag = 'LEAD-{N}';
   config.projects.example.senderNames = { 'dispatcher-8-c2-2': 'Ada' };
   const parsed = parseConfig(config);
@@ -41,4 +41,14 @@ it('supports another topology, configurable role templates and per-agent names',
   expect(JSON.parse(source).senderTag).toBe('Ada');
   expect(renderBriefing(source)).toContain('Sender tag: Ada.');
   expect(renderBriefing(startupContext(parsed, 'reviewer', 'example'))).toContain('dispatcher-8-c2-2');
+});
+
+
+it('renders concrete shared briefing labels when no task alias exists', () => {
+  const config = configuration();
+  config.roles.coordinator.senderTag = 'CRD-{N}';
+  expect(JSON.parse(startupContext(config, 'coordinator', 'example')).senderTag).toBe('CRD');
+  config.roles.coordinator.senderTag = 'LEAD{N}';
+  expect(senderTag(config, 'example', 'coordinator')).toBe('LEAD');
+  expect(JSON.parse(startupContext(config, 'supervisor', 'example')).senderTag).toBe('SUPER');
 });

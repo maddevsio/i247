@@ -1,3 +1,4 @@
+import { notificationsSchema } from '../notifications/notification-config.js';
 import { schedulingSchema } from '../schedules/schedule-config.js';
 import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from '../sensors/sensor-config.js';
@@ -52,6 +53,7 @@ export const configSchema = z.strictObject({
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
     scheduling: schedulingSchema.optional(),
+    notifications: notificationsSchema.optional(),
     sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
     workflow: workflowSchema.optional(),
     sinking: sinkingThresholds.optional().describe('Task return and age thresholds; defaults to 3 own returns, 3 external returns and 6 hours.'),

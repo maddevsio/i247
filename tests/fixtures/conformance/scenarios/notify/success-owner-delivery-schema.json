@@ -1,0 +1,24 @@
+{
+  "verb": "notify",
+  "name": "owner delivery schema",
+  "kind": "success",
+  "args": [
+    "--schema"
+  ],
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "input": {
+        "properties": {
+          "to": {
+            "const": "owner"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
