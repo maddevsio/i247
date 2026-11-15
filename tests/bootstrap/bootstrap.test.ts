@@ -27,7 +27,7 @@ it('shows configured artifact language to every role in JSON and text, and route
       expect(text).toContain(`language: ${language}`);
       expect(text).toContain(instruction);
       if (['dispatcher', 'supervisor'].includes(role)) {
-        expect(context.taskCreation).toContain(`task-new --project 'example' --config 'config/i247.yaml' --role ${role}`);
+        expect(context.taskCreation).toContain(`task-new --project 'example' --role ${role}`);
         expect(text).toContain('taskCreation: Create tasks only with ');
         expect(context.taskCreation).toContain('--priority <configured-name>');
         expect(context.commands).toContainEqual(expect.objectContaining({ command: 'i247 task-new' }));
@@ -55,7 +55,7 @@ it('shows configured artifact language to every role in JSON and text, and route
 it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
   const config = configuration();
   const context = JSON.parse(startupContext(config, 'coordinator', 'example'));
-  expect(context.queue.command).toBe("i247 board --project 'example' --config 'config/i247.yaml'");
+  expect(context.queue.command).toBe("i247 board --project 'example'");
   expect(context.next).toContain("/bin/i247' board");
   expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
   expect(JSON.parse(startupContext(config, 'implementer', 'example')).queue).toBeNull();
@@ -68,7 +68,7 @@ it('publishes supported role commands and scoped authority without ghost endpoin
   for (const role of Object.keys(config.roles)) {
     const context = JSON.parse(startupContext(config, role, 'example'));
     expect(JSON.stringify(context)).not.toContain('CONTRACT');
-    expect(context.commands).toEqual(roleCommands(config, role));
+    expect(context.commands).toEqual(roleCommands(config, role).filter(c => !context.decisionGuidance || !['i247 review', 'i247 decide'].includes(c.command) || c.command === `i247 ${role === 'reviewer' ? 'review' : 'decide'}`));
     expect(context).not.toHaveProperty('tools');
     expect(context).not.toHaveProperty('stages');
     expect(context.project.root).toBe(process.cwd());

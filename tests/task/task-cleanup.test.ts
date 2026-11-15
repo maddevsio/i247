@@ -189,7 +189,7 @@ it('binds an explicit linked checkout from main and preserves binding refusals',
   fs.rmSync(file());
   vi.mocked(process.cwd).mockReturnValue(main);
   const explicit = (selected: string, issue = 8) => checkout.bindTaskCheckout('maddevsio/i247', issue, 'owned-work', actors.implementer, selected);
-  expect(() => explicit(main)).toThrow('linked worktree');
+  expect(() => explicit(main)).toThrow('git switch -c task/8 origin/HEAD');
   expect(() => explicit(directory.path)).toThrow('linked worktree');
   f.issues.get(8)!.state = 'open';
   const start = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'example', '--issue', '8', '--checkout', own, 'task-start'];
@@ -208,9 +208,11 @@ it('binds an explicit linked checkout from main and preserves binding refusals',
 it.each(['reviewer', 'acceptor'])('binds detached %s checkouts only at the decision head and removes no branch', role => {
   const actor = { role, sessionId: role };
   assignDecision(actor);
-  fs.rmSync(file()); delete trees[1].branch;
+  fs.rmSync(file());
+  expect(() => checkout.bindTaskCheckout('maddevsio/i247', 8, 'owned-work', actor, own, candidateSha)).toThrow(`git switch --detach ${candidateSha}`);
+  delete trees[1].branch;
   const decideBind = (selected = own, issue = 8) => checkout.bindTaskCheckout('maddevsio/i247', issue, 'owned-work', actor, selected, candidateSha);
-  expect(() => decideBind(main)).toThrow('linked worktree');
+  expect(() => decideBind(main)).toThrow(`git switch --detach ${candidateSha}`);
   trees[1].sha = 'b'.repeat(40); expect(() => decideBind()).toThrow('linked worktree'); trees[1].sha = candidateSha;
   decideBind(); decideBind();
   expect(JSON.parse(fs.readFileSync(file(), 'utf8'))).toMatchObject({ branch: null, plan: null });

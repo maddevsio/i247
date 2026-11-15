@@ -27,10 +27,10 @@ it('advertises read commands and only permitted role verbs in both briefing form
         expect(output).toContain('/bin/i247');
         expect(output).toContain('--checkout <absolute-worker-worktree>');
       }
-      expect(context.runtime).toContain(role === 'implementer' ? 'task-start' : 'decide');
+      expect(context.runtime).toContain(role === 'implementer' ? 'task-start' : role === 'reviewer' ? 'review' : 'decide');
     }
     if (context.decisionGuidance) expect(renderBriefing(source)).toContain('16000 characters');
-    expect(context.commands).toEqual(roleCommands(config, role));
+    expect(context.commands).toEqual(roleCommands(config, role).filter(c => !context.decisionGuidance || !['i247 review', 'i247 decide'].includes(c.command) || c.command === `i247 ${role === 'reviewer' ? 'review' : 'decide'}`));
     for (const output of [source, renderBriefing(source)]) {
       if (role === 'coordinator') expect(output).toContain('message every agent of the task: delivered — run task-cleanup and finish');
       else {
@@ -39,8 +39,11 @@ it('advertises read commands and only permitted role verbs in both briefing form
       }
       if (!context.decisionGuidance || output === source) {
         expect(output).toContain('pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION');
-        expect(output).toContain('CI runs the same make check on the exact SHA');
-        expect(output).toContain('Report the local result for that SHA');
+        if (context.decisionGuidance) expect(output).toContain('Run targeted tests only; reuse');
+        else {
+          expect(output).toContain('CI runs the same make check on the exact SHA');
+          expect(output).toContain('Report the local result for that SHA');
+        }
       }
     }
   }
@@ -111,4 +114,21 @@ it('keeps command grants and supervisor sections with renamed roles and explicit
   renamed.roles.supervisor.permissions = ['finding.write'];
   const noWrite = JSON.parse(startupContext(renamed, 'supervisor', 'example'));
   expect(noWrite.commands.map((entry: { command: string }) => entry.command)).not.toContain('i247 finding');
+});
+
+it('uses launcher defaults safely and carries waiting and exact decision guidance', () => {
+  const config = configuration();
+  const first = JSON.parse(startupContext(config, 'reviewer', 'example'));
+  const launcher = first.runtime.slice(1, first.runtime.indexOf("'", 1));
+  const defaultConfig = launcher.replace(/bin\/i247$/, 'config/i247.yaml');
+  expect(JSON.parse(startupContext(config, 'reviewer', 'example', `${process.cwd()}/config/i247.yaml`)).runtime).not.toContain('--config');
+  const absolute = JSON.parse(startupContext(config, 'reviewer', 'example', defaultConfig));
+  expect(absolute.runtime).not.toContain('--config');
+  expect(absolute.runtime).toContain(' review --role reviewer');
+  expect(absolute.prReadiness.completion).toContain(' review ');
+  expect(absolute.decisionGuidance.join(' ')).toContain('Review: APPROVE|CHANGES @ <sha>');
+  for (const role of Object.keys(config.roles)) {
+    const source = startupContext(config, role, 'example');
+    expect(renderBriefing(source)).toContain('While waiting for CI, assignment or decisions, end your turn; events wake you.');
+  }
 });
