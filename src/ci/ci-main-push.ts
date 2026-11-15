@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import { managedSection } from '../cli/markdown-source.ts';
+import { managedSection } from '../cli/markdown-structure.ts';
 
 type Execute = (command: string, args: string[]) => { status: number | null; stdout: string };
 type Verification = { pr: number; head: string; expectedBase: string; testedMerge: string; mergeCommit: string;
@@ -84,6 +84,7 @@ function matchesDelivery(value: Verification | undefined, pr: number, commit: st
 export function runMainPush(env: NodeJS.ProcessEnv): boolean {
   const link = mainPushEvidence(env);
   appendFileSync(env.GITHUB_OUTPUT!, `shortpass=${link !== null}\n`);
+  if (link) console.log(`Delivered tree verified: short-pass using ${link}`);
   if (link) appendFileSync(env.GITHUB_STEP_SUMMARY!, `## Delivered tree verified\n\nFull checks passed for this exact tree: [merge-result run](${link}).\n`);
   return true;
 }
