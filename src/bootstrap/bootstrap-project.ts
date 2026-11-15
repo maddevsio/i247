@@ -17,7 +17,7 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
   const project = config.projects[projectId];
 
   const launcher = trustedLauncher();
-  const configSelector = configPath === 'config/i247.yaml' || resolve(configPath) === resolve(dirname(launcher), '../config/i247.yaml')
+  const configSelector = resolve(configPath) === resolve('config/i247.yaml') || resolve(configPath) === resolve(dirname(launcher), '../config/i247.yaml')
     ? '' : ` --config '${resolve(configPath).replaceAll("'", "'\\''")}'`;
   const selector = `--project '${projectId.replaceAll("'", "'\\''")}'${configSelector}`;
   const trusted = `'${launcher.replaceAll("'", "'\\''")}' ${selector}`;

@@ -121,6 +121,7 @@ it('uses launcher defaults safely and carries waiting and exact decision guidanc
   const first = JSON.parse(startupContext(config, 'reviewer', 'example'));
   const launcher = first.runtime.slice(1, first.runtime.indexOf("'", 1));
   const defaultConfig = launcher.replace(/bin\/i247$/, 'config/i247.yaml');
+  expect(JSON.parse(startupContext(config, 'reviewer', 'example', `${process.cwd()}/config/i247.yaml`)).runtime).not.toContain('--config');
   const absolute = JSON.parse(startupContext(config, 'reviewer', 'example', defaultConfig));
   expect(absolute.runtime).not.toContain('--config');
   expect(absolute.runtime).toContain(' review --role reviewer');
