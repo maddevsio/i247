@@ -84,7 +84,7 @@ function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: str
     refreshOtherPrStateLabels(settings, pr, base);
     return null;
   } catch (error) {
-    if (!(error instanceof githubProcess.GithubTransient)) throw error;
+    if (!(error instanceof githubProcess.GithubTransient) && !(error instanceof VerbRefusal && error.message.startsWith('Missing configured label '))) throw error;
     return { target, message: error.message };
   }
 }

@@ -107,8 +107,7 @@ it('reuses a current build and recompiles when compiled main is missing', () => 
 it('uses shipped dist outside a checkout and refuses incomplete packages', () => {
   fs.rmSync(join(temp.path, '.git'), { recursive: true });
   expect(() => prepare(temp.path)).toThrow('missing compiled');
-  fs.mkdirSync(join(temp.path, 'dist'));
-  fs.writeFileSync(join(temp.path, 'dist/main.js'), '// package');
+  installedMain('// package');
   prepare(temp.path);
   expect(commands).toEqual([]);
 });
@@ -178,7 +177,7 @@ it('runs the build executable through the same guarded builder', async () => {
   } finally { process.argv = argv; process.chdir(cwd); }
 });
 
-it.each([{ args: [] }, { args: ['--quiet'] }])('launches compiled main with source maps and caller arguments %j', async ({ args }) => {
+it.each([{ args: [] }, { args: ['--quiet'] }, { args: ['--config', '/target/config.yaml'] }])('launches compiled main with source maps and caller arguments %j', async ({ args }) => {
   const argv = process.argv;
   const invoked = process.env.I247_INVOKED_LAUNCHER;
   const quiet = process.env.I247_QUIET_PROGRESS;
@@ -202,6 +201,22 @@ it.each([{ args: [] }, { args: ['--quiet'] }])('launches compiled main with sour
   }
 });
 
+it('reads installed verified releases without setup or build and hints how to repair incomplete ones', () => {
+  fs.writeFileSync(join(temp.path, '.verified-runtime.json'), '{}');
+  expect(() => prepare(temp.path, '/target/config.yaml')).toThrow('harness-install --config /target/config.yaml --runtime');
+  installedMain('// installed briefing');
+  expect(() => prepare(temp.path)).toThrow('Incomplete verified runtime');
+  fs.mkdirSync(join(temp.path, 'node_modules'));
+  fs.writeFileSync(join(temp.path, 'node_modules/.package-lock.json'), '{}');
+  prepare(temp.path);
+  expect(commands).toEqual([]);
+  expect(fs.existsSync(join(temp.path, '.state'))).toBe(false);
+});
+
+function installedMain(contents: string) {
+  fs.mkdirSync(join(temp.path, 'dist'), { recursive: true });
+  fs.writeFileSync(join(temp.path, 'dist/main.js'), contents);
+}
 
 it('rebuilds after a revision bump inside a minimal-PATH loop pass using absolute node', async () => {
   const { config, directory } = scheduleFixture();
