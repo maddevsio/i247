@@ -1,9 +1,9 @@
+import { readWorkflow, workflowStages } from '../config/workflow.js';
 import { observeBoard } from './board-observation.js';
 import { boardRow } from './board-row.js';
 
 import type { FactoryConfig } from '../config/config.js';
 import { findingsProjection } from '../findings/findings-projection.js';
-import { readWorkflow, workflowStages } from '../config/workflow.js';
 import { rankedPriorities } from '../task/task-priority.js';
 import { validatePriorityCatalog } from '../native/native-policy.js';
 
