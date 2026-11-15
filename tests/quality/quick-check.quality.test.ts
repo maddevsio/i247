@@ -9,7 +9,7 @@ it('keeps health dead code aligned with the gate for live code, findings and emp
   const binary = resolve('node_modules/.bin/jscpd');
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
   const [, ...args] = scripts.deadcode.split(' ');
-  copyFileSync('.jscpd-deadcode.json', join(directory, '.jscpd-deadcode.json'));
+  copyFileSync('.jscpd.json', join(directory, '.jscpd.json'));
   const scan = () => spawnSync(binary, args, { cwd: directory, encoding: 'utf8' });
   try {
     expect(scan().status).toBe(1);
@@ -118,7 +118,7 @@ it.each(detectors)('rejects $name clones independently and with the complete par
     }
     configure({ ...independent, ...options });
     expect(scan().status).toBe(1);
-    const report = JSON.parse(readFileSync(join(directory, 'report/jscpd-report.json'), 'utf8'));
+    const report = JSON.parse(readFileSync(join(directory, 'dist/code-quality/duplicates/jscpd-report.json'), 'utf8'));
     expect(report.duplicates.some((clone: { kind: string; method?: string }) =>
       clone.kind === kind && (name !== 'gap' || clone.method === 'gap') && (name !== 'ast' || clone.method === 'ast'))).toBe(true);
   } finally {

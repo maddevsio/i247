@@ -96,7 +96,7 @@ it('removes committed references, their launchers, and all Markdown links to the
   expect(existsSync('docs/reference')).toBe(false);
   expect(readFileSync('Makefile', 'utf8')).not.toContain('references');
   expect(JSON.parse(readFileSync('package.json', 'utf8')).scripts).not.toHaveProperty('references');
-  expect(JSON.parse(readFileSync('.jscpd-deadcode.json', 'utf8')).deadCode.entry).not.toContain('**/reference-main.ts');
+  expect(JSON.parse(readFileSync('.jscpd.json', 'utf8')).deadCode.entry).not.toContain('**/reference-main.ts');
   expect(readdirSync('src').filter(name => name.startsWith('reference-'))).toEqual([]);
   const paths = ['AGENTS.md', 'README.md', ...readdirSync('docs', { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.md')).map(name => join('docs', name))];
   for (const path of paths) expect(readFileSync(path, 'utf8'), path).not.toMatch(/\]\([^)]*(?:docs\/reference\/|\breference\/)/);
