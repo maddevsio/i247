@@ -1,13 +1,13 @@
 ---
 id: "native-github-metadata"
 title: "Native GitHub task metadata"
-status: "accepted"
+status: superseded
 date: "2026-11-12"
-tags: ["github", "configuration"]
+tags: ["github", "configuration", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/281", "https://github.com/maddevsio/i247/issues/351"]
 supersedes: []
-superseded_by: null
+superseded_by: task-field-storage-drivers
 ---
 
 ## Context
@@ -48,3 +48,5 @@ superseded_by: null
 - Live cleanup — supervisor approves and runs the prepared commands after delivery of #351; branch code never migrates live issues.
 - Configuration — reject labels duplicating native properties, including `priority:*` and `blocked`.
 - Evidence — neither legacy label supplies task priority or dependency decisions.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

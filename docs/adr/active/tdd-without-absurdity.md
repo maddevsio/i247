@@ -3,7 +3,7 @@ id: "tdd-without-absurdity"
 title: "TDD without absurdity"
 status: "accepted"
 date: "2026-11-12"
-tags: ["verification", "structure"]
+tags: ["verification", "structure", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/291"]
 supersedes: []
@@ -32,3 +32,5 @@ superseded_by: null
 
 - Reviewers — reject removal-only tests in a PR to main.
 - Removal proof — belongs in the PR description/CI log, not in permanent tests.
+
+- language-neutral — Go: retain behavior-first tests and removal-proof policy in Go tests; this policy is not tied to TS/Node.

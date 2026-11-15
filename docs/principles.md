@@ -123,7 +123,9 @@ Transport cancellation is tracked separately; the briefing points to the
 ## Scope boundaries
 
 GitHub issues and explicit manual reconciliation define approved scope. T3 owns
-execution and schedules; external sensor digests are scoped by
-[#441](https://github.com/maddevsio/i247/issues/441). Source integrations, model
-routing heuristics, an agent loop or UI require a separate requirement.
+agent execution and tick wake-ups; external timers and the foreground scheduler
+run sensor passes and deliver digests as scoped by
+[#441](https://github.com/maddevsio/i247/issues/441). The [quota candidate decision](adr/active/provider-quota-worker-candidates.md)
+records the shipped worker fallback. Further source integrations, model routing
+heuristics, an agent loop or UI require a separate requirement.
 Keep unknown capacity unknown.

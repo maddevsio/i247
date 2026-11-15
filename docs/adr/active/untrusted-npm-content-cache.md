@@ -3,7 +3,7 @@ id: "untrusted-npm-content-cache"
 title: "Untrusted npm content cache"
 status: "accepted"
 date: "2026-11-13"
-tags: ["ci", "verification"]
+tags: ["ci", "verification", implementation-bound]
 decided_by: "delegated product owner (#18, 2026-11-10 disposition)"
 issues: ["https://github.com/maddevsio/i247/issues/18", "https://github.com/maddevsio/i247/issues/294"]
 supersedes: []
@@ -40,3 +40,5 @@ superseded_by: null
 - Removed smoke — preserve historical disabled smoke/discovery runs and refs; dispatch no replacement as part of migration.
 - New candidates — require exact-revision gates, independent decisions and applicable hosted evidence.
 - Mechanics — keep identity, hint, archive, staging and failure behavior with the workflow source.
+
+- implementation-bound (TS/Node) — Go: retire npm tarball/cache mechanics; define Go module cache trust and integrity separately.

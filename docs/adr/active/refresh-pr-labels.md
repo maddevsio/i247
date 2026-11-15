@@ -3,7 +3,7 @@ id: "refresh-pr-labels"
 title: "Refresh other PR labels after delivery"
 status: "accepted"
 date: "2026-11-12"
-tags: ["github", "ci"]
+tags: ["github", "ci", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/277"]
 supersedes: []
@@ -30,3 +30,5 @@ superseded_by: null
 - Labels — preserve unrelated labels.
 - Stale/conflicting base — prevent ready-to-deliver.
 - Periodic polling — introduce none.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

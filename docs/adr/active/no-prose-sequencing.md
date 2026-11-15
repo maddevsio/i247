@@ -3,7 +3,7 @@ id: "no-prose-sequencing"
 title: "No sequencing rules in coordinator instructions"
 status: "accepted"
 date: "2026-11-12"
-tags: ["roles"]
+tags: ["roles", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/147", "https://github.com/maddevsio/i247/issues/291"]
 supersedes: []
@@ -28,3 +28,5 @@ superseded_by: null
 
 - Ownership/dependencies — respect actual task constraints.
 - Work — keep moving within those constraints.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

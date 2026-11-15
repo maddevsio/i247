@@ -3,7 +3,7 @@ id: "one-verification-command"
 title: "One verification command"
 status: "accepted"
 date: "2026-11-11"
-tags: ["verification", "ci"]
+tags: ["verification", "ci", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/337", "https://github.com/maddevsio/i247/issues/207", "https://github.com/maddevsio/i247/issues/288"]
 supersedes: []
@@ -35,3 +35,5 @@ superseded_by: null
 
 - Finished changes — run the full gate.
 - Target projects — retain their make check contract.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

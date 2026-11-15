@@ -3,7 +3,7 @@ id: "coordinator-profile"
 title: "Coordinators use Claude Opus 5.5"
 status: "accepted"
 date: "2026-11-12"
-tags: ["roles", "configuration"]
+tags: ["roles", "configuration", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/250"]
 supersedes: []
@@ -28,3 +28,7 @@ superseded_by: null
 
 - Examples and docs — keep coordinator profiles consistent.
 - Other role profiles — leave unchanged.
+- Worker choices — [PR #583](https://github.com/maddevsio/i247/pull/583) permits ordered direct worker candidates.
+- Fixed profiles — remain the fallback for roles without candidates; see [quota candidates](provider-quota-worker-candidates.md).
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

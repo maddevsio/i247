@@ -3,7 +3,7 @@ id: "repository-project-name"
 title: "Rename only references to this repository"
 status: "accepted"
 date: "2026-11-11"
-tags: ["configuration"]
+tags: ["configuration", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/210"]
 supersedes: []
@@ -31,3 +31,5 @@ superseded_by: null
 - Implementation — audit references individually after #167.
 - Persistence — inspect before choosing compatibility handling.
 - Other repositories — leave unchanged.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

@@ -47,7 +47,7 @@ target-repository PR, add or reconcile:
   the template's front matter and comments.
 - Labels `ready`, `waiting`, `backlog` and `needs-analysis`. Use native
   GitHub fields for priority, issue type, parent and dependencies, following the
-  [label-versus-field rule](adr/active/native-github-metadata.md). Create missing
+  [label-versus-field rule](adr/archived/native-github-metadata.md). Create missing
   workflow labels in GitHub; labels alone do not approve scope or establish ownership.
 - `docs/product.md` explaining the intended users, outcomes and boundaries, and
   `docs/architecture.md` explaining the implementation and quality commands.

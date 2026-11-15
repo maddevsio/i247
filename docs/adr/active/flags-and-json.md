@@ -3,7 +3,7 @@ id: "flags-and-json"
 title: "Flags and JSON input with text and JSON output"
 status: "accepted"
 date: "2026-11-12"
-tags: ["cli"]
+tags: ["cli", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/287", "https://github.com/maddevsio/i247/issues/291"]
 supersedes: []
@@ -36,3 +36,5 @@ superseded_by: null
 - Implementation — follow #286 in #287.
 - Equivalent requests — produce equivalent results.
 - Invalid input — return concise refusals.
+
+- language-neutral — Go: retain one shared input schema/contract in Go, replacing Zod without changing input modes.
