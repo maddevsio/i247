@@ -1,14 +1,15 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { notify } from '../../src/notifications/notify.js';
 import { expect, it, vi } from 'vitest';
 import { notifyCli } from '../../src/notifications/notify-cli.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { notificationsSchema } from '../../src/notifications/notification-config.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
-import { runSchedules } from '../../src/schedules/schedule-run.js';
+import { scheduleRunner, runSchedules } from '../../src/schedules/schedule-run.js';
 
 function fixture() {
   const fixture = scheduleFixture('changed');
+  Object.assign(fixture.config.roles.supervisor, { human: 'ask' });
   fixture.config.projects.example.notifications = notificationsSchema.parse({ channels: {
     owner: { driver: 'telegram', target: 'owner-chat', tokenEnv: 'UNSET_CREDENTIAL_REFERENCE', events: ['message', 'schedule-digest', 'sensor-alert'] },
   } });
@@ -18,7 +19,7 @@ function fixture() {
 it('saves explicit notification intent before fixture delivery and permits another explicit send after success', async () => {
   const { config, directory } = fixture();
   const driver = { send: vi.fn(() => {
-    expect(readFileSync(directory.path + '/.state/schedule.json', 'utf8')).toContain('"failed":true');
+    expect(readFileSync(directory.path + '/.state/notify.json', 'utf8')).toContain('"failed":true');
   }) };
   try {
     expect(await notify(config, 'example', 'supervisor', 'session', 'Attention', driver)).toMatchObject({ status: 'sent' });
@@ -54,4 +55,35 @@ it('routes schedule owner delivery and explicit CLI delivery to the default driv
     await expect(runSchedules(config, 'example')).rejects.toThrow('delivery failed; outcome unknown');
     await expect(notify(config, 'example', 'supervisor', 'separate', 'test')).rejects.toThrow('Missing notification credential');
   } finally { directory.remove(); }
+});
+
+
+it('refuses none and omitted contact rules before intent or delivery, and allows inform and ask', async () => {
+  const { config, directory } = fixture();
+  const driver = { send: vi.fn() };
+  try {
+    for (const contact of [undefined, 'none']) {
+      Reflect.deleteProperty(config.roles.supervisor, 'human');
+      if (contact) Object.assign(config.roles.supervisor, { human: contact });
+      await expect(notify(config, 'example', 'supervisor', 'session', 'Attention', driver)).rejects.toThrow('human: none');
+      expect(existsSync(directory.path + '/.state/notify.json')).toBe(false);
+      expect(driver.send).not.toHaveBeenCalled();
+    }
+    for (const human of ['inform', 'ask']) {
+      Object.assign(config.roles.supervisor, { human });
+      await expect(notify(config, 'example', 'supervisor', 'session', 'Attention', driver)).resolves.toMatchObject({ status: 'sent' });
+    }
+    expect(driver.send).toHaveBeenCalledTimes(2);
+  } finally { directory.remove(); }
+});
+
+
+it('can notify while the foreground scheduler owns its lifetime lock', async () => {
+  const { config, directory } = fixture();
+  const runner = scheduleRunner(config, 'example');
+  const driver = { send: vi.fn() };
+  try {
+    await expect(notify(config, 'example', 'supervisor', 'session', 'Attention', driver)).resolves.toMatchObject({ status: 'sent' });
+    expect(driver.send).toHaveBeenCalledOnce();
+  } finally { runner.release(); directory.remove(); }
 });

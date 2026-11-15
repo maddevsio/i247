@@ -1,3 +1,4 @@
+import { ciThrottleNarrow } from './throttle-roles.js';
 import { ciOccupancy } from '../ci/ci-occupancy.js';
 import { ciSnapshot } from '../ci/ci.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -8,7 +9,7 @@ import { withThrottleStore } from './throttle-store.js';
 /** Shared direct/queue admission retains uncertain requests before any external dispatch. */
 export function admitThrottleCi(config: FactoryConfig, projectId: string, pr: number, sha: string, initial: ReturnType<typeof ciSnapshot>): void {
   const status = requireThrottle(config, projectId);
-  if (status?.mode !== 'narrow') return;
+  if (!ciThrottleNarrow(status)) return;
   withThrottleStore(throttleKey(config, projectId), path => {
     const ledgerPath = path + '.slots';
     const ledger = readThrottleLedger(ledgerPath);

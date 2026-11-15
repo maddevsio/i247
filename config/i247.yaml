@@ -35,7 +35,7 @@ projects:
               - windowMinutes: 300
                 thresholds:
                   - { id: low, belowPercent: 20, recoverPercent: 25, strategy: notify }
-                  - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
+                  - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
               - windowMinutes: 10080
                 thresholds:
                   - { id: low, belowPercent: 2, recoverPercent: 5, strategy: notify }
@@ -58,14 +58,41 @@ projects:
     sensors:
       startup-friction:
         audience: [supervisor]
-        thresholds: [{ path: maxGroupMessages, above: 1 }]
+        # Incoming keyword matches in the latest 100 messages, not unique agents.
+        thresholds: [{ path: maxGroupMessages, above: 30 }]
         command:
           - node
           - --input-type=module
           - -e
           - "import {startupIncoming} from './dist/sensors/startup-friction.js'; console.log(JSON.stringify(startupIncoming(...process.argv.slice(1))))"
-          - /home/blitz/.t3/bin/t3
+          - t3
           - mcp:launch:0d2e415afb17d4136c5daf286bcc65d38094bd6fdec21aea156faf8660e03af0
+      coordinator-turn-rate:
+        audience: [supervisor]
+        command:
+          - node
+          - --input-type=module
+          - -e
+          - "import {coordinatorTurnRate} from './dist/sensors/coordinator-turn-rate.js'; console.log(JSON.stringify(coordinatorTurnRate(...process.argv.slice(1))))"
+          - t3
+          - mcp:launch:0d2e415afb17d4136c5daf286bcc65d38094bd6fdec21aea156faf8660e03af0
+    scheduling:
+      command: [t3]
+      senderTag: '[i247 scheduler · automated, no agent, no LLM tokens]'
+      threads:
+        supervisor: mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030
+        coordinator: mcp:launch:0d2e415afb17d4136c5daf286bcc65d38094bd6fdec21aea156faf8660e03af0
+      schedules:
+        quotas:
+          intervalSeconds: 900
+          sensors: [capacity]
+          audience: [supervisor, coordinator]
+          condition: changed
+        act-now:
+          intervalSeconds: 900
+          sensors: [startup-friction]
+          audience: [supervisor]
+          condition: threshold
     supervision: { maxActiveImplementers: 4, featureFreeze: false }
     supervisor:
       threadId: mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030
@@ -136,6 +163,11 @@ projects:
             next: Assigned acceptor records own scoped decision
     # Descriptive model; decision owners inherit existing roles and criteria.
     workflow:
+      # Process entry precedes assignment; initial remains the per-task default stage.
+      entry:
+        roles: [supervisor]
+        method: Owner delegates scope to supervisor; supervisor creates tasks with task-new; coordinator picks ready tasks from board.
+        startsWith: { feature: implementation }
       initial: implementation
       stages:
         implementation:
@@ -206,6 +238,7 @@ profiles:
 
 roles:
   supervisor:
+    human: ask
     senderTag: "SUPER"
     language: ru
     agentLanguage: en
@@ -221,6 +254,7 @@ roles:
       - task.backlog
       - supervision.read
   coordinator:
+    human: inform
     senderTag: "CRD-{N}"
     language: en
     profile: coordinator
@@ -233,6 +267,7 @@ roles:
       - task.triage
       - capacity.snapshot
   implementer:
+    human: none
     senderTag: "IMP-{N}"
     context:
       - { path: docs/worker-protocol.md, why: Follow the assigned implementation and verification route. }
@@ -243,6 +278,7 @@ roles:
       - verification.run
       - work.submit
   reviewer:
+    human: none
     senderTag: "REV-{N}"
     context:
       - { path: docs/worker-protocol.md, why: Check independent review and exact revision evidence. }
@@ -253,6 +289,7 @@ roles:
       - github.decision
       - review.record
   acceptor:
+    human: none
     senderTag: "ACC-{N}"
     context:
       - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Verify acceptance criteria and publish product acceptance evidence. }

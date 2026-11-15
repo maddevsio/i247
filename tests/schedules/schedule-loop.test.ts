@@ -1,0 +1,83 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { writeFileSync, existsSync } from 'node:fs';
+import { loopSchedules } from '../../src/schedules/schedule-loop.js';
+import { runSchedules } from '../../src/schedules/schedule-run.js';
+import * as sensing from '../../src/sensors/sense.js';
+import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+
+const empty = { version: 1, kind: 'sense', project: 'example', observedAt: '', sensors: [] };
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+it('runs immediately and on the default tick, retaining exclusion until SIGINT wakes it', async () => {
+  const { config, directory } = scheduleFixture();
+  vi.useFakeTimers();
+  const sense = vi.spyOn(sensing, 'sense').mockResolvedValue(empty);
+  const report = vi.fn();
+  const before = process.listenerCount('SIGINT');
+  const running = loopSchedules(config, 'example', report);
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(report).toHaveBeenCalledTimes(1);
+    await expect(loopSchedules(config, 'example', report)).rejects.toThrow('Schedule overlap');
+    await expect(runSchedules(config, 'example')).rejects.toThrow('Schedule overlap');
+    await vi.advanceTimersByTimeAsync(59999);
+    expect(report).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(report).toHaveBeenCalledTimes(2);
+    expect(sense).toHaveBeenCalledTimes(4);
+  } finally { process.emit('SIGINT'); await running; directory.remove(); }
+  expect(process.listenerCount('SIGINT')).toBe(before);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('logs a failed pass and resumes on a configured tick without new state', async () => {
+  const { config, directory } = scheduleFixture();
+  vi.useFakeTimers();
+  vi.spyOn(sensing, 'sense').mockResolvedValue(empty);
+  const log = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const report = vi.fn();
+  // Existing corrupt state is an observation failure; the loop retains the lock.
+  const first = runSchedules(config, 'example', true);
+  await first;
+  writeFileSync(directory.path + '/.state/schedule.json', 'bad');
+  const running = loopSchedules(config, 'example', report, 2, true);
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('schedule loop: SyntaxError'));
+    expect(report).not.toHaveBeenCalled();
+    writeFileSync(directory.path + '/.state/schedule.json', '{}');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(report).toHaveBeenCalledTimes(1);
+  } finally { process.emit('SIGTERM'); await running; }
+  expect(existsSync(directory.path + '/.state/schedule.lock')).toBe(false);
+  directory.remove();
+});
+
+it('finishes an active pass before releasing the lock on SIGTERM', async () => {
+  const { config, directory } = scheduleFixture();
+  vi.useFakeTimers();
+  let finish!: (value: typeof empty) => void;
+  vi.spyOn(sensing, 'sense').mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const report = vi.fn();
+  const running = loopSchedules(config, 'example', report, 1);
+  process.emit('SIGTERM');
+  expect(existsSync(directory.path + '/.state/schedule.lock')).toBe(true);
+  finish(empty);
+  await running;
+  expect(report).toHaveBeenCalledTimes(1);
+  expect(existsSync(directory.path + '/.state/schedule.lock')).toBe(false);
+  expect(vi.getTimerCount()).toBe(0);
+  directory.remove();
+});
+
+it('does not overlap slow passes and starts the next overdue pass immediately', async () => {
+  const { config, directory } = scheduleFixture();
+  vi.useFakeTimers();
+  vi.spyOn(sensing, 'sense').mockImplementation(async () => { vi.setSystemTime(Date.now() + 2000); return empty; });
+  const report = vi.fn().mockImplementationOnce(() => {}).mockImplementation(() => { process.emit('SIGINT'); });
+  const running = loopSchedules(config, 'example', report, 1);
+  await vi.advanceTimersByTimeAsync(0);
+  await running;
+  expect(report).toHaveBeenCalledTimes(2);
+  directory.remove();
+});

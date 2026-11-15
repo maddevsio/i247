@@ -147,6 +147,7 @@ profiles:
 
 roles:
   supervisor:
+    human: ask
     language: ru
     agentLanguage: en
     profile: supervisor
@@ -161,6 +162,7 @@ roles:
       - task.backlog
       - supervision.read
   coordinator:
+    human: inform
     language: en
     profile: coordinator
     permissions:
@@ -172,6 +174,7 @@ roles:
       - task.triage
       - capacity.snapshot
   implementer:
+    human: none
     language: en
     profile: default
     permissions:
@@ -179,12 +182,14 @@ roles:
       - verification.run
       - work.submit
   reviewer:
+    human: none
     language: en
     profile: decision
     permissions:
       - github.decision
       - review.record
   acceptor:
+    human: none
     language: en
     profile: decision
     permissions:

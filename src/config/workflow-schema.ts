@@ -6,6 +6,11 @@ const criterion = z.string().regex(/^[A-Z][A-Z0-9-]+$/);
 
 /** Descriptive process only; conditions are guidance, never executable expressions. */
 export const workflowSchema = z.strictObject({
+  entry: z.strictObject({
+    roles: z.array(id).min(1).describe('Configured roles that start the process on behalf of the owner.'),
+    method: text.describe('How work starts and reaches the coordinator; descriptive guidance.'),
+    startsWith: z.record(id, id).optional().describe('Optional task-type to starting stage guidance; omitted types use initial.'),
+  }).optional().describe('Factory entry point before task assignment; descriptive, not an additional admission gate.'),
   initial: id.describe('Stage at which an assigned task starts.'),
   stages: z.record(id, z.strictObject({
     owner: z.union([

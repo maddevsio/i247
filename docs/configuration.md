@@ -185,3 +185,19 @@ its target names. Reference-style Markdown links (full, collapsed and shortcut)
 use normalized labels; their definitions, destinations and missing explicit
 references are checked with file and line diagnostics. Code spans and fences
 are excluded from Markdown link interpretation.
+
+## Process entry and human contact
+
+Optional `projects.<project>.workflow.entry` names configured `roles` that
+start the process and a descriptive `method` (for example task-new followed by
+the coordinator's board pickup). Its optional `startsWith` maps task-type names
+to existing stage IDs as guidance. It does not replace `workflow.initial` or
+add an admission gate.
+
+Each role may set `human: none|inform|ask`. Omission means `none`: no human
+contact. `inform` permits notification without waiting; `ask` permits questions
+and waiting for an answer. Notification/ask tooling must refuse `none`, and
+asking requires `ask`. Integrations use `resolveHumanContact(config, roleId)`
+from `src/config/human-contact.ts` with the trusted caller's role.
+Briefings show the configured entry and resolved contact mode in JSON and text,
+including independent decision briefings.

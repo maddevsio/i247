@@ -26,11 +26,16 @@ export function throttleSnapshot(remaining = 19): capacityTypes.CapacitySnapshot
       pools: [{ windows: [{ window_minutes: 300, remaining_percent: remaining, used_percent: 100 - remaining, resets_at: throttleReset, state: 'open' }] }] } }] };
 }
 
-export function throttleScenario(remaining = 9) {
+export function throttleScenario(remaining = 9, github = false) {
   const sandbox = temporaryDirectory('throttle-scenario-');
   vi.stubEnv('XDG_CACHE_HOME', sandbox.path);
   vi.spyOn(Date, 'now').mockReturnValue(throttleNow);
   const config = configuration(); config.projects.example.capacity.throttle = throttlePolicy();
-  const collect = vi.spyOn(capacity, 'capacitySnapshot').mockResolvedValue(throttleSnapshot(remaining));
+  const snapshot = throttleSnapshot(remaining);
+  if (github) {
+    config.projects.example.capacity.throttle.github.core = { thresholds: config.projects.example.capacity.throttle.providers.codex!.windows[0].thresholds };
+    snapshot.github = { remaining, limit: 100, resets_at: throttleReset };
+  }
+  const collect = vi.spyOn(capacity, 'capacitySnapshot').mockResolvedValue(snapshot);
   return { config, collect, directory: sandbox.path, close: () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); sandbox.remove(); } };
 }

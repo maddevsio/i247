@@ -20,12 +20,14 @@ it('provides a concise authorized CLI command with JSON only and no database', a
   expect(JSON.parse(output[0])).toMatchObject({ source: 'command', products: [{ product: 'codex' }] });
   await cli.runCli([...args, 'capacity'], value => output.push(value));
   expect(output.at(-1)).toContain('capacity available');
-  for (const identity of [[], ['--role', 'coordinator'], ['--session', 'reader']]) {
-    await cli.runCli(['capacity', '--config', path, '--format', 'json', ...identity], value => output.push(value));
-    expect(JSON.parse(output.at(-1)!)).toMatchObject({ source: 'command', products: [{ product: 'codex' }] });
+  for (const identity of [[], ['--role', 'coordinator'], ['--session', 'reader'], ['--role', ' ', '--session', 'reader'], ['--role', 'coordinator', '--session', ' ']]) {
+    expect(() => cli.runCli(['capacity', '--config', path, ...identity], () => {})).toThrow('capacity requires');
   }
-  for (const invalid of [[], [...args, '--db', '', 'capacity'], [...args, 'capacity', 'extra']]) {
+  for (const invalid of [[], [...args, 'capacity', 'extra']]) {
     expect(() => cli.runCli(invalid.length === 0 ? ['capacity'] : invalid, () => {})).toThrow('capacity requires');
+  }
+  for (const flag of ['--db', '--task']) {
+    expect(() => cli.runCli([...args, 'capacity', flag, 'legacy'], () => {})).toThrow('Unknown option');
   }
   expect(() => cli.runCli(['--format', 'json', '--config', path, '--role', 'implementer', '--session', 'worker', 'capacity'], () => {})).toThrow('Forbidden');
 });
@@ -48,7 +50,7 @@ it('preserves v2 recovery observations through CLI JSON and cached restart witho
   const path = join(directory, 'recovery.yaml'); writeFileSync(path, stringify(config));
   const output: string[] = [];
   for (let invocation = 0; invocation < 2; invocation++) {
-    await cli.runCli(['capacity', '--config', path, '--format', 'json'], value => output.push(value));
+    await cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'reader', '--format', 'json'], value => output.push(value));
     const snapshot = JSON.parse(output[invocation]);
     expect(snapshot.products[0].quota).toMatchObject({ resets: { available_count: 2, expires_at: ['2026-11-30T20:30:14Z'] }, pools: [{ credits: { balance: 35921.130636 } }] });
     expect(snapshot.cached).toBe(invocation === 1);
@@ -59,7 +61,7 @@ it('preserves v2 recovery observations through CLI JSON and cached restart witho
 
 it('writes HTML for the same capacity snapshot while stdout remains a single path', async () => {
   const path = join(directory, 'factory.yaml'); writeFileSync(path, stringify(config));
-  const args = ['capacity', '--config', path, '--project', 'example'];
+  const args = ['capacity', '--config', path, '--role', 'coordinator', '--session', 'reader', '--project', 'example'];
   const writes: string[] = [];
   await cli.runCli([...args, '--format', 'json'], text => writes.push(text));
   await cli.runCli([...args, '--format', 'html'], text => writes.push(text));

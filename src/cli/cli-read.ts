@@ -42,7 +42,7 @@ export function showBoard(context: CliContext) {
 export function showBriefing(invocation: CliContext) {
   const { values, positionals, write } = invocation;
   if (!values.config || !values.role || !values.project) throw new VerbRefusal('briefing requires --config PATH --role ROLE --project PROJECT');
-  if (positionals.length !== 1 || values.db !== undefined || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config, --role and --project; task context is optional separate input');
+  if (positionals.length !== 1 || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config, --role and --project; task context is optional separate input');
   const config = loadConfig(values.config);
   const task = values.issue ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue)) : undefined;
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);

@@ -37,6 +37,7 @@ export const throttleReasonSchema = z.object({
   below: percentage, reset: z.iso.datetime().nullable(), observedAt: z.iso.datetime().nullable(),
   freshness: z.enum(['fresh', 'last_known', 'unknown']), visibilityOnly: z.boolean(),
   binding: z.string().nullable(),
+  affectedRoles: z.array(z.string()).optional(),
 });
 export type ThrottleReason = z.infer<typeof throttleReasonSchema>;
 export type ThrottleStatus = {

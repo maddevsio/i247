@@ -1,4 +1,5 @@
 import type { FactoryConfig } from '../config/config.js';
+import { resolveHumanContact } from '../config/human-contact.js';
 import { senderTag } from '../bootstrap/sender-tag.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { scheduleStore } from '../schedules/schedule-store.js';
@@ -10,15 +11,16 @@ export async function notify(config: FactoryConfig, project: string, role: strin
   driver?: SendDriver) {
   if (!Object.hasOwn(config.projects, project)) throw new VerbRefusal('Unknown project');
   if (!Object.hasOwn(config.roles, role)) throw new VerbRefusal('Unknown role');
+  if (resolveHumanContact(config, role) === 'none') throw new VerbRefusal(`Role ${role} cannot notify the owner (human: none)`);
   const channels = Object.values(config.projects[project].notifications?.channels ?? {});
   if (!channels.some(channel => channel.events.includes('message'))) throw new VerbRefusal('No owner channel configured for message events');
   const message = `${senderTag(config, project, role)} ${text}`;
-  const store = scheduleStore(config.projects[project].root);
+  const store = scheduleStore(config.projects[project].root, 'notify');
   store.lock();
   try {
     const state = store.read();
     const key = JSON.stringify(['notify', role, session]);
-    if (state[key]?.failed) throw new VerbRefusal('Previous notification outcome unknown; inspect schedule.json before explicit reset');
+    if (state[key]?.failed) throw new VerbRefusal('Previous notification outcome unknown; inspect notify.json before explicit reset');
     state[key] = { at: Date.now(), data: message, active: false, failed: true };
     store.save(state);
     await (driver ?? notificationDriver(config, project, ['message'])).send({ role: 'owner', threadId: 'owner', message });

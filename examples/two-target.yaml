@@ -77,6 +77,7 @@ profiles:
 
 roles:
   supervisor:
+    human: ask
     profile: supervisor
     permissions:
       - github.update
@@ -89,6 +90,7 @@ roles:
       - supervision.read
       - capacity.snapshot
   coordinator:
+    human: inform
     profile: coordinator
     permissions:
       - github.update
@@ -99,17 +101,20 @@ roles:
       - task.triage
       - capacity.snapshot
   implementer:
+    human: none
     profile: default
     permissions:
       - github.update
       - verification.run
       - work.submit
   reviewer:
+    human: none
     profile: default
     permissions:
       - github.decision
       - review.record
   acceptor:
+    human: none
     profile: default
     permissions:
       - github.decision

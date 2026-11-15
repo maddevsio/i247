@@ -9,7 +9,7 @@ Configure one trial first. Add this under `projects.<project>` in your config:
 
 ```yaml config=projects.example
 scheduling:
-  command: [/home/you/.t3/bin/t3]
+  command: [t3]
   senderTag: '[i247 scheduler]'
   threads:
     supervisor: actual-supervisor-thread-id
@@ -41,20 +41,50 @@ The configurable `senderTag` prefixes each digest; its default is `[i247 schedul
 The message also names the project and schedule.
 `t3 thread send <thread> <message>` queues by default (no `--wait`); this sends to existing threads only; it never launches agents.
 
-For cron, use absolute paths and a user account with the T3 CLI authenticated.
-For example, poll once per minute; each schedule enforces its own interval:
+Start the foreground scheduler with absolute paths (no cron required):
 
-```cron
-* * * * * PATH=/absolute/node/bin:/home/you/.t3/bin:/usr/bin:/bin /absolute/i247/bin/i247 schedule run --config /absolute/factory.yaml --project example --format json >> /absolute/logs/i247-schedule.log 2>&1
+```sh
+/absolute/node /absolute/i247/bin/i247.mjs schedule loop --config /absolute/factory.yaml --project example --tick-seconds 60 --format json
 ```
 
-Set the Node and T3 CLI directories in PATH explicitly: cron does not load your
-shell profile or nvm environment. Create the log directory beforehand and inspect failures in that log. The command
-exits nonzero on observation, state or delivery failure. There is no daemon,
-automatic retry or backoff machinery in i247.
+It runs a pass immediately, then every 60 seconds by default. `--tick-seconds`
+accepts whole seconds from 1 to 999999. Each schedule still enforces its own
+minimum interval. Passes never overlap; a pass longer than the tick is followed
+by the next pass immediately. Ctrl+C / SIGTERM finishes the active pass and
+releases the lock. Observation failures are logged to stderr and the loop
+continues on its next tick. Uncertain sends still require the reconciliation below;
+continuing the loop does not retry them. `--dry-run` can also be used with the loop.
+
+Use absolute executable paths in `scheduling.command` and sensor `command`
+arrays, including provider adapters. Locate them in your authenticated interactive
+shell (`command -v t3`, `command -v node`; PowerShell: `Get-Command t3,node`).
+For a Node CLI, use `["/absolute/node", "/absolute/cli.mjs"]`; on Windows use
+`["C:/Program Files/nodejs/node.exe", "C:/absolute/cli.mjs"]` instead of a shell
+`.cmd` shim. This keeps child execution independent of the service's PATH and
+shell profiles. Run under the same user with authenticated provider CLIs and
+preserve that user's HOME/USERPROFILE. Commands run directly without a shell.
+
+Keep-alive examples (replace absolute paths and create log directories first):
+
+- Linux: `systemd-run --user --unit=i247-schedule --property=Restart=on-failure /absolute/node /absolute/i247/bin/i247.mjs schedule loop --config /absolute/factory.yaml --project example`.
+  This transient unit lasts until reboot; for login startup put the same ExecStart
+  and Restart in a user service and enable it with `systemctl --user enable --now i247-schedule`.
+- macOS: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.i247.schedule.plist`.
+  Create that plist with Label `local.i247.schedule`, ProgramArguments containing
+  the absolute Node path, i247.mjs path, `schedule`, `loop`, `--config`, config
+  path, `--project`, project ID; set RunAtLoad and KeepAlive to true and
+  StandardOutPath / StandardErrorPath to absolute log paths.
+- Windows (PowerShell): `schtasks /Create /TN i247-schedule /SC ONLOGON /TR '"C:\Program Files\nodejs\node.exe" C:\i247\bin\i247.mjs schedule loop --config C:\i247\factory.yaml --project example' /F`.
+  Run the task as the authenticated user. In Task Scheduler settings disable the
+  execution time limit and enable restart on failure. Stop gracefully with Ctrl+C
+  when run in a console; forced service/task termination can leave the lock.
+
+These use OS supervision only; i247 installs no service. Stop/disable the prior
+cron or OS timer before starting the loop. `schedule run` remains available for
+one pass, exits nonzero on failure, and refuses `--tick-seconds`.
 
 State lives in the project's ignored `.state/schedule.json`; the directory lock
-`.state/schedule.lock` refuses overlapping passes. A completed observation prevents
+`.state/schedule.lock` is held for the loop lifetime and refuses a second loop or concurrent one-pass run. A completed observation prevents
 repeated unchanged digests, including after process restart. A send intent is
 persisted before the CLI runs. A failed/interrupted send has an unknown outcome:
 subsequent passes refuse that recipient until an operator reconciles it. Inspect
@@ -96,12 +126,44 @@ a channel selecting both events receives one message for that pass. Sensor
 
 `i247 notify --project example --role supervisor --session actual-thread-id
 --to owner --text 'Operator attention requested'` sends an explicit message with
-the configured role sender tag. The trusted startup role controls human contact.
+the configured role sender tag. The trusted startup role controls human contact:
+`human: none` (including an omitted rule) refuses before saving intent or sending;
+`human: inform` and `human: ask` permit this outbound notification.
 
-Delivery saves intent in `.state/schedule.json` before sending. A failed or
+Scheduled delivery saves intent in `.state/schedule.json`; explicit `notify` uses
+`.state/notify.json` and its own lock so a foreground scheduler does not block it.
+Both save intent before sending. A failed or
 uncertain send is never automatically retried; inspect the recipient and the
 saved record, then explicitly reset that record before retrying. When several
 channels are configured, earlier channels may already have received the message.
 Telegram errors are sanitized so transport URLs and response bodies cannot expose
 credentials. Long messages rejected by Telegram remain an explicit delivery
 failure; no splitting or background retries are performed.
+
+## i247 deployment
+
+The tracked `config/i247.yaml` owns the quota digest (900 seconds, changed
+observations) and supervisor act-now alerts (900 seconds, threshold crossings).
+It also configures the coordinator turn-rate and startup-friction command adapters.
+Both use `t3` from PATH. Startup friction alerts above thirty matching incoming
+messages in one keyword group in the latest 100 messages; this is a sample count,
+not a per-agent startup measurement. Tune this explicit initial threshold from
+observed friction rather than treating every routine CI mention as an incident.
+
+From the deployed checkout, verify before enabling delivery:
+
+```sh
+bin/i247 config check
+bin/i247 sense --project i247 --sensor coordinator-turn-rate --role supervisor
+bin/i247 schedule run --project i247 --dry-run --format json
+```
+
+The supervisor switches the existing `i247-schedule-trial` cron entry after this
+change lands. Replace the trial config path with the tracked config path:
+
+```cron
+* * * * * PATH=/absolute/node/bin:/home/you/.t3/bin:/usr/bin:/bin /absolute/i247/bin/i247 schedule run --config /absolute/i247/config/i247.yaml --project i247 --format json >> /absolute/logs/i247-schedule.log 2>&1
+```
+
+A dry run shows a supervisor alert only when a configured sensor threshold is
+crossed; silence below threshold is expected. It does not prove live delivery.

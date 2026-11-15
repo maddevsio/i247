@@ -11,6 +11,13 @@ let directory: ReturnType<typeof temporaryDirectory>;
 beforeEach(() => { directory = temporaryDirectory('reset-cli-'); });
 afterEach(() => { vi.restoreAllMocks(); directory.remove(); });
 
+it('refuses a capacity read without either trusted identity field at the owning boundary', () => {
+  for (const identity of [[], ['--role', 'coordinator'], ['--role', 'coordinator', '--session', '']]) {
+    const context = input.cliInput(['capacity', '--config', 'unread-config.json', ...identity], vi.fn());
+    expect(() => cliOwner.showCliCapacity(context)).toThrow('capacity requires config, role and session');
+  }
+});
+
 it('requires trusted selectors and prints text and JSON through the owning handler', async () => {
   const config = directory.path + '/config.json'; files.writeFileSync(config, JSON.stringify(resetConfig()));
   const result = { provider: 'codex', outcome: 'reset' as const, idempotencyKey: 'key', remainingBankedResets: 2, report: 'codex reset reset; banked resets 2' };

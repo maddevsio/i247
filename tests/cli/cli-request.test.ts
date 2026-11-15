@@ -21,7 +21,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', entry
     const input = commandSchema(entry.name);
     const subcommand = entry.name === 'schedule' ? 'run' : entry.name === 'adr' ? 'new' : entry.name === 'handover' ? 'read' : 'show';
     const sample = Object.fromEntries(Object.entries(commandFields(entry.name)).map(([key, schema]) => {
-      const value = key === 'rollback' ? false : key === 'command' ? subcommand : ['id', 'replacement-id'].includes(key) ? '0007' : key === 'config' ? fixtureFile.path : key === 'verdict' && entry.name === 'decide' ? 'accept' : ['quiet', 'wait', 'dry-run', 'apply', 'rollback', 'retry', 'inventory'].includes(key) ? true : ['issue', 'pr', 'row', 'max', 'run'].includes(key) ? '1' : key === 'verdict' && entry.name === 'review' ? 'approve' : key === 'format' ? 'json' : selectorSamples[key] ?? 'example';
+      const value = key === 'rollback' ? false : key === 'command' ? subcommand : ['id', 'replacement-id'].includes(key) ? '0007' : key === 'config' ? fixtureFile.path : key === 'verdict' && entry.name === 'decide' ? 'accept' : ['quiet', 'wait', 'dry-run', 'apply', 'rollback', 'retry', 'inventory'].includes(key) ? true : ['issue', 'pr', 'row', 'max', 'run', 'tick-seconds'].includes(key) ? '1' : key === 'verdict' && entry.name === 'review' ? 'approve' : key === 'format' ? 'json' : selectorSamples[key] ?? 'example';
       expect(schema.safeParse(value).success).toBe(true);
       return [key, value];
     }));

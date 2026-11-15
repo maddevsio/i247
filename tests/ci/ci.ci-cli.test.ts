@@ -51,7 +51,7 @@ it('exposes a DB-free JSON CLI and rejects invalid invocation', () => {
   reply({ total_count: 0, workflow_runs: [] });
   cli.runCli(['--format', 'json', '--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', head, '--ref', 'feature'], write);
   expect(JSON.parse(write.mock.calls.at(-1)![0]).next).toMatchObject({ state: 'needs-ci', ref: 'feature', sha: head });
-  for (const args of [['ci-status'], ['--config', fixtureFile.path, '--db', 'unused', 'ci-status'],
+  for (const args of [['ci-status'], ['--config', fixtureFile.path, '--summary', 'unused', 'ci-status'],
     ['--config', fixtureFile.path, '--project', 'example', 'ci-status', 'extra']]) {
     expect(() => cli.runCli(args, write)).toThrow('ci-status requires');
   }

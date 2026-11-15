@@ -51,7 +51,7 @@ Tests are one sensor; quota meters, readiness boards, lead time and conflict cou
 are others. Make sensors configurable like plugins for i247 and future projects.
 Base decisions on observed sensor data; keep missing observations unknown.
 
-Example: `i247 capacity --project i247` reports quota observations so assignment
+Example: `i247 capacity --project i247 --role coordinator --session actual-thread-id` reports quota observations so assignment
 decisions can use measured capacity rather than assumptions.
 
 ## Lean, explicit CLI

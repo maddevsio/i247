@@ -83,7 +83,7 @@ it('rejects bad selectors, identity, project, title and references before writes
       [change('--project', 'unknown'), 'repository'], [change('--title', '   '), 'Title'],
       [change('--title', 'x'.repeat(257)), 'Title'], [change('--title', 'a\nb'), 'Title'],
     ] as [string[], string][]) expect(() => s.run([], args)).toThrow(error);
-    for (const extra of [['extra'], ['--db', 'state']]) expect(() => s.run(extra)).toThrow('requires');
+    for (const extra of [['extra'], ['--summary', 'state']]) expect(() => s.run(extra)).toThrow('requires');
     for (const [flag, value] of [['parent', '#1,#2'], ['depends', '#1,#1'], ['blocks', '1'], ['depends', '#9007199254740992']]) expect(() => s.run([`--${flag}`, value])).toThrow(/references|parents/);
     delete s.config.projects.example.githubReadiness;
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
