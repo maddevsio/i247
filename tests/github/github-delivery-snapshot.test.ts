@@ -1,3 +1,4 @@
+import { lintOwnedQuery } from '../fixtures/graphql-query-policy.js';
 import * as nativeCi from '../../src/ci/ci.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import * as child from 'node:child_process';
@@ -27,6 +28,8 @@ it.each([true, false, null])('keeps readiness identical for mergeability %s in o
     expect(prStatus(settings(), snapshot.facts)).toEqual(prStatus(settings(), original));
     expect(commandAccounting()).toMatchObject({ rest: 0, graphql: 1, writes: 0, points: 1 });
   });
+  lintOwnedQuery(deliverySnapshotQuery(17, 8));
+  lintOwnedQuery(deliverySnapshotQuery(17, 8, true));
   expect(graphqlBudget(deliverySnapshotQuery(17, 8))).toEqual({ cost: 1, nodes: 1376 });
   expect(graphqlBudget(deliverySnapshotQuery(17, 8, true))).toEqual({ cost: 12, nodes: 2426 });
 });

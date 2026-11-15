@@ -61,14 +61,16 @@ it('preserves unknown on malformed or failed jobs and failed run reads', () => {
   expect(ciOccupancyReport(config)).toEqual({});
   expect(ciOccupancyReport(configuration(), 'absent')).toEqual({});
 });
-it('admits a narrow lane with only a ghost while retaining uncertain dispatch reservations', async () => {
+it('notices uncertain throttle reservations after ignoring a ghost run', async () => {
   const scenario = throttleScenario();
   runs = [{ ...runs[0], created_at: '2026-11-12T00:00:00Z' }];
   const initial = { ...nativeCiEvidence(), status: 'no-run' as const, run: null };
   try {
     await withThrottle(scenario.config, 'example', () => {
       admitThrottleCi(scenario.config, 'example', 17, initial.candidate_sha, initial);
-      expect(() => admitThrottleCi(scenario.config, 'example', 18, initial.candidate_sha, initial)).toThrow('uncertain');
+      const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+      admitThrottleCi(scenario.config, 'example', 18, initial.candidate_sha, initial);
+      expect(stderr).toHaveBeenCalledWith(expect.stringContaining('dispatch outcome uncertain; proceeding'));
     });
   } finally { scenario.close(); }
 });

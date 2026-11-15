@@ -29,12 +29,12 @@ function refused(f: ReturnType<typeof fixture>, result: ReturnType<typeof ciSnap
   expect(() => dispatchCi(f.config, 'example', 17, head, 'feature', result)).toThrow(reason);
 }
 
-it('refuses stale head dispatch with integration commands under the ancestry policy', () => {
+it('preserves the legacy stale observation without a main-merge admission refusal', () => {
   const f = fixture();
   const result = f.observe();
   expect(result).toMatchObject({ status: 'stale', reason: 'head_behind_main' });
   expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'behind-main', command: 'git fetch origin && git merge origin/main' });
-  refused(f, result, 'merge origin/main');
+  expect(dispatchCi(f.config, 'example', 17, head, 'feature', result)).toBe(result);
   f.current();
   expect(f.observe()).toMatchObject({ status: 'cancelled', reason: 'cancellation_cause_unknown' });
 });
@@ -76,7 +76,7 @@ it.each([false, null])('distinguishes conflict from unknown merge generation (%s
   f.pull.mergeable = mergeable;
   const result = ciSnapshot(f.config, { project: 'example', sha: head, pr: '17' });
   expect(result).toMatchObject({ status: 'stale', reason: mergeable === false ? 'pr_conflicts' : 'merge_result_unavailable' });
-  if (mergeable === false) refused(f, result, 'merge origin/main');
+  if (mergeable === false) refused(f, result, 'resolve the actual PR conflicts');
 });
 
 it('uses the configured local gate in failure, missing-run and integration guidance', () => {
