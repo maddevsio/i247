@@ -1,3 +1,4 @@
+import { requireWorkflowRole } from '../config/workflow-admission.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { authorize, type Actor } from '../config/authorization.js';
 import { withOwnershipThrottle } from '../throttle/throttle-assignment.js';
@@ -58,6 +59,7 @@ function assignOwnership(config: FactoryConfig, actor: Actor, input: Extract<Upd
   if (actor.role !== config.topology.coordinator || state.assignment?.active) throw new VerbRefusal('Only coordinator may assign an unassigned issue; no duplicate ownership; next: Read task-status and ask the coordinator to reconcile ownership before retrying');
 
   authorize(config, { role: input.targetRole, sessionId: input.targetSession }, 'work.submit');
+  requireWorkflowRole(settings, input.targetRole);
 
   if (input.scope.some(id => !settings.outcomes.some(row => row.id === id))) throw new VerbRefusal('Assignment outside configured scoped criteria; next: Read task-status and ask the coordinator to reconcile ownership before retrying');
 
