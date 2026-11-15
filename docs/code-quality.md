@@ -158,7 +158,8 @@ command-help unready until its complete conformance contract passes.
 | Per-package unused declarations | golangci unused / unparam | Finds unused declarations and parameters within packages. |
 | Whole-program unreachable code | x/tools deadcode | Complements package checks with executable and test reachability. |
 | Static correctness | golangci staticcheck, govet, ineffassign | Aggregated analyses; no separate staticcheck invocation. |
-| Error handling | errcheck, errorlint, wrapcheck | Checks ignored errors, error chains and contextual boundary wrapping respectively. |
+| Unchecked errors | errcheck | gosec G104 off: same concern. |
+| Error chains / boundary context | errorlint / wrapcheck | Checks error-chain inspection and contextual boundary wrapping respectively. |
 | Nil correctness | nilnil, nilerr; pinned NilAway | Invalid nil return pairs, error-dependent returns, and interprocedural nil-flow respectively. |
 | Security of source | golangci gosec | Checks unsafe source patterns. |
 | Vulnerable dependencies/toolchain | govulncheck | Checks reachable published vulnerabilities rather than duplicating source lint. |
@@ -189,8 +190,20 @@ composition and built the executable successfully. `make quick` passed with the
 TS gates retained and the new Go lint/test targets enabled.
 
 A disposable Go package containing `os.Chdir("/")` without checking its error
-was rejected by the committed configuration: `errcheck` reported an unchecked
-error and gosec reported G104. The package was removed after the recorded run;
-it was analyzed, never executed. This proves the negative lint gate. G104 overlaps
-errcheck in this observed example; concern ownership is pending reconciliation,
-with neither linter disabled and no suppression added at this checkpoint.
+is rejected by errcheck. Gosec G104 is disabled globally because unchecked errors
+belong to errcheck; every other gosec rule remains enabled. This is concern-owner
+configuration approved by the coordinator, with no path/file exclusions or
+`//nolint`. The negative probe is analyzed, never executed, and removed afterward.
+
+On 2026-11-16 the same Go quick targets took **197.60 seconds uncached**, with
+private empty `GOCACHE` and `GOLANGCI_LINT_CACHE` directories. This includes
+compilation of the pinned tools, application packages and race-enabled tests;
+module downloads and Go toolchain installation were already cached. Both lint
+and tests passed. The earlier cached measurement remains 2.45 seconds; the
+approximately 60-second local budget applies to routine cached checks. The cold
+measurement is not a fresh-install or ARM CI measurement. Shared host caches
+were left intact, and the private caches were removed after measurement.
+
+After disabling only G104, the repeated negative probe produced exactly one
+finding: `Error return value of os.Chdir is not checked (errcheck)`. No G104
+finding remained. This retains the unchecked-error gate under its sole owner.

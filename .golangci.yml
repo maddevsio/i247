@@ -26,6 +26,10 @@ linters:
     - nilnil
     - nilerr
   settings:
+    gosec:
+      # Unchecked errors belong to errcheck; all other gosec rules remain enabled.
+      excludes:
+        - G104
     cyclop:
       max-complexity: 15
     gocognit:
