@@ -25,7 +25,12 @@ it('displays alternative stages and actions through build, inspect and ship', as
   expect(board.tasks.slice(0, 3).map(task => task.next.action)).toEqual(['Publish result', 'Obtain independent review (inspector)', 'Run guarded deliver']);
   expect(renderBoard(board)).toContain('stage: inspect');
   expect(boardHtml(board)).toContain('inspect · 1 tasks');
-  expect(boardHtml(board, true)).toContain('ship');
+  expect(boardHtml(board).match(/<h2>[^<]+/g)).toEqual([
+    '<h2>build · 2 tasks', '<h2>inspect · 1 tasks', '<h2>ship · 1 tasks', '<h2>done · 0 tasks',
+  ]);
+  expect(boardHtml(board, true).match(/<span>[^<]+<\/span><svg/g)).toEqual(
+    ['build', 'inspect', 'ship', 'done'].map(id => `<span>${id}</span><svg`),
+  );
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'pending' });
   const pending = projectBoard(boardState.config, 'example');
   expect(pending.tasks[1].stage).toBe('build');
