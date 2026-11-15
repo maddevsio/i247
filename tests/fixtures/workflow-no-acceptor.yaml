@@ -19,6 +19,10 @@ projects:
           - { id: TASK-CHECK, meaning: Candidate CI, source: ci, next: Observe CI }
           - { id: TASK-REVIEW, meaning: Independent review, source: review, next: Record decision }
     workflow:
+      entry:
+        roles: [lead, builder]
+        method: Lead creates approved tasks; builder proposes candidates; lead selects tasks from board.
+        startsWith: { maintenance: build }
       initial: build
       stages:
         build:
@@ -47,7 +51,7 @@ projects:
 profiles:
   default: { provider: codex, model: example, effort: high }
 roles:
-  lead: { profile: default, permissions: [github.update] }
-  builder: { profile: default, permissions: [github.update, work.submit] }
-  inspector: { profile: default, permissions: [github.decision] }
+  lead: { human: ask, profile: default, permissions: [github.update] }
+  builder: { human: inform, profile: default, permissions: [github.update, work.submit] }
+  inspector: { human: none, profile: default, permissions: [github.decision] }
 topology: { coordinator: lead }

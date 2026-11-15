@@ -1,3 +1,4 @@
+import { resolveHumanContact } from '../config/human-contact.js';
 import type { StartupInputs } from './bootstrap-project.js';
 import { decisionNotesGuidance, roleCommands } from '../cli/command-catalog.js';
 import { supervisorGuidance } from '../config/supervisor-guidance.js';
@@ -89,8 +90,11 @@ function readinessHandoff(context: StartupInputs) {
 }
 
 function communicationGuidance({ roleId, role, config, project }: StartupInputs): string {
-  if (role.permissions.includes('supervision.read')) return 'Discuss product/technical questions directly with the human owner; relay owner decisions to the coordinator. Route routine work through the coordinator.';
-  if (roleId !== config.topology.coordinator) return 'Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user. Unassigned just after launch is normal: assignment may still be in flight; recheck task-status every 30 s for up to 3 minutes; ask only if still unassigned.';
+  const human = resolveHumanContact(config, roleId);
+  if (role.permissions.includes('supervision.read') && human !== 'none') return human === 'ask'
+    ? 'Discuss product/technical questions directly with the human owner; relay owner decisions to the coordinator. Route routine work through the coordinator.'
+    : 'Inform the human owner without waiting for an answer; route questions and routine work through the coordinator.';
+  if (roleId !== config.topology.coordinator) return `Questions go to your coordinator via t3_thread_send (thread named in your assignment); ${human === 'none' ? 'never ask the user' : human === 'inform' ? 'you may inform the user without waiting, but cannot ask' : 'you may ask the user and wait for an answer'}. Unassigned just after launch is normal: assignment may still be in flight; recheck task-status every 30 s for up to 3 minutes; ask only if still unassigned.`;
   return project.supervisor
     ? `Send blocking questions to the supervisor role via t3_thread_send, threadId: ${project.supervisor.threadId}.`
     : 'Supervisor channel is not configured. Obtain projects.<project>.supervisor.threadId from the operator before routing blocking questions; never guess a thread.';
