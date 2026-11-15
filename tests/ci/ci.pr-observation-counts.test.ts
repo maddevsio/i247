@@ -1,4 +1,3 @@
-import type { BodyState } from '../../src/github/github-body.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { spawnSync } from 'node:child_process';
@@ -128,7 +127,7 @@ it.each(['publication', 'confirmation'] as const)('confirms %s despite volatile 
   const f = ciFixture();
   const checked = prCheck(f.readiness, 17);
   const metadata = f.state();
-  metadata.progress = updatedReport(metadata);
+  metadata.requirements.snapshot += '\n## Acceptance criteria\n- [ ] **AC-01** — Updated scope\n';
   f.pull.body = stage === 'publication' ? 'Updated prose' : f.pull.body;
   f.afterWrite(endpoint => {
     if (endpoint.endsWith('/pulls/17')) Object.assign(f.pull, {
@@ -145,7 +144,7 @@ it.each(['head', 'ref', 'base', 'state', 'draft', 'merged', 'merge', 'body'] as 
   if (field === 'merge') f.pull.merged = true;
   const checked = prCheck(f.readiness, 17);
   const metadata = f.state();
-  metadata.progress = updatedReport(metadata);
+  metadata.requirements.snapshot += '\n## Acceptance criteria\n- [ ] **AC-01** — Updated scope\n';
   f.afterWrite(endpoint => {
     if (!endpoint.endsWith('/pulls/17')) return;
     if (field === 'head') f.pull.head.sha = previousSha;
@@ -160,9 +159,3 @@ it.each(['head', 'ref', 'base', 'state', 'draft', 'merged', 'merge', 'body'] as 
   expect(() => confirmPrCheck(f.readiness, 17, checked, metadata)).toThrow('Confirmed candidate changed');
   expect(f.calls.filter(c => c.patch)).toHaveLength(2);
 });
-
-function updatedReport(state: BodyState): NonNullable<BodyState['progress']> {
-  const owner = state.assignment!;
-  return { sha: candidateSha, reason: 'Updated current result', next: 'Review', trigger: 'Result', evidence: [], slices: [], at: state.updatedAt,
-    assignmentId: owner.id, role: owner.role, sessionId: owner.sessionId, requirementsHash: state.requirements.hash, workCycle: owner.workCycle };
-}
