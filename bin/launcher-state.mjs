@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 export function run(root, command, args, options = {}) {
@@ -30,4 +30,12 @@ export function lockHash(root) {
 export function currentBuild(root, stamp = sourceStamp(root)) {
   return existsSync(join(root, 'dist/main.js'))
     && JSON.stringify(savedStamp(join(root, 'dist/.build-stamp.json'))) === JSON.stringify(stamp);
+}
+
+export function requireCleanPrimary(root) {
+  const git = join(root, '.git');
+  if (!existsSync(git) || !statSync(git).isDirectory()) return;
+  const status = run(root, 'git', ['status', '--porcelain', '--untracked-files=no', '--', 'src', 'bin', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.build.json']);
+  const files = status.split('\n').filter(Boolean).map(line => line.slice(3));
+  if (files.length) throw new Error(`primary checkout has uncommitted changes in ${files.join(', ')}; a worker may be writing outside its worktree. Inspect the edits; preserve legitimate work by committing, stashing, or moving it to your linked worktree, then retry when the primary checkout is clean. If git pull is updating the checkout, wait for it to finish and retry.`);
 }

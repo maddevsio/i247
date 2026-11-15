@@ -10,7 +10,9 @@ Write issues, PRs, review comments, commits and docs in the project's configured
    `i247 task-status --project example --issue N --format json`. Read the issue and current
    assignment. Use the same PROJECT/CONFIG and actual assigned SESSION throughout.
    Missing ownership or required facts go to the coordinator; never guess them.
-2. Create a feature branch. Keep one writer per conflicting checkout, file set or
+2. The launch brief must pass an explicit worker worktree cwd (including OpenCode);
+   state that cwd from the first command and never edit the primary checkout.
+   Create a feature branch. Keep one writer per conflicting checkout, file set or
    PR body. Work within the assigned scope; do not revive stopped workers.
 3. Use the [meaning-only write commands](task-verbs.md) to record starts, results,
    independent reviews, assignments, releases and guarded delivery. That guide is

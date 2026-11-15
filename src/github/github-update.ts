@@ -11,11 +11,11 @@ import type { PublicationObservations } from '../pr/pr-status.js';
 export function recordGithubDecision(config: FactoryConfig, actor: Actor, raw: unknown, observations?: PublicationObservations, complete = true): unknown {
   return runMutation(config, actor, raw, 'github.decision', githubDecisionInput, decisionOperation(config, actor, observations), undefined, observations, complete);
 }
-export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unknown, clock?: () => Date, observations?: PublicationObservations): unknown {
+export function updateGithubTask(config: FactoryConfig, actor: Actor, raw: unknown, clock?: () => Date, observations?: PublicationObservations, checkout?: string): unknown {
   return runMutation(config, actor, raw, 'github.update', githubUpdateInput, (input, state, settings, now) => {
     if (input.action === 'triage') { sinking.recordTriage(config, actor, input, state, settings, now); return; }
     if (applyOwnership(config, actor, input, state, settings, now)) return;
-    applyWorkerUpdate(config, actor, input, state, settings, now);
+    applyWorkerUpdate(config, actor, input, state, settings, now, checkout);
   }, clock, observations);
 }
 
