@@ -1,3 +1,4 @@
+import { readWorkflow } from '../../src/config/workflow.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import { actors } from '../fixtures/fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -230,4 +231,20 @@ it('keeps a clean behind merge-result candidate eligible without head integratio
   }
   facts.pull.mergeable = false;
   expect(stateLabels.prStateLabel(config, facts, rows)!.state).toBe('needs-update');
+});
+
+it('uses workflow edges for labels when a decision precedes CI', () => {
+  const { config, facts, rows } = labeled();
+  const installation = loadConfig(new URL('../../config/i247.yaml', import.meta.url).pathname);
+  const model = readWorkflow(installation, installation.projects.i247)!;
+  model.stages.implementation.transitions = [{ to: 'review', when: 'Result' }];
+  model.stages.review.transitions = [{ to: 'ci', when: 'Approved' }];
+  model.stages.ci.transitions = [{ to: 'acceptance', when: 'Green' }];
+  config.workflow = model;
+  rows[1].verdict = 'pending'; rows[2].verdict = 'unknown';
+  expect(stateLabels.prStateLabel(config, facts, rows)!.state).toBe('in-review');
+  rows[2].verdict = 'passed';
+  expect(stateLabels.prStateLabel(config, facts, rows)!.state).toBe('in-progress');
+  rows[1].verdict = 'passed';
+  expect(stateLabels.prStateLabel(config, facts, rows)!.state).toBe('ready-to-deliver');
 });

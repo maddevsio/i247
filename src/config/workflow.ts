@@ -43,3 +43,11 @@ export function firstIncompleteWorkflowStage(stages: ReturnType<typeof workflowS
     if (criterion) return { stage, criterion };
   }
 }
+
+/** Project observed evidence onto the configured stage, without granting readiness. */
+export function observedWorkflowStage(model: Workflow | undefined, passed: Parameters<typeof firstIncompleteWorkflowStage>[1], delivered = false) {
+  if (!model) return undefined;
+  const stages = workflowStages(model);
+  return (delivered ? stages.find(stage => stage.terminal) : firstIncompleteWorkflowStage(stages, passed)?.stage
+    ?? stages.find(stage => !('roles' in stage.owner) && !('decision' in stage.owner) && !stage.terminal))?.id;
+}

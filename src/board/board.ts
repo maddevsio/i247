@@ -1,3 +1,4 @@
+import { readWorkflow, workflowStages } from '../config/workflow.js';
 import { observeBoard } from './board-observation.js';
 import { boardRow } from './board-row.js';
 
@@ -10,7 +11,7 @@ import { validatePriorityCatalog } from '../native/native-policy.js';
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-  const settings = { ...project.githubReadiness, policy: project.policy, sinking: project.sinking };
+  const settings = { ...project.githubReadiness, policy: project.policy, sinking: project.sinking, workflow: readWorkflow(config, project) };
   const { issues, pulls, ciByHead, catalog } = observeBoard(project);
   validatePriorityCatalog(project.priorities, catalog);
   const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'finding')).sort((a, b) => a.number - b.number).map(issue => {
@@ -23,6 +24,6 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   };
   const blocked = (task: typeof tasks[number]) => !task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied);
   const ordered = tasks.sort((a, b) => rank(a) - rank(b) || Number(blocked(a)) - Number(blocked(b)) || a.issue - b.issue);
-  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, tasks: ordered, findings: findingsProjection(now, issues),
+  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, ...(settings.workflow ? { workflowStages: workflowStages(settings.workflow).map(stage => stage.id) } : {}), tasks: ordered, findings: findingsProjection(now, issues),
     actionable: ordered.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
 }
