@@ -1,3 +1,4 @@
+import { durationBrief } from './duration-brief.js';
 import type { sense } from './sense.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { capacityBrief } from './capacity-brief.js';
@@ -8,7 +9,7 @@ function keyNumbers(data: unknown, prefix = ''): string[] {
   return Object.entries(data).flatMap(([key, value]) => {
     if (['observed_at', 'observedAt', 'generated_at', 'age_seconds', 'freshness'].includes(key)) return [];
     const path = prefix + key;
-    if (typeof value === 'number') return [`${path}=${value}`];
+    if (typeof value === 'number') return [`${path}=${key.endsWith('Ms') || key.endsWith('_ms') ? durationBrief(value) : value}`];
     if (Array.isArray(value)) return [`${path}=${value.length}`];
     return keyNumbers(value, `${path}.`);
   });
