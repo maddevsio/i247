@@ -163,12 +163,7 @@ it('binds short titles to full dispatch inputs exposed by the native identity st
 
 it.each(['cancelled', 'skipped', 'neutral', 'timed_out', 'action_required', 'stale'])('recovers a merge run terminated as %s before any identity step', conclusion => {
   const f = fixture();
-  const temp = temporaryDirectory('cancelled-merge-ci-');
-  f.config.projects.example.root = temp.path;
-  vi.stubEnv('XDG_CACHE_HOME', temp.path);
-  vi.spyOn(priority, 'admitCiDispatch').mockReturnValue(false);
-  vi.spyOn(throttle, 'admitThrottleCi').mockImplementation(() => {});
-  const request = vi.spyOn(github, 'githubExec').mockReturnValue('');
+  const { temp, request } = recoveryFixture(f);
   try {
     f.runs.length = 0;
     dispatchCi(f.config, 'example', 17, head, 'feature');
@@ -200,3 +195,41 @@ it.each(['cancelled', 'skipped', 'neutral', 'timed_out', 'action_required', 'sta
     expect(f.observe('42').status).toBe('stale');
   } finally { vi.unstubAllEnvs(); temp.remove(); }
 });
+
+it('dispatches recovery for a cancelled main candidate despite more than 100 historical main runs', () => {
+  const f = fixture();
+  const { temp, request } = recoveryFixture(f);
+  f.run.head_branch = 'main';
+  f.run.display_title = mergeResultTitle('17', merge, head, base);
+  f.run.conclusion = 'cancelled';
+  f.jobs.length = 0;
+  const history = Array.from({ length: 101 }, (_, index) => ({ ...f.run, id: index + 100, created_at: '2020-01-01T00:00:00Z' }));
+  const boundary = vi.mocked(api.ciApi).getMockImplementation()!;
+  vi.mocked(api.ciApi).mockImplementation(endpoint => {
+    if (endpoint.includes('/runs?branch=main')) {
+      const since = new URLSearchParams(endpoint.split('?')[1]).get('created')!;
+      expect(since).toBe('>=' + f.run.created_at);
+      const runs = [...history, f.run].filter(run => run.created_at >= since.slice(2));
+      return { total_count: runs.length, workflow_runs: runs };
+    }
+    return boundary(endpoint);
+  });
+  try {
+    const cancelled = f.observe('42');
+    expect(cancelled).toMatchObject({ status: 'cancelled', reason: 'cancellation_cause_unknown' });
+    dispatchCi(f.config, 'example', 17, head, 'feature', cancelled);
+    dispatchCi(f.config, 'example', 17, head, 'feature', cancelled);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[0][1]).toEqual(expect.arrayContaining(['workflow', 'run', '--field', `expected_merge=${merge}`, '--field', `expected_base=${base}`]));
+  } finally { vi.unstubAllEnvs(); temp.remove(); }
+});
+
+function recoveryFixture(f: ReturnType<typeof fixture>) {
+  const temp = temporaryDirectory('cancelled-merge-ci-');
+  f.config.projects.example.root = temp.path;
+  vi.stubEnv('XDG_CACHE_HOME', temp.path);
+  vi.spyOn(priority, 'admitCiDispatch').mockReturnValue(false);
+  vi.spyOn(throttle, 'admitThrottleCi').mockImplementation(() => {});
+  const request = vi.spyOn(github, 'githubExec').mockReturnValue('');
+  return { temp, request };
+}

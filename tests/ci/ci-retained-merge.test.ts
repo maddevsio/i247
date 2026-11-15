@@ -166,3 +166,14 @@ it.each(['failure', 'cancelled', 'pending'] as const)('finds head green on page 
   f.run.conclusion = 'failure'; f.jobs[0].conclusion = 'failure';
   expect(f.observe()).toMatchObject({ status, run: { id: 43 } });
 });
+
+it('retains merge evidence whose required job is on the second page', () => {
+  const f = fixture();
+  const boundary = f.read.getMockImplementation()!;
+  const optional = Array.from({ length: 100 }, (_, index) => ({ ...f.jobs[0], id: 1000 + index, name: 'optional', steps: [] }));
+  f.read.mockImplementation(endpoint => endpoint.includes('/jobs?')
+    ? { total_count: 101, jobs: endpoint.endsWith('page=2') ? f.jobs : optional }
+    : boundary(endpoint));
+  expect(f.observe()).toMatchObject({ status: 'success', jobs: expect.arrayContaining(f.jobs) });
+  expect(f.read).toHaveBeenCalledWith(expect.stringContaining('/jobs?per_page=100&page=2'));
+});

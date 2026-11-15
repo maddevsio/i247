@@ -7,7 +7,6 @@ import { configuration } from '../fixtures/config-fixture.js';
 it.each([
   ['profile', (config: FactoryConfig) => { config.roles.implementer.profile = 'absent'; }],
   ['coordinator role', (config: FactoryConfig) => { config.topology.coordinator = 'absent'; }],
-  ['observer role', (config: FactoryConfig) => { config.topology.observers = ['absent']; }],
 ] as const)('rejects a dangling %s reference', (label, mutate) => {
   const config = configuration();
   mutate(config);
@@ -22,13 +21,10 @@ it('does not resolve inherited object properties as references', () => {
 });
 
 
-it.each([
-  ['Permissions', (config: FactoryConfig) => { config.roles.observer.permissions.push('capacity.snapshot'); }],
-  ['Observers', (config: FactoryConfig) => { config.topology.observers.push('observer'); }],
-] as const)('rejects duplicate %s', (message, mutate) => {
+it('rejects duplicate permissions', () => {
   const config = configuration();
-  mutate(config);
-  expect(() => ownerConfig.parseConfig(config)).toThrow(message);
+  config.roles.coordinator.permissions.push('capacity.snapshot');
+  expect(() => ownerConfig.parseConfig(config)).toThrow('Permissions');
 });
 
 
@@ -53,11 +49,4 @@ it.each([0, 1200001])('rejects unbounded verification timeout %s', timeoutMs => 
   const config = configuration();
   config.projects.example.verification!.quality.timeoutMs = timeoutMs;
   expect(() => ownerConfig.parseConfig(config)).toThrow();
-});
-
-
-it.each(['github.update', 'verification.run'] as const)('rejects unsupported observer capability %s', (capability) => {
-  const config = configuration();
-  config.roles.observer.permissions.push(capability);
-  expect(() => ownerConfig.parseConfig(config)).toThrow('Observer supports capacity only');
 });

@@ -25,7 +25,7 @@ it.each([[40, 'normal', 0, false], [19, 'narrow', 1, false], [4, 'stop', 3, fals
   if (unknown) snapshot.products = [];
   scenario.collect.mockResolvedValue(snapshot);
   for (const command of ['board', 'briefing', 'capacity']) {
-    const selector = command === 'board' ? [] : command === 'briefing' ? ['--role', 'coordinator'] : ['--role', 'observer', '--session', 'observer'];
+    const selector = command === 'board' ? [] : command === 'briefing' ? ['--role', 'coordinator'] : ['--role', 'coordinator', '--session', 'coordinator'];
     const output: string[] = [];
     for (const format of command === 'capacity' ? ['json'] : ['json', 'text']) {
       await runCli([command, '--config', path, '--project', 'example', ...selector, '--format', format], value => output.push(value));
@@ -50,7 +50,7 @@ it('keeps the disabled CLI synchronous, avoids quota collection for specialist b
   expect(() => runCli(['capacity', '--config', path, '--role', 'implementer', '--session', 'worker'], vi.fn())).toThrow('Forbidden: capacity.snapshot');
   expect(() => runCli(['board', '--config', path, '--project', 'example', '--role', 'coordinator'], vi.fn())).toThrow('board requires');
   expect(() => runCli(['board'], vi.fn())).toThrow('board requires');
-  for (const selectors of [[], ['--role', 'observer'], ['--session', 'reader']]) {
+  for (const selectors of [[], ['--role', 'coordinator'], ['--session', 'reader']]) {
     expect(() => runCli(['capacity', '--config', path, ...selectors], vi.fn())).toThrow('capacity requires');
     expect(() => withThrottleCommand(cliInput(['capacity', '--config', path, ...selectors], vi.fn()), vi.fn())).toThrow('capacity requires role and session');
   }

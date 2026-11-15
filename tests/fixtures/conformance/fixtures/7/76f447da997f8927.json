@@ -220,18 +220,9 @@
         "github.decision",
         "acceptance.record"
       ]
-    },
-    "observer": {
-      "profile": "default",
-      "permissions": [
-        "capacity.snapshot"
-      ]
     }
   },
   "topology": {
-    "coordinator": "coordinator",
-    "observers": [
-      "observer"
-    ]
+    "coordinator": "coordinator"
   }
 }

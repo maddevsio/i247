@@ -105,7 +105,7 @@ it('appends health output through the same safe fence renderer without interpret
   expect(runCiPhase('health-summary', env)).toBe(true);
   const summary = readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8');
   expect(summary).toBe(['Existing summary\n', '## Source health and complexity (report only)', '',
-    'The required dead-code gate scans the repository; this report scans src. See docs/code-quality.md.', '',
+    'Health and the dead-code gate share the repository scope and .jscpd-deadcode.json; the detailed complexity ranking scans src. See docs/code-quality.md.', '',
     '<details><summary>jscpd report</summary>', '', '``````', output, '``````', '</details>', ''].join('\n'));
   expect(spawnSync).not.toHaveBeenCalled();
 });

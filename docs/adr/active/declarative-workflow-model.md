@@ -24,7 +24,7 @@ superseded_by: null
 - Decisions — inherit roles and criterion from the policy; verdicts, independence and all/any semantics remain there.
 - Criteria — reference taskDefaults.outcomes; meanings, sources and delivery requirements remain owned by those rows.
 - Outputs — describe expected artifacts, including delivery artifacts without a criterion.
-- Topology — continues to own coordinator and observers; the workflow owns the handoff graph.
+- Topology — continues to own the coordinator; the workflow owns the handoff graph.
 - Current route — implementation, CI, review, acceptance, delivery, then terminal done with no outgoing transitions.
 - Return paths — CI failure and negative decisions return to implementation; delivery may return to CI or implementation.
 - Gates — stages describe normal handoffs without introducing serialization locks or replacing exact-revision gates.

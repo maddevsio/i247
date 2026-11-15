@@ -56,7 +56,7 @@ it('rejects malformed selectors, identities and headers before any write', () =>
     const at = s.args.indexOf(`--${flag}`);
     expect(() => s.run([], s.args.filter((_, i) => i !== at && i !== at + 1))).toThrow();
   }
-  for (const [flag, value] of [['role', 'implementer'], ['role', 'observer'], ['project', 'unknown'], ['issue', '0']]) {
+  for (const [flag, value] of [['role', 'implementer'], ['role', 'reviewer'], ['project', 'unknown'], ['issue', '0']]) {
     expect(() => s.run([], s.args.map((arg, i) => i === s.args.indexOf(`--${flag}`) + 1 ? value : arg))).toThrow();
   }
   for (const extra of [['extra'], ['--title', 'Wrong']]) expect(() => s.run(extra)).toThrow('requires');

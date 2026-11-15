@@ -69,7 +69,7 @@ it.each(['pr-status-update', 'pr-check', 'task-deliver'])('requires trusted star
     expect(() => cli.runCli([...args, ...identity, command], vi.fn())).toThrow(/schema-valid input|i247 .*--role/);
   }
   expect(() => cli.runCli([command], vi.fn())).toThrow(/schema-valid input/);
-  expect(() => cli.runCli([...args, ...(command === 'task-deliver' ? ['--sha', fixture.candidateSha] : []), '--role', 'observer', '--session', 'observer', command], vi.fn())).toThrow('Forbidden: github.update');
+  expect(() => cli.runCli([...args, ...(command === 'task-deliver' ? ['--sha', fixture.candidateSha] : []), '--role', 'reviewer', '--session', 'reviewer', command], vi.fn())).toThrow('Forbidden: github.update');
   expect(githubCliState.f.calls).toEqual([]);
 });
 

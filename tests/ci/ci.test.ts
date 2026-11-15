@@ -94,7 +94,8 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
     for (const change of [{ run_id: 43 }, { run_attempt: 2 }, { head_sha: merge }]) {
       expect(observe({}, [{ ...job, ...change }]).status).toBe('stale');
     }
-    expect(observe({}, [job], 101)).toMatchObject({ status: 'unavailable', reason: 'incomplete_jobs' });
+    reply(run, { total_count: 101, jobs: [job] }, { total_count: 101, jobs: [] });
+    expect(ciSnapshot(config(), { project: 'example', sha: head, run: '42' })).toMatchObject({ status: 'unavailable', reason: 'incomplete_jobs' });
   });
 
   it('requires explicit current PR merge identity and refuses PR runs as exact-head evidence', () => {
@@ -189,7 +190,7 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
   });
 
   it('does not accept incomplete discovery, PR-only discovery or a green run with invalid required jobs', () => {
-    reply({ total_count: 101, workflow_runs: [run] });
+    reply({ total_count: 101, workflow_runs: [run] }, { total_count: 101, workflow_runs: [] });
     expect(ciSnapshot(config(), { project: 'example', sha: head }).reason).toBe('incomplete_runs');
     reply({ total_count: 1, workflow_runs: [{ ...run, event: 'pull_request' }] });
     expect(ciSnapshot(config(), { project: 'example', sha: head }).status).toBe('no-run');
@@ -232,4 +233,15 @@ it.each(['same', 'different', 'later'])('classifies %s-ref cancellation against 
   const result = ciSnapshot(config(), { project: 'example', sha: head });
   expect(result.status).toBe('pending');
   expect(ciNext(result, 'feature').state).toBe(mode === 'same' ? 'superseded' : 'wait');
+});
+
+it('reads later run and job pages before deciding exact-head CI', () => {
+  const runs = Array.from({ length: 100 }, (_, index) => ({ ...run, id: 100 + index, event: 'pull_request' }));
+  const jobs = Array.from({ length: 100 }, (_, index) => ({ ...job, id: 1000 + index, name: 'optional' }));
+  reply({ total_count: 101, workflow_runs: runs }, { total_count: 101, workflow_runs: [run] },
+    run, { total_count: 101, jobs }, { total_count: 101, jobs: [job] });
+  expect(ciSnapshot(config(), { project: 'example', sha: head })).toMatchObject({ status: 'success', jobs: expect.arrayContaining([job]) });
+  const endpoints = vi.mocked(childProcess.spawnSync).mock.calls.map(call => call[1]![3]);
+  expect(endpoints).toContain(`repos/maddevsio/i247/actions/workflows/check.yml/runs?head_sha=${head}&per_page=100&page=2`);
+  expect(endpoints).toContain('repos/maddevsio/i247/actions/runs/42/attempts/1/jobs?per_page=100&page=2');
 });

@@ -1,6 +1,6 @@
 import { mergeResultTitle } from './ci-merge-result.js';
 import { z } from 'zod';
-import { ciApi } from './ci-api.js';
+import { ciCollection } from './ci-collection.js';
 import { ciResult, runSchema } from './ci-evidence.js';
 import { inspectRun, type RunObservation } from './ci-run-observation.js';
 
@@ -30,10 +30,9 @@ export function discoverRun(context: RunObservation) {
 function workflowRuns(root: string, workflow: string, revisions: string[]) {
   const found = new Map<number, z.infer<typeof runSchema>>();
   for (const revision of new Set(revisions)) {
-    const list = z.object({ total_count: z.number().int().nonnegative(), workflow_runs: z.array(runSchema) })
-      .parse(ciApi(`${root}/actions/workflows/${workflow}/runs?head_sha=${revision}&per_page=100`));
-    if (list.total_count !== list.workflow_runs.length) return null;
-    for (const run of list.workflow_runs) found.set(run.id, run);
+    const runs = ciCollection(`${root}/actions/workflows/${workflow}/runs?head_sha=${revision}&per_page=100`, 'workflow_runs', runSchema);
+    if (!runs) return null;
+    for (const run of runs) found.set(run.id, run);
   }
   return [...found.values()];
 }
