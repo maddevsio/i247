@@ -107,7 +107,7 @@ it.each([false, true])('reports queued progress and failure with quiet=%s when W
   await refusal;
   if (quiet) expect(stderr).not.toHaveBeenCalled();
   else {
-    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('CI run 42 queued'));
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('CI run 42 attempt 1 queued'));
     expect(stderr).toHaveBeenCalledWith(expect.stringContaining('failed'));
   }
 });
@@ -170,4 +170,35 @@ it('exits an undispatched CLI wait with one dispatch hint and no polling', async
   expect(stderr.mock.calls.filter(([message]) => String(message).includes('no candidate run for this head; dispatch with ci-dispatch'))).toHaveLength(1);
   expect(vi.getTimerCount()).toBe(0);
   expect(process.exitCode).toBe(2);
+});
+
+it('reports each observed attempt once when the same run is rerun', async () => {
+  vi.useFakeTimers();
+  const evidence = nativeCiEvidence();
+  const initial = { ...evidence, status: 'pending' as const, run: { ...evidence.run, status: 'in_progress', run_attempt: 1 } };
+  const snapshot = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(initial);
+  const progress = vi.fn();
+  const waiting = waitForCi(waitConfig(), { project: 'example', sha: candidateSha }, progress, { intervalMs: 10 });
+  await vi.advanceTimersByTimeAsync(10);
+  const rerun = { ...initial, run: { ...initial.run, run_attempt: 2 } };
+  snapshot.mockReturnValue(rerun);
+  await vi.advanceTimersByTimeAsync(20);
+  snapshot.mockReturnValue({ ...evidence, run: { ...evidence.run, run_attempt: 2 } });
+  await vi.advanceTimersByTimeAsync(10);
+  expect(await waiting).toMatchObject({ status: 'success', run: { run_attempt: 2 } });
+  expect(progress.mock.calls.filter(([message]) => message.includes('attempt 1'))).toHaveLength(1);
+  expect(progress.mock.calls.filter(([message]) => message.includes('attempt 2'))).toEqual([[`CI run 42 · attempt 2 · in_progress\n`]]);
+});
+
+it('shows attempt 2 after a failed first attempt in ordinary status output', async () => {
+  const evidence = nativeCiEvidence();
+  const snapshot = vi.spyOn(ci, 'ciSnapshot').mockReturnValue({ ...evidence, status: 'failure', run: { ...evidence.run, conclusion: 'failure' } });
+  const write = vi.fn();
+  const args = ['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha];
+  await runCli(args, write);
+  expect(write.mock.calls[0][0]).toContain('attempt 1');
+  snapshot.mockReturnValue({ ...evidence, status: 'pending', run: { ...evidence.run, run_attempt: 2, status: 'in_progress' } });
+  write.mockClear();
+  await runCli(['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha], write);
+  expect(write.mock.calls[0][0]).toContain('attempt 2');
 });

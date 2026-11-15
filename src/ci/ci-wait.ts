@@ -19,6 +19,7 @@ export async function waitForCi(
   let selected = { ...request };
   const reported = new Set<string>();
   for (;;) {
+    reportAttempt(snapshot, progress, reported);
     reportCiFailure(snapshot, progress, reported);
     reportTestProgress(snapshot, progress, reported);
     const remaining = deadline - Date.now();
@@ -41,7 +42,7 @@ export async function waitForCi(
 }
 
 function reportCiWait(snapshot: ReturnType<typeof ciSnapshot>) {
-  commandWaiting({ what: snapshot.run ? `CI run ${snapshot.run.id} ${snapshot.run.status}` : 'CI run discovery' });
+  commandWaiting({ what: snapshot.run ? `CI run ${snapshot.run.id} attempt ${snapshot.run.run_attempt} ${snapshot.run.status}` : 'CI run discovery' });
 }
 
 function pinRun(request: Parameters<typeof ciSnapshot>[1], snapshot: ReturnType<typeof ciSnapshot>) {
@@ -55,4 +56,12 @@ function terminalCandidate(snapshot: ReturnType<typeof ciSnapshot>, progress: (m
     return true;
   }
   return snapshot.status !== 'pending' && snapshot.status !== 'no-run';
+}
+
+function reportAttempt(snapshot: ReturnType<typeof ciSnapshot>, progress: (message: string) => void, reported: Set<string>) {
+  if (!snapshot.run) return;
+  const key = `attempt:${snapshot.run.id}:${snapshot.run.run_attempt}`;
+  if (reported.has(key)) return;
+  reported.add(key);
+  progress(`CI run ${snapshot.run.id} · attempt ${snapshot.run.run_attempt} · ${snapshot.run.status}\n`);
 }
