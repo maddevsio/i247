@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import * as decisionNotes from '../config/decision-notes.js';
-import { initialState } from './github-body-migration.js';
+import { initialState } from './github-body-legacy.js';
 import { writeIssue } from './github-body-write.js';
 import { readBodyState, refusePendingPublication, type BodyState } from './github-body.js';
 import { requireDecisionAssignment } from './github-decision-assignment.js';
