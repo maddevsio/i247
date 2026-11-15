@@ -8,6 +8,7 @@ import { runCli } from '../../src/cli/cli.js';
 import { configuration, scopedConfigFile } from '../fixtures/fixture.js';
 
 function budget(text: string) {
+  expect(text).toMatch(/^next:/m);
   expect(Buffer.byteLength(text)).toBeLessThanOrEqual(4096);
   expect(text.trim().split('\n').every(line => Array.from(line).length <= 300)).toBe(true);
 }
@@ -21,6 +22,7 @@ it.each(['config/i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budge
     const rules = briefingRules(config, role, project, path);
     const output = renderBriefing(source, rules);
     budget(output);
+    expect(output.split('\n').findIndex(line => line.startsWith('next:')) + 1).toBeLessThanOrEqual(30);
     const first = output.split('\n').slice(0, 30).join('\n');
     expect(first).toContain('While waiting for CI, assignment or decisions, end your turn; events wake you.');
     for (const rule of rules) expect(first).toContain(rule);
@@ -47,6 +49,7 @@ it('takes prose limits and gates from another project and handles absent readine
     const rules = briefingRules(config, role, 'notetaker', 'config/i247.yaml');
     const output = renderBriefing(startupContext(config, role, 'notetaker'), rules);
     budget(output);
+    expect(output.split('\n').findIndex(line => line.startsWith('next:')) + 1).toBeLessThanOrEqual(30);
     if (config.roles[role].permissions.includes('work.submit')) {
       expect(output).toContain('task-impl --notes limit: 123 characters.');
       expect(output).toContain('run make check');
