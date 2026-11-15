@@ -21,7 +21,7 @@ export function acceptanceCriteria(snapshot: string, sections = english.sections
 
 export function conciseProse(value: string, limit: number, label: string): string {
   value = value.trim();
-  if (value.length > limit) throw new VerbRefusal(`${label} limit is ${limit} characters; received ${value.length}`);
+  if (value.length > limit) throw new VerbRefusal(`${label} limit is ${limit} characters; received ${value.length}; next: shorten ${label} to the limit and link longer evidence in an issue comment`);
   if (/#{1,6}(?:\s|$)|<!--|(?:^|\n)[ \t]*(?:=+|-+)[ \t]*(?:\n|$)/.test(value)) throw new VerbRefusal(`${label} must be plain prose without headings or HTML comments`);
   return value.replace(/\b[a-f0-9]{40}\b/g, sha => sha.slice(0, 7));
 }

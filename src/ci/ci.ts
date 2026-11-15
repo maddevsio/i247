@@ -42,7 +42,7 @@ export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr 
   if (evidence.status === 'success') return { ...base, state: 'verified-green', command: null, inspect: null, next: 'Reuse existing current-SHA green; no CI request needed' };
   const recovery = recoveryNext(evidence);
   if (recovery) return { ...base, ...recovery };
-  if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: 'Wait for this existing run; do not dispatch a duplicate' };
+  if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: 'End your turn while waiting for this existing run; events wake you; do not dispatch a duplicate' };
   const dispatch = dispatchSuggestion(evidence, ref, pr);
   if (evidence.reason === 'merge_result_base_stale') return { ...base, state: 'stale-merge-base', command: null, inspect: null, next: 'Retain head evidence for review and acceptance; guarded deliver obtains current-base CI for its candidate' };
   if (evidence.status === 'failure' || evidence.status === 'cancelled') return { ...base, ...retryNext(evidence, dispatch) };
@@ -76,7 +76,7 @@ function retryNext(evidence: ReturnType<typeof ciSnapshot>, command: string | nu
 
 function missingNext(evidence: ReturnType<typeof ciSnapshot>, pr: string) {
   if (evidence.identity === 'merge-result') return 'CI operator: dispatch the current merge result; retain task-impl, review and acceptance';
-  return pr ? `After make ${evidence.local_check ?? 'check'} locally, explicitly dispatch the current ref with this expected SHA; never rerun an old SHA as proof` : 'Supply PR=N to ci-status before requesting CI';
+  return pr ? `After make ${evidence.local_check ?? 'check'} locally, dispatch once per ci-status hint for the current ref with this expected SHA; never rerun an old SHA as proof` : 'Supply PR=N to ci-status before requesting CI';
 }
 
 function staleRevisionReason(root: string, input: ReturnType<typeof requestSchema.parse>, evidence: ReturnType<typeof ciEvidence>['evidence']) {

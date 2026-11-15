@@ -8,8 +8,8 @@ export function configCommandSchema(base: z.ZodObject) {
   });
   return z.discriminatedUnion('command', [
     standard.extend({ command: z.literal('show') }), standard.extend({ command: z.literal('set') }),
-    standard.extend({ command: z.literal('unset') }), reference,
-    base.pick({ config: true, quiet: true }).extend({ command: z.literal('check'),
+    standard.extend({ command: z.literal('unset') }), standard.extend({ command: z.literal('labels') }), reference,
+    base.pick({ config: true, quiet: true }).extend({ command: z.literal('check'), project: z.string().min(1).optional(),
       format: z.enum(['text', 'json', 'brief', 'markdown']).optional() }),
   ]);
 }

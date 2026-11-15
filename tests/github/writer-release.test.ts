@@ -52,7 +52,14 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     remote = 'b'; refused(); remote = 'a'; common = '/another/.git'; refused(); common = '.git';
     dirty = ' M src/cli/cli.ts'; refused(); dirty = '';
     branch = 'HEAD'; marker = true; refused(); activated = true; check();
-    saved = 'b'; refused(); saved = 'a';
+    vi.stubEnv('HARNESS_RUNTIME', '');
+    vi.stubEnv('I247_INVOKED_LAUNCHER', '/custom/runtime/bin/i247');
+    check();
+    saved = 'b';
+    expect(check).toThrow('checked runtime root /custom/runtime (override with HARNESS_RUNTIME)');
+    saved = 'a';
+    vi.stubEnv('HARNESS_RUNTIME', temp.path);
+    check();
     vi.mocked(fs.realpathSync).mockReturnValue('/another'); refused();
     vi.mocked(fs.realpathSync).mockReturnValue(source);
     vi.mocked(fs.readFileSync).mockImplementation((path, options) => String(path).endsWith('.verified-runtime.json') ? 'invalid' : readFilesystem(path, options)); refused();
