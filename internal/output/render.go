@@ -11,6 +11,7 @@ import (
 // Format is selected by channel composition, independently of transport.
 type Format string
 
+// Supported channel formats.
 const (
 	Compact      Format = "compact"
 	Human        Format = "human"

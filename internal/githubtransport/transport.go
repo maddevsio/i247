@@ -57,7 +57,7 @@ func (c Client) Request(ctx context.Context, payload []byte) ([]byte, error) {
 func (c Client) Execute(ctx context.Context, request Request) ([]byte, error) {
 	release, err := c.Admission.Acquire(ctx, request.Mutation)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("GitHub admission: %w", err)
 	}
 	defer release()
 	bounded, cancel := context.WithTimeout(ctx, c.Timeout)

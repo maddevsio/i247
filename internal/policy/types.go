@@ -7,6 +7,7 @@ import "time"
 // Kind distinguishes advice, observations, tool projections and context.
 type Kind string
 
+// Registered unit kinds.
 const (
 	Rule    Kind = "rule"
 	Sensor  Kind = "sensor"
@@ -17,6 +18,7 @@ const (
 // Point describes where a unit is delivered.
 type Point string
 
+// Supported delivery points.
 const (
 	Briefing   Point = "briefing"
 	Turn       Point = "turn"
@@ -52,10 +54,14 @@ type Expiry struct {
 	At    *time.Time
 	Issue *Issue
 }
+
+// Issue is a repository-scoped expiry reference.
 type Issue struct {
 	Repository string
 	Number     int
 }
+
+// IssueObservation is supplied by the caller with explicit freshness.
 type IssueObservation struct {
 	Closed bool
 	Fresh  bool
@@ -76,7 +82,11 @@ type RenderInput struct {
 	Params                            map[string]any
 	Channel, Format, Locale, Timezone string
 }
+
+// Renderer projects the same evaluated facts for a channel.
 type Renderer func(RenderInput) (string, error)
+
+// Evaluator projects supplied facts without collecting or performing effects.
 type Evaluator func(params map[string]any, facts map[string]any) (Evaluation, error)
 
 // Unit is owned by one slice; callers register pure evaluation/render functions.
@@ -133,6 +143,8 @@ type Selected struct {
 	Evaluation    Evaluation
 	Text          string
 }
+
+// Result preserves selection and omission diagnostics alongside rendered text.
 type Result struct {
 	Selected []Selected
 	Omitted  []string

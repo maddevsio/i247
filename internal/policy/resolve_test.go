@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -8,11 +9,12 @@ import (
 )
 
 func fixture(kind Kind) Unit {
-	return Unit{ID: "fixture", Owner: "test", Version: 1, Kind: kind,
+	return Unit{
+		ID: "fixture", Owner: "test", Version: 1, Kind: kind,
 		Params:    map[string]Param{"limit": {Type: "integer", FromConfig: "limit"}},
 		Freshness: "at-delivery", Reason: "current facts", Deliver: []Delivery{{Point: Turn, Verbs: []string{"board"}}},
 		RendererID: "fixture", RendererVersion: 1, MaxBytes: 100,
-		Evaluate: func(params map[string]any, facts map[string]any) (Evaluation, error) {
+		Evaluate: func(_ map[string]any, facts map[string]any) (Evaluation, error) {
 			state := "unknown"
 			if facts != nil {
 				state = "known"
@@ -27,6 +29,7 @@ func fixture(kind Kind) Unit {
 		},
 	}
 }
+
 func inputFor(unit Unit) Input {
 	return Input{Consumer: Consumer{Role: "coordinator", Stage: "implementation", Verb: "board", Point: Turn, Timezone: "UTC", BudgetBytes: 500}, Units: []Unit{unit}, Config: map[string]any{"limit": 10}}
 }
@@ -49,13 +52,6 @@ func TestRuleAndSensorGoldens(t *testing.T) {
 				if result.Text != want || result.Selected[0].Evaluation.State != "known" {
 					t.Fatalf("%+v", result)
 				}
-			}
-			input.Config["limit"] = 20
-			input.Facts = nil
-			input.Consumer.Format = "compact"
-			result, err := Resolve(input)
-			if err != nil || result.Text != "fixture: unknown limit=20" {
-				t.Fatalf("%+v %v", result, err)
 			}
 		})
 	}
@@ -115,7 +111,8 @@ func TestBudgetOrderingAndOverrides(t *testing.T) {
 	}
 	input.Consumer.BudgetBytes = len(result.Text) - 1
 	_, err = Resolve(input)
-	if _, ok := err.(BudgetError); !ok {
+	var budgetError BudgetError
+	if !errors.As(err, &budgetError) {
 		t.Fatalf("expected budget error: %v", err)
 	}
 	input.Consumer.BudgetBytes = 500
@@ -169,5 +166,16 @@ func TestStrictParams(t *testing.T) {
 	input.Overrides["fixture"] = Override{Version: 1, Params: map[string]any{"unknown": true}}
 	if err := Validate(input); err == nil {
 		t.Fatal("unknown param accepted")
+	}
+}
+
+func TestDeliveryRefresh(t *testing.T) {
+	input := inputFor(fixture(Sensor))
+	input.Config["limit"] = 20
+	input.Facts = nil
+	input.Consumer.Format = "compact"
+	result, err := Resolve(input)
+	if err != nil || result.Text != "fixture: unknown limit=20" {
+		t.Fatalf("%+v %v", result, err)
 	}
 }
