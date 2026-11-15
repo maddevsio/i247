@@ -36,3 +36,18 @@ it('refuses an owner audience without a thread or configured messenger channel',
     await expect(runSchedules(config, 'example')).rejects.toThrow('no thread for owner');
   } finally { directory.remove(); }
 });
+
+it('keeps an existing owner T3 destination when messenger channels are absent', async () => {
+  const { config, directory, set } = scheduleFixture();
+  const { readFileSync } = await import('node:fs');
+  const path = directory.path + '/delivery.json';
+  const scheduling = config.projects.example.scheduling!;
+  scheduling.threads.owner = 'owner-thread';
+  scheduling.schedules.quota.audience = ['owner'];
+  scheduling.command = [process.execPath, '-e', 'require("fs").writeFileSync(process.argv[1], JSON.stringify(process.argv.slice(2)))', path];
+  set(5);
+  try {
+    await runSchedules(config, 'example');
+    expect(JSON.parse(readFileSync(path, 'utf8')).slice(0, 3)).toEqual(['thread', 'send', 'owner-thread']);
+  } finally { directory.remove(); }
+});

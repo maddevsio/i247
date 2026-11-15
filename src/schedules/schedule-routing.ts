@@ -12,7 +12,7 @@ export function scheduleThread(project: Project, role: string) {
 
 export function scheduleDriver(config: FactoryConfig, project: string, role: string, active: boolean, override?: SendDriver) {
   if (override) return override;
-  return role === 'owner'
+  return role === 'owner' && Object.keys(config.projects[project].notifications?.channels ?? {}).length > 0
     ? notificationDriver(config, project, active ? ['schedule-digest', 'sensor-alert'] : ['schedule-digest'])
     : t3CliDriver(config.projects[project].scheduling!.command);
 }
