@@ -74,6 +74,7 @@ import * as ownerPrStatus from '../../src/pr/pr-status.js';
       expect(() => ownerPrStatus.replaceReadiness(malformed, section)).toThrow('markers');
     }
     expect(ownerPrStatus.replaceReadiness(start + end, section)).toBe(section);
+    expect(ownerPrStatus.replaceReadiness('## Readiness\nLegacy managed table', section)).toBe(section);
     expect(ownerPrStatus.replaceReadiness(original, section)).toBe(section);
   });
 
@@ -159,4 +160,19 @@ it('renders final checkboxes and run references from resolved facts', () => {
   expect(ownerPrStatus.readinessMarkdown(status).match(/- \[x\]/g)).toHaveLength(3);
   for (const row of status.finalChecks) row.passed = false;
   expect(ownerPrStatus.readinessMarkdown(status).match(/- \[ \]/g)).toHaveLength(3);
+});
+
+it('refuses an extra implementer section without overwriting its operator commands', () => {
+  ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16);
+  const original = ownerPrStatusFixture.prState.current.body!;
+  const extra = '\n## Supervisor cleanup\n\ngh label delete obsolete\n';
+  ownerPrStatusFixture.prState.current.body = original + extra;
+  const writes = ownerPrStatusFixture.prState.writes.length;
+  expect(() => ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16)).toThrow('move it to Notes or an issue comment');
+  expect(ownerPrStatus.prCheck(ownerPrStatusFixture.example(), 16)).toMatchObject({ published: false,
+    blockers: [{ next: expect.stringContaining('move it to Notes or an issue comment') }] });
+  expect(ownerPrStatusFixture.prState.current.body).toBe(original + extra);
+  expect(ownerPrStatusFixture.prState.writes).toHaveLength(writes);
+  ownerPrStatusFixture.prState.current.body = original;
+  expect(ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16).changed).toBe(false);
 });
