@@ -7,8 +7,9 @@ it('keeps missing quota values unknown and includes provider and throttle states
       { product: 'codex', quota: { status: 'unknown', pools: [] } },
       { product: 'claude', quota: { status: 'available', pools: [{ windows: [
         { window_minutes: null, remaining_percent: null, state: 'expired_window' },
-        { window_minutes: 300, remaining_percent: 65, state: 'open' },
+        { window_minutes: 300, remaining_percent: 65, state: 'open', resets_at: '2026-11-16T00:00:00Z' },
+        { window_minutes: 90, remaining_percent: 50, state: 'open', resets_at: null },
       ] }] } },
     ], githubGraphql: { remaining: 4500, limit: 5000 }, throttling: { example: undefined },
-  } as never)).toBe('codex unknown · claude available window unknown expired_window / 300m 65% left open · GitHub REST unknown · GitHub GraphQL 4500/5000 · throttle unknown');
+  } as never)).toBe('codex unknown · claude available window unknown expired_window reset unknown / 5h 65% left open reset 2026-11-16T00:00Z / 90m 50% left open reset unknown · GitHub REST unknown · GitHub GraphQL 4500/5000 · throttle unknown');
 });
