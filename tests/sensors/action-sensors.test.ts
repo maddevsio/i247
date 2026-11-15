@@ -64,6 +64,7 @@ it('keeps action sensors advisory, honors enablement and audience, and supports 
   expect(stderr.mock.calls.map(row => row[0])).toEqual(['NOTICE · broken: unavailable\n', 'NOTICE · plugin: value=4 · act-now=no\n']);
   config.projects.example.sensors = { off: sensorConfigSchema.parse({ enabled: false, at: ['board'] }) };
   expect(withActionSensors(context, action)).toBe('done');
+  config.projects.example.sensors.off.enabled = true;
   vi.spyOn(configFile, 'loadConfig').mockImplementationOnce(() => { throw new Error('effective unavailable'); });
   expect(withActionSensors(context, action)).toBe('done');
   context.values.project = 'missing';
