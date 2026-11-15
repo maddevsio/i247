@@ -3,6 +3,8 @@
   "name": "unknown payload field",
   "kind": "refusal",
   "args": [
+    "--state",
+    "auto",
     "--input",
     "-",
     "--format",

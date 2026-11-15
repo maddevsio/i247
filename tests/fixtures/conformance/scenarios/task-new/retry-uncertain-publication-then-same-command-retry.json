@@ -3,6 +3,8 @@
   "name": "uncertain publication then same-command retry",
   "kind": "retry",
   "args": [
+    "--state",
+    "auto",
     "--config",
     "file-0.json",
     "--project",

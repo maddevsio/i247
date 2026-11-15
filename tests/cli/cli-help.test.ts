@@ -8,7 +8,7 @@ import { cliInput } from '../../src/cli/cli-input.js';
 afterEach(() => vi.restoreAllMocks());
 it('shows every catalog verb and its flags without loading configuration or admitting writes', () => {
   const output: string[] = [];
-  for (const args of [[], ['--help'], ['--format', 'json'], ['help'], ['board', '--help', '--config', '/missing-config']]) runCli(args, text => output.push(text));
+  for (const args of [[], ['--help'], ['--format', 'json'], ['help'], ['board', '--help', '--format', 'json', '--config', '/missing-config']]) runCli(args, text => output.push(text));
   for (const entry of commandCatalog) {
     expect(output[0]).toContain(entry.name);
     expect(entry.inputs).not.toMatch(/\b[A-Z][A-Z_]*=/);
