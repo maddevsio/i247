@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
 export interface DigestMessage { role: string; threadId: string; message: string }
-export interface SendDriver { send(message: DigestMessage): void }
+export interface SendDriver { send(message: DigestMessage): void | Promise<void> }
 
 /** Queue into an existing thread. This driver never launches an agent or retries. */
 export function t3CliDriver(command: string[]): SendDriver {

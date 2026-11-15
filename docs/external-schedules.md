@@ -66,3 +66,42 @@ verify no pass is running before removing its lock directory.
 
 The one-hour live quota delivery trial to supervisor and coordinator (issue #441,
 AC-02) is staged after landing; fixtures and dry-run do not establish live delivery.
+
+## Owner messenger notifications
+
+Owner schedules can deliver through `projects.<project>.notifications.channels`
+without a T3 thread mapping. Other audiences retain their existing T3 delivery.
+For example (the credential value stays outside configuration):
+
+```yaml config=projects.example
+notifications:
+  channels:
+    owner-telegram:
+      driver: telegram
+      target: '123456789'
+      tokenEnv: I247_TELEGRAM_TOKEN
+      events: [schedule-digest, sensor-alert, message]
+```
+
+Provide the named environment variable to the invoking process using your
+operational secret tooling. Never place its value in config, command arguments,
+fixtures or the repository. The driver calls [Telegram Bot API sendMessage](https://core.telegram.org/bots/api#sendmessage).
+It sends plain text and has no inbound reply handler.
+
+Configure a schedule with `audience: [owner]` and the desired sensors. A changed
+or rising-threshold digest uses the scheduler's automated sender marker. Channels
+selecting `sensor-alert` receive owner digests containing an act-now crossing;
+a channel selecting both events receives one message for that pass. Sensor
+`audience` filtering applies before delivery. `sense` remains read-only.
+
+`i247 notify --project example --role supervisor --session actual-thread-id
+--to owner --text 'Operator attention requested'` sends an explicit message with
+the configured role sender tag. The trusted startup role controls human contact.
+
+Delivery saves intent in `.state/schedule.json` before sending. A failed or
+uncertain send is never automatically retried; inspect the recipient and the
+saved record, then explicitly reset that record before retrying. When several
+channels are configured, earlier channels may already have received the message.
+Telegram errors are sanitized so transport URLs and response bodies cannot expose
+credentials. Long messages rejected by Telegram remain an explicit delivery
+failure; no splitting or background retries are performed.

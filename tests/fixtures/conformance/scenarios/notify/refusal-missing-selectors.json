@@ -1,0 +1,11 @@
+{
+  "verb": "notify",
+  "name": "missing required selectors",
+  "kind": "refusal",
+  "args": [],
+  "transport": [],
+  "expected": {
+    "exit": 2,
+    "stderr": "refused:"
+  }
+}
