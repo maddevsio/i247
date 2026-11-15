@@ -1,14 +1,13 @@
 import { acEvidence } from '../pr/pr-body-input.js';
-import { upgradeRequirements } from './github-requirements.js';
+import { upgradeRequirements, snapshotHash } from './github-requirements.js';
 import { repositoryAlias } from './repository-alias.js';
 import type { Actor } from '../config/authorization.js';
 import { refuseUnfinishedCommand } from '../cli/command-receipt.js';
 import * as bodyBudget from './body-budget.js';
 import * as commandStorage from '../cli/command-storage.js';
 import { boundHistory, type HistoryProtection } from './github-history.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { AdmissionBusy, VerbRefusal } from '../cli/verb-refusal.js';
 import { decisionNotesSchema } from '../config/decision-notes.js';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { managedSection } from '../cli/markdown-source.js';
 
@@ -18,7 +17,7 @@ const text = z.string().trim().min(1).max(4096);
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const reference = z.url();
 export const requirementsSchema = z.looseObject({ algorithm: z.literal('sha256'), hash: z.string().regex(/^[a-f0-9]{64}$/), snapshot: z.string() })
-  .refine(value => createHash('sha256').update(value.snapshot).digest('hex') === value.hash, 'Invalid requirements snapshot hash');
+  .refine(value => snapshotHash(value.snapshot) === value.hash, 'Invalid requirements snapshot hash');
 export const sliceSchema = z.looseObject({ issue: z.number().int().positive(), phase: z.enum(['not-started', 'implementing', 'blocked', 'reported-complete']),
   reason: text, next: text, trigger: text });
 const resultSchema = z.looseObject({ id: text, verdict: z.enum(['passed', 'failed', 'pending', 'blocked', 'unknown']), summary: text,
@@ -91,12 +90,18 @@ export function replaceBodyState(body: string, state: BodyState, budget = bodyBu
     const result = project ? project(replaced) : replaced;
     if (Buffer.byteLength(result, 'utf8') <= budget && Buffer.byteLength(result, 'utf8') <= bodyBudget.githubBodyByteLimit) return result;
     if (!boundHistory(state, undefined, protection?.heads, true, protection?.carried)) {
-      const sizes = Object.entries(state).map(([name, field]) => ({ name, bytes: Buffer.byteLength(JSON.stringify(field, null, 2) ?? '', 'utf8') }));
-      sizes.push({ name: 'visibleBody', bytes: Buffer.byteLength(result, 'utf8') - Buffer.byteLength(section, 'utf8') });
-      const largest = sizes.sort((a, b) => b.bytes - a.bytes).slice(0, 3).map(field => `${field.name}=${field.bytes} bytes`).join(', ');
-      throw new VerbRefusal(`Metadata body cannot fit ${budget}-byte target within 65536-byte cap: largest protected fields ${largest}`);
+      return protectedBody(result, section, state, budget);
     }
   }
+}
+
+function protectedBody(result: string, section: string, state: BodyState, budget: number) {
+  const sizes = Object.entries(state).map(([name, field]) => ({ name, bytes: Buffer.byteLength(JSON.stringify(field, null, 2) ?? '', 'utf8') }));
+  sizes.push({ name: 'visibleBody', bytes: Buffer.byteLength(result, 'utf8') - Buffer.byteLength(section, 'utf8') });
+  const largest = sizes.sort((a, b) => b.bytes - a.bytes).slice(0, 3).map(field => `${field.name}=${field.bytes} bytes`).join(', ');
+  if (Buffer.byteLength(result, 'utf8') > bodyBudget.githubBodyByteLimit) throw new VerbRefusal(`Metadata body exceeds 65536-byte cap: largest protected fields ${largest}`);
+  bodyBudget.assertBodyBudget(result, budget);
+  return result;
 }
 
 /** Exact SHA/cycle/scope and active independent assignment are mandatory for a current decision. */
@@ -128,7 +133,7 @@ export function refusePendingPublication(state: BodyState | null, requestId?: st
   if (actor) refuseUnfinishedCommand(state, actor);
   if (!pending) return;
   const owner = publicationOwner(state!, pending.id);
-  throw new VerbRefusal(`Publication pending: requestId=${pending.id}; owner=${owner.role}/${owner.owner} (${owner.sessionId}) must retry the same command; wait for ${pending.id}`);
+  throw new AdmissionBusy(`Publication pending: requestId=${pending.id}; owner=${owner.role}/${owner.owner} (${owner.sessionId}) must retry the same command; wait for ${pending.id}`);
 }
 
 /** Comment evidence receipts belong to the same specialist as their decision. */

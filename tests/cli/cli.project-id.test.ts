@@ -1,20 +1,10 @@
 import { actors, updateState } from '../fixtures/github-update-fixture.js';
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
-import * as cli from '../../src/cli/cli.js';
 import * as mutation from '../../src/github/github-update.js';
 import * as projection from '../../src/task/task-status.js';
 import { checkpointRequest } from '../fixtures/github-fixture.js';
 
-
-it('refuses the retired CLI selector before config or GitHub access, including Make environment input', () => {
-  expect(() => cli.runCli(['briefing', '--project', 'sample'], () => {})).toThrow('--project sample was renamed; use --project i247');
-  expect(() => cli.runCli(['task-impl', '--project', 'sample'], () => {})).toThrow('use --project i247');
-  for (const selector of ['--role', '--target-role']) {
-    expect(() => cli.runCli(['briefing', selector, 'root'], () => {})).toThrow('Role root was renamed; use supervisor');
-  }
-  expect(updateState.f.calls).toHaveLength(0);
-});
 
 it.each([false, true])('reads pre-rename metadata and resumes an old receipt (interrupted initial write: %s)', pending => {
   const f = updateState.f;

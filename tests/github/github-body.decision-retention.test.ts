@@ -11,7 +11,6 @@ import * as publication from '../../src/publication/publication-state.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as github from '../fixtures/github-fixture.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';
-import { VerbRefusal } from '../../src/cli/verb-refusal.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof github.githubFixture>;
@@ -115,15 +114,13 @@ it('does not protect opted-out or unconfigured old roles', () => {
   expect(protection.heads.get(17)).toBe(candidateSha);
 });
 
-it('names the largest protected fields on one line before any review mutation', () => {
+it('publishes protected evidence over a soft target with a notice', () => {
   live111Shape(); f.config.projects.example.githubReadiness!.metadataBudgetBytes = 1000;
-  let failure: unknown;
-  try { publish('review', 'reviewer', 'approve'); } catch (error) { failure = error; }
-  expect(failure).toBeInstanceOf(VerbRefusal);
-  expect((failure as Error).message).toMatch(/largest protected fields [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes/);
-  expect((failure as Error).message).not.toMatch(/[\r\n]/);
-  expect(f.calls.some(call => call.patch)).toBe(false);
-  expect(f.comments.get(17)).toBeUndefined();
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  expect(() => publish('review', 'reviewer', 'approve')).not.toThrow();
+  expect(stderr).toHaveBeenCalledWith(expect.stringContaining('notice: body exceeds 1000-byte target'));
+  expect(f.calls.some(call => call.patch)).toBe(true);
+  expect(f.comments.get(17)).toBeDefined();
 });
 
 it('keeps current-head decisions and unfinished superseded receipts with referenced recovery facts', () => {
@@ -193,8 +190,9 @@ it.each(['checkpoint', 'retirement'].flatMap(writer => [27000, 33000].map(budget
   f.config.projects.example.githubReadiness!.metadataBudgetBytes = budget;
   const write = () => writer === 'checkpoint' ? checkpoint() : publication.retirePublications(readinessForIssue(settings(), 8), 8);
   if (budget === 27000) {
-    expect(write).toThrow('cannot fit 27000-byte target');
-    expect(f.calls.some(call => call.patch)).toBe(false);
+    expect(write).not.toThrow();
+    expect(Buffer.byteLength(f.issues.get(8)!.body)).toBeLessThanOrEqual(65536);
+    expect(f.calls.some(call => call.patch)).toBe(true);
   } else {
     write();
     expect(Buffer.byteLength(f.issues.get(8)!.body)).toBeLessThanOrEqual(budget);
