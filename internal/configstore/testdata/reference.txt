@@ -1,0 +1,296 @@
+Example: examples/factory.yaml
+Key	Type	Default	Operational	Description
+capacitySource	object	—	no	Optional external capacity observer.
+capacitySource.cacheFile	string	—	no	Capacity cache file path.
+capacitySource.command	array	—	no	External observer executable and arguments.
+capacitySource.command[]	string	—	no	Minimum length: 1.
+capacitySource.cwd	string	—	no	External observer working directory.
+harnessSmoke	array	—	no	Known read-only selectors for runtime verification.
+harnessSmoke[]	object	—	no	Optional configuration field.
+harnessSmoke[].config	string	—	no	Configuration file path.
+harnessSmoke[].issue	integer	—	no	Existing GitHub issue number.
+harnessSmoke[].pr	integer	—	no	Existing pull request number.
+harnessSmoke[].project	string	—	no	Configured project ID.
+policy	object	{"ciWaitInitialMs":15000,"ciWaitMaxMs":60000,"ciWaitTimeoutMs":1800000,"capacityReuseMs":60000,"capacityFreshMs":300000,"capacityHistoryMs":3600000,"taskReadyLabel":"ready","taskWaitingLabel":"waiting","taskBacklogLabel":"backlog","decisionNotesCharacters":16000,"taskInputBytes":60000}	no	Operating policy overrides; omitted values inherit defaults.
+policy.capacityFreshMs	integer	300000	no	Fresh capacity observation age in milliseconds.
+policy.capacityHistoryMs	integer	3600000	no	Last-known capacity retention age in milliseconds.
+policy.capacityReuseMs	integer	60000	no	Successful capacity reuse age in milliseconds.
+policy.ciWaitInitialMs	integer	15000	no	Initial read-only CI polling delay in milliseconds.
+policy.ciWaitMaxMs	integer	60000	no	Maximum CI polling delay in milliseconds.
+policy.ciWaitTimeoutMs	integer	1800000	no	Read-only CI wait deadline in milliseconds.
+policy.decisionNotesCharacters	integer	16000	no	Maximum independent decision note characters.
+policy.taskBacklogLabel	string	"backlog"	no	Backlog task label.
+policy.taskInputBytes	integer	60000	no	Maximum task input UTF-8 bytes.
+policy.taskReadyLabel	string	"ready"	no	Ready task label.
+policy.taskWaitingLabel	string	"waiting"	no	Dependency-waiting task label.
+profiles	object	—	no	Provider/model/effort definitions, keyed by profile ID.
+profiles.*	object	—	no	Optional configuration field.
+profiles.*.effort	string	—	no	Explicit reasoning effort.
+profiles.*.model	string	—	no	Exact configured model identifier.
+profiles.*.options	object	—	no	Provider options passed through unchanged.
+profiles.*.options.*	unknown	—	no	Optional configuration field.
+profiles.*.provider	string	—	no	Configured provider identifier.
+projects	object	—	no	Required configuration field.
+projects.*	object	—	no	Optional configuration field.
+projects.*.capacity	object	{}	no	GitHub reserves and optional throttle policy.
+projects.*.capacity.github	object	{}	no	GitHub capacity policy.
+projects.*.capacity.github.graphqlReserve	integer	1500	yes	Independent GraphQL primary-point reserve.
+projects.*.capacity.github.reserve	integer	1500	yes	REST core reserve for ordinary assignment.
+projects.*.capacity.throttle	object	—	no	Optional quota admission and recovery policy.
+projects.*.capacity.throttle.github	object	{}	no	GitHub capacity policy.
+projects.*.capacity.throttle.github.core	object	—	no	REST core threshold policy.
+projects.*.capacity.throttle.github.core.thresholds	array	—	yes	Minimum items: 1.
+projects.*.capacity.throttle.github.core.thresholds[]	object	—	no	Optional configuration field.
+projects.*.capacity.throttle.github.core.thresholds[].belowPercent	number	—	no	Remaining quota percentage that enters this level.
+projects.*.capacity.throttle.github.core.thresholds[].id	string	—	no	Stable identifier.
+projects.*.capacity.throttle.github.core.thresholds[].maxImplementers	integer	—	no	Implementer cap required for narrow strategy.
+projects.*.capacity.throttle.github.core.thresholds[].recoverPercent	number	—	no	Remaining quota percentage that exits this level.
+projects.*.capacity.throttle.github.core.thresholds[].strategy	string	"notify"	no	Notify by default; narrow is opt-in, stop is for exhaustion.
+projects.*.capacity.throttle.github.graphql	object	—	no	GraphQL primary-point threshold policy.
+projects.*.capacity.throttle.github.graphql.thresholds	array	—	yes	Minimum items: 1.
+projects.*.capacity.throttle.github.graphql.thresholds[]	object	—	no	Optional configuration field.
+projects.*.capacity.throttle.github.graphql.thresholds[].belowPercent	number	—	no	Remaining quota percentage that enters this level.
+projects.*.capacity.throttle.github.graphql.thresholds[].id	string	—	no	Stable identifier.
+projects.*.capacity.throttle.github.graphql.thresholds[].maxImplementers	integer	—	no	Implementer cap required for narrow strategy.
+projects.*.capacity.throttle.github.graphql.thresholds[].recoverPercent	number	—	no	Remaining quota percentage that exits this level.
+projects.*.capacity.throttle.github.graphql.thresholds[].strategy	string	"notify"	no	Notify by default; narrow is opt-in, stop is for exhaustion.
+projects.*.capacity.throttle.providers	object	{}	no	Per-provider throttle rules.
+projects.*.capacity.throttle.providers.*	object	—	no	Optional configuration field.
+projects.*.capacity.throttle.providers.*.keepResets	integer	—	yes	Banked reset reserve; defaults to 1.
+projects.*.capacity.throttle.providers.*.maxPerWindow	integer	—	yes	Maximum resets per quota window; defaults to 1.
+projects.*.capacity.throttle.providers.*.onThreshold	array	—	yes	Ordered explicit remedies; unavailable remedies fall back to the threshold strategy.
+projects.*.capacity.throttle.providers.*.onThreshold[]	string	—	no	Allowed: "credits", "reset", "notify", "narrow", "stop".
+projects.*.capacity.throttle.providers.*.spendCredits	boolean	false	yes	Legacy visibility-only provider credit policy; onThreshold takes precedence.
+projects.*.capacity.throttle.providers.*.windows	array	—	yes	Whole-array provider quota window policy.
+projects.*.capacity.throttle.providers.*.windows[]	object	—	no	Optional configuration field.
+projects.*.capacity.throttle.providers.*.windows[].keepResets	integer	—	yes	Banked reset reserve; defaults to 1.
+projects.*.capacity.throttle.providers.*.windows[].maxPerWindow	integer	—	yes	Maximum resets per quota window; defaults to 1.
+projects.*.capacity.throttle.providers.*.windows[].onThreshold	array	—	yes	Ordered explicit remedies; unavailable remedies fall back to the threshold strategy.
+projects.*.capacity.throttle.providers.*.windows[].onThreshold[]	string	—	no	Allowed: "credits", "reset", "notify", "narrow", "stop".
+projects.*.capacity.throttle.providers.*.windows[].thresholds	array	—	yes	Minimum items: 1.
+projects.*.capacity.throttle.providers.*.windows[].thresholds[]	object	—	no	Optional configuration field.
+projects.*.capacity.throttle.providers.*.windows[].thresholds[].belowPercent	number	—	no	Remaining quota percentage that enters this level.
+projects.*.capacity.throttle.providers.*.windows[].thresholds[].id	string	—	no	Stable identifier.
+projects.*.capacity.throttle.providers.*.windows[].thresholds[].maxImplementers	integer	—	no	Implementer cap required for narrow strategy.
+projects.*.capacity.throttle.providers.*.windows[].thresholds[].recoverPercent	number	—	no	Remaining quota percentage that exits this level.
+projects.*.capacity.throttle.providers.*.windows[].thresholds[].strategy	string	"notify"	no	Notify by default; narrow is opt-in, stop is for exhaustion.
+projects.*.capacity.throttle.providers.*.windows[].windowMinutes	integer	—	no	Observed quota window duration in minutes.
+projects.*.ci	object	{}	no	Optional configuration field.
+projects.*.ci.localCheck	string	"full"	no	Local verification gate; CI always runs the full check.
+projects.*.ci.precedence	string	"always"	yes	When priority CI may displace queued ordinary runs.
+projects.*.ci.runners	integer	1	yes	Available CI runner count.
+projects.*.ci.staleQueuedMinutes	integer	60	no	Ignore queued runs without jobs older than this many minutes when counting CI occupancy.
+projects.*.context	object	—	no	Context documents, keyed by purpose.
+projects.*.context.*	string	—	no	Minimum length: 1.
+projects.*.decisions	string	"docs/adr"	no	Independent decision policies or architecture decision directory.
+projects.*.delivery	object	—	no	Delivery freshness strategy; defaults to merge-result.
+projects.*.delivery.freshness	string	"merge-result"	no	Allowed: "merge-result", "head-contains-base".
+projects.*.deliveryAuthority	object	—	no	Delegated owner authority for delivery.
+projects.*.deliveryAuthority.kind	string	—	no	Agent or reserved human decision kind.
+projects.*.deliveryAuthority.scope	string	—	no	Delegated authority scope.
+projects.*.deliveryAuthority.threadId	string	—	yes	Actual T3 thread identity.
+projects.*.deliveryQueue	object	{}	no	Durable queue preparation and polling settings.
+projects.*.deliveryQueue.ciPollIntervalMs	integer	60000	no	Queue CI observation interval in milliseconds.
+projects.*.deliveryQueue.ciWaitTimeoutMs	integer	1800000	no	Read-only CI wait deadline in milliseconds.
+projects.*.deliveryQueue.commitAuthorEmail	string	"factory@i247.invalid"	no	Author email for factory-generated commits.
+projects.*.deliveryQueue.commitAuthorName	string	"Project 24-7 factory"	no	Author name for factory-generated commits.
+projects.*.deliveryQueue.gitTimeoutMs	integer	30000	no	Git subprocess timeout in milliseconds.
+projects.*.deliveryQueue.stateDirectory	string	".state/delivery-queue"	no	Durable queue state directory, relative to project root.
+projects.*.findingClasses	array	["race","stall","status-lie","contract","env","process","safety"]	no	Allowed factory finding classes.
+projects.*.findingClasses[]	string	—	no	Optional configuration field.
+projects.*.githubReadiness	object	—	no	GitHub publication and delivery contract.
+projects.*.githubReadiness.bodyWriter	string	—	no	GitHub login authorized to publish managed bodies.
+projects.*.githubReadiness.ciSource	object	—	no	Candidate workflow identity contract.
+projects.*.githubReadiness.ciSource.repository	string	—	no	GitHub owner/repository.
+projects.*.githubReadiness.ciSource.requiredJobs	array	—	no	Jobs required from the candidate workflow.
+projects.*.githubReadiness.ciSource.requiredJobs[]	string	—	no	Minimum length: 1.
+projects.*.githubReadiness.ciSource.workflow	string	—	no	Candidate verification workflow filename.
+projects.*.githubReadiness.decisionRoles	object	—	no	Legacy independent decision role groups.
+projects.*.githubReadiness.decisionRoles.acceptance	array	—	no	Independent product-acceptance roles.
+projects.*.githubReadiness.decisionRoles.acceptance[]	string	—	no	Optional configuration field.
+projects.*.githubReadiness.decisionRoles.review	array	—	no	Independent code-review roles.
+projects.*.githubReadiness.decisionRoles.review[]	string	—	no	Optional configuration field.
+projects.*.githubReadiness.decisions	object	—	no	Independent decision policies or architecture decision directory.
+projects.*.githubReadiness.decisions.*	object	—	no	Optional configuration field.
+projects.*.githubReadiness.decisions.*.carryOverOnBaseMerge	boolean	true	no	Allow evidence carry-over across proven clean base merges.
+projects.*.githubReadiness.decisions.*.criterion	string	—	no	Outcome ID governed by this decision.
+projects.*.githubReadiness.decisions.*.guidance	string	"code-review"	no	Role decision guidance.
+projects.*.githubReadiness.decisions.*.humanHandoff	boolean	false	no	Require a For a human section in acceptance notes.
+projects.*.githubReadiness.decisions.*.kind	string	"agent"	no	Agent or reserved human decision kind.
+projects.*.githubReadiness.decisions.*.marker	string	"Review"	no	Decision comment prefix.
+projects.*.githubReadiness.decisions.*.required	string	"any"	no	Whether all or any assigned decisions must pass.
+projects.*.githubReadiness.decisions.*.roles	array	—	no	Role permissions and profiles, keyed by role ID.
+projects.*.githubReadiness.decisions.*.roles[]	string	—	no	Optional configuration field.
+projects.*.githubReadiness.decisions.*.verdicts	object	{"positive":"approve","negative":"changes"}	no	Positive and negative decision words.
+projects.*.githubReadiness.decisions.*.verdicts.negative	string	"changes"	no	Failing decision word.
+projects.*.githubReadiness.decisions.*.verdicts.positive	string	"approve"	no	Passing decision word.
+projects.*.githubReadiness.delivery	object	—	no	Inherited project delivery strategy.
+projects.*.githubReadiness.delivery.freshness	string	—	no	Allowed: "merge-result", "head-contains-base".
+projects.*.githubReadiness.issueStateLabels	object	—	no	Managed issue state labels.
+projects.*.githubReadiness.issueStateLabels.in-progress	object	—	no	Issue label synchronized from active primary ownership.
+projects.*.githubReadiness.issueStateLabels.in-progress.color	string	—	no	Six-digit hexadecimal label color.
+projects.*.githubReadiness.issueStateLabels.in-progress.name	string	—	no	Display name.
+projects.*.githubReadiness.localCheck	string	—	no	Inherited project local verification mode.
+projects.*.githubReadiness.metadataBudgetBytes	integer	60000	no	Managed issue metadata byte budget.
+projects.*.githubReadiness.prBody	object	—	no	PR prose character limits (defaults: summary 600, notes 400).
+projects.*.githubReadiness.prBody.notesLimit	integer	—	no	Maximum: 1000.
+projects.*.githubReadiness.prBody.summaryLimit	integer	—	no	Maximum: 1000.
+projects.*.githubReadiness.progressLimitMs	integer	—	no	Age bound for reported progress in milliseconds.
+projects.*.githubReadiness.repository	string	—	no	GitHub owner/repository.
+projects.*.githubReadiness.requiredChecks	array	—	no	Exact-head CI check names required for delivery.
+projects.*.githubReadiness.requiredChecks[]	string	—	no	Minimum length: 1.
+projects.*.githubReadiness.stateLabels	object	—	no	Managed PR state labels.
+projects.*.githubReadiness.stateLabels.*	object	—	no	Optional configuration field.
+projects.*.githubReadiness.stateLabels.*.color	string	—	no	Six-digit hexadecimal label color.
+projects.*.githubReadiness.stateLabels.*.name	string	—	no	Display name.
+projects.*.githubReadiness.taskDefaults	object	—	no	Shared issue outcomes and scope label.
+projects.*.githubReadiness.taskDefaults.outcomes	array	—	no	Shared exact-revision delivery outcome rows.
+projects.*.githubReadiness.taskDefaults.outcomes[]	object	—	no	Optional configuration field.
+projects.*.githubReadiness.taskDefaults.outcomes[].id	string	—	no	Stable identifier.
+projects.*.githubReadiness.taskDefaults.outcomes[].meaning	string	—	no	Meaning of this outcome.
+projects.*.githubReadiness.taskDefaults.outcomes[].next	string	—	no	Next action for an unsatisfied outcome.
+projects.*.githubReadiness.taskDefaults.outcomes[].requiredForDelivery	boolean	true	no	Whether this outcome must pass before delivery.
+projects.*.githubReadiness.taskDefaults.outcomes[].source	string	—	no	Evidence or value source.
+projects.*.githubReadiness.taskDefaults.scopeLabel	string	—	no	Task scope label.
+projects.*.githubReadiness.taskSections	array	—	no	Ordered problem/goal, in-scope, out-of-scope and acceptance-criteria heading names, without ##. Defaults to English.
+projects.*.githubReadiness.taskSections[]	string	—	no	Minimum length: 1. Maximum length: 120.
+projects.*.githubReadiness.testFixture	boolean	false	no	Isolated fixture permission boundary; never enable for live work.
+projects.*.handover	object	—	no	Visible role handover store; provision one issue per project.
+projects.*.handover.driver	string	—	no	Must equal "github".
+projects.*.handover.issue	integer	—	no	Dedicated handover issue number in the project repository.
+projects.*.language	string	"en"	no	Artifact language code.
+projects.*.notifications	object	—	no	Owner channels; select exactly one reference each for bot credential and chat ID. Values resolve only at send time.
+projects.*.notifications.channels	object	—	no	Required configuration field.
+projects.*.notifications.channels.*	object	—	no	Optional configuration field.
+projects.*.notifications.channels.*.chatIdEnv	string	—	no	Environment variable NAME; never the private value.
+projects.*.notifications.channels.*.chatIdFile	string	—	no	Private value file path; ~/ expands using the invoking user home directory.
+projects.*.notifications.channels.*.driver	string	—	no	Outbound delivery implementation.
+projects.*.notifications.channels.*.events	array	—	no	Events delivered to the owner.
+projects.*.notifications.channels.*.events[]	string	—	no	Allowed: "schedule-digest", "sensor-alert", "message".
+projects.*.notifications.channels.*.tokenEnv	string	—	no	Environment variable NAME; never the private value.
+projects.*.notifications.channels.*.tokenFile	string	—	no	Private value file path; ~/ expands using the invoking user home directory.
+projects.*.operatingRules	array	—	no	Bounded owner-approved operating rules.
+projects.*.operatingRules[]	object	—	no	Optional configuration field.
+projects.*.operatingRules[].appliesTo	array	—	no	Roles governed by the rule.
+projects.*.operatingRules[].appliesTo[]	string	—	no	Optional configuration field.
+projects.*.operatingRules[].id	string	—	no	Stable identifier.
+projects.*.operatingRules[].source	string	—	no	Evidence or value source.
+projects.*.operatingRules[].text	string	—	no	Owner-approved rule text.
+projects.*.operatingRules[].until	string | null	—	no	Issue reference ending the temporary rule, or null.
+projects.*.operational	object	—	no	Selected operational value store.
+projects.*.operational.driver	string	—	no	Operational store implementation.
+projects.*.operational.path	string	—	no	Local overlay file outside git or under ignored .state/.
+projects.*.policy	object	{"ciWaitInitialMs":15000,"ciWaitMaxMs":60000,"ciWaitTimeoutMs":1800000,"capacityReuseMs":60000,"capacityFreshMs":300000,"capacityHistoryMs":3600000,"taskReadyLabel":"ready","taskWaitingLabel":"waiting","taskBacklogLabel":"backlog","decisionNotesCharacters":16000,"taskInputBytes":60000}	no	Operating policy overrides; omitted values inherit defaults.
+projects.*.policy.capacityFreshMs	integer	300000	no	Fresh capacity observation age in milliseconds.
+projects.*.policy.capacityHistoryMs	integer	3600000	no	Last-known capacity retention age in milliseconds.
+projects.*.policy.capacityReuseMs	integer	60000	no	Successful capacity reuse age in milliseconds.
+projects.*.policy.ciWaitInitialMs	integer	15000	no	Initial read-only CI polling delay in milliseconds.
+projects.*.policy.ciWaitMaxMs	integer	60000	no	Maximum CI polling delay in milliseconds.
+projects.*.policy.ciWaitTimeoutMs	integer	1800000	no	Read-only CI wait deadline in milliseconds.
+projects.*.policy.decisionNotesCharacters	integer	16000	no	Maximum independent decision note characters.
+projects.*.policy.taskBacklogLabel	string	"backlog"	no	Backlog task label.
+projects.*.policy.taskInputBytes	integer	60000	no	Maximum task input UTF-8 bytes.
+projects.*.policy.taskReadyLabel	string	"ready"	no	Ready task label.
+projects.*.policy.taskWaitingLabel	string	"waiting"	no	Dependency-waiting task label.
+projects.*.priorities	array	[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]	no	Priority ranks and delivery/CI privileges.
+projects.*.priorities[]	string | object	—	no	Optional configuration field.
+projects.*.priorities[].blocksOtherDeliveries	boolean	—	no	Block ordinary delivery while this priority remains open.
+projects.*.priorities[].ciPrecedence	boolean	—	no	Allow this priority to displace ordinary queued CI.
+projects.*.priorities[].name	string	—	no	Display name.
+projects.*.priorities[].option	string	—	no	Native GitHub priority option.
+projects.*.priorities[].rank	number	—	no	Priority rank; higher ranks go first.
+projects.*.priorities[].urgentMessages	boolean	—	no	Allow steer for messages assigning, unblocking or reporting on tasks of this priority.
+projects.*.priorities[].useCapacityReserve	boolean	—	no	Permit assignment below advisory GitHub reserves.
+projects.*.root	string	—	no	Project checkout root, relative to the configuration file.
+projects.*.scheduling	object	—	no	Sensor digest delivery for schedule run or loop; uncertain sends require explicit reconciliation.
+projects.*.scheduling.command	array	—	yes	T3 CLI executable and prefix argv; bare t3 resolves through PATH then ~/.t3/bin/t3.
+projects.*.scheduling.command[]	string	—	no	Minimum length: 1.
+projects.*.scheduling.schedules	object	—	no	Required configuration field.
+projects.*.scheduling.schedules.*	object	—	no	Optional configuration field.
+projects.*.scheduling.schedules.*.audience	array	—	no	Roles receiving this digest.
+projects.*.scheduling.schedules.*.audience[]	string	—	no	Minimum length: 1.
+projects.*.scheduling.schedules.*.condition	string	—	no	Send on entering act-now, or changed sensor data.
+projects.*.scheduling.schedules.*.intervalSeconds	integer	—	no	Minimum interval between observations.
+projects.*.scheduling.schedules.*.sensors	array	—	no	Existing sensor IDs to observe.
+projects.*.scheduling.schedules.*.sensors[]	string	—	no	Minimum length: 1.
+projects.*.scheduling.senderTag	string	"[i247 scheduler]"	no	Message prefix identifying the external sender.
+projects.*.scheduling.threads	object	—	no	Audience role to existing T3 thread ID.
+projects.*.scheduling.threads.*	string	—	no	Minimum length: 1.
+projects.*.senderNames	object	—	no	Sender tag overrides keyed by full assignment alias.
+projects.*.senderNames.*	string	—	no	Minimum length: 1.
+projects.*.sensors	object	—	no	Sensor registry overrides and command plugins.
+projects.*.sensors.*	object	—	no	Built-in overrides or a command sensor.
+projects.*.sensors.*.at	array	—	no	CLI verbs that print this sensor brief as a NOTICE at action time; never blocks the action.
+projects.*.sensors.*.at[]	string	—	no	Optional configuration field.
+projects.*.sensors.*.audience	array	[]	no	Interested roles; empty means every role.
+projects.*.sensors.*.audience[]	string	—	no	Minimum length: 1.
+projects.*.sensors.*.command	array	—	no	Command argv producing a JSON object; executed without a shell in the project root.
+projects.*.sensors.*.command[]	string	—	no	Minimum length: 1.
+projects.*.sensors.*.enabled	boolean	true	no	Enable this sensor.
+projects.*.sensors.*.thresholds	array	[]	yes	Act-now thresholds.
+projects.*.sensors.*.thresholds[]	object	—	no	Optional configuration field.
+projects.*.sensors.*.thresholds[].above	number	—	no	Signal when the observed value exceeds this threshold.
+projects.*.sensors.*.thresholds[].path	string	—	no	Dot-separated numeric data field.
+projects.*.sensors.*.waitingMinutes	number	20	yes	Flow waiting age in minutes; missing timestamps remain unknown.
+projects.*.sinking	object	—	no	Task return and age thresholds; defaults to 3 own returns, 3 external returns and 6 hours.
+projects.*.sinking.ageHours	number	6	yes	Optional configuration field.
+projects.*.sinking.externalReturns	integer	3	yes	Maximum: 9007199254740991.
+projects.*.sinking.ownReturns	integer	3	yes	Maximum: 9007199254740991.
+projects.*.supervision	object	—	no	Supervisor briefing policy; guidance only, not assignment admission.
+projects.*.supervision.featureFreeze	boolean	—	yes	Owner-approved freeze on new feature tickets; absent means unknown.
+projects.*.supervision.maxActiveImplementers	integer	—	yes	Owner-approved active implementer ceiling; absent means unknown.
+projects.*.supervisor	object	—	no	Supervisor communication channel.
+projects.*.supervisor.threadId	string	—	yes	Actual T3 thread identity.
+projects.*.verification	object	—	no	Allowed verification commands, keyed by check name.
+projects.*.verification.*	object	—	no	Optional configuration field.
+projects.*.verification.*.target	string	—	no	Allowed repository Make target.
+projects.*.verification.*.timeoutMs	integer	—	no	Verification timeout in milliseconds.
+projects.*.workflow	object	—	no	Workflow stages and transitions; tools use referenced evidence for hints and admission, while condition text remains guidance.
+projects.*.workflow.entry	object	—	no	Factory entry point before task assignment; descriptive, not an additional admission gate.
+projects.*.workflow.entry.method	string	—	no	How work starts and reaches the coordinator; descriptive guidance.
+projects.*.workflow.entry.roles	array	—	no	Configured roles that start the process on behalf of the owner.
+projects.*.workflow.entry.roles[]	string	—	no	Optional configuration field.
+projects.*.workflow.entry.startsWith	object	—	no	Optional task-type to starting stage guidance; omitted types use initial.
+projects.*.workflow.entry.startsWith.*	string	—	no	Optional configuration field.
+projects.*.workflow.initial	string	—	no	Stage at which an assigned task starts.
+projects.*.workflow.stages	object	—	no	Required configuration field.
+projects.*.workflow.stages.*	object	—	no	Optional configuration field.
+projects.*.workflow.stages.*.criteria	array	[]	no	Existing taskDefaults.outcomes IDs; decision owners inherit their criterion.
+projects.*.workflow.stages.*.criteria[]	string	—	no	Optional configuration field.
+projects.*.workflow.stages.*.entry	array	—	no	All entry conditions, as human-readable guidance.
+projects.*.workflow.stages.*.entry[]	string	—	no	Minimum length: 1.
+projects.*.workflow.stages.*.output	string	—	no	Expected stage result, including non-criterion outputs such as delivery.
+projects.*.workflow.stages.*.owner	object	—	no	Stage ownership references existing configuration.
+projects.*.workflow.stages.*.owner.coordinator	boolean	—	no	Use topology.coordinator.
+projects.*.workflow.stages.*.owner.decision	string	—	no	Existing githubReadiness.decisions key; supplies roles and criterion.
+projects.*.workflow.stages.*.owner.roles	array	—	no	Configured role IDs owning the stage.
+projects.*.workflow.stages.*.owner.roles[]	string	—	no	Optional configuration field.
+projects.*.workflow.stages.*.terminal	boolean	false	no	Whether this stage ends the process.
+projects.*.workflow.stages.*.transitions	array	[]	no	Allowed forward and return paths.
+projects.*.workflow.stages.*.transitions[]	object	—	no	Optional configuration field.
+projects.*.workflow.stages.*.transitions[].to	string	—	no	Destination stage ID.
+projects.*.workflow.stages.*.transitions[].when	string	—	no	Condition permitting this transition.
+roles	object	—	no	Role permissions and profiles, keyed by role ID.
+roles.*	object	—	no	Optional configuration field.
+roles.*.agentLanguage	string	—	no	Maximum length: 64.
+roles.*.candidates	array	—	no	Ordered provider/model candidates selected by observed quota.
+roles.*.candidates[]	object	—	no	Optional configuration field.
+roles.*.candidates[].effort	string	—	no	Optional reasoning effort.
+roles.*.candidates[].model	string	—	no	Exact configured model identifier.
+roles.*.candidates[].provider	string	—	no	Configured provider identifier.
+roles.*.context	array	—	no	Additional context in explicit reading order; shared project context comes first.
+roles.*.context[]	object	—	no	Optional configuration field.
+roles.*.context[].path	string	—	no	File relative to each project root.
+roles.*.context[].section	string	—	no	Section to read within the file.
+roles.*.context[].why	string	—	no	Short reason this role should read the file or section.
+roles.*.human	string	—	no	Human contact: none (default) forbids contact; inform permits notifications without waiting; ask permits questions and waiting.
+roles.*.language	string	—	no	Maximum length: 64.
+roles.*.permissions	array	—	no	Capabilities granted to this role.
+roles.*.permissions[]	string	—	no	Allowed: "github.update", "github.decision", "capacity.snapshot", "verification.run", "work.submit", "review.record", "acceptance.record", "config.operational", "task.create", "task.edit", "task.backlog", "finding.write", "task.triage", "supervision.read".
+roles.*.profile	string	—	no	Configured profile ID.
+roles.*.senderTag	string	—	no	Message sender tag template; {N} is the assignment alias suffix, including cycle and replacement.
+t3	object	—	no	T3 installation identity.
+t3.environmentId	string	—	no	Linked T3 environment ID.
+topology	object	—	no	Coordinating role name.
+topology.coordinator	string	—	no	Configured coordinating role.
+version	number	—	no	Configuration format version.

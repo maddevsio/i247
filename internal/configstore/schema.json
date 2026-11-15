@@ -1,0 +1,2230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1,
+      "description": "Configuration format version."
+    },
+    "policy": {
+      "default": {
+        "ciWaitInitialMs": 15000,
+        "ciWaitMaxMs": 60000,
+        "ciWaitTimeoutMs": 1800000,
+        "capacityReuseMs": 60000,
+        "capacityFreshMs": 300000,
+        "capacityHistoryMs": 3600000,
+        "taskReadyLabel": "ready",
+        "taskWaitingLabel": "waiting",
+        "taskBacklogLabel": "backlog",
+        "decisionNotesCharacters": 16000,
+        "taskInputBytes": 60000
+      },
+      "description": "Operating policy overrides; omitted values inherit defaults.",
+      "type": "object",
+      "properties": {
+        "ciWaitInitialMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "description": "Initial read-only CI polling delay in milliseconds."
+        },
+        "ciWaitMaxMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "description": "Maximum CI polling delay in milliseconds."
+        },
+        "ciWaitTimeoutMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "description": "Read-only CI wait deadline in milliseconds."
+        },
+        "capacityReuseMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "description": "Successful capacity reuse age in milliseconds."
+        },
+        "capacityFreshMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "description": "Fresh capacity observation age in milliseconds."
+        },
+        "capacityHistoryMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "description": "Last-known capacity retention age in milliseconds."
+        },
+        "taskReadyLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "pattern": "^[^,\\r\\n]+$",
+          "description": "Ready task label."
+        },
+        "taskWaitingLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "pattern": "^[^,\\r\\n]+$",
+          "description": "Dependency-waiting task label."
+        },
+        "taskBacklogLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "pattern": "^[^,\\r\\n]+$",
+          "description": "Backlog task label."
+        },
+        "decisionNotesCharacters": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Maximum independent decision note characters."
+        },
+        "taskInputBytes": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Maximum task input UTF-8 bytes."
+        }
+      },
+      "additionalProperties": false
+    },
+    "harnessSmoke": {
+      "description": "Known read-only selectors for runtime verification.",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$",
+            "description": "Configured project ID."
+          },
+          "config": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Configuration file path."
+          },
+          "issue": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Existing GitHub issue number."
+          },
+          "pr": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Existing pull request number."
+          }
+        },
+        "required": [
+          "project",
+          "config",
+          "issue",
+          "pr"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "t3": {
+      "description": "T3 installation identity.",
+      "type": "object",
+      "properties": {
+        "environmentId": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9-]+$",
+          "description": "Linked T3 environment ID."
+        }
+      },
+      "required": [
+        "environmentId"
+      ],
+      "additionalProperties": false
+    },
+    "projects": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project checkout root, relative to the configuration file."
+          },
+          "operational": {
+            "description": "Selected operational value store.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "driver": {
+                    "type": "string",
+                    "const": "file",
+                    "description": "Operational store implementation."
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Local overlay file outside git or under ignored .state/."
+                  }
+                },
+                "required": [
+                  "driver",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "driver": {
+                    "type": "string",
+                    "const": "github-variables",
+                    "description": "Operational store implementation."
+                  }
+                },
+                "required": [
+                  "driver"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "handover": {
+            "description": "Visible role handover store; provision one issue per project.",
+            "type": "object",
+            "properties": {
+              "driver": {
+                "type": "string",
+                "const": "github"
+              },
+              "issue": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Dedicated handover issue number in the project repository."
+              }
+            },
+            "required": [
+              "driver",
+              "issue"
+            ],
+            "additionalProperties": false
+          },
+          "ci": {
+            "default": {},
+            "type": "object",
+            "properties": {
+              "runners": {
+                "default": 1,
+                "operational": true,
+                "description": "Available CI runner count.",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "precedence": {
+                "default": "always",
+                "operational": true,
+                "description": "When priority CI may displace queued ordinary runs.",
+                "type": "string",
+                "enum": [
+                  "always",
+                  "cancel-when-saturated",
+                  "never"
+                ]
+              },
+              "staleQueuedMinutes": {
+                "default": 60,
+                "description": "Ignore queued runs without jobs older than this many minutes when counting CI occupancy.",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "localCheck": {
+                "default": "full",
+                "description": "Local verification gate; CI always runs the full check.",
+                "type": "string",
+                "enum": [
+                  "full",
+                  "quick"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "scheduling": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "operational": true,
+                "description": "T3 CLI executable and prefix argv; bare t3 resolves through PATH then ~/.t3/bin/t3."
+              },
+              "senderTag": {
+                "default": "[i247 scheduler]",
+                "description": "Message prefix identifying the external sender.",
+                "type": "string",
+                "minLength": 1
+              },
+              "threads": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "Audience role to existing T3 thread ID."
+              },
+              "schedules": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]*$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "intervalSeconds": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Minimum interval between observations."
+                    },
+                    "sensors": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "Existing sensor IDs to observe."
+                    },
+                    "audience": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "Roles receiving this digest."
+                    },
+                    "condition": {
+                      "type": "string",
+                      "enum": [
+                        "threshold",
+                        "changed"
+                      ],
+                      "description": "Send on entering act-now, or changed sensor data."
+                    }
+                  },
+                  "required": [
+                    "intervalSeconds",
+                    "sensors",
+                    "audience",
+                    "condition"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "command",
+              "threads",
+              "schedules"
+            ],
+            "additionalProperties": false,
+            "description": "Sensor digest delivery for schedule run or loop; uncertain sends require explicit reconciliation."
+          },
+          "notifications": {
+            "type": "object",
+            "properties": {
+              "channels": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "driver": {
+                          "type": "string",
+                          "const": "telegram",
+                          "description": "Outbound delivery implementation."
+                        },
+                        "events": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "schedule-digest",
+                              "sensor-alert",
+                              "message"
+                            ]
+                          },
+                          "description": "Events delivered to the owner."
+                        },
+                        "tokenEnv": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                          "description": "Environment variable NAME; never the private value."
+                        },
+                        "chatIdEnv": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                          "description": "Environment variable NAME; never the private value."
+                        }
+                      },
+                      "required": [
+                        "driver",
+                        "events",
+                        "tokenEnv",
+                        "chatIdEnv"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "driver": {
+                          "type": "string",
+                          "const": "telegram",
+                          "description": "Outbound delivery implementation."
+                        },
+                        "events": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "schedule-digest",
+                              "sensor-alert",
+                              "message"
+                            ]
+                          },
+                          "description": "Events delivered to the owner."
+                        },
+                        "tokenEnv": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                          "description": "Environment variable NAME; never the private value."
+                        },
+                        "chatIdFile": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Private value file path; ~/ expands using the invoking user home directory."
+                        }
+                      },
+                      "required": [
+                        "driver",
+                        "events",
+                        "tokenEnv",
+                        "chatIdFile"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "driver": {
+                          "type": "string",
+                          "const": "telegram",
+                          "description": "Outbound delivery implementation."
+                        },
+                        "events": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "schedule-digest",
+                              "sensor-alert",
+                              "message"
+                            ]
+                          },
+                          "description": "Events delivered to the owner."
+                        },
+                        "tokenFile": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Private value file path; ~/ expands using the invoking user home directory."
+                        },
+                        "chatIdEnv": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                          "description": "Environment variable NAME; never the private value."
+                        }
+                      },
+                      "required": [
+                        "driver",
+                        "events",
+                        "tokenFile",
+                        "chatIdEnv"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "driver": {
+                          "type": "string",
+                          "const": "telegram",
+                          "description": "Outbound delivery implementation."
+                        },
+                        "events": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "schedule-digest",
+                              "sensor-alert",
+                              "message"
+                            ]
+                          },
+                          "description": "Events delivered to the owner."
+                        },
+                        "tokenFile": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Private value file path; ~/ expands using the invoking user home directory."
+                        },
+                        "chatIdFile": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Private value file path; ~/ expands using the invoking user home directory."
+                        }
+                      },
+                      "required": [
+                        "driver",
+                        "events",
+                        "tokenFile",
+                        "chatIdFile"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "channels"
+            ],
+            "additionalProperties": false,
+            "description": "Owner channels; select exactly one reference each for bot credential and chat ID. Values resolve only at send time."
+          },
+          "sensors": {
+            "description": "Sensor registry overrides and command plugins.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "description": "Enable this sensor.",
+                  "type": "boolean"
+                },
+                "at": {
+                  "description": "CLI verbs that print this sensor brief as a NOTICE at action time; never blocks the action.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  }
+                },
+                "audience": {
+                  "default": [],
+                  "description": "Interested roles; empty means every role.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "waitingMinutes": {
+                  "default": 20,
+                  "operational": true,
+                  "description": "Flow waiting age in minutes; missing timestamps remain unknown.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "command": {
+                  "description": "Command argv producing a JSON object; executed without a shell in the project root.",
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "thresholds": {
+                  "default": [],
+                  "operational": true,
+                  "description": "Act-now thresholds.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Dot-separated numeric data field."
+                      },
+                      "above": {
+                        "type": "number",
+                        "description": "Signal when the observed value exceeds this threshold."
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "above"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "additionalProperties": false,
+              "description": "Built-in overrides or a command sensor."
+            }
+          },
+          "workflow": {
+            "type": "object",
+            "properties": {
+              "entry": {
+                "description": "Factory entry point before task assignment; descriptive, not an additional admission gate.",
+                "type": "object",
+                "properties": {
+                  "roles": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_-]*$"
+                    },
+                    "description": "Configured roles that start the process on behalf of the owner."
+                  },
+                  "method": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "How work starts and reaches the coordinator; descriptive guidance."
+                  },
+                  "startsWith": {
+                    "description": "Optional task-type to starting stage guidance; omitted types use initial.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_-]*$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_-]*$"
+                    }
+                  }
+                },
+                "required": [
+                  "roles",
+                  "method"
+                ],
+                "additionalProperties": false
+              },
+              "initial": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]*$",
+                "description": "Stage at which an assigned task starts."
+              },
+              "stages": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]*$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "owner": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "roles": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9_-]*$"
+                              },
+                              "description": "Configured role IDs owning the stage."
+                            }
+                          },
+                          "required": [
+                            "roles"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "decision": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_-]*$",
+                              "description": "Existing githubReadiness.decisions key; supplies roles and criterion."
+                            }
+                          },
+                          "required": [
+                            "decision"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "coordinator": {
+                              "type": "boolean",
+                              "const": true,
+                              "description": "Use topology.coordinator."
+                            }
+                          },
+                          "required": [
+                            "coordinator"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ],
+                      "description": "Stage ownership references existing configuration."
+                    },
+                    "entry": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "All entry conditions, as human-readable guidance."
+                    },
+                    "output": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Expected stage result, including non-criterion outputs such as delivery."
+                    },
+                    "criteria": {
+                      "default": [],
+                      "description": "Existing taskDefaults.outcomes IDs; decision owners inherit their criterion.",
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9-]+$"
+                      }
+                    },
+                    "terminal": {
+                      "default": false,
+                      "description": "Whether this stage ends the process.",
+                      "type": "boolean"
+                    },
+                    "transitions": {
+                      "default": [],
+                      "description": "Allowed forward and return paths.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "to": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_-]*$",
+                            "description": "Destination stage ID."
+                          },
+                          "when": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Condition permitting this transition."
+                          }
+                        },
+                        "required": [
+                          "to",
+                          "when"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "owner",
+                    "entry",
+                    "output"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "initial",
+              "stages"
+            ],
+            "additionalProperties": false,
+            "description": "Workflow stages and transitions; tools use referenced evidence for hints and admission, while condition text remains guidance."
+          },
+          "sinking": {
+            "description": "Task return and age thresholds; defaults to 3 own returns, 3 external returns and 6 hours.",
+            "type": "object",
+            "properties": {
+              "ownReturns": {
+                "default": 3,
+                "operational": true,
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "externalReturns": {
+                "default": 3,
+                "operational": true,
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "ageHours": {
+                "default": 6,
+                "operational": true,
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "additionalProperties": false
+          },
+          "decisions": {
+            "default": "docs/adr",
+            "description": "Independent decision policies or architecture decision directory.",
+            "type": "string",
+            "minLength": 1
+          },
+          "policy": {
+            "default": {
+              "ciWaitInitialMs": 15000,
+              "ciWaitMaxMs": 60000,
+              "ciWaitTimeoutMs": 1800000,
+              "capacityReuseMs": 60000,
+              "capacityFreshMs": 300000,
+              "capacityHistoryMs": 3600000,
+              "taskReadyLabel": "ready",
+              "taskWaitingLabel": "waiting",
+              "taskBacklogLabel": "backlog",
+              "decisionNotesCharacters": 16000,
+              "taskInputBytes": 60000
+            },
+            "description": "Operating policy overrides; omitted values inherit defaults.",
+            "type": "object",
+            "properties": {
+              "ciWaitInitialMs": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "description": "Initial read-only CI polling delay in milliseconds."
+              },
+              "ciWaitMaxMs": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "description": "Maximum CI polling delay in milliseconds."
+              },
+              "ciWaitTimeoutMs": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "description": "Read-only CI wait deadline in milliseconds."
+              },
+              "capacityReuseMs": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "description": "Successful capacity reuse age in milliseconds."
+              },
+              "capacityFreshMs": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "description": "Fresh capacity observation age in milliseconds."
+              },
+              "capacityHistoryMs": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "description": "Last-known capacity retention age in milliseconds."
+              },
+              "taskReadyLabel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "pattern": "^[^,\\r\\n]+$",
+                "description": "Ready task label."
+              },
+              "taskWaitingLabel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "pattern": "^[^,\\r\\n]+$",
+                "description": "Dependency-waiting task label."
+              },
+              "taskBacklogLabel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "pattern": "^[^,\\r\\n]+$",
+                "description": "Backlog task label."
+              },
+              "decisionNotesCharacters": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Maximum independent decision note characters."
+              },
+              "taskInputBytes": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Maximum task input UTF-8 bytes."
+              }
+            },
+            "additionalProperties": false
+          },
+          "priorities": {
+            "default": [
+              {
+                "name": "critical",
+                "rank": 100,
+                "urgentMessages": true,
+                "blocksOtherDeliveries": true,
+                "ciPrecedence": true,
+                "useCapacityReserve": true
+              },
+              {
+                "name": "high",
+                "rank": 80
+              },
+              {
+                "name": "medium",
+                "rank": 50
+              },
+              {
+                "name": "low",
+                "rank": 20
+              }
+            ],
+            "description": "Priority ranks and delivery/CI privileges.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]*$"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_-]*$",
+                      "description": "Display name."
+                    },
+                    "option": {
+                      "description": "Native GitHub priority option.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "rank": {
+                      "description": "Priority rank; higher ranks go first.",
+                      "type": "number"
+                    },
+                    "urgentMessages": {
+                      "description": "Allow steer for messages assigning, unblocking or reporting on tasks of this priority.",
+                      "type": "boolean"
+                    },
+                    "blocksOtherDeliveries": {
+                      "description": "Block ordinary delivery while this priority remains open.",
+                      "type": "boolean"
+                    },
+                    "ciPrecedence": {
+                      "description": "Allow this priority to displace ordinary queued CI.",
+                      "type": "boolean"
+                    },
+                    "useCapacityReserve": {
+                      "description": "Permit assignment below advisory GitHub reserves.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "findingClasses": {
+            "default": [
+              "race",
+              "stall",
+              "status-lie",
+              "contract",
+              "env",
+              "process",
+              "safety"
+            ],
+            "description": "Allowed factory finding classes.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
+          },
+          "operatingRules": {
+            "description": "Bounded owner-approved operating rules.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]*$",
+                  "description": "Stable identifier."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300,
+                  "description": "Owner-approved rule text."
+                },
+                "appliesTo": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]*$"
+                  },
+                  "description": "Roles governed by the rule."
+                },
+                "until": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(?:[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)?#[1-9][0-9]*$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Issue reference ending the temporary rule, or null."
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Evidence or value source."
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "appliesTo",
+                "until",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "senderNames": {
+            "description": "Sender tag overrides keyed by full assignment alias.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "language": {
+            "default": "en",
+            "description": "Artifact language code.",
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+          },
+          "context": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Context documents, keyed by purpose."
+          },
+          "verification": {
+            "description": "Allowed verification commands, keyed by check name.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]*$",
+                  "description": "Allowed repository Make target."
+                },
+                "timeoutMs": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1200000,
+                  "description": "Verification timeout in milliseconds."
+                }
+              },
+              "required": [
+                "target",
+                "timeoutMs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "capacity": {
+            "description": "GitHub reserves and optional throttle policy.",
+            "default": {},
+            "type": "object",
+            "properties": {
+              "github": {
+                "description": "GitHub capacity policy.",
+                "default": {},
+                "type": "object",
+                "properties": {
+                  "reserve": {
+                    "default": 1500,
+                    "operational": true,
+                    "description": "REST core reserve for ordinary assignment.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "graphqlReserve": {
+                    "default": 1500,
+                    "operational": true,
+                    "description": "Independent GraphQL primary-point reserve.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "additionalProperties": false
+              },
+              "throttle": {
+                "description": "Optional quota admission and recovery policy.",
+                "type": "object",
+                "properties": {
+                  "providers": {
+                    "default": {},
+                    "description": "Per-provider throttle rules.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "codex",
+                        "claude",
+                        "opencode",
+                        "kimi"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "onThreshold": {
+                          "operational": true,
+                          "description": "Ordered explicit remedies; unavailable remedies fall back to the threshold strategy.",
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "credits",
+                              "reset",
+                              "notify",
+                              "narrow",
+                              "stop"
+                            ]
+                          }
+                        },
+                        "keepResets": {
+                          "operational": true,
+                          "description": "Banked reset reserve; defaults to 1.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "maxPerWindow": {
+                          "operational": true,
+                          "description": "Maximum resets per quota window; defaults to 1.",
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "spendCredits": {
+                          "default": false,
+                          "operational": true,
+                          "description": "Legacy visibility-only provider credit policy; onThreshold takes precedence.",
+                          "type": "boolean"
+                        },
+                        "windows": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "windowMinutes": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Observed quota window duration in minutes."
+                              },
+                              "thresholds": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^[a-z][a-z0-9_-]*$",
+                                      "description": "Stable identifier."
+                                    },
+                                    "belowPercent": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 100,
+                                      "description": "Remaining quota percentage that enters this level."
+                                    },
+                                    "recoverPercent": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 100,
+                                      "description": "Remaining quota percentage that exits this level."
+                                    },
+                                    "strategy": {
+                                      "default": "notify",
+                                      "description": "Notify by default; narrow is opt-in, stop is for exhaustion.",
+                                      "type": "string",
+                                      "enum": [
+                                        "notify",
+                                        "narrow",
+                                        "stop"
+                                      ]
+                                    },
+                                    "maxImplementers": {
+                                      "description": "Implementer cap required for narrow strategy.",
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "belowPercent",
+                                    "recoverPercent"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "operational": true
+                              },
+                              "onThreshold": {
+                                "operational": true,
+                                "description": "Ordered explicit remedies; unavailable remedies fall back to the threshold strategy.",
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "credits",
+                                    "reset",
+                                    "notify",
+                                    "narrow",
+                                    "stop"
+                                  ]
+                                }
+                              },
+                              "keepResets": {
+                                "operational": true,
+                                "description": "Banked reset reserve; defaults to 1.",
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "maxPerWindow": {
+                                "operational": true,
+                                "description": "Maximum resets per quota window; defaults to 1.",
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "windowMinutes",
+                              "thresholds"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "operational": true,
+                          "description": "Whole-array provider quota window policy."
+                        }
+                      },
+                      "required": [
+                        "windows"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "github": {
+                    "default": {},
+                    "description": "GitHub capacity policy.",
+                    "type": "object",
+                    "properties": {
+                      "core": {
+                        "description": "REST core threshold policy.",
+                        "type": "object",
+                        "properties": {
+                          "thresholds": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_-]*$",
+                                  "description": "Stable identifier."
+                                },
+                                "belowPercent": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 100,
+                                  "description": "Remaining quota percentage that enters this level."
+                                },
+                                "recoverPercent": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 100,
+                                  "description": "Remaining quota percentage that exits this level."
+                                },
+                                "strategy": {
+                                  "default": "notify",
+                                  "description": "Notify by default; narrow is opt-in, stop is for exhaustion.",
+                                  "type": "string",
+                                  "enum": [
+                                    "notify",
+                                    "narrow",
+                                    "stop"
+                                  ]
+                                },
+                                "maxImplementers": {
+                                  "description": "Implementer cap required for narrow strategy.",
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "belowPercent",
+                                "recoverPercent"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "operational": true
+                          }
+                        },
+                        "required": [
+                          "thresholds"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "graphql": {
+                        "description": "GraphQL primary-point threshold policy.",
+                        "type": "object",
+                        "properties": {
+                          "thresholds": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_-]*$",
+                                  "description": "Stable identifier."
+                                },
+                                "belowPercent": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 100,
+                                  "description": "Remaining quota percentage that enters this level."
+                                },
+                                "recoverPercent": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 100,
+                                  "description": "Remaining quota percentage that exits this level."
+                                },
+                                "strategy": {
+                                  "default": "notify",
+                                  "description": "Notify by default; narrow is opt-in, stop is for exhaustion.",
+                                  "type": "string",
+                                  "enum": [
+                                    "notify",
+                                    "narrow",
+                                    "stop"
+                                  ]
+                                },
+                                "maxImplementers": {
+                                  "description": "Implementer cap required for narrow strategy.",
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "belowPercent",
+                                "recoverPercent"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "operational": true
+                          }
+                        },
+                        "required": [
+                          "thresholds"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "delivery": {
+            "description": "Delivery freshness strategy; defaults to merge-result.",
+            "type": "object",
+            "properties": {
+              "freshness": {
+                "default": "merge-result",
+                "type": "string",
+                "enum": [
+                  "merge-result",
+                  "head-contains-base"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "deliveryQueue": {
+            "description": "Durable queue preparation and polling settings.",
+            "default": {},
+            "type": "object",
+            "properties": {
+              "stateDirectory": {
+                "default": ".state/delivery-queue",
+                "description": "Durable queue state directory, relative to project root.",
+                "type": "string",
+                "minLength": 1
+              },
+              "gitTimeoutMs": {
+                "default": 30000,
+                "description": "Git subprocess timeout in milliseconds.",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "ciPollIntervalMs": {
+                "default": 60000,
+                "description": "Queue CI observation interval in milliseconds.",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "ciWaitTimeoutMs": {
+                "default": 1800000,
+                "description": "Read-only CI wait deadline in milliseconds.",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "commitAuthorName": {
+                "default": "Project 24-7 factory",
+                "description": "Author name for factory-generated commits.",
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\r\\n<>]+$"
+              },
+              "commitAuthorEmail": {
+                "default": "factory@i247.invalid",
+                "description": "Author email for factory-generated commits.",
+                "type": "string",
+                "format": "email",
+                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "githubReadiness": {
+            "description": "GitHub publication and delivery contract.",
+            "type": "object",
+            "properties": {
+              "taskSections": {
+                "minItems": 4,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[^\\r\\n#]+$"
+                },
+                "description": "Ordered problem/goal, in-scope, out-of-scope and acceptance-criteria heading names, without ##. Defaults to English."
+              },
+              "testFixture": {
+                "default": false,
+                "description": "Isolated fixture permission boundary; never enable for live work.",
+                "type": "boolean"
+              },
+              "repository": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$",
+                "description": "GitHub owner/repository."
+              },
+              "metadataBudgetBytes": {
+                "default": 60000,
+                "description": "Managed issue metadata byte budget.",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 61440
+              },
+              "progressLimitMs": {
+                "description": "Age bound for reported progress in milliseconds.",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "prBody": {
+                "description": "PR prose character limits (defaults: summary 600, notes 400).",
+                "type": "object",
+                "properties": {
+                  "summaryLimit": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000
+                  },
+                  "notesLimit": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000
+                  }
+                },
+                "required": [
+                  "summaryLimit",
+                  "notesLimit"
+                ],
+                "additionalProperties": false
+              },
+              "bodyWriter": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9-]+$",
+                "description": "GitHub login authorized to publish managed bodies."
+              },
+              "issueStateLabels": {
+                "description": "Managed issue state labels.",
+                "type": "object",
+                "properties": {
+                  "in-progress": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 50,
+                        "pattern": "^[^,\\r\\n]+$",
+                        "description": "Display name."
+                      },
+                      "color": {
+                        "type": "string",
+                        "pattern": "^[a-fA-F0-9]{6}$",
+                        "description": "Six-digit hexadecimal label color."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "color"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Issue label synchronized from active primary ownership."
+                  }
+                },
+                "required": [
+                  "in-progress"
+                ],
+                "additionalProperties": false
+              },
+              "stateLabels": {
+                "description": "Managed PR state labels.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "in-progress",
+                    "in-review",
+                    "changes-requested",
+                    "in-acceptance",
+                    "ready-to-deliver",
+                    "needs-update"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50,
+                      "pattern": "^[^,\\r\\n]+$",
+                      "description": "Display name."
+                    },
+                    "color": {
+                      "type": "string",
+                      "pattern": "^[a-fA-F0-9]{6}$",
+                      "description": "Six-digit hexadecimal label color."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "color"
+                  ],
+                  "additionalProperties": false
+                },
+                "required": [
+                  "in-progress",
+                  "in-review",
+                  "changes-requested",
+                  "in-acceptance",
+                  "ready-to-deliver",
+                  "needs-update"
+                ]
+              },
+              "requiredChecks": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "Exact-head CI check names required for delivery."
+              },
+              "ciSource": {
+                "description": "Candidate workflow identity contract.",
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$",
+                    "description": "GitHub owner/repository."
+                  },
+                  "workflow": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]+\\.ya?ml$",
+                    "examples": [
+                      "check.yml"
+                    ],
+                    "description": "Candidate verification workflow filename."
+                  },
+                  "requiredJobs": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "Jobs required from the candidate workflow."
+                  }
+                },
+                "required": [
+                  "repository",
+                  "workflow",
+                  "requiredJobs"
+                ],
+                "additionalProperties": false
+              },
+              "decisionRoles": {
+                "description": "Legacy independent decision role groups.",
+                "type": "object",
+                "properties": {
+                  "review": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_-]*$"
+                    },
+                    "description": "Independent code-review roles."
+                  },
+                  "acceptance": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_-]*$"
+                    },
+                    "description": "Independent product-acceptance roles."
+                  }
+                },
+                "required": [
+                  "review",
+                  "acceptance"
+                ],
+                "additionalProperties": false
+              },
+              "decisions": {
+                "description": "Independent decision policies or architecture decision directory.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]*$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "roles": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_-]*$"
+                      },
+                      "description": "Role permissions and profiles, keyed by role ID."
+                    },
+                    "carryOverOnBaseMerge": {
+                      "description": "Allow evidence carry-over across proven clean base merges.",
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "criterion": {
+                      "type": "string",
+                      "pattern": "^[A-Z][A-Z0-9-]+$",
+                      "description": "Outcome ID governed by this decision."
+                    },
+                    "marker": {
+                      "default": "Review",
+                      "description": "Decision comment prefix.",
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                    },
+                    "verdicts": {
+                      "default": {
+                        "positive": "approve",
+                        "negative": "changes"
+                      },
+                      "description": "Positive and negative decision words.",
+                      "type": "object",
+                      "properties": {
+                        "positive": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_-]*$",
+                          "description": "Passing decision word."
+                        },
+                        "negative": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_-]*$",
+                          "description": "Failing decision word."
+                        }
+                      },
+                      "required": [
+                        "positive",
+                        "negative"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "required": {
+                      "default": "any",
+                      "description": "Whether all or any assigned decisions must pass.",
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "any"
+                      ]
+                    },
+                    "kind": {
+                      "default": "agent",
+                      "description": "Agent or reserved human decision kind.",
+                      "type": "string",
+                      "enum": [
+                        "agent",
+                        "human"
+                      ]
+                    },
+                    "guidance": {
+                      "default": "code-review",
+                      "description": "Role decision guidance.",
+                      "type": "string",
+                      "enum": [
+                        "code-review",
+                        "product"
+                      ]
+                    },
+                    "humanHandoff": {
+                      "default": false,
+                      "description": "Require a For a human section in acceptance notes.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "roles",
+                    "criterion"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "taskDefaults": {
+                "description": "Shared issue outcomes and scope label.",
+                "type": "object",
+                "properties": {
+                  "scopeLabel": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Task scope label."
+                  },
+                  "outcomes": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[A-Z][A-Z0-9-]+$",
+                          "description": "Stable identifier."
+                        },
+                        "meaning": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Meaning of this outcome."
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "ci",
+                            "review",
+                            "decision",
+                            "result"
+                          ],
+                          "description": "Evidence or value source."
+                        },
+                        "next": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Next action for an unsatisfied outcome."
+                        },
+                        "requiredForDelivery": {
+                          "default": true,
+                          "description": "Whether this outcome must pass before delivery.",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "meaning",
+                        "source",
+                        "next"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Shared exact-revision delivery outcome rows."
+                  }
+                },
+                "required": [
+                  "scopeLabel",
+                  "outcomes"
+                ],
+                "additionalProperties": false
+              },
+              "localCheck": {
+                "description": "Inherited project local verification mode.",
+                "type": "string",
+                "enum": [
+                  "full",
+                  "quick"
+                ]
+              },
+              "delivery": {
+                "description": "Inherited project delivery strategy.",
+                "type": "object",
+                "properties": {
+                  "freshness": {
+                    "type": "string",
+                    "enum": [
+                      "merge-result",
+                      "head-contains-base"
+                    ]
+                  }
+                },
+                "required": [
+                  "freshness"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "repository",
+              "bodyWriter",
+              "requiredChecks"
+            ],
+            "additionalProperties": false
+          },
+          "supervision": {
+            "description": "Supervisor briefing policy; guidance only, not assignment admission.",
+            "type": "object",
+            "properties": {
+              "maxActiveImplementers": {
+                "operational": true,
+                "description": "Owner-approved active implementer ceiling; absent means unknown.",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "featureFreeze": {
+                "operational": true,
+                "description": "Owner-approved freeze on new feature tickets; absent means unknown.",
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          "supervisor": {
+            "description": "Supervisor communication channel.",
+            "type": "object",
+            "properties": {
+              "threadId": {
+                "type": "string",
+                "minLength": 1,
+                "operational": true,
+                "description": "Actual T3 thread identity."
+              }
+            },
+            "required": [
+              "threadId"
+            ],
+            "additionalProperties": false
+          },
+          "deliveryAuthority": {
+            "description": "Delegated owner authority for delivery.",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "delegated-product-owner",
+                "description": "Agent or reserved human decision kind."
+              },
+              "threadId": {
+                "type": "string",
+                "minLength": 1,
+                "operational": true,
+                "description": "Actual T3 thread identity."
+              },
+              "scope": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Delegated authority scope."
+              }
+            },
+            "required": [
+              "kind",
+              "threadId",
+              "scope"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "root",
+          "context"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "capacitySource": {
+      "description": "Optional external capacity observer.",
+      "type": "object",
+      "properties": {
+        "command": {
+          "minItems": 1,
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "External observer executable and arguments."
+        },
+        "cwd": {
+          "type": "string",
+          "minLength": 1,
+          "description": "External observer working directory."
+        },
+        "cacheFile": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Capacity cache file path."
+        }
+      },
+      "required": [
+        "command",
+        "cwd",
+        "cacheFile"
+      ],
+      "additionalProperties": false
+    },
+    "profiles": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Configured provider identifier."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact configured model identifier."
+          },
+          "effort": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit reasoning effort."
+          },
+          "options": {
+            "description": "Provider options passed through unchanged.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "effort"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Provider/model/effort definitions, keyed by profile ID."
+    },
+    "roles": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$",
+            "description": "Configured profile ID."
+          },
+          "language": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+          },
+          "agentLanguage": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+          },
+          "human": {
+            "description": "Human contact: none (default) forbids contact; inform permits notifications without waiting; ask permits questions and waiting.",
+            "type": "string",
+            "enum": [
+              "none",
+              "inform",
+              "ask"
+            ]
+          },
+          "senderTag": {
+            "description": "Message sender tag template; {N} is the assignment alias suffix, including cycle and replacement.",
+            "type": "string",
+            "minLength": 1
+          },
+          "context": {
+            "description": "Additional context in explicit reading order; shared project context comes first.",
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024,
+                  "description": "File relative to each project root."
+                },
+                "section": {
+                  "description": "Section to read within the file.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "why": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Short reason this role should read the file or section."
+                }
+              },
+              "required": [
+                "path",
+                "why"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "candidates": {
+            "description": "Ordered provider/model candidates selected by observed quota.",
+            "minItems": 1,
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "enum": [
+                    "codex",
+                    "claude",
+                    "opencode",
+                    "kimi"
+                  ],
+                  "description": "Configured provider identifier."
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Exact configured model identifier."
+                },
+                "effort": {
+                  "description": "Optional reasoning effort.",
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "provider",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "github.update",
+                "github.decision",
+                "capacity.snapshot",
+                "verification.run",
+                "work.submit",
+                "review.record",
+                "acceptance.record",
+                "config.operational",
+                "task.create",
+                "task.edit",
+                "task.backlog",
+                "finding.write",
+                "task.triage",
+                "supervision.read"
+              ]
+            },
+            "description": "Capabilities granted to this role."
+          }
+        },
+        "required": [
+          "profile",
+          "permissions"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Role permissions and profiles, keyed by role ID."
+    },
+    "topology": {
+      "type": "object",
+      "properties": {
+        "coordinator": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Configured coordinating role."
+        }
+      },
+      "required": [
+        "coordinator"
+      ],
+      "additionalProperties": false,
+      "description": "Coordinating role name."
+    }
+  },
+  "required": [
+    "version",
+    "projects",
+    "profiles",
+    "roles",
+    "topology"
+  ],
+  "additionalProperties": false
+}
