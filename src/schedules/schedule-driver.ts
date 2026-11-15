@@ -1,4 +1,4 @@
-import { t3Command } from './t3-command.js';
+import { cliCommand } from '../runtime/cli-command.js';
 import { execFileSync } from 'node:child_process';
 
 export interface DigestMessage { role: string; threadId: string; message: string }
@@ -7,7 +7,7 @@ export interface SendDriver { send(message: DigestMessage): void }
 /** Queue into an existing thread. This driver never launches an agent or retries. */
 export function t3CliDriver(command: string[]): SendDriver {
   return { send: ({ threadId, message }) => {
-    const resolved = t3Command(command);
+    const resolved = cliCommand(command);
     execFileSync(resolved[0], [...resolved.slice(1), 'thread', 'send', threadId, message], {
       encoding: 'utf8', timeout: 30000, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
     });
