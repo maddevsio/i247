@@ -8,7 +8,7 @@
     "--config",
     "file-2.json",
     "--role",
-    "observer",
+    "reviewer",
     "--project",
     "example"
   ],
@@ -23,7 +23,7 @@
   "expected": {
     "exit": 0,
     "output": {
-      "role": "observer"
+      "role": "reviewer"
     }
   },
   "processes": {}

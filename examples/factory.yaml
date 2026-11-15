@@ -307,7 +307,6 @@ projects:
       taskBacklogLabel: backlog
       decisionNotesCharacters: 16000
       taskInputBytes: 60000
-    t3ProjectId: example-t3-project
     # Decision location here; under readiness: independent review and acceptance purposes.
     decisions: docs/adr
     # Durable queue location, polling limits and merge author identity.
@@ -405,16 +404,9 @@ roles:
     permissions:
       - github.decision
       - acceptance.record
-  observer:
-    language: en
-    profile: default
-    permissions:
-      - capacity.snapshot
-# Coordinator and capacity-only observers; specialists stay independent.
+# Coordinating role; specialists stay independent.
 topology:
   coordinator: coordinator
-  observers:
-    - observer
 # Timing, label and input defaults; structural policy stays reviewed.
 policy:
   ciWaitInitialMs: 15000

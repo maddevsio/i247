@@ -50,4 +50,4 @@ roles:
   lead: { profile: default, permissions: [github.update] }
   builder: { profile: default, permissions: [github.update, work.submit] }
   inspector: { profile: default, permissions: [github.decision] }
-topology: { coordinator: lead, observers: [] }
+topology: { coordinator: lead }
