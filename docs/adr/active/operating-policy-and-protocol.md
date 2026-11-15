@@ -34,6 +34,10 @@ superseded_by: null
 
 ## Consequences
 
+- Amendment — [Policies as code](policies-as-code.md) adds versioned behavioral units, delivery and rendering.
+- Integrity — Protocol constants and mandatory checks retain the boundaries in this decision.
+
+
 - Implemented configuration — render schema metadata on demand; see [use-on-demand-configuration-references](use-on-demand-configuration-references.md).
 - Deferred policy — retain separately scoped follow-ups under #174; this migration implements no new controls.
 - Retention — deferred collection counts and evidence/history caps remain a later slice coordinated with #158.
