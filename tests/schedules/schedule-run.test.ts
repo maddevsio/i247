@@ -51,3 +51,15 @@ it('records uncertain delivery before sending and refuses automatic retry', asyn
     expect(driver.send).toHaveBeenCalledTimes(1);
   } finally { directory.remove(); }
 });
+
+it('ignores numeric observation ages in custom sensor briefs', async () => {
+  const { config, directory } = scheduleFixture('changed');
+  const driver = { send: vi.fn() };
+  const save = (age: number) => files.writeFileSync(directory.path + '/load.json', JSON.stringify({ value: 2, age_seconds: age, observed_at: age, freshness: age }));
+  try {
+    save(0);
+    await runSchedules(config, 'example', false, { driver, now: () => 0 });
+    save(60);
+    expect((await runSchedules(config, 'example', false, { driver, now: () => 10000 })).messages).toEqual([]);
+  } finally { directory.remove(); }
+});
