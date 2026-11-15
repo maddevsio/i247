@@ -1,19 +1,11 @@
 import * as files from 'node:fs';
 import { notify } from '../../src/notifications/notify.js';
-import { expect, it, vi, onTestFinished } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { notificationsSchema } from '../../src/notifications/notification-config.js';
-import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+import { notificationFixture as fixture } from '../fixtures/notification-fixture.js';
 import { scheduleRunner, runSchedules } from '../../src/schedules/schedule-run.js';
 
-function fixture() {
-  const fixture = scheduleFixture('changed');
-  onTestFinished(fixture.directory.remove);
-  Object.assign(fixture.config.roles.supervisor, { human: 'ask' });
-  fixture.config.projects.example.notifications = notificationsSchema.parse({ channels: {
-    owner: { driver: 'telegram', chatIdEnv: 'FIXTURE_CHAT', tokenEnv: 'UNSET_CREDENTIAL_REFERENCE', events: ['message', 'schedule-digest', 'sensor-alert'] },
-  } });
-  return fixture;
-}
+vi.mock('../../src/pr/pr-observation.js', async original => ({ ...await original(), githubPages: vi.fn(() => []) }));
 
 it('saves explicit notification intent before fixture delivery and permits another explicit send after success', async () => {
   const { config, directory } = fixture();

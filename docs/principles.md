@@ -113,6 +113,8 @@ remain in English. See the [configuration](../config/i247.yaml).
 
 Role `senderTag` templates label agent messages; `{N}` expands to the assignment
 alias suffix, preserving cycle and replacement (for example `REV-8-c2-2`).
+Without an assignment alias, the shared formatter removes `-{N}` and any
+remaining `{N}`, so `CRD-{N}` becomes `CRD` in both briefing and notifications.
 Project `senderNames` can override a full alias with a per-agent name. Briefings
 show the resolved tag when assigned, or the template without task context. These
 labels guide communication; trusted CLI identity still determines authority.

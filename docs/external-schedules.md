@@ -134,7 +134,11 @@ a channel selecting both events receives one message for that pass. Sensor
 
 `i247 notify --project example --role supervisor --session actual-thread-id
 --to owner --text 'Operator attention requested'` sends an explicit message with
-the configured role sender tag. The trusted startup role controls human contact:
+the configured role sender tag. The tag resolves active canonical assignments by
+trusted role/session, preserves cycle and replacement suffixes, and applies
+`senderNames`. Without a task alias, briefing and notifications share the same
+formatter fallback (`CRD-{N}` becomes `CRD`). No message payload supplies an alias.
+The trusted startup role controls human contact:
 `human: none` (including an omitted rule) refuses before saving intent or sending;
 `human: inform` and `human: ask` permit this outbound notification.
 
