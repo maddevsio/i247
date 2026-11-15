@@ -7,7 +7,7 @@ import { observedWorkflowStage, readWorkflow } from '../../src/config/workflow.j
 import { stageCommands } from '../../src/cli/stage-help.js';
 
 it.each([
-  ['config/i247.yaml', 'i247', 'implementer', 'reviewer', 'coordinator', 'implementation', 'review', 'delivery'],
+  ['examples/factory.yaml', 'example', 'implementer', 'reviewer', 'coordinator', 'implementation', 'review', 'delivery'],
   ['tests/fixtures/workflow-no-acceptor.yaml', 'compact', 'builder', 'inspector', 'lead', 'build', 'inspect', 'ship'],
 ])('derives focused verbs from %s evidence and ownership', (file, project, implementer, reviewer, coordinator, implementation, review, delivery) => {
   const config = parseConfig(parse(readFileSync(file, 'utf8')), dirname(resolve(file)));
