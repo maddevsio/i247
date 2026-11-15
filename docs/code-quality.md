@@ -15,8 +15,8 @@ with them. Shared test fixtures retain controlled filesystem, process and clock
 boundaries. The gate also requires 100% statements, branches, functions and lines
 coverage, zero duplicates, zero dead-code findings and a successful build.
 
-`make health` runs the existing jscpd dependency with `--health` and then
-`--complexity` on `src`. It prints the health score and complexity ranking and
+`make health` runs the existing jscpd dependency with `--dashboard` on the repository using
+`.jscpd-deadcode.json`, then `--complexity` on `src`. It prints the health score and complexity ranking and
 writes JSON/Markdown reports under `dist/code-quality/`. CI appends the console
 report to its summary and retains the report files with the check log. `make check`
 runs the same reports through `healthgate`. The owner's decision of 2026-11-13
@@ -51,8 +51,8 @@ are copied into disposable PATH directories by the test runner and executed as
 recorded GitHub, Git, npm and runtime-smoke process boundaries. Their imports and
 entry exports remain analyzed.
 
-The health script collects source-only raw JSON reports without applying a
-percentage threshold; `healthgate` validates and enforces all four raw counts.
+The health script collects the dashboard and source-only duplicate JSON reports
+without applying a percentage threshold; `healthgate` validates and enforces all four raw counts.
 Repository-wide duplicate and dead-code scans remain separate required checks
 with zero findings. A PR that breaks any count ceiling fixes it in that PR:
 no exceptions, debt or relaxed ceilings. To tighten after a pass, lower the
@@ -65,27 +65,20 @@ masking, mutation receipt/retry responsibilities and capacity freshness. Origina
 behavior remain compatible. The former aggregate floors and dense-file reason requirement were replaced by
 the owner's per-dimension decision in #316.
 
-## Why health and the dead-code gate differ
+## Shared dead-code definition
 
-Health's source-only analysis and the required dead-code scan have different
-inputs. Health scans `src`; `make deadcode` scans the repository with
+Health and `make deadcode` scan the whole repository with
 `.jscpd-deadcode.json`, including tests and entry exports, across unused files,
-exports, symbols, imports and members. Their dead-code percentages are therefore
-not interchangeable.
+exports, symbols, imports and members. Health reads its score, dead-code finding
+count and dead lines from one dashboard report (`jscpd-dashboard.json`); it does
+not run a second dead-code analysis. Zero gate findings therefore mean 0% dead
+code in the health headline. The detailed complexity ranking and raw duplicate
+counts still scan `src`.
 
-A source-only probe during #167 reported 3.4% dead code while the repository gate
-reported zero on the same tree. Source-only findings included the CI runner,
-runtime installer and dependency installer entry modules and APIs. These are
-invoked outside a source import graph: `Makefile` calls `ci-runner-main.ts` and
-`harness-runtime-main.ts`; `scripts/install-dependencies.sh` calls
-`install-dependencies-main.ts`. Tests also exercise the owning functions. The
-repository scan has a wider usage graph and the configured entry-export policy;
-it reports zero findings for the same code.
-
-For delivery, the authoritative analysis is `make deadcode`, whose complete
-scope and five finding categories are explicit in the committed configuration.
-The source-only health score remains useful for exploration. Do not delete
-entry points or weaken the gate to make the two reports agree.
+Previously, the source-only health scan omitted callers in tests and external
+entry points, reporting dead code despite a clean repository gate (#534).
+The shared scope fixes the misleading score without changing gate configuration
+or thresholds.
 
 ## Responsibility boundaries
 

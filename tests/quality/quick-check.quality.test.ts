@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 
-it('rejects dead-code findings and empty scans with the exact configured gate flags', () => {
+it('keeps health dead code aligned with the gate for live code, findings and empty scans', () => {
   const directory = mkdtempSync(join(tmpdir(), 'deadcode-gate-'));
   const binary = resolve('node_modules/.bin/jscpd');
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
@@ -14,8 +14,19 @@ it('rejects dead-code findings and empty scans with the exact configured gate fl
   try {
     expect(scan().status).toBe(1);
     writeFileSync(join(directory, 'package.json'), JSON.stringify({ type: 'module', main: 'main.ts' }));
-    writeFileSync(join(directory, 'main.ts'), 'export function startup() { return 1; }\nconsole.log(startup());\n');
+    writeFileSync(join(directory, 'main.ts'), 'export function startup() {\n  const first = Math.max(1, 2);\n  const second = Math.min(first, 3);\n  console.log(first, second, first + second);\n  return first + second;\n}\nconsole.log(startup());\n');
+    writeFileSync(join(directory, 'health-main.ts'), "export const entryValue = 1;\n");
+    writeFileSync(join(directory, 'probe.test.ts'), "import { entryValue } from './health-main.js';\nconsole.log(entryValue);\n");
     expect(scan().status).toBe(0);
+    const [, ...healthArgs] = scripts.health.split(' && ')[0].split(' ');
+    const health = () => {
+      const result = spawnSync(binary, healthArgs, { cwd: directory, encoding: 'utf8' });
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      return JSON.parse(readFileSync(join(directory, 'dist/code-quality/health/jscpd-dashboard.json'), 'utf8'));
+    };
+    const clean = health();
+    expect(clean.deadCode.findings).toBe(0);
+    expect(clean.health.dimensions.find((item: { id: string }) => item.id === 'dead-code').value).toBe(0);
     writeFileSync(join(directory, "main.ts"), "import { Gauge, run, spare } from './live.js';\nconsole.log(new Gauge().used(), run());\n");
     writeFileSync(join(directory, "live.ts"), "export function run() { return 1; }\nexport function spare() { return 2; }\nfunction unusedPrivate() { return 3; }\nexport class Gauge {\n  used() { return 4; }\n  stale() { return 5; }\n}\nexport function neverImported() { return 9; }\n");
     writeFileSync(join(directory, "orphan.ts"), "export const orphanValue = 7;\n");
@@ -24,6 +35,9 @@ it('rejects dead-code findings and empty scans with the exact configured gate fl
     expect(failure.status).toBe(1);
     expect(failure.stdout).toContain('orphan.ts');
     const report = JSON.parse(readFileSync(join(directory, 'dist/code-quality/deadcode/basta-report.json'), 'utf8'));
+    const measured = health();
+    expect(measured.deadCode.findings).toBe(report.findings.length);
+    expect(measured.health.dimensions.find((item: { id: string }) => item.id === 'dead-code').lines).toBe(report.statistics.deadLines);
     expect(new Set(report.findings.map((finding: { category: string }) => finding.category)))
       .toEqual(new Set(['unused-file', 'unused-export', 'unused-symbol', 'unused-import', 'unused-member']));
     expect(report.findings.some((finding: { path: string }) => finding.path === 'probe.test.ts')).toBe(true);
