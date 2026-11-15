@@ -15,9 +15,9 @@ it('keeps missing, malformed and unavailable sources unknown', () => {
   expect(coordinatorTurnRate()).toMatchObject({ turnsPerHour: null, source: null });
   expect(coordinatorTurnRate('/path/to/t3')).toMatchObject({ turnsPerHour: null });
   const read = vi.mocked(childProcess.execFileSync).mockReturnValue('bad json');
-  expect(coordinatorTurnRate('t3', 'id').reason).toContain('unavailable');
+  expect(coordinatorTurnRate('/path/to/t3', 'id').reason).toContain('unavailable');
   read.mockImplementation(() => { throw new Error('private subprocess diagnostic'); });
-  expect(coordinatorTurnRate('t3', 'id').reason).not.toContain('private');
+  expect(coordinatorTurnRate('/path/to/t3', 'id').reason).not.toContain('private');
 });
 
 it('measures a labelled lifetime average from the observed run count and creation time', () => {
@@ -25,12 +25,12 @@ it('measures a labelled lifetime average from the observed run count and creatio
   const read = vi.mocked(childProcess.execFileSync);
   const activity = { thread: { threadId: 'coordinator', runCount: 12, createdAt: '2026-11-15T10:00:00Z' }, messages: [] };
   read.mockReturnValue(JSON.stringify(activity));
-  expect(coordinatorTurnRate('t3', 'coordinator')).toMatchObject({ turnsPerHour: 6, window: 'lifetime', since: activity.thread.createdAt, until: '2026-11-15T12:00:00.000Z', runCount: 12 });
+  expect(coordinatorTurnRate('/path/to/t3', 'coordinator')).toMatchObject({ turnsPerHour: 6, window: 'lifetime', since: activity.thread.createdAt, until: '2026-11-15T12:00:00.000Z', runCount: 12 });
   activity.thread.runCount = 0;
   read.mockReturnValue(JSON.stringify(activity));
-  expect(coordinatorTurnRate('t3', 'coordinator').turnsPerHour).toBe(0);
+  expect(coordinatorTurnRate('/path/to/t3', 'coordinator').turnsPerHour).toBe(0);
   for (const createdAt of ['2026-11-15T12:00:00Z', '2026-11-16T12:00:00Z', 'invalid']) {
     read.mockReturnValue(JSON.stringify({ ...activity, thread: { ...activity.thread, createdAt } }));
-    expect(coordinatorTurnRate('t3', 'coordinator').turnsPerHour).toBeNull();
+    expect(coordinatorTurnRate('/path/to/t3', 'coordinator').turnsPerHour).toBeNull();
   }
 });

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -26,5 +26,34 @@ console.log(JSON.stringify({thread:{threadId:'coordinator',runCount:12,createdAt
     config.projects.example.scheduling.threads.coordinator = 'coordinator';
     config.projects.example.scheduling.command = [join(directory, 'missing-t3')];
     expect((await sense(config, 'example', 'coordinator-turn-rate')).sensors[0].data).toMatchObject({ turnsPerHour: null, source: 'coordinator', reason: expect.stringContaining('unavailable') });
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+
+it('resolves bare t3 from PATH first, then the HOME installation, with unknown fallback', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'i247-home-cli-'));
+  try {
+    vi.stubEnv('HOME', directory);
+    const bin = join(directory, '.t3', 'bin');
+    const pathBin = join(directory, 'path-bin');
+    mkdirSync(bin, { recursive: true });
+    mkdirSync(pathBin);
+    const install = (path: string, runCount: number) => writeFileSync(path, `#!${process.execPath}
+console.log(JSON.stringify({thread:{threadId:'coordinator',runCount:${runCount},createdAt:'2026-11-15T10:00:00Z'},messages:[]}));`, { mode: 0o755 });
+    install(join(bin, 't3'), 12);
+    install(join(pathBin, 't3'), 24);
+    vi.stubEnv('PATH', pathBin);
+    vi.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00Z'));
+    const config = configuration();
+    config.projects.example.scheduling = { command: ['t3'], threads: { coordinator: 'coordinator' }, schedules: {}, senderTag: '[test]' };
+    const read = async () => (await sense(config, 'example', 'coordinator-turn-rate')).sensors[0].data;
+    expect(await read()).toMatchObject({ turnsPerHour: 12, window: 'lifetime' });
+    vi.stubEnv('PATH', directory);
+    expect(await read()).toMatchObject({ turnsPerHour: 6, window: 'lifetime' });
+    vi.stubEnv('PATH', undefined);
+    expect(await read()).toMatchObject({ turnsPerHour: 6, window: 'lifetime' });
+    vi.stubEnv('PATH', directory);
+    rmSync(join(bin, 't3'));
+    expect(await read()).toMatchObject({ turnsPerHour: null, reason: expect.stringContaining('unavailable') });
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

@@ -139,9 +139,11 @@ missing/expired artifacts stay unknown. Existing sensor `audience`, `enabled` an
 `thresholds` settings apply to all three adapters.
 
 Coordinator turn rate uses `scheduling.command` (the T3 CLI executable and any
-prefix arguments) and `scheduling.threads.coordinator`. Use an absolute executable
-path when T3 is absent from the invoking shell's PATH. No sensor command override
-or inline script is needed; missing scheduling settings keep the rate unknown.
+prefix arguments) and `scheduling.threads.coordinator`. The sensor and scheduler
+resolve bare `t3` through PATH first, then `os.homedir()/.t3/bin/t3`. Explicit
+commands are unchanged; `scheduling.command` supports an operational override for
+unusual hosts. No sensor command override or inline script is needed; missing
+scheduling settings keep the rate unknown.
 
 This read-only adapter calls `t3 thread show --json --messages 100`.
 The installed CLI omits message timestamps, so recent turns per hour stay
