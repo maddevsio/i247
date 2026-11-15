@@ -3,6 +3,8 @@
   "name": "main path",
   "kind": "success",
   "args": [
+    "--role",
+    "coordinator",
     "github-inventory",
     "--format",
     "json",

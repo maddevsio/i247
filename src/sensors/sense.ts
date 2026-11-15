@@ -1,3 +1,4 @@
+import { timingBrief } from './timing-summary.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import { builtinSensors } from './builtin-sensors.js';
@@ -41,5 +42,5 @@ export async function sense(config: FactoryConfig, project: string, sensor?: str
 }
 
 export function renderSense(report: Awaited<ReturnType<typeof sense>>) {
-  return report.sensors.map(sensor => `${sensor.id}${sensor.actNow ? ' · ACT NOW' : ''}: ${JSON.stringify(sensor.data)}\n`).join('');
+  return report.sensors.map(sensor => `${sensor.id}${sensor.actNow ? ' · ACT NOW' : ''}: ${timingBrief(sensor.id, sensor.data) ?? JSON.stringify(sensor.data)}\n`).join('');
 }

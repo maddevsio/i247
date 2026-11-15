@@ -14,6 +14,7 @@ it.each([
   ['wrong type', 'projects.example.ci.runners', (c: ReturnType<typeof configuration>) => Object.assign(c.projects.example.ci, { runners: 'two' })],
   ['dangling role', 'projects.example.githubReadiness.decisions.review.roles[0]', (c: ReturnType<typeof configuration>) => { c.projects.example.githubReadiness!.decisions!.review.roles = ['missing']; }],
   ['missing profile', 'roles.implementer.profile', (c: ReturnType<typeof configuration>) => { c.roles.implementer.profile = 'missing'; }],
+  ['bad role path', 'roles.implementer.context[0].path', (c: ReturnType<typeof configuration>) => { c.roles.implementer.context = [{ path: 'missing-role-context.md', why: 'Read implementation guidance' }]; }],
   ['bad path', 'projects.example.context.entry', (c: ReturnType<typeof configuration>) => { c.projects.example.context.entry = 'missing.md'; }],
 ] as const)('reports actionable text and JSON for %s', async (_name, path, mutate) => {
   const directory = temporaryDirectory('config-check-');

@@ -1,3 +1,4 @@
+import { median } from './timing-summary.js';
 import { z } from 'zod';
 import { github } from '../pr/pr-observation.js';
 import { readBodyState } from '../github/github-body.js';
@@ -15,11 +16,25 @@ export function leadTime(config: FactoryConfig, project: string) {
     const state = readBodyState(issue.body ?? '', issue.html_url);
     if (!state) return [];
     const startedAt = state.execution?.startedAt ?? null;
-    const deliveredAt = state.delivery?.at ?? null;
-    const readyAt = null;
+    const delivery = state.delivery;
+    const deliveredAt = delivery ? z.object({ merged_at: z.string().nullable() }).parse(github(`repos/${repository}/pulls/${delivery.pr}`)).merged_at : null;
+    const accepted = state.decisions.filter(decision => decision.purpose === 'acceptance' && decision.verdict === 'passed'
+      && decision.sha === delivery?.sha && decision.revokedAt === null).map(decision => decision.at).sort().at(-1);
+    const readyAt = accepted ?? (delivery ? greenAt(repository, delivery.sha, config.projects[project].githubReadiness!.requiredChecks) : null);
     return [{ issue: issue.number, startedAt, readyAt, deliveredAt,
       startToReadyMs: elapsed(startedAt, readyAt), readyToDeliveredMs: elapsed(readyAt, deliveredAt), leadTimeMs: elapsed(startedAt, deliveredAt) }];
   });
   const durations = tasks.flatMap(task => task.leadTimeMs === null ? [] : [task.leadTimeMs]);
-  return { source: `https://github.com/${repository}/issues`, sampleLimit: 100, readyAtReason: 'No retained ready-to-deliver timestamp; historical readiness is unknown.', tasks, maxLeadTimeMs: durations.length ? Math.max(...durations) : null };
+  const startToReady = tasks.flatMap(task => task.startToReadyMs === null ? [] : [task.startToReadyMs]);
+  const readyToDelivered = tasks.flatMap(task => task.readyToDeliveredMs === null ? [] : [task.readyToDeliveredMs]);
+  return { medianStartToReadyMs: median(startToReady), maxStartToReadyMs: startToReady.length ? Math.max(...startToReady) : null,
+    medianReadyToDeliveredMs: median(readyToDelivered), maxReadyToDeliveredMs: readyToDelivered.length ? Math.max(...readyToDelivered) : null,
+    medianLeadTimeMs: median(durations), source: `https://github.com/${repository}/issues`, sampleLimit: 100, readyAtReason: 'Derived from delivered-head acceptance decision or successful required checks; not a readiness grant.', tasks, maxLeadTimeMs: durations.length ? Math.max(...durations) : null };
+}
+
+function greenAt(repository: string, sha: string, required: string[]) {
+  const checks = z.object({ check_runs: z.array(z.object({ name: z.string(), conclusion: z.string().nullable(), completed_at: z.string().nullable() })) })
+    .parse(github(`repos/${repository}/commits/${sha}/check-runs?per_page=100`)).check_runs;
+  const completed = required.map(name => checks.find(check => check.name === name && check.conclusion === 'success')?.completed_at);
+  return completed.length && completed.every(at => at) ? completed.sort().at(-1)! : null;
 }

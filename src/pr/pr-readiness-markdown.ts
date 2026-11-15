@@ -4,20 +4,17 @@ import { prStatus } from './pr-readiness.js';
 export const start = '<!-- project-24-7:readiness:start -->';
 export const end = '<!-- project-24-7:readiness:end -->';
 
-const cell = (value: string) => value.replace(/\b[a-f0-9]{40}\b/g, sha => sha.slice(0, 7)).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
 const references = (refs: string[]) => refs.map(prReference).join(', ');
 
 export function readinessMarkdown(status: ReturnType<typeof prStatus>): string {
-  const labels = { verified: '🟢 Verified', 'in-progress': '🟡 In progress', failed: '🔴 Failed' };
-  const rows = status.body.acRows.map(row => `| ${row.id} | ${labels[row.status]} | ${references(row.evidence) || 'Pending'} | ${cell(row.remaining)} |`);
+  const rows = status.body.acRows.filter(row => row.evidence.length).map(row => `- ${row.id}: ${references(row.evidence)}`);
   const final = ['ci', 'review', 'decision'].map((source, index) => {
     const gates = status.finalChecks.filter(row => row.source === source);
     const passed = gates.length > 0 && gates.every(row => row.passed);
     return `- [${passed ? 'x' : ' '}] ${['Full CI green on exact head', 'Independent review passed', 'Product acceptance passed'][index]}${passed ? ` (${references(gates.flatMap(row => row.refs))})` : ''}`;
   });
   return ['## Summary', '', status.body.summary || 'Implementation pending.', '', `Closes #${status.body.issue}`, '',
-    '## Readiness', '', `Candidate: ${prReference(`https://github.com/${status.repository}/commit/${status.head}`)}`, '',
-    '| Criterion | Status | Evidence | Remaining work / owner |', '| --- | --- | --- | --- |', ...rows, '',
+    '## Evidence', '', `Candidate: ${prReference(`https://github.com/${status.repository}/commit/${status.head}`)}`, '', ...rows, '',
     '## Notes', '', status.body.notes || 'None.', '', '## Final acceptance', '', ...final, ''].join('\n');
 }
 

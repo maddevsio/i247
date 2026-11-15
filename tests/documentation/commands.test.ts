@@ -54,5 +54,5 @@ it('validates every chained command while preserving quoted separators', () => {
   expect(errors('i247 help&&i247 invented;make broken|i247 invented-again', ['check'], true)).toEqual([
     'Unknown i247 verb: invented', 'Unknown Make target: broken', 'Unknown i247 verb: invented-again',
   ]);
-  expect(errors("i247 task-new --project example --role coordinator --session worker --title 'a; i247 invented # text' --input-file task.md --priority medium && make check", ['check'], true)).toEqual([]);
+  expect(errors("i247 task-new --state auto --project example --role coordinator --session worker --title 'a; i247 invented # text' --input-file task.md --priority medium && make check", ['check'], true)).toEqual([]);
 });

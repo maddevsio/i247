@@ -66,7 +66,7 @@ it.each(['heading', 'quality', 'header'])('reports actionable task-new %s errors
     const input = join(directory.path, 'task.md');
     const sections = '## Problem / goal\nGoal\n## In scope\nScope\n## Out of scope\nOther\n## Acceptance criteria\n- [ ] **AC-01** — Tests pass.';
     writeFileSync(input, failure === 'heading' ? sections.replace('## Out of scope', '## Start condition') : failure === 'header' ? '| Wrong | Header |\n' + sections : sections);
-    const result = await invokeMain(['task-new', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--priority', 'medium', '--input-file', input, '--dry-run']);
+    const result = await invokeMain(['task-new', '--state', 'auto', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--priority', 'medium', '--input-file', input, '--dry-run']);
     expectSingleRefusal(result);
     expect(result.stderr).toContain(failure === 'heading' ? 'found ## Start condition; expected order:' : failure === 'header' ? 'no header or preamble' : 'Final quality criterion must require make check and CI check green on the head SHA; independent review');
   } finally { directory.remove(); }
@@ -79,7 +79,7 @@ it.each(['json', 'config'])('refuses invalid %s input with complete selectors th
     const missing = join(directory.path, 'missing.yaml');
     writeFileSync(input, '{"action":');
     const args = ['--config', failure === 'config' ? missing : fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'test', '--input-file', input,
-      ...(failure === 'config' ? ['task-new', '--title', 'Task', '--dry-run'] : ['github-call', 'github.update'])];
+      ...(failure === 'config' ? ['task-new', '--state', 'auto', '--title', 'Task', '--dry-run'] : ['github-call', 'github.update'])];
     const result = await invokeMain([...args]);
     expectSingleRefusal(result);
     expect(result.stderr).toBe(failure === 'json'

@@ -2,14 +2,23 @@ import { ciModeSchema } from '../ci/ci-evidence.js';
 import { markdownEncoding } from './markdown-input.js';
 import { outputFormats } from './cli-formats.js';
 import { schemaFlags } from './command-schema.js';
-import { commandCatalog } from './command-catalog.js';
+import { loadConfig } from '../config/config-file.js';
+import { commandCatalog, roleCommands } from './command-catalog.js';
 import { VerbRefusal } from './verb-refusal.js';
 
 /** Parameter names live with the verb catalog; execution retains owning validators. */
-export function cliHelp(command: string | undefined): string {
-  if (!command || command === 'help') return ['i247 <verb> --flag value', ...commandCatalog.map(entry => `  i247 ${entry.name} ${schemaFlags(entry.name)}  ${entry.description}`), 'Use i247 <verb> --help for parameters. Repository checks: make setup | check'].join('\n') + '\n';
+export function helpCatalog(values: Record<string, string | boolean | undefined>) {
+  if (!values.role || values.all) return commandCatalog;
+  if (!values.config) throw new VerbRefusal('Role-scoped help requires --config');
+  const config = loadConfig(String(values.config));
+  const names = roleCommands(config, String(values.role)).map(entry => entry.command.slice(5));
+  return commandCatalog.filter(entry => names.includes(entry.name));
+}
+
+export function cliHelp(command: string | undefined, values: Record<string, string | boolean | undefined> = {}): string {
+  if (!command || command === 'help') return ['i247 <verb> --flag value', ...helpCatalog(values).map(entry => `  i247 ${entry.name} ${schemaFlags(entry.name)}  ${entry.description}`), 'Use --role ROLE for focused tools; --all for the full list. Start with briefing, then task-status for the current stage and next action. Use i247 <verb> --help for parameters. Repository checks: make setup | check'].join('\n') + '\n';
   const entry = commandCatalog.find(entry => entry.name === command);
   if (!entry) throw new VerbRefusal('Unknown command; use i247 --help');
   const markdown = markdownEncoding(command);
-  return `i247 ${entry.name} ${schemaFlags(entry.name)}\n${entry.description}\n${command === 'ci-status' ? `  --mode ${ciModeSchema.options.join('|')}  CI identity (default follows delivery policy)\n` : ''}  --format ${outputFormats(entry.name).join('|')}  Select output format\n  --input file.json|file.md|-  Whole request from JSON or Markdown (use - for stdin); role/session stay startup flags\n  --input-format json|markdown  Override input detection\n${markdown ? `  Markdown body field: ${markdown.bodyField}\nExample (role/session stay startup flags):\n${markdown.example}` : ''}  --schema  Print input and output JSON Schema\n  --quiet  Suppress progress on stderr\n  --help  Show this help\n`;
+  return `i247 ${entry.name} ${schemaFlags(entry.name)}\n${entry.description}\n${command === 'ci-status' ? `  --mode ${ciModeSchema.options.join('|')}  CI identity (default follows delivery policy)\n` : ''}  --format ${outputFormats(entry.name).join('|')}  Select output format\n  --input file.json${markdown ? '|file.md' : ''}|-  Whole request from JSON${markdown ? ' or Markdown' : ''} (use - for stdin); role/session stay startup flags\n  --input-format json|markdown  Override input detection\n${markdown ? `  Markdown body field: ${markdown.bodyField}\nExample (role/session stay startup flags):\n${markdown.example}` : ''}  --schema  Print input and output JSON Schema\n  --quiet  Suppress progress on stderr\n  --help  Show this help\n`;
 }
