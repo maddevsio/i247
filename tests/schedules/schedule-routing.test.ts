@@ -6,7 +6,7 @@ import { notificationsSchema } from '../../src/notifications/notification-config
 it('delivers owner changed digests and rising alerts through the default channel driver at a controlled HTTP boundary', async () => {
   const { config, directory, set } = scheduleFixture('changed');
   config.projects.example.notifications = notificationsSchema.parse({ channels: {
-    telegram: { driver: 'telegram', target: 'owner-chat', tokenEnv: 'OPERATIONAL_REFERENCE', events: ['schedule-digest', 'sensor-alert'] },
+    telegram: { driver: 'telegram', chatIdEnv: 'FIXTURE_CHAT', tokenEnv: 'OPERATIONAL_REFERENCE', events: ['schedule-digest', 'sensor-alert'] },
   } });
   config.projects.example.scheduling!.schedules.quota.audience = ['owner'];
   config.projects.example.sensors!.load.audience = ['owner'];
@@ -19,7 +19,7 @@ it('delivers owner changed digests and rising alerts through the default channel
     await runSchedules(config, 'example', false, { now: () => 10000 });
     expect(http).toHaveBeenCalledTimes(2);
     const bodies = http.mock.calls.map(([, init]) => JSON.parse(init!.body as string));
-    expect(bodies[0]).toMatchObject({ chat_id: 'owner-chat', text: expect.stringContaining('[i247 scheduler]') });
+    expect(bodies[0]).toMatchObject({ chat_id: 'FIXTURE_CHAT', text: expect.stringContaining('[i247 scheduler]') });
     expect(bodies[1].text).toContain('act-now=yes');
     set(9);
     config.projects.example.sensors!.load.audience = ['coordinator'];

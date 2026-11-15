@@ -10,7 +10,7 @@ function fixture() {
   onTestFinished(fixture.directory.remove);
   Object.assign(fixture.config.roles.supervisor, { human: 'ask' });
   fixture.config.projects.example.notifications = notificationsSchema.parse({ channels: {
-    owner: { driver: 'telegram', target: 'owner-chat', tokenEnv: 'UNSET_CREDENTIAL_REFERENCE', events: ['message', 'schedule-digest', 'sensor-alert'] },
+    owner: { driver: 'telegram', chatIdEnv: 'FIXTURE_CHAT', tokenEnv: 'UNSET_CREDENTIAL_REFERENCE', events: ['message', 'schedule-digest', 'sensor-alert'] },
   } });
   return fixture;
 }
@@ -35,7 +35,7 @@ it('rejects unknown selectors and absent message channels before delivery', asyn
   await expect(notify(config, 'example', 'missing', 's', 'text')).rejects.toThrow('Unknown role');
   delete config.projects.example.notifications;
   await expect(notify(config, 'example', 'supervisor', 's', 'text')).rejects.toThrow('No owner channel');
-  config.projects.example.notifications = notificationsSchema.parse({ channels: { alert: { driver: 'telegram', target: 'chat', tokenEnv: 'REF', events: ['sensor-alert'] } } });
+  config.projects.example.notifications = notificationsSchema.parse({ channels: { alert: { driver: 'telegram', chatIdEnv: 'FIXTURE_CHAT', tokenEnv: 'REF', events: ['sensor-alert'] } } });
   await expect(notify(config, 'example', 'supervisor', 's', 'text')).rejects.toThrow('No owner channel');
 });
 

@@ -108,17 +108,21 @@ notifications:
   channels:
     owner-telegram:
       driver: telegram
-      target: '123456789'
+      chatIdEnv: I247_TELEGRAM_CHAT
       tokenEnv: I247_TELEGRAM_TOKEN
       events: [schedule-digest, sensor-alert, message]
 ```
 
-Choose exactly one reference: `tokenEnv` names an environment variable, or
+Choose exactly one credential reference: `tokenEnv` names an environment variable, or
 `tokenFile` names a UTF-8 file containing the credential (surrounding whitespace
 is trimmed). For example, replace the `tokenEnv` line with
 `tokenFile: ~/.config/i247/telegram.token`. A `~/` prefix expands through
 `os.homedir()` for the invoking user; other paths are used as supplied.
-Provide the environment variable or file through your operational secret tooling. Never place its value in config, command arguments,
+The chat ID is personal data: use exactly one `chatIdEnv` or `chatIdFile`
+reference, never an inline `target`. For example, replace `chatIdEnv` with
+`chatIdFile: ~/.config/i247/telegram.chat`. Chat files use the same home expansion,
+whitespace trimming and sanitized errors as credential files.
+Provide both values through your operational secret tooling. Never place its value in config, command arguments,
 fixtures or the repository. The driver calls [Telegram Bot API sendMessage](https://core.telegram.org/bots/api#sendmessage).
 It sends plain text and has no inbound reply handler.
 
@@ -171,3 +175,10 @@ change lands. Replace the trial config path with the tracked config path:
 
 A dry run shows a supervisor alert only when a configured sensor threshold is
 crossed; silence below threshold is expected. It does not prove live delivery.
+
+
+The tracked owner Telegram channel uses only `tokenFile` and `chatIdFile`
+references. Owner quota digests and startup-friction threshold alerts are enabled.
+AC-02 remains pending: after landing, the supervisor runs the primary runtime
+and records receipt of one quota digest and one test alert. Fixture tests and
+dry runs never read either operational file and do not establish live delivery.

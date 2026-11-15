@@ -21,14 +21,16 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
   try {
     const pass = () => runSchedules(config, 'i247', true, { driver: { send }, now: () => 0 });
     const quiet = await pass();
-    expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'coordinator']);
+    expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'coordinator', 'owner']);
     expect(quiet.messages.every(row => row.message.includes('automated, no agent, no LLM tokens] i247 · quotas'))).toBe(true);
     matches = 31;
     const crossed = await pass();
-    expect(crossed.messages).toHaveLength(3);
-    expect(crossed.messages[2]).toMatchObject({ role: 'supervisor', threadId: config.projects.i247.supervisor!.threadId, status: 'dry-run' });
-    expect(crossed.messages[2].message).toContain('i247 · act-now');
-    expect(crossed.messages[2].message).toContain('act-now=yes');
+    expect(crossed.messages).toHaveLength(5);
+    expect(crossed.messages[3]).toMatchObject({ role: 'supervisor', threadId: config.projects.i247.supervisor!.threadId, status: 'dry-run' });
+    expect(crossed.messages[3].message).toContain('i247 · act-now');
+    expect(crossed.messages[3].message).toContain('act-now=yes');
+    expect(crossed.messages[4]).toMatchObject({ role: 'owner', threadId: 'owner', status: 'dry-run' });
+    expect(config.projects.i247.notifications!.channels['owner-telegram']).toMatchObject({ tokenFile: '~/.config/i247/telegram.token', chatIdFile: '~/.config/i247/telegram.chat' });
     expect(send).not.toHaveBeenCalled();
     expect(existsSync(directory.path + '/.state/schedule.json')).toBe(false);
   } finally { directory.remove(); }

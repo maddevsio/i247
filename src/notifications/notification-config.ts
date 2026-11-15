@@ -1,14 +1,17 @@
 import { z } from 'zod';
 
 export const notificationEvent = z.enum(['schedule-digest', 'sensor-alert', 'message']);
+const environment = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).describe('Environment variable NAME; never the private value.');
+const file = z.string().trim().min(1).describe('Private value file path; ~/ expands using the invoking user home directory.');
 const channel = z.strictObject({
   driver: z.literal('telegram').describe('Outbound delivery implementation.'),
-  target: z.string().trim().min(1).describe('Telegram chat ID or channel username.'),
   events: z.array(notificationEvent).min(1).describe('Events delivered to the owner.'),
 });
 export const notificationsSchema = z.strictObject({
   channels: z.record(z.string().min(1), z.union([
-    channel.extend({ tokenEnv: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).describe('Environment variable NAME containing the bot credential; never its value.') }),
-    channel.extend({ tokenFile: z.string().trim().min(1).describe('Credential file path; ~/ expands using the invoking user home directory. Never the credential value.') }),
+    channel.extend({ tokenEnv: environment, chatIdEnv: environment }),
+    channel.extend({ tokenEnv: environment, chatIdFile: file }),
+    channel.extend({ tokenFile: file, chatIdEnv: environment }),
+    channel.extend({ tokenFile: file, chatIdFile: file }),
   ])),
-}).describe('Owner notification channels; select exactly one credential reference, resolved only at send time.');
+}).describe('Owner channels; select exactly one reference each for bot credential and chat ID. Values resolve only at send time.');

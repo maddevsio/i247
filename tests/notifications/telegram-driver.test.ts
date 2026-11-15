@@ -9,40 +9,44 @@ import { notificationsSchema } from '../../src/notifications/notification-config
 import { configuration } from '../fixtures/config-fixture.js';
 
 vi.mock('node:os', { spy: true });
-
 const message = { role: 'owner', threadId: 'owner', message: 'Fixture alert' };
 
-it('reads a temporary credential file only at send time, trims it, and redacts transport errors', async () => {
+it('reads both private values at send time from temporary files, trims them and redacts transport errors', async () => {
   const directory = temporaryDirectory('telegram-reference-');
-  const path = directory.path + '/credential';
+  const tokenFile = directory.path + '/credential';
+  const chatIdFile = directory.path + '/chat';
   const credential = randomUUID();
+  const chat = randomUUID();
   const http = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('{"ok":true}'));
-  const driver = telegramDriver('fixture-chat', { tokenFile: path }, http);
-  // This generated fixture is never the operational credential file.
-  writeFileSync(path, `  ${credential}\n`, { mode: 0o600 });
+  const driver = telegramDriver({ tokenFile, chatIdFile }, http);
+  // Generated fixture contents only; neither operational file is accessed.
+  writeFileSync(tokenFile, `  ${credential}\n`, { mode: 0o600 });
+  writeFileSync(chatIdFile, `  ${chat}\n`, { mode: 0o600 });
   try {
     await driver.send(message);
     expect(http.mock.calls[0][0]).toBe(`https://api.telegram.org/bot${credential}/sendMessage`);
-    http.mockRejectedValueOnce(new Error(`transport URL includes ${credential}`));
+    expect(JSON.parse(http.mock.calls[0][1]!.body as string)).toEqual({ chat_id: chat, text: message.message });
+    http.mockRejectedValueOnce(new Error(`transport includes ${credential} and ${chat}`));
     await expect(driver.send(message)).rejects.toThrow(/^Telegram delivery failed; outcome unknown \(no automatic retry\)$/);
   } finally { directory.remove(); }
 });
 
-it('expands ~/ through homedir and routes file references through the configured channel driver', async () => {
+it('expands both ~/ references through homedir and the configured channel driver', async () => {
   const directory = temporaryDirectory('telegram-home-');
   const home = vi.spyOn(os, 'homedir').mockReturnValue(directory.path);
   const http = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"ok":true}'));
   vi.stubGlobal('fetch', http);
-  const credential = randomUUID();
   const config = configuration();
   config.projects.example.notifications = notificationsSchema.parse({ channels: {
-    fixture: { driver: 'telegram', target: 'fixture-chat', tokenFile: '~/credential', events: ['message'] },
+    fixture: { driver: 'telegram', tokenFile: '~/credential', chatIdFile: '~/chat', events: ['message'] },
   } });
-  writeFileSync(directory.path + '/credential', credential, { mode: 0o600 });
+  writeFileSync(directory.path + '/credential', randomUUID(), { mode: 0o600 });
+  const chat = randomUUID();
+  writeFileSync(directory.path + '/chat', chat, { mode: 0o600 });
   try {
     await notificationDriver(config, 'example', ['message']).send(message);
-    expect(home).toHaveBeenCalledOnce();
-    expect(http.mock.calls[0][0]).toBe(`https://api.telegram.org/bot${credential}/sendMessage`);
+    expect(home).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(http.mock.calls[0][1]!.body as string).chat_id).toBe(chat);
   } finally { vi.unstubAllGlobals(); home.mockRestore(); directory.remove(); }
 });
 
@@ -50,18 +54,24 @@ it('refuses missing, unreadable and empty fixture files without HTTP calls or ra
   const directory = temporaryDirectory('telegram-read-failure-');
   const http = vi.fn<typeof fetch>();
   const empty = directory.path + '/empty';
+  const valid = directory.path + '/valid';
   writeFileSync(empty, ' \n', { mode: 0o600 });
+  writeFileSync(valid, randomUUID(), { mode: 0o600 });
   try {
-    for (const tokenFile of [directory.path + '/missing', directory.path, empty]) {
-      await expect(telegramDriver('fixture-chat', { tokenFile }, http).send(message)).rejects.toThrow(/^Cannot read notification credential file \(missing, unreadable or empty\)$/);
+    for (const path of [directory.path + '/missing', directory.path, empty]) {
+      await expect(telegramDriver({ tokenFile: path, chatIdFile: valid }, http).send(message)).rejects.toThrow(/^Cannot read notification credential file \(missing, unreadable or empty\)$/);
+      await expect(telegramDriver({ tokenFile: valid, chatIdFile: path }, http).send(message)).rejects.toThrow(/^Cannot read notification chat ID file \(missing, unreadable or empty\)$/);
     }
     expect(http).not.toHaveBeenCalled();
   } finally { directory.remove(); }
 });
 
-it('requires exactly one credential reference per channel', () => {
-  const channel = { driver: 'telegram', target: 'fixture-chat', events: ['message'] };
-  for (const reference of [{}, { tokenFile: '' }, { tokenEnv: 'REFERENCE', tokenFile: '/fixture/path' }]) {
-    expect(notificationsSchema.safeParse({ channels: { fixture: { ...channel, ...reference } } }).success).toBe(false);
+it('requires exactly one reference each for credential and chat ID, with no inline target', () => {
+  const channel = { driver: 'telegram', events: ['message'] };
+  const parse = (references: object) => notificationsSchema.safeParse({ channels: { fixture: { ...channel, ...references } } }).success;
+  for (const token of [{ tokenEnv: 'REFERENCE' }, { tokenFile: '/fixture/token' }]) {
+    for (const chat of [{ chatIdEnv: 'CHAT_REFERENCE' }, { chatIdFile: '/fixture/chat' }]) expect(parse({ ...token, ...chat })).toBe(true);
+    for (const chat of [{}, { chatIdFile: '' }, { chatIdEnv: 'CHAT_REFERENCE', chatIdFile: '/fixture/chat' }, { target: 'fixture-inline-target' }]) expect(parse({ ...token, ...chat })).toBe(false);
   }
+  for (const token of [{}, { tokenFile: '' }, { tokenEnv: 'REFERENCE', tokenFile: '/fixture/token' }]) expect(parse({ ...token, chatIdEnv: 'CHAT_REFERENCE' })).toBe(false);
 });
