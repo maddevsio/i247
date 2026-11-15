@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
 import * as processes from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -89,4 +90,14 @@ it.each(['changed', 'verify-error'])('rejects Codex %s after a rate-limit failur
     else ownerNativeQuotaFixture.codexReply(value);
   };
   expect((await ownerCapacityCodex.collectCodex()).quota).toMatchObject({ reason: kind === 'changed' ? 'credential_changed' : 'rpc_error', observed_at: null, pools: [] });
+});
+
+it('starts Codex from HOME with minimal PATH without requiring a shell', async () => {
+  const home = ownerNativeQuotaFixture.nativeState.directory;
+  vi.stubEnv('HOME', home);
+  vi.stubEnv('PATH', home + '/minimal');
+  mkdirSync(home + '/.local/bin', { recursive: true });
+  writeFileSync(home + '/.local/bin/codex', '', { mode: 0o755 });
+  expect((await ownerCapacityCodex.collectCodex()).quota.status).toBe('available');
+  expect(processes.spawn).toHaveBeenCalledWith(home + '/.local/bin/codex', ['app-server', '--listen', 'stdio://'], expect.objectContaining({ env: expect.objectContaining({ PATH: home + '/minimal' }) }));
 });

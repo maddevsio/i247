@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { capacityResultSchema, externalCapacitySchema, type CapacitySnapshot } from './capacity-schema.js';
 import { current } from './capacity-freshness.js';
+import { cliCommand } from '../runtime/cli-command.js';
 
 type Snapshot = CapacitySnapshot & { detail?: string };
 
@@ -26,7 +27,8 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>, freshMill
   delete env.MAKELEVEL;
   let result;
   try {
-    result = spawnSync(source.command[0], source.command.slice(1), {
+    const command = cliCommand(source.command);
+    result = spawnSync(command[0], command.slice(1), {
       env, cwd: source.cwd, encoding: 'utf8', timeout: 30000, maxBuffer: 65536, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch {

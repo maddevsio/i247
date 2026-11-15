@@ -52,11 +52,18 @@ accepts whole seconds from 1 to 999999. Each schedule still enforces its own
 minimum interval. Passes never overlap; a pass longer than the tick is followed
 by the next pass immediately. Ctrl+C / SIGTERM finishes the active pass and
 releases the lock. Observation failures are logged to stderr and the loop
-continues on its next tick. Uncertain sends still require the reconciliation below;
-continuing the loop does not retry them. `--dry-run` can also be used with the loop.
+continues on its next tick. Uncertain digest sends log a notice and retry at the next due interval;
+a duplicate digest is possible. `--dry-run` can also be used with the loop.
 
-Use absolute executable paths in `scheduling.command` and sensor `command`
-arrays, including provider adapters. Locate them in your authenticated interactive
+Bare `t3`, `codex` and `claude` commands resolve from PATH first, then the standard
+T3 directory (`~/.t3/bin/t3`), `~/.local/bin`, npm's configured prefix
+(`npm_config_prefix` / `NPM_CONFIG_PREFIX`, default `~/.npm-global`), and the
+running Node executable's directory. npm prefixes support both `bin` and root
+executable layouts. Native Codex capacity collection uses the same resolver.
+An explicit path or argv override remains authoritative.
+
+Use absolute executable paths for other `scheduling.command` and sensor `command`
+arrays. Locate them in your authenticated interactive
 shell (`command -v t3`, `command -v node`; PowerShell: `Get-Command t3,node`).
 For a Node CLI, use `["/absolute/node", "/absolute/cli.mjs"]`; on Windows use
 `["C:/Program Files/nodejs/node.exe", "C:/absolute/cli.mjs"]` instead of a shell
@@ -86,12 +93,10 @@ one pass, exits nonzero on failure, and refuses `--tick-seconds`.
 State lives in the project's ignored `.state/schedule.json`; the directory lock
 `.state/schedule.lock` is held for the loop lifetime and refuses a second loop or concurrent one-pass run. A completed observation prevents
 repeated unchanged digests, including after process restart. A send intent is
-persisted before the CLI runs. A failed/interrupted send has an unknown outcome:
-subsequent passes refuse that recipient until an operator reconciles it. Inspect
-the target thread and state, then explicitly clear `failed` if delivery occurred,
-or remove that recipient's state entry to request a new observation/send. This
-may duplicate an already delivered message; exactly-once external execution is
-not claimed. Stop the timer before editing state. After an abandoned process,
+persisted before the CLI runs. A failed/interrupted send has an unknown outcome.
+The next due interval retries the digest and logs a notice, even if the sensor
+data is unchanged. No state reset is needed. This may duplicate an already
+delivered message; exactly-once external execution is not claimed. After an abandoned process,
 verify no pass is running before removing its lock directory.
 
 The one-hour live quota delivery trial to supervisor and coordinator (issue #441,
