@@ -10,4 +10,4 @@ export const schedulingSchema = z.strictObject({
     audience: z.array(z.string().min(1)).min(1).describe('Roles receiving this digest.'),
     condition: z.enum(['threshold', 'changed']).describe('Send on entering act-now, or changed sensor data.'),
   })),
-}).describe('One-pass external timer delivery; no daemon or automatic retries.');
+}).describe('Sensor digest delivery for schedule run or loop; uncertain sends require explicit reconciliation.');

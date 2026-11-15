@@ -41,23 +41,33 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   return { ...message, status: 'sent' as const };
 }
 
-/** One pass only. Persist intent before a send; an uncertain send needs operator reconciliation. */
-export async function runSchedules(config: FactoryConfig, project: string, dryRun = false, dependencies: Dependencies = {}) {
+/** Own the existing lock across one pass or an entire foreground loop. */
+export function scheduleRunner(config: FactoryConfig, project: string, dryRun = false, dependencies: Dependencies = {}) {
   const target = config.projects[project];
   if (!target) throw new VerbRefusal('Unknown project');
   const scheduling = target.scheduling;
   if (!scheduling) throw new VerbRefusal('Project has no scheduling configuration');
   const store = scheduleStore(target.root);
   store.lock();
-  try {
-    const context = { state: store.read(), store, now: (dependencies.now ?? Date.now)(), dryRun, driver: dependencies.driver ?? t3CliDriver(scheduling.command) };
-    const messages: Delivery[] = [];
-    for (const [id, settings] of Object.entries(scheduling.schedules)) {
-      for (const role of new Set(settings.audience)) {
-        const result = await runAudience(config, project, id, settings, role, context);
-        if (result) messages.push(result);
+  return {
+    release: store.release,
+    async pass() {
+      const context = { state: store.read(), store, now: (dependencies.now ?? Date.now)(), dryRun, driver: dependencies.driver ?? t3CliDriver(scheduling.command) };
+      const messages: Delivery[] = [];
+      for (const [id, settings] of Object.entries(scheduling.schedules)) {
+        for (const role of new Set(settings.audience)) {
+          const result = await runAudience(config, project, id, settings, role, context);
+          if (result) messages.push(result);
+        }
       }
-    }
-    return { version: 1, kind: 'schedule', project, dryRun, messages };
-  } finally { store.release(); }
+      return { version: 1, kind: 'schedule', project, dryRun, messages };
+    },
+  };
+}
+
+/** Persist intent before a send; an uncertain send needs operator reconciliation. */
+export async function runSchedules(config: FactoryConfig, project: string, dryRun = false, dependencies: Dependencies = {}) {
+  const runner = scheduleRunner(config, project, dryRun, dependencies);
+  try { return await runner.pass(); }
+  finally { runner.release(); }
 }
