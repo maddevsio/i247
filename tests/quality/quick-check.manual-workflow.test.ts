@@ -122,7 +122,6 @@ it('omits the SHA on main pushes and preserves short head dispatch titles', () =
 
 it('cleans the retained launcher install after failed jobs and reports disk without gating', () => {
   const job = parse(readFileSync('.github/workflows/check.yml', 'utf8')).jobs.check;
-  expect(job.env.TMPDIR).toBe('${{ runner.temp }}');
   const notice = job.steps.find((step: { name: string }) => step.name === 'Free disk before checks');
   expect(notice['continue-on-error']).toBe(true);
   const cleanup = job.steps.at(-1);
@@ -131,9 +130,10 @@ it('cleans the retained launcher install after failed jobs and reports disk with
   try {
     const retained = join(temp.path, 'i247-package-test');
     mkdirSync(join(retained, 'prefix/node_modules'), { recursive: true });
-    const env = { ...process.env, RUNNER_TEMP: temp.path, RUNNER_NAME: 'fixture-runner', I247_PACKAGE_TEMP: retained };
+    const env = { ...process.env, RUNNER_TEMP: temp.path, RUNNER_NAME: 'fixture-runner', I247_PACKAGE_TEMP: retained, GITHUB_ENV: join(temp.path, 'github-env') };
     const before = spawnSync('bash', ['-e', '-c', notice.run], { env, encoding: 'utf8' });
     expect(before.status).toBe(0);
+    expect(readFileSync(env.GITHUB_ENV, 'utf8')).toBe(`TMPDIR=${temp.path}\n`);
     expect(before.stdout).toMatch(/::notice::Free disk before checks on fixture-runner = \d+ KiB/);
     const result = spawnSync('bash', ['-e', '-c', cleanup.run], { env, encoding: 'utf8' });
     expect(result.status).toBe(0);
