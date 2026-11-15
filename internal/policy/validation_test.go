@@ -177,15 +177,9 @@ func TestLexicalPolicyOrdering(t *testing.T) {
 	a.ID, b.ID = "a", "b"
 	input := inputFor(a)
 	input.Units = []Unit{b, a}
-	result, err := Resolve(input)
-	if err != nil || result.Selected[0].ID != "a" {
-		t.Fatalf("%+v %v", result, err)
-	}
+	_ = requireFirst(t, input, "a")
 	input.Units[0].Order = -1
-	result, err = Resolve(input)
-	if err != nil || result.Selected[0].ID != "b" {
-		t.Fatalf("%+v %v", result, err)
-	}
+	_ = requireFirst(t, input, "b")
 }
 
 func TestBudgetErrorMessage(t *testing.T) {
@@ -199,8 +193,17 @@ func TestMandatoryPrecedesOptional(t *testing.T) {
 	mandatory.ID, mandatory.Mandatory, optional.ID = "mandatory", true, "optional"
 	input := inputFor(mandatory)
 	input.Units = []Unit{mandatory, optional}
+	_ = requireFirst(t, input, "mandatory")
+}
+
+func requireFirst(t *testing.T, input Input, id string) Result {
+	t.Helper()
 	result, err := Resolve(input)
-	if err != nil || result.Selected[0].ID != "mandatory" {
-		t.Fatalf("%+v %v", result, err)
+	if err != nil {
+		t.Fatal(err)
 	}
+	if len(result.Selected) == 0 || result.Selected[0].ID != id {
+		t.Fatalf("expected %s first: %+v", id, result)
+	}
+	return result
 }

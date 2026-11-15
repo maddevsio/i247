@@ -128,26 +128,16 @@ func validateExpiry(expiry *Expiry) error {
 }
 
 func validatePoint(delivery Delivery) error {
-	switch delivery.Point {
-	case Briefing:
-	case Turn:
-		if len(delivery.Verbs) == 0 {
-			return fmt.Errorf("turn requires verbs")
-		}
-	case StageEntry:
-		if len(delivery.Stages) == 0 {
-			return fmt.Errorf("stage-entry requires stages")
-		}
-	case Schedule:
-		if len(delivery.Schedules) == 0 {
-			return fmt.Errorf("schedule requires schedules")
-		}
-	case Event:
-		if len(delivery.Events) == 0 {
-			return fmt.Errorf("event requires events")
-		}
-	default:
+	if delivery.Point == Briefing {
+		return nil
+	}
+	selectors := map[Point][]string{Turn: delivery.Verbs, StageEntry: delivery.Stages, Schedule: delivery.Schedules, Event: delivery.Events}
+	selected, ok := selectors[delivery.Point]
+	if !ok {
 		return fmt.Errorf("unknown delivery point")
+	}
+	if len(selected) == 0 {
+		return fmt.Errorf("%s requires selectors", delivery.Point)
 	}
 	return nil
 }
