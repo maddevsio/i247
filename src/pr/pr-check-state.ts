@@ -25,8 +25,8 @@ function checkCandidate(config: ReadinessConfig, number: number, completedJobs: 
     blockers: [{ criterion: 'Expected candidate SHA is stale', owner: config.bodyWriter, next: 'Reconcile the authorized exact candidate; do not deliver this revision' }] };
   const beforeBody = observed.pull.body ?? '';
   try { replaceReadiness(beforeBody, beforeBody); }
-  catch { return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
-    blockers: [{ criterion: 'Malformed managed table', owner: config.bodyWriter, next: 'Use guarded prose cleanup with the current body hash, then retry pr-check' }] }; }
+  catch (error) { return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
+    blockers: [{ criterion: 'Malformed managed table', owner: config.bodyWriter, next: `${(error as Error).message}. Use guarded prose cleanup with the current body hash, then retry pr-check` }] }; }
   const initialCi = observeCi(config, observed, completedJobs, observations);
   const initial = prStatus(config, observed, initialCi);
   const priorCurrent = beforeBody === readinessMarkdown(initial);

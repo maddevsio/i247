@@ -71,6 +71,12 @@ Reads remain available from development checkouts. Runtime activation records
 the smoke-verified revision;
 old installations need an explicit runtime update before publishing.
 
+Keep short PR context in Summary and Notes. Put long explanations and operator-facing
+instructions (such as cleanup commands) in an issue comment and link it from Notes.
+The publisher refuses extra PR sections: move their content to Notes or an issue
+comment before retrying publication. The four PR sections are Summary, Evidence,
+Notes and Final acceptance; Readiness lives in the managed issue block.
+
 Managed metadata preserves unknown fields when reading and rewriting records. A newer
 `schemaVersion` can be observed, but any rewrite refuses with
 `metadata written by a newer factory; update the runtime`. Update the runtime rather
