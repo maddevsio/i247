@@ -150,7 +150,8 @@
           },
           "delivery": {
             "freshness": "head-contains-base"
-          }
+          },
+          "sinking": {}
         }
       },
       "profiles": {

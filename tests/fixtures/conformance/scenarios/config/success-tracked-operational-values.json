@@ -17,7 +17,8 @@
       "projects": {
         "example": {
           "root": ".",
-          "context": {}
+          "context": {},
+          "sinking": {}
         }
       },
       "profiles": {
