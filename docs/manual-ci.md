@@ -68,6 +68,10 @@ is never interrupted. It cannot reserve a runner already occupied by ordinary wo
 
 `ci-dispatch --lane candidate` sends `runner_lane=candidate`; an omitted lane is
 ordinary. `deliver-queue` uses the delivery lane for its selected candidate.
+Ordinary merge runs verify the checked-out merge, ordered parents and recomputed
+tree against their dispatched `expected_merge` / `expected_base` tuple, so a
+later base movement does not fail identity. Candidate runs additionally require
+the dispatched base to remain the current target branch tip.
 The shipped workflow chooses the JSON label array in `CI_CANDIDATE_RUNS_ON` for
 that lane and `CI_RUNS_ON` for ordinary dispatches and main pushes. Without the
 candidate variable it falls back to `CI_RUNS_ON`, then `ubuntu-latest`, preserving

@@ -112,7 +112,7 @@ it('appends health output through the same safe fence renderer without interpret
 
 it('runs final conformance on the merge candidate and records its tested SHA', () => {
   const merge = 'c'.repeat(40);
-  const dispatch = { ...env, EXPECTED_MERGE: merge, EXPECTED_BASE: 'b'.repeat(40), EXPECTED_SHA: candidateSha,
+  const dispatch = { ...env, RUNNER_LANE: 'candidate', EXPECTED_MERGE: merge, EXPECTED_BASE: 'b'.repeat(40), EXPECTED_SHA: candidateSha,
     GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF_NAME: 'main', GITHUB_SHA: 'b'.repeat(40), CANDIDATE_PR: '39',
     CANDIDATE_REF: 'feature', CANDIDATE_SHORT_SHA: 'aaaaaaa' };
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
