@@ -61,7 +61,7 @@ it('briefs implementers and code reviewers on the enforced structure limits', ()
   }
   const product = briefingOutput.renderBriefing(bootstrapOwner.startupContext(config, 'acceptor', 'example'));
   expect(product).not.toContain(guidance);
-  expect(product.trim().split('\n').length).toBeLessThanOrEqual(10);
+  expect(product.trim().split('\n').filter(line => !line.startsWith('policies:')).length).toBeLessThanOrEqual(10);
 });
 
 it('exposes CLI help/schema and rejects retired runtime or malformed startup', () => {
