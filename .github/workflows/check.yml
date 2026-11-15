@@ -105,6 +105,11 @@ jobs:
           echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  '"$tool/actionlint.tar.gz" | sha256sum --check
           tar -xzf "$tool/actionlint.tar.gz" -C "$tool" actionlint
           "$tool/actionlint" -shellcheck= .github/workflows/*.yml
+      - name: Free disk before checks
+        continue-on-error: true
+        run: |
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          df -Pk "$RUNNER_TEMP" | awk 'NR == 2 { printf "::notice::Free disk before checks on %s = %s KiB\n", ENVIRON["RUNNER_NAME"], $4 }'
       - name: Reuse delivered tree verification
         id: delivered
         continue-on-error: true
@@ -277,3 +282,16 @@ jobs:
             dist/code-quality/complexity/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Clean launcher package and report free disk
+        if: always()
+        shell: bash
+        env:
+          CACHE_ROOT: ${{ steps.local.outputs.root }}
+        run: |
+          # Retain at most the ref cache selected by this run; remove legacy content.
+          for entry in "$HOME/.cache/i247/npm-content-v1/"*; do
+            if test "$entry" != "$CACHE_ROOT"; then rm -rf -- "$entry"; fi
+          done
+          rm -rf -- "$HOME/.cache/project-24-7/npm-content-v1"
+          if test -n "${I247_PACKAGE_TEMP:-}"; then rm -rf -- "$I247_PACKAGE_TEMP"; fi
+          df -Pk "$RUNNER_TEMP" | awk 'NR == 2 { printf "::notice::Free disk after checks on %s = %s KiB\n", ENVIRON["RUNNER_NAME"], $4 }'
