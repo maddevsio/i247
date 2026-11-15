@@ -10,7 +10,7 @@ import type { Update } from './github-update-input.js';
 import { type ReadinessConfig } from '../pr/pr-observation.js';
 
 export function applyOwnership(config: FactoryConfig, actor: Actor, input: Update, state: BodyState, settings: ReadinessConfig, now: string): boolean {
-  return withOwnershipThrottle(config, input, () => ownershipOperation(config, actor, input, state, settings, now));
+  return withOwnershipThrottle(config, input, () => ownershipOperation(config, actor, input, state, settings, now), state.assignment?.role);
 }
 
 function ownershipOperation(config: FactoryConfig, actor: Actor, input: Update, state: BodyState, settings: ReadinessConfig, now: string): boolean {

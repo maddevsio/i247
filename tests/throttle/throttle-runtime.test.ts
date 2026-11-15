@@ -39,7 +39,7 @@ it('shares one observed snapshot, persists hysteresis, and automatically lifts a
   });
   vi.mocked(Date.now).mockReturnValue(throttleNow);
   collect.mockResolvedValue(throttleSnapshot(19));
-  await runtime.withThrottle(config, 'example', () => { expect(runtime.throttleQueueLimit(config, 'example', 9)).toBe(1); });
+  await runtime.withThrottle(config, 'example', () => { expect(runtime.throttleQueueLimit(config, 'example', 9)).toBe(9); });
   collect.mockResolvedValue(throttleSnapshot(24));
   await expectMode(config, 'narrow');
   collect.mockResolvedValue(throttleSnapshot(25));

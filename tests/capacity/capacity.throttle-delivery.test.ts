@@ -21,7 +21,12 @@ it('quota stop emits a notice and permits delivery through the existing safety g
   });
 });
 
-it('narrow drains at most one queue attempt, then permits the next explicit invocation', async () => {
+it('GitHub narrow drains at most one queue attempt, then permits the next explicit invocation', async () => {
+  const policy = queueState.config.projects.example.capacity.throttle!;
+  policy.github.core = { thresholds: policy.providers.codex!.windows[0].thresholds };
+  const snapshot = throttleSnapshot(9);
+  snapshot.github = { remaining: 9, limit: 100, resets_at: '2026-11-13T01:00:00Z' };
+  vi.mocked(capacity.capacitySnapshot).mockResolvedValue(snapshot);
   add(8); add(9);
   await withThrottle(queueState.config, 'example', async () => {
     expect(await run(10)).toMatchObject({ delivered: 1, remaining: 1 });
