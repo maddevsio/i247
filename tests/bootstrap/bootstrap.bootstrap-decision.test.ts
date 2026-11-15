@@ -66,7 +66,7 @@ it('briefs implementers and code reviewers on the enforced structure limits', ()
 
 it('exposes CLI help/schema and rejects retired runtime or malformed startup', () => {
   const output:string[]=[];  const write=(value:string)=>output.push(value);
-  runCli(['--format', 'json', 'help'],write);  const help=output.pop();  expect(help).toContain('i247 task-decision');  expect(help).toContain('make setup | check');
+  runCli(['--format', 'json', 'help'],write);  const help=output.pop();  expect(JSON.parse(help!).commands.some((entry: { name: string }) => entry.name === 'task-decision')).toBe(true);
   const args=['--config', fixtureFile.path,'--role','reviewer','--project','example'];
   runCli(['--format', 'json', ...args,'briefing'],write);  expect(JSON.parse(output.pop()!).role).toBe('reviewer');
   runCli(['--format', 'json', ...args,'command-help','task-decision'],write);  expect(JSON.parse(output.pop()!).schema).toBeDefined();
@@ -79,10 +79,7 @@ it('exposes CLI help/schema and rejects retired runtime or malformed startup', (
   for (const flag of ['--config','--role','--project']) {
     const missing=args.slice();missing.splice(missing.indexOf(flag),2);
     expect(()=>runCli(['--format', 'json', ...missing,'briefing'],write)).toThrow('requires');
-    if (flag === '--role') {
-      runCli(['--format', 'json', ...missing, 'command-help', 'task-update'], write);
-      expect(JSON.parse(output.pop()!).schema).toBeDefined();
-    } else expect(()=>runCli(['--format', 'json', ...missing,'command-help','task-decision'],write)).toThrow('requires');
+    expect(()=>runCli(['--format', 'json', ...missing,'command-help','task-decision'],write)).toThrow('requires');
   }
   expect(()=>runCli(['--format', 'json', ...args,'command-help'],write)).toThrow('requires');
   expect(()=>runCli(['--format', 'json', ...args,'--session','x','briefing'],write)).toThrow('schema-valid input');

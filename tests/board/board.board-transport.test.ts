@@ -58,3 +58,11 @@ it('projects superseded receipts from the PR list without extra reads or retryin
   expect(board.tasks[0].readiness?.publication).toBe('superseded — old-head; never retry');
   expect(ownerBoardFixture.boardState.calls).toHaveLength(3);
 });
+
+
+it('reuses organization definitions from the same board observation', () => {
+  ownerBoardFixture.boardState.includeCatalog = true;
+  ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1)];
+  expect(ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example').tasks).toHaveLength(1);
+  expect(ownerBoardFixture.boardState.calls).toEqual(['graphql']);
+});

@@ -33,7 +33,8 @@ it('preserves the legacy stale observation without a main-merge admission refusa
   const f = fixture();
   const result = f.observe();
   expect(result).toMatchObject({ status: 'stale', reason: 'head_behind_main' });
-  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'behind-main', command: 'git fetch origin && git merge origin/main' });
+  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'needs-ci', command: expect.stringContaining('ci-dispatch') });
+  expect(JSON.stringify(ciNext(result, 'feature', '17'))).not.toContain('git merge');
   expect(dispatchCi(f.config, 'example', 17, head, 'feature', result)).toBe(result);
   f.current();
   expect(f.observe()).toMatchObject({ status: 'cancelled', reason: 'cancellation_cause_unknown' });
@@ -83,7 +84,7 @@ it('uses the configured local gate in failure, missing-run and integration guida
   const f = fixture();
   f.config.projects.example.ci.localCheck = 'quick';
   const behind = f.observe();
-  expect(ciNext(behind, 'feature', '17').next).toContain('make quick locally');
+  expect(ciNext({ ...behind, reason: 'pr_conflicts' }, 'feature', '17')).toMatchObject({ command: 'git fetch origin && git merge origin/main', next: expect.stringContaining('make quick locally') });
   expect(ciNext({ ...behind, status: 'failure', reason: 'unsuccessful_conclusion' }, 'feature', '17').next).toContain('make quick locally');
   expect(ciNext({ ...behind, status: 'no-run', reason: 'no_matching_run' }, 'feature', '17').next).toContain('make quick locally');
 });
@@ -115,6 +116,6 @@ it('uses localCheck in reduced readiness observations and tolerates older eviden
   expect(ciNext(observed, 'feature', '17').next).toContain('make quick locally');
   const legacy = { ...nativeCiEvidence(), status: 'stale' as const, reason: 'superseded_by_newer_run' };
   expect(ciNext(legacy, 'feature', '17')).toMatchObject({ state: 'superseded', inspect: null });
-  expect(ciNext({ ...legacy, reason: 'head_behind_main' }, 'feature', '17').next).toContain('make check locally');
+  expect(ciNext({ ...legacy, reason: 'pr_conflicts' }, 'feature', '17').next).toContain('make check locally');
   expect(ciNext({ ...legacy, status: 'no-run', reason: 'no_matching_run' }, 'feature', '17').next).toContain('make check locally');
 });

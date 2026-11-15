@@ -49,6 +49,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   expect(verbState.f.state().decisions).toHaveLength(1);
   expect(verbState.comments).toHaveLength(1);
   expect(verbState.comments[0].body.split('\n')[0]).toBe(`Review: APPROVE @ ${data.candidateSha}`);
+  expect(decision).toMatchObject({ senderTag: 'REV-8' });
   expect(decision.requestId).toBe(verbState.f.state().decisions[0].id);
   verbState.f.pull.draft = false;
   verbState.f.issues.get(11)!.body = data.header('—');

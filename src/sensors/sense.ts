@@ -1,3 +1,5 @@
+import { sensorProcess } from './sensor-process.js';
+import { timingBrief } from './timing-summary.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import { builtinSensors } from './builtin-sensors.js';
@@ -28,18 +30,34 @@ export async function sense(config: FactoryConfig, project: string, sensor?: str
   const registry = { ...Object.fromEntries(Object.keys(builtinSensors).map(id => [id, sensorConfigSchema.parse({})])), ...configured };
   if (sensor && !Object.hasOwn(registry, sensor)) throw new VerbRefusal(`Unknown sensor: ${sensor}`);
   const selected = Object.entries(registry).filter(([id, settings]) => (!sensor || sensor === id) && settings.enabled && (!role || !settings.audience.length || settings.audience.includes(role)));
-  const sensors = [];
-  for (const [id, settings] of selected) {
+  const sensors = await Promise.all(selected.map(async ([id, settings]) => {
     const builtin = Object.hasOwn(builtinSensors, id) ? builtinSensors[id as keyof typeof builtinSensors] : undefined;
     if (!settings.command && !builtin) throw new VerbRefusal(`Sensor ${id} requires a command`);
     const schema = settings.command ? commandOutput : builtin!.schema;
-    const data = schema.parse(settings.command ? commandData(settings.command, config.projects[project].root) : await builtin!.read(config, project));
+    let data;
+    try {
+      data = schema.parse(!sensor ? await sensorProcess(config, project, id) : settings.command ? commandData(settings.command, config.projects[project].root) : await builtin!.read(config, project));
+    } catch (error) {
+      if (sensor) throw error;
+      return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, status: error instanceof Error && 'killed' in error && error.killed ? 'pending/slow' : 'unavailable', actNow: null, thresholds: [] };
+    }
     const thresholds = crossedThresholds(data, settings.thresholds);
-    sensors.push({ id, audience: settings.audience, schema: z.toJSONSchema(schema), data, actNow: thresholds.length > 0, thresholds });
-  }
+    return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0, thresholds };
+  }));
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
 }
 
+function keyNumbers(data: unknown, prefix = ''): string[] {
+  if (data === null || typeof data !== 'object') return [];
+  return Object.entries(data).flatMap(([key, value]) => {
+    const path = prefix + key;
+    if (typeof value === 'number') return [`${path}=${value}`];
+    if (Array.isArray(value)) return [`${path}=${value.length}`];
+    return keyNumbers(value, `${path}.`);
+  });
+}
+
 export function renderSense(report: Awaited<ReturnType<typeof sense>>) {
-  return report.sensors.map(sensor => `${sensor.id}${sensor.actNow ? ' · ACT NOW' : ''}: ${JSON.stringify(sensor.data)}\n`).join('');
+  return report.sensors.map(sensor => `${sensor.id}: ${sensor.status === 'observed' ? timingBrief(sensor.id, sensor.data!) ?? (keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed') : sensor.status} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`).join('');
+
 }

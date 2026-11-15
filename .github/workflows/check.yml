@@ -1,6 +1,6 @@
 name: Check
-# Push events have no generated short-SHA input; retain their honest full SHA.
-run-name: "${{ inputs.expected_merge && format('PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.merge_short_sha, inputs.candidate_short_sha, inputs.base_short_sha) || format('{0} · {1} · Checks', inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name, inputs.candidate_short_sha || github.sha) }}"
+# Push titles omit the SHA; the Actions list already shows the commit.
+run-name: "${{ inputs.expected_merge && format('PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.merge_short_sha, inputs.candidate_short_sha, inputs.base_short_sha) || inputs.candidate_short_sha && format('{0} · {1} · Checks', inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name, inputs.candidate_short_sha) || format('{0} · Checks', github.ref_name) }}"
 on:
   push:
     branches: [main]

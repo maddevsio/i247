@@ -45,7 +45,7 @@ See [worker protocol](worker-protocol.md), [manual CI](manual-ci.md) and
 The supervisor and configured coordinator create tasks only through `task-new`:
 
 ```sh
-i247 task-new --project example --role coordinator --session actual-thread-id \
+i247 task-new --state auto --project example --role coordinator --session actual-thread-id \
   --title "Bounded task" --input-file task.md --priority medium --depends '#12,#14' --dry-run
 ```
 

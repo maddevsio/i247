@@ -9,10 +9,12 @@ const field = z.object({ __typename: z.string(), id: z.string().optional(), name
 const issueType = named.extend({ isEnabled: z.boolean() });
 const schema = z.object({ organization: z.object({ issueFields: nativeConnection(field), issueTypes: nativeConnection(issueType) }), rateLimit: nativeCost });
 
+export const nativeCatalogSelection = 'organization(login:$owner){issueFields(first:10){nodes{__typename ... on IssueFieldSingleSelect{id name options{id name}}} pageInfo{hasNextPage endCursor}} issueTypes(first:10){nodes{id name isEnabled} pageInfo{hasNextPage endCursor}}}';
+
 /** Resolve organization-owned definitions. Never create or repair definitions as a side effect. */
-export function nativeCatalog(repository: string) {
-  const query = 'query($owner:String!){organization(login:$owner){issueFields(first:10){nodes{__typename ... on IssueFieldSingleSelect{id name options{id name}}} pageInfo{hasNextPage endCursor}} issueTypes(first:10){nodes{id name isEnabled} pageInfo{hasNextPage endCursor}}} rateLimit{cost remaining resetAt}}';
-  const result = schema.safeParse(githubGraphqlRequest(query, { owner: repository.split('/')[0] }));
+export function nativeCatalog(repository: string, observed?: unknown) {
+  const query = `query($owner:String!){${nativeCatalogSelection} rateLimit{cost remaining resetAt}}`;
+  const result = schema.safeParse(observed ?? githubGraphqlRequest(query, { owner: repository.split('/')[0] }));
   if (!result.success) throw new VerbRefusal('Native issue fields/types unavailable; ask the organization admin');
   const { issueFields, issueTypes } = result.data.organization;
   const allFields = catalogPages(repository, 'issueFields', '__typename ... on IssueFieldSingleSelect{id name options{id name}}', field, issueFields);
