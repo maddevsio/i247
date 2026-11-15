@@ -19,7 +19,7 @@ import { confirmPrCheck, prCheck, prStatus } from '../pr/pr-status.js';
 import type { DeliveryForge } from '../delivery/delivery-forge.js';
 
 /** GitHub operations retain their independent observation/write/readback boundaries. */
-export function githubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }): DeliveryForge {
+export function githubDelivery(settings: ReadinessConfig, pr: number, observations?: PublicationObservations): DeliveryForge {
   const root = `repos/${settings.repository}`;
   return {
     readiness: () => prepareGithubDelivery(settings, pr, observations),
@@ -30,18 +30,18 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
     cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository); return deleteDeliveredBranch(settings.repository, head); },
     issue: () => z.object({ state: z.string(), body: z.string() }).parse(github(`${root}/issues/${settings.issue}`)),
     close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
-    record: (sha, body) => recordDelivery(settings, pr, sha, body, observations),
+    record: (sha, body) => recordDelivery(settings, pr, sha, body),
     labels: base => refreshDeliveredLabels(settings, pr, base),
     dependents: () => readyDependents(settings),
   };
 }
 
-function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, beforeBody: string, observations: PublicationObservations) {
+function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, beforeBody: string) {
   deliveryRecord.writeDeliveryState(settings, beforeBody, (state, at) => {
     if (state.delivery?.pr === pr && state.delivery.sha === sha) return false;
     state.delivery = { ...state.delivery, pr, sha, at };
     return true;
-  }, state => prStatus(settings, { ...observations.candidate!, metadata: state }, observations.ci.get(sha)));
+  });
 }
 
 function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
@@ -49,9 +49,9 @@ function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
   return { ...pull, mergeCommit: pull.merge_commit_sha };
 }
 
-function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations) {
+function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observations?: PublicationObservations) {
   const snapshot = observeReadyDelivery(settings, pr, observations);
-  Object.assign(observations, { candidate: snapshot.facts, writerVerified: true });
+  observations = { ci: new Map(), briefs: new Map(), ...observations, candidate: snapshot.facts, writerVerified: true };
   if (snapshot.ci) observations.ci.set(snapshot.facts.pull.head.sha, snapshot.ci);
   const before = { ...snapshot.facts.pull, base: { ref: snapshot.facts.pull.base!.ref! }, head: snapshot.head };
   if (before.merged && settings.delivery.freshness !== 'head-contains-base') {

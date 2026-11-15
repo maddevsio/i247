@@ -1,5 +1,3 @@
-import { issueReadiness } from './issue-readiness.js';
-import type { prStatus } from '../pr/pr-readiness.js';
 import { decisionsFor } from '../config/decisions.js';
 import { currentDecision, pendingPublications, replaceBodyState, type BodyState } from './github-body.js';
 import type { HistoryProtection } from './github-history.js';
@@ -10,9 +8,9 @@ import { type ReadinessConfig } from '../pr/pr-observation.js';
 
 const cell = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
 
-export function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessConfig, protection: HistoryProtection, status?: ReturnType<typeof prStatus>): string {
+export function issueBody(before: IssueResponse, state: BodyState, settings: ReadinessConfig, protection: HistoryProtection): string {
   return replaceBodyState(before.body, state, settings.metadataBudgetBytes,
-    body => executionSection(before, state, settings, status ? issueReadiness(body, status) : body), protection);
+    body => executionSection(before, state, settings, body), protection);
 }
 
 function executionSection(before: IssueResponse, state: BodyState, settings: ReadinessConfig, body: string) {
