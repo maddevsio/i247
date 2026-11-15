@@ -49,12 +49,12 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
 }
 
 /** A body writer retires observed receipts durably, preserving all other metadata. */
-export function retiredPublicationBody(settings: HistorySettings, body: string, url: string) {
+export function retiredPublicationBody(settings: HistorySettings, body: string, url: string, observedPull?: Parameters<typeof historyProtection>[2]) {
   const state = readBodyState(body, url);
   const original = JSON.stringify(state);
   supersedePublications(settings, state, undefined, body);
   if (!state) { assertBodyBudget(body, settings.metadataBudgetBytes); return body; }
-  const protection = historyProtection(settings, state);
+  const protection = historyProtection(settings, state, observedPull);
   const prepared = replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
   if (prepared === body && JSON.stringify(state) === original) return body;
   state!.version++;
@@ -63,13 +63,13 @@ export function retiredPublicationBody(settings: HistorySettings, body: string, 
 }
 
 /** Persist retirement before non-metadata side effects, with preflight and exact readback. */
-export function retirePublications(settings: ReadinessConfig, number: number, reserved = false, observedBody?: string): boolean {
-  if (!reserved) return withIssueWriter(settings.repository, number, () => retirePublications(settings, number, true, observedBody));
+export function retirePublications(settings: ReadinessConfig, number: number, reserved = false, observedBody?: string, observedPull?: Parameters<typeof historyProtection>[2]): boolean {
+  if (!reserved) return withIssueWriter(settings.repository, number, () => retirePublications(settings, number, true, observedBody, observedPull));
   const endpoint = `repos/${settings.repository}/issues/${number}`;
   const schema = issueBodySchema;
   const before = observedBody === undefined ? schema.parse(github(endpoint)) : { body: observedBody };
   if (before.body === null) return false;
-  const body = retiredPublicationBody(settings, before.body, `https://github.com/${settings.repository}/issues/${number}`);
+  const body = retiredPublicationBody(settings, before.body, `https://github.com/${settings.repository}/issues/${number}`, observedPull);
   if (body === before.body) return false;
   verifyBodyWriter(settings);
   if (schema.parse(github(endpoint)).body !== before.body) throw new VerbRefusal('Issue changed before retirement; retry the command');

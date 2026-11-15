@@ -71,8 +71,15 @@ calls for its readiness snapshot: one GraphQL query and one REST attempt-members
 The snapshot also includes bounded file paths and live-base CI suites. Complete
 added/modified/deleted paths establish the workflow-scope preflight; other changes,
 workflow paths and incomplete file connections retain the complete paginated REST
-file reader. Receipt retirement reuses the observed issue body, retaining pre-write
-comparison and readback.
+file reader. Workflow preflight reuses the active token OAuth scopes from the same
+GraphQL response headers; absent scope observations retain the REST header reader.
+Receipt retirement reuses the observed issue body and candidate for decision-history
+protection, retaining pre-write comparison and readback. An unchanged delivery
+confirmation reuses the immediately verified publication readback; a canonical
+metadata change or another body write still requires its own confirmation read.
+The controlled workflow readiness profile drops from eight requests/two writes
+to four requests/two writes, and an unchanged repeat needs one query/no writes.
+These process-boundary budgets do not establish the live under-five-second AC.
 
 Merge-result readiness uses four requests in two sequential rounds. Round one is
 the GraphQL snapshot, including the identity step (number 5) from each check run.

@@ -8,14 +8,23 @@ import { githubExec } from './github-process.js';
 const workflowAction = 'token lacks workflow scope: run gh auth refresh -h github.com -s workflow';
 
 /** OAuth scopes are read from the credentials actually used by gh, never local token configuration. */
-export function requireWorkflowScope(settings: ReadinessConfig, pr: number, workflowSafe = false) {
+export function requireWorkflowScope(settings: ReadinessConfig, pr: number, workflowSafe = false, observed?: { workflowChanged?: boolean; workflowScopes?: string }) {
   if (workflowSafe) return;
-  const files = githubPages(`repos/${settings.repository}/pulls/${pr}/files`, z.object({ filename: z.string(), previous_filename: z.string().default('') }));
-  if (!files.some(file => [file.filename, file.previous_filename].some(path => path.startsWith('.github/workflows/')))) return;
-  const response = githubExec('gh', ['api', `repos/${settings.repository}`, '--include'], { encoding: 'utf8', timeout: 30000 });
-  const scopes = /^x-oauth-scopes:[ \t]*(.*)\r?$/im.exec(response);
-  // Fine-grained and installation tokens do not expose OAuth scopes; merge still enforces their permissions.
-  if (scopes && !scopes[1].split(',').map(scope => scope.trim()).includes('workflow')) throw new VerbRefusal(`Delivery blocked: ${workflowAction}; no delivery writes performed`);
+  if (observed?.workflowChanged !== true) {
+    const files = githubPages(`repos/${settings.repository}/pulls/${pr}/files`, z.object({ filename: z.string(), previous_filename: z.string().default('') }));
+    if (!files.some(file => [file.filename, file.previous_filename].some(path => path.startsWith('.github/workflows/')))) return;
+  }
+  let scopes = observed?.workflowScopes;
+  if (scopes === undefined) {
+    const response = githubExec('gh', ['api', `repos/${settings.repository}`, '--include'], { encoding: 'utf8', timeout: 30000 });
+    // Tokens without OAuth headers still rely on GitHub's permission enforcement at merge time.
+    scopes = /^x-oauth-scopes:[ \t]*(.*)\r?$/im.exec(response)?.[1];
+  }
+  if (scopes !== undefined) requireScopes(scopes);
+}
+
+function requireScopes(scopes: string) {
+  if (!scopes.split(',').map(scope => scope.trim()).includes('workflow')) throw new VerbRefusal(`Delivery blocked: ${workflowAction}; no delivery writes performed`);
 }
 
 /** A failed write is uncertain: retain published evidence and require observation before retrying. */
