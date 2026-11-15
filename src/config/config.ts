@@ -86,7 +86,6 @@ export const configSchema = z.strictObject({
       commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory').describe("Author name for factory-generated commits."),
       commitAuthorEmail: z.email().default('factory@i247.invalid').describe("Author email for factory-generated commits."),
     }).prefault({}).describe("Durable queue preparation and polling settings."),
-    t3ProjectId: text.optional().describe("Project ID in T3."),
     githubReadiness: z.strictObject({
       testFixture: z.boolean().default(false).describe("Isolated fixture permission boundary; never enable for live work."),
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).describe("GitHub owner/repository."),
@@ -146,8 +145,7 @@ export const configSchema = z.strictObject({
   })).refine(nonempty, 'At least one role is required').describe("Role permissions and profiles, keyed by role ID."),
   topology: z.strictObject({
     coordinator: identifier.describe("Configured coordinating role."),
-    observers: z.array(identifier).refine(unique, 'Observers must be unique').describe("Read-only observing roles."),
-  }).describe("Coordinator and observer role names."),
+  }).describe("Coordinating role name."),
 }).transform(config => ({ ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }), projects: Object.fromEntries(Object.entries(config.projects).map(([id, project]) => [id, { ...project, policy: validatePolicy({ ...defaultPolicy, ...config.policy, ...project.policy }, `projects.${id}.policy`) }])) }));
 
 export type Capability = z.infer<typeof capabilitySchema>;

@@ -85,7 +85,7 @@ it('publishes supported role commands and scoped authority without ghost endpoin
   delete config.projects.example.githubReadiness;
   expect(JSON.parse(startupContext(config, 'reviewer', 'example'))).toMatchObject({deliveryAuthority:{kind:'user'},prReadiness:null,coordinationPolicy:null});
   config.capacitySource={command:['capacity'],cwd:'/tmp',cacheFile:'/tmp/capacity'};
-  expect(JSON.parse(startupContext(config,'observer','example')).capacity.source).toBe('command');
+  expect(JSON.parse(startupContext(config,'coordinator','example')).capacity.source).toBe('command');
 });
 
 it('shares execution schemas, rejects forbidden/inherited identities and keeps complete context in JSON', () => {
@@ -142,7 +142,6 @@ it('shows every configured launch profile only to the coordinator in text and JS
     ['implementer', 'default', 'high'],
     ['reviewer', 'decision', 'medium'],
     ['acceptor', 'decision', 'medium'],
-    ['observer', 'default', 'high'],
   ]) {
     expect(launch).toContainEqual({ role, profile, provider: 'codex', model: 'gpt-6.1-sol', effort });
     expect(rendered).toContain(`launch: role: ${role} · profile: ${profile} · provider: codex · model: gpt-6.1-sol · effort: ${effort}`);

@@ -63,7 +63,7 @@ it('refuses invalid requests without changing the file store', () => {
     expect(fs.existsSync(s.store)).toBe(false);
   }
   expect(() => run(['set', '--role', 'implementer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow('Forbidden: config.operational');
-  expect(() => run(['set', '--role', 'observer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow();
+  expect(() => run(['set', '--role', 'reviewer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow();
   expect(() => runCli(['config', 'show', '--project', 'example'], () => {})).toThrow('requires --config');
   fs.writeFileSync(s.store, 'root: /bad\n');
   expect(() => configFile.loadConfig(s.file)).toThrow('Not an operational key');
