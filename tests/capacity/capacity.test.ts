@@ -1,6 +1,6 @@
 import { config, directory, execute, observed, external } from '../fixtures/capacity-command-fixture.js';
 import { join } from 'node:path';
-import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as capacity from '../../src/capacity/capacity.js';
 import * as githubProcess from '../../src/github/github-process.js';
@@ -219,3 +219,15 @@ import * as graphql from '../../src/github/github-graphql.js';
     expect((await capacity.capacitySnapshot(config)).status).toBe('available');
   });
 }
+
+it.each(['codex', 'claude', 't3'])('resolves a bare %s capacity source under minimal PATH', async name => {
+  execute.mockRestore();
+  vi.stubEnv('HOME', directory);
+  vi.stubEnv('PATH', directory + '/minimal');
+  const bin = directory + '/.local/bin';
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(bin + '/' + name, `#!${process.execPath}\nif (JSON.stringify(process.argv.slice(2)) !== '["--json"]') process.exit(2); process.stdout.write(${JSON.stringify(JSON.stringify(external()))});`, { mode: 0o755 });
+  config.capacitySource!.command = [name, '--json'];
+  expect(await capacity.capacitySnapshot(config)).toMatchObject({ source: 'command', status: 'available', cached: false,
+    products: [{ product: 'codex', quota: { status: 'available' } }] });
+});

@@ -24,24 +24,27 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   if (!threadId) throw new VerbRefusal(`Schedule ${id}: no thread for ${role}`);
   const key = JSON.stringify([id, role, threadId]);
   const previous = state[key];
-  if (previous?.failed) throw new VerbRefusal(`Schedule ${id}/${role}: previous delivery outcome unknown; inspect schedule.json before explicit reset`);
   if (previous && now - previous.at < settings.intervalSeconds * 1000) return;
   const report = await observe(config, project, settings, role);
   const data = renderSense(report);
   const comparison = scheduleComparison(report, previous, now, config.projects[project].policy.capacityFreshMs);
   const active = report.sensors.some(sensor => sensor.actNow);
-  const send = report.sensors.length > 0 && (settings.condition === 'threshold' ? active && !previous?.active : comparison.data !== previous?.data);
+  const send = report.sensors.length > 0 && (previous?.failed || (settings.condition === 'threshold' ? active && !previous?.active : comparison.data !== previous?.data));
   if (!dryRun) { state[key] = { at: now, ...comparison, active, failed: send }; store.save(state); }
   if (!send) return;
   const message = { role, threadId, message: `${config.projects[project].scheduling!.senderTag} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
-  try {
-    await scheduleDriver(config, project, role, active, driver).send(message);
-  }
-  catch { throw new VerbRefusal(`Schedule ${id}/${role}: delivery failed; outcome unknown; inspect schedule.json (no automatic retry)`); }
+  await deliverDigest(scheduleDriver(config, project, role, active, driver), message, previous);
   state[key].failed = false;
   store.save(state);
   return { ...message, status: 'sent' as const };
+}
+
+async function deliverDigest(driver: SendDriver, message: DigestMessage, previous: ScheduleState[string] | undefined) {
+  const label = `${message.role}/${message.threadId}`;
+  if (previous?.failed) process.stderr.write(`Schedule ${label}: retrying digest after uncertain delivery; duplicates possible\n`);
+  try { await driver.send(message); }
+  catch { throw new VerbRefusal(`Schedule ${label}: delivery failed; outcome unknown; digest will retry at the next due interval`); }
 }
 
 /** Own the existing lock across one pass or an entire foreground loop. */
@@ -68,7 +71,7 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
   };
 }
 
-/** Persist intent before a send; an uncertain send needs operator reconciliation. */
+/** Persist intent before a send; uncertain digests retry at the next due interval. */
 export async function runSchedules(config: FactoryConfig, project: string, dryRun = false, dependencies: Dependencies = {}) {
   const runner = scheduleRunner(config, project, dryRun, dependencies);
   try { return await runner.pass(); }

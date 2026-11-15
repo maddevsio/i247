@@ -3,12 +3,17 @@ import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { notificationsSchema } from '../../src/notifications/notification-config.js';
 
-it('delivers owner changed digests and rising alerts through the default channel driver at a controlled HTTP boundary', async () => {
-  const { config, directory, set } = scheduleFixture('changed');
-  config.projects.example.notifications = notificationsSchema.parse({ channels: {
+function ownerScheduleFixture(condition = 'changed') {
+  const fixture = scheduleFixture(condition);
+  fixture.config.projects.example.notifications = notificationsSchema.parse({ channels: {
     telegram: { driver: 'telegram', chatIdEnv: 'FIXTURE_CHAT', tokenEnv: 'OPERATIONAL_REFERENCE', events: ['schedule-digest', 'sensor-alert'] },
   } });
-  config.projects.example.scheduling!.schedules.quota.audience = ['owner'];
+  fixture.config.projects.example.scheduling!.schedules.quota.audience = ['owner'];
+  return fixture;
+}
+
+it('delivers owner changed digests and rising alerts through the default channel driver at a controlled HTTP boundary', async () => {
+  const { config, directory, set } = ownerScheduleFixture();
   config.projects.example.sensors!.load.audience = ['owner'];
   const environment = vi.spyOn(process, 'env', 'get').mockReturnValue(new Proxy({}, { get: (_target, name) => String(name) }));
   const http = vi.fn<typeof fetch>().mockImplementation(async () => new Response('{"ok":true}'));
@@ -50,4 +55,27 @@ it('keeps an existing owner T3 destination when messenger channels are absent', 
     await runSchedules(config, 'example');
     expect(JSON.parse(readFileSync(path, 'utf8')).slice(0, 3)).toEqual(['thread', 'send', 'owner-thread']);
   } finally { directory.remove(); }
+});
+
+it.each(['threshold', 'changed'])('retries an asynchronous owner-channel failure at the next %s interval', async condition => {
+  const { config, directory, set } = ownerScheduleFixture(condition);
+  const { readFileSync } = await import('node:fs');
+  set(5);
+  const environment = vi.spyOn(process, 'env', 'get').mockReturnValue(new Proxy({}, { get: (_target, name) => String(name) }));
+  const log = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const http = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('{}', { status: 500 }))
+    .mockResolvedValueOnce(new Response('{"ok":true}'));
+  vi.stubGlobal('fetch', http);
+  const pass = (time: number) => runSchedules(config, 'example', false, { now: () => time });
+  try {
+    await expect(pass(0)).rejects.toThrow('digest will retry at the next due interval');
+    expect(readFileSync(directory.path + '/.state/schedule.json', 'utf8')).toContain('"failed":true');
+    expect((await pass(9999)).messages).toEqual([]);
+    expect(http).toHaveBeenCalledTimes(1);
+    expect((await pass(10000)).messages).toHaveLength(1);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('retrying digest after uncertain delivery; duplicates possible'));
+    expect(readFileSync(directory.path + '/.state/schedule.json', 'utf8')).toContain('"failed":false');
+    expect((await pass(20000)).messages).toEqual([]);
+    expect(http).toHaveBeenCalledTimes(2);
+  } finally { vi.unstubAllGlobals(); log.mockRestore(); environment.mockRestore(); directory.remove(); }
 });
