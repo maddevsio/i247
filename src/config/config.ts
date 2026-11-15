@@ -1,4 +1,5 @@
 import { taskSectionsSchema } from '../task/task-headings.js';
+import { notificationsSchema } from '../notifications/notification-config.js';
 import { schedulingSchema } from '../schedules/schedule-config.js';
 import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from '../sensors/sensor-config.js';
@@ -30,9 +31,9 @@ const outcomeRows = z.array(z.strictObject({
   .refine(rows => rows.some(row => row.requiredForDelivery), 'At least one delivery criterion required');
 
 export const sinkingThresholds = z.strictObject({
-  ownReturns: z.number().int().positive().default(3),
-  externalReturns: z.number().int().positive().default(3),
-  ageHours: z.number().positive().finite().default(6),
+  ownReturns: z.number().int().positive().default(3).meta({ operational: true }),
+  externalReturns: z.number().int().positive().default(3).meta({ operational: true }),
+  ageHours: z.number().positive().finite().default(6).meta({ operational: true }),
 });
 export const configSchema = z.strictObject({
   version: z.literal(1).describe('Configuration format version.'),
@@ -53,6 +54,7 @@ export const configSchema = z.strictObject({
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
     scheduling: schedulingSchema.optional(),
+    notifications: notificationsSchema.optional(),
     sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
     workflow: workflowSchema.optional(),
     sinking: sinkingThresholds.optional().describe('Task return and age thresholds; defaults to 3 own returns, 3 external returns and 6 hours.'),

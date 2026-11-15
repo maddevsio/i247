@@ -1,8 +1,9 @@
+import { renderCi } from '../../src/output/ci-status.js';
 import { spawnSync } from 'node:child_process';
 import { expect, it, vi, afterEach, beforeEach } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import * as fixtures from '../fixtures/check-fixture.js';
-import { writeFileSync, existsSync } from 'node:fs';
+import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { ciActionableBrief, readCheckArtifact } from '../../src/ci/ci-brief.js';
 import * as native from '../fixtures/fixture.js';
 
@@ -64,3 +65,31 @@ it('adds an immediate brief without changing native evidence or trusting stale/a
   const emptySteps = { ...noSteps, jobs: [{ ...noSteps.jobs[0], steps: [] }] };
   expect(ciActionableBrief(emptySteps, ci.ciNext(emptySteps, 'feature'), () => null).failed_stage).toBe('check');
 });
+
+it('preserves the Playwright error and job URL identically in JSON and unabridged text', () => {
+  const evidence = failingBrowserJob();
+  const fixture = readFileSync(new URL('../fixtures/ci/playwright-failure.log', import.meta.url), 'utf8');
+  vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: fixture + Array.from({ length: 80 }, (_, i) => `check\tfrontend-e2e\tcleanup ${i}`).join('\n') } as ReturnType<typeof spawnSync>);
+  const next = ci.ciNext(evidence, 'feature');
+  const brief = ciActionableBrief(evidence, next, () => null);
+  expect(brief.diagnostic).toContain('Host system is missing dependencies to run browsers');
+  expect(brief.diagnostic).toContain(evidence.jobs[0].html_url);
+  expect(brief.diagnostic).not.toMatch(/cleanup|unrelated/);
+  expect(renderCi({ ...evidence, brief, next })).toContain(JSON.parse(JSON.stringify(brief)).diagnostic);
+});
+
+it('preserves structured diagnostics and avoids job-log reads for a report or healthy pending run', () => {
+  const evidence = failingBrowserJob(); const next = ci.ciNext(evidence, 'feature');
+  const report = fixtures.checkFixture();
+  report.stages[4].status = 'failed'; report.stages[4].diagnostic = 'structured error';
+  expect(ciActionableBrief(evidence, next, () => report).diagnostic).toBe('structured error');
+  const pending = { ...evidence, status: 'pending' as const, jobs: [{ ...evidence.jobs[0], steps: [] }] };
+  ciActionableBrief(pending, next, () => null);
+  expect(spawnSync).not.toHaveBeenCalled();
+});
+
+function failingBrowserJob() {
+  const evidence = native.nativeCiEvidence();
+  return { ...evidence, status: 'failure' as const, jobs: [{ ...evidence.jobs[0], status: 'completed',
+    steps: [{ name: 'frontend-e2e', status: 'completed', conclusion: 'failure' }] }] };
+}

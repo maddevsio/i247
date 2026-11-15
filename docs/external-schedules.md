@@ -102,6 +102,63 @@ verify no pass is running before removing its lock directory.
 The one-hour live quota delivery trial to supervisor and coordinator (issue #441,
 AC-02) is staged after landing; fixtures and dry-run do not establish live delivery.
 
+## Owner messenger notifications
+
+Owner schedules can deliver through `projects.<project>.notifications.channels`
+without a T3 thread mapping. Other audiences retain their existing T3 delivery.
+For example (the credential value stays outside configuration):
+
+```yaml config=projects.example
+notifications:
+  channels:
+    owner-telegram:
+      driver: telegram
+      chatIdEnv: I247_TELEGRAM_CHAT
+      tokenEnv: I247_TELEGRAM_TOKEN
+      events: [schedule-digest, sensor-alert, message]
+```
+
+Choose exactly one credential reference: `tokenEnv` names an environment variable, or
+`tokenFile` names a UTF-8 file containing the credential (surrounding whitespace
+is trimmed). For example, replace the `tokenEnv` line with
+`tokenFile: ~/.config/i247/telegram.token`. A `~/` prefix expands through
+`os.homedir()` for the invoking user; other paths are used as supplied.
+The chat ID is personal data: use exactly one `chatIdEnv` or `chatIdFile`
+reference, never an inline `target`. For example, replace `chatIdEnv` with
+`chatIdFile: ~/.config/i247/telegram.chat`. Chat files use the same home expansion,
+whitespace trimming and sanitized errors as credential files.
+Provide both values through your operational secret tooling. Never place its value in config, command arguments,
+fixtures or the repository. The driver calls [Telegram Bot API sendMessage](https://core.telegram.org/bots/api#sendmessage).
+It sends plain text and has no inbound reply handler.
+
+Configure a schedule with `audience: [owner]` and the desired sensors. A changed
+or rising-threshold digest uses the scheduler's automated sender marker. Channels
+selecting `sensor-alert` receive owner digests containing an act-now crossing;
+a channel selecting both events receives one message for that pass. Sensor
+`audience` filtering applies before delivery. `sense` remains read-only.
+
+`i247 notify --project example --role supervisor --session actual-thread-id
+--to owner --text 'Operator attention requested'` sends an explicit message with
+the configured role sender tag. The tag resolves active canonical assignments by
+trusted role/session, preserves cycle and replacement suffixes, and applies
+`senderNames`. Without a task alias, briefing and notifications share the same
+formatter fallback (`CRD-{N}` becomes `CRD`). No message payload supplies an alias.
+The trusted startup role controls human contact:
+`human: none` (including an omitted rule) refuses before saving intent or sending;
+`human: inform` and `human: ask` permit this outbound notification.
+
+Scheduled delivery saves intent in `.state/schedule.json`; explicit `notify` uses
+`.state/notify.json` and its own lock so a foreground scheduler does not block it.
+Both save intent before sending. Scheduled digests retry at the next due interval
+after an uncertain send, with a duplicate-delivery notice. Explicit `notify`
+messages are not automatically retried: inspect the recipient and saved record,
+then explicitly reset that record before retrying. When several
+channels are configured, earlier channels may already have received the message.
+Telegram errors are sanitized so transport URLs and response bodies cannot expose
+credentials. Long messages rejected by Telegram remain an explicit delivery
+failure; the driver itself performs no splitting or retries. Scheduled delivery
+uses the next-interval retry policy described above.
+
 ## i247 deployment
 
 The tracked `config/i247.yaml` owns the quota digest (900 seconds, changed
@@ -129,6 +186,13 @@ change lands. Replace the trial config path with the tracked config path:
 
 A dry run shows a supervisor alert only when a configured sensor threshold is
 crossed; silence below threshold is expected. It does not prove live delivery.
+
+
+The tracked owner Telegram channel uses only `tokenFile` and `chatIdFile`
+references. Owner quota digests and startup-friction threshold alerts are enabled.
+AC-02 remains pending: after landing, the supervisor runs the primary runtime
+and records receipt of one quota digest and one test alert. Fixture tests and
+dry runs never read either operational file and do not establish live delivery.
 
 ## Sensor observations and configuration
 
