@@ -55,8 +55,15 @@ releases the lock. Observation failures are logged to stderr and the loop
 continues on its next tick. Uncertain digest sends log a notice and retry at the next due interval;
 a duplicate digest is possible. `--dry-run` can also be used with the loop.
 
-Use absolute executable paths in `scheduling.command` and sensor `command`
-arrays, including provider adapters. Locate them in your authenticated interactive
+Bare `t3`, `codex` and `claude` commands resolve from PATH first, then the standard
+T3 directory (`~/.t3/bin/t3`), `~/.local/bin`, npm's configured prefix
+(`npm_config_prefix` / `NPM_CONFIG_PREFIX`, default `~/.npm-global`), and the
+running Node executable's directory. npm prefixes support both `bin` and root
+executable layouts. Native Codex capacity collection uses the same resolver.
+An explicit path or argv override remains authoritative.
+
+Use absolute executable paths for other `scheduling.command` and sensor `command`
+arrays. Locate them in your authenticated interactive
 shell (`command -v t3`, `command -v node`; PowerShell: `Get-Command t3,node`).
 For a Node CLI, use `["/absolute/node", "/absolute/cli.mjs"]`; on Windows use
 `["C:/Program Files/nodejs/node.exe", "C:/absolute/cli.mjs"]` instead of a shell

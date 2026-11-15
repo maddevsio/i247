@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { writeFileSync, existsSync } from 'node:fs';
+import { writeFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import * as sensing from '../../src/sensors/sense.js';
@@ -80,4 +80,24 @@ it('does not overlap slow passes and starts the next overdue pass immediately', 
   await running;
   expect(report).toHaveBeenCalledTimes(2);
   directory.remove();
+});
+
+it('delivers from the npm prefix under minimal PATH with isolated HOME and schedule state', async () => {
+  const { config, directory, set } = scheduleFixture();
+  vi.useFakeTimers();
+  vi.stubEnv('HOME', directory.path);
+  vi.stubEnv('PATH', directory.path + '/minimal');
+  vi.stubEnv('npm_config_prefix', directory.path + '/npm');
+  mkdirSync(directory.path + '/npm/bin', { recursive: true });
+  const output = directory.path + '/delivery.json';
+  writeFileSync(directory.path + '/npm/bin/t3', `#!${process.execPath}\nrequire('fs').writeFileSync(${JSON.stringify(output)}, JSON.stringify(process.argv.slice(2)))`, { mode: 0o755 });
+  set(5);
+  config.projects.example.scheduling!.schedules.quota.audience = ['supervisor'];
+  const report = vi.fn(() => { process.emit('SIGTERM'); });
+  try {
+    await loopSchedules(config, 'example', report, 1);
+    expect(report).toHaveBeenCalledOnce();
+    expect(JSON.parse(readFileSync(output, 'utf8'))).toEqual(['thread', 'send', 'thread-s', expect.stringContaining('load: value=5')]);
+    expect(existsSync(directory.path + '/.state/schedule.lock')).toBe(false);
+  } finally { vi.unstubAllEnvs(); directory.remove(); }
 });
