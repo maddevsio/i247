@@ -106,7 +106,7 @@ it.each(['review', 'decide', 'task-impl'])('keeps a failed %s invocation bound t
   let refusal: unknown;
   try { ownerCli.runCli(argv, () => {}); } catch (error) { refusal = error; }
   expect(refusal).toBeInstanceOf(ownerVerbRefusal.VerbRefusal);
-  expect((refusal as Error).message).toBe(`head changed since the original request (${data.candidateSha} → ${data.previousSha}); re-check the new head`);
+  expect((refusal as Error).message).toBe(`head changed since the original request (${data.candidateSha} → ${data.previousSha}); ${command === 'task-impl' ? 're-check the new head' : 'wait for task-impl on it (task-status), then review that SHA'}`);
   expect(verbState.f.state()).toEqual(retained);
   expect(verbState.comments).toEqual([]);
   verbState.f.pull.head.sha = data.candidateSha;

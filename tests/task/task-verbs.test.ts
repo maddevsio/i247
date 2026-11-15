@@ -102,7 +102,11 @@ it('requires comment readback and rejects a head change between decision and com
   expect(() => review()).toThrow('comment readback');
   verbState.readback = true; review();
   verbState.f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) verbState.f.pull.head.sha = data.previousSha; });
-  expect(() => run('review', { pr: 17, verdict: 'changes', notes: 'New finding' }, data.actors.reviewer)).toThrow(/candidate changed|Confirmed candidate|Publication pending/);
+  const changedReview = () => run('review', { pr: 17, verdict: 'changes', notes: 'New finding' }, data.actors.reviewer);
+  expect(changedReview).toThrow(`head moved to ${data.previousSha}; wait for task-impl on it (task-status), then review that SHA`);
+  vi.mocked(ownerTaskCheckout.bindTaskCheckout).mockImplementationOnce(() => { throw new Error('misleading binding refusal'); });
+  expect(changedReview).toThrow('head changed since the original request');
+  vi.mocked(ownerTaskCheckout.bindTaskCheckout).mockReset();
 });
 
 

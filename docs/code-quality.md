@@ -16,7 +16,7 @@ boundaries. The gate also requires 100% statements, branches, functions and line
 coverage, zero duplicates, zero dead-code findings and a successful build.
 
 `make health` runs the existing jscpd dependency with `--dashboard` on the repository using
-`.jscpd-deadcode.json`, then `--complexity` on `src`. It prints the health score and complexity ranking and
+`.jscpd.json`, then `--complexity` on `src`. It prints the health score and complexity ranking and
 writes JSON/Markdown reports under `dist/code-quality/`. CI appends the console
 report to its summary and retains the report files with the check log. `make check`
 runs the same reports through `healthgate`. The owner's decision of 2026-11-13
@@ -51,7 +51,7 @@ are copied into disposable PATH directories by the test runner and executed as
 recorded GitHub, Git, npm and runtime-smoke process boundaries. Their imports and
 entry exports remain analyzed.
 
-The health script collects the dashboard and source-only duplicate JSON reports
+The health script collects the dashboard and gate-scope duplicate JSON reports
 without applying a percentage threshold; `healthgate` validates and enforces all four raw counts.
 Repository-wide duplicate and dead-code scans remain separate required checks
 with zero findings. A PR that breaks any count ceiling fixes it in that PR:
@@ -65,15 +65,17 @@ masking, mutation receipt/retry responsibilities and capacity freshness. Origina
 behavior remain compatible. The former aggregate floors and dense-file reason requirement were replaced by
 the owner's per-dimension decision in #316.
 
-## Shared dead-code definition
+## Shared scanner configuration
+
+All three scripts use `.jscpd.json` for paths, duplicate tuning and dead-code entry declarations, with a separate `--output` directory per run. Health duplicate counts use exactly the duplicate gate paths and tuning.
 
 Health and `make deadcode` scan the whole repository with
-`.jscpd-deadcode.json`, including tests and entry exports, across unused files,
+`.jscpd.json`, including tests and entry exports, across unused files,
 exports, symbols, imports and members. Health reads its score, dead-code finding
 count and dead lines from one dashboard report (`jscpd-dashboard.json`); it does
 not run a second dead-code analysis. Zero gate findings therefore mean 0% dead
 code in the health headline. The detailed complexity ranking and raw duplicate
-counts still scan `src`.
+counts use the duplicate gate scope; complexity scans `src`.
 
 Previously, the source-only health scan omitted callers in tests and external
 entry points, reporting dead code despite a clean repository gate (#534).
