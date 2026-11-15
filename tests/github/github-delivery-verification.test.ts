@@ -18,6 +18,7 @@ const verify = () => verification.verifyDeliveryMerge(settings(), 17, pull());
 const writes = () => f.calls.filter(call => call.patch).length;
 beforeEach(() => {
   f = githubFixture(); parent = head; unavailable = false;
+  f.pull.base.sha = head;
   f.config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), identity: 'merge-result', pr: '17', tested_sha: merge, base_sha: head });
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);

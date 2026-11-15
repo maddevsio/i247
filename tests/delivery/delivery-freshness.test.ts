@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import * as ci from '../../src/ci/ci.js';
+import * as freshness from '../../src/github/github-delivery-freshness.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import { verifyDeliveryFreshness } from '../../src/delivery/delivery-freshness.js';
 import { nativeCiEvidence, configuration, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
@@ -9,7 +9,7 @@ function fixture() {
   const comparison = { ref: 'main', sha: base, behind: 3 };
   const evidence = { ...nativeCiEvidence(), identity: 'merge-result' as const, tested_sha: 'c'.repeat(40), base_sha: base };
   vi.spyOn(observation, 'liveBaseComparison').mockReturnValue(comparison);
-  const read = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(evidence);
+  const read = vi.spyOn(freshness, 'deliveryFreshness').mockImplementation(() => ({ base: comparison.sha, ci: evidence }));
   const run = () => verifyDeliveryFreshness(settings, 17, head);
   return { settings, comparison, evidence, read, run };
 }
@@ -25,7 +25,7 @@ it('allows a behind but clean head with exact merge-result CI', () => {
   const f = fixture();
   f.settings.delivery = { freshness: 'merge-result' };
   expect(f.run).not.toThrow();
-  expect(f.read).toHaveBeenCalledWith(f.settings, { sha: head, pr: '17', mode: 'merge-result' });
+  expect(f.read).toHaveBeenCalledWith(f.settings, 17, head);
   f.comparison.sha = 'd'.repeat(40);
   expect(f.run).toThrow('merge-result CI required');
   f.evidence.base_sha = f.comparison.sha;
@@ -34,8 +34,8 @@ it('allows a behind but clean head with exact merge-result CI', () => {
 it('refuses non-green merge CI before any merge effect', () => {
   const f = fixture();
   f.settings.delivery = { freshness: 'merge-result' };
-  f.read.mockReturnValue({ ...f.evidence, status: 'pending' });
+  f.read.mockReturnValue({ base, ci: { ...f.evidence, status: 'pending' } });
   expect(f.run).toThrow('retain task-impl, review and acceptance');
-  f.read.mockReturnValue({ ...f.evidence, tested_sha: null });
+  f.read.mockReturnValue({ base, ci: { ...f.evidence, tested_sha: null } });
   expect(f.run).toThrow('merge-result CI required');
 });

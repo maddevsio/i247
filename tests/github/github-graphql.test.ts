@@ -56,3 +56,15 @@ it('does not invent zero cost after a malformed charged response', async () => {
   execute.mockReturnValue('invalid JSON');
   expect(() => request('query{viewer{login}}', {})).toThrow('charged cost unknown');
 });
+
+it('exposes only successful response headers to an invocation-local observer', async () => {
+  const { githubGraphqlRequest: request, execute } = await client();
+  const observe = vi.fn();
+  const headers = 'HTTP/2 200\r\nX-OAuth-Scopes: repo, workflow\r\n\r\n';
+  execute.mockReturnValue(headers + '{"data":{"ok":true}}');
+  expect(request('query{viewer{login}}', {}, observe)).toEqual({ ok: true });
+  expect(observe).toHaveBeenCalledExactlyOnceWith(headers);
+  execute.mockReturnValue(headers + '{"errors":[{"message":"invalid"}]}');
+  expect(() => request('query{viewer{login}}', {}, observe)).toThrow('GitHub GraphQL request failed');
+  expect(observe).toHaveBeenCalledTimes(1);
+});

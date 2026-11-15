@@ -11,15 +11,16 @@ import { runCli } from '../../src/cli/cli.js';
 
 const settings = () => readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
 
-it.each(['repo', '', 'repo, workflow', null, 'rename'])('checks the active OAuth scope header %s before any readiness publication', scopes => {
+it.each(['snapshot', 'rest'].flatMap(source => ['repo', '', 'repo, workflow', null, 'rename'].map(scopes => ({ source, scopes }))))('checks the active $source OAuth scope header $scopes before any readiness publication', ({ source, scopes }) => {
   prepareDeliveryCandidate();
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   const start = vi.mocked(child.execFileSync).mock.calls.length;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (args?.[1] === 'graphql') {
       const result = JSON.parse(transport(command, args, options) as string);
-      if (result.data.repository.pullRequest) result.data.repository.pullRequest.files.nodes = [{ path: '.github/workflows/check.yml', changeType: 'MODIFIED' }];
-      return JSON.stringify(result);
+      if (result.data.repository.pullRequest) result.data.repository.pullRequest.files.nodes = [{ path: scopes === 'rename' ? 'archived/check.yml' : '.github/workflows/check.yml', changeType: scopes === 'rename' ? 'RENAMED' : 'MODIFIED' }];
+      const headers = source === 'snapshot' ? `HTTP/2 200\r\n${scopes === null ? 'Content-Type: application/json' : 'X-OAuth-Scopes: ' + scopes}\r\n\r\n` : '';
+      return headers + JSON.stringify(result);
     }
     if (String(args?.[1]).includes('/files?')) return JSON.stringify([{ filename: scopes === 'rename' ? 'archived/check.yml' : '.github/workflows/check.yml', previous_filename: '.github/workflows/check.yml' }]);
     if (args?.[1] === 'repos/maddevsio/i247' && args.includes('--include')) return scopes === null ? 'HTTP/2 200\r\n\r\n{"default_branch":"main"}' : `HTTP/2 200\r\nX-OAuth-Scopes: ${scopes}\r\n\r\n{"default_branch":"main"}`;

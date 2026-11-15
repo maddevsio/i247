@@ -92,7 +92,11 @@ function installFixtureTransport(context: FixtureTransport) {
     if (args?.[1] === 'graphql') {
       context.calls.push({ endpoint: 'graphql', patch: false }); context.controls.hook?.('graphql', false);
       const request = JSON.parse(String((options as { input: string }).input));
-      return JSON.stringify({ data: request.query.includes('files(first:100)') ? snapshotFixture(context) : context.native.respond(request.query, request.variables) });
+      if (request.query.includes('commits(last:1)')) {
+        const data = snapshotFixture(context);
+        return JSON.stringify({ data });
+      }
+      return JSON.stringify({ data: context.native.respond(request.query, request.variables) });
     }
     if (String(args?.[1]).includes('/files?')) return '[]';
     return fixtureResponse(context, args!, options);
