@@ -1,3 +1,5 @@
+import childProcess from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import { dirname, join } from 'node:path';
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync } from 'node:fs';
 export function processResponse(root, command, args, cwd) {
@@ -19,4 +21,23 @@ export function processResponse(root, command, args, cwd) {
     writeFileSync(target, expand(text));
   }
   return { stdout: expand(step.stdout ?? ''), stderr: step.stderr ?? '', exit: step.exit ?? 0 };
+}
+
+
+// Intercept the real absolute-node boundary; never run npm or runtime smoke live.
+if (process.env.I247_CONFORMANCE_ROOT) {
+  for (const method of ['spawn', 'spawnSync']) {
+    const original = childProcess[method];
+    childProcess[method] = (command, args, options) => {
+      const root = process.env.I247_CONFORMANCE_ROOT;
+      if (command === process.execPath && args[0] === '--import' && args[1] === 'tsx') {
+        return original(join(root, 'bin/node'), args, options);
+      }
+      if (command === process.execPath && args[0] === join(dirname(process.execPath), 'npm')) {
+        return original(join(root, 'bin/npm'), args.slice(1), options);
+      }
+      return original(command, args, options);
+    };
+  }
+  syncBuiltinESMExports();
 }

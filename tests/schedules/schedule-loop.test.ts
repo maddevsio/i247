@@ -101,3 +101,24 @@ it('delivers from the npm prefix under minimal PATH with isolated HOME and sched
     expect(existsSync(directory.path + '/.state/schedule.lock')).toBe(false);
   } finally { vi.unstubAllEnvs(); directory.remove(); }
 });
+
+
+it('backs off after an overdue exception and keeps running until a signal', async () => {
+  const { config, directory } = scheduleFixture();
+  vi.useFakeTimers();
+  vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  vi.spyOn(sensing, 'sense').mockImplementationOnce(async () => {
+    vi.setSystemTime(Date.now() + 5000);
+    throw new Error('pass failed');
+  }).mockResolvedValue(empty);
+  const report = vi.fn(() => { process.emit('SIGINT'); });
+  const running = loopSchedules(config, 'example', report, 2);
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(report).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await running;
+    expect(report).toHaveBeenCalledOnce();
+  } finally { process.emit('SIGINT'); await running; directory.remove(); }
+});

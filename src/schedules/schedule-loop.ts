@@ -12,11 +12,12 @@ export async function loopSchedules(config: FactoryConfig, project: string, repo
   try {
     while (!stopped) {
       const started = Date.now();
+      let failed = false;
       try { report(await runner.pass()); }
-      catch (error) { process.stderr.write(`schedule loop: ${String(error)}\n`); }
+      catch (error) { failed = true; process.stderr.write(`schedule loop: ${String(error)}\n`); }
       if (stopped) break;
       await new Promise<void>(resolve => {
-        const timer = setTimeout(resolve, Math.max(0, tickSeconds * 1000 - (Date.now() - started)));
+        const timer = setTimeout(resolve, failed ? tickSeconds * 1000 : Math.max(0, tickSeconds * 1000 - (Date.now() - started)));
         wake = () => { clearTimeout(timer); resolve(); };
       });
       wake = undefined;

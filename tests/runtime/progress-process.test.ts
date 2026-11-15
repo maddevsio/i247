@@ -1,3 +1,4 @@
+import { dirname, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { EventEmitter } from 'node:events';
 import * as childProcess from 'node:child_process';
@@ -16,6 +17,7 @@ it.each([0, null, 'error'])('owns npm heartbeat through completion %s and cleans
   vi.mocked(childProcess.spawn).mockReturnValue(child as ReturnType<typeof childProcess.spawn>);
   const write = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const pending = progressProcess('npm', ['ci']);
+  expect(childProcess.spawn).toHaveBeenCalledWith(process.execPath, [join(dirname(process.execPath), 'npm'), 'ci'], expect.objectContaining({ env: expect.objectContaining({ PATH: expect.stringContaining(dirname(process.execPath)) }) }));
   await vi.advanceTimersByTimeAsync(20000);
   expect(write).toHaveBeenCalledWith(expect.stringContaining('npm: waiting on npm ci; waited 20.0s'));
   if (status === 'error') {
