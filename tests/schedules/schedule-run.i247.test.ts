@@ -1,0 +1,35 @@
+import { runSchedules } from '../../src/schedules/schedule-run.js';
+import { afterEach, expect, it, vi } from 'vitest';
+import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+import * as childProcess from 'node:child_process';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { existsSync } from 'node:fs';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
+
+afterEach(() => vi.restoreAllMocks());
+
+it('dry-runs tracked i247 quota digests and supervisor alerts at the configured threshold', async () => {
+  // Read tracked structure only: no live operational store, network or T3 process.
+  const config = readTrackedConfig('config/i247.yaml');
+  const directory = temporaryDirectory('schedule-i247-');
+  config.projects.i247.root = directory.path;
+  const send = vi.fn();
+  vi.spyOn(builtinSensors.capacity, 'read').mockResolvedValue({ source: 'builtin', status: 'unknown', reason: 'unconnected', observed_at: null, freshness: 'unknown', cached: false, products: [] });
+  let matches = 30;
+  vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ maxGroupMessages: matches }));
+  try {
+    const pass = () => runSchedules(config, 'i247', true, { driver: { send }, now: () => 0 });
+    const quiet = await pass();
+    expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'coordinator']);
+    expect(quiet.messages.every(row => row.message.includes('automated, no agent, no LLM tokens] i247 · quotas'))).toBe(true);
+    matches = 31;
+    const crossed = await pass();
+    expect(crossed.messages).toHaveLength(3);
+    expect(crossed.messages[2]).toMatchObject({ role: 'supervisor', threadId: config.projects.i247.supervisor!.threadId, status: 'dry-run' });
+    expect(crossed.messages[2].message).toContain('i247 · act-now');
+    expect(crossed.messages[2].message).toContain('act-now=yes');
+    expect(send).not.toHaveBeenCalled();
+    expect(existsSync(directory.path + '/.state/schedule.json')).toBe(false);
+  } finally { directory.remove(); }
+});

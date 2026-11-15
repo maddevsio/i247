@@ -138,8 +138,7 @@ slowest test files and median/max step and slowest-test durations;
 missing/expired artifacts stay unknown. Existing sensor `audience`, `enabled` and
 `thresholds` settings apply to all three adapters.
 
-Coordinator turn rate returns `turnsPerHour: null` with an explicit source
-limitation. Configure its existing `command` override as
+Coordinator turn rate needs its existing `command` override configured as
 below (after building):
 
 ```yaml config=projects.example
@@ -154,12 +153,14 @@ sensors:
       - coordinator-thread-id
 ```
 
- This read-only adapter calls `t3 thread show --json --messages 100`
-and returns observed run count and sampled assistant message count. The installed
-T3 CLI omits message timestamps, so these counts cannot establish a rate in a
-measured window. Missing CLI/thread or unavailable activity stays unknown. The
-simplest source improvement is to expose timestamps in that existing CLI response;
-no i247 polling or store is needed.
+This read-only adapter calls `t3 thread show --json --messages 100`.
+The installed CLI omits message timestamps, so recent turns per hour stay
+unavailable. When thread `createdAt` and `runCount` are available, the adapter
+returns `turnsPerHour` as total runs divided by elapsed hours since creation,
+with `window: lifetime`, `since` and `until`; brief output labels it `(lifetime)`.
+This includes all recorded runs and idle time, not just active work. Missing or
+unusable creation time, CLI or thread activity keeps the rate unknown. No polling
+or additional store is needed.
 
 The `startup-friction` sensor uses the receiving coordinator's latest 100 T3
 messages for a minimal live friction signal. Configure the existing argv adapter
