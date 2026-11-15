@@ -134,6 +134,11 @@ export const configSchema = z.strictObject({
     profile: identifier.describe("Configured profile ID."),
     language: language.optional(),
     agentLanguage: language.optional(),
+    context: z.array(z.strictObject({
+      path: z.string().trim().min(1).max(1024).describe("File relative to each project root."),
+      section: z.string().trim().min(1).max(120).optional().describe("Section to read within the file."),
+      why: z.string().trim().min(1).max(200).describe("Short reason this role should read the file or section."),
+    })).max(32).optional().describe("Additional context in explicit reading order; shared project context comes first."),
     candidates: z.array(z.strictObject({ profile: identifier.describe("Configured profile ID."), provider: z.enum(['codex', 'claude', 'opencode', 'kimi']).describe("Configured provider identifier."), model: z.string().trim().min(1).describe("Exact configured model identifier.") })).min(1).max(32).optional().describe("Ordered advisory role candidates."),
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique').describe("Capabilities granted to this role."),
   })).refine(nonempty, 'At least one role is required').describe("Role permissions and profiles, keyed by role ID."),
