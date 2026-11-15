@@ -28,7 +28,7 @@ export function managedSection(body: string, start: string, end: string) {
 
 /** Remove only factory projections, leaving human text for admission validation. */
 export function unmanagedIssueText(body: string): string {
-  for (const [start, end] of [['<!-- project-24-7:metadata:start -->', '<!-- project-24-7:metadata:end -->'], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->']]) {
+  for (const [start, end] of [['<!-- project-24-7:metadata:start -->', '<!-- project-24-7:metadata:end -->'], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->'], ['<!-- project-24-7:issue-readiness:start -->', '<!-- project-24-7:issue-readiness:end -->']]) {
     const section = managedSection(body, start, end);
     if (section) body = body.slice(0, section.start) + body.slice(section.end);
   }
