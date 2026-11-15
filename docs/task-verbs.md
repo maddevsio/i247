@@ -176,6 +176,8 @@ After verified delivery, implementers, reviewers and acceptors run:
 i247 task-cleanup --project example --role implementer --session actual-thread-id --issue 8
 ```
 
+Compatibility `task-update` worker writes also require the linked worktree,
+using the invocation cwd.
 The owner's `task-start` or `task-impl` records an ownership-bound checkout;
 independent decision roles record theirs through `decide` or `review`. Run these
 from the assigned linked worktree, or pass `--checkout <absolute-worker-worktree>`
