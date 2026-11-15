@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { writeIssue } from './github-body-write.js';
 import { readBodyState, type BodyState } from './github-body.js';
 import { finishGithubCommand } from './github-command.js';
@@ -78,16 +79,22 @@ function publicationFailure(error: unknown, settings: ReadinessConfig, endpoint:
   rethrowGithubRateLimit(error);
   const failure = publicationError(error);
   const reason = failure.message;
+  let movedHead: string | undefined;
   try {
     const latest = issueResponse.parse(github(endpoint));
     const retained = readBodyState(latest.body, latest.html_url, settings.taskSections)!;
     const pending = retained.requests.find(r => r.id === requestId)!.publication!;
+    if (retained.requests.find(r => r.id === requestId)!.tool === 'github.decision') {
+      const live = z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${pending.pr}`));
+      if (live.head.sha !== pending.sha) movedHead = live.head.sha;
+    }
     pending.status = 'pending'; pending.error = reason;
     retained.version++; retained.updatedAt = new Date().toISOString();
     writeIssue(endpoint, latest, retained, settings, observations);
   } catch (error) {
     rethrowGithubRateLimit(error);
     /* The previously recorded pending receipt remains the recovery source if API is unavailable. */ }
+  if (movedHead) throw new VerbRefusal(`Publication pending: ${reason}; canonical result preserved; head moved to ${movedHead}; wait for task-impl on it (task-status), then review that SHA`);
   failure.message = `Publication pending: ${reason}; canonical result preserved. Retry the same command with requestId=${requestId}; no new decision or cycle.`;
   throw failure;
 }

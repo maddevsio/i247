@@ -11,11 +11,11 @@ import { hash, positive, type OwnedVerbInput } from './task-verb-input.js';
 export function prepareVerbCandidate(context: VerbContext, input: OwnedVerbInput, checkout?: string, progress?: (message: string) => void) {
   const { decision, actor, settings, candidateFacts } = context;
   const assignment = ownedAssignment(context, input);
-  if (['task-start', 'task-impl', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor, checkout, candidateFacts?.pull.head.sha);
   const pull = candidatePull(context, input);
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
   const candidate = { ...context, input, assignment, pull, checkout };
   rejectChangedHead(candidate);
+  if (['task-start', 'task-impl', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor, checkout, candidateFacts?.pull.head.sha);
   requireWorkerResult(candidate);
   return candidate;
 }
@@ -31,7 +31,7 @@ function rejectChangedHead(context: CandidateContext) {
       const originalHead = receipt.publication.sha;
       const originalSemantic = hash({ actor, input: { ...input, command: decision && purpose === 'review' ? 'review' : input.command }, head: originalHead, generation: assignment!.id });
       if ((receipt.id.startsWith(`verb-${originalSemantic}-`) || receipt.id.startsWith(`comment-verb-${originalSemantic}-`)) && originalHead !== pull.head.sha) {
-        throw new VerbRefusal(`head changed since the original request (${originalHead} → ${pull.head.sha}); re-check the new head`);
+        throw new VerbRefusal(`head changed since the original request (${originalHead} → ${pull.head.sha}); ${decision ? 'wait for task-impl on it (task-status), then review that SHA' : 're-check the new head'}`);
       }
     }
   }
