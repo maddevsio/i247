@@ -225,3 +225,23 @@ sensors:
 `i247 schedule run --project i247 [--dry-run]` performs one configured sensor
 observation/delivery pass. External timers own cadence; T3 ticks remain
 self-reminders and wake-ups. Use `i247 schedule loop --project i247` for a foreground scheduler (60 s tick). See [the cross-platform startup and recovery guide](external-schedules.md).
+
+### Flow digest
+
+The `flow` built-in reuses a board snapshot. Configure `sensors.flow`
+and a coordinator schedule with `sensors: [flow]` and `condition: threshold`.
+`waitingMinutes` (default 20) applies to green decision waits, decided PRs and
+ready unassigned tasks. Count thresholds use `greenWaiting`, `decidedWaiting`
+and `readyWaiting`; the latter counts only when implementer slots are free.
+These waiting-age and count settings are schema-validated operational keys,
+for example `config set --key sensors.flow.waitingMinutes --value 10`.
+
+Decision stages come from workflow decision owners. Active current-cycle
+assignments suppress unassigned-decision alerts. Waiting age starts at the later
+of successful CI's update and recorded decisions; ready-task age uses the issue
+update. Missing timestamps do not establish a wait. Free implementer slots use
+`supervision.maxActiveImplementers` less active submission-role assignments;
+an absent ceiling remains unknown. Runner slots are configured `ci.runners`
+less distinct in-progress jobs in the board, clamped at zero. This is board
+occupancy, not an observation of runner health or unrelated workflows.
+`flowFacts` is the pure snapshot projection for future action-time integration.

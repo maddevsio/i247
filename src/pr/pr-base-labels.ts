@@ -1,9 +1,10 @@
+import { VerbRefusal } from '../cli/verb-refusal.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
 import type { ReadinessConfig } from './pr-observation.js';
 
 const page = { pageInfo: z.object({ hasNextPage: z.boolean().refine(value => !value, 'GraphQL label refresh exceeds the PR or label page limit; narrow the repository before retrying') }) };
-const schema = z.object({ repository: z.object({ label: z.object({ id: z.string() }), pullRequests: z.object({ ...page, nodes: z.array(z.object({
+const schema = z.object({ repository: z.object({ label: z.object({ id: z.string() }).nullable(), pullRequests: z.object({ ...page, nodes: z.array(z.object({
   id: z.string(), number: z.number().int().positive(), baseRefName: z.string(), baseRefOid: z.string(), headRefOid: z.string(),
   mergeable: z.string(), mergeStateStatus: z.string(), labels: z.object({ ...page, nodes: z.array(z.object({ id: z.string(), name: z.string() })) }),
 })) }) }) });
@@ -15,6 +16,7 @@ export function refreshOtherPrStateLabels(settings: ReadinessConfig, delivered: 
   const desired = settings.stateLabels['needs-update'].name;
   const query = `query($owner:String!,$name:String!,$label:String!){repository(owner:$owner,name:$name){label(name:$label){id} pullRequests(first:100,states:OPEN){pageInfo{hasNextPage} nodes{id number headRefOid baseRefOid baseRefName mergeable mergeStateStatus labels(first:10){pageInfo{hasNextPage} nodes{id name}}}}}}`;
   const { repository } = schema.parse(githubGraphqlRequest(query, { owner: owner!, name: name!, label: desired }));
+  if (!repository.label) throw new VerbRefusal(`Missing configured label ${desired}; fix: gh label create ${JSON.stringify(desired)} --repo ${settings.repository} --color ${settings.stateLabels['needs-update'].color} --force; bootstrap all labels with i247 config labels --config <config> --project <project> --role <coordinator> --session <bound-session>`);
   const managed = new Set(Object.values(settings.stateLabels).map(label => label.name));
   const mutations: string[] = [];
   for (const pull of repository.pullRequests.nodes) {

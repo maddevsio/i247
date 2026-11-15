@@ -16,6 +16,7 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
   config.projects.i247.root = directory.path;
   const send = vi.fn();
   vi.spyOn(builtinSensors.capacity, 'read').mockResolvedValue({ source: 'builtin', status: 'unknown', reason: 'unconnected', observed_at: null, freshness: 'unknown', cached: false, products: [] });
+  vi.spyOn(builtinSensors.flow, 'read').mockReturnValue({ waitingMinutes: 20, greenWaiting: 0, greenPrs: [], decidedWaiting: 0, decidedPrs: [], readyWaiting: 0, freeSlots: 4, idleRunners: 2, runners: 2 });
   let matches = 30;
   vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ maxGroupMessages: matches }));
   try {

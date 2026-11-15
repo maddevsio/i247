@@ -4,6 +4,7 @@ import * as yaml from 'yaml';
 import { expect, it, vi } from 'vitest';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub access'); }) }));
 import { githubExec } from '../../src/github/github-process.js';
+import * as catalog from '../../src/native/native-catalog.js';
 import * as cli from '../../src/cli/cli.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -53,4 +54,25 @@ it('keeps unexpected filesystem failures diagnostic', () => {
   const directory = temporaryDirectory('config-check-read-');
   try { expect(() => cli.runCli(['config', 'check', '--config', directory.path], () => {})).toThrow('EISDIR'); }
   finally { directory.remove(); }
+});
+
+it('checks native options online and names the missing mapping and available options', async () => {
+  const native = vi.spyOn(catalog, 'nativeCatalog').mockReturnValue({ field: { id: 'priority', options: [{ id: 'urgent', name: 'Urgent' }] }, types: [] });
+  const directory = temporaryDirectory('native-config-');
+  const previous = process.exitCode;
+  try {
+    const config = configuration();
+    const output: string[] = [];
+    config.projects.example.priorities = [{ name: 'critical', option: 'Critical' }];
+    const file = paths.join(directory.path, 'config.json');
+    fs.writeFileSync(file, JSON.stringify(config));
+    await cli.runCli(['config', 'check', '--config', file, '--project', 'example'], text => output.push(text));
+    expect(output.join('')).toContain('Native Priority option Critical missing');
+    expect(output.join('')).toContain('Available options: Urgent');
+    config.projects.example.priorities = [{ name: 'critical', option: 'Urgent' }];
+    fs.writeFileSync(file, JSON.stringify(config));
+    output.length = 0;
+    await cli.runCli(['config', 'check', '--config', file, '--project', 'example'], text => output.push(text));
+    expect(output.join('')).toContain('Native Priority options: Urgent');
+  } finally { process.exitCode = previous; native.mockRestore(); directory.remove(); }
 });

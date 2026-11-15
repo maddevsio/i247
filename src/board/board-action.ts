@@ -40,7 +40,9 @@ function actionableOutcomes(contract: ReturnType<typeof readinessForIssue>, mark
 export function rowAction(facts: BoardFacts, marks: Record<string, string>, project: FactoryConfig['projects'][string], config: FactoryConfig) {
   const { task, candidates, pull, readiness, integration, contract } = facts;
   const fallback = { actor: task.owner, next: task.execution?.next ?? task.next, actionable: false };
-  if (['invalid_factory_task', 'state_label_blocks_assignment'].includes(task.advisory.admission.reason)) return { ...fallback, actor: config.topology.coordinator, next: task.advisory.admission.next };
+  if (task.advisory.admission.reason === 'invalid_factory_task') return { ...fallback, actor: config.topology.coordinator,
+    next: `${task.advisory.admission.next}; adopt with i247 task-edit --project <project> --role ${config.topology.coordinator} --session <bound-session> --issue ${task.issue} --type <native-type> --priority <configured-priority> --state auto; reconcile task text to the template` };
+  if (task.advisory.admission.reason === 'state_label_blocks_assignment') return { ...fallback, actor: config.topology.coordinator, next: task.advisory.admission.next };
   if (!task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied)) return { ...fallback, actor: config.topology.coordinator, next: 'Wait for dependencies; inspect task-status' };
   if (candidates.length > 1) return { ...fallback, actor: config.topology.coordinator, next: 'Reconcile multiple candidate PRs' };
   if (!task.assignment?.active) return { ...fallback, actor: config.topology.coordinator, next: `Verify admission and assign ${submissionRoles(config)}`, actionable: task.labels.some(name => taskLabelEqual(name, project.policy.taskReadyLabel)) };
