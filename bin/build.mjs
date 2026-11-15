@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run, sourceStamp, currentBuild } from './launcher-state.mjs';
+import { run, sourceStamp, currentBuild, requireCleanPrimary } from './launcher-state.mjs';
 
 function acquireBuildLock(lock) {
   const deadline = Date.now() + 180000;
@@ -29,6 +29,7 @@ export function build(root) {
   try {
     const before = sourceStamp(root);
     if (currentBuild(root, before)) return;
+    requireCleanPrimary(root);
     rmSync(stage, { recursive: true, force: true });
     run(root, process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.build.json', '--outDir', stage], { stdio: ['ignore', 2, 2] });
     const after = sourceStamp(root);

@@ -76,7 +76,7 @@ export function publishVerb(context: ReceiptContext, operation: unknown, observa
   const { decision, config, actor, input } = context;
   try {
     retryComment(context, observations);
-    let result = decision ? recordGithubDecision(config, actor, operation, observations, false) : updateGithubTask(config, actor, operation, undefined, observations);
+    let result = decision ? recordGithubDecision(config, actor, operation, observations, false) : updateGithubTask(config, actor, operation, undefined, observations, context.checkout);
     if (input.command === 'review' || input.command === 'decide') result = linkDecision(context, input, observations);
     return completedVerb(context, result, observations);
   } catch (error) {

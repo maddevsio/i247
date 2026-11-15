@@ -5,7 +5,7 @@ import type { FactoryConfig } from '../config/config.js';
 export async function sensorAlerts(config: FactoryConfig, project: string, role?: string) {
   const alerts = [];
   for (const [id, settings] of Object.entries(config.projects[project].sensors ?? {})) {
-    if (!settings.thresholds.length) continue;
+    if (settings.at || !settings.thresholds.length) continue;
     const report = await sense(config, project, id, role);
     for (const sensor of report.sensors) if (sensor.actNow) alerts.push({ id, thresholds: sensor.thresholds, data: sensor.data });
   }
@@ -19,6 +19,6 @@ export function renderSensorAlerts(alerts: Awaited<ReturnType<typeof sensorAlert
 /** Preserve synchronous read commands when no threshold observation is configured. */
 export function withSensorAlerts(config: FactoryConfig, project: string, role: string | undefined,
   consume: (alerts: Awaited<ReturnType<typeof sensorAlerts>>) => void) {
-  if (!Object.values(config.projects[project].sensors ?? {}).some(settings => settings.enabled && settings.thresholds.length)) return consume([]);
+  if (!Object.values(config.projects[project].sensors ?? {}).some(settings => settings.enabled && !settings.at && settings.thresholds.length)) return consume([]);
   return sensorAlerts(config, project, role).then(consume);
 }

@@ -14,7 +14,7 @@ export function prepareVerbCandidate(context: VerbContext, input: OwnedVerbInput
   if (['task-start', 'task-impl', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor, checkout, candidateFacts?.pull.head.sha);
   const pull = candidatePull(context, input);
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
-  const candidate = { ...context, input, assignment, pull };
+  const candidate = { ...context, input, assignment, pull, checkout };
   rejectChangedHead(candidate);
   requireWorkerResult(candidate);
   return candidate;

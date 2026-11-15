@@ -1,3 +1,4 @@
+import { bindTaskCheckout } from '../task/task-checkout.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { z } from 'zod';
 import { type Actor } from '../config/authorization.js';
@@ -15,11 +16,12 @@ import { digest, refreshRequirements } from './github-requirements.js';
 import type { Update } from './github-update-input.js';
 import { sha } from './github-update-input.js';
 
-export function applyWorkerUpdate(config: FactoryConfig, actor: Actor, input: Update, state: BodyState, settings: ReadinessConfig, now: string) {
+export function applyWorkerUpdate(config: FactoryConfig, actor: Actor, input: Update, state: BodyState, settings: ReadinessConfig, now: string, checkout?: string) {
 
   if (actor.role === config.topology.coordinator) throw new VerbRefusal('Coordinator cannot author specialist progress/reconciliation; next: Read task-status and reconcile the current assignment and PR head before retrying');
 
-  owned(state, actor);
+  const assignment = owned(state, actor);
+  bindTaskCheckout(settings.repository, input.issue, assignment.id, actor, checkout, undefined);
   if (input.action === 'checkpoint' || input.action === 'start') checkpointUpdate(actor, input, state, now);
   else if (input.action === 'progress') resultUpdate(actor, input, state, settings, now);
   else {
