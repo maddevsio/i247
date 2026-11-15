@@ -37,12 +37,6 @@ export function validateConfigReferences(config: FactoryConfig, baseDirectory: s
   if (coordinator.permissions.some(tool => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {
     configProblem(`roles.${config.topology.coordinator}.permissions`, 'Coordinator cannot own specialist assignments, read domain context or submit specialist evidence', 'Coordinator capabilities', ['github.update', 'capacity.snapshot']);
   }
-  config.topology.observers.forEach((observer, i) => {
-    const role = reference(config.roles, observer, 'observer role', `topology.observers[${i}]`);
-    if (role.permissions.some(tool => tool !== 'capacity.snapshot')) {
-      configProblem(`roles.${observer}.permissions`, `Observer supports capacity only: ${observer}`, 'Capacity capabilities only', ['capacity.snapshot']);
-    }
-  });
 }
 
 function validateContext(project: Project, prefix: string) {

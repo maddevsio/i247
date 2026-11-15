@@ -14,7 +14,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
   if (phase === 'health-summary') {
     const output = readFileSync(join(directory, 'health.log'), 'utf8');
     appendFileSync(env.GITHUB_STEP_SUMMARY!, ['\n## Source health and complexity (report only)', '',
-      'The required dead-code gate scans the repository; this report scans src. See docs/code-quality.md.', '',
+      'Health and the dead-code gate share the repository scope and .jscpd-deadcode.json; the detailed complexity ranking scans src. See docs/code-quality.md.', '',
       '<details><summary>jscpd report</summary>', '', markdownCodeBlock(output), '</details>', ''].join('\n'));
     return true;
   }

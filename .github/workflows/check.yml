@@ -94,6 +94,29 @@ jobs:
       - name: "${{ inputs.expected_merge && format('Verify candidate identity · PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base) || 'Verify candidate identity' }}"
         timeout-minutes: 5
         run: make ci-check PHASE=identity
+      # Dispatch uses main's workflow, so lint the checked-out candidate explicitly.
+      - name: Validate candidate workflows
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          arch=$(uname -m)
+          case "$arch" in
+            x86_64)
+              platform=linux_amd64
+              checksum=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+              ;;
+            aarch64)
+              platform=linux_arm64
+              checksum=325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6
+              ;;
+            *) echo "Unsupported actionlint runner architecture: $arch" >&2; exit 1 ;;
+          esac
+          tool=$(mktemp -d "$RUNNER_TEMP/actionlint.XXXXXX")
+          curl --fail --silent --show-error --location https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_${platform}.tar.gz -o "$tool/actionlint.tar.gz"
+          echo "$checksum  $tool/actionlint.tar.gz" | sha256sum --check
+          tar -xzf "$tool/actionlint.tar.gz" -C "$tool" actionlint
+          "$tool/actionlint" -shellcheck= .github/workflows/*.yml
       - name: Free disk before checks
         continue-on-error: true
         run: |

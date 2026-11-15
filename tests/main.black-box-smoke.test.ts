@@ -1,10 +1,26 @@
 import { availableParallelism } from 'node:os';
-import { expect, it } from 'vitest';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { commandCatalog } from '../src/cli/command-catalog.js';
 import { readScenarios } from './fixtures/conformance/data.js';
 import { binaryVerbs, runScenario } from './fixtures/conformance/runner.js';
 import { schemas } from './fixtures/conformance/registry.js';
+import { temporaryDirectory } from './fixtures/temp-directory.js';
+
+const host = temporaryDirectory('smoke-host-path-');
+const reached = join(host.path, 'reached');
+beforeAll(() => {
+  for (const command of ['codex', 'claude', 't3']) {
+    writeFileSync(join(host.path, command), '#!/bin/sh\necho reached >> "${0%/*}/reached"\nexit 99\n', { mode: 0o755 });
+  }
+  vi.stubEnv('PATH', `${host.path}:${process.env.PATH}`);
+});
+afterAll(() => {
+  try { expect(existsSync(reached), 'host provider CLI must never run').toBe(false); }
+  finally { vi.unstubAllEnvs(); host.remove(); }
+});
 
 // CI and capacity recordings include the workflow-wide occupancy report reads.
 it('runs each recorded verb once and validates success, response schema and recorded requests', async () => {

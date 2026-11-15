@@ -1,0 +1,10 @@
+# Regression for #531: runner context is unavailable in job-level env.
+name: Invalid job environment
+on: push
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      CACHE_STAGE: ${{ runner.temp }}/i247-npm-cloud
+    steps:
+      - run: echo check

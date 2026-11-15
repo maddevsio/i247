@@ -7,7 +7,7 @@ import { configuration } from '../fixtures/fixture.js';
 
 it('shows default sender tags and STOP source guidance for every role and decision briefing', () => {
   const config = configuration();
-  const tags: Record<string, string> = { supervisor: 'SUPER', coordinator: 'CRD-8-c2-2', implementer: 'IMP-8-c2-2', reviewer: 'REV-8-c2-2', acceptor: 'ACC-8-c2-2', observer: 'OBSERVER-8-c2-2' };
+  const tags: Record<string, string> = { supervisor: 'SUPER', coordinator: 'CRD-8-c2-2', implementer: 'IMP-8-c2-2', reviewer: 'REV-8-c2-2', acceptor: 'ACC-8-c2-2' };
   for (const [role, tag] of Object.entries(tags)) {
     delete config.roles[role].senderTag;
     const source = startupContext(config, role, 'example', undefined, `${role}-8-c2-2`);
@@ -25,6 +25,9 @@ it('shows default sender tags and STOP source guidance for every role and decisi
 
 it('supports another topology, configurable role templates and per-agent names', () => {
   const config = configuration();
+  config.roles.auditor = config.roles.reviewer;
+  delete config.roles.auditor.senderTag;
+  expect(senderTag(config, 'example', 'auditor', 'auditor-8')).toBe('AUDITOR-8');
   const { coordinator, ...roles } = config.roles;
   config.roles = { ...roles, dispatcher: coordinator };
   config.topology.coordinator = 'dispatcher';

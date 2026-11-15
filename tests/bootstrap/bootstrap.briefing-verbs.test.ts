@@ -11,7 +11,7 @@ import { roleCommands } from '../../src/cli/command-catalog.js';
 
 it('advertises read commands and only permitted role verbs in both briefing formats', () => {
   const config = configuration();
-  for (const role of ['coordinator', 'implementer', 'reviewer', 'acceptor', 'observer']) {
+  for (const role of ['coordinator', 'implementer', 'reviewer', 'acceptor']) {
     const source = startupContext(config, role, 'example');
     const context = JSON.parse(source);
     for (const output of [source, renderBriefing(source)]) {
@@ -33,10 +33,10 @@ it('advertises read commands and only permitted role verbs in both briefing form
     expect(context.commands).toEqual(roleCommands(config, role));
     for (const output of [source, renderBriefing(source)]) {
       if (role === 'coordinator') expect(output).toContain('message every agent of the task: delivered — run task-cleanup and finish');
-      else if (role !== 'observer') {
+      else {
         expect(JSON.parse(source).cleanup).toMatch(/^After the task is delivered: '.+\/bin\/i247' task-cleanup/);
         expect(output).toContain(`--role ${role} --session <actual-T3-thread-id> --issue N`);
-      } else expect(context.cleanup).toBeNull();
+      }
       if (!context.decisionGuidance || output === source) {
         expect(output).toContain('pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION');
         expect(output).toContain('CI runs the same make check on the exact SHA');

@@ -1,3 +1,4 @@
+import { parse } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -95,8 +96,37 @@ it('keeps identity position and excludes all expensive steps on a short pass', (
   const workflow = readFileSync('.github/workflows/check.yml', 'utf8');
   const steps = workflow.split(/^ {6}- /m).slice(1);
   expect(steps[3]).toContain('Verify candidate identity');
+  expect(steps[4]).toContain('name: Validate candidate workflows');
+  expect(steps[4]).toContain('"$tool/actionlint" -shellcheck= .github/workflows/*.yml');
   const decision = steps.findIndex(item => item.includes('id: delivered'));
-  expect(decision).toBe(5);
+  expect(steps[5]).toContain('name: Free disk before checks');
+  expect(decision).toBe(6);
   expect(steps[decision]).toContain('continue-on-error: true');
   for (const item of steps.slice(decision + 1, -1)) expect(item).toContain("if: steps.delivered.outputs.shortpass != 'true'");
+});
+it.each([
+  ['x86_64', 'linux_amd64', '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8'],
+  ['aarch64', 'linux_arm64', '325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6'],
+  ['riscv64', '', ''],
+])('selects the pinned actionlint release for %s or refuses before downloading', async (arch, platform, checksum) => {
+  const { spawnSync: spawnShell } = await vi.importActual<typeof import('node:child_process')>('node:child_process');
+  const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
+  const script = workflow.jobs.check.steps.find((step: { name?: string }) => step.name === 'Validate candidate workflows').run;
+  const result = spawnShell('bash', ['-c', `
+    uname() { test "$1" = -m; echo '${arch}'; }
+    mktemp() { echo /controlled/actionlint; }
+    curl() { printf 'download %s\\n' "$*"; }
+    sha256sum() { cat; }
+    tar() { exit 0; }
+    ${script}
+  `], { encoding: 'utf8', env: { ...process.env, RUNNER_TEMP: '/controlled' } });
+  if (platform) {
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_${platform}.tar.gz`);
+    expect(result.stdout).toContain(`${checksum}  /controlled/actionlint/actionlint.tar.gz`);
+  } else {
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`Unsupported actionlint runner architecture: ${arch}`);
+    expect(result.stdout).toBe('');
+  }
 });

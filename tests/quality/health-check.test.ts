@@ -5,14 +5,13 @@ import { runHealthCheck } from '../../src/quality/health-check.ts';
 vi.mock('node:fs', () => ({ readFileSync: vi.fn() }));
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 const floor = { clones: 0, clonedLines: 0, deadCodeFindings: 1, deadCodeLines: 3 };
-const measured = { health: { score: 81, dimensions: [{ id: 'complexity', score: 77 }] } };
+const measured = { health: { score: 81, dimensions: [{ id: 'complexity', score: 77, lines: 0 }, { id: 'dead-code', score: 99, lines: 3 }] }, deadCode: { findings: 1 } };
 beforeEach(() => {
   vi.mocked(readFileSync).mockImplementation(path => {
     const name = String(path);
-    return JSON.stringify(name.includes('health-baseline') ? floor : name.includes('jscpd-health') ? measured
+    return JSON.stringify(name.includes('health-baseline') ? floor : name.includes('jscpd-dashboard') ? measured
       : name.includes('health-duplicates') ? { statistics: { total: { clones: 0, duplicatedLines: 0 } } }
-        : name.includes('health-deadcode') ? { findings: [{ lines: 3 }], statistics: { deadLines: 3 } }
-          : { summary: { totalFiles: 0, files: [] } });
+        : { summary: { totalFiles: 0, files: [] } });
   });
   vi.mocked(execFileSync).mockImplementation((_command, args) => args![0] === 'merge-base' ? 'abc\n' : args![0] === 'ls-tree' ? 'entry' : JSON.stringify(floor));
   vi.spyOn(console, 'log').mockImplementation(() => {});
