@@ -18,6 +18,7 @@ import { VerbRefusal } from '../cli/verb-refusal.js';
 import { authorize } from '../config/authorization.js';
 import { managedSection, requirementsText } from '../cli/markdown-source.js';
 import * as editStates from './task-edit-state.js';
+import { taskHeadings } from './task-headings.js';
 
 /** Edit requirements and admission labels; retain managed evidence bound to its original hash. */
 export const runTaskEdit: template.TaskCommand = (values, positionals, write) => {
@@ -54,8 +55,8 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), labels: z.array(z.object({ name: z.string() })), pull_request: z.never().optional() });
   const original = schema.parse(github(endpoint));
   const previousState = editStates.requireEditState(project.policy, original.labels, values.state);
-  const input = (values.text ? String(values.text) : values['input-file'] ? fs.readFileSync(String(values['input-file']), 'utf8') : requirementsText(original.body)).replaceAll('\r\n', '\n').trim();
-  const state = bodyState.readBodyState(original.body, original.html_url);
+  const input = (values.text ? String(values.text) : values['input-file'] ? fs.readFileSync(String(values['input-file']), 'utf8') : requirementsText(original.body, settings.taskSections)).replaceAll('\r\n', '\n').trim();
+  const state = bodyState.readBodyState(original.body, original.html_url, settings.taskSections);
   supersedePublications(settings, state, undefined, original.body);
   bodyState.refusePendingPublication(state, undefined, actor);
   const source = original.body;
@@ -76,9 +77,9 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
 
 function editRequirements(context: ReturnType<typeof editInputs>, input: string, body: string) {
   const { project, values, settings } = context;
-  const locale = template.translations[project.language] ?? template.english;
+  const locale = taskHeadings(project.githubReadiness!);
   const validated = template.taskText(input, locale, project.policy.taskInputBytes, project.ci.localCheck);
-  const previous = requirementsText(body).replaceAll('\r\n', '\n').trim();
+  const previous = requirementsText(body, settings.taskSections).replaceAll('\r\n', '\n').trim();
   const requirements = provenance.taskProvenance(settings.repository, values.text || values['input-file'] ? validated : undefined, values['found-in'] as string | undefined, previous);
   return requirements + '\n';
 }
@@ -91,7 +92,7 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
   const recovery = 'i247 task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks', 'found-in'].filter(key => values[key] !== undefined).map(key => `--${key} ${quote(values[key]!)}`).join(' ');
   const now = new Date().toISOString();
-  state ??= newTaskState(original.html_url, requirementsText(source), now);
+  state ??= newTaskState(original.html_url, requirementsText(source, settings.taskSections), now);
   const protection = historyProtection(settings, state);
   const details = { verb: 'task-edit', issue: number, pr: null, head: null, alias: actor.role, recovery };
   const semantic = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), native: nativeTasks.taskNativeKey(intent) }, now);
@@ -99,7 +100,7 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   const proposed = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), native: nativeTasks.taskNativeKey(intent), state: requestedState, version: state.version }, now);
   proposed.operation = JSON.stringify({ edit: semantic.digest, ...(requestedState === 'backlog' ? { state: requestedState } : {}) });
   const normalizedLabels = (names: string[]) => JSON.stringify(names.map(name => name.toLowerCase()).sort());
-  const unchanged = nativeChanges.length === 0 && requirementsText(source) === requirements.trim() && normalizedLabels(original.labels.map(l => l.name)) === normalizedLabels(labels);
+  const unchanged = nativeChanges.length === 0 && requirementsText(source, settings.taskSections) === requirements.trim() && normalizedLabels(original.labels.map(l => l.name)) === normalizedLabels(labels);
   const receipt = state.requests.findLast(entry => (entry.operation === proposed.operation || ([semantic.id, legacyId].includes(entry.id) && requestedState === 'auto'))
     && (entry.command!.finishedAt === null || unchanged)) ?? proposed;
   if (receipt === proposed) {

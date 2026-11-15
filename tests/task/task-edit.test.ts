@@ -220,3 +220,16 @@ it('requires explicit state and backlog capability for a renamed editor before a
   s.run(['--state', 'auto'], args);
   expect(s.f.issues.get(8)!.labels.map(label => label.name)).toContain('ready');
 });
+
+it('adopts existing issues using configured Russian headings', () => {
+  const s = editing();
+  const headings = ['Проблема / цель', 'В рамках', 'Вне рамок', 'Критерии готовности'];
+  s.f.config.projects.example.githubReadiness!.taskSections = headings;
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  const russian = ['Problem / goal', 'In scope', 'Out of scope', 'Acceptance criteria'].reduce((text, name, index) => text.replace(`## ${name}`, `## ${headings[index]}`), template);
+  s.f.issues.get(8)!.body = `## History\nOld context\n\n${russian}\n## Discussion\nOther text`;
+  s.run([], s.args.filter((_, index) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(index)));
+  const state = s.f.state();
+  expect(state.requirements.snapshot).toBe(russian.trim());
+  expect(s.f.issues.get(8)!.body).not.toContain('Old context');
+});

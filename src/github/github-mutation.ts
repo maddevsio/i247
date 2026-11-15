@@ -39,10 +39,10 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   }
   if ((current?.version ?? 0) !== input.expectedVersion) throw new Error('Stale BODY version; reconcile before explicit retry');
   const now = clock().toISOString();
-  validateFreshRequirements(current, input, before);
+  validateFreshRequirements(current, input, before, settings);
   const state = createMutationState(config, actor, input, context, now);
   operation(state, settings, now);
-  if (input.action === 'assign') refreshRequirements(state, before.body);
+  if (input.action === 'assign') refreshRequirements(state, before.body, settings.taskSections);
   state.version = (current?.version ?? 0) + 1;  state.updatedAt = now;
   const publication = mutationPublication(input, state, settings);
   state.requests.push(mutationReceipt(input, actor, state, hash, publication, now));
@@ -60,7 +60,7 @@ function observeMutation(config: FactoryConfig, actor: Actor, input: Update | De
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
   const before = observations?.issue ?? issueResponse.parse(github(endpoint));
   if (before.number !== input.issue) throw new Error('GitHub returned another issue');
-  const current = readBodyState(before.body, before.html_url);
+  const current = readBodyState(before.body, before.html_url, settings.taskSections);
   supersedePublications(settings, current, observations?.candidate ? number => number === observations.candidate!.pull.number ? observations.candidate!.pull : observePull(settings, number) : undefined, before.body);
   refusePendingPublication(current, input.requestId, actor);
   return { settings, endpoint, before, current };
@@ -84,9 +84,9 @@ function resumeMutation(input: Update | Decision, state: BodyState, previous: Bo
   return finishMutation(settings, endpoint, input.requestId, upgrade, observations, complete);
 }
 
-function validateFreshRequirements(current: BodyState | null, input: Update | Decision, before: IssueResponse) {
+function validateFreshRequirements(current: BodyState | null, input: Update | Decision, before: IssueResponse, settings: ReadinessConfig) {
   if (!current && input.action !== 'reconcile' && input.action !== 'assign' && input.action !== 'release') throw new Error('Reconcile/migrate BODY before ordinary updates');
-  if (current && input.action !== 'reconcile' && input.action !== 'assign' && input.action !== 'release' && current.requirements.hash !== requirements(before.body).hash) throw new Error('Current MAIN requirements changed; reconcile first');
+  if (current && input.action !== 'reconcile' && input.action !== 'assign' && input.action !== 'release' && current.requirements.hash !== requirements(before.body, settings.taskSections).hash) throw new Error('Current MAIN requirements changed; reconcile first');
 }
 
 function createMutationState(config: FactoryConfig, actor: Actor, input: Update | Decision, context: MutationContext, now: string) {

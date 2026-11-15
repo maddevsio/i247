@@ -1,3 +1,4 @@
+import { taskSectionsSchema } from '../task/task-headings.js';
 import { schedulingSchema } from '../schedules/schedule-config.js';
 import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from '../sensors/sensor-config.js';
@@ -87,6 +88,7 @@ export const configSchema = z.strictObject({
       commitAuthorEmail: z.email().default('factory@i247.invalid').describe("Author email for factory-generated commits."),
     }).prefault({}).describe("Durable queue preparation and polling settings."),
     githubReadiness: z.strictObject({
+      taskSections: taskSectionsSchema.optional(),
       testFixture: z.boolean().default(false).describe("Isolated fixture permission boundary; never enable for live work."),
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).describe("GitHub owner/repository."),
       metadataBudgetBytes: metadataBudgetSchema,

@@ -36,11 +36,12 @@ export function unmanagedIssueText(body: string): string {
 }
 
 /** Prefer template requirement sections; retain legacy extraction for older issue formats. */
-export function requirementsText(body: string): string {
+export function requirementsText(body: string, sections?: string[]): string {
   body = unmanagedIssueText(body);
   const lines = markdownLines(maskComments(body));
-  const template = templateRequirements(body, lines);
+  const template = templateRequirements(body, lines, sections);
   if (template !== null) return template;
+  if (sections) throw new Error(`Issue lacks configured task sections; expected headings: ${sections.map(name => `## ${name}`).join(", ")}`);
   const headings = lines.filter(item => !item.code && /^## (?:Outcome(?: and problem)?|Problem and bounded result)[ \t]*\r?$/.test(item.line));
   if (headings.length === 0) {
     // Managed views add surrounding separators; they must not change the snapshot.

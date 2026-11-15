@@ -303,3 +303,18 @@ reference from the current schema; `i247 config show --project i247` shows
 effective operational values. See the [commented example](../examples/factory.yaml),
 [config schema](../src/config/config.ts) and [workflow](../.github/workflows/check.yml).
 Generated reference documents are not committed or generated during delivery.
+
+### Task section headings
+
+`projects.<id>.githubReadiness.taskSections` sets four unique heading names in
+order: problem/goal, in scope, out of scope, acceptance criteria. Omit it for the
+English task template. Artifact `language` does not select heading names.
+Creation, editing/adoption, AC evidence publication and readiness use this setting.
+English task input remains accepted and is rendered with the configured names.
+For example:
+
+`taskSections: ['Проблема / цель', 'В рамках', 'Вне рамок', 'Критерии готовности']`
+
+Use names without `##`. Adoption selects these sections and preserves their text;
+a body without the configured sections is refused with the expected headings.
+`i247 config reference` documents the schema and bounds.
