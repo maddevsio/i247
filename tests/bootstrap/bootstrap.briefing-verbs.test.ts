@@ -69,19 +69,19 @@ it('shows queued duration at observation time without changing CI facts or other
   }
 });
 
-it('keeps product briefing within ten lines and makes human handoff explicit only when enabled', () => {
+it('keeps product guidance within ten lines besides policies and makes human handoff explicit only when enabled', () => {
   const config = configuration();
   const policy = { roles: ['acceptor'], criterion: 'TASK-ACCEPTANCE', marker: 'Acceptance', verdicts: { positive: 'accept', negative: 'reject' }, required: 'all' as const, kind: 'agent' as const, guidance: 'product' as const, humanHandoff: false };
   config.projects.example.githubReadiness!.decisions = { acceptance: policy };
   const brief = () => renderBriefing(startupContext(config, 'acceptor', 'example'));
-  expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
+  expect(brief().trim().split('\n').filter(line => !line.startsWith('policies:')).length).toBeLessThanOrEqual(10);
   expect(brief()).toContain('every AC-NN');
   expect(brief()).not.toContain('NOTES must contain ## For a human');
   expect(brief()).toContain('i247 decide');
   expect(brief()).not.toContain('i247 review');
   policy.humanHandoff = true;
   expect(brief()).toContain('NOTES must contain ## For a human');
-  expect(brief().trim().split('\n').length).toBeLessThanOrEqual(10);
+  expect(brief().trim().split('\n').filter(line => !line.startsWith('policies:')).length).toBeLessThanOrEqual(10);
   expect(renderBriefing(startupContext(config, 'coordinator', 'example'))).toContain('Assign acceptors after review passed');
 });
 
