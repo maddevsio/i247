@@ -1,8 +1,8 @@
+import type { sense } from './sense.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { hostLoadBrief } from './host-load.js';
 import { flowBrief } from './flow.js';
 import { durationBrief } from './duration-brief.js';
-import type { sense } from './sense.js';
-import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { capacityBrief } from './capacity-brief.js';
 import { timingBrief } from './timing-summary.js';
 
