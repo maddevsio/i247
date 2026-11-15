@@ -149,7 +149,8 @@ Long commands report phases, elapsed time and wait heartbeats on stderr. Use
 use `I247_QUIET_PROGRESS=1 make setup`. Stdout and JSON results stay unchanged.
 
 Use `i247 help --role implementer` for role-relevant tools and stage guidance,
-or `i247 help --all` for the full catalog. `command-help` requires an explicit role.
+or `i247 help --all` for the full catalog. Add `--project i247 --issue N` to
+show only the current workflow stage’s verbs for that role, with a one-line reason. `command-help` requires an explicit role.
 Task creation requires explicit `--state auto|backlog` (`ready` remains an alias for `auto`).
 The [CLI audit](docs/cli-audit-442.md) records retained defaults and remaining parity work.
 
