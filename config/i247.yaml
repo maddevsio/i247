@@ -142,15 +142,6 @@ projects:
           required: all
           kind: agent
           guidance: code-review
-        acceptance:
-          roles: [acceptor]
-          criterion: TASK-ACCEPTANCE
-          marker: Acceptance
-          verdicts: { positive: accept, negative: reject }
-          required: all
-          kind: agent
-          guidance: product
-          humanHandoff: false
       taskDefaults:
         scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
         outcomes:
@@ -166,10 +157,7 @@ projects:
             meaning: Independent current-cycle review for this issue
             source: review
             next: Assigned reviewer records own scoped decision
-          - id: TASK-ACCEPTANCE
-            meaning: Independent scoped acceptance for this issue and candidate
-            source: decision
-            next: Assigned acceptor records own scoped decision
+    # acceptance disabled until #536 completes (owner 2026-11-15)
     # Descriptive model; decision owners inherit existing roles and criteria.
     workflow:
       # Process entry precedes assignment; initial remains the per-task default stage.
@@ -199,15 +187,8 @@ projects:
           entry: [Independent reviewer assigned and exact candidate CI green]
           output: Independent exact-revision code review decision
           transitions:
-            - { to: acceptance, when: Review approves }
+            - { to: delivery, when: Review approves }
             - { to: implementation, when: Review requests changes }
-        acceptance:
-          owner: { decision: acceptance }
-          entry: [Review passes and independent acceptor assigned]
-          output: Independent exact-revision product acceptance
-          transitions:
-            - { to: delivery, when: Product acceptance passes }
-            - { to: implementation, when: Product acceptance rejects }
         delivery:
           owner: { coordinator: true }
           entry: [All required outcomes pass and current-base delivery gate passes]

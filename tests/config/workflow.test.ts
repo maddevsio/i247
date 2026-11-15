@@ -20,7 +20,14 @@ it.each(['config/i247.yaml', 'examples/factory.yaml'])('validates the current pr
   expect(model.stages.review.criteria).toEqual([project.githubReadiness!.taskDefaults!.outcomes[2]]);
   expect(model.stages.done.terminal).toBe(true);
   expect(model.stages.delivery.roles).toEqual([config.topology.coordinator]);
-  expect(model.stages.acceptance.transitions).toContainEqual({ to: 'implementation', when: 'Product acceptance rejects' });
+  if (file === 'config/i247.yaml') {
+    expect(model.stages.acceptance).toBeUndefined();
+    expect(project.githubReadiness!.decisions!.acceptance).toBeUndefined();
+    expect(project.githubReadiness!.taskDefaults!.outcomes.map(row => row.id)).not.toContain('TASK-ACCEPTANCE');
+    expect(model.stages.review.transitions).toContainEqual({ to: 'delivery', when: 'Review approves' });
+  } else {
+    expect(model.stages.acceptance.transitions).toContainEqual({ to: 'implementation', when: 'Product acceptance rejects' });
+  }
 });
 
 it('validates an alternative topology without a separate acceptor', () => {
