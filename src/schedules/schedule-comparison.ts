@@ -1,0 +1,25 @@
+import type { sense } from '../sensors/sense.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import { capacityBrief, capacityProductBrief } from '../sensors/capacity-brief.js';
+import { renderSense } from '../sensors/sense-render.js';
+import type { ScheduleState } from './schedule-store.js';
+
+/** Comparison memory never substitutes a known value into the delivered observation. */
+export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, previous: ScheduleState[string] | undefined, now: number, freshMs: number) {
+  const known = { ...previous?.known };
+  const data = report.sensors.map(sensor => {
+    if (sensor.id !== 'capacity') return renderSense({ ...report, sensors: [sensor] });
+    const capacity = sensor.data as CapacitySnapshot;
+    const products = capacity.products.map(product => {
+      const key = product.product;
+      const current = capacityProductBrief(product);
+      if (product.quota.status !== 'unknown') known[key] = { at: now - (product.quota.age_seconds ?? 0) * 1000, data: current };
+      const last = known[key];
+      return product.quota.status === 'unknown' && last && now - last.at <= freshMs ? last.data : current;
+    });
+    // Keep throttle changes; request-by-request GitHub quota counts are message-only.
+    const rest = capacityBrief({ ...capacity, products: [], github: null, githubGraphql: null });
+    return `${products.join(' · ')} · ${rest} · act-now=${sensor.actNow}\n`;
+  }).join('');
+  return { data, known };
+}

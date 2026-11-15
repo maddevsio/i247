@@ -23,6 +23,11 @@ scheduling:
 ```
 
 `condition: changed` sends the first observation and later changed sensor data.
+Comparison uses whole percentage points and omits GitHub quota counts. A provider
+unknown is ignored for comparison while its last known observation is within
+`policy.capacityFreshMs` (five minutes by default); repeated unknowns do not extend
+that period. Delivered messages always show the current observation, including
+unknown capacity.
 `condition: threshold` sends on entering act-now (including an initially crossed
 threshold), stays silent while crossed, and rearms after a below-threshold
 observation. Sensor thresholds and audience filters are the same as `i247 sense`.
@@ -40,10 +45,11 @@ For cron, use absolute paths and a user account with the T3 CLI authenticated.
 For example, poll once per minute; each schedule enforces its own interval:
 
 ```cron
-* * * * * /absolute/i247/bin/i247 schedule run --config /absolute/factory.yaml --project example --format json >> /absolute/logs/i247-schedule.log 2>&1
+* * * * * PATH=/absolute/node/bin:/home/you/.t3/bin:/usr/bin:/bin /absolute/i247/bin/i247 schedule run --config /absolute/factory.yaml --project example --format json >> /absolute/logs/i247-schedule.log 2>&1
 ```
 
-Create the log directory beforehand and inspect failures in that log. The command
+Set the Node and T3 CLI directories in PATH explicitly: cron does not load your
+shell profile or nvm environment. Create the log directory beforehand and inspect failures in that log. The command
 exits nonzero on observation, state or delivery failure. There is no daemon,
 automatic retry or backoff machinery in i247.
 
