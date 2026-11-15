@@ -69,6 +69,16 @@ projects:
                     belowPercent: 1
                     recoverPercent: 8
                     strategy: stop
+          opencode:
+            windows:
+              - windowMinutes: 300
+                thresholds:
+                  - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
+                  - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
+              - windowMinutes: 10080
+                thresholds:
+                  - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
+                  - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
           claude:
             # Whether paid Codex credits may bypass the depleted subscription window.
             spendCredits: false
@@ -384,15 +394,14 @@ roles:
       - { path: docs/worker-protocol.md, why: Follow the assigned implementation and verification route. }
     language: en
     profile: default
+    candidates:
+      - { provider: codex, model: gpt-6.1-sol, effort: high }
+      - { provider: opencode, model: opencode-go/deepseek-v4.1-flash }
+      - { provider: opencode, model: opencode-go/deepseek-v4-pro }
     permissions:
       - github.update
       - verification.run
       - work.submit
-    # Advisory ordered profiles; provider/model must match the selected profile.
-    candidates:
-      - profile: default
-        provider: codex
-        model: gpt-6.1-sol
   reviewer:
     human: none
     senderTag: "REV-{N}"

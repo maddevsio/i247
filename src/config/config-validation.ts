@@ -70,10 +70,5 @@ function validateDecisions(config: FactoryConfig, project: Project, prefix: stri
 function validateRoles(config: FactoryConfig) {
   for (const [name, role] of Object.entries(config.roles)) {
     reference(config.profiles, role.profile, 'profile', `roles.${name}.profile`);
-    for (const [i, candidate] of (role.candidates ?? []).entries()) {
-      const path = `roles.${name}.candidates[${i}]`;
-      const profile = reference(config.profiles, candidate.profile, 'candidate profile', `${path}.profile`);
-      if (profile.provider !== candidate.provider || profile.model !== candidate.model) configProblem(path, 'Candidate selectors must match configured profile', 'Provider and model matching the selected profile', { profile: candidate.profile, provider: profile.provider, model: profile.model });
-    }
   }
 }
