@@ -49,6 +49,19 @@ it('refuses unknown selectors, absent command, malformed output and failed proce
   }
 });
 
+it('renders measured turn rates including zero and explains unavailable rates', async () => {
+  const config = configuration();
+  for (const turnsPerHour of [12.5, 0, null]) {
+    const data = { turnsPerHour, reason: 'T3 timestamps unavailable' };
+    config.projects.example.sensors = { 'coordinator-turn-rate': sensorConfigSchema.parse({
+      command: [process.execPath, '-e', `console.log(${JSON.stringify(JSON.stringify(data))})`],
+    }) };
+    expect(renderSense(await sense(config, 'example', 'coordinator-turn-rate'))).toBe(
+      `coordinator-turn-rate: ${turnsPerHour === null ? 'unknown turns/h (T3 timestamps unavailable)' : `${turnsPerHour} turns/h`} · act-now=no\n`,
+    );
+  }
+});
+
 it('shows only crossed thresholds for explicitly configured sensors', async () => {
   const { sensorAlerts, renderSensorAlerts } = await import('../../src/sensors/sensor-alerts.js');
   const config = configuration();
