@@ -62,7 +62,7 @@ it('links canonical candidate evidence even when PR prose is absent', () => {
   boardState.pulls = [candidate, pull(2)];
   const board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].pr?.number).toBe(candidate.number);
-  expect(board.tasks[1].marks['TASK-RESULT']).toBe('unknown');
+  expect(board.tasks[1].marks['TASK-IMPL']).toBe('unknown');
 });
 
 it('respects configured decisions that make an otherwise optional criterion required', () => {

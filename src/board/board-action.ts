@@ -1,3 +1,4 @@
+import { firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { Task, BoardFacts } from './board-row.js';
 import type { prIntegration } from '../pr/pr-integration.js';
@@ -13,9 +14,9 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
   const actionable = true;
   if (integration) return { actor: integration.owner, next: `${integration.criterion}: ${integration.next}`, actionable };
   const implementer = submissionRoles(config);
-  for (const row of contract.outcomes) {
+  for (const row of actionableOutcomes(contract, marks)) {
     if (!readiness.rows.find(mark => mark.id === row.id)!.requiredForDelivery || marks[row.id] === 'passed') continue;
-    if (row.source === 'result') return { actor: task.owner, next: passed('ci') ? 'Publish task-impl (CI green)' : 'Complete candidate and publish task-impl after CI', actionable };
+    if (row.source === 'result') return { actor: task.owner, next: contract.workflow ? row.next : passed('ci') ? 'Publish task-impl (CI green)' : 'Complete candidate and publish task-impl after CI', actionable };
     if (row.source === 'ci') return contract.delivery.freshness === 'head-contains-base'
       ? { actor: implementer, next: 'Inspect current-head CI', actionable }
       : { actor: 'CI operator', next: readiness.next, actionable };
@@ -25,6 +26,12 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
     return { actor: policy.kind === 'human' ? 'human' : config.topology.coordinator, next: `Obtain independent ${name} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})`, actionable };
   }
   return { actor: config.topology.coordinator, next: pull.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver', actionable };
+}
+
+function actionableOutcomes(contract: ReturnType<typeof readinessForIssue>, marks: Record<string, string>) {
+  if (!contract.workflow) return contract.outcomes;
+  const incomplete = firstIncompleteWorkflowStage(workflowStages(contract.workflow), row => marks[row.id] === 'passed');
+  return incomplete ? [incomplete.criterion] : [];
 }
 
 export function rowAction(facts: BoardFacts, marks: Record<string, string>, project: FactoryConfig['projects'][string], config: FactoryConfig) {

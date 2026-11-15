@@ -15,7 +15,7 @@ projects:
       taskDefaults:
         scopeLabel: Compact process
         outcomes:
-          - { id: TASK-RESULT, meaning: Scoped implementation, source: result, next: Publish result }
+          - { id: TASK-IMPL, meaning: Scoped implementation, source: result, next: Publish result }
           - { id: TASK-CHECK, meaning: Candidate CI, source: ci, next: Observe CI }
           - { id: TASK-REVIEW, meaning: Independent review, source: review, next: Record decision }
     workflow:
@@ -25,7 +25,7 @@ projects:
           owner: { roles: [builder] }
           entry: [Assigned approved task]
           output: Tested candidate
-          criteria: [TASK-RESULT, TASK-CHECK]
+          criteria: [TASK-IMPL, TASK-CHECK]
           transitions: [{ to: inspect, when: Result and CI pass }]
         inspect:
           owner: { decision: review }

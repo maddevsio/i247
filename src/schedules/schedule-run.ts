@@ -25,12 +25,12 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   if (previous?.failed) throw new VerbRefusal(`Schedule ${id}/${role}: previous delivery outcome unknown; inspect schedule.json before explicit reset`);
   if (previous && now - previous.at < settings.intervalSeconds * 1000) return;
   const report = await observe(config, project, settings, role);
-  const data = JSON.stringify(report.sensors.map(sensor => ({ id: sensor.id, data: sensor.data })));
+  const data = renderSense(report);
   const active = report.sensors.some(sensor => sensor.actNow);
   const send = report.sensors.length > 0 && (settings.condition === 'threshold' ? active && !previous?.active : data !== previous?.data);
   if (!dryRun) { state[key] = { at: now, data, active, failed: send }; store.save(state); }
   if (!send) return;
-  const message = { role, threadId, message: `${config.projects[project].scheduling!.senderTag} ${project} · ${id}\n${renderSense(report)}` };
+  const message = { role, threadId, message: `${config.projects[project].scheduling!.senderTag} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
   try { driver.send(message); }
   catch { throw new VerbRefusal(`Schedule ${id}/${role}: T3 CLI delivery failed; outcome unknown; inspect schedule.json (no automatic retry)`); }

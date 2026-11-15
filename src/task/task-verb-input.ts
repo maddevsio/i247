@@ -19,7 +19,6 @@ export const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('decide'), pr: positive, verdict: text, notes: z.string() }),
   z.strictObject({ ...base, command: z.literal('deliver'), pr: positive }),
 ]);
-export const receiptCommand = (command: string) => command === 'task-impl' ? 'task-result' : command;
 export const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 export type TaskVerbInput = z.infer<typeof verbInput>;

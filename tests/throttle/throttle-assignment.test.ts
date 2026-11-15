@@ -23,13 +23,13 @@ afterEach(() => { scenario.close(); });
 function assign(issue = 12) {
   const state = canonicalState(issue); state.assignment = null; state.binding = null;
   const input: Update = { projectId: 'example', issue, requestId: 'assignment-' + issue, expectedVersion: 1, action: 'assign',
-    targetId: 'assignment-' + issue, targetOwner: 'builder', targetRole: 'implementer', targetSession: 'builder', targetReference: 't3-thread://thread/builder', scope: ['TASK-RESULT'] };
+    targetId: 'assignment-' + issue, targetOwner: 'builder', targetRole: 'implementer', targetSession: 'builder', targetReference: 't3-thread://thread/builder', scope: ['TASK-IMPL'] };
   const settings = observation.readinessForIssue(config.projects.example.githubReadiness!, issue);
   return applyOwnership(config, actors.coordinator, input, state, settings, new Date(throttleNow).toISOString());
 }
 
 function lane(issue: number) {
-  const state = canonicalState(issue); state.assignment!.scope = ['TASK-RESULT'];
+  const state = canonicalState(issue); state.assignment!.scope = ['TASK-IMPL'];
   const row = { number: issue, body: replaceBodyState(canonicalText, state), html_url: taskUrl(issue), state: 'open' };
   rows.push(row);
   return { state, row };
@@ -51,7 +51,7 @@ it('observes live ownership and completion without blocking new assignments', as
   await withThrottle(config, 'example', () => { expect(assign()).toBe(true); });
   state.progress = { sha: candidateSha, reason: 'done', next: 'review', trigger: 'review', evidence: [], slices: [], at: new Date(throttleNow).toISOString(),
     role: state.assignment!.role, sessionId: state.assignment!.sessionId, assignmentId: state.assignment!.id, operationId: 'result',
-    workCycle: 1, requirementsHash: state.requirements.hash, outcomes: [{ id: 'TASK-RESULT', verdict: 'passed', summary: 'done', evidence: [taskUrl(8)] }] };
+    workCycle: 1, requirementsHash: state.requirements.hash, outcomes: [{ id: 'TASK-IMPL', verdict: 'passed', summary: 'done', evidence: [taskUrl(8)] }] };
   state.requests.push({ id: 'result', digest: 'a'.repeat(64), publication: { pr: 17, sha: candidateSha, workCycle: 1, status: 'pending', error: null } });
   row.body = replaceBodyState(canonicalText, state);
   await withThrottle(config, 'example', () => { expect(assign()).toBe(true); });

@@ -2,12 +2,18 @@ import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
 import { fixtureConfigFile } from '../fixtures/fixture.js';
 import { htmlOutput } from '../../src/output/html-output.js';
 import { runCli } from '../../src/cli/cli.js';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { expect, it } from 'vitest';
 
 it('renders the same board snapshot with one path on stdout and no additional data path', async () => {
+  const { readTrackedConfig } = await import('../../src/config/tracked-config.js');
   const file = fixtureConfigFile();
+  const config = JSON.parse(readFileSync(file.path, 'utf8'));
+  const project = readTrackedConfig('config/i247.yaml').projects.i247;
+  config.projects.example.workflow = project.workflow;
+  config.projects.example.githubReadiness.decisions = project.githubReadiness!.decisions;
+  writeFileSync(file.path, JSON.stringify(config));
   boardState.issues.push(issue(8, owned(8))); boardState.pulls.push(pull(8));
   const writes: string[] = [];
   const args = ['board', '--config', file.path, '--project', 'example'];

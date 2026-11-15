@@ -118,7 +118,7 @@ projects:
       taskDefaults:
         scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
         outcomes:
-          - id: TASK-RESULT
+          - id: TASK-IMPL
             meaning: Assigned worker result for this issue and exact candidate
             source: result
             next: Assigned owner records scoped evidence through task-update
@@ -142,7 +142,7 @@ projects:
           owner: { roles: [implementer] }
           entry: [Approved scope and active implementer assignment]
           output: Scoped result for the exact candidate
-          criteria: [TASK-RESULT]
+          criteria: [TASK-IMPL]
           transitions:
             - { to: ci, when: Candidate pushed and local gate passes }
         ci:
@@ -206,6 +206,7 @@ profiles:
 
 roles:
   supervisor:
+    senderTag: "SUPER"
     language: ru
     agentLanguage: en
     profile: supervisor
@@ -220,6 +221,7 @@ roles:
       - task.backlog
       - supervision.read
   coordinator:
+    senderTag: "CRD-{N}"
     language: en
     profile: coordinator
     permissions:
@@ -231,6 +233,7 @@ roles:
       - task.triage
       - capacity.snapshot
   implementer:
+    senderTag: "IMP-{N}"
     context:
       - { path: docs/worker-protocol.md, why: Follow the assigned implementation and verification route. }
     language: en
@@ -240,6 +243,7 @@ roles:
       - verification.run
       - work.submit
   reviewer:
+    senderTag: "REV-{N}"
     context:
       - { path: docs/worker-protocol.md, why: Check independent review and exact revision evidence. }
       - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Publish the assigned review through the supported command. }
@@ -249,6 +253,7 @@ roles:
       - github.decision
       - review.record
   acceptor:
+    senderTag: "ACC-{N}"
     context:
       - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Verify acceptance criteria and publish product acceptance evidence. }
     language: en

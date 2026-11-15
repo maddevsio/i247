@@ -1,4 +1,3 @@
-import { displayTerminology } from './text.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { ownerReportHtml, type OwnerReport } from '../bootstrap/owner-report.js';
 import { projectCapacityHtml } from './html-capacity-projects.js';
@@ -21,5 +20,5 @@ export function htmlOutput(command: string, result: unknown, options: { config?:
   else if (command === 'github-inventory') content = inventoryHtml(result as Parameters<typeof inventoryHtml>[0]);
   else content = ownerReportHtml(result as OwnerReport, policies, now);
   const title = { capacity: 'Capacity', board: 'Board', 'github-inventory': 'GitHub request inventory', 'owner-report': 'Owner report' }[command]!;
-  return html.writeHtml(html.htmlDocument(`<header><h1>${html.escapeHtml(title)}</h1><p>Snapshot ${html.htmlTime(new Date(now).toISOString(), now)}</p></header>${displayTerminology(content)}`));
+  return html.writeHtml(html.htmlDocument(`<header><h1>${html.escapeHtml(title)}</h1><p>Snapshot ${html.htmlTime(new Date(now).toISOString(), now)}</p></header>${content}`));
 }

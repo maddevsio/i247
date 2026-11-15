@@ -49,6 +49,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   expect(verbState.f.state().decisions).toHaveLength(1);
   expect(verbState.comments).toHaveLength(1);
   expect(verbState.comments[0].body.split('\n')[0]).toBe(`Review: APPROVE @ ${data.candidateSha}`);
+  expect(decision).toMatchObject({ senderTag: 'REV-8' });
   expect(decision.requestId).toBe(verbState.f.state().decisions[0].id);
   verbState.f.pull.draft = false;
   verbState.f.issues.get(11)!.body = data.header('—');
@@ -70,7 +71,6 @@ it('retains progress across publication failure and resumes the same command aft
   expect(() => run('task-impl', { pr: 17, summary: 'Done' })).toThrow('Publication pending');
   const interrupted = verbState.f.state();
   const id = interrupted.requests.at(-1)!.id;
-  interrupted.requests.at(-1)!.command!.verb = 'task-result';
   verbState.f.setState(interrupted);
   verbState.f.hook();
   expect(run('task-impl', { pr: 17, summary: 'Done' }).requestId).toBe(id);
