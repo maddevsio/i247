@@ -134,6 +134,7 @@ export const configSchema = z.strictObject({
     profile: identifier.describe("Configured profile ID."),
     language: language.optional(),
     agentLanguage: language.optional(),
+    human: z.enum(['none', 'inform', 'ask']).optional().describe("Human contact: none (default) forbids contact; inform permits notifications without waiting; ask permits questions and waiting."),
     senderTag: text.optional().describe('Message sender tag template; {N} is the assignment alias suffix, including cycle and replacement.'),
     context: z.array(z.strictObject({
       path: z.string().trim().min(1).max(1024).describe("File relative to each project root."),
