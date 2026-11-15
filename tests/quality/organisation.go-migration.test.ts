@@ -30,3 +30,12 @@ it('derives waves from existing lower-level dependencies and owns every catalog 
   const catalog = readdirSync('src/commands', { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
   expect(verbs).toEqual(catalog);
 });
+
+it('places existing #623 last after #536 without duplicating its task-new request', () => {
+  const batch = JSON.parse(readFileSync('docs/go-migration-issues.json', 'utf8'));
+  expect(batch.completion).toMatchObject({ issue: 536, wave: 8, depends: issues.map(issue => issue.id) });
+  expect(batch.completion.wave).toBe(1 + Math.max(...issues.map(issue => issue.wave)));
+  expect(batch.finalWave).toMatchObject({ issue: 623, wave: 9, depends: [536], absorbs: [589] });
+  expect(batch.finalWave.wave).toBe(batch.completion.wave + 1);
+  expect(issues).toHaveLength(15);
+});
