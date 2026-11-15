@@ -1,3 +1,4 @@
+import { readWorkflow } from '../config/workflow.js';
 import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -26,7 +27,7 @@ function verbProject(config: FactoryConfig, actor: Actor, input: ActiveVerbInput
   if (!contract) throw new Error('Project has no GitHub BODY contract');
   const project = config.projects[input.projectId];
   if (input.command === 'review' || input.command === 'decide') validateNotesLength(input.notes, project.policy.decisionNotesCharacters);
-  const settings = githubObservation.readinessForIssue({ ...contract, root: project.root, policy: project.policy, sinking: project.sinking }, input.issue);
+  const settings = githubObservation.readinessForIssue({ ...contract, workflow: readWorkflow(config, project), root: project.root, policy: project.policy, sinking: project.sinking }, input.issue);
   const policies = decisionPolicy.decisionsFor(settings);
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(actor.role));
   const policy = purpose ? policies[purpose] : undefined;

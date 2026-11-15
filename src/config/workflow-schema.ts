@@ -19,4 +19,4 @@ export const workflowSchema = z.strictObject({
     terminal: z.boolean().default(false).describe('Whether this stage ends the process.'),
     transitions: z.array(z.strictObject({ to: id.describe('Destination stage ID.'), when: text.describe('Condition permitting this transition.') })).default([]).describe('Allowed forward and return paths.'),
   })).refine(stages => Object.keys(stages).length > 0, 'At least one workflow stage is required'),
-}).describe('Declarative workflow description; existing tools do not execute it yet.');
+}).describe('Workflow stages and transitions; tools use referenced evidence for hints and admission, while condition text remains guidance.');

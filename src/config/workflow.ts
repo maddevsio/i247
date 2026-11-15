@@ -18,3 +18,28 @@ export function readWorkflow(config: FactoryConfig, project: Project) {
     })),
   };
 }
+
+export type Workflow = NonNullable<ReturnType<typeof readWorkflow>>;
+
+/** Follow configured forward edges once; return edges retain the existing evidence cycle. */
+export function workflowStages(model: Workflow) {
+  const seen = new Set<string>();
+  const ordered: (Workflow['stages'][string] & { id: string })[] = [];
+  function visit(id: string) {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const stage = model.stages[id];
+    ordered.push({ ...stage, id });
+    stage.transitions.forEach(edge => visit(edge.to));
+  }
+  visit(model.initial);
+  return ordered;
+}
+
+/** Both admission and hints stop at the same first incomplete observed criterion. */
+export function firstIncompleteWorkflowStage(stages: ReturnType<typeof workflowStages>, passed: (criterion: Workflow['stages'][string]['criteria'][number], stage: typeof stages[number]) => boolean) {
+  for (const stage of stages) {
+    const criterion = stage.criteria.find(row => !passed(row, stage));
+    if (criterion) return { stage, criterion };
+  }
+}
