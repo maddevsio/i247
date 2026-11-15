@@ -1,3 +1,6 @@
+import type { FactoryConfig } from './config.js';
+import { resolveHumanContact } from './human-contact.js';
+
 /** Supervising agent guidance; routine execution stays with the coordinator. */
 export const supervisorGuidance = {
   identity: "Supervisor (supervising agent) is separate from Owner (human), the owner's window to the agent team in any topology.",
@@ -37,3 +40,25 @@ export const supervisorGuidance = {
   checkout: 'The main checkout is read-only for the supervisor. Route repository changes through the coordinator to an assigned specialist and reviewed feature PR.',
   adr: 'Use i247 adr list/show/new/check for docs/adr; route authored decision changes through the coordinator and a reviewed feature PR.',
 };
+
+
+/** Human contact changes guidance only; role authority stays with the trusted caller. */
+export function resolveSupervisorGuidance(config: FactoryConfig, roleId: string) {
+  const human = resolveHumanContact(config, roleId);
+  const questions = human === 'ask'
+    ? 'discuss product/technical questions with the owner'
+    : 'route product/technical questions through the coordinator';
+  const contact = human === 'inform' ? '; inform the human owner without waiting for an answer' : '';
+  return {
+    ...supervisorGuidance,
+    duties: `Oversee the factory; ${questions}${contact}; make scope and priority decisions within delegated authority; file tasks and findings; curate ADRs; relay owner decisions to the coordinator.`,
+    loadCheck: {
+      ...supervisorGuidance.loadCheck,
+      record: human === 'none'
+        ? 'Record the result through i247 handover record and append saturation facts to finding #147 through i247 finding with evidence.'
+        : supervisorGuidance.loadCheck.record,
+    },
+    maxActiveImplementers: human === 'ask' ? 'unknown — ask owner; do not infer capacity' : 'unknown — ask coordinator; do not infer capacity',
+    featureFreeze: human === 'ask' ? 'unknown — ask owner before new feature tickets' : 'unknown — ask coordinator before new feature tickets',
+  };
+}

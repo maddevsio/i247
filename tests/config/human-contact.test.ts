@@ -65,3 +65,27 @@ it('rejects unsupported contact modes and empty entry methods', () => {
   config.projects.i247.workflow!.entry!.method = ' ';
   expect(() => parseConfig(config)).toThrow('entry.method');
 });
+
+
+it.each(['none', 'inform', 'ask'] as const)('keeps the complete supervisor briefing consistent with %s', human => {
+  const config = fixture('config/i247.yaml');
+  config.roles.supervisor.human = human;
+  delete config.projects.i247.supervision;
+  const source = startupContext(config, 'supervisor', 'i247');
+  const context = JSON.parse(source);
+  const text = renderBriefing(source);
+  const questions = human === 'ask' ? 'discuss product/technical questions with the owner' : 'route product/technical questions through the coordinator';
+  expect(context.supervision.duties).toContain(questions);
+  expect(context.next).toContain(questions);
+  for (const output of [source, text]) {
+    expect(output).toContain(questions);
+    if (human !== 'ask') {
+      expect(output).not.toContain('discuss product/technical questions with the owner');
+      expect(output).not.toContain('ask owner');
+      expect(output).toContain('ask coordinator');
+    }
+    if (human === 'none') expect(output).not.toContain('send the owner one reminder line');
+    else expect(output).toContain('send the owner one reminder line');
+    if (human === 'inform') expect(output).toContain('inform the human owner without waiting for an answer');
+  }
+});
