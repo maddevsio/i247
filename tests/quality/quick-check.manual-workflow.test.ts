@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, existsSync, readFileSync } from 'node:fs';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { join } from 'node:path';
 import { parse } from 'yaml';
 import { expect, it } from 'vitest';
 
@@ -115,4 +118,47 @@ it('omits the SHA on main pushes and preserves short head dispatch titles', () =
   const github = { ref_name: 'main', sha: 'a'.repeat(40) };
   expect(title({}, github, format)).toBe('main · Checks');
   expect(title({ candidate_pr: '17', candidate_short_sha: 'aaaaaaa' }, github, format)).toBe('PR #17 · aaaaaaa · Checks');
+});
+
+it('cleans the retained launcher install after failed jobs and reports disk without gating', () => {
+  const job = parse(readFileSync('.github/workflows/check.yml', 'utf8')).jobs.check;
+  const notice = job.steps.find((step: { name: string }) => step.name === 'Free disk before checks');
+  expect(notice['continue-on-error']).toBe(true);
+  const cleanup = job.steps.at(-1);
+  expect(cleanup.if).toBe('always()');
+  const temp = temporaryDirectory('runner-cleanup-');
+  try {
+    const retained = join(temp.path, 'i247-package-test');
+    mkdirSync(join(retained, 'prefix/node_modules'), { recursive: true });
+    const env = { ...process.env, HOME: temp.path, CACHE_ROOT: '', RUNNER_TEMP: temp.path, RUNNER_NAME: 'fixture-runner', I247_PACKAGE_TEMP: retained, GITHUB_ENV: join(temp.path, 'github-env') };
+    const before = spawnSync('bash', ['-e', '-c', notice.run], { env, encoding: 'utf8' });
+    expect(before.status).toBe(0);
+    expect(readFileSync(env.GITHUB_ENV, 'utf8')).toBe(`TMPDIR=${temp.path}\n`);
+    expect(before.stdout).toMatch(/::notice::Free disk before checks on fixture-runner = \d+ KiB/);
+    const result = spawnSync('bash', ['-e', '-c', cleanup.run], { env, encoding: 'utf8' });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/::notice::Free disk after checks on fixture-runner = \d+ KiB/);
+    expect(existsSync(retained)).toBe(false);
+    expect(spawnSync('bash', ['-e', '-c', cleanup.run], { env: { ...env, I247_PACKAGE_TEMP: '' } }).status).toBe(0);
+  } finally { temp.remove(); }
+});
+
+it('retains only the current ref npm cache and removes legacy entries even after failures', () => {
+  const cleanup = parse(readFileSync('.github/workflows/check.yml', 'utf8')).jobs.check.steps.at(-1);
+  expect(cleanup.env.CACHE_ROOT).toBe('${{ steps.local.outputs.root }}');
+  const temp = temporaryDirectory('runner-cache-cleanup-');
+  try {
+    const current = join(temp.path, '.cache/i247/npm-content-v1/current');
+    const obsolete = join(temp.path, '.cache/i247/npm-content-v1/previous');
+    const legacy = join(temp.path, '.cache/project-24-7/npm-content-v1');
+    for (const path of [current, obsolete, legacy]) mkdirSync(join(path, '_cacache/content-v2'), { recursive: true });
+    const env = { ...process.env, HOME: temp.path, CACHE_ROOT: current, RUNNER_TEMP: temp.path, I247_PACKAGE_TEMP: '' };
+    const result = spawnSync('bash', ['-eu', '-c', cleanup.run], { env, encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+    expect(existsSync(join(current, '_cacache/content-v2'))).toBe(true);
+    expect(existsSync(obsolete)).toBe(false);
+    expect(existsSync(legacy)).toBe(false);
+    expect(spawnSync('bash', ['-eu', '-c', cleanup.run], { env: { ...env, CACHE_ROOT: '' } }).status).toBe(0);
+    expect(existsSync(current)).toBe(false);
+  } finally { temp.remove(); }
 });
