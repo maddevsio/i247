@@ -18,5 +18,6 @@ it('passes trusted selectors to the owner and renders text and JSON', async () =
       expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"status": "sent"' : 'sent · owner');
     }
     await expect(notifyCli(cliInput(['notify'], vi.fn()))).rejects.toThrow('notify requires');
+    await expect(notifyCli(cliInput(['notify', '--config', 'fixture', '--project', 'example', '--role', 'supervisor', '--session', 's', '--to', 'other', '--text', 'test'], vi.fn()))).rejects.toThrow('notify supports');
   } finally { vi.restoreAllMocks(); directory.remove(); }
 });
