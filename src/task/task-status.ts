@@ -1,3 +1,4 @@
+import { workflowResult } from '../config/workflow-admission.js';
 import { sinkingSignal } from './task-sinking.js';
 import { unmanagedIssueText } from '../cli/markdown-source.js';
 import { repositoryAlias } from '../github/repository-alias.js';
@@ -84,7 +85,7 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
       return [{ requestId: receipt.id, ...commandStorage.storedCommand(metadata!, receipt), summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
     }),
     ...canonicalTaskState(metadata), decisions, publication,
-    criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery })) };
+    criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery, ...(config.workflow && source === 'result' ? { verdict: workflowResult(config, metadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' } : {}) })) };
 }
 
 /** Compact view; the full source-rich projection stays in JSON and collapsed details. */

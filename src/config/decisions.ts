@@ -22,7 +22,7 @@ export function earlierDecisionScopes(config: ReadinessConfig, purpose: string) 
 }
 
 export function requireEarlierDecisions(config: ReadinessConfig, state: BodyState, purpose: string, sha: string, base?: string) {
-  requireWorkflowEntry(config, state, purpose, sha, base);
+  if (config.workflow) return requireWorkflowEntry(config, state, purpose, sha, (name, scope) => resolvedDecision(config, state, name, scope, sha, base).decision?.verdict === 'passed', base);
   for (const earlier of earlierDecisionScopes(config, purpose)) {
     if (resolvedDecision(config, state, earlier.purpose, earlier.scope, sha, base).decision?.verdict !== 'passed') throw new VerbRefusal(`Earlier decision ${earlier.purpose} must be published and passed for ${sha}`);
   }

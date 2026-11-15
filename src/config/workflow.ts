@@ -35,3 +35,11 @@ export function workflowStages(model: Workflow) {
   visit(model.initial);
   return ordered;
 }
+
+/** Both admission and hints stop at the same first incomplete observed criterion. */
+export function firstIncompleteWorkflowStage(stages: ReturnType<typeof workflowStages>, passed: (criterion: Workflow['stages'][string]['criteria'][number], stage: typeof stages[number]) => boolean) {
+  for (const stage of stages) {
+    const criterion = stage.criteria.find(row => !passed(row, stage));
+    if (criterion) return { stage, criterion };
+  }
+}

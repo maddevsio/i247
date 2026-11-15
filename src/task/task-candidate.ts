@@ -1,11 +1,11 @@
-import { workflowStages } from '../config/workflow.js';
+import { firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { integrationFields, prIntegration } from '../pr/pr-integration.js';
 import { z } from 'zod';
 import { ciSnapshot } from '../ci/ci.js';
 import { baseBehind, github, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { projectTaskStatus } from './task-status.js';
-import { decisionsFor, earlierDecisionScopes } from '../config/decisions.js';
+import { decisionsFor } from '../config/decisions.js';
 import { verdictText } from '../output/status-summary.js';
 
 import type { FactoryConfig } from '../config/config.js';
@@ -86,14 +86,37 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
     projected.reason = 'Current base integration must be verified before delivery.';
     projected.next = `${submissionRoles(factory).replace(/^./, character => character.toUpperCase())}: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-impl`;
     projected.trigger = 'Current base integrated and exact-head evidence published';
-  } else if (decisionBeforeCi(config, evidence)) {
+  } else if (projectWorkflowHint(config, evidence)) {
+    return;
+  } else if (!config.workflow && decisionBeforeCi(config, evidence)) {
     projectCandidateDecisions(config, evidence);
   } else if (ci?.status !== 'success') {
-    projected.phase = `⏳ pending — ${config.delivery.freshness === 'head-contains-base' ? 'exact-head' : 'merge-result'} CI required`;
-    projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: obtain green merge-result CI for this head; retain task-impl, review and acceptance';
+    projectCandidateCi(config, evidence);
   } else {
     projectCandidateDecisions(config, evidence);
   }
+}
+
+function projectCandidateCi(config: ReadinessConfig, { projected, ci }: CandidateEvidence) {
+    projected.phase = `⏳ pending — ${config.delivery.freshness === 'head-contains-base' ? 'exact-head' : 'merge-result'} CI required`;
+    projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: obtain green merge-result CI for this head; retain task-impl, review and acceptance';
+}
+
+function projectWorkflowHint(config: ReadinessConfig, evidence: CandidateEvidence) {
+  if (!config.workflow) return false;
+  const { projected, status, decisions, ci } = evidence;
+  const incomplete = firstIncompleteWorkflowStage(workflowStages(config.workflow), row => {
+    if (row.source === 'result') return status.criteria.find(criterion => criterion.id === row.id)!.verdict === 'passed';
+    if (row.source === 'ci') return ci?.status === 'success';
+    return decisions.some(decision => decision.scope === row.id && decision.decision?.verdict === 'passed');
+  });
+  if (!incomplete || incomplete.criterion.source === 'ci') return false;
+  const { stage, criterion } = incomplete;
+  if ('decision' in stage.owner) {
+    projectCandidateDecisions(config, evidence);
+    projected.next = candidateDecisionNext(config, decisions.find(decision => decision.scope === criterion.id)!);
+  } else projected.next = `${stage.roles.join(', ')}: ${criterion.next}`;
+  return true;
 }
 
 function projectCandidateDecisions(config: ReadinessConfig, evidence: CandidateEvidence) {
@@ -101,12 +124,16 @@ function projectCandidateDecisions(config: ReadinessConfig, evidence: CandidateE
   const missing = decisions.filter(d => (config.outcomes.some(row => row.id === d.scope && row.requiredForDelivery) || Object.values(config.decisions ?? {}).some(policy => policy.criterion === d.scope)) && d.decision?.verdict !== 'passed');
   projected.phase = missing.length ? '⏳ pending — independent decisions required' : '✅ ready — candidate evidence complete';
   projected.reason = missing.length ? 'Required current-head decisions are missing or not passed.' : 'Current result, exact-head CI and required independent decisions passed.';
-  projected.next = missing.length ? missing.filter(d => (evidence.ci?.status === 'success' || beforeCi(config, d.scope)) && (!config.workflow || earlierDecisionScopes(config, d.purpose).every(earlier => decisions.some(row => row.purpose === earlier.purpose && row.decision?.verdict === 'passed')))).map(d => `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].kind === 'human' ? 'human' : decisionsFor(config)[d.purpose].roles.join(', ')}) for this head${d.recheck ? `: ${d.recheck}` : ''}`).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
+  projected.next = missing.length ? missing.filter(d => (evidence.ci?.status === 'success' || beforeCi(config, d.scope))).map(d => candidateDecisionNext(config, d)).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
   projected.trigger = missing.length ? 'Missing current-head decisions published and passed' : 'Guarded delivery for this exact head';
 }
 
+function candidateDecisionNext(config: ReadinessConfig, d: Status['decisions'][number]) {
+  return `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].kind === 'human' ? 'human' : decisionsFor(config)[d.purpose].roles.join(', ')}) for this head${d.recheck ? `: ${d.recheck}` : ''}`;
+}
+
 function beforeCi(config: ReadinessConfig, scope: string) {
-  const outcomes = config.workflow ? workflowStages(config.workflow).flatMap(stage => stage.criteria) : config.outcomes;
+  const outcomes = config.outcomes;
   const ci = outcomes.findIndex(row => row.source === 'ci' && row.requiredForDelivery);
   return ci < 0 || outcomes.findIndex(row => row.id === scope) < ci;
 }

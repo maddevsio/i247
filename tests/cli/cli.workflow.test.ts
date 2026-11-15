@@ -20,7 +20,6 @@ function alternative() {
 }
 
 
-import * as admission from '../../src/config/workflow-admission.js';
 import { expect, it, vi } from 'vitest';
 import * as carryover from '../../src/config/decision-carryover.js';
 import * as workflowApi from '../../src/config/workflow.js';
@@ -40,6 +39,8 @@ it('runs the alternative installation from build through inspect to verified del
   f.checks[0].status = 'completed';
   run('task-assign', { targetRole: 'inspector', targetSession: 'inspector' }, lead);
   run('decide', { pr: 17, verdict: 'approve', notes: 'Inspected the alternative candidate' }, { role: 'inspector', sessionId: 'inspector' });
+  const settings = readinessForIssue({ ...f.config.projects.example.githubReadiness!, workflow: workflowApi.readWorkflow(f.config, f.config.projects.example) }, 8);
+  expect(taskCandidate(settings, projectTaskStatus(settings, 8), f.config).next).toContain('deliver this exact candidate');
   f.pull.draft = false;
   run('deliver', { pr: 17 }, lead);
   expect(f.pull.merged).toBe(true);
@@ -87,17 +88,19 @@ it('refuses missing result evidence and absent decision stages, and admits decis
   const { f, project, builder } = alternative();
   const model = workflowApi.readWorkflow(f.config, project)!;
   const settings = readinessForIssue({ ...project.githubReadiness!, workflow: model }, 8);
-  expect(() => admission.requireWorkflowEntry(settings, f.state(), 'review', data.candidateSha)).toThrow('TASK-RESULT');
-  expect(() => admission.requireWorkflowEntry(settings, f.state(), 'unknown', data.candidateSha)).toThrow('no configured workflow stage');
+  expect(() => decisions.requireEarlierDecisions(settings, f.state(), 'review', data.candidateSha)).toThrow('TASK-RESULT');
+  expect(() => decisions.requireEarlierDecisions(settings, f.state(), 'unknown', data.candidateSha)).toThrow('no configured workflow stage');
   model.stages.build.criteria = model.stages.build.criteria.filter(row => row.source === 'ci');
-  expect(() => admission.requireWorkflowEntry(settings, f.state(), 'review', data.candidateSha)).toThrow('green CI');
+  expect(() => decisions.requireEarlierDecisions(settings, f.state(), 'review', data.candidateSha)).toThrow('green CI');
   model.stages.build.criteria = [];
-  expect(() => admission.requireWorkflowEntry(settings, f.state(), 'review', data.candidateSha)).not.toThrow();
+  expect(() => decisions.requireEarlierDecisions(settings, f.state(), 'review', data.candidateSha)).not.toThrow();
+  model.stages.build.criteria = model.stages.inspect.criteria;
+  expect(() => decisions.requireEarlierDecisions(settings, f.state(), 'review', data.candidateSha)).toThrow('Earlier decision review');
   run('task-impl', { pr: 17, summary: 'Candidate' }, builder);
   const state = f.state();
   state.progress!.outcomes![0].verdict = 'failed';
   settings.workflow = workflowApi.readWorkflow(f.config, project);
-  expect(() => admission.requireWorkflowEntry(settings, state, 'review', data.candidateSha)).toThrow('TASK-RESULT');
+  expect(() => decisions.requireEarlierDecisions(settings, state, 'review', data.candidateSha)).toThrow('TASK-RESULT');
 });
 
 it('retains only proven base-merge result evidence for workflow admission', () => {
@@ -105,10 +108,10 @@ it('retains only proven base-merge result evidence for workflow admission', () =
   run('task-impl', { pr: 17, summary: 'Candidate' }, builder);
   const settings = readinessForIssue({ ...project.githubReadiness!, workflow: workflowApi.readWorkflow(f.config, project) }, 8);
   const proof = vi.spyOn(carryover, 'decisionCarryover').mockReturnValue({ carry: true, reason: 'proven' });
-  expect(() => admission.requireWorkflowEntry(settings, f.state(), 'review', data.previousSha, data.candidateSha)).not.toThrow();
+  expect(() => decisions.requireEarlierDecisions(settings, f.state(), 'review', data.previousSha, data.candidateSha)).not.toThrow();
   expect(proof).toHaveBeenCalledWith({ approved: data.candidateSha, head: data.previousSha, base: data.candidateSha, root: undefined });
   proof.mockReturnValue({ carry: false, reason: 'unproven', recheck: 'Recheck' });
-  expect(() => admission.requireWorkflowEntry(settings, f.state(), 'review', data.previousSha, data.candidateSha)).toThrow('TASK-RESULT');
+  expect(() => decisions.requireEarlierDecisions(settings, f.state(), 'review', data.previousSha, data.candidateSha)).toThrow('TASK-RESULT');
 });
 
 it('allows the configured independent decision before CI and hints CI afterwards', () => {
@@ -126,4 +129,19 @@ it('allows the configured independent decision before CI and hints CI afterwards
   run('task-assign', { targetRole: 'inspector', targetSession: 'inspector' }, lead);
   run('decide', { pr: 17, verdict: 'approve', notes: 'Inspected before CI' }, { role: 'inspector', sessionId: 'inspector' });
   expect(candidate().next).toContain('Obtain green CI');
+});
+
+it.each(['failed', 'missing'] as const)('keeps hints and admission on the first incomplete result: %s', verdict => {
+  const { f, project, builder, lead } = alternative();
+  run('task-impl', { pr: 17, summary: 'Candidate with incomplete result' }, builder);
+  const state = f.state();
+  if (verdict === 'missing') state.progress!.outcomes = [];
+  else state.progress!.outcomes![0].verdict = 'failed';
+  f.setState(state);
+  const settings = readinessForIssue({ ...project.githubReadiness!, workflow: workflowApi.readWorkflow(f.config, project) }, 8);
+  const candidate = taskCandidate(settings, projectTaskStatus(settings, 8), f.config);
+  expect(candidate.ci!.status).toBe('success');
+  expect(candidate.next).toBe('builder: Publish result');
+  expect(candidate.next).not.toContain('Assign/record review');
+  expect(() => run('task-assign', { targetRole: 'inspector', targetSession: 'inspector' }, lead)).toThrow('TASK-RESULT');
 });
