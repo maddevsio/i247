@@ -149,6 +149,17 @@ for isolation, comparison and recovery. Explicit updates use the same selectors:
 i247 harness-update --config /srv/factory/notetaker.yaml --ref origin/main --runtime /srv/factory/runtime
 ```
 
+Before dispatching tasks, the coordinator bootstraps every configured task, issue
+and PR state label (including `needs-update`, `changes-requested` and
+`in-acceptance`). Repeating this command is safe:
+
+```sh
+/srv/factory/runtime/bin/i247 config labels --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID"
+```
+
+Delivery warns with a label creation command if a configured base label is later
+deleted; branch cleanup and dependent promotion still proceed.
+
 No automatic update follows a merge. Preserve release/state directories and use
 the verified runtime for live verbs. Development branches must never publish to
 live issues. Checkout-bound worker verbs pass `--checkout /absolute/worker-worktree`

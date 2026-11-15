@@ -1,6 +1,6 @@
+import { bootstrapLabels } from './config-labels.js';
 import { nativeCatalog } from '../native/native-catalog.js';
 import { priorityOptions } from '../native/native-priority.js';
-import { configProblem } from './config-diagnostics.js';
 import type { FactoryConfig } from './config.js';
 import { renderConfigReference } from './config-reference-output.js';
 import { readTrackedConfig } from './tracked-config.js';
@@ -8,7 +8,7 @@ import { readOperational, writeOperational, removeOperational } from './operatio
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { applyOperational, operationalValues, parseOperationalValue } from './operational-values.js';
-import { ConfigValidationError } from './config-diagnostics.js';
+import { ConfigValidationError, configProblem } from './config-diagnostics.js';
 import { authorize } from './authorization.js';
 import { requireReleasedWriter } from '../github/writer-release.js';
 
@@ -18,6 +18,14 @@ export function runConfigCli({ values, positionals, output, write }: CliContext)
   if (positionals[1] === 'check') { checkConfig(values.config, output, values.project); return; }
   const config = readTrackedConfig(values.config);
   const id = values.project!;
+  if (positionals[1] === 'labels') {
+    if (!values.role || !values.session) throw new VerbRefusal('config labels requires --role --session');
+    authorize(config, { role: values.role, sessionId: values.session }, 'github.update');
+    requireReleasedWriter(config.projects[id].githubReadiness?.testFixture === true, values.config, id);
+    const labels = bootstrapLabels(config.projects[id]);
+    output({ labels }, () => `Configured labels ready: ${labels.join(', ')}\n`);
+    return;
+  }
   operationalValues(config, id);
   const project = config.projects[id];
   const current = readOperational(config, id, values.config);

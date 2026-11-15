@@ -46,7 +46,7 @@ it('refuses truncated PR or label connections and missing label IDs before mutat
   expect(refresh).toThrow();
   data.repository.pullRequests.nodes[0].labels.pageInfo.hasNextPage = false;
   data.repository.label = null as never;
-  expect(refresh).toThrow(); expect(requests).toHaveLength(3);
+  expect(refresh).toThrow('Missing configured label state:needs-update; fix: gh label create'); expect(requests).toHaveLength(3);
 });
 it('propagates transport and partial GraphQL failures for explicit retry', () => {
   const { execute, refresh, requests } = fixture(1);
