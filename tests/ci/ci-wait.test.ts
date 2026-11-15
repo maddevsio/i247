@@ -6,7 +6,7 @@ import { waitForCi } from '../../src/ci/ci-wait.js';
 import { runCli } from '../../src/cli/cli.js';
 import { scopedConfigFile, configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
-import { renderBriefing } from '../../src/output/briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/output/briefing.js';
 
 // Timing scenarios own their policy instead of inheriting operational tuning.
 const fixtureFile = scopedConfigFile();

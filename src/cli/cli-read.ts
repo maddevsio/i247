@@ -1,6 +1,8 @@
 import * as adrOwner from '../adr/adr-project.js';
+import { briefingRules } from '../bootstrap/briefing-rules.js';
 import * as githubContext from '../github/github-cli-context.js';
 import * as taskStatus from '../task/task-status.js';
+import { renderBriefingSection } from '../output/briefing.js';
 import * as boardOwner from '../board/board.js';
 import { throttleBoard } from '../throttle/throttle-board.js';
 import { startupContext } from '../bootstrap/bootstrap.js';
@@ -55,7 +57,9 @@ export function showBriefing(invocation: CliContext) {
   return sensors.withSensorAlerts(config, values.project, values.role, alerts => {
     context.sensorAlerts = alerts;
     const source = JSON.stringify(context, null, 2) + '\n';
-    write(values.format === 'json' ? source : cliOutput.renderBriefing(source));
+    const section = values.section as string | undefined;
+    if (section) return write(renderBriefingSection(source, section));
+    write(values.format === 'json' ? source : cliOutput.renderBriefing(source, briefingRules(config, values.role!, values.project!, values.config!)));
   });
 
 }

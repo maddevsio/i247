@@ -1,0 +1,98 @@
+import * as observation from '../../src/pr/pr-observation.js';
+import { expect, it, vi } from 'vitest';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { briefingRules } from '../../src/bootstrap/briefing-rules.js';
+import { renderBriefing } from '../../src/output/briefing.js';
+import { runCli } from '../../src/cli/cli.js';
+import { configuration, scopedConfigFile } from '../fixtures/fixture.js';
+
+function budget(text: string) {
+  expect(text).toMatch(/^next:/m);
+  expect(Buffer.byteLength(text)).toBeLessThanOrEqual(4096);
+  expect(text.trim().split('\n').every(line => Array.from(line).length <= 300)).toBe(true);
+}
+
+it.each(['config/i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets every configured role with working rules first: %s', path => {
+  const config = readTrackedConfig(path);
+  const project = Object.keys(config.projects)[0];
+  vi.spyOn(observation, 'github').mockReturnValue({ state: 'open' });
+  for (const role of Object.keys(config.roles)) {
+    const source = startupContext(config, role, project, path);
+    const rules = briefingRules(config, role, project, path);
+    const output = renderBriefing(source, rules);
+    budget(output);
+    expect(output.split('\n').findIndex(line => line.startsWith('next:')) + 1).toBeLessThanOrEqual(30);
+    const first = output.split('\n').slice(0, 30).join('\n');
+    expect(first).toContain('While waiting for CI, assignment or decisions, end your turn; events wake you.');
+    for (const rule of rules) expect(first).toContain(rule);
+    for (const rule of config.projects[project].operatingRules ?? []) {
+      if (rule.appliesTo.includes(role)) expect(first).toContain(rule.text);
+    }
+    expect(output.indexOf('identity:')).toBeLessThan(output.indexOf('scheduling:'));
+    expect(output.indexOf('scheduling:')).toBeLessThan(output.indexOf('next:'));
+    expect(output.indexOf('next:')).toBeLessThan(output.indexOf('sections:'));
+    expect(output).not.toMatch(/acceptance/i);
+    if (JSON.parse(source).decisionGuidance) {
+      expect(first).toContain('git switch --detach <sha>');
+      expect(first).toContain('Run targeted tests only; reuse exact-SHA CI.');
+    }
+    if (role === 'acceptor') expect(first).toContain('No decision for this role in the configured workflow');
+  }
+});
+
+it('takes prose limits and gates from another project and handles absent readiness', () => {
+  const config = configuration();
+  config.projects.notetaker = config.projects.example;
+  config.projects.notetaker.githubReadiness!.prBody = { summaryLimit: 300, notesLimit: 123 };
+  for (const role of Object.keys(config.roles)) {
+    const rules = briefingRules(config, role, 'notetaker', 'config/i247.yaml');
+    const output = renderBriefing(startupContext(config, role, 'notetaker'), rules);
+    budget(output);
+    expect(output.split('\n').findIndex(line => line.startsWith('next:')) + 1).toBeLessThanOrEqual(30);
+    if (config.roles[role].permissions.includes('work.submit')) {
+      expect(output).toContain('task-impl --notes limit: 123 characters.');
+      expect(output).toContain('run make check');
+    }
+  }
+  delete config.projects.notetaker.githubReadiness;
+  expect(briefingRules(config, 'implementer', 'notetaker', 'config/i247.yaml').join('\n')).toContain('400 characters');
+});
+
+it('bounds untrusted long fields and large rule collections with detail pointers', () => {
+  const context = JSON.parse(startupContext(configuration(), 'implementer', 'example'));
+  context.next = 'я'.repeat(1000);
+  context.runtime = 'x'.repeat(1000);
+  context.project.context.entry = 'x'.repeat(1000);
+  context.operatingRules = Array.from({ length: 100 }, (_, i) => ({ id: i, state: 'active', text: 'rule '.repeat(50) }));
+  context.validation.extra = null;
+  context.adrs = [{ id: 'working', title: 'Working decision' }];
+  context.sensorAlerts = [{ id: 'board', thresholds: [{ path: 'tasks', value: 1, above: 0 }], data: {} }];
+  const output = renderBriefing(JSON.stringify(context), ['x'.repeat(1000)]);
+  budget(output);
+  expect(output).toContain('rule: see --section all');
+  expect(output).toContain('next: see --section next');
+  expect(output).toContain('operatingRules:');
+  expect(renderBriefing(startupContext(configuration(), 'reviewer', 'example'))).toContain('decisionGuidance:');
+  context.operatingRules = [];
+  for (const value of [null, undefined, '']) {
+    context.runtime = value;
+    context.artifactGuidance = 'Line one.\nLine two.';
+    budget(renderBriefing(JSON.stringify(context)));
+  }
+});
+
+it('keeps JSON complete and serves indexed sections without changing startup data', async () => {
+  const fixture = scopedConfigFile();
+  const args = ['briefing', '--config', fixture.path, '--project', 'example', '--role', 'implementer'];
+  const output: string[] = [];
+  const run = async (...extra: string[]) => { await runCli([...args, ...extra], value => output.push(value)); return output.pop()!; };
+  const source = await run('--format', 'json');
+  const context = JSON.parse(source);
+  expect(context).toMatchObject(JSON.parse(startupContext(readTrackedConfig(fixture.path), 'implementer', 'example', fixture.path)));
+  expect(context).not.toHaveProperty('workingRules');
+  budget(await run());
+  expect(JSON.parse(await run('--section', 'commands'))).toEqual(context.commands);
+  expect(await run('--section', 'all')).toContain('policies:');
+  await expect(run('--section', 'missing')).rejects.toThrow('Unknown briefing section');
+});

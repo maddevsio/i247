@@ -250,6 +250,39 @@ it('rebuilds after a revision bump inside a minimal-PATH loop pass using absolut
   } finally { vi.useRealTimers(); vi.unstubAllEnvs(); directory.remove(); }
 });
 
+
+it('keeps a complete briefing on stdout after one rebuild-wait line on stderr', async () => {
+  const { runCli } = await import('../src/cli/cli.js');
+  const { scopedConfigFile } = await import('./fixtures/fixture.js');
+  const config = scopedConfigFile();
+  const args = ['briefing', '--config', config.path, '--project', 'example', '--role', 'implementer'];
+  let expected = '';
+  runCli(args, value => { expected = value; });
+  prepare(temp.path);
+  fs.rmSync(join(temp.path, 'dist/.build-stamp.json'));
+  const lock = join(temp.path, '.state/build.lock');
+  fs.mkdirSync(lock);
+  const quiet = process.env.I247_QUIET_PROGRESS;
+  process.env.I247_QUIET_PROGRESS = '0';
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  vi.spyOn(Atomics, 'wait').mockImplementationOnce(() => 'timed-out').mockImplementation(() => {
+    fs.rmSync(lock, { recursive: true });
+    return 'timed-out';
+  });
+  try {
+    prepare(temp.path);
+    expect(stdout).not.toHaveBeenCalled();
+    runCli(args, value => { process.stdout.write(value); });
+    expect(stderr).toHaveBeenCalledTimes(1);
+    expect(stderr.mock.calls[0][0]).toMatch(/^build: waiting on .+ \(up to 3 minutes\)\n$/);
+    expect(stdout.mock.calls.map(call => call[0]).join('')).toBe(expected);
+    expect(Buffer.byteLength(expected)).toBeLessThanOrEqual(4096);
+  } finally {
+    if (quiet === undefined) delete process.env.I247_QUIET_PROGRESS; else process.env.I247_QUIET_PROGRESS = quiet;
+  }
+});
+
 it('refuses dirty tracked primary build inputs before compiling and names every file', () => {
   const original = vi.mocked(child.spawnSync).getMockImplementation()!;
   vi.mocked(child.spawnSync).mockImplementation((...args) => {

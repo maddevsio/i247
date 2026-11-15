@@ -62,7 +62,7 @@ it('orders ready tasks by configured priority, dependency readiness and age in b
   expect(ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example').tasks[0].issue).toBe(2);
   for (const format of ['json', 'text']) {
     const output: string[] = [];
-    ownerCli.runCli(['briefing', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--format', format], value => output.push(value));
+    ownerCli.runCli(['briefing', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--format', format, ...(format === 'text' ? ['--section', 'all'] : [])], value => output.push(value));
     if (format === 'json') expect(JSON.parse(output[0]).board.tasks.map((task: { issue: number }) => task.issue)).toEqual([4, 5, 7, 3, 2, 1, 6]);
     else expect(output[0]).toContain(ownerOutputBoard.renderBoard(board));
   }
@@ -80,7 +80,7 @@ it('shows rank order and the priority delivery gate first in board and coordinat
   expect(board.tasks[2].readiness!.blockers[0].criterion).toBe('Priority delivery gate');
   const output: string[] = [];
   writeFileSync(fixtureFile.path, JSON.stringify(ownerBoardFixture.boardState.config));
-  ownerCli.runCli(['briefing', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator'], text => output.push(text));
+  ownerCli.runCli(['briefing', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--section', 'all'], text => output.push(text));
   expect(output[0]).toContain('Delivery blocked by priority: #3');
 });
 
