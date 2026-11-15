@@ -111,13 +111,15 @@ cannot produce remerge diffs for them.
 
 The `lead-time`, `ci-times` and `coordinator-turn-rate` built-ins extend `sense`.
 Lead time samples the latest 100 updated GitHub issue/PR records and uses managed
-execution start and canonical delivery timestamps. No ready-to-deliver timestamp
-is retained, so `readyAt` and its stage durations stay unknown with a reason;
-this is retained evidence, not a reconstructed history or a readiness grant.
-`maxLeadTimeMs` supports numeric thresholds. CI timing reads the latest successful
-default-branch push of the configured workflow, reuses its identity-bound structured
-stage report, and reads completed `test-progress.json` from that run attempt's
-check artifact. It returns the ten slowest test files, `maxStepMs` and `maxTestMs`;
+execution start, delivered-head acceptance time (or successful required-check completion),
+and PR merge time. These derived observations add no stored timestamp and grant no readiness.
+Brief output includes median/max start→ready, ready→delivered and total durations.
+`maxLeadTimeMs` supports numeric thresholds. CI timing scans the latest 100 successful
+workflow dispatches for a full report with passed tests from a merged candidate,
+skipping selective checks and main short passes. The native identity step supplies
+the tested merge SHA; the PR must be merged with the matching head. It reuses the identity-bound structured stage report and completed
+`test-progress.json` from that run attempt's check artifact. It returns the ten
+slowest test files and median/max step and slowest-test durations;
 missing/expired artifacts stay unknown. Existing sensor `audience`, `enabled` and
 `thresholds` settings apply to all three adapters.
 
@@ -142,5 +144,4 @@ and returns observed run count and sampled assistant message count. The installe
 T3 CLI omits message timestamps, so these counts cannot establish a rate in a
 measured window. Missing CLI/thread or unavailable activity stays unknown. The
 simplest source improvement is to expose timestamps in that existing CLI response;
-no i247 polling or store is needed. Historical readiness similarly needs a single
-preserved timestamp in the existing delivery readiness record in future work.
+no i247 polling or store is needed.
