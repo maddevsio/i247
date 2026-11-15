@@ -1,3 +1,4 @@
+import { durationBrief } from './duration-brief.js';
 import { sensorProcess } from './sensor-process.js';
 import { timingBrief } from './timing-summary.js';
 import { execFileSync } from 'node:child_process';
@@ -51,7 +52,7 @@ function keyNumbers(data: unknown, prefix = ''): string[] {
   if (data === null || typeof data !== 'object') return [];
   return Object.entries(data).flatMap(([key, value]) => {
     const path = prefix + key;
-    if (typeof value === 'number') return [`${path}=${value}`];
+    if (typeof value === 'number') return [`${path}=${key.endsWith('Ms') || key.endsWith('_ms') ? durationBrief(value) : value}`];
     if (Array.isArray(value)) return [`${path}=${value.length}`];
     return keyNumbers(value, `${path}.`);
   });
