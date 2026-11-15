@@ -1,0 +1,50 @@
+import * as fixture from '../fixtures/github-update-fixture.js';
+import { expect, it } from 'vitest';
+import * as bodyState from '../../src/github/github-body.js';
+import * as githubFixture from '../fixtures/github-fixture.js';
+import * as observation from '../../src/pr/pr-observation.js';
+import * as readiness from '../../src/pr/pr-status.js';
+
+it('persists the one-off implementation rename on an owned write and exposes the result to readiness', () => {
+  fixture.update(fixture.result());
+  fixture.assign();
+  fixture.decide(fixture.decision());
+  const f = fixture.updateState.f;
+  const state = f.state();
+  state.assignment!.scope = ['TASK-RESULT', 'SCOPE'];
+  state.decisionAssignments[0].scope = ['SCOPE', 'TASK-RESULT'];
+  state.progress!.outcomes!.push({ ...state.progress!.outcomes![0], id: 'TASK-RESULT' });
+  f.setState(state);
+  const stored = f.issues.get(8)!.body;
+  const migrated = f.state();
+  expect(f.issues.get(8)!.body).toBe(stored);
+  expect(migrated.assignment).toEqual({ ...state.assignment, scope: ['TASK-IMPL', 'SCOPE'] });
+  expect(migrated.decisionAssignments[0].scope).toEqual(['SCOPE', 'TASK-IMPL']);
+  expect(migrated.decisions).toEqual(state.decisions);
+  expect(bodyState.currentResult(migrated, 'TASK-IMPL', fixture.candidateSha)?.verdict).toBe('passed');
+  fixture.update(githubFixture.checkpointRequest(migrated, 'persist-implementation-upgrade'));
+  const persisted = JSON.parse(f.issues.get(8)!.body.match(/```json\n([\s\S]*?)\n```/)![1]);
+  expect(persisted.assignment.scope).toEqual(['TASK-IMPL', 'SCOPE']);
+  expect(persisted.decisionAssignments[0].scope).toEqual(['SCOPE', 'TASK-IMPL']);
+  expect(persisted.progress.outcomes.map((row: { id: string }) => row.id)).toEqual(['SCOPE', 'TASK-IMPL']);
+  const settings = fixture.settings();
+  settings.outcomes = [{ ...settings.outcomes[0], id: 'TASK-IMPL' }];
+  const status = readiness.prStatus(settings, observation.observePr(settings, 17));
+  expect(status.rows[0]).toMatchObject({ id: 'TASK-IMPL', verdict: 'passed' });
+  expect(status.blockers).toEqual([]);
+  expect(f.state().decisions).toEqual(state.decisions);
+});
+
+it('leaves future metadata untouched and handles old progress without outcomes', () => {
+  const f = fixture.updateState.f;
+  const state = f.state();
+  state.assignment!.scope = ['TASK-RESULT', 'SCOPE'];
+  f.setState(state);
+  const stored = f.issues.get(8)!.body.replace('"schemaVersion": 1', '"schemaVersion": 2');
+  expect(bodyState.readBodyState(stored, state.issue)!.assignment!.scope).toEqual(['TASK-RESULT', 'SCOPE']);
+  fixture.update(fixture.result());
+  const progress = f.state();
+  delete progress.progress!.outcomes;
+  f.setState(progress);
+  expect(f.state().progress!.outcomes).toBeUndefined();
+});
