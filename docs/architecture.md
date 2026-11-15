@@ -56,9 +56,11 @@ interface. The GitHub adapter persists the observed merge/base tuple before the 
 then records a post-merge first-parent comparison and warns on a mismatch or
 unavailable proof. This detects an accepted residual race; no atomic base guard
 is claimed. Already-merged recovery does not request new merge-result CI.
-The adapter keeps publication guards, merge/readback, branch
-cleanup, issue closure, durable delivery recording, label refresh and dependent
-promotion in their existing order. Its owned readiness query reads the candidate,
+The adapter keeps publication guards and merge/readback before issue closure,
+durable delivery recording and label refresh, then branch cleanup and dependent
+promotion. Merge-result deletion uses an exact lease; a failed deletion whose
+readback shows the ref gone or moved emits a notice and continues. Its owned
+readiness query reads the candidate,
 issue decision metadata, live default-base comparison and head check suites in
 one GraphQL request (1376 bounded connection nodes, estimated one primary point).
 Large connections fall back to the previous paginated readers and their existing

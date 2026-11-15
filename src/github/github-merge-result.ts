@@ -34,7 +34,13 @@ export function cleanupGithubMerges(repository: string, keep?: MergePair) {
     const base = z.object({ commit: z.object({ sha }) }).parse(github(`repos/${repository}/branches/${encodeURIComponent(pull.base.ref)}`));
     const current = mergeResultRef({ pr: Number(match[1]), head: pull.head.sha, base: base.commit.sha });
     if (pull.state === 'open' && (item.ref === current || keep && item.ref === mergeResultRef(keep))) continue;
-    githubExec('git', ['push', `--force-with-lease=${item.ref}:${item.object.sha}`, `https://github.com/${repository}.git`, `:${item.ref}`], { encoding: 'utf8', timeout: 30000 });
+    try {
+      githubExec('git', ['push', `--force-with-lease=${item.ref}:${item.object.sha}`, `https://github.com/${repository}.git`, `:${item.ref}`], { encoding: 'utf8', timeout: 30000 });
+    } catch (error) {
+      if (githubMergeArtifacts(repository).find(retained => retained.ref === item.ref)?.object.sha === item.object.sha) throw error;
+      process.stderr.write(`NOTICE: merge-result cleanup skipped ${item.ref}: ref already gone or moved; continuing.\n`);
+      continue;
+    }
     if (githubMergeArtifacts(repository).some(retained => retained.ref === item.ref)) throw new VerbRefusal('Merge-result deletion readback uncertain; explicitly retry cleanup');
   }
 }

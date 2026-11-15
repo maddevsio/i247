@@ -64,6 +64,33 @@ it('delivers a behind clean PR with short-title CI without commits or repeated d
   expect(mergeCalls()).toHaveLength(1);
 });
 
+it.each(['missing', 'moved'])('completes delivery with a notice when leased cleanup finds a %s ref', async mode => {
+  const c = candidate();
+  const ref = `refs/i247/merge-result/pr-17/${c.f.pull.base.sha.slice(0, 12)}/${c.head.slice(0, 12)}`;
+  let artifacts = [{ ref, object: { sha: c.merge } }];
+  const notice = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (String(args?.[1]).includes('/matching-refs/')) return JSON.stringify(artifacts);
+    if (command === 'git' && args?.[0] === 'push') {
+      expect(args).toContain(`--force-with-lease=${ref}:${c.merge}`);
+      expect(c.f.state().delivery).toMatchObject({ pr: 17, sha: c.head });
+      expect(c.f.issues.get(8)!.state).toBe('closed');
+      artifacts = mode === 'missing' ? [] : [{ ref, object: { sha: c.actual } }];
+      throw Object.assign(new Error('git push rejected'), { status: 1, stderr: '! [rejected] (delete) (stale info)' });
+    }
+    const result = transport(command, args, options);
+    if (args?.[0] === 'pr') c.f.pull.state = 'closed';
+    return result;
+  });
+  expect(await cliJson(c, 'deliver', ['--role', 'coordinator', '--session', 'director', '--pr', '17']))
+    .toMatchObject({ merged: true, closed: true, head: c.head });
+  expect(c.f.state().delivery).toMatchObject({ pr: 17, sha: c.head });
+  expect(verbState.branchExists).toBe(false);
+  expect(notice).toHaveBeenCalledWith(expect.stringContaining(`NOTICE: merge-result cleanup skipped ${ref}`));
+  expect(artifacts).toEqual(mode === 'missing' ? [] : [{ ref, object: { sha: c.actual } }]);
+});
+
 it('refuses old-base CI, retaining decisions until only CI becomes current', () => {
   const c = candidate();
   c.f.pull.base.sha = 'd'.repeat(40);
