@@ -21,19 +21,30 @@ func TestInventoryCatalogParity(t *testing.T) {
 	if err := json.Unmarshal(data, &want); err != nil {
 		t.Fatal(err)
 	}
-	got := inventoryRows()
+	got, err := parseInventory(inventoryData)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatal("reviewed inventory changed")
 	}
 	// Mutating a returned catalog cannot affect the next invocation.
 	got[0].Verb = "changed"
-	if !reflect.DeepEqual(inventoryRows(), want) {
+	again, err := parseInventory(inventoryData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(again, want) {
 		t.Fatal("inventory shared mutable state")
 	}
 }
 
 func TestInventoryAccountingText(t *testing.T) {
-	text := inventoryText(inventoryRows())
+	rows, err := parseInventory(inventoryData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := inventoryText(rows)
 	for _, line := range []string{
 		"task-status | 2 | 1 | 2 | 1 (1) | 3 | assigned task status",
 		"ci-dispatch | 5 | 0 | 4+unknown | 0 (0) | 9 | dispatch missing CI",
@@ -45,7 +56,13 @@ func TestInventoryAccountingText(t *testing.T) {
 			t.Errorf("missing line %q", line)
 		}
 	}
-	if got, want := strings.Count(text, "\n"), len(inventoryRows())+2; got != want {
+	if got, want := strings.Count(text, "\n"), len(rows)+2; got != want {
 		t.Fatalf("truncated catalog: %d lines, want %d", got, want)
+	}
+}
+
+func TestInvalidInventoryCatalog(t *testing.T) {
+	if _, err := parseInventory([]byte("{")); err == nil {
+		t.Fatal("invalid catalog accepted")
 	}
 }
