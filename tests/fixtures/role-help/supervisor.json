@@ -1,0 +1,1 @@
+{"role":"supervisor","includes":["sense","config","schedule","adr"],"excludes":["task-impl","review","decide"]}

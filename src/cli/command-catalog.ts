@@ -22,11 +22,9 @@ function availableCommands(config: FactoryConfig, role: string) {
     && (command.permission === null || permissions.includes(command.permission)));
 }
 
-/** Briefing advertises read commands and role verbs; compatibility stays callable. */
+/** Briefing and focused help expose the same commands as role-scoped command help. */
 export function roleCommands(config: FactoryConfig, role: string) {
-  const advertised = ['task-triage', 'finding', 'handover', 'briefing', 'task-status', 'pr-status', 'ci-status', 'capacity',
-    'task-new', 'task-edit', 'task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue', 'task-reconcile', 'task-start', 'task-impl', 'review', 'decide', 'board'];
-  return availableCommands(config, role).filter(command => advertised.includes(command.name) && (command.name !== 'board' || (role === config.topology.coordinator || config.roles[role].permissions.includes('supervision.read'))))
+  return availableCommands(config, role)
     .map(({ name, inputs, description }) => ({ command: `i247 ${name}`, inputs, description }));
 }
 

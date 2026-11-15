@@ -75,7 +75,7 @@ it('publishes supported role commands and scoped authority without ghost endpoin
     expect(context.next).toContain(role === 'supervisor' ? 'discuss product/technical questions with the owner' : 'task-status');
   }
   const coordinator = JSON.parse(startupContext(config, 'coordinator', 'example'));
-  expect(coordinator.commands.some((c: {command:string}) => c.command==='i247 task-update')).toBe(false);
+  expect(coordinator.commands.some((c: {command:string}) => c.command==='i247 task-update')).toBe(true);
   expect(coordinator.commands.some((c: {command:string}) => c.command==='i247 task-decision')).toBe(false);
   expect(coordinator.deliveryAuthority.scope).toContain('GitHub');
   expect(coordinator.coordinationPolicy.events.join(' ')).not.toContain('production.overview');

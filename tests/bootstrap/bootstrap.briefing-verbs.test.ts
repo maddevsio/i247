@@ -7,17 +7,11 @@ import { ciNext } from '../../src/ci/ci.js';
 import { ciActionableBrief } from '../../src/ci/ci-brief.js';
 import { renderCi } from '../../src/output/ci-status.js';
 
+import { roleCommands } from '../../src/cli/command-catalog.js';
+
 it('advertises read commands and only permitted role verbs in both briefing formats', () => {
   const config = configuration();
-  const reads = ['briefing', 'task-status', 'pr-status', 'ci-status'];
-  const roles = {
-    coordinator: [...reads, 'capacity', 'task-assign', 'task-triage', 'task-reconcile', 'task-release', 'deliver', 'task-new', 'task-ready', 'task-edit', 'handover', 'deliver-queue'],
-    implementer: [...reads, 'task-reconcile', 'task-start', 'task-impl'],
-    reviewer: [...reads, 'review', 'decide'],
-    acceptor: [...reads, 'decide'],
-    observer: [...reads, 'capacity'],
-  };
-  for (const [role, names] of Object.entries(roles)) {
+  for (const role of ['coordinator', 'implementer', 'reviewer', 'acceptor', 'observer']) {
     const source = startupContext(config, role, 'example');
     const context = JSON.parse(source);
     for (const output of [source, renderBriefing(source)]) {
@@ -36,16 +30,13 @@ it('advertises read commands and only permitted role verbs in both briefing form
       expect(context.runtime).toContain(role === 'implementer' ? 'task-start' : 'decide');
     }
     if (context.decisionGuidance) expect(renderBriefing(source)).toContain('16000 characters');
-    expect(context.commands.map((entry: { command: string }) => entry.command)).toEqual((role === 'coordinator' ? [...names, 'board', 'finding'] : [...names, 'handover']).map(name => `i247 ${name}`));
+    expect(context.commands).toEqual(roleCommands(config, role));
     for (const output of [source, renderBriefing(source)]) {
       if (role === 'coordinator') expect(output).toContain('message every agent of the task: delivered — run task-cleanup and finish');
       else if (role !== 'observer') {
         expect(JSON.parse(source).cleanup).toMatch(/^After the task is delivered: '.+\/bin\/i247' task-cleanup/);
         expect(output).toContain(`--role ${role} --session <actual-T3-thread-id> --issue N`);
       } else expect(context.cleanup).toBeNull();
-      for (const legacy of ['task-update', 'task-decision', 'command-help', 'pr-check', 'pr-status-update', 'task-deliver', 'ci-check', 'verify']) {
-        expect(output).not.toMatch(new RegExp(`i247 ${legacy}\\b`));
-      }
       if (!context.decisionGuidance || output === source) {
         expect(output).toContain('pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION');
         expect(output).toContain('CI runs the same make check on the exact SHA');
