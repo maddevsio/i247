@@ -50,6 +50,7 @@ it('keeps action sensors advisory, honors enablement and audience, and supports 
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const context = cliInput(['board', '--config', 'fixture', '--project', 'example', '--role', 'coordinator'], vi.fn());
   const action = vi.fn(() => 'done');
+  expect(() => withActionSensors(context, () => { throw new Error('action failure'); })).toThrow('action failure');
   expect(withActionSensors(cliInput(['board'], vi.fn()), action)).toBe('done');
   read.mockImplementationOnce(() => { throw new Error('bad config'); });
   expect(withActionSensors(context, action)).toBe('done');
@@ -62,6 +63,8 @@ it('keeps action sensors advisory, honors enablement and audience, and supports 
   expect(await withActionSensors(context, action)).toBe('done');
   expect(stderr.mock.calls.map(row => row[0])).toEqual(['NOTICE · broken: unavailable\n', 'NOTICE · plugin: value=4 · act-now=no\n']);
   config.projects.example.sensors = { off: sensorConfigSchema.parse({ enabled: false, at: ['board'] }) };
+  expect(withActionSensors(context, action)).toBe('done');
+  vi.spyOn(configFile, 'loadConfig').mockImplementationOnce(() => { throw new Error('effective unavailable'); });
   expect(withActionSensors(context, action)).toBe('done');
   context.values.project = 'missing';
   expect(withActionSensors(context, action)).toBe('done');

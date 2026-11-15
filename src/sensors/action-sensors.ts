@@ -7,12 +7,12 @@ import { sense, renderSense } from './sense.js';
 export function withActionSensors<T>(context: CliContext, action: () => T | Promise<T>): T | Promise<T> {
   const { values, command } = context;
   if (!values.config || !values.project) return action();
+  let tracked;
+  try { tracked = readTrackedConfig(values.config); }
+  catch { return action(); }
+  if (!Object.values(tracked.projects[values.project]?.sensors ?? {}).some(settings => settings.at?.includes(command))) return action();
   let config;
-  try {
-    const tracked = readTrackedConfig(values.config);
-    if (!Object.values(tracked.projects[values.project]?.sensors ?? {}).some(settings => settings.at?.includes(command))) return action();
-    config = loadConfig(values.config);
-  }
+  try { config = loadConfig(values.config); }
   catch { return action(); }
   const project = values.project;
   const selected = Object.entries(config.projects[project]?.sensors ?? {})
