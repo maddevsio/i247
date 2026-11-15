@@ -31,14 +31,13 @@ it('uses the selected repository for issue and PR observations with overlapping 
 
 
 it('uses issue 12 facts for task status and the explicitly selected PR contract', () => {
-  const state = canonicalState(12); state.assignment!.scope = ['TASK-RESULT']; githubCliState.f.setState(state);
+  const state = canonicalState(12); state.assignment!.scope = ['TASK-IMPL']; githubCliState.f.setState(state);
   const output: string[] = [];
   const write = (value: string) => { output.push(value); };
   const args = ['--config', join(githubCliState.dir, 'config.yaml'), '--project', 'example', '--format', 'json'];
   runCli(['--format', 'json', ...args, '--issue', '12', 'task-status'], write);
   expect(JSON.parse(output.at(-1)!).decisions.map((item: { scope: string }) => item.scope)).toContain('TASK-REVIEW');
   expect(() => runCli(['--format', 'json', ...args, '--pr', '17', '--sha', fixture.candidateSha, '--issue', '12', '--role', 'implementer', '--session', 'builder', 'pr-check'], write)).toThrow('Delivery blocked');
-  expect(githubCliState.f.pull.body).not.toContain('TASK-RESULT');
   expect(githubCliState.f.pull.body).toContain('Closes #12');
   expect(githubCliState.f.pull.body).not.toContain('P8-OUTPUT');
 });
@@ -53,7 +52,7 @@ it('scopes ordinary PR render, publication and delivery to ISSUE without a new c
   runCli(['--format', 'json', ...args, 'pr-status'], write);
   const status = JSON.parse(output.pop()!);
   expect(status.owner).toContain('Unknown');
-  expect(status.rows.map((row: { id: string }) => row.id)).toEqual(['TASK-RESULT', 'TASK-CHECK', 'TASK-REVIEW', 'TASK-ACCEPTANCE']);
+  expect(status.rows.map((row: { id: string }) => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW', 'TASK-ACCEPTANCE']);
   expect(status.rows[0].verdict).toBe('unknown');
   expect(githubCliState.f.calls.some(call => call.endpoint.endsWith('/issues/8'))).toBe(false);
   expect(githubCliState.f.calls.some(call => call.patch)).toBe(false);

@@ -97,7 +97,7 @@ it('loads configurable decision defaults, reserves human kind and rejects ambigu
 it('rejects dangling, duplicate and non-decision configured criteria', () => {
   const config = configuration();
   const settings = config.projects.example.githubReadiness!;
-  for (const criterion of ['ABSENT', 'TASK-RESULT']) {
+  for (const criterion of ['ABSENT', 'TASK-IMPL']) {
     settings.decisions!.acceptance.criterion = criterion;
     expect(() => ownerConfig.parseConfig(config)).toThrow('Decision criterion');
   }

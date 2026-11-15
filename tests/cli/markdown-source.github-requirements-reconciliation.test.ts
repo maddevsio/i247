@@ -15,7 +15,7 @@ it.each(['## Outcome and problem\n\nCurrent child requirements after manual refi
   const untouched = issue.body;
   const input = { projectId: 'example', issue: 12, expectedVersion: state.version, requestId: 'fresh-child-owner', action: 'assign',
     targetId: 'child-implementation', targetOwner: 'fresh-worker', targetRole: 'implementer', targetSession: ownerGithubUpdateFixture.actors.implementer.sessionId,
-    targetReference: 't3-thread://v2/environment/fresh-worker', scope: ['TASK-RESULT'] };
+    targetReference: 't3-thread://v2/environment/fresh-worker', scope: ['TASK-IMPL'] };
   expect(() => ownerGithubUpdateFixture.update(input)).toThrow('Only coordinator');
   expect(() => ownerGithubUpdateFixture.update({ ...input, scope: ['FOREIGN'] }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('outside configured');
   expect(() => ownerGithubUpdateFixture.update({ ...input, expectedVersion: 0 }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('Stale BODY version');
@@ -32,7 +32,7 @@ it.each(['## Outcome and problem\n\nCurrent child requirements after manual refi
   expect(ownerGithubUpdateFixture.updateState.f.state(12)).toEqual(assigned);
   expect(() => ownerGithubUpdateFixture.update({ ...input, requestId: 'duplicate-child-owner', expectedVersion: assigned.version }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('no duplicate ownership');
   const progress = { ...ownerGithubUpdateFixture.result('fresh-child-result'), issue: 12, expectedVersion: assigned.version,
-    progress: { ...ownerGithubUpdateFixture.result().progress, outcomes: [{ id: 'TASK-RESULT', verdict: 'passed', summary: 'Own current result', evidence: [ownerGithubUpdateFixture.taskUrl(12)] }] } };
+    progress: { ...ownerGithubUpdateFixture.result().progress, outcomes: [{ id: 'TASK-IMPL', verdict: 'passed', summary: 'Own current result', evidence: [ownerGithubUpdateFixture.taskUrl(12)] }] } };
   expect(ownerGithubUpdateFixture.update(progress)).toMatchObject({ status: 'published' });
   expect(ownerGithubUpdateFixture.updateState.f.state(12).progress).toMatchObject({ assignmentId: input.targetId, requirementsHash: assigned.requirements.hash, sessionId: ownerGithubUpdateFixture.actors.implementer.sessionId });
   expect(ownerGithubUpdateFixture.updateState.f.state().assignment?.active).toBe(false);
@@ -50,7 +50,7 @@ it('does not assign a child when requirements change between observation and wri
   });
   expect(() => ownerGithubUpdateFixture.update({ projectId: 'example', issue: 12, expectedVersion: state.version, requestId: 'racing-child-owner', action: 'assign',
     targetId: 'child-owner', targetOwner: 'worker', targetRole: 'implementer', targetSession: ownerGithubUpdateFixture.actors.implementer.sessionId,
-    targetReference: 't3-thread://v2/environment/worker', scope: ['TASK-RESULT'] }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('Canonical write failed or uncertain');
+    targetReference: 't3-thread://v2/environment/worker', scope: ['TASK-IMPL'] }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('Canonical write failed or uncertain');
   expect(ownerGithubUpdateFixture.updateState.f.calls.some(call => call.patch)).toBe(false);
   expect(ownerGithubUpdateFixture.updateState.f.state(12)).toEqual(state);
   expect(issue.body).toContain('Concurrent human requirement.');
