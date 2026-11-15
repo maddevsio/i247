@@ -2,8 +2,7 @@
 
 T3 ticks are self-reminders and wake-ups. External user timers run periodic
 commands and deliver sensor digests; T3 owns conversations and execution.
-Supervisor periodic load checks belong in these sensor schedules. Agents act on
-the delivered observations; missing capacity stays unknown.
+Agents act on the delivered observations; missing capacity stays unknown.
 
 Configure one trial first. Add this under `projects.<project>` in your config:
 
@@ -225,3 +224,25 @@ sensors:
 `i247 schedule run --project i247 [--dry-run]` performs one configured sensor
 observation/delivery pass. External timers own cadence; T3 ticks remain
 self-reminders and wake-ups. Use `i247 schedule loop --project i247` for a foreground scheduler (60 s tick). See [the cross-platform startup and recovery guide](external-schedules.md).
+
+## Action-time host load
+
+Any sensor can opt into CLI notices with `at`; omitted lists produce no notice.
+Notices go to stderr, including with JSON output, and never refuse the action.
+Role audience and enablement filters still apply. Sensors with `at` use notices
+instead of the legacy board/briefing threshold alerts, avoiding a second reading. Failed readings print unavailable.
+
+```yaml config=projects.example
+sensors:
+  host-load:
+    at: [task-assign, board]
+    thresholds: [{ path: load5, above: 10 }]
+```
+
+The built-in `host-load` reads `os.loadavg()` once per observation and reports the
+five-minute load alongside the CPU count: `host load 15.1 / 8 CPU (above 10)`.
+The threshold compares raw `load5`; CPU count provides context rather than a divisor.
+Windows readings are unknown. The coordinator decides how to act on the notice.
+List `host-load` in a schedule's `sensors` to deliver the identical brief and
+threshold result in a digest; `condition: threshold` sends on a rising crossing.
+`i247 config reference` documents the validated `at` and threshold fields.

@@ -1,0 +1,63 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { runContext } from '../../src/cli/cli-dispatch.js';
+import { cliInput } from '../../src/cli/cli-input.js';
+import { withActionSensors } from '../../src/sensors/action-sensors.js';
+import * as configFile from '../../src/config/config-file.js';
+import * as verbs from '../../src/cli/verb-cli.js';
+import os from 'node:os';
+import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { configuration } from '../fixtures/config-fixture.js';
+import * as admission from '../../src/cli/cli-admission.js';
+import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+import { runSchedules } from '../../src/schedules/schedule-run.js';
+
+afterEach(vi.restoreAllMocks);
+
+it('prints the same host-load brief at task-assign and in a threshold digest, only when opted in', async () => {
+  const { config, directory } = scheduleFixture();
+  config.projects.example.sensors = { 'host-load': sensorConfigSchema.parse({ at: ['task-assign'], thresholds: [{ path: 'load5', above: 10 }] }) };
+  config.projects.example.scheduling!.schedules.quota.sensors = ['host-load'];
+  config.projects.example.scheduling!.schedules.quota.audience = ['coordinator'];
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
+  vi.spyOn(admission, 'admitCliWriter').mockImplementation(() => {});
+  const action = vi.spyOn(verbs, 'runVerbCommand').mockImplementation(() => {});
+  const load = vi.spyOn(os, 'loadavg').mockReturnValue([20, 15.1, 12]);
+  vi.spyOn(os, 'cpus').mockReturnValue(Array(8).fill({}));
+  vi.spyOn(os, 'platform').mockReturnValue('linux');
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const context = cliInput(['task-assign', '--config', 'fixture', '--project', 'example'], vi.fn());
+  try {
+    await runContext(context);
+    expect(action).toHaveBeenCalledOnce();
+    expect(load).toHaveBeenCalledOnce();
+    expect(stderr).toHaveBeenCalledWith('NOTICE · host load 15.1 / 8 CPU (above 10)\n');
+    const digest = await runSchedules(config, 'example', true, { now: () => 0 });
+    expect(digest.messages[0].message.split('\n').slice(1).join('\n')).toBe(stderr.mock.calls[0][0].toString().replace('NOTICE · ', ''));
+    delete config.projects.example.sensors!['host-load'].at;
+    stderr.mockClear();
+    await runContext(context);
+    expect(stderr).not.toHaveBeenCalled();
+    expect(load).toHaveBeenCalledTimes(2);
+  } finally { directory.remove(); }
+});
+
+it('keeps action sensors advisory, honors enablement and audience, and supports command plugins', async () => {
+  const config = configuration();
+  const read = vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const context = cliInput(['board', '--config', 'fixture', '--project', 'example', '--role', 'coordinator'], vi.fn());
+  const action = vi.fn(() => 'done');
+  expect(withActionSensors(cliInput(['board'], vi.fn()), action)).toBe('done');
+  read.mockImplementationOnce(() => { throw new Error('bad config'); });
+  expect(withActionSensors(context, action)).toBe('done');
+  config.projects.example.sensors = {
+    off: sensorConfigSchema.parse({ enabled: false, at: ['board'] }),
+    filtered: sensorConfigSchema.parse({ at: ['board'], audience: ['owner'] }),
+    broken: sensorConfigSchema.parse({ at: ['board'], command: [process.execPath, '-e', 'process.exit(1)'] }),
+    plugin: sensorConfigSchema.parse({ at: ['board'], command: [process.execPath, '-e', 'console.log("{\\"value\\":4}")'] }),
+  };
+  expect(await withActionSensors(context, action)).toBe('done');
+  expect(stderr.mock.calls.map(row => row[0])).toEqual(['NOTICE · broken: unavailable\n', 'NOTICE · plugin: value=4 · act-now=no\n']);
+  context.values.project = 'missing';
+  expect(withActionSensors(context, action)).toBe('done');
+});

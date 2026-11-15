@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const sensorConfigSchema = z.strictObject({
   enabled: z.boolean().default(true).describe('Enable this sensor.'),
+  at: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).optional().describe('CLI verbs that print this sensor brief as a NOTICE at action time; never blocks the action.'),
   audience: z.array(z.string().min(1)).default([]).describe('Interested roles; empty means every role.'),
   command: z.array(z.string().min(1)).min(1).optional().describe('Command argv producing a JSON object; executed without a shell in the project root.'),
   thresholds: z.array(z.strictObject({

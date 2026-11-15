@@ -65,6 +65,9 @@ projects:
         until: "#125"
         source: "supervisor 2026-11-11"
     sensors:
+      host-load:
+        at: [task-assign, board]
+        thresholds: [{ path: load5, above: 10 }]
       startup-friction:
         audience: [supervisor, owner]
         # Incoming keyword matches in the latest 100 messages, not unique agents.
@@ -94,7 +97,7 @@ projects:
       schedules:
         quotas:
           intervalSeconds: 900
-          sensors: [capacity]
+          sensors: [capacity, host-load]
           audience: [supervisor, coordinator, owner]
           condition: changed
         act-now:
