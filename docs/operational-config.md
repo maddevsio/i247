@@ -30,7 +30,7 @@ Read/write permissions for Actions repository variables are required.
 Operational keys include `capacity.github.reserve` and `capacity.github.graphqlReserve`,
 plus configured `supervision.maxActiveImplementers` and
 `supervision.featureFreeze` owner policy for the supervisor briefing, plus configured `supervisor.threadId` and
-`deliveryAuthority.threadId` routing addresses, `ci.runners`, `ci.precedence`, each configured provider's
+`deliveryAuthority.threadId` routing addresses, configured `scheduling.command` host argv, `ci.runners`, `ci.precedence`, each configured provider's
 `capacity.throttle.providers.<provider>.spendCredits` and `.windows`, plus
 `capacity.throttle.github.core.thresholds` and `.graphql.thresholds` where
 configured. Window arrays include minute selectors and entry/recovery thresholds;
