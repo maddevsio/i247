@@ -7,6 +7,7 @@ tags:
   - github
   - ci
   - verification
+  - language-neutral
 decided_by: Product owner
 issues:
   - https://github.com/maddevsio/i247/issues/378
@@ -71,3 +72,5 @@ superseded_by: null
 - Artifact cleanup — delivery removes its artifact; dispatch/delivery retire closed PRs and old pairs with exact observed leases.
 - Writer authority — all writes use the release-verified gate; real conflicts return to the implementer to merge base and resolve them.
 - Forge portability — adapters own transport/ref observations; Git preparation and freshness rules remain forge-neutral.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

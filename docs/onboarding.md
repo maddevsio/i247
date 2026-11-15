@@ -47,7 +47,7 @@ target-repository PR, add or reconcile:
   the template's front matter and comments.
 - Labels `ready`, `waiting`, `backlog` and `needs-analysis`. Use native
   GitHub fields for priority, issue type, parent and dependencies, following the
-  [label-versus-field rule](adr/active/native-github-metadata.md). Create missing
+  [label-versus-field rule](adr/archived/native-github-metadata.md). Create missing
   workflow labels in GitHub; labels alone do not approve scope or establish ownership.
 - `docs/product.md` explaining the intended users, outcomes and boundaries, and
   `docs/architecture.md` explaining the implementation and quality commands.
@@ -90,6 +90,18 @@ root, repository, publishing login, role profiles, context, independent decision
 criteria and existing smoke selectors. Keep CONFIG and PROJECT consistent in
 all commands below; the example paths here remain illustrative.
 
+
+Map every `priorities[].option` to the exact option name in the target
+organization's native Priority field (for example, `Urgent` rather than
+`Critical`). List the options with:
+
+```sh
+gh api graphql -f query='query { organization(login:"YOUR_ORG") { issueFields(first:100) { nodes { ... on IssueFieldSingleSelect { name options { name } } } } } }'
+i247 config check --config /srv/factory/notetaker.yaml --project notetaker
+```
+
+With `--project`, config check reads the native catalog online and reports the
+available Priority options. Omit `--project` for offline configuration validation.
 
 From the factory checkout, validate each role against the exact file:
 
@@ -137,6 +149,17 @@ for isolation, comparison and recovery. Explicit updates use the same selectors:
 i247 harness-update --config /srv/factory/notetaker.yaml --ref origin/main --runtime /srv/factory/runtime
 ```
 
+Before dispatching tasks, the coordinator bootstraps every configured task, issue
+and PR state label (including `needs-update`, `changes-requested` and
+`in-acceptance`). Repeating this command is safe:
+
+```sh
+/srv/factory/runtime/bin/i247 config labels --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID"
+```
+
+Delivery warns with a label creation command if a configured base label is later
+deleted; branch cleanup and dependent promotion still proceed.
+
 No automatic update follows a merge. Preserve release/state directories and use
 the verified runtime for live verbs. Development branches must never publish to
 live issues. Checkout-bound worker verbs pass `--checkout /absolute/worker-worktree`
@@ -156,6 +179,21 @@ the coordinator session, never `operator` or a guessed alias. The owner must
 explicitly authorize task scope and delivery authority. Optional
 `deliveryAuthority` config is described in [factory.yaml](../examples/factory.yaml);
 do not copy another project's supervisor thread or authority.
+
+## Adopt existing issues after bootstrap
+
+The dispatcher/coordinator adopts existing target issues after bootstrap, before
+assigning them. Reconcile their body with the factory task template and choose
+the configured priority and enabled native issue type, then run:
+
+```sh
+/srv/factory/runtime/bin/i247 task-edit --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --issue 50 --type Task --priority medium --state auto
+```
+
+The first edit creates managed metadata and sets the native type and Priority.
+`--priority` names a configured policy whose `option` maps to the native option.
+Only the supervisor may move an issue already in backlog with `--state auto`.
+Board's adoption hint supplies the next command for issues with no type or metadata.
 
 ## 6. Create the first approved tasks
 
@@ -248,7 +286,7 @@ Read the returned route and the factory docs/coordinator-entry.md,
 docs/worker-protocol.md and docs/task-verbs.md in the runtime.
 Reconcile board, actual assignments, pending publications and PR facts first.
 Work only on owner-approved GitHub scope; ask supervisor for missing product decisions.
-Use independent top-level T3 specialist dialogs with direct user contact.
+Follow the coordinator briefing for specialist launch method, thread identity and human contact policy.
 Coordinator: claude-opus-5-5 medium; implementer: gpt-6.1-sol high;
 reviewer and acceptor: gpt-6.1-sol medium, independently assigned.
 Use task-assign with TARGET_ROLE and actual TARGET_SESSION, then follow the

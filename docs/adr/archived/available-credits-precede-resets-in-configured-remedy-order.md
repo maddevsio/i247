@@ -5,6 +5,7 @@ status: superseded
 date: 2026-11-13
 tags:
   - capacity
+  - language-neutral
 decided_by: Product owner
 issues:
   - https://github.com/maddevsio/i247/issues/389
@@ -34,3 +35,5 @@ superseded_by: notify-by-default-and-restrict-only-with-certain-capacity-evidenc
 - Credits — available credits with `[credits, reset, narrow]` prevent a new reset plan even when ordinary usage is disallowed.
 - Unknowns — missing, empty or stale credit evidence still falls through to the next remedy.
 - Recovery — existing explicit reset retry and accounting rules remain governed by ADR ordered-throttle-remedies.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

@@ -24,6 +24,10 @@ projects:
     root: ..
     sinking: { ownReturns: 3, externalReturns: 3, ageHours: 6 } # Task triage thresholds.
     # Ordered priorities; option maps a local name to a GitHub priority option; rank controls ordering.
+    # Map priorities[].option to your org's native Priority options; list them with
+    # i247 config check --config /path/to/factory.yaml --project example
+    # Match option names to the target native Priority field; list and validate with
+    # i247 config check --config /path/to/factory.yaml --project example
     priorities:
       - name: critical
         option: Critical
@@ -144,6 +148,8 @@ projects:
         timeoutMs: 1200000
     # GitHub identity, native CI, labels and independent decision gates.
     githubReadiness:
+      # Optional ordered heading names; English defaults, independent of language.
+      # taskSections: ["Problem / goal", "In scope", "Out of scope", "Acceptance criteria"]
       repository: example-org/example-repo
       bodyWriter: example-bot
       # Optional managed issue ownership label.

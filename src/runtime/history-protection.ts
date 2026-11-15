@@ -4,7 +4,7 @@ import { decisionsFor, roleDecision } from '../config/decisions.js';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { HistoryProtection } from '../github/github-history.js';
 
-export type HistorySettings = Pick<ReadinessConfig, 'repository' | 'metadataBudgetBytes' | 'decisions' | 'decisionRoles' | 'root'>;
+export type HistorySettings = Pick<ReadinessConfig, 'repository' | 'taskSections' | 'metadataBudgetBytes' | 'decisions' | 'decisionRoles' | 'root'>;
 
 /** Observe native heads once and reuse the same decision selector as readiness. */
 export function historyProtection(settings: HistorySettings, state: BodyState, observed?: { number: number; head: { sha: string }; base?: { sha: string } }): HistoryProtection {

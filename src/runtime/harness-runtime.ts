@@ -1,3 +1,4 @@
+import { cliCommand, nodeEnvironment } from './cli-command.js';
 import { commandPhase, commandWaiting, progressQuiet } from '../cli/command-progress.js';
 import { fileURLToPath } from 'node:url';
 import { storagePath } from './storage-path.js';
@@ -11,9 +12,10 @@ import { runtimeSmoke } from './harness-runtime-smoke.js';
 /** All external execution is bounded here; callers may replace the process boundary. */
 export function runtimeCommand(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): string {
   const npm = command === 'npm';
-  const executable = npm ? process.execPath : command;
-  const parameters = npm ? ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', progressEntry(), command, ...args] : args;
-  const result = spawnSync(executable, parameters, { cwd, env: { ...env, I247_QUIET_PROGRESS: progressQuiet() ? '1' : '0' }, ...(npm ? { stdio: ['ignore', 'pipe', 'inherit'] as const } : {}), encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024 });
+  const resolved = cliCommand([command, ...args]);
+  const executable = npm ? process.execPath : resolved[0];
+  const parameters = npm ? ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', progressEntry(), command, ...args] : resolved.slice(1);
+  const result = spawnSync(executable, parameters, { cwd, env: { ...nodeEnvironment(env), I247_QUIET_PROGRESS: progressQuiet() ? '1' : '0' }, ...(npm ? { stdio: ['ignore', 'pipe', 'inherit'] as const } : {}), encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024 });
   if (result.error || result.status !== 0) throw new Error(`Runtime command failed: ${command} ${args[0]}`);
   return result.stdout;
 }
@@ -30,7 +32,14 @@ function runtimeConformance(release: string, env: NodeJS.ProcessEnv, run: typeof
 }
 
 export function runtimeRoot(): string {
-  return resolve(process.env.HARNESS_RUNTIME ?? join(storagePath(join(homedir(), '.local/share')), 'runtime'));
+  if (process.env.HARNESS_RUNTIME) return resolve(process.env.HARNESS_RUNTIME);
+  const launcher = process.env.I247_INVOKED_LAUNCHER;
+  if (launcher) {
+    const parent = dirname(dirname(resolve(launcher)));
+    if (existsSync(join(parent, 'current'))) return parent;
+    if (existsSync(join(parent, '.verified-runtime.json'))) return dirname(parent);
+  }
+  return resolve(join(storagePath(join(homedir(), '.local/share')), 'runtime'));
 }
 
 function target(path: string): string | null {

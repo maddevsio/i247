@@ -1,3 +1,4 @@
+import { decisionAssignees } from '../task/task-decision-assignees.js';
 import type { ciSnapshot } from '../ci/ci.js';
 import { taskBrief } from '../task/task-brief.js';
 import { taskSummary } from '../task/task-candidate.js';
@@ -6,6 +7,7 @@ import type { projectTaskStatus } from '../task/task-status.js';
 import { text } from './text.js';
 export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stage?: string; adrs?: { id: string; title: string }[] }, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
   const threadId = status.threadId;
+  const assignees = decisionAssignees(status);
   const identities: Parameters<typeof aliasText>[1] = [...status.assignmentHistory.map(entry => entry.assignment), ...status.decisionAssignments, ...(status.assignment ? [status.assignment] : [])];
   if (status.ownerRole && status.cycle) identities.push({ role: status.ownerRole, workCycle: status.cycle, owner: status.owner, sessionId: status.threadId ?? '' });
   const sanitize = aliasText(status.issue, identities);
@@ -22,6 +24,7 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stag
     adrs: status.adrs?.map(adr => `${adr.id} — ${adr.title}`),
     commands: status.commands.map(command => command.summary),
     ...(status.sinking?.line ? { sinking: status.sinking.line } : {}),
+    decision_assignees: assignees,
     stage: status.stage, summary, depends: status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—', cycle: brief.cycle, version: brief.version, phase: brief.phase, reason: brief.reason,
     wait: brief.wait, trigger: brief.trigger,
     recheck: status.decisions.flatMap(d => d.recheck ? [`${d.purpose}: ${d.recheck}`] : []),

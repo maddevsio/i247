@@ -5,6 +5,7 @@ status: superseded
 date: 2026-11-13
 tags:
   - cli
+  - language-neutral
 decided_by: "Owner through issue #354"
 issues:
   - https://github.com/maddevsio/i247/issues/354
@@ -32,3 +33,5 @@ superseded_by: "queue-and-urgent-steer-preserve-role-communication-guidance"
 
 - Tests — Cover each role, overrides and fallback; reject duplicated rule text in documents or prompt templates.
 - Runtime — No source integrations, scheduler or transport changes are introduced.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

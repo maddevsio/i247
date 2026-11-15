@@ -25,10 +25,10 @@ export function decodeDeliverySnapshot(settings: ReadinessConfig, pr: number, pa
   const head = repository.pullRequest.commits.nodes.at(-1)!.commit;
   if (head.oid !== pull.head.sha || repository.defaultBranchRef.compare.headTarget.oid !== pull.head.sha) throw new Error('Delivery snapshot head changed; retry deliver');
   const body = repository.issue.body;
-  const metadata = readBodyState(body, repository.issue.url);
+  const metadata = readBodyState(body, repository.issue.url, settings.taskSections);
   const facts: PrObservation = { pull, behind: repository.defaultBranchRef.compare.behindBy,
     issueBodyHash: crypto.createHash('sha256').update(body).digest('hex'),
-    metadata: metadata && crypto.createHash('sha256').update(requirementsText(body)).digest('hex') === metadata.requirements.hash ? metadata : null,
+    metadata: metadata && crypto.createHash('sha256').update(requirementsText(body, settings.taskSections)).digest('hex') === metadata.requirements.hash ? metadata : null,
     checks: head.checkSuites.nodes.flatMap(row => row.checkRuns.nodes.map(c => ({ id: numericUrlId(c.url), name: c.name, head_sha: head.oid,
       status: c.status.toLowerCase(), conclusion: c.conclusion?.toLowerCase() ?? null, html_url: c.url, app: row.app }))).sort((a, b) => a.id - b.id),
     reviews: repository.pullRequest.reviews.nodes.map(r => ({ id: numericUrlId(r.url), commit_id: r.commit.oid, state: r.state, user: r.author, html_url: r.url })).sort((a, b) => a.id - b.id),

@@ -28,9 +28,14 @@ it.each([false, true])('briefs every role from the no-acceptor workflow (renamed
       expect(output).toContain('ci when Approved');
       expect(output).toContain('build when Changes requested');
     }
-    expect(JSON.parse(source).validation.ci).toContain('before independent decisions');
+    if (role === 'inspector') expect(JSON.parse(source).validation.ci).toContain('Reuse exact-SHA CI at its configured stage');
+    else expect(JSON.parse(source).validation.ci).toContain('before independent decisions');
     expect(source).not.toContain('On CI success publish task-impl immediately');
-    if (role === 'builder') expect(renderBriefing(source)).toContain('before independent decisions');
+    if (role === 'builder') {
+      expect(renderBriefing(source)).toContain('before independent decisions');
+      expect(JSON.parse(source).validation.acEvidence).toContain('[gates] CI green; independent review');
+      expect(JSON.parse(source).validation.acEvidence).not.toContain('product acceptance');
+    }
     expect(sequence.indexOf('inspect (')).toBeLessThan(sequence.indexOf('ci ('));
     expect(sequence.indexOf('ci (')).toBeLessThan(sequence.indexOf('ship ('));
     if (role !== config.topology.coordinator) expect(JSON.parse(source).communication).toContain(`your ${config.topology.coordinator}`);
@@ -39,13 +44,15 @@ it.each([false, true])('briefs every role from the no-acceptor workflow (renamed
 
 it('preserves the configured i247 sequence and roles for every specialist', () => {
   const config = readTrackedConfig('config/i247.yaml');
+  expect(config.roles.acceptor).toBeDefined();
   for (const role of Object.keys(config.roles)) {
     const source = startupContext(config, role, 'i247');
     const sequence = JSON.parse(source).decisionSequence;
-    const stages = ['implementation (implementer)', 'ci (implementer)', 'review (reviewer)', 'acceptance (acceptor)', 'delivery (coordinator)', 'done (coordinator)'];
+    const stages = ['implementation (implementer)', 'ci (implementer)', 'review (reviewer)', 'delivery (coordinator)', 'done (coordinator)'];
+    expect(sequence).not.toContain('acceptance (acceptor)');
     for (const stage of stages) expect(sequence).toContain(stage);
     expect(stages.map(stage => sequence.indexOf(stage))).toEqual(stages.map(stage => sequence.indexOf(stage)).sort((a, b) => a - b));
-    expect(renderBriefing(source)).toContain('acceptance when Review approves');
+    expect(renderBriefing(source)).toContain('delivery when Review approves');
     if (role === 'implementer') expect(JSON.parse(source).validation.ci).toContain('On CI success publish task-impl immediately.');
   }
 });
@@ -65,4 +72,6 @@ it('retains CI-first result guidance for workflows without independent decisions
   delete stages.inspect;
   const source = startupContext(parseConfig(config), 'builder', 'compact');
   expect(JSON.parse(source).validation.ci).toContain('On CI success publish task-impl immediately.');
+  expect(JSON.parse(source).validation.acEvidence).toContain('[gates] CI green');
+  expect(JSON.parse(source).validation.acEvidence).not.toMatch(/independent review|product acceptance/);
 });

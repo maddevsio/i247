@@ -3,7 +3,7 @@ id: "tool-enforced-structure"
 title: "Enforce structure with tools rather than prose"
 status: "accepted"
 date: "2026-11-13"
-tags: ["structure", "verification"]
+tags: ["structure", "verification", implementation-bound]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/167", "https://github.com/maddevsio/i247/issues/273", "https://github.com/maddevsio/i247/issues/291", "https://github.com/maddevsio/i247/issues/316"]
 supersedes: []
@@ -39,3 +39,5 @@ superseded_by: null
 - Gates — keep executable and test-covered; missing raw reports or history fail closed.
 - Raw defect ceilings — store in `contracts/health-baseline.json`; tighten each independently.
 - Historical aggregate contracts — permit initial introduction of the four new count ceilings.
+
+- implementation-bound (TS/Node) — Go: replace ESLint/JSCPD/dead-code scanners with Go equivalents retaining absolute defect gates.

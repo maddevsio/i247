@@ -9,6 +9,7 @@ import { admitThrottleCi } from '../throttle/throttle-ci.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import type { FactoryConfig } from '../config/config.js';
 import * as ci from './ci.js';
+import { dispatchContractGuidance } from './ci-dispatch-contract.js';
 import { candidateTitle } from './ci-identity.js';
 import { waitForCi } from './ci-wait.js';
 import { githubExec, rethrowGithubRateLimit } from '../github/github-process.js';
@@ -29,6 +30,8 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
   const settings = project.deliveryQueue;
   const retry = initial.status === 'cancelled' || initial.status === 'failure';
   if ((initial.status === 'no-run' || retry) && ref) {
+    const guidance = dispatchContractGuidance(initial, ref, lane === 'candidate');
+    if (guidance) throw new VerbRefusal(guidance.next);
     const precedence = admitCiDispatch(config, projectId, pr);
     admitThrottleCi(config, projectId, pr, sha, initial);
     const binding = { repository: repositoryStorageKey(initial.repository!), workflow: initial.workflow!, sha, ref, pr, ...(lane === 'candidate' ? { lane } : {}), ...(initial.identity === 'merge-result' ? { merge: initial.tested_sha, base: initial.base_sha } : {}), ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
@@ -53,16 +56,25 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
         const pending = path + '.request';
         writeFileSync(pending, JSON.stringify({ ...binding, phase: 'workflow-request-uncertain' }), { mode: 0o600, flush: true });
         renameSync(pending, path);
-        try {
-          githubExec('gh', ['workflow', 'run', binding.workflow, '--repo', initial.repository!, '--ref', initial.base_ref ?? ref,
-            ...Object.entries(fields).flatMap(([key, value]) => ['--field', `${key}=${value}`])],
-          { encoding: 'utf8', timeout: settings.gitTimeoutMs, stdio: ['ignore', 'pipe', 'pipe'] });
-        } catch (error) { rethrowGithubRateLimit(error); }
+        requestWorkflow(initial, ref, fields, settings.gitTimeoutMs);
       }
+      if (!dispatch && !progressQuiet()) process.stderr.write('CI dispatch not re-sent: retained uncertain request; observing only. Inspect native workflow runs before recovery.\n');
       return initial;
     });
   }
   return initial;
+}
+
+function requestWorkflow(initial: ReturnType<typeof ci.ciSnapshot>, ref: string, fields: Record<string, string>, timeout: number) {
+  try {
+    githubExec('gh', ['workflow', 'run', initial.workflow!, '--repo', initial.repository!, '--ref', initial.base_ref ?? ref,
+      ...Object.entries(fields).flatMap(([key, value]) => ['--field', `${key}=${value}`])],
+    { encoding: 'utf8', timeout, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    rethrowGithubRateLimit(error);
+    const failure = error as { stderr?: string; message: string };
+    throw new VerbRefusal(`CI dispatch failed: ${failure.stderr || failure.message}; outcome uncertain; retry observes only and does not re-send`);
+  }
 }
 
 /** Queue polling remains read-only after the shared recoverable dispatch. */

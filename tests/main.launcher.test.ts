@@ -1,3 +1,5 @@
+import { loopSchedules } from '../src/schedules/schedule-loop.js';
+import { scheduleFixture } from './fixtures/schedule-fixture.js';
 import * as fs from 'node:fs';
 import * as child from 'node:child_process';
 import { join, resolve } from 'node:path';
@@ -105,8 +107,7 @@ it('reuses a current build and recompiles when compiled main is missing', () => 
 it('uses shipped dist outside a checkout and refuses incomplete packages', () => {
   fs.rmSync(join(temp.path, '.git'), { recursive: true });
   expect(() => prepare(temp.path)).toThrow('missing compiled');
-  fs.mkdirSync(join(temp.path, 'dist'));
-  fs.writeFileSync(join(temp.path, 'dist/main.js'), '// package');
+  installedMain('// package');
   prepare(temp.path);
   expect(commands).toEqual([]);
 });
@@ -176,7 +177,7 @@ it('runs the build executable through the same guarded builder', async () => {
   } finally { process.argv = argv; process.chdir(cwd); }
 });
 
-it.each([{ args: [] }, { args: ['--quiet'] }])('launches compiled main with source maps and caller arguments %j', async ({ args }) => {
+it.each([{ args: [] }, { args: ['--quiet'] }, { args: ['--config', '/target/config.yaml'] }])('launches compiled main with source maps and caller arguments %j', async ({ args }) => {
   const argv = process.argv;
   const invoked = process.env.I247_INVOKED_LAUNCHER;
   const quiet = process.env.I247_QUIET_PROGRESS;
@@ -198,4 +199,53 @@ it.each([{ args: [] }, { args: ['--quiet'] }])('launches compiled main with sour
     if (quiet === undefined) delete process.env.I247_QUIET_PROGRESS; else process.env.I247_QUIET_PROGRESS = quiet;
     vi.doUnmock('../dist/main.js');
   }
+});
+
+it('reads installed verified releases without setup or build and hints how to repair incomplete ones', () => {
+  fs.writeFileSync(join(temp.path, '.verified-runtime.json'), '{}');
+  expect(() => prepare(temp.path, '/target/config.yaml')).toThrow('harness-install --config /target/config.yaml --runtime');
+  installedMain('// installed briefing');
+  expect(() => prepare(temp.path)).toThrow('Incomplete verified runtime');
+  fs.mkdirSync(join(temp.path, 'node_modules'));
+  fs.writeFileSync(join(temp.path, 'node_modules/.package-lock.json'), '{}');
+  prepare(temp.path);
+  expect(commands).toEqual([]);
+  expect(fs.existsSync(join(temp.path, '.state'))).toBe(false);
+});
+
+function installedMain(contents: string) {
+  fs.mkdirSync(join(temp.path, 'dist'), { recursive: true });
+  fs.writeFileSync(join(temp.path, 'dist/main.js'), contents);
+}
+
+it('rebuilds after a revision bump inside a minimal-PATH loop pass using absolute node', async () => {
+  const { config, directory } = scheduleFixture();
+  vi.useFakeTimers();
+  vi.stubEnv('PATH', '/usr/bin:/bin');
+  const original = vi.mocked(child.spawnSync).getMockImplementation()!;
+  let revision = 'a'.repeat(40);
+  vi.mocked(child.spawnSync).mockImplementation((...args) => {
+    const [command, parameters] = args;
+    if (command === 'node') throw new Error('spawnSync node ENOENT');
+    if (parameters?.[0] === 'rev-parse') return { status: 0, stdout: revision } as ReturnType<typeof child.spawnSync>;
+    return original(...args);
+  });
+  prepare(temp.path);
+  commands = [];
+  revision = 'b'.repeat(40);
+  config.projects.example.sensors!.load.command = ['node', 'bin/i247', 'sense'];
+  vi.mocked(child.execFileSync).mockImplementation(command => {
+    expect(command).toBe(process.execPath);
+    prepare(temp.path);
+    return JSON.stringify({ value: 2 });
+  });
+  const report = vi.fn(() => { process.emit('SIGTERM'); });
+  try {
+    await loopSchedules(config, 'example', report);
+    expect(report).toHaveBeenCalledOnce();
+    expect(commands.filter(args => args.includes('--outDir'))).toEqual([
+      [process.execPath, 'node_modules/typescript/bin/tsc', '-p', 'tsconfig.build.json', '--outDir', join(temp.path, '.i247-build-output')],
+    ]);
+    expect(savedStamp(join(temp.path, 'dist/.build-stamp.json')).sha).toBe(revision);
+  } finally { vi.useRealTimers(); vi.unstubAllEnvs(); directory.remove(); }
 });

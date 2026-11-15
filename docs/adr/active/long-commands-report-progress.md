@@ -3,7 +3,7 @@ id: "long-commands-report-progress"
 title: "Long commands report progress"
 status: "accepted"
 date: "2026-11-13"
-tags: ["cli", "verification"]
+tags: ["cli", "verification", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/project-24-7/issues/304"]
 supersedes: []
@@ -29,5 +29,8 @@ superseded_by: null
 ## Consequences
 
 - Blocking boundaries — synchronous waits explicitly service heartbeats; npm runs with an asynchronous heartbeat-owning child.
-- Refusals — writer conflicts and unfinished receipts retain their existing refusal and explicit retry semantics.
+- Local contention — bounded waiting may resolve pre-effect conflicts ([PR #497](https://github.com/maddevsio/i247/pull/497)).
+- External uncertainty — retain explicit retries for uncertain effects.
 - Privacy — unknown owner observations remain unknown; progress must never expose credentials or raw subprocess errors.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

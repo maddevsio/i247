@@ -5,6 +5,7 @@ status: superseded
 date: 2026-11-13
 tags:
   - capacity
+  - language-neutral
 decided_by: Product owner
 issues:
   - https://github.com/maddevsio/i247/issues/352
@@ -53,3 +54,5 @@ superseded_by: notify-by-default-and-restrict-only-with-certain-capacity-evidenc
 - Claude — keep five-hour thresholds and add weekly 2% with `[reset, narrow]`.
 - Unknowns — missing counts, credits or unsupported responses never authorize capacity spending.
 - Corruption — unreadable ledger refuses rather than authorizing a new spend.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

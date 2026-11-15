@@ -161,16 +161,15 @@
   },
   "attempts": [
     {
-      "exit": 0,
-      "output": {
-        "status": "no-run"
-      }
+      "exit": 2,
+      "stderr": "refused: CI dispatch failed: gh: publication unavailable; outcome uncertain; retry observes only and does not re-send"
     },
     {
       "exit": 0,
       "output": {
         "status": "no-run"
-      }
+      },
+      "stderr": "CI dispatch not re-sent: retained uncertain request; observing only."
     }
   ]
 }

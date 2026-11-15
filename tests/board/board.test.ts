@@ -142,3 +142,34 @@ it('keeps retained head green available for decisions and leaves fresh CI to gua
   expect(board.tasks.find(task => task.issue === 2)!.next).toEqual({ actor: 'coordinator', action: 'Run guarded deliver' });
   expect(ci.ciSnapshot).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ allowPreviousBase: true }));
 });
+
+it('gives an adoption command for an existing issue with no native type or metadata', () => {
+  boardState.issues = [issue(50, null, null)];
+  native(50).issueType = null;
+  const task = projectBoard(boardState.config, 'example').tasks[0];
+  expect(task.next.actor).toBe('coordinator');
+  expect(task.next.action).toContain('i247 task-edit --project <project>');
+  expect(task.next.action).toContain('--issue 50 --type <native-type> --priority <configured-priority> --state auto');
+  expect(task.actionable).toBe(false);
+});
+
+it('excludes configured handover storage from board tasks and actions', () => {
+  boardState.config.projects.example.handover = { driver: 'github', issue: 55 };
+  boardState.issues = [issue(1), issue(55, null, null)];
+  const board = projectBoard(boardState.config, 'example');
+  expect(board.tasks.map(task => task.issue)).toEqual([1]);
+  expect(board.actionable.map(task => task.issue)).toEqual([1]);
+});
+
+it('shows active decision ownership in the board row and awaits its decision', () => {
+  const state = owned(1, 2);
+  state.decisions = [];
+  state.decisionAssignments[0].owner = 'reviewer-1-2';
+  state.decisionAssignments.push({ ...state.decisionAssignments[0], id: 'released', owner: 'reviewer-1', active: false });
+  boardState.issues = [issue(1, state)]; boardState.pulls = [pull(1)];
+  const board = projectBoard(boardState.config, 'example');
+  expect(board.tasks[0].decisionAssignees).toEqual(['reviewer-1-2']);
+  expect(board.tasks[0].next.action).toBe('awaiting reviewer-1-2 decision');
+  expect(board.tasks[0].actionable).toBe(false);
+  expect(output.renderBoard(board)).toContain('decisions: reviewer-1-2');
+});

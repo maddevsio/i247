@@ -1,3 +1,4 @@
+import * as decisionOwnership from './task-decision-assignees.js';
 import { firstIncompleteWorkflowStage, observedWorkflowStage, workflowStages } from '../config/workflow.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { integrationFields, prIntegration } from '../pr/pr-integration.js';
@@ -116,7 +117,7 @@ function projectWorkflowHint(config: ReadinessConfig, evidence: CandidateEvidenc
   const { stage, criterion } = incomplete;
   if ('decision' in stage.owner) {
     projectCandidateDecisions(config, evidence);
-    projected.next = candidateDecisionNext(config, decisions.find(decision => decision.scope === criterion.id)!);
+    projected.next = candidateDecisionNext(config, decisions.find(decision => decision.scope === criterion.id)!, projected);
   } else projected.next = `${stage.roles.join(', ')}: ${criterion.next}`;
   return true;
 }
@@ -126,12 +127,13 @@ function projectCandidateDecisions(config: ReadinessConfig, evidence: CandidateE
   const missing = decisions.filter(d => (config.outcomes.some(row => row.id === d.scope && row.requiredForDelivery) || Object.values(config.decisions ?? {}).some(policy => policy.criterion === d.scope)) && d.decision?.verdict !== 'passed');
   projected.phase = missing.length ? '⏳ pending — independent decisions required' : '✅ ready — candidate evidence complete';
   projected.reason = missing.length ? 'Required current-head decisions are missing or not passed.' : 'Current result, exact-head CI and required independent decisions passed.';
-  projected.next = missing.length ? missing.filter(d => (evidence.ci?.status === 'success' || beforeCi(config, d.scope))).map(d => candidateDecisionNext(config, d)).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
+  projected.next = missing.length ? missing.filter(d => (evidence.ci?.status === 'success' || beforeCi(config, d.scope))).map(d => candidateDecisionNext(config, d, projected)).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
   projected.trigger = missing.length ? 'Missing current-head decisions published and passed' : 'Guarded delivery for this exact head';
 }
 
-function candidateDecisionNext(config: ReadinessConfig, d: Status['decisions'][number]) {
-  return `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].kind === 'human' ? 'human' : decisionsFor(config)[d.purpose].roles.join(', ')}) for this head${d.recheck ? `: ${d.recheck}` : ''}`;
+function candidateDecisionNext(config: ReadinessConfig, d: Status['decisions'][number], status: Status) {
+  const action = decisionOwnership.awaitingDecision(status, d.scope) ?? `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].kind === 'human' ? 'human' : decisionsFor(config)[d.purpose].roles.join(', ')}) for this head`;
+  return `${action}${d.recheck ? `: ${d.recheck}` : ''}`;
 }
 
 function beforeCi(config: ReadinessConfig, scope: string) {
@@ -152,5 +154,5 @@ function projectUnreportedCandidate(config: ReadinessConfig, evidence: Candidate
   const purpose = evidence.decisions.find(decision => decision.scope === row.id)?.purpose;
   const policy = purpose ? policies[purpose] : undefined;
   evidence.projected.phase = '⏳ pending — configured outcome required';
-  evidence.projected.next = policy ? `Obtain independent ${purpose} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})` : row.next;
+  evidence.projected.next = policy ? decisionOwnership.awaitingDecision(evidence.projected, row.id) ?? `Obtain independent ${purpose} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})` : row.next;
 }

@@ -346,3 +346,24 @@ function checkRuntimePointers(context: RuntimeScenario, first: string) {
 function runtimePointer(root: string, name: string) {
   return readlinkSync(join(root, name));
 }
+
+it('infers custom runtime roots from wrapper and direct release launchers', () => {
+  const temp = temporaryDirectory('runtime-root-');
+  try {
+    vi.stubEnv('HARNESS_RUNTIME', '');
+    vi.stubEnv('I247_INVOKED_LAUNCHER', join(temp.path, 'bin/i247'));
+    mkdirSync(join(temp.path, 'current'));
+    expect(runtimeRoot()).toBe(temp.path);
+    rmSync(join(temp.path, 'current'), { recursive: true });
+    const release = join(temp.path, 'release-one');
+    mkdirSync(release);
+    writeFileSync(join(release, '.verified-runtime.json'), '{}');
+    vi.stubEnv('I247_INVOKED_LAUNCHER', join(release, 'bin/i247'));
+    expect(runtimeRoot()).toBe(temp.path);
+    vi.stubEnv('HARNESS_RUNTIME', '/explicit');
+    expect(runtimeRoot()).toBe('/explicit');
+    vi.stubEnv('HARNESS_RUNTIME', '');
+    vi.stubEnv('I247_INVOKED_LAUNCHER', join(temp.path, 'checkout/bin/i247'));
+    expect(runtimeRoot()).not.toBe(temp.path);
+  } finally { temp.remove(); }
+});

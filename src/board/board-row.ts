@@ -1,3 +1,4 @@
+import { decisionAssignees } from '../task/task-decision-assignees.js';
 import { repositoryAlias, closesIssue } from '../github/repository-alias.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -43,8 +44,9 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
     readiness!.blockers.unshift({ criterion: 'Priority delivery gate', owner: context.config.topology.coordinator, next: gate });
     action.next = gate + '; implementation, review and acceptance may continue';
   }
-  return { issue: task.issue, title: task.title, priority: nativePolicy.taskPriority(project.priorities, option), priorityPolicy: nativePolicy.priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, stage: readiness?.stage ?? contract.workflow?.initial, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
+  return { issue: task.issue, title: task.title, priority: nativePolicy.taskPriority(project.priorities, option), priorityPolicy: nativePolicy.priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, decisionAssignees: decisionAssignees(task), stage: readiness?.stage ?? contract.workflow?.initial, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
     pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor: action.actor, action: action.next }, actionable: action.actionable,
+    assignment: task.assignment, decisionAssignments: task.decisionAssignments, decisions: task.decisions, updatedAt: issue.updated_at, ci: pull ? rowCi(contract, pull, context.ciByHead) : null,
     sinking: task.sinking, dependencies: task.dependencies, readiness, source: task.source };
 }
 
@@ -68,8 +70,12 @@ function rowReadiness(contract: ReturnType<typeof readinessForIssue>, task: Task
   if (!pull) return null;
   const facts = { pull, behind: null, checks: [], reviews: [], metadata: task.requirementsCurrent ? observation.metadata : null,
     issueBodyHash: createHash('sha256').update(issue.body ?? '').digest('hex') };
-  return prStatus(contract, facts, ciByHead.get(contract.delivery.freshness === 'head-contains-base' ? pull.head.sha : `${pull.head.sha}:${pull.number}`));
+  return prStatus(contract, facts, rowCi(contract, pull, ciByHead));
 
 }
 
 export type BoardFacts = ReturnType<typeof observeRow>;
+
+function rowCi(contract: Pick<ReturnType<typeof readinessForIssue>, 'delivery'>, pull: NonNullable<ReturnType<typeof readPull>>, observations: BoardContext['ciByHead']) {
+  return observations.get(contract.delivery.freshness === 'head-contains-base' ? pull.head.sha : `${pull.head.sha}:${pull.number}`);
+}

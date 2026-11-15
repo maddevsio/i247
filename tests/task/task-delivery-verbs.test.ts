@@ -193,3 +193,24 @@ it('repairs a transient closed-issue label failure through the warned deliver co
   expect(verbState.f.issues.get(8)!.labels).not.toContainEqual({ name: 'in-progress' });
   expect(mergeCalls()).toHaveLength(1);
 });
+
+it('warns on a missing base label and still cleans the branch and promotes dependents', async () => {
+  deliveryCandidate();
+  const graphql = await import('../../src/github/github-graphql.js');
+  const branch = await import('../../src/delivery/delivery-branch.js');
+  const dependencies = await import('../../src/task/task-dependencies.js');
+  const settings = verbState.f.config.projects.example.githubReadiness!;
+  settings.stateLabels = { ...loadConfig('tests/fixtures/factory.yaml').projects.i247.githubReadiness!.stateLabels!, 'needs-update': { name: 'needs-update', color: 'ededed' } };
+  const original = graphql.githubGraphqlRequest;
+  vi.spyOn(graphql, 'githubGraphqlRequest').mockImplementation((query, variables) => query.includes('label(name:$label)')
+    ? { repository: { label: null, pullRequests: { pageInfo: { hasNextPage: false }, nodes: [] } } }
+    : original(query, variables));
+  const cleanup = vi.spyOn(branch, 'deleteDeliveredBranch').mockReturnValue('deleted');
+  const dependents = vi.spyOn(dependencies, 'readyDependents').mockReturnValue({ promoted: [9], deferred: [], discoveryError: null });
+  const warning = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const result = run('deliver', { pr: 17 }, data.actors.coordinator);
+  expect(result).toMatchObject({ merged: true, closed: true, branchCleanup: 'deleted', promoted: [9], refreshError: { target: 'prs' } });
+  expect(warning).toHaveBeenCalledWith(expect.stringContaining('fix: gh label create "needs-update"'));
+  expect(cleanup).toHaveBeenCalled();
+  expect(dependents).toHaveBeenCalled();
+});

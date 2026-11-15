@@ -11,13 +11,13 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     copyFileSync('Makefile', join(temp.path, 'Makefile'));
     mkdirSync(join(temp.path, 'scripts'));
     mkdirSync(join(temp.path, 'src'), { recursive: true });
-    for (const name of ['runtime/progress-wait', 'cli/command-progress-context', 'cli/command-progress-wait', 'cli/command-progress', 'runtime/progress-process', 'runtime/progress-process-main', 'runtime/install-dependencies', 'runtime/install-dependencies-main', 'github/github-auth-main', 'github/github-native', 'github/github-accounting', 'github/github-request', 'github/github-limits', 'github/github-limits-state', 'runtime/storage-path', 'github/github-limits-policy', 'github/github-limit-response', 'github/github-limit-error', 'cli/verb-refusal', 'runtime/node-lock']) copyFileSync('src/' + name + '.ts', join(temp.path, 'src', name + '.ts'));
+    for (const name of ['runtime/cli-command', 'runtime/progress-wait', 'cli/command-progress-context', 'cli/command-progress-wait', 'cli/command-progress', 'runtime/progress-process', 'runtime/progress-process-main', 'runtime/install-dependencies', 'runtime/install-dependencies-main', 'github/github-auth-main', 'github/github-native', 'github/github-accounting', 'github/github-request', 'github/github-limits', 'github/github-limits-state', 'runtime/storage-path', 'github/github-limits-policy', 'github/github-limit-response', 'github/github-limit-error', 'cli/verb-refusal', 'runtime/node-lock']) copyFileSync('src/' + name + '.ts', join(temp.path, 'src', name + '.ts'));
     for (const script of ['install-dependencies', 'check-prerequisites']) copyFileSync(`scripts/${script}.sh`, join(temp.path, `scripts/${script}.sh`));
     for (const file of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, file), '{"type":"module"}');
     const bin = join(temp.path, 'bin');
     mkdirSync(bin);
-    writeFileSync(join(bin, 'npm'), '#!/bin/sh\nif [ "$1" != ci ]; then echo npm-output; exit 0; fi\necho "$*" >> installs\necho npm-output\nif [ "$INSTALL_FAIL" = 1 ]; then exit 1; fi\nmkdir -p node_modules\n', { mode: 0o755 });
-    writeFileSync(join(bin, 'node'), `#!/bin/sh\nif [ "$1" = --version ]; then echo v22.13.0; exit 0; fi\nif [ "$1" = --experimental-strip-types ] && [ "$2" != src/ci/ci-runner-main.ts ]; then exec '${process.execPath}' "$@"; fi\necho harness-output\n`, { mode: 0o755 });
+    installNpmFixture(bin);
+    writeFileSync(join(bin, 'node'), `#!/bin/sh\nif [ "$1" = --version ]; then echo v22.13.0; exit 0; fi\nif [ "$1" = --experimental-strip-types ] && [ "$2" != src/ci/ci-runner-main.ts ]; then exec '${join(bin, 'runtime-node')}' "$@"; fi\necho harness-output\n`, { mode: 0o755 });
     for (const [tool, banner] of [['git', 'git version 2.36.0'], ['gh', 'gh version 2.45.0']]) {
       writeFileSync(join(bin, tool!), `#!/bin/sh\necho '${banner}'\n`, { mode: 0o755 });
     }
@@ -145,7 +145,8 @@ function installerBarrierTools(temp: ReturnType<typeof temporaryDirectory>, chil
 
   mkdirSync(bin);
 
-  writeFileSync(join(bin, 'npm'), `#!${process.execPath}
+  copyFileSync(process.execPath, join(bin, 'node'));
+  writeFileSync(join(bin, 'npm'), `
 const fs = require('node:fs');
 const complete = () => { watcher.close(); fs.mkdirSync('node_modules', { recursive: true }); process.exit(0); };
 const watcher = fs.watch('.', (_event, file) => { if (file === 'release') complete(); });
@@ -163,7 +164,7 @@ process.stdin.once('data', complete);
   };
 
   const run = (cwd: string, mode: string) => {
-    const child = spawn(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning',
+    const child = spawn(join(bin, 'node'), ['--experimental-strip-types', '--disable-warning=ExperimentalWarning',
       '--import', 'data:text/javascript,' + encodeURIComponent("const wait = Atomics.wait; Atomics.wait = (...args) => { process.stderr.write('waiting\\n'); return wait(...args); };"),
       join(process.cwd(), 'src/runtime/install-dependencies-main.ts'), mode], {
       cwd, detached: true, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
@@ -190,3 +191,15 @@ it('lists repository entry points with make help', () => {
   expect(result.stdout).toContain('make setup | check');
   expect(result.stdout).toContain('i247 --help');
 });
+
+function installNpmFixture(bin: string) {
+    copyFileSync(process.execPath, join(bin, 'runtime-node'));
+    writeFileSync(join(bin, 'npm'), `#!${process.execPath}
+import fs from 'node:fs';
+console.log('npm-output');
+if (process.argv[2] !== 'ci') process.exit(0);
+fs.appendFileSync('installs', process.argv.slice(2).join(' ') + '\\n');
+if (process.env.INSTALL_FAIL === '1') process.exit(1);
+fs.mkdirSync('node_modules', { recursive: true });
+`, { mode: 0o755 });
+}

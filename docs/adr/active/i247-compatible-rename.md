@@ -3,7 +3,7 @@ id: "i247-compatible-rename"
 title: "i247 rename preserves persisted identities"
 status: accepted
 date: "2026-11-13"
-tags: [configuration, github]
+tags: [configuration, github, language-neutral]
 decided_by: "product owner (#298); implementation compatibility choice"
 issues: ["https://github.com/maddevsio/i247/issues/298"]
 supersedes: []
@@ -38,3 +38,5 @@ superseded_by: null
 - Cutover — coordinator renames the repository and verifies live read/publish in the approved delivery window.
 - Approved migrations — explicit-path plans keep their approved digest; a changed config refuses and requires operator reconciliation.
 - Isolation — branch tests use controlled temporary directories and never change the installed runtime.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

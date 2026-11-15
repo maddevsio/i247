@@ -155,3 +155,33 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
     expect(verbState.f.issues.get(8)!.labels.some(label => label.name === 'working')).toBe(false);
   });
 }
+
+it('previews assignment aliases without writes across cycles and replacements', () => {
+  const directory = temporaryDirectory('alias-preview-');
+  const file = path.join(directory.path, 'config.json');
+  fs.writeFileSync(file, JSON.stringify(verbState.f.config));
+  const preview = (role: string, json = false) => {
+    const output: string[] = [];
+    const writes = verbState.f.calls.filter(call => call.patch).length;
+    runCli(['task-status', '--config', file, '--project', 'example', '--issue', '8', '--next-alias', role, '--format', json ? 'json' : 'text'], value => output.push(value));
+    expect(verbState.f.calls.filter(call => call.patch)).toHaveLength(writes);
+    return json ? JSON.parse(output[0]).alias : output[0].trim();
+  };
+  const checkAssignment = (role: string, expected: string, session = role) => {
+    const alias = preview(role, true);
+    expect(alias).toBe(expected);
+    expect(assign(role, session).alias).toBe(alias);
+  };
+  expect(() => preview('unknown')).toThrow('Unknown assignment role');
+  expect(preview('reviewer')).toBe('reviewer-8');
+  checkAssignment('reviewer', 'reviewer-8');
+  run('task-release', { targetRole: 'reviewer' }, data.actors.coordinator);
+  checkAssignment('reviewer', 'reviewer-8-2', 'replacement');
+  run('task-release', { targetRole: 'implementer' }, data.actors.coordinator);
+  expect(() => preview('acceptor')).toThrow('Active primary assignment');
+  checkAssignment('implementer', 'implementer-8-c2', 'replacement-builder');
+  checkAssignment('reviewer', 'reviewer-8-c2');
+  run('task-release', { targetRole: 'reviewer' }, data.actors.coordinator);
+  checkAssignment('reviewer', 'reviewer-8-c2-2', 'cycle-two-replacement');
+  directory.remove();
+});

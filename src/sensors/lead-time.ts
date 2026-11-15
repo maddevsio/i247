@@ -13,7 +13,7 @@ export function leadTime(config: FactoryConfig, project: string) {
   if (!repository) return { source: null, tasks: [], maxLeadTimeMs: null };
   const issues = z.array(z.object({ number: z.number(), html_url: z.string(), body: z.string().nullable(), pull_request: z.unknown().optional() }))
     .parse(github(`repos/${repository}/issues?state=all&sort=updated&direction=desc&per_page=100`));
-  const records = issues.filter(issue => !issue.pull_request).flatMap(issue => {
+  const records = issues.filter(issue => !issue.pull_request && issue.number !== config.projects[project].handover?.issue).flatMap(issue => {
     const state = readBodyState(issue.body ?? '', issue.html_url);
     return state ? [{ issue, state }] : [];
   });

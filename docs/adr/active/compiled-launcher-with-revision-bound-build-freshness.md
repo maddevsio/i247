@@ -5,6 +5,7 @@ status: accepted
 date: 2026-11-13
 tags:
   - cli
+  - implementation-bound
 decided_by: Product owner (#372)
 issues:
   - https://github.com/maddevsio/i247/issues/372
@@ -38,3 +39,5 @@ superseded_by: null
 - Cleanup — remove stale compiled files while retaining quality reports.
 - Recovery — inspect abandoned build locks before removing them and retrying.
 - Verification — retain full parity, coverage, duplicate, dead-code and health gates.
+
+- implementation-bound (TS/Node) — Go: replace Node/dist/npm bootstrap with a revision-bound Go binary and explicit build/install freshness.

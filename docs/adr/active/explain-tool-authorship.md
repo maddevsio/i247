@@ -3,7 +3,7 @@ id: "explain-tool-authorship"
 title: "Explain what tools and agents each write"
 status: "accepted"
 date: "2026-11-12"
-tags: ["cli", "roles"]
+tags: ["cli", "roles", language-neutral]
 decided_by: "product owner"
 issues: ["https://github.com/maddevsio/i247/issues/267"]
 supersedes: []
@@ -29,3 +29,5 @@ superseded_by: null
 
 - Existing input/comments — preserve.
 - Guidance — consistently state tool and agent authorship.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.
