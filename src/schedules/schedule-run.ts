@@ -1,7 +1,8 @@
+import { scheduleThread, scheduleDriver } from './schedule-routing.js';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { sense, renderSense } from '../sensors/sense.js';
-import { t3CliDriver, type SendDriver, type DigestMessage } from './schedule-driver.js';
+import { type SendDriver, type DigestMessage } from './schedule-driver.js';
 import { scheduleComparison } from './schedule-comparison.js';
 import { scheduleStore, type ScheduleState } from './schedule-store.js';
 
@@ -17,9 +18,9 @@ async function observe(config: FactoryConfig, project: string, settings: Schedul
 }
 
 async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,
-  context: { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver: SendDriver }) {
+  context: { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver }) {
   const { state, store, now, dryRun, driver } = context;
-  const threadId = config.projects[project].scheduling!.threads[role];
+  const threadId = scheduleThread(config.projects[project], role);
   if (!threadId) throw new VerbRefusal(`Schedule ${id}: no thread for ${role}`);
   const key = JSON.stringify([id, role, threadId]);
   const previous = state[key];
@@ -33,17 +34,17 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   if (!send) return;
   const message = { role, threadId, message: `${config.projects[project].scheduling!.senderTag} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
-  deliverDigest(driver, message, previous);
+  await deliverDigest(scheduleDriver(config, project, role, active, driver), message, previous);
   state[key].failed = false;
   store.save(state);
   return { ...message, status: 'sent' as const };
 }
 
-function deliverDigest(driver: SendDriver, message: DigestMessage, previous: ScheduleState[string] | undefined) {
+async function deliverDigest(driver: SendDriver, message: DigestMessage, previous: ScheduleState[string] | undefined) {
   const label = `${message.role}/${message.threadId}`;
   if (previous?.failed) process.stderr.write(`Schedule ${label}: retrying digest after uncertain delivery; duplicates possible\n`);
-  try { driver.send(message); }
-  catch { throw new VerbRefusal(`Schedule ${label}: T3 CLI delivery failed; outcome unknown; digest will retry at the next due interval`); }
+  try { await driver.send(message); }
+  catch { throw new VerbRefusal(`Schedule ${label}: delivery failed; outcome unknown; digest will retry at the next due interval`); }
 }
 
 /** Own the existing lock across one pass or an entire foreground loop. */
@@ -57,7 +58,7 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
   return {
     release: store.release,
     async pass() {
-      const context = { state: store.read(), store, now: (dependencies.now ?? Date.now)(), dryRun, driver: dependencies.driver ?? t3CliDriver(scheduling.command) };
+      const context = { state: store.read(), store, now: (dependencies.now ?? Date.now)(), dryRun, driver: dependencies.driver };
       const messages: Delivery[] = [];
       for (const [id, settings] of Object.entries(scheduling.schedules)) {
         for (const role of new Set(settings.audience)) {
