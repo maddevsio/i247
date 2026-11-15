@@ -110,7 +110,7 @@ it('keeps PR blockers and CI diagnostics plus their next actions when their fiel
   const next = (await import('../../src/ci/ci.js')).ciNext(snapshot, 'feature', '17');
   const brief = { ...(await import('../../src/ci/ci-brief.js')).ciActionableBrief(snapshot, next), diagnostic: long, next: long };
   const ci = (await import('../../src/output/ci-status.js')).renderCi({ ...snapshot, brief, next });
-  expect(ci).toContain('diagnostic: ' + short);
+  expect(ci).toContain('diagnostic: ' + long);
   expect(ci.trim().split('\n').at(-1)).toBe('next: ' + short);
   expect(pr.rows[0].next).toBe(long);
   expect(brief.diagnostic).toBe(long);

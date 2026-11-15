@@ -19,6 +19,11 @@ coverage and JSCPD reports supply counts; old metric files are cleared first.
 
 The observer verifies native workflow/SHA/job/attempt identity before reading an
 optional bounded report. Missing, stale or malformed reports cannot claim success.
+Without a structured report, failure diagnostics include up to 30 lines from the
+failing step: recent error markers (`Error`, `error:`, `FAILED`, `✘`) with nearby
+context, or the final lines when no marker matches, plus the job URL. Text and
+JSON retain the same diagnostic. Completed-job log reads are reused within the
+command, including across wait observations and the final result.
 Pending native CI stays pending even if a report says passed. Older verified green
 runs remain usable, with unavailable structured details reported as unknown.
 See [manual CI](manual-ci.md) and [npm cache](npm-cache.md).
