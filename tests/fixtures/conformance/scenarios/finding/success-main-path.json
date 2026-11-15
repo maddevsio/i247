@@ -1,0 +1,84 @@
+{
+  "verb": "finding",
+  "name": "main path",
+  "kind": "success",
+  "args": [
+    "--config",
+    "file-1.json",
+    "--project",
+    "example",
+    "--role",
+    "coordinator",
+    "--session",
+    "thread",
+    "--class",
+    "race",
+    "--title",
+    "Race",
+    "--input-file",
+    "file-13.json",
+    "--fixed-by",
+    "#1",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "a6651c5e518ad360"
+  },
+  "transport": [
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/1"
+      ],
+      "input": "",
+      "stdout": {
+        "number": 1,
+        "state": "closed"
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues?state=all&labels=finding&per_page=100&page=1"
+      ],
+      "input": "",
+      "stdout": []
+    },
+    {
+      "args": [
+        "api",
+        "user"
+      ],
+      "input": "",
+      "stdout": {
+        "login": "blitz-1306"
+      }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues",
+        "--method",
+        "POST",
+        "--input",
+        "-"
+      ],
+      "input": "{\"title\":\"Finding [race]: Race\",\"body\":\"**Owner:** supervisor.\\n\\n**Lifecycle of a row:** open \u2192 fixing \u2192 verifying \u2192 closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.\\n**This issue** stays open while any row is not closed and reopens on recurrence.\\n\\n| # | Problem | Seen | Fix | Status |\\n| --- | --- | --- | --- | --- |\\n| 1 | Race | 2026-11-10T00:00:00.000Z; ## Evidence<br>Live path verified in every runtime.<br>## Impact<br>Lost work.<br>## Immediate correction<br>Serialize.<br>## Permanent fix<br>Guard writes. | #1 | open |\\n\",\"labels\":[\"finding\"]}",
+      "stdout": {
+        "number": 142,
+        "title": "Finding [race]: Race",
+        "body": "**Owner:** supervisor.\n\n**Lifecycle of a row:** open \u2192 fixing \u2192 verifying \u2192 closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.\n**This issue** stays open while any row is not closed and reopens on recurrence.\n\n| # | Problem | Seen | Fix | Status |\n| --- | --- | --- | --- | --- |\n| 1 | Race | 2026-11-10T00:00:00.000Z; ## Evidence<br>Live path verified in every runtime.<br>## Impact<br>Lost work.<br>## Immediate correction<br>Serialize.<br>## Permanent fix<br>Guard writes. | #1 | open |\n",
+        "state": "open",
+        "html_url": "https://github.com/maddevsio/project-24-7/issues/142"
+      }
+    }
+  ],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "number": 142
+    }
+  },
+  "processes": {}
+}

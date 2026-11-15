@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { z } from 'zod';
 import { afterAll, expect } from 'vitest';
-import recordedSchemas from './schemas.json' with { type: 'json' };
+import { schemas as recordedSchemas } from './registry.js';
 
 export type Scenario = {
   verb: string; name: string; kind: 'success' | 'refusal' | 'retry';

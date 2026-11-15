@@ -1,0 +1,176 @@
+{
+  "verb": "task-ready",
+  "name": "main path",
+  "kind": "success",
+  "args": [
+    "--config",
+    "file-1.json",
+    "--project",
+    "example",
+    "--role",
+    "coordinator",
+    "--session",
+    "coordinator",
+    "--issue",
+    "8",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "4891e5392916c47d"
+  },
+  "transport": [
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8"
+      ],
+      "input": "",
+      "stdout": {
+        "number": 8,
+        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+        "title": "Task 8",
+        "updated_at": "2026-11-10T20:00:00Z",
+        "state": "open",
+        "labels": [
+          {
+            "name": "waiting"
+          }
+        ]
+      },
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8"
+      ],
+      "input": "",
+      "stdout": {
+        "number": 8,
+        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+        "title": "Task 8",
+        "updated_at": "2026-11-10T20:00:00Z",
+        "state": "open",
+        "labels": [
+          {
+            "name": "waiting"
+          }
+        ]
+      },
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "$fixture": "99ad1927376856f4"
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8"
+      ],
+      "input": "",
+      "stdout": {
+        "number": 8,
+        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+        "title": "Task 8",
+        "updated_at": "2026-11-10T20:00:00Z",
+        "state": "open",
+        "labels": [
+          {
+            "name": "waiting"
+          }
+        ]
+      },
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8/labels",
+        "--method",
+        "POST",
+        "-f",
+        "labels[]=ready"
+      ],
+      "input": "",
+      "stdout": {},
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8"
+      ],
+      "input": "",
+      "stdout": {
+        "number": 8,
+        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+        "title": "Task 8",
+        "updated_at": "2026-11-10T20:00:00Z",
+        "state": "open",
+        "labels": [
+          {
+            "name": "waiting"
+          },
+          {
+            "name": "ready"
+          }
+        ]
+      },
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8/labels/waiting",
+        "--method",
+        "DELETE"
+      ],
+      "input": "",
+      "stdout": {},
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8"
+      ],
+      "input": "",
+      "stdout": {
+        "number": 8,
+        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+        "title": "Task 8",
+        "updated_at": "2026-11-10T20:00:00Z",
+        "state": "open",
+        "labels": [
+          {
+            "name": "ready"
+          }
+        ]
+      },
+      "exit": 0,
+      "stderr": ""
+    }
+  ],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "command": "task-ready",
+      "result": {
+        "changed": true
+      }
+    }
+  },
+  "processes": {}
+}

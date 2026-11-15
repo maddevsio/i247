@@ -1,0 +1,15 @@
+{
+  "number": 8,
+  "body": {
+    "$fixture": "deaa34eb535c4b6b"
+  },
+  "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+  "title": "Task 8",
+  "updated_at": "2026-11-10T20:00:00Z",
+  "state": "open",
+  "labels": [
+    {
+      "name": "ready"
+    }
+  ]
+}

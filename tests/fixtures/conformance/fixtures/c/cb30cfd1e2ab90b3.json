@@ -1,0 +1,18 @@
+{
+  "args": [
+    "api",
+    "repos/maddevsio/project-24-7/issues/8",
+    "--method",
+    "PATCH",
+    "--input",
+    "-"
+  ],
+  "input": {
+    "$fixture": "0c022e1a3975f125"
+  },
+  "stdout": {
+    "$fixture": "39786173b89b9584"
+  },
+  "exit": 0,
+  "stderr": ""
+}

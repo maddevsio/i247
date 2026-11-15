@@ -3,7 +3,7 @@
 `make check` runs `tests/main.black-box-smoke.test.ts`: one successful invocation per
 recorded verb plus one help invocation compared with the discovered command catalog.
 New verbs own their behavior tests and need not extend unrelated recordings. It validates output
-against `schemas.json`, recorded from the binary's `--schema`, and checks recorded
+against `verbs/<verb>.json` schema fields, recorded from the binary's `--schema`, and checks recorded
 requests. At most six isolated child processes overlap ordinary throttle waits; the target is
 30 seconds or less. `make quick` selects this smoke when related files change. Delivery and delivery-queue
 retry recordings also replay here, preserving their exact ordered request assertions.
@@ -56,7 +56,7 @@ or factory role/session environment is inherited. Trusted identities live in the
 scenario's startup arguments.
 
 Scenarios are JSON data. A single-key `$fixture` object resolves a shared value
-from `fixtures/recorded.json`; this keeps repeated config and wire bodies in one
+from `fixtures/<first-hex>/<item>.json`; this keeps repeated config and wire bodies in one
 place. Each scenario names a verb, success/refusal/retry classification,
 arguments, optional stdin and files, expected exit/stderr/output, and ordered
 GitHub replies. `attempts` repeats the same command against retained fixture state;
@@ -94,7 +94,7 @@ persisted evidence/digests by global text replacement after a repository rename.
 Add new recordings as data with explicit expected requests and meaningful outputs;
 never import `src` or add production test hooks to make a scenario pass.
 
-Scenarios are partitioned by verb into eight test files using `groups.json`. The
+Scenarios are partitioned by verb into eight test files using each `verbs/<verb>.json` group field. The
 catalog test verifies this is a complete, nonoverlapping partition. Each group
 prints its elapsed wall time and scenario names, so CI exposes the longest file
 without a separate reporter. Vitest retains its configured worker cap.

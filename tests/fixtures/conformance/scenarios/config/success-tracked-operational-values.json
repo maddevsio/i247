@@ -1,0 +1,61 @@
+{
+  "verb": "config",
+  "kind": "success",
+  "name": "tracked operational values",
+  "args": [
+    "show",
+    "--project",
+    "example",
+    "--config",
+    "config.json",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "config.json": {
+      "version": 1,
+      "projects": {
+        "example": {
+          "root": ".",
+          "context": {}
+        }
+      },
+      "profiles": {
+        "default": {
+          "provider": "claude",
+          "model": "fixture",
+          "effort": "medium"
+        }
+      },
+      "roles": {
+        "coordinator": {
+          "profile": "default",
+          "permissions": [
+            "github.update",
+            "config.operational",
+            "task.create",
+            "task.edit",
+            "finding.write",
+            "task.triage"
+          ]
+        }
+      },
+      "topology": {
+        "coordinator": "coordinator",
+        "observers": []
+      }
+    }
+  },
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "project": "example"
+    },
+    "operational": {
+      "config": "config.json",
+      "project": "example",
+      "overrides": []
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "args": [
+    "api",
+    "graphql",
+    "--include",
+    "--method",
+    "POST",
+    "--input",
+    "-"
+  ],
+  "input": {
+    "$fixture": "55b6a8ecdd4f7ce2"
+  },
+  "stdout": {
+    "data": {
+      "repository": {
+        "issue": {
+          "id": "issue-90",
+          "number": 90,
+          "url": "https://github.com/maddevsio/project-24-7/issues/90",
+          "state": "OPEN",
+          "parent": null,
+          "issueType": null,
+          "blockedBy": {
+            "nodes": [],
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            }
+          },
+          "blocking": {
+            "nodes": [],
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            }
+          },
+          "subIssues": {
+            "nodes": [],
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            }
+          },
+          "issueFieldValues": {
+            "nodes": [
+              {
+                "__typename": "IssueFieldSingleSelectValue",
+                "field": {
+                  "id": "priority",
+                  "name": "Priority"
+                },
+                "optionId": "high",
+                "value": "High"
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            }
+          }
+        }
+      },
+      "rateLimit": {
+        "cost": 1,
+        "remaining": 4999,
+        "resetAt": "2026-11-13T01:00:00Z"
+      }
+    }
+  }
+}

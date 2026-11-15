@@ -1,0 +1,14 @@
+{
+  "args": [
+    "api",
+    "--hostname",
+    "github.com",
+    "repos/maddevsio/project-24-7/actions/runs/42"
+  ],
+  "input": "",
+  "stdout": {
+    "$fixture": "a6df5e5e7d8e9cec"
+  },
+  "exit": 0,
+  "stderr": ""
+}

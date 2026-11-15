@@ -1,0 +1,14 @@
+{
+  "id": 100,
+  "run_id": 42,
+  "run_attempt": 1,
+  "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "name": "check",
+  "status": "completed",
+  "conclusion": "success",
+  "html_url": "https://github.com/job/100",
+  "started_at": "2026-11-10T18:59:36Z",
+  "completed_at": "2026-11-10T18:59:36Z",
+  "runner_name": "fixture",
+  "labels": []
+}

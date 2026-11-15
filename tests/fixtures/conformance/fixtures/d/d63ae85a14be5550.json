@@ -1,0 +1,26 @@
+{
+  "issue": {
+    "$fixture": "07d3be91e1959311"
+  },
+  "defaultBranchRef": {
+    "compare": {
+      "behindBy": 0,
+      "headTarget": {
+        "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "name": "main",
+    "target": {
+      "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "checkSuites": {
+        "nodes": [],
+        "pageInfo": {
+          "hasNextPage": false
+        }
+      }
+    }
+  },
+  "pullRequest": {
+    "$fixture": "fd0fd5c6f28095b3"
+  }
+}

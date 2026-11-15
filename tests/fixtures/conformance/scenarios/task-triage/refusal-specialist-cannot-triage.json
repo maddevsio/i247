@@ -1,0 +1,31 @@
+{
+  "verb": "task-triage",
+  "name": "specialist cannot triage",
+  "kind": "refusal",
+  "args": [
+    "--config",
+    "file-0.json",
+    "--project",
+    "example",
+    "--role",
+    "implementer",
+    "--session",
+    "implementer",
+    "--issue",
+    "8",
+    "--action",
+    "keep",
+    "--reason",
+    "Deliver the bounded scope",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "260727fe6487e302"
+  },
+  "transport": [],
+  "expected": {
+    "exit": 2,
+    "stderr": "Forbidden: task.triage"
+  }
+}

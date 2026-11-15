@@ -1,0 +1,29 @@
+{
+  "verb": "handover",
+  "name": "latest role records and board pointer",
+  "kind": "success",
+  "args": [
+    "--config",
+    "config.json",
+    "--project",
+    "example",
+    "--role",
+    "coordinator",
+    "--session",
+    "director",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "684e7fc5ddd81f20"
+  },
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "kind": "handover",
+      "tasks": [],
+      "next": "Task inventory: i247 board --project example. Use handover read --inventory for full task details."
+    }
+  }
+}

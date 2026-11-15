@@ -1,0 +1,39 @@
+{
+  "verb": "task-deliver",
+  "name": "main path",
+  "kind": "success",
+  "args": [
+    "--format",
+    "json",
+    "--config",
+    "file-2.json",
+    "--project",
+    "example",
+    "--pr",
+    "17",
+    "--issue",
+    "8",
+    "--format",
+    "json",
+    "--sha",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "--role",
+    "implementer",
+    "--session",
+    "builder"
+  ],
+  "files": {
+    "$fixture": "519959905d08add7"
+  },
+  "transport": {
+    "$fixture": "1a11000fb38c1d5b"
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "ready": true,
+      "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "processes": {}
+}
