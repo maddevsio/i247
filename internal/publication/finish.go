@@ -213,10 +213,10 @@ func (f Finisher) retainFailure(ctx context.Context, id, reason string) (string,
 	movedHead := ""
 	if Receipt(state, id)["tool"] == "github.decision" {
 		head, err := f.Projector.CurrentHead(ctx, integer(pending["pr"]))
-		if rateLimited(err) {
-			return "", fmt.Errorf("observe publication head: %w", err)
+		if err != nil {
+			return "", recoveryError(err)
 		}
-		if err == nil && head != text(pending["sha"]) {
+		if head != text(pending["sha"]) {
 			movedHead = head
 		}
 	}

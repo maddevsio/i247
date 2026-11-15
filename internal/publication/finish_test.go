@@ -211,5 +211,12 @@ func TestDecisionPublicationFailure(t *testing.T) {
 		project.publishError = errTest
 		_, err := finisher.Finish(context.Background(), "request", false, true)
 		requireError(t, err, tc.want)
+		expectedSaves := 1
+		if tc.err != nil {
+			expectedSaves = 0
+		}
+		if store.saves != expectedSaves {
+			t.Fatalf("recovery writes=%d, want %d", store.saves, expectedSaves)
+		}
 	}
 }
