@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/maddevsio/i247/internal/command"
@@ -65,9 +66,10 @@ func validateInvocation(flags map[string]string) (invocation, error) {
 	if input.Command == "show" && (input.Key != "" || input.HasValue) {
 		return invocation{}, fault.Refusal{Reason: "config show does not accept --key or --value"}
 	}
-	if input.Format != "" && input.Format != "json" && input.Format != "text" && input.Format != "brief" && input.Format != "markdown" && !(input.Command == "reference" && input.Format == "md") {
+	if !configFormat(input.Command, input.Format) {
 		return invocation{}, fault.Refusal{Reason: "unsupported config format"}
 	}
+
 	return input, nil
 }
 
@@ -103,4 +105,14 @@ func mergeInput(flags map[string]string, input io.Reader) error {
 		delete(flags, "input")
 	}
 	return nil
+}
+
+func configFormat(command, format string) bool {
+	formats := []string{"", "text", "brief", "markdown"}
+	if command == "reference" {
+		formats = append(formats, "md")
+	} else {
+		formats = append(formats, "json")
+	}
+	return slices.Contains(formats, format)
 }
