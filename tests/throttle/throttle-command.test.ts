@@ -4,6 +4,8 @@ import { writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as board from '../../src/board/board.js';
 import { runCli } from '../../src/cli/cli.js';
+import { cliInput } from '../../src/cli/cli-input.js';
+import { withThrottleCommand } from '../../src/throttle/throttle-command.js';
 import { throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 let scenario: ReturnType<typeof throttleScenario>;
@@ -50,7 +52,9 @@ it('keeps the disabled CLI synchronous, avoids quota collection for specialist b
   expect(() => runCli(['board'], vi.fn())).toThrow('board requires');
   for (const selectors of [[], ['--role', 'observer'], ['--session', 'reader']]) {
     expect(() => runCli(['capacity', '--config', path, ...selectors], vi.fn())).toThrow('capacity requires');
+    expect(() => withThrottleCommand(cliInput(['capacity', '--config', path, ...selectors], vi.fn()), vi.fn())).toThrow('capacity requires role and session');
   }
+  expect(scenario.collect).not.toHaveBeenCalled();
   scenario.collect.mockClear();
   delete config.projects.example.capacity.throttle; writeFileSync(path, JSON.stringify(config));
   expect(runCli(['board', '--config', path, '--project', 'example'], vi.fn())).toBeUndefined();
