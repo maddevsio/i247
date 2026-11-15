@@ -5,10 +5,10 @@ import * as ci from '../../src/ci/ci.js';
 import * as api from '../../src/ci/ci-api.js';
 import { readBodyState } from '../../src/github/github-body.js';
 
-function mergedCandidate() {
+function mergedCandidate(max: number) {
   add(1);
   const project = queueState.config.projects.example;
-  project.delivery = { freshness: 'merge-result' };
+  project.delivery = { freshness: 'merge-result', batch: { max } };
   project.githubReadiness!.delivery = project.delivery;
   const pull = queueState.pulls.get(1)!;
   Object.assign(pull, { merged: true, state: 'closed', merge_commit_sha: 'c'.repeat(40) });
@@ -20,8 +20,8 @@ function mergedCandidate() {
 const state = () => readBodyState(queueState.issues.get(1)!.body, queueState.issues.get(1)!.html_url)!;
 afterEach(() => vi.restoreAllMocks());
 
-it('finishes an already-merged PR whose issue is still open without requesting merge CI', async () => {
-  const f = mergedCandidate();
+it.each([1, 3])('finishes an already-merged PR without requesting CI with batch max %i', async max => {
+  const f = mergedCandidate(max);
   expect(await run()).toMatchObject({ delivered: 1, skipped: 0 });
   expect(queueState.issues.get(1)!.state).toBe('closed');
   expect(state().delivery).toMatchObject({ pr: 1, sha: f.pull.head.sha });
@@ -32,8 +32,8 @@ it('finishes an already-merged PR whose issue is still open without requesting m
   expect(queueState.merged).toEqual([]);
 });
 
-it('retains post-merge recovery evidence across closure failure and explicit retry', async () => {
-  const f = mergedCandidate();
+it.each([1, 3])('retains recovery evidence across closure failure and retry with batch max %i', async max => {
+  const f = mergedCandidate(max);
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   let fail = true;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
