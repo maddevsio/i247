@@ -69,7 +69,7 @@ check.it('refuses missing, expired, recovered, incomplete or unconfigured quota 
 check.it('enforces trusted identity and configured policy before starting a provider process', async () => {
   const config = fixture.resetConfig();
   await check.expect(owner.consumeCapacityReset(config, { role: 'implementer', sessionId: 'x' }, 'example', 'codex')).rejects.toThrow('Forbidden');
-  await check.expect(owner.consumeCapacityReset(config, { role: 'reviewer', sessionId: 'x' }, 'example', 'codex')).rejects.toThrow('Only the coordinator');
+  await check.expect(owner.consumeCapacityReset(config, { role: 'supervisor', sessionId: 'x' }, 'example', 'codex')).rejects.toThrow('Only the coordinator');
   await check.expect(owner.consumeCapacityReset(config, fixture.resetCoordinator, 'example', 'kimi')).rejects.toThrow('display-only');
   await check.expect(owner.consumeCapacityReset(config, fixture.resetCoordinator, 'missing', 'codex')).rejects.toThrow('Configured');
   delete config.projects.example.capacity.throttle;
