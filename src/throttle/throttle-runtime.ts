@@ -13,6 +13,8 @@ import type { ThrottleStatus } from './throttle-schema.js';
 import { readThrottleState, saveThrottleState, withThrottleStore } from './throttle-store.js';
 import { throttleSource } from './throttle-source.js';
 
+import { scopeThrottleBuckets, ciThrottleNarrow } from './throttle-roles.js';
+
 type Prepared = { snapshot: CapacitySnapshot; observedAt: number; identity: string };
 const observations = new AsyncLocalStorage<Map<string, Prepared>>();
 
@@ -21,7 +23,7 @@ export function throttleKey(config: FactoryConfig, projectId: string): string {
 }
 
 function digest(config: FactoryConfig, projectId: string) {
-  return createHash('sha256').update(JSON.stringify([throttleKey(config, projectId), config.projects[projectId].capacity.throttle, config.capacitySource])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([throttleKey(config, projectId), config.projects[projectId].capacity.throttle, config.capacitySource, config.roles, config.profiles])).digest('hex');
 }
 
 /** One async observation prepares synchronous domain gates; no routing or background loop. */
@@ -67,6 +69,7 @@ function evaluatePrepared(config: FactoryConfig, projectId: string, prepared: Pr
   return withThrottleStore(throttleKey(config, projectId), path => {
     const previous = readThrottleState(path, prepared.identity);
     const buckets = throttleBuckets(project.capacity.throttle!, prepared.snapshot, project.policy.capacityFreshMs, Date.now(), prepared.observedAt);
+    scopeThrottleBuckets(config, buckets);
     const bindings = throttleSource(project.capacity.throttle!, prepared.snapshot);
     for (const bucket of buckets) bucket.binding = bindings.find(binding => binding.startsWith(bucket.key.split('/')[0] + ':') && !binding.endsWith(':unbound'));
     const resetOperations = limitResetPlans(buckets);
@@ -84,7 +87,7 @@ export function requireThrottle(config: FactoryConfig, projectId: string): Throt
 }
 
 export function throttleQueueLimit(config: FactoryConfig, projectId: string, limit: number): number {
-  return requireThrottle(config, projectId)?.mode === 'narrow' ? Math.min(limit, 1) : limit;
+  return ciThrottleNarrow(requireThrottle(config, projectId)) ? Math.min(limit, 1) : limit;
 }
 
 export async function throttleCapacity(config: FactoryConfig, projectId?: string): Promise<Awaited<ReturnType<typeof capacitySnapshot>> & { throttling?: Record<string, ThrottleStatus | undefined> }> {

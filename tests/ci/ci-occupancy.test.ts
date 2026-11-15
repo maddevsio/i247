@@ -62,7 +62,7 @@ it('preserves unknown on malformed or failed jobs and failed run reads', () => {
   expect(ciOccupancyReport(configuration(), 'absent')).toEqual({});
 });
 it('notices uncertain throttle reservations after ignoring a ghost run', async () => {
-  const scenario = throttleScenario();
+  const scenario = throttleScenario(9, true);
   runs = [{ ...runs[0], created_at: '2026-11-12T00:00:00Z' }];
   const initial = { ...nativeCiEvidence(), status: 'no-run' as const, run: null };
   try {

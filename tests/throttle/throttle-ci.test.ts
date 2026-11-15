@@ -14,7 +14,7 @@ let config: ReturnType<typeof configuration>;
 let initial: ReturnType<typeof ci.ciSnapshot>;
 let scenario: ReturnType<typeof throttleScenario>;
 beforeEach(() => {
-  scenario = throttleScenario();
+  scenario = throttleScenario(9, true);
   config = scenario.config;
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   initial = { ...nativeCiEvidence(), status: 'no-run', run: null };
@@ -61,6 +61,7 @@ it('the shared dispatcher proceeds with a quota stop notice', async () => {
   expect(execute).toHaveBeenCalled();
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('proceeding'));
   config.projects.example.capacity.throttle!.providers.codex!.spendCredits = true;
+  config.projects.example.capacity.throttle!.github = {};
   await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 17, candidateSha, initial); });
   expect(observation.github).not.toHaveBeenCalled();
   delete config.projects.example.capacity.throttle;

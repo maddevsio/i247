@@ -6,6 +6,8 @@ export type ThrottleBucket = {
   key: string; remaining: number | null; reset: string | null; observedAt: string | null;
   fresh: boolean; visibilityOnly: boolean; levels: ThrottleLevel[];
   binding?: string;
+  affectedRoles?: string[];
+  narrowRoles?: string[];
   complete?: boolean;
   remedy?: RemedyContext;
 };
@@ -53,7 +55,8 @@ function retainReason(bucket: ThrottleBucket, prior: ThrottleReason | undefined,
 
 function reasonRemedy(bucket: ThrottleBucket, level: ThrottleLevel) {
   const remedy = thresholdRemedy(bucket.remedy, level.strategy);
-  const cap = remedy.strategy === 'narrow' ? level.maxImplementers ?? 1 : null;
-  return { strategy: remedy.strategy, cap, visibilityOnly: bucket.visibilityOnly || remedy.credits,
+  const cap = remedy.strategy === 'narrow' && bucket.narrowRoles?.length !== 0 ? level.maxImplementers ?? 1 : null;
+  const roles = remedy.strategy === 'narrow' ? bucket.narrowRoles : bucket.affectedRoles;
+  return { ...(roles ? { affectedRoles: roles } : {}), strategy: remedy.strategy, cap, visibilityOnly: bucket.visibilityOnly || remedy.credits,
     ...(bucket.remedy ? { bankedResets: bucket.remedy.resets, selectedRemedy: remedy.selected, skippedRemedies: remedy.skipped } : {}) };
 }
