@@ -101,7 +101,7 @@ it('keeps identity position and excludes all expensive steps on a short pass', (
   const decision = steps.findIndex(item => item.includes('id: delivered'));
   expect(steps[5]).toContain('name: Free disk before checks');
   expect(decision).toBe(6);
-  expect(steps[decision]).toContain('continue-on-error: true');
+  expect(steps[decision]).not.toContain('continue-on-error:');
   for (const item of steps.slice(decision + 1, -1)) expect(item).toContain("if: steps.delivered.outputs.shortpass != 'true'");
 });
 it.each([

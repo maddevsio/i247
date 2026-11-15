@@ -124,7 +124,6 @@ jobs:
           df -Pk "$RUNNER_TEMP" | awk 'NR == 2 { printf "::notice::Free disk before checks on %s = %s KiB\n", ENVIRON["RUNNER_NAME"], $4 }'
       - name: Reuse delivered tree verification
         id: delivered
-        continue-on-error: true
         timeout-minutes: 1
         run: node --experimental-strip-types src/ci/ci-runner-main.ts main-push
       - name: plan
