@@ -1,3 +1,4 @@
+import { localDeliveries } from '../../src/delivery/delivery-marker.js';
 import { fixtureFile, assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as ci from '../../src/ci/queue-ci.js';
 import { ciSnapshot } from '../../src/ci/ci.js';
@@ -194,9 +195,11 @@ it('direct deliver obtains and waits for current-base CI only for its candidate,
   });
   const waiting = deliverWithCi(c.f.config, data.actors.coordinator, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 });
   expect(queued).toHaveBeenCalledExactlyOnceWith(c.f.config, 'example', 17, c.head, c.f.pull.head.ref);
+  expect(localDeliveries(c.f.config.projects.example)).toMatchObject([{ pr: 17, head: c.head }]);
   expect(mergeCalls()).toHaveLength(0);
   finish();
   expect(await waiting).toMatchObject({ merged: true, closed: true, head: c.head });
+  expect(localDeliveries(c.f.config.projects.example)).toEqual([]);
   expect(c.f.state().progress).toEqual(c.before.progress);
   expect(c.f.state().decisions).toEqual(c.before.decisions);
   expect(mergeCalls()).toHaveLength(1);
@@ -241,6 +244,7 @@ it('direct deliver rejects draft candidates and failed CI without merging', asyn
   delete (c.f.pull.head as { ref?: string }).ref;
   await expect(deliverWithCi(c.f.config, data.actors.coordinator, input)).rejects.toThrow('ci-status');
   expect(queue).toHaveBeenCalledTimes(1);
+  expect(localDeliveries(c.f.config.projects.example)).toEqual([]);
   expect(mergeCalls()).toHaveLength(0);
 });
 

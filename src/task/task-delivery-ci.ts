@@ -1,3 +1,4 @@
+import { withDeliveryMarker } from '../delivery/delivery-marker.js';
 import type { Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { queueCi } from '../ci/queue-ci.js';
@@ -16,16 +17,18 @@ export async function deliverWithCi(config: FactoryConfig, actor: Actor, raw: un
   if (input.command !== 'deliver') throw new VerbRefusal('Delivery CI requires deliver');
   const context = observeVerb(config, actor, input);
   requireTaskDelivery(context, input);
-  const observations: PublicationObservations = { ci: new Map(), briefs: new Map() };
-  if (context.settings.delivery.freshness === 'merge-result') {
-    const facts = observePr(context.settings, input.pr);
-    if (!facts.pull.merged && (facts.pull.draft || facts.pull.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
-    requireQueueEvidence(input, input, context.settings, facts);
-    if (!facts.pull.merged) {
-      const ci = await queueCi(config, input.projectId, input.pr, facts.pull.head.sha, facts.pull.head.ref ?? '');
-      requireQueueCi({ projectId: input.projectId }, input, ci, facts, prStatus(context.settings, facts));
-      observations.ci.set(facts.pull.head.sha, ci);
+  const facts = observePr(context.settings, input.pr);
+  return withDeliveryMarker(config.projects[input.projectId], input.pr, facts.pull.head.sha, async () => {
+    const observations: PublicationObservations = { ci: new Map(), briefs: new Map() };
+    if (context.settings.delivery.freshness === 'merge-result') {
+      if (!facts.pull.merged && (facts.pull.draft || facts.pull.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
+      requireQueueEvidence(input, input, context.settings, facts);
+      if (!facts.pull.merged) {
+        const ci = await queueCi(config, input.projectId, input.pr, facts.pull.head.sha, facts.pull.head.ref ?? '');
+        requireQueueCi({ projectId: input.projectId }, input, ci, facts, prStatus(context.settings, facts));
+        observations.ci.set(facts.pull.head.sha, ci);
+      }
     }
-  }
-  return runTaskVerb(config, actor, input, undefined, observations);
+    return runTaskVerb(config, actor, input, undefined, observations);
+  });
 }
