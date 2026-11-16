@@ -163,7 +163,7 @@ it('identifies main-dispatched ordinary PR tuples and protects delivery and main
   expect(queuedPriorityRuns(config, 'example', 17, true)).toEqual([1]);
 });
 
-it('keeps explicit candidate dispatch in the foreground until its runner starts', async () => {
+it.each([false, true])('keeps explicit candidate dispatch until runner start; quiet=%s', async quiet => {
   vi.useFakeTimers();
   const loader = vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
   const green = nativeCiEvidence();
@@ -172,7 +172,7 @@ it('keeps explicit candidate dispatch in the foreground until its runner starts'
   const output: string[] = [];
   config.projects.example.ci.precedence = 'never';
   try {
-    const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'critical', '--lane', 'candidate'], value => output.push(value));
+    const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'critical', '--lane', 'candidate', ...(quiet ? ['--quiet'] : [])], value => output.push(value));
     expect(output).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(config.projects.example.policy.ciWaitInitialMs);
     await waiting;
