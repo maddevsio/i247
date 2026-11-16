@@ -11,3 +11,15 @@ it('defaults to merge-result and carries the selected strategy into the forge co
   Object.assign(config.projects.example.delivery, { freshness: 'unverified' });
   expect(() => parseConfig(config)).toThrow();
 });
+
+it('accepts batch bounds, supplies max 3, and rejects invalid sizes', () => {
+  const config = configuration();
+  Object.assign(config.projects.example, { delivery: { batch: {} } });
+  expect(parseConfig(config).projects.example.delivery).toEqual({ freshness: 'merge-result', batch: { max: 3 } });
+  for (const max of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    Object.assign(config.projects.example, { delivery: { batch: { max } } });
+    expect(() => parseConfig(config)).toThrow();
+  }
+  config.projects.example.delivery = { freshness: 'merge-result', batch: { max: 1 } };
+  expect(parseConfig(config).projects.example.githubReadiness!.delivery.batch!.max).toBe(1);
+});

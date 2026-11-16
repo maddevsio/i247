@@ -14,5 +14,6 @@ export type PublicationObservations = {
   briefs: Map<string, ReturnType<typeof ciActionableBrief>>;
   candidate?: PrObservation;
   writerVerified?: boolean;
+  batchFreshness?: (head: string) => { base: string; merge: string; batch?: { candidate: string; run: string; position: number } };
   issue?: { number: number; body: string; html_url: string };
 };
