@@ -78,21 +78,24 @@ it('renders the owner host line with a localized decimal and honest unknown', ()
 
 it('renders the exact owner screenshot fixture with unknowns, opencode windows and canonical board', () => {
   expect(humanDigest(ownerMessage(), 'ru', 'Europe/Moscow')).toBe(`<b>Сводка · i247</b>
-Квоты · GMT+3
-⚪ codex: неизвестно
-⚪ claude: неизвестно
-🟢 opencode
-5 ч: 30% осталось
-сброс: 16.11, 22:01
-7 д: 69% осталось
-сброс: 23.11, 03:00
-74% осталось
-сброс: 15.12, 21:41
-⚪ kimi: неизвестно
+<b>Квоты · GMT+3</b>
 
-Нагрузка (5 мин): 6,0 / 8 CPU; CPU: неизвестно
+<b>⚪ codex: неизвестно</b>
 
-Задачи · открыто 26
+<b>⚪ claude: неизвестно</b>
+
+<b>🟢 opencode</b>
+5 ч: 30% осталось · сброс: 16.11, 22:01
+7 д: 69% осталось · сброс: 23.11, 03:00
+74% осталось · сброс: 15.12, 21:41
+
+<b>⚪ kimi: неизвестно</b>
+
+<b>Хост</b>
+Нагрузка (5 мин): 6 / 8 CPU
+CPU: неизвестно (среднее)
+
+<b>Задачи · открыто 26</b>
 Разработка: 25 · Ревью: 1
 CI: 0 · Доставка: 0
 Завершено: 0
@@ -111,7 +114,7 @@ it('renders the same digest as compact T3 text and escaped Russian Telegram HTML
     expect(execute.mock.calls[0][1]).toEqual(['thread', 'send', 'owner', '[scheduler] i247<&> · quotas\ncapacity:\ncodex available 5h 45% left open reset 2026-11-20T15:45Z\n\nGitHub REST 4000/5000; GitHub GraphQL 10/5000\nact-now=no\n']);
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', timezone: 'Europe/Moscow' }, http, 'ru').send(message);
     expect(JSON.parse(http.mock.calls[0][1]!.body as string)).toEqual({ chat_id: 'fixture', parse_mode: 'HTML',
-      text: '<b>Сводка · i247&lt;&amp;&gt;</b>\nКвоты · GMT+3\n🟢 codex\n5 ч: 45% осталось\nсброс: 20.11, 18:45\nGitHub\n🟡 GraphQL: 10/5000\nсброс: 20.11, 18:45' });
+      text: '<b>Сводка · i247&lt;&amp;&gt;</b>\n<b>Квоты · GMT+3</b>\n\n<b>🟢 codex</b>\n5 ч: 45% осталось · сброс: 20.11, 18:45\n\n<b>GitHub</b>\n🟡 GraphQL: 10/5000\nсброс: 20.11, 18:45' });
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', format: 'compact' }, http).send(message);
     expect(JSON.parse(http.mock.calls[1][1]!.body as string)).toEqual({ chat_id: 'fixture', text: message.message });
   } finally { vi.unstubAllEnvs(); execute.mockRestore(); }
@@ -121,20 +124,20 @@ it('shows low, exhausted, unknown and multiple quota windows without inventing o
   const { message, sensor, quota, window } = capacityDigest();
   window.remaining_percent = 10; window.resets_at = null; window.window_minutes = null;
   sensor.actNow = true;
-  expect(humanDigest(message, 'en', 'UTC')).toBe('<b>Digest · i247&lt;&amp;&gt;</b>\nQuotas\n🟡 codex\n10% left\nreset: unknown\n\n⚠️ Action needed');
+  expect(humanDigest(message, 'en', 'UTC')).toBe('<b>Digest · i247&lt;&amp;&gt;</b>\n<b>Quotas</b>\n\n<b>🟡 codex</b>\n10% left · reset: unknown\n\n⚠️ Action needed');
   window.state = 'exhausted';
   expect(humanDigest(message, 'ru')).toContain('🔴 codex');
   window.state = 'open'; window.remaining_percent = 0;
   expect(humanDigest(message, 'en')).toContain('🔴 codex');
   window.remaining_percent = null;
-  expect(humanDigest(message, 'en')).toContain('⚪ codex\nunknown\nreset: unknown');
+  expect(humanDigest(message, 'en')).toContain('⚪ codex</b>\nunknown · reset: unknown');
   window.remaining_percent = 50; quota.status = 'unknown';
   expect(humanDigest(message, 'en')).toContain('⚪ codex');
   quota.status = 'available'; quota.ordinary_usage_allowed = false;
   expect(humanDigest(message, 'en')).toContain('🔴 codex');
   quota.ordinary_usage_allowed = null;
   quota.pools[0].windows.push({ ...window });
-  expect(humanDigest(message, 'en')).toContain('50% left\nreset: unknown\n50% left');
+  expect(humanDigest(message, 'en')).toContain('50% left · reset: unknown\n50% left');
   quota.pools = [];
   expect(humanDigest(message, 'en')).toContain('⚪ codex: unknown');
   quota.pools = [{ windows: [], credits: { has_credits: true, unlimited: false } }];
@@ -206,7 +209,7 @@ it('names the timezone once when offsets agree and per reset when they differ', 
   window.resets_at = '2026-11-01T05:30:00Z';
   quota.pools[0].windows.push({ ...window, resets_at: '2026-11-01T06:30:00Z' });
   const text = humanDigest(message, 'en', 'America/New_York');
-  expect(text.split('\n')[1]).toBe('Quotas');
+  expect(text.split('\n')[1]).toBe('<b>Quotas</b>');
   expect(text).toContain('11/01, 01:30 EDT');
   expect(text).toContain('11/01, 01:30 EST');
 });
@@ -243,10 +246,10 @@ it('delivers three sensor sections in one human message and one compact T3 messa
     expect(http).toHaveBeenCalledTimes(1);
     const text = JSON.parse(http.mock.calls[0][1]!.body as string).text;
     expect(text).toContain('Квоты');
-    expect(text).toContain('\n\nНагрузка (5 мин): 2,0 / 4 CPU; CPU: неизвестно');
-    expect(text).toContain('\n\nЗадачи · открыто 7\nРазработка: 4 · Ревью: 1\nCI: 1 · Доставка: 1\nГотовы: 2 · Ожидают: 1\nБэклог: 0 · Открытые PR: 2');
-    expect(humanDigest(message, 'en')).toContain('\n\nBoard · open 7');
-    expect(humanDigest(message, 'en')).toContain('\n\nHost load (5m): 2.0 / 4 CPU; CPU: unknown');
+    expect(text).toContain('\n\n<b>Хост</b>\nНагрузка (5 мин): 2 / 4 CPU\nCPU: неизвестно (среднее)');
+    expect(text).toContain('\n\n<b>Задачи · открыто 7</b>\nРазработка: 4 · Ревью: 1\nCI: 1 · Доставка: 1\nГотовы: 2 · Ожидают: 1\nБэклог: 0 · Открытые PR: 2');
+    expect(humanDigest(message, 'en')).toContain('\n\n<b>Board · open 7</b>');
+    expect(humanDigest(message, 'en')).toContain('\n\n<b>Host</b>\nLoad (5m): 2 / 4 CPU\nCPU: unknown (average)');
   } finally { vi.unstubAllEnvs(); execute.mockRestore(); }
 });
 
