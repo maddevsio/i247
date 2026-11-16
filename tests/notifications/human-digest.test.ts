@@ -63,8 +63,8 @@ function ownerMessage() {
   message.digest!.sensors = [
     { ...template, id: 'capacity', status: 'observed', data },
     { ...template, id: 'host-load', status: 'observed', data: { load5: 6, cpus: 8 } as never },
-    { ...template, id: 'board', status: 'observed', data: { tasks: 26, actionable: 7, openPrs: 3,
-      stages: { implementation: 25, ci: 0, review: 1, delivery: 0 }, ready: 3, waiting: 1, backlog: 22 } as never },
+    { ...template, id: 'board', status: 'observed', data: { tasks: 26, actionable: 7, openPrs: 2,
+      stages: { implementation: 25, ci: 0, review: 1, delivery: 0, done: 0 }, ready: 3, waiting: 1, backlog: 22 } as never },
   ] as never;
   return message;
 }
@@ -95,8 +95,9 @@ it('renders the exact owner screenshot fixture with unknowns, opencode windows a
 Задачи · открыто 26
 Разработка: 25 · Ревью: 1
 CI: 0 · Доставка: 0
+Завершено: 0
 Готовы: 3 · Ожидают: 1
-Бэклог: 22 · Открытые PR: 3`);
+Бэклог: 22 · Открытые PR: 2`);
 });
 
 it('renders the same digest as compact T3 text and escaped Russian Telegram HTML at controlled boundaries', async () => {
