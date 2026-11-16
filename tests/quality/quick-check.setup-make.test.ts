@@ -17,6 +17,7 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     const bin = join(temp.path, 'bin');
     mkdirSync(bin);
     installNpmFixture(bin);
+    installGoFixture(bin);
     writeFileSync(join(bin, 'node'), `#!/bin/sh\nif [ "$1" = --version ]; then echo v22.13.0; exit 0; fi\nif [ "$1" = --experimental-strip-types ] && [ "$2" != src/ci/ci-runner-main.ts ]; then exec '${join(bin, 'runtime-node')}' "$@"; fi\necho harness-output\n`, { mode: 0o755 });
     for (const [tool, banner] of [['git', 'git version 2.36.0'], ['gh', 'gh version 2.45.0']]) {
       writeFileSync(join(bin, tool!), `#!/bin/sh\necho '${banner}'\n`, { mode: 0o755 });
@@ -28,6 +29,7 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     const cold = run(args);
     expect(cold.status).toBe(0);
     expect(cold.stdout).toContain('npm-output\n');
+    expect(readFileSync(join(temp.path, 'go-calls'), 'utf8')).toContain('tool -modfile=scripts/go-tools/go.mod golangci-lint run');
     expect(cold.stderr).toContain('npm-output\n');
     expect(cold.stderr).toContain('waiting on npm ci');
     expect(run(['build', 'typecheck']).stderr).toContain('setup: total');
@@ -201,5 +203,17 @@ if (process.argv[2] !== 'ci') process.exit(0);
 fs.appendFileSync('installs', process.argv.slice(2).join(' ') + '\\n');
 if (process.env.INSTALL_FAIL === '1') process.exit(1);
 fs.mkdirSync('node_modules', { recursive: true });
+`, { mode: 0o755 });
+}
+
+// Mock the new Go process boundary while retaining the real Make dependency flow.
+function installGoFixture(bin: string) {
+  writeFileSync(join(bin, 'go'), `#!${process.execPath}
+import fs from 'node:fs';
+fs.appendFileSync('go-calls', process.argv.slice(2).join(' ') + '\\n');
+if (process.argv[2] === 'build') {
+  fs.mkdirSync('dist', { recursive: true });
+  fs.writeFileSync('dist/i247-go', "#!/bin/sh\\nprintf '[]\\\\n'\\n", { mode: 0o755 });
+}
 `, { mode: 0o755 });
 }
