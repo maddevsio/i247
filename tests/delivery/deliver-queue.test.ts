@@ -144,3 +144,28 @@ function staleCi(count: number, status: 'no-run' | 'unavailable') {
 function loggedSteps() {
   return deliverySteps(queueState.config, 'example').map(step => step.step);
 }
+
+it('records a red candidate step for an exact failure without retrying', async () => {
+  add(1);
+  const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
+  vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => ({ ...observe(config, request), status: 'failure' }));
+  await withQueueRoot(async () => {
+    expect(await run()).toMatchObject({ delivered: 0, skipped: 1 });
+    expect(loggedSteps()).toEqual(['start', 'candidate-red', 'dropped']);
+    expect(queueState.dispatches).toEqual([]);
+  });
+});
+
+it('keeps a persistent unavailable observation unresolved without a red or green step', async () => {
+  add(1);
+  staleCi(3, 'unavailable');
+  await withQueueRoot(async () => {
+    vi.useFakeTimers();
+    const pending = run();
+    expect(queueState.dispatches).toEqual([]);
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+    expect(await pending).toMatchObject({ delivered: 0, skipped: 1 });
+    expect(loggedSteps()).toEqual(['start', 'retry', 'retry', 'dropped']);
+  });
+});

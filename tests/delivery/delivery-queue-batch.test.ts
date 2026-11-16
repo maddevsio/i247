@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import * as fs from 'node:fs';
 import { add, edit, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
@@ -159,5 +160,29 @@ it('logs batch members, dispatch, green and per-member merges', async () => {
     expect(steps.filter(step => step.step === 'candidate-dispatched')).toHaveLength(1);
     expect(steps.filter(step => step.step === 'candidate-green')).toHaveLength(1);
     expect(steps.filter(step => step.step === 'merged').map(step => step.pr)).toEqual([1, 2]);
+  });
+});
+
+it('keeps a jobless batch unresolved without replaying the original dispatch', async () => {
+  const transport = batchTransport(); add(1); add(2);
+  queueState.config.projects.example.delivery.queue.ciWaitTimeoutMs = 50;
+  queueState.config.projects.example.delivery.queue.ciPollIntervalMs = 1;
+  const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
+  vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => {
+    const value = observe(config, request);
+    return request.mode === 'head' && value.status !== 'no-run' ? { ...value, status: 'pending', run: { ...value.run!, status: 'queued' }, jobs: [] } : value;
+  });
+  await withQueueRoot(async () => {
+    vi.useFakeTimers();
+    const pending = run();
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+    expect(await pending).toMatchObject({ delivered: 0, skipped: 2 });
+    expect(transport.runs).toHaveLength(1);
+    expect(fs.readdirSync(`${queueState.config.projects.example.root}/.state/delivery-queue`).some(name => name.endsWith('.batch-dispatch'))).toBe(true);
+    const steps = deliverySteps(queueState.config, 'example').map(step => step.step);
+    expect(steps).toEqual(expect.arrayContaining(['batch-composed', 'candidate-dispatched', 'dropped']));
+    expect(steps).not.toContain('candidate-red');
+    expect(deliverySteps(queueState.config, 'example').find(step => step.step === 'dropped')!.reason).toContain('original dispatch receipt');
   });
 });

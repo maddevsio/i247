@@ -1,4 +1,5 @@
 import { batchCi } from '../ci/ci-batch.js';
+import { ciNext } from '../ci/ci.js';
 import { runTaskVerb } from '../task/task-verbs.js';
 import { GithubRateLimit } from '../github/github-process.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -51,12 +52,14 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
         const ci = await observeWithRetry(
           () => batchCi(context, batch, snapshot => admission.expandQueuedBatch(context, batch, items, entries, size, snapshot, (item, error) => skipped(context, entries, item, error)),
             run => deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'candidate-dispatched', run: run.id })),
-          value => value.status === 'unavailable', value => value.reason,
+          value => value.status === 'unavailable' && value.reason !== 'wait_timeout', value => value.reason,
           reason => deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'retry', reason }));
-        deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge,
-          step: ci.status === 'success' ? 'candidate-green' : 'candidate-red', reason: ci.reason, run: ci.run?.id });
+        if (ci.status === 'success') deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge,
+          step: 'candidate-green', reason: ci.reason, run: ci.run?.id });
+        else if (ci.status !== 'unavailable') deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge,
+          step: 'candidate-red', reason: ci.reason, run: ci.run?.id });
         if (ci.status === 'failure') { await serial(batch.members); removeBatch(context, batch); return; }
-        if (ci.status !== 'success') throw new VerbRefusal(`Batch CI ${ci.status}: ${ci.reason}; inspect before retry`);
+        if (ci.status !== 'success') throw new VerbRefusal(`Batch CI ${ci.status}: ${ci.reason}; ${ciNext(ci, batch.ref, String(batch.members[0].pr)).next}`);
         await mergeBatch(context, batch, ci, entries);
         removeBatch(context, batch);
       });
