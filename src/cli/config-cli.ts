@@ -3,10 +3,19 @@ import { bootstrapLabels } from '../bootstrap/config-labels.js';
 import type { FactoryConfig } from '../config/config.js';
 import { renderConfigReference } from '../output/config-reference-output.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
-import { readOperational, writeOperational, removeOperational } from '../config/operational-store.js';
+import {
+  readOperational,
+  writeOperational,
+  removeOperational,
+} from '../config/operational-store.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { CliContext } from './cli-input.js';
-import { applyOperational, operationalValues, parseOperationalValue } from '../config/operational-values.js';
+import {
+  applyOperational,
+  operationalValues,
+  parseOperationalValue,
+} from '../config/operational-values.js';
+import { deliveryExecution } from '../config/delivery-config.js';
 import { ConfigValidationError, configProblem } from '../config/config-diagnostics.js';
 import { authorize } from '../config/authorization.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
@@ -32,10 +41,12 @@ export function runConfigCli({ values, positionals, output, write }: CliContext)
   if (positionals[1] === 'set' || positionals[1] === 'unset') {
     effective = changeOperational(config, values, positionals[1] === 'unset', current);
   } else if (values.key || values.value !== undefined) throw new VerbRefusal('config show does not accept --key or --value');
+  const delivery = deliveryExecution(effective.projects[id].delivery);
   const result = { project: id, values: Object.entries(operationalValues(effective, id)).filter(([, value]) => value !== undefined).map(([key, value]) => ({
     key, value, source: Object.hasOwn(current, key) ? project.operational!.driver : 'tracked',
-  })) };
-  output(result, () => result.values.map(row => `${row.key}: ${JSON.stringify(row.value)} (${row.source})`).join('\n') + '\n');
+  })), delivery: { strategy: delivery.strategy, batchMax: delivery.batchMax, configuredBatchMax: delivery.configuredMax } };
+  output(result, () => result.values.map(row => `${row.key}: ${JSON.stringify(row.value)} (${row.source})`).join('\n')
+    + `\ndelivery: ${delivery.strategy} · ${delivery.batchMax} per candidate CI${delivery.configuredMax === delivery.batchMax ? '' : ` (configured batch.max ${delivery.configuredMax})`}\n`);
 }
 
 function changeOperational(config: FactoryConfig, values: CliContext['values'], unset: boolean, current: Record<string, unknown>) {

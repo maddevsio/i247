@@ -103,3 +103,28 @@ it('propagates uncertain GitHub deletion without retry or success output', () =>
   expect(() => s.invoke('unset', s.flags)).toThrow('observe config show and explicitly retry');
   expect(vi.mocked(githubExec).mock.calls.filter(call => call[1].includes('DELETE'))).toHaveLength(1);
 });
+
+function showDelivery(delivery: Record<string, unknown>, format?: string) {
+  const s = setup('file');
+  const config = yaml.parse(fs.readFileSync(s.file, 'utf8'));
+  config.projects.example.delivery = delivery;
+  fs.writeFileSync(s.file, yaml.stringify(config));
+  let output = '';
+  cli.runCli(['config', 'show', '--config', s.file, '--project', 'example', ...(format ? ['--format', format] : [])], text => { output = text; });
+  return output;
+}
+
+it('shows the resolved serial strategy beside its retained batch cap', () => {
+  expect(JSON.parse(showDelivery({ strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } }, 'json')).delivery)
+    .toEqual({ strategy: 'serial', batchMax: 1, configuredBatchMax: 3 });
+  expect(showDelivery({ strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } }))
+    .toContain('delivery: serial · 1 per candidate CI (configured batch.max 3)');
+});
+
+it('shows the resolved batch strategy and effective cap', () => {
+  expect(JSON.parse(showDelivery({ strategy: 'batch', freshness: 'merge-result', batch: { max: 3 } }, 'json')).delivery)
+    .toEqual({ strategy: 'batch', batchMax: 3, configuredBatchMax: 3 });
+  const text = showDelivery({ strategy: 'batch', freshness: 'merge-result', batch: { max: 3 } });
+  expect(text).toContain('delivery: batch · 3 per candidate CI');
+  expect(text).not.toContain('configured batch.max');
+});

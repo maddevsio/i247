@@ -22,7 +22,10 @@ superseded_by: null
 ## Decision
 
 - Structure — roles, models, workflows, schemas, verification thresholds and driver selection stay in git; live default is `i247.yaml`.
-- Operational keys — schema metadata marks `ci.runners` and `ci.precedence`.
+- Operational keys — schema metadata marks `ci.runners`, `ci.precedence`, `delivery.strategy` and `delivery.batch.max`.
+- Delivery operating policy — `delivery.strategy` selects serial or batch composition; `delivery.batch.max` bounds a batch.
+- Store authority — either delivery key may change through the store without a PR or delivery cycle.
+- Protocol boundary — freshness, the sole-delivery guard, identity/review gates and evidence protocol remain structural.
 - Provider keys — configured `capacity.throttle.providers.<provider>.spendCredits` and `.windows` are operational.
 - GitHub keys — configured `capacity.throttle.github.core.thresholds` and `.graphql.thresholds` are operational.
 - Arrays — windows/thresholds replace as a unit; threshold rows include narrow-strategy `maxImplementers` and retain all schema constraints.
@@ -39,7 +42,8 @@ superseded_by: null
 
 ## Why
 
-- Capacity controls change in seconds without weakening reviewed delivery/verification policy.
+- Capacity and delivery-composition controls change in seconds without weakening reviewed delivery/verification policy.
+- Operating policy stays distinct from protocol: changing strategy or cap never edits freshness, guards, identity or review evidence rules.
 - A selected driver supports local and cloud installations through one validation boundary.
 - Whole-array validation preserves threshold ordering and recovery/strategy relationships.
 
