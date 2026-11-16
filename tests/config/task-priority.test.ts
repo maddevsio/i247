@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { rankedPriorities, requestedPriority } from '../../src/task/task-priority.js';
+import { rankedPriorities, requestedPriority } from '../../src/config/task-priority.js';
 import { configuration } from '../fixtures/fixture.js';
 import { parseConfig } from '../../src/config/config.js';
 

@@ -1,3 +1,4 @@
+import { resolvePolicies } from '../config/policy-resolve.js';
 import { defaultPrProseLimits } from '../config/pr-prose-limits.js';
 import type { FactoryConfig } from '../config/config.js';
 import { startupInputs } from './bootstrap-project.js';
@@ -15,5 +16,5 @@ export function briefingRules(config: FactoryConfig, role: string, project: stri
     rules.push(resultPublication(context));
     rules.push('After the configured result/CI route, request a narrow independent re-check.');
   }
-  return rules;
+  return [...rules, ...resolvePolicies(config, project, { role, point: 'briefing' })];
 }

@@ -1,7 +1,7 @@
 import * as nativeTasks from './task-native.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { newTaskState } from './task-metadata.js';
-import { requestedPriority } from './task-priority.js';
+import { requestedPriority } from '../config/task-priority.js';
 import { taskState } from './task-state.js';
 import { readBodyState, replaceBodyState } from '../publication/github-body.js';
 import { commandReceipt, finishCommand } from '../cli/command-receipt.js';

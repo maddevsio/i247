@@ -1,4 +1,4 @@
-import type { FactoryConfig } from '../config/config.js';
+import type { FactoryConfig } from './config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 type Priorities = FactoryConfig['projects'][string]['priorities'];

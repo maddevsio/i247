@@ -1,7 +1,7 @@
 import { configuredDecision, decisionsFor } from '../publication/decisions.js';
 import { pendingPublications, publicationOwner, readBodyState } from '../publication/github-body.js';
 import { readinessForIssue, type ReadinessConfig } from '../pr/pr-observation.js';
-import { rankedPriorities } from '../task/task-priority.js';
+import { rankedPriorities } from '../config/task-priority.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 import type { QueueContext } from './delivery-queue-context.js';

@@ -1,3 +1,4 @@
+import { resolvePolicies } from '../config/policy-resolve.js';
 import { decisionGuidance, policyGuidance, startupValidation, taskHandoffs, workflowGuidance } from './bootstrap-guidance.js';
 import { startupInputs, startupProject } from './bootstrap-project.js';
 import { communicationRules } from './communication.js';
@@ -12,7 +13,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     ...startupValidation(context),
     ...communicationRules(context, alias),
     ...taskHandoffs(context),
-    policies: policyGuidance(),
+    policies: [...policyGuidance(), ...resolvePolicies(config, projectId, { role: roleId, point: 'briefing' })],
     ...decisionGuidance(context),
     ...workflowGuidance(context),
   }, (key, value: unknown) => typeof value === 'string' && key !== 'command' ? selected(value) : value, 2) + '\n';

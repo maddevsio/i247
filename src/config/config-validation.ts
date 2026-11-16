@@ -1,3 +1,4 @@
+import { effectiveUnits, checkConsistency } from './policy-resolve.js';
 import { validateWorkflow } from './workflow-validation.js';
 import { resolve } from 'node:path';
 import { statSync } from 'node:fs';
@@ -18,6 +19,7 @@ export function validateConfigReferences(config: FactoryConfig, baseDirectory: s
     for (const [i, rule] of (project.operatingRules ?? []).entries()) {
       rule.appliesTo.forEach((role, j) => reference(config.roles, role, 'operating rule role', `${path}.operatingRules[${i}].appliesTo[${j}]`));
     }
+    checkConsistency(effectiveUnits(project, `${path}.policies.overrides`), `${path}.policies`);
     project.root = resolve(baseDirectory, project.root);
     validateContext(project, path);
     for (const [role, value] of Object.entries(config.roles)) {

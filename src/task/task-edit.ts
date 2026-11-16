@@ -8,7 +8,7 @@ import { newTaskState } from './task-metadata.js';
 import { github, readinessForIssue, verifyBodyWriter } from '../pr/pr-observation.js';
 import * as commandLifecycle from '../cli/command-receipt.js';
 import * as bodyState from '../publication/github-body.js';
-import { requestedPriority as requestedTaskPriority } from './task-priority.js';
+import { requestedPriority as requestedTaskPriority } from '../config/task-priority.js';
 import { taskState as parseTaskState } from './task-state.js';
 import { loadConfig as loadFactoryConfig } from '../config/config-file.js';
 import { supersedePublications } from '../publication/publication-state.js';
