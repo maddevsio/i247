@@ -45,6 +45,11 @@ i247 config set --project i247 --role coordinator --session "$T3CODE_THREAD_ID" 
   --key ci.runners --value 2
 ```
 
+`config show` also reports the resolved `delivery.strategy` and its effective
+per-candidate CI cap. `delivery.strategy` itself is tracked structure, not an
+operational key: `serial` sends one decided PR per candidate CI, `batch` honors
+`delivery.batch.max`, and an omitted strategy keeps the legacy max-based behavior.
+
 Remove an override and restore the tracked value with the same authority:
 
 ```sh

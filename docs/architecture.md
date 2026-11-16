@@ -51,15 +51,18 @@ trusted coordinator/supervisor identity and released code; invalid keys and
 values refuse before any store write. Unset removes one override and restores
 the tracked value/source; an absent override is a no-op. See the operational configuration ADR.
 
-`deliver-queue` groups up to `delivery.batch.max` decided PRs (default 3).
-It builds a deterministic ordered merge chain on a temporary candidate branch and
-runs exact-commit CI once. Before each merge, it reobserves every admitted head,
-PR state and decision, and checks the live base. After a merge it verifies the
-actual tree against the tested prefix before continuing. Each issue retains the
-batch candidate, CI run and position in its delivery verification record.
-Conflicts are skipped. Invalidated batches and red CI fall back to ordinary
-single delivery; there is no bisect. Unknown CI or uncertain writes stop the batch
-for explicit recovery. `batch.max: 1` and head-contains-base retain serial delivery.
+`deliver-queue` resolves `delivery.strategy`. Explicit `serial` sends one decided
+PR per candidate CI regardless of `delivery.batch.max`; explicit `batch` groups up
+to `delivery.batch.max` (default 3). Omitted strategy keeps legacy max-based
+behavior: a cap of 1 is serial, a larger cap batches. Freshness stays independent,
+and head-contains-base remains serial. Batch delivery builds a deterministic ordered
+merge chain on a temporary candidate branch and runs exact-commit CI once. Before
+each merge, it reobserves every admitted head, PR state and decision, and checks the
+live base. After a merge it verifies the actual tree against the tested prefix
+before continuing. Each issue retains the batch candidate, CI run and position in
+its delivery verification record. Conflicts are skipped. Invalidated batches and
+red CI fall back to ordinary single delivery; there is no bisect. Unknown CI or
+uncertain writes stop the batch for explicit recovery.
 
 Delivery ordering is owned by `delivery.ts` through the narrow `DeliveryForge`
 interface. The GitHub adapter persists the observed merge/base tuple before the merge,

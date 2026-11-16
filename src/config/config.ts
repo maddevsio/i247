@@ -7,7 +7,10 @@ import { sensorConfigSchema } from './sensor-config.js';
 import { labelSchema } from './label.js';
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { configProblem, schemaConfigError } from './config-diagnostics.js';
-import { deliveryBatchSchema } from './delivery-config.js';
+import {
+  deliveryBatchSchema,
+  deliveryStrategySchema,
+} from './delivery-config.js';
 import { policiesSchema } from './policy-config.js';
 import { validateConfigReferences } from './config-validation.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
@@ -38,7 +41,7 @@ export const sinkingThresholds = z.strictObject({
   externalReturns: z.number().int().positive().default(3).meta({ operational: true }),
   afterHours: z.number().positive().finite().default(6).meta({ operational: true }),
 });
-const deliverySchema = z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']).default('merge-result'), batch: deliveryBatchSchema.optional(), queue: z.strictObject({
+const deliverySchema = z.strictObject({ strategy: deliveryStrategySchema.optional(), freshness: z.enum(['merge-result', 'head-contains-base']).default('merge-result'), batch: deliveryBatchSchema.optional(), queue: z.strictObject({
       stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.number().int().positive().default(30000).describe("Git subprocess timeout in milliseconds."),
       ciPollIntervalMs: z.number().int().positive().default(60000).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.number().int().positive().default(1800000).describe("Read-only CI wait deadline in milliseconds."),
       commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory').describe("Author name for factory-generated commits."),
