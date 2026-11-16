@@ -81,13 +81,10 @@ projects:
         audience: [supervisor, owner]
         # Incoming keyword matches in the latest 100 messages, not unique agents.
         thresholds: [{ path: maxGroupMessages, above: 30 }]
-        command:
-          - node
-          - --input-type=module
-          - -e
-          - "import {startupIncoming} from './dist/sensors/startup-friction.js'; console.log(JSON.stringify(startupIncoming(...process.argv.slice(1))))"
-          - t3
-          - mcp:launch:cf250bc0498e573a7c772cdab291be4e48b79665f72f2a0b5f92e7d95619dbb5
+      delivery-waste:
+        at: [board]
+        audience: [supervisor, coordinator]
+        thresholds: [{ path: runsPerDelivery, above: 2 }]
       coordinator-turn-rate:
         audience: [supervisor]
     notifications:
@@ -121,7 +118,7 @@ projects:
           condition: changed
         act-now:
           intervalSeconds: 900
-          sensors: [startup-friction]
+          sensors: [startup-friction, delivery-waste]
           audience: [supervisor, owner]
           condition: threshold
     supervision: { maxActiveImplementers: 4, featureFreeze: false }

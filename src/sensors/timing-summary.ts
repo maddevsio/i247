@@ -11,6 +11,19 @@ export function timingBrief(id: string, data: Record<string, unknown>): string |
   if (id === 'coordinator-turn-rate') return typeof data.turnsPerHour === 'number' ? `${data.turnsPerHour} turns/h${data.window === 'lifetime' ? ' (lifetime)' : ''}` : `unknown turns/h (${data.reason})`;
   const duration = (key: string) => typeof data[key] === 'number' ? durationBrief(data[key]) : 'unknown';
   if (id === 'lead-time') return `start→ready median ${duration('medianStartToReadyMs')}, max ${duration('maxStartToReadyMs')}; ready→delivered median ${duration('medianReadyToDeliveredMs')}, max ${duration('maxReadyToDeliveredMs')}; total median ${duration('medianLeadTimeMs')}, max ${duration('maxLeadTimeMs')}`;
-  if (id === 'ci-times') return `steps median ${duration('medianStepMs')}, max ${duration('maxStepMs')}; slowest tests median ${duration('medianTestMs')}, max ${duration('maxTestMs')}`;
+  if (id === 'ci-times') return ciTimesBrief(data);
+  if (id === 'delivery-waste') return `runs/delivery ${data.runsPerDelivery ?? 'unknown'}; base-move reruns ${data.baseMoveReruns ?? 'unknown'}; decided→merged median ${duration('medianDecidedToMergedMs')}, max ${duration('maxDecidedToMergedMs')}; batch median ${data.medianBatchSize ?? 'unknown'}, max ${data.maxBatchSize ?? 'unknown'}`;
   return null;
+}
+
+function ciTimesBrief(data: Record<string, unknown>) {
+  const seconds = (value: unknown) => typeof value === 'number' ? `${Math.round(value / 1000)}s` : 'unknown';
+  const profile = (label: string, value: unknown) => {
+    if (!value) return `${label}: unknown`;
+    const row = value as Record<string, unknown>;
+    const steps = row.topSteps as { name: string; durationMs: number }[];
+    const files = row.slowestTests as { file: string; duration_ms: number }[] | null;
+    return `${label}: steps median ${seconds(row.medianStepMs)}, max ${seconds(row.maxStepMs)}; top steps ${steps.map(step => `${step.name} ${seconds(step.durationMs)}`).join(', ') || 'unknown'}; top files ${files?.slice(0, 3).map(file => `${file.file} ${seconds(file.duration_ms)}`).join(', ') || 'unknown'}`;
+  };
+  return `${profile('candidate', data.candidate)}; ${profile('main', data.main)}`;
 }
