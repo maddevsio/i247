@@ -230,3 +230,20 @@ it('fails summary generation when workflow and report gate sets disagree', () =>
   writeFileSync(join(temporary.path, 'ci-result.json'), JSON.stringify(changed));
   expect(() => runCiPhase('summary', env)).toThrow('Unexpected CI summary stage');
 });
+
+it('renders existing batch inputs with failed and unknown stages and measured or unavailable durations', () => {
+  passingCommand();
+  runCiPhase('identity', env);
+  const failed = report();
+  failed.stages.push({ name: 'lint', status: 'failed', duration_ms: 1200, diagnostic: 'lint error', metrics: {} });
+  writeFileSync(join(temporary.path, 'ci-result.json'), JSON.stringify(failed));
+  const batch = '#682 #678 #684 | <untrusted>';
+  runCiPhase('summary', { ...env, CANDIDATE_BATCH: batch });
+  const markdown = readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8');
+  expect(markdown).toContain('❌ failure: Batch PR #682 #678 #684 &#124; &lt;untrusted&gt; · aaaaaaa');
+  expect(markdown).toContain('| lint | ❌ failed | 1.2 s (1200 ms) |');
+  expect(markdown).toContain('| tests | ❔ unknown | — |');
+  expect(markdown).toContain('Durations are measured stage execution times; — means unavailable.');
+  expect(report().stages.find((stage: { name: string }) => stage.name === 'tests').status).toBe('unknown');
+  expect(report().pr).toBe('');
+});

@@ -42,7 +42,10 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     if (result.stages.some(stage => !result.expected_stages.includes(stage.name))) throw new Error('Unexpected CI summary stage');
     collectMetrics(result, directory);
     persist(result);
-    appendFileSync(env.GITHUB_STEP_SUMMARY!, checkMarkdown(checkBrief(result)));
+    const brief = checkBrief(result);
+    if (env.CANDIDATE_BATCH) brief.identity = `Batch PR ${env.CANDIDATE_BATCH} · ${result.sha.slice(0, 7)}`;
+    appendFileSync(env.GITHUB_STEP_SUMMARY!, checkMarkdown(brief)
+      + '\nDurations are measured stage execution times; — means unavailable. Unknown stages do not establish a passing result.\n');
     return true;
   }
   const commands = phaseCommands(phase, script(), directory, result.expected_stages.includes('conformance'))

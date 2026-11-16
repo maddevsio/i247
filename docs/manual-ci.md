@@ -193,3 +193,51 @@ gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","i247-ci"]'
 Required CI evidence uses
 only the configured `requiredChecks` (`check` here); optional jobs may remain
 queued, be skipped or be cancelled without blocking delivery.
+
+## Native Actions presentation
+
+The run title already identifies a batch in merge order, for example
+`Batch PR #682 #678 #684 · merge abcdef1 · base deadbee · Checks · delivery`,
+or a single `PR #17` with its merge/head/base revisions. These titles remain
+unchanged. The job stays `check`; native Actions shows its current step and
+elapsed time. Short step labels now describe the work: `plan` becomes
+`Plan required checks`, `healthgate` becomes `Enforce code quality limits`, and
+`tests` becomes `Run tests with full coverage`. Setup steps also have explicit
+English names. Gate commands, order and conditional execution stay the same.
+
+Previously a batch summary could say `main · abcdef1`. It now says
+`Batch PR #682 #678 #684 · abcdef1`, using the existing `candidate_batch`
+input. Single-PR summaries retain `PR #17 · abcdef1`; without PR inputs they
+retain the ref. These are display labels; identity verification still decides
+whether a result applies to the candidate.
+
+Illustrative failed-run excerpt (timings are examples, not live measurements):
+
+```text
+❌ failure: Batch PR #682 #678 #684 · abcdef1
+Failed stage: lint.
+lint   | ❌ failed  | 1.2 s (1200 ms)
+tests  | ❔ unknown | —
+```
+
+The real summary uses measured stage execution durations. An unrecorded stage
+is unknown, with unavailable duration `—`; it is never called passed or assigned
+an estimated time. Planned skips keep their reason and skipped outcome. A queued
+run displays its existing candidate title and GitHub's native Queued state;
+there is no executing step or generated summary yet. If the runner never reaches
+summary generation, the summary remains unavailable. Native status and elapsed
+time supply progress; no completion percentage or ETA is inferred.
+
+Compatibility audit: `i247.yaml` requires `check` in both `requiredChecks` and
+`ciSource.requiredJobs`. `src/ci/ci-run-verdict.ts` and
+`src/ci/ci-run-observation.ts` select native jobs by that name.
+`src/ci/ci-main-push.ts`, `src/ci/ci-retained-merge.ts` and
+`src/delivery/github-delivery-merge-ci.ts` consume the existing candidate identity
+step names and revision tuples. `src/ci/ci-priority.ts` recognizes run-title lane
+suffixes and ordinary PR tuples. The workflow filename, titles, job name,
+identity step names/position and step IDs remain unchanged. The existing
+workflow contract tests cover these boundaries. The next already-required
+candidate/main CI run verifies native presentation; no extra presentation run
+is dispatched. Dispatch executes the workflow on main, so changed step labels
+become visible after landing, while the checked-out candidate's summary code
+can already render the batch identity during normal candidate verification.
