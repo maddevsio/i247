@@ -1,3 +1,4 @@
+import { discoverConfig } from '../config/config-discovery.js';
 import { htmlOutput } from '../output/html-output.js';
 import { validateCliFormat } from './cli-formats.js';
 import { cliOptions } from './command-schema.js';
@@ -12,7 +13,7 @@ export function cliInput(args: string[], write: (text: string) => void, validate
   const { values: flags, positionals } = parseArgs(options);
   const [command] = positionals;
   const values = flags as CliFlags;
-  const defaultConfig = values['default-config'];
+  const defaultConfig = values['default-config'] === undefined ? undefined : discoverConfig(process.cwd(), values['default-config']);
   delete values['default-config'];
 
   validateCliFormat(command, values.format);

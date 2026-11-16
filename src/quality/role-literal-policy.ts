@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import ts from 'typescript';
 
 // Read the shipped catalog, never infer role IDs from source variable names.
-const catalog = parse(readFileSync(new URL('../../config/i247.yaml', import.meta.url), 'utf8')) as { roles: Record<string, unknown> };
+const catalog = parse(readFileSync(new URL('../../i247.yaml', import.meta.url), 'utf8')) as { roles: Record<string, unknown> };
 const roleNames = new Set(Object.keys(catalog.roles));
 
 // These JSON fields are user-facing briefing audiences. The renderer selects them

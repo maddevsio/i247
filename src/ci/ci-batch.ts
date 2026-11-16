@@ -23,16 +23,16 @@ export async function batchCi(context: QueueContext, batch: BatchCandidate) {
       admitThrottleCi(config, projectId, member.pr, member.head, initial);
     }
     writers.withIssueWriter(initial.repository, batch.members[0].pr, () => {
-      const directory = resolve(project.root, project.deliveryQueue.stateDirectory);
+      const directory = resolve(project.root, project.delivery.queue.stateDirectory);
       mkdirSync(directory, { recursive: true });
       try { writeFileSync(join(directory, `${batch.merge}.batch-dispatch`), JSON.stringify(batch), { flag: 'wx', mode: 0o600, flush: true }); }
       catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') return; throw error; }
       const fields = { expected_sha: batch.merge, ...candidateTitle(batch.merge, batch.ref), runner_lane: 'candidate' };
       native.githubExec('gh', ['workflow', 'run', initial.workflow!, '--repo', initial.repository!, '--ref', batch.ref,
         ...Object.entries(fields).flatMap(([key, value]) => ['--field', `${key}=${value}`])],
-      { encoding: 'utf8', timeout: project.deliveryQueue.gitTimeoutMs, stdio: ['ignore', 'pipe', 'pipe'] });
+      { encoding: 'utf8', timeout: project.delivery.queue.gitTimeoutMs, stdio: ['ignore', 'pipe', 'pipe'] });
     });
   }
   return waitForCi(config, request, message => process.stderr.write(message), { initial, discover: true,
-    intervalMs: project.deliveryQueue.ciPollIntervalMs, timeoutMs: project.deliveryQueue.ciWaitTimeoutMs });
+    intervalMs: project.delivery.queue.ciPollIntervalMs, timeoutMs: project.delivery.queue.ciWaitTimeoutMs });
 }

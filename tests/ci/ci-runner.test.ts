@@ -175,7 +175,7 @@ it('refuses planning against a stale or malformed identity report', () => {
   expect(() => runCiPlan(env)).toThrow('CI plan requires verified candidate identity');
 });
 
-it.each(['src/cli/cli.ts', 'config/i247.yaml', 'tests/fixtures/conformance/scenarios/observations.json'])('requires the full matrix for a dispatched delivery candidate changing %s', path => {
+it.each(['src/cli/cli.ts', 'i247.yaml', 'tests/fixtures/conformance/scenarios/observations.json'])('requires the full matrix for a dispatched delivery candidate changing %s', path => {
   passingCommand();
   const dispatch = { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF_NAME: 'feature', EXPECTED_SHA: candidateSha,
     CANDIDATE_SHORT_SHA: candidateSha.slice(0, 7), CANDIDATE_REF: 'feature' };

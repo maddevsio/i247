@@ -13,7 +13,7 @@ function budget(text: string) {
   expect(text.trim().split('\n').every(line => Array.from(line).length <= 300)).toBe(true);
 }
 
-it.each(['config/i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets every configured role with working rules first: %s', path => {
+it.each(['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets every configured role with working rules first: %s', path => {
   const config = readTrackedConfig(path);
   const project = Object.keys(config.projects)[0];
   vi.spyOn(observation, 'github').mockReturnValue({ state: 'open' });
@@ -46,7 +46,7 @@ it('takes prose limits and gates from another project and handles absent readine
   config.projects.notetaker = config.projects.example;
   config.projects.notetaker.githubReadiness!.prBody = { summaryLimit: 300, notesLimit: 123 };
   for (const role of Object.keys(config.roles)) {
-    const rules = briefingRules(config, role, 'notetaker', 'config/i247.yaml');
+    const rules = briefingRules(config, role, 'notetaker', 'i247.yaml');
     const output = renderBriefing(startupContext(config, role, 'notetaker'), rules);
     budget(output);
     expect(output.split('\n').findIndex(line => line.startsWith('next:')) + 1).toBeLessThanOrEqual(30);
@@ -56,7 +56,7 @@ it('takes prose limits and gates from another project and handles absent readine
     }
   }
   delete config.projects.notetaker.githubReadiness;
-  expect(briefingRules(config, 'implementer', 'notetaker', 'config/i247.yaml').join('\n')).toContain('400 characters');
+  expect(briefingRules(config, 'implementer', 'notetaker', 'i247.yaml').join('\n')).toContain('400 characters');
 });
 
 it('bounds untrusted long fields and large rule collections with detail pointers', () => {
