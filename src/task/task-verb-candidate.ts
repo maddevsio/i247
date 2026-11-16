@@ -44,7 +44,7 @@ function requireWorkerResult(context: CandidateContext) {
 
 function ownedAssignment(context: VerbContext, input: OwnedVerbInput) {
   const { decision, state, actor, coordinator, policy, purpose } = context;
-  const assignment = decision ? state?.decisionAssignments.find(a => a.active && a.role === actor.role && a.sessionId === actor.sessionId) : state?.assignment;
+  const assignment = decision ? decisionAssignment(context) : state?.assignment;
   if (!coordinator && (!assignment?.active || assignment.role !== actor.role || assignment.sessionId !== actor.sessionId)) throw new VerbRefusal('Current owned assignment required');
   if (input.command === 'review' || input.command === 'decide') {
     if (!policy || (input.command === 'review' && purpose !== 'review')) throw new VerbRefusal('Decision recorded no current-cycle review criterion or configured purpose for this role');
@@ -58,4 +58,10 @@ function candidatePull(context: VerbContext, input: OwnedVerbInput) {
   const pull = candidateFacts?.pull ?? ('pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null);
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
   return pull;
+}
+
+function decisionAssignment({ state, actor, policy, purpose, settings }: VerbContext) {
+  const owned = state?.decisionAssignments.filter(a => a.active && a.role === actor.role && a.sessionId === actor.sessionId);
+  const scope = policy?.criterion || settings.outcomes.find(row => row.source === (purpose === 'review' ? 'review' : 'decision'))?.id;
+  return owned?.find(a => a.scope.some(id => id === scope)) ?? owned?.[0];
 }
