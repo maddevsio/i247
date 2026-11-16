@@ -16,9 +16,10 @@ it('adds projected effective policy to the human digest without changing the com
   config.projects.example.capacity.throttle.providers.codex!.onThreshold = ['credits', 'reset'];
   config.projects.example.sensors = {
     capacity: sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(require("fs").readFileSync("capacity.json","utf8"))'] }),
+    load: sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({ value: 1 }))'] }),
   };
   config.projects.example.scheduling!.threads.owner = 'owner-thread';
-  config.projects.example.scheduling!.schedules.quota = { intervalSeconds: 10, sensors: ['capacity'], audience: ['owner'], condition: 'changed' };
+  config.projects.example.scheduling!.schedules.quota = { intervalSeconds: 10, sensors: ['capacity', 'load'], audience: ['owner'], condition: 'changed' };
   writeFileSync(directory.path + '/capacity.json', JSON.stringify(snapshot));
   const sent: DigestMessage[] = [];
   vi.spyOn(Date, 'now').mockReturnValue(throttleNow);
