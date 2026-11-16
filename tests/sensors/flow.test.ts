@@ -28,6 +28,23 @@ function setup() {
 }
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
+it('counts recently readied unassigned sub-issues and tasks with removed dependencies', async () => {
+  const config = setup();
+  config.projects.example.policy.taskReadyLabel = 'Ready';
+  const parent = issue(536), child = issue(633), unblocked = issue(634);
+  child.native.parent = parent.native;
+  unblocked.native.parent = parent.native;
+  child.updated_at = unblocked.updated_at = new Date().toISOString();
+  parent.labels = [{ name: 'epic' }];
+  const backlog = issue(635), waiting = issue(642);
+  backlog.labels = [{ name: 'backlog' }]; waiting.labels = [{ name: 'waiting' }];
+  boardState.issues = [parent, child, unblocked, backlog, waiting, issue(636, owned(636)), issue(637, null, undefined, 'closed')];
+  const board = boards.projectBoard(config, 'example');
+  expect(board.tasks.find(task => task.issue === 634)!.dependencies).toEqual({ complete: true, items: [] });
+  expect(flowFacts(config, 'example', board)).toMatchObject({ readyWaiting: 2, freeSlots: 3 });
+  expect(renderSense(await sense(config, 'example', 'flow'))).toContain('2 ready unassigned · 3 implementer slots free · act-now=yes');
+});
+
 it('delivers a threshold digest from a green undecided board and stays quiet without waiting work', async () => {
   const config = setup(), directory = temporaryDirectory('flow-');
   config.projects.example.root = directory.path;
