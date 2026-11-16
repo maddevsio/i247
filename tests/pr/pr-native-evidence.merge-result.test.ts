@@ -21,3 +21,15 @@ it('requires exact merge evidence and names merge/head/base in readiness', () =>
   Reflect.deleteProperty(facts.pull, 'base');
   expect(nativeResult('ci', config, facts, evidence).verdict).toBe('unknown');
 });
+
+it('binds batch CI to the admitted heads and retains the exact candidate run', () => {
+  const config = readinessForIssue(configuration().projects.example.githubReadiness!, 8);
+  config.delivery = { freshness: 'merge-result' };
+  const facts = { pull: { number: 17, head: { sha: head }, base: { sha: base } } } as PrObservation;
+  const evidence = { ...nativeCiEvidence(), tested_sha: 'c'.repeat(40), batch: { base, members: [{ pr: 18, head: base }, { pr: 17, head }] } };
+  expect(nativeResult('ci', config, facts, evidence).verdict).toBe('passed');
+  for (const invalid of [
+    { ...evidence, status: 'failure' as const }, { ...evidence, tested_sha: null },
+    { ...evidence, batch: { base, members: [{ pr: 17, head: base }] } },
+  ]) expect(nativeResult('ci', config, facts, invalid).verdict).toBe('unknown');
+});
