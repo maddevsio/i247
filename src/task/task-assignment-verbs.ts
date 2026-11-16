@@ -1,11 +1,8 @@
+import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { requireWorkflowRole } from '../config/workflow-admission.js';
 import * as decisionAssignment from '../github/github-decision-assignment.js';
 import type { VerbContext } from './task-verb-context.js';
 import { githubGraphqlQuota } from '../github/github-graphql.js';
-import * as nativePolicy from '../native/native-policy.js';
-import { nativePriority, readNativeIssue } from '../native/native-read.js';
-import { nativeCatalog } from '../native/native-catalog.js';
-import { requireNativeDependencies } from '../native/native-admission.js';
 
 import { nextAssignmentAlias, assignmentAlias } from '../bootstrap/agent-alias.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -19,14 +16,14 @@ type AssignmentInput = Extract<OwnedVerbInput, { command: 'task-assign' }>;
 
 function checkAssignmentReserve(context: ReceiptContext, input: AssignmentInput) {
   const { config, settings } = context;
-  const native = readNativeIssue(settings.repository, input.issue);
-  if (!Object.values(context.policies).some(policy => policy.roles.includes(input.targetRole))) requireNativeDependencies(native);
-  const catalog = nativeCatalog(settings.repository);
-  nativePolicy.validatePriorityCatalog(config.projects[input.projectId].priorities, catalog);
+  const native = taskFieldsDriver(config.projects[input.projectId].tasks.driver).readIssue(settings.repository, input.issue);
+  if (!Object.values(context.policies).some(policy => policy.roles.includes(input.targetRole))) taskFieldsDriver(config.projects[input.projectId].tasks.driver).requireDependencies(native);
+  const catalog = taskFieldsDriver(config.projects[input.projectId].tasks.driver).catalog(settings.repository);
+  taskFieldsDriver(config.projects[input.projectId].tasks.driver).validatePriorityCatalog(config.projects[input.projectId].priorities, catalog);
   const core = githubProcess.githubCore();
   const { reserve, graphqlReserve } = config.projects[input.projectId].capacity.github;
   const graphql = githubGraphqlQuota();
-  const privileged = nativePolicy.priorityPolicy(config.projects[input.projectId].priorities, nativePriority(native, catalog.field.id))?.useCapacityReserve;
+  const privileged = taskFieldsDriver(config.projects[input.projectId].tasks.driver).priorityPolicy(config.projects[input.projectId].priorities, taskFieldsDriver(config.projects[input.projectId].tasks.driver).priority(native, catalog.field.id))?.useCapacityReserve;
   if (graphql && graphql.remaining < graphqlReserve && !privileged) throw new GithubReserve(`GitHub GraphQL reserve: ${graphql.remaining} left < ${graphqlReserve}, resets ${graphql.resets_at.slice(11, 16)}`);
   if (core && core.remaining < reserve && !privileged) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
 }
