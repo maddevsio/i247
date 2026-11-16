@@ -121,10 +121,10 @@ it('renders deterministic aliases for canonical, historical and reviewer identit
   const state = f.state();
   const worker = 'thread:delegated-task:worker.$';
   const reviewer = 'thread:delegated-task:reviewer';
-  state.assignment!.owner = worker; state.assignment!.sessionId = worker; state.assignment!.workCycle = 2;
+  state.assignment!.owner = 'implementer-8-c2'; state.assignment!.sessionId = worker; state.assignment!.workCycle = 2;
   state.binding!.threadId = worker;
-  state.decisionAssignments.push({ ...state.assignment!, id: 'review-slot', role: 'reviewer', owner: reviewer, sessionId: reviewer });
-  state.assignmentHistory = [{ assignment: { ...state.assignment!, workCycle: 1, owner: 'historical-thread', sessionId: 'historical-thread' },
+  state.decisionAssignments.push({ ...state.assignment!, id: 'review-slot', role: 'reviewer', owner: 'reviewer-8-c2', sessionId: reviewer });
+  state.assignmentHistory = [{ assignment: { ...state.assignment!, workCycle: 1, owner: 'implementer-8', sessionId: 'historical-thread' },
     binding: null, progress: null, disposition: 'stopped', reason: 'Released', reference: state.issue, at: state.updatedAt }];
   f.setState(state);
   const { observer, settings, status, renderTask: taskRenderer } = await taskView(f);
@@ -143,7 +143,7 @@ it('renders deterministic aliases for canonical, historical and reviewer identit
   const rendered = (await import('../../src/pr/render-pr-status.js')).renderPr(pr, state);
   for (const raw of [worker, reviewer, 'historical-thread']) expect(rendered).not.toContain(raw);
   for (const alias of ['implementer-8-c2', 'reviewer-8-c2', 'implementer-8']) expect(rendered).toContain(alias);
-  expect(pr.owner).toBe(worker);
+  expect(pr.owner).toBe('implementer-8-c2');
 });
 
 it('keeps identity aliases stable across briefing, Make defaults and verb text aliases', async () => {
@@ -159,8 +159,8 @@ it('keeps identity aliases stable across briefing, Make defaults and verb text a
   for (const format of ['text', 'brief', 'markdown']) await cli.runCli([...args, '--format', format], value => outputs.push(value));
   expect(new Set(outputs).size).toBe(1);
   expect(outputs[0]).not.toContain('builder');
-  expect(outputs[0]).toContain('implementer-8');
-  const identities = (await import('../../src/bootstrap/render-agent-identity.js')).aliasText(8, [{ role: 'implementer', workCycle: 1, owner: '', sessionId: '' }]);
+  expect(outputs[0]).toContain('worker');
+  const identities = (await import('../../src/bootstrap/render-agent-identity.js')).aliasText([{ role: 'implementer', workCycle: 1, owner: '', sessionId: '' }]);
   expect(identities('No known identity')).toBe('No known identity');
 });
 

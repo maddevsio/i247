@@ -18,7 +18,6 @@ import { requireCliOptions, type CliContext } from './cli-input.js';
 
 import { taskCheckout } from '../task/task-checkout.js';
 import { checkBriefingPlan, renderBriefingPlan, validateBriefingPlan } from '../preflight/cli.js';
-import { assignmentAlias } from '../bootstrap/agent-alias.js';
 
 export function showCommandHelp(context: CliContext) {
   const { values, positionals, name, output } = context;
@@ -52,7 +51,7 @@ export function showBriefing(invocation: CliContext) {
   if (values['check-plan']) return checkBriefingPlan(invocation, config);
   const task = values.issue ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue)) : undefined;
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
-  const alias = assignment ? assignmentAlias(Number(values.issue), assignment) : undefined;
+  const alias = assignment ? assignment.owner : undefined;
   const context = JSON.parse(startupContext(config, values.role, values.project, values.config, alias));
   if (assignment && context.validation.checkout) {
     const repository = config.projects[values.project].githubReadiness!.repository;

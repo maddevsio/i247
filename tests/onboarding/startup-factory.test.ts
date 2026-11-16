@@ -51,7 +51,7 @@ it('requires readable setup and a recent successful scheduler pass before done',
   const project = fixture.config.projects.target;
   try {
     project.handover = { driver: 'github', issue: 12 };
-    project.scheduling = { command: ['custom-t3', '--host'], senderTag: 'factory', threads: { dispatcher: 'actual-thread' }, schedules: {} };
+    project.scheduling = { command: ['custom-t3', '--host'], alias: 'factory', threads: { dispatcher: 'actual-thread' }, schedules: {} };
     const original = vi.mocked(probe).getMockImplementation()!;
     vi.mocked(probe).mockImplementation((cmd, args, cwd) => cmd === 'custom-t3' ? undefined : original(cmd, args, cwd));
     expect(startupFactory(fixture.config, 'target', 'selector').next).toContain('thread show');
