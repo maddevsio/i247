@@ -7,6 +7,7 @@ projects:
     operational: { driver: github-variables }
     handover: { driver: github, issue: 461 }
     ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
+    delivery: { freshness: merge-result, batch: { max: 3 } }
     sinking: { ageHours: 2, ownReturns: 2, externalReturns: 2 }
     root: ..
     priorities:
@@ -86,7 +87,7 @@ projects:
           - -e
           - "import {startupIncoming} from './dist/sensors/startup-friction.js'; console.log(JSON.stringify(startupIncoming(...process.argv.slice(1))))"
           - t3
-          - mcp:launch:0d2e415afb17d4136c5daf286bcc65d38094bd6fdec21aea156faf8660e03af0
+          - mcp:launch:cf250bc0498e573a7c772cdab291be4e48b79665f72f2a0b5f92e7d95619dbb5
       coordinator-turn-rate:
         audience: [supervisor]
     notifications:
@@ -101,7 +102,7 @@ projects:
       senderTag: '[i247 scheduler · automated, no agent, no LLM tokens]'
       threads:
         supervisor: mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030
-        coordinator: mcp:launch:0d2e415afb17d4136c5daf286bcc65d38094bd6fdec21aea156faf8660e03af0
+        coordinator: mcp:launch:cf250bc0498e573a7c772cdab291be4e48b79665f72f2a0b5f92e7d95619dbb5
       schedules:
         flow:
           intervalSeconds: 300
