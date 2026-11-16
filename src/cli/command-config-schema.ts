@@ -4,7 +4,7 @@ export function configCommandSchema(base: z.ZodObject) {
   const standard = base.extend({ project: z.string().min(1), format: z.enum(['text', 'json', 'brief', 'markdown']).optional() });
   const reference = base.pick({ config: true, quiet: true }).extend({
     command: z.literal('reference'), project: z.string().min(1).optional(),
-    format: z.enum(['text', 'brief', 'md', 'markdown', 'html']).optional(),
+    format: z.enum(['text', 'brief', 'md', 'markdown']).optional(),
   });
   return z.discriminatedUnion('command', [
     standard.extend({ command: z.literal('show') }), standard.extend({ command: z.literal('set') }),

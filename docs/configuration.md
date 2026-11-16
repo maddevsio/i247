@@ -316,7 +316,7 @@ OpenCode candidates currently apply only to implementer, pending reviewer qualit
 ## Inspecting the effective configuration
 
 Use `i247 <verb> --help` / `--schema` for commands.
-`i247 config reference --format text|md|html` renders a compact configuration
+`i247 config reference --format text|md` renders a compact configuration
 reference from the current schema; `i247 config show --project i247` shows
 effective operational values. See the [commented example](../examples/factory.yaml),
 [config schema](../src/config/config.ts) and [workflow](../.github/workflows/check.yml).

@@ -226,7 +226,7 @@ The [CLI audit](cli-audit-442.md) records retained defaults and remaining parity
 Commands print compact text by default; use `--format json` for complete machine-readable facts.
 `--format brief` and `--format markdown` are text aliases. `briefing` replaces the former bootstrap command.
 
-Selected read-only commands also support `--format html`; stdout contains only a generated file path. See [HTML views and saved owner reports](html-views.md).
+Standalone HTML output has been removed. See [CLI output compatibility](output-formats.md) for the removed interfaces and supported alternatives.
 
 ## Command examples
 

@@ -1,6 +1,6 @@
 {
   "name": "github-inventory",
-  "inputs": "[--format text|json|html]",
+  "inputs": "[--format text|json]",
   "description": "Print reviewed per-verb REST/GraphQL request and cost fixtures",
   "permission": null,
   "order": 35,

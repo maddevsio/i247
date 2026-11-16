@@ -398,7 +398,7 @@ active decision ids and titles only. Reviewer and acceptor briefings accept the 
 issue selector. Without a task, briefing does not load a decision list. Open individual
 records with `adr show` when needed. Projects without a catalog have no matches.
 
-Use `i247 config reference --format text|md|html` for a compact schema-derived
+Use `i247 config reference --format text|md` for a compact schema-derived
 reference, and `i247 config show` for effective operational values. Use
 `i247 <verb> --help` / `--schema` for current command inputs. No generated
 reference documents are committed or generated during delivery.

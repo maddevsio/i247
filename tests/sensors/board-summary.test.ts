@@ -38,8 +38,8 @@ it('reports observed zero and names every configured stage without task detail',
 });
 
 it('counts only evidenced work stages while readiness labels remain independent', async () => {
-  const [{ projectBoard }, { renderBoard }, { boardHtml }, trackedConfig, boardCiModule, fixtures] = await Promise.all([
-    import('../../src/board/board.js'), import('../../src/board/render-board.js'), import('../../src/board/render-html-board.js'),
+  const [{ projectBoard }, { renderBoard }, trackedConfig, boardCiModule, fixtures] = await Promise.all([
+    import('../../src/board/board.js'), import('../../src/board/render-board.js'),
     import('../../src/config/tracked-config.js'), import('../../src/board/board-ci.js'), import('../fixtures/fixture.js'),
   ]);
   const tracked = trackedConfig.readTrackedConfig('i247.yaml').projects.i247;
@@ -83,10 +83,6 @@ it('counts only evidenced work stages while readiness labels remain independent'
   expect(data).toMatchObject({ tasks: 8, ready: 5, waiting: 2, backlog: 1, stages });
   expect(renderBoard(board)).toContain('#13 Task 13 Title');
   expect(renderBoard(board)).toContain('stage: ci');
-  expect(boardHtml(board)).toContain('implementation · 2 tasks');
-  expect(boardHtml(board)).toContain('ci · 1 tasks');
-  expect(boardHtml(board)).toContain('Unstaged queue · 4 tasks');
-  for (const number of [10, 11, 12, 13, 14, 15, 16, 17]) expect(boardHtml(board)).toContain(`#${number} Task ${number}`);
   expect(boardHumanBrief(data, 'en')).toContain('Implementation: 2 · Review: 1');
   expect(boardHumanBrief(data, 'en')).toContain('Stage counts: started work only · Ready/Waiting/Backlog may overlap');
 });

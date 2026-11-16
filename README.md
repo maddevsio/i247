@@ -67,5 +67,5 @@ Browse [this factory's issues](https://github.com/maddevsio/i247/issues), or run
 - [Coordinator guide](docs/coordinator-entry.md) · [worker protocol](docs/worker-protocol.md)
 - [Quality gates](docs/code-quality.md) · [verification](docs/verification.md) · [CI results](docs/ci-brief.md)
 - [Runtime updates](docs/harness-runtime.md) · [capacity](docs/capacity.md) · [external schedules](docs/external-schedules.md)
-- [HTML views and owner reports](docs/html-views.md) · [npm cache](docs/npm-cache.md)
+- [CLI output compatibility](docs/output-formats.md) · [npm cache](docs/npm-cache.md)
 - [Architecture decisions](docs/adr/README.md)
