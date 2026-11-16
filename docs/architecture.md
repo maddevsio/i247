@@ -136,13 +136,13 @@ The `lead-time`, `ci-times` and `coordinator-turn-rate` built-ins extend `sense`
 Lead time samples the latest 100 updated GitHub issue/PR records and uses managed
 execution start, delivered-head acceptance time (or successful required-check completion),
 and PR merge time. One REST read supplies the issue sample; one bounded GraphQL
-query batches delivered PR merge times and exact-head check timestamps. Brief sensor
+query batches delivered PR merge times and exact-head check timestamps. Lead-time brief
 durations use whole hours/minutes (sub-minute durations show `0m`); JSON retains milliseconds. These derived observations add no stored timestamp and grant no readiness.
 Brief output includes median/max start→ready, ready→delivered and total durations.
 `maxLeadTimeMs` supports numeric thresholds. CI timing scans the latest 100 successful
-workflow dispatches for a full report with passed tests from a merged candidate,
+workflow dispatches and main pushes for full reports with passed tests,
 skipping selective checks and main short passes. The native identity step supplies
-the tested merge SHA; the PR must be merged with the matching head. It reuses the identity-bound structured stage report and completed
+the tested candidate merge SHA. It reuses the identity-bound structured stage report and completed
 `test-progress.json` from that run attempt's check artifact. It returns the ten
 slowest test files and median/max step and slowest-test durations;
 missing/expired artifacts stay unknown. Existing sensor `audience`, `enabled` and
@@ -164,23 +164,11 @@ This includes all recorded runs and idle time, not just active work. Missing or
 unusable creation time, CLI or thread activity keeps the rate unknown. No polling
 or additional store is needed.
 
-The `startup-friction` sensor uses the receiving coordinator's latest 100 T3
-messages for a minimal live friction signal. Configure the existing argv adapter
-(after building), supervisor audience and numeric thresholds:
-
-```yaml config=projects.example
-sensors:
-  startup-friction:
-    audience: [supervisor]
-    thresholds: [{path: counts.binding, above: 2}]
-    command:
-      - node
-      - --input-type=module
-      - -e
-      - "import {startupIncoming} from './dist/sensors/startup-friction.js'; console.log(JSON.stringify(startupIncoming(...process.argv.slice(1))))"
-      - /path/to/t3
-      - coordinator-thread-id
-```
+The built-in `startup-friction` sensor reads the receiving coordinator's latest
+100 T3 messages using `scheduling.command` and `scheduling.threads.coordinator`,
+the same settings as schedules. No inline command or literal thread is needed.
+Configure its supervisor audience and numeric thresholds (for example
+`counts.binding` or `maxGroupMessages`) through the existing sensor settings.
 
 Like the #444 command adapter, this reads `t3 thread show --json --messages 100`
 without a new source integration, store or polling loop. It counts only
@@ -192,8 +180,7 @@ incoming message counts, not agent counts or proven startup questions. The CLI
 lacks sender identity and message timestamps, so per-agent attribution,
 launch-period selection, command-exit counts and first-output boundaries remain
 unknown with a reason. A failed/malformed read returns unknown counts; an empty
-sample returns observed zero. The unconfigured built-in reports unknown and
-points to this command adapter. No sender or meaning is inferred.
+sample returns observed zero. Missing scheduling settings keep counts unknown. No sender or meaning is inferred.
 
 For complete recorded evidence, `startupFriction` accepts an explicit snapshot.
 Use a command script importing `readFileSync` from `node:fs` and `startupFriction`
@@ -268,3 +255,19 @@ Before compiling stale output, the source launcher checks tracked build inputs i
 primary checkouts with one scoped `git status --porcelain`. Dirty sources refuse
 with their paths and a warning that a worker may be writing outside its worktree.
 Ignored launcher state and linked development worktrees do not trigger this guard.
+
+The `ci-times` brief shows seconds and the three slowest stages and test files
+for the latest successful full candidate and main runs. Short main passes are
+skipped; unavailable artifacts stay unknown. JSON retains millisecond fields
+for existing thresholds and exposes separate `candidate` and `main` profiles.
+
+The built-in `delivery-waste` sensor uses `windowDays` (default 1), retained
+canonical delivery/decision receipts and candidate workflow runs. It reports
+`runsPerDelivery`, observed base changes for an unchanged delivered head,
+decided→merged median/max and observed delivered batch positions. Runs count
+attempts, with shared batch runs counted once. Only delivered PRs and merges
+inside the window contribute; it does not infer missing decisions or claim
+that a base change proves why an operator dispatched a run. Incomplete bounded
+issue/run collections keep metrics unknown. Existing sensor audiences,
+thresholds (for example `runsPerDelivery` above 2), board hooks and schedules
+apply without new delivery behavior or channels.

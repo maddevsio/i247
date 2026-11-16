@@ -49,11 +49,11 @@ const keywords = {
 };
 
 /** Receiving-side sample: literal keyword matches, never agent or startup attribution. */
-export function startupIncoming(cli?: string, coordinator?: string) {
+export function startupIncoming(cli?: string | string[], coordinator?: string) {
   const unknown = { source: coordinator ?? null, agents: null, firstOutput: null, failedCommands: null,
     reason: 'T3 CLI messages lack sender identity and timestamps; per-agent attribution, launch period and first-output boundary are unknown. Incoming keyword matches are message counts, not proven startup questions.' };
   if (!cli || !coordinator) return { ...unknown, counts: null, groups: null, maxGroupMessages: null,
-    sourceReason: 'Configure the T3 CLI path and receiving coordinator thread through the command sensor adapter.' };
+    sourceReason: 'Configure scheduling.command and scheduling.threads.coordinator.' };
   try {
     const value = readT3Thread(cli, coordinator);
     const activity = z.object({ thread: z.object({ threadId: z.literal(coordinator) }),
