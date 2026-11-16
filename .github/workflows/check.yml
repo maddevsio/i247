@@ -1,6 +1,6 @@
 name: Check
 # Push titles omit the SHA; the Actions list already shows the commit.
-run-name: "${{ inputs.expected_merge && format('PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.merge_short_sha, inputs.candidate_short_sha, inputs.base_short_sha) || inputs.candidate_short_sha && format('{0} · {1} · Checks', inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name, inputs.candidate_short_sha) || format('{0} · Checks', github.ref_name) }}"
+run-name: "${{ format('{0}{1}', inputs.expected_merge && format('PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.merge_short_sha, inputs.candidate_short_sha, inputs.base_short_sha) || inputs.candidate_short_sha && format('{0} · {1} · Checks', inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name, inputs.candidate_short_sha) || format('{0} · Checks', github.ref_name), inputs.runner_lane == 'candidate' && ' · delivery' || inputs.candidate_pr && ' · ordinary' || '') }}"
 on:
   push:
     branches: [main]

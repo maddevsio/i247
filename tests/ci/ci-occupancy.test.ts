@@ -1,3 +1,4 @@
+import * as ci from '../../src/ci/ci.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ciOccupancy, ciOccupancyReport } from '../../src/ci/ci-occupancy.js';
 import { admitCiDispatch } from '../../src/ci/ci-priority.js';
@@ -65,6 +66,7 @@ it('notices uncertain throttle reservations after ignoring a ghost run', async (
   const scenario = throttleScenario(9, true);
   runs = [{ ...runs[0], created_at: '2026-11-12T00:00:00Z' }];
   const initial = { ...nativeCiEvidence(), status: 'no-run' as const, run: null };
+  vi.spyOn(ci, 'ciSnapshot').mockReturnValue(initial);
   try {
     await withThrottle(scenario.config, 'example', () => {
       admitThrottleCi(scenario.config, 'example', 17, initial.candidate_sha, initial);

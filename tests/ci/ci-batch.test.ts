@@ -20,8 +20,9 @@ async function preparedBatch(action: (context: ReturnType<typeof observeQueue>, 
   });
 }
 
-it.each(['success', 'unavailable'] as const)('reuses observed CI or retained uncertain intent without dispatching twice: %s', async status => {
+it.each(['success', 'unavailable'] as const)('reuses observed CI or retained intent with precedence disabled: %s', async status => {
   await preparedBatch(async (context, batch, transport) => {
+    context.project.ci.precedence = 'never';
     if (status === 'unavailable') {
       const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
       vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => ({ ...observe(config, request), status: 'no-run' }));

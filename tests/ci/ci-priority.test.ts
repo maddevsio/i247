@@ -138,3 +138,44 @@ it('does not count a run twice when it moves from queued to in-progress between 
   expect(admitCiDispatch(config, 'example', 18)).toBe(false);
   expect(execFileSync).toHaveBeenCalledTimes(4);
 });
+
+it('gives saturated delivery candidates precedence independently of task priority', () => {
+  config.projects.example.ci.precedence = 'cancel-when-saturated';
+  config.projects.example.ci.runners = 2;
+  expect(admitCiDispatch(config, 'example', 18, 'candidate')).toBe(true);
+  expect(queuedPriorityRuns(config, 'example', 99, true)).toEqual([1, 2]);
+  config.projects.example.ci.precedence = 'never';
+  expect(admitCiDispatch(config, 'example', 18, 'candidate')).toBe(false);
+});
+
+it('identifies main-dispatched ordinary PR tuples and protects delivery and main pushes', () => {
+  const original = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (!String(args![1]).includes('/runs?')) return original(command, args, options);
+    const title = `PR #18 · merge ccccccc · head ${candidateSha.slice(0, 7)} · base bbbbbbb · Checks · ordinary`;
+    return JSON.stringify({ total_count: 4, workflow_runs: [
+      { id: 1, event: 'workflow_dispatch', head_branch: 'main', head_sha: 'base', display_title: title, status: 'queued' },
+      { id: 2, event: 'workflow_dispatch', head_branch: 'main', head_sha: 'base', display_title: title.replace(' · ordinary', ' · delivery'), status: 'queued' },
+      { id: 3, event: 'push', head_branch: 'ordinary', head_sha: candidateSha, status: 'queued' },
+      { id: 4, event: 'workflow_dispatch', head_branch: 'ordinary', head_sha: candidateSha, status: 'in_progress' },
+    ] });
+  });
+  expect(queuedPriorityRuns(config, 'example', 17, true)).toEqual([1]);
+});
+
+it('keeps explicit candidate dispatch in the foreground until its runner starts', async () => {
+  vi.useFakeTimers();
+  const loader = vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
+  const green = nativeCiEvidence();
+  vi.mocked(ci.ciSnapshot).mockReturnValueOnce({ ...green, status: 'pending', run: { ...green.run, status: 'queued' } })
+    .mockReturnValue({ ...green, status: 'pending', jobs: green.jobs.map(job => ({ ...job, status: 'in_progress' })) });
+  const output: string[] = [];
+  config.projects.example.ci.precedence = 'never';
+  try {
+    const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'critical', '--lane', 'candidate'], value => output.push(value));
+    expect(output).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(config.projects.example.policy.ciWaitInitialMs);
+    await waiting;
+    expect(output[0]).toContain('CI request observed: pending');
+  } finally { loader.mockRestore(); vi.useRealTimers(); }
+});

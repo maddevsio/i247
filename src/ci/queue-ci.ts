@@ -1,3 +1,4 @@
+import { retryDisplacedRuns } from './ci-priority-retry.js';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -19,7 +20,7 @@ import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
 /** One durable intent per exact CI candidate; uncertain external execution is observed, never repeated. */
 export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) }), lane: 'ordinary' | 'candidate' = 'ordinary') {
   if (initial.reason === 'merge_result_base_stale' && ref) {
-    admitCiDispatch(config, projectId, pr);
+    admitCiDispatch(config, projectId, pr, lane);
     admitThrottleCi(config, projectId, pr, sha, initial);
     const pair = { pr, head: sha, base: initial.base_sha! };
     withIssueWriter(initial.repository!, pr, () => { mergeArtifacts.publishGithubMerge(config, projectId, pair); mergeArtifacts.cleanupGithubMerges(initial.repository!, pair); });
@@ -28,11 +29,12 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
   if (['pr_conflicts', 'pr_identity_changed'].includes(initial.reason)) throw new VerbRefusal(`CI dispatch refused: ${initial.reason}; ${initial.reason === 'pr_conflicts' ? 'resolve the actual PR conflicts; push and dispatch the new head' : 'observe the live PR head and newer run'}`);
   const project = config.projects[projectId];
   const settings = project.deliveryQueue;
+  promoteQueuedCi(config, projectId, pr, sha, initial, lane);
   const retry = initial.status === 'cancelled' || initial.status === 'failure';
   if ((initial.status === 'no-run' || retry) && ref) {
     const guidance = dispatchContractGuidance(initial, ref, lane === 'candidate');
     if (guidance) throw new VerbRefusal(guidance.next);
-    const precedence = admitCiDispatch(config, projectId, pr);
+    const precedence = admitCiDispatch(config, projectId, pr, lane);
     admitThrottleCi(config, projectId, pr, sha, initial);
     const binding = { repository: repositoryStorageKey(initial.repository!), workflow: initial.workflow!, sha, ref, pr, ...(lane === 'candidate' ? { lane } : {}), ...(initial.identity === 'merge-result' ? { merge: initial.tested_sha, base: initial.base_sha } : {}), ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
     return withIssueWriter(binding.repository, pr, () => {
@@ -50,7 +52,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
       }
       if (dispatch) {
         if (precedence) {
-          cancelPriorityRuns(config, projectId, pr);
+          cancelPriorityRuns(config, projectId, pr, sha, lane);
         }
         const fields = { ...(lane === 'candidate' ? { runner_lane: lane } : {}), expected_sha: sha, ...candidateTitle(sha, ref, String(pr)), ...(initial.identity === 'merge-result' ? { expected_merge: initial.tested_sha!, expected_base: initial.base_sha!, merge_short_sha: initial.tested_sha!.slice(0, 7), base_short_sha: initial.base_sha!.slice(0, 7) } : {}) };
         const pending = path + '.request';
@@ -85,6 +87,12 @@ export async function queueCi(config: FactoryConfig, projectId: string, pr: numb
   if (!ref && ['no-run', 'cancelled', 'failure'].includes(initial.status)) return initial;
   const settings = config.projects[projectId].deliveryQueue;
   return waitForCi(config, { project: projectId, sha, pr: String(pr) }, message => { if (!progressQuiet()) process.stderr.write(message); }, {
-    discover: true, initial, ignoreRun: ['cancelled', 'failure'].includes(initial.status) ? initial.run!.id : undefined, intervalMs: settings.ciPollIntervalMs, timeoutMs: settings.ciWaitTimeoutMs,
+    discover: true, initial, onStarted: () => retryDisplacedRuns(config, projectId, sha), ignoreRun: ['cancelled', 'failure'].includes(initial.status) ? initial.run!.id : undefined, intervalMs: settings.ciPollIntervalMs, timeoutMs: settings.ciWaitTimeoutMs,
   });
+}
+
+function promoteQueuedCi(config: FactoryConfig, projectId: string, pr: number, sha: string, initial: ReturnType<typeof ci.ciSnapshot>, lane: 'ordinary' | 'candidate') {
+  if (lane === 'candidate' && initial.status === 'pending' && initial.run?.status === 'queued' && admitCiDispatch(config, projectId, pr, lane)) {
+    withIssueWriter(initial.repository!, pr, () => cancelPriorityRuns(config, projectId, pr, sha, lane));
+  }
 }

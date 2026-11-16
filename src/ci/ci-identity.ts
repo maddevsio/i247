@@ -41,3 +41,8 @@ function mergeCandidateTitle(env: NodeJS.ProcessEnv) {
   if (!pr || env.CANDIDATE_SHORT_SHA !== generated.candidate_short_sha) throw new Error('Merge candidate title mismatch');
   return generated;
 }
+
+/** Lane labels do not participate in the exact commit identity. */
+export function ciIdentityTitle(title: string) {
+  return title.replace(/ · (delivery|ordinary)$/, '');
+}

@@ -1,3 +1,4 @@
+import * as priority from '../../src/ci/ci-priority.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import * as boardCi from '../../src/board/board-ci.js';
 import { nativeGithubFixture } from './native-github-fixture.js';
@@ -50,6 +51,7 @@ export async function withQueueRoot(action: () => Promise<void>) {
 afterEach(() => { vi.useRealTimers(); });
 
 beforeEach(() => {
+  vi.spyOn(priority, 'cancelPriorityRuns').mockImplementation(() => {});
   queueState.config = configuration(); queueState.issues = new Map(); queueState.pulls = new Map(); queueState.behind = new Set(); queueState.branches = new Set(); queueState.merged = []; queueState.failure = ''; queueState.cleanBaseMerge = false; queueState.prepareMerge = false; queueState.rejectPush = false; queueState.currentPr = 1; queueState.advanceBase = false; queueState.liveBase = 'b'.repeat(40); queueState.parents = new Map(); queueState.dispatches = [];
   queueState.native = nativeGithubFixture('maddevsio/i247', number => queueState.issues.get(number)?.state);
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());

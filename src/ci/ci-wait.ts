@@ -4,11 +4,11 @@ import { reportCiFailure } from './ci-step-failure.js';
 import { defaultPolicy, type Policy } from '../config/policy.js';
 import { ciSnapshot } from './ci.js';
 
-/** Read-only bounded polling; no dispatches or retries of external writes. */
+/** Bounded polling; delivery callers own the optional queued/start actions. */
 export async function waitForCi(
   config: Parameters<typeof ciSnapshot>[0] & { policy?: Policy }, request: Parameters<typeof ciSnapshot>[1],
   progress: (message: string) => void,
-  options: { discover?: boolean; ignoreRun?: number; initial?: ReturnType<typeof ciSnapshot>; intervalMs?: number; timeoutMs?: number } = {},
+  options: { discover?: boolean; ignoreRun?: number; initial?: ReturnType<typeof ciSnapshot>; intervalMs?: number; timeoutMs?: number; onStarted?: () => void; untilStarted?: boolean; whileQueued?: (snapshot: ReturnType<typeof ciSnapshot>) => Promise<void> } = {},
 ) {
   const policy = request.project === undefined ? config.policy ?? defaultPolicy : config.projects![request.project].policy;
   const deadline = Date.now() + (options.timeoutMs ?? policy.ciWaitTimeoutMs);
@@ -19,6 +19,7 @@ export async function waitForCi(
   let selected = { ...request };
   const reported = new Set<string>();
   for (;;) {
+    if (notifyStarted(snapshot, options.onStarted, options.untilStarted)) return snapshot;
     reportAttempt(snapshot, progress, reported);
     reportCiFailure(snapshot, progress, reported);
     reportTestProgress(snapshot, progress, reported);
@@ -27,10 +28,8 @@ export async function waitForCi(
     if (terminalCandidate(snapshot, progress, options.discover)) return snapshot;
     if (snapshot.run) {
       selected = pinRun(selected, snapshot);
-      if (snapshot.run.status === 'queued') {
-        const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(snapshot.run.created_at)) / 1000));
-        progress(`CI queued ${seconds}s · ${snapshot.run.html_url}\n`);
-      }
+      const queued = reportQueued(snapshot, progress, options.whileQueued);
+      if (queued) await queued;
     }
     reportCiWait(snapshot);
     try { await new Promise(resolve => setTimeout(resolve, Math.min(interval, remaining))); }
@@ -64,4 +63,17 @@ function reportAttempt(snapshot: ReturnType<typeof ciSnapshot>, progress: (messa
   if (reported.has(key)) return;
   reported.add(key);
   progress(`CI run ${snapshot.run.id} · attempt ${snapshot.run.run_attempt} · ${snapshot.run.status}\n`);
+}
+
+function notifyStarted(snapshot: ReturnType<typeof ciSnapshot>, notify?: () => void, untilStarted = false) {
+  const started = snapshot.run !== null && (snapshot.jobs.some(job => job.status === 'in_progress') || snapshot.status === 'success');
+  if (started) notify?.();
+  return started && untilStarted;
+}
+
+function reportQueued(snapshot: ReturnType<typeof ciSnapshot>, progress: (message: string) => void, action?: (snapshot: ReturnType<typeof ciSnapshot>) => Promise<void>) {
+  if (snapshot.run!.status !== 'queued') return;
+  const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(snapshot.run!.created_at)) / 1000));
+  progress(`CI queued ${seconds}s · ${snapshot.run!.html_url}\n`);
+  return action?.(snapshot);
 }
