@@ -49,6 +49,15 @@ The last delivered change's owner fixes a failed main conformance phase.
 
 ## Configured local verification
 
+Local `make quick`, `make check`, `npm test` and `npm run conformance` wait
+before expensive work when host load5 exceeds the effective
+`projects.i247.sensors.host-load.thresholds` load5 policy. The nearest `i247.yaml`
+is used unless `CONFIG` selects another file; operational overrides apply.
+Admission prints one waiting line, samples every 30 seconds and fails after
+ten minutes so the caller can retry. `CI=true`, unavailable load and missing or
+disabled load5 policy skip admission. File-filtered test/conformance runs bypass
+it; Vitest parses the filters, so option values do not count as file filters.
+
 Project `ci.localCheck` selects `full` (`make check`) or `quick`
 (see [schema defaults](configuration.md#generated-schema-defaults))
 (`make quick`) before pushing. Exact-head CI must always pass full `make check`

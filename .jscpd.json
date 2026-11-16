@@ -48,7 +48,8 @@
       "**/vitest.conformance.config.ts",
       "**/tests/fixtures/conformance/transport.mjs",
       "**/tests/fixtures/conformance/process.mjs",
-      "**/commands/*/entry.ts"
+      "**/commands/*/entry.ts",
+      "**/local-check-main.ts"
     ]
   }
 }
