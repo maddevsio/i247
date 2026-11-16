@@ -39,5 +39,5 @@ docs docs-refresh: node_modules/.package-lock.json
 # Override BINDIR for an isolated install or a different directory already on PATH.
 BINDIR ?=
 .PHONY: install
-install: setup build
+install: build
 	@node --experimental-strip-types --input-type=module -e 'import { installCli } from "./src/runtime/install-cli.ts"; console.log(installCli(process.cwd(), process.argv[1]))' "$(BINDIR)"

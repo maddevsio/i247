@@ -1,3 +1,4 @@
+import * as operational from '../../src/config/operational-values.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
@@ -11,7 +12,10 @@ afterEach(() => vi.restoreAllMocks());
 
 it('dry-runs tracked i247 quota digests and supervisor alerts at the configured threshold', async () => {
   // Read tracked structure only: no live operational store, network or T3 process.
-  const config = readTrackedConfig('i247.yaml');
+  const config = operational.applyOperational(readTrackedConfig('i247.yaml'), 'i247', {
+    'supervisor.threadId': 'test-supervisor', 'scheduling.threads': { supervisor: 'test-supervisor', coordinator: 'test-coordinator' },
+    'sensors.startup-friction.command': ['test-observer'],
+  });
   const directory = temporaryDirectory('schedule-i247-');
   config.projects.i247.root = directory.path;
   const send = vi.fn();

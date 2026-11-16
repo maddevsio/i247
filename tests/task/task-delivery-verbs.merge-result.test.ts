@@ -19,7 +19,7 @@ function candidate(short = false) {
   assign(); review(); assign('acceptor'); decide(); assign('business'); decide('business');
   f.pull.draft = false;
   f.config.projects.example.delivery = { ...f.config.projects.example.delivery, freshness: 'merge-result' };
-  settings.delivery = f.config.projects.example.delivery;
+  settings.delivery = { freshness: 'merge-result' };
   const merge = 'c'.repeat(40), actual = 'e'.repeat(40), base = data.previousSha;
   f.pull.base.sha = base;
   f.pull.merge_commit_sha = merge;

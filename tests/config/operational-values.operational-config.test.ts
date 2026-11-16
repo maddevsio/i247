@@ -268,3 +268,19 @@ it('lets the supervisor tune each configured sinking threshold without changing 
   expect(configFile.loadConfig(s.file).projects.example.tasks.stall).toEqual({ afterHours: 2, ownReturns: 2, externalReturns: 2 });
   expect(fs.readFileSync(s.file, 'utf8')).toBe(tracked);
 });
+
+it('loads missing tracked bindings from the file driver and reports sources without inventing absent values', () => {
+  const s = scenario();
+  s.config.projects.example.supervisor = {};
+  delete s.config.projects.example.deliveryAuthority!.threadId;
+  delete s.config.projects.example.tasks.maxActive;
+  s.config.projects.example.scheduling = { command: ['t3'], senderTag: '[test]', threads: {}, schedules: {} };
+  fs.writeFileSync(s.file, yaml.stringify(s.config));
+  fs.writeFileSync(s.store, yaml.stringify({ 'supervisor.threadId': 'active-supervisor', 'scheduling.threads': { coordinator: 'replacement' } }));
+  expect(configFile.loadConfig(s.file).projects.example.scheduling!.threads.coordinator).toBe('replacement');
+  const output: string[] = [];
+  runCli(['config', 'show', '--config', s.file, '--project', 'example', '--format', 'json'], text => output.push(text));
+  const rows = JSON.parse(output[0]).values;
+  expect(rows).toContainEqual({ key: 'supervisor.threadId', value: 'active-supervisor', source: 'file' });
+  expect(rows.some((row: { key: string }) => row.key === 'deliveryAuthority.threadId' || row.key === 'tasks.maxActive')).toBe(false);
+});
