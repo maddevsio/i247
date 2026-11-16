@@ -1,5 +1,6 @@
 import * as checkout from '../../src/task/task-checkout.js';
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { vi, afterEach } from 'vitest';
 import { nativeGithubFixture } from './native-github-fixture.js';
@@ -27,7 +28,8 @@ export function githubFixture() {
   vi.spyOn(checkout, 'releaseTaskCheckouts').mockImplementation(() => {});
   vi.spyOn(checkout, 'bindTaskCheckout').mockImplementation(() => {});
   const config = configuration();
-  const temp = temporaryDirectory('github-native-'); cleanupFixtures.push(temp.remove);
+  // Transport is mocked; retain real file semantics without durable host-disk latency.
+  const temp = temporaryDirectory('github-native-', existsSync('/dev/shm') ? '/dev/shm' : undefined); cleanupFixtures.push(temp.remove);
   config.projects.example.root = temp.path; config.projects.example.context = {};
   config.projects.example.githubReadiness!.taskDefaults!.outcomes = [{ id: 'SCOPE', meaning: 'Bounded proof', source: 'result', next: 'Owner supplies proof', requiredForDelivery: true }];
   const issues = new Map<number, { number: number; body: string; html_url: string; title: string; updated_at: string; state: string; labels: { name: string }[] }>();
