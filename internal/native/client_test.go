@@ -122,3 +122,40 @@ func TestNativeClientObservationFailures(t *testing.T) {
 		}
 	}
 }
+
+func failCanonicalAt(call int, failure error) func(string) (string, error) {
+	calls := 0
+	return func(repository string) (string, error) {
+		calls++
+		if calls == call {
+			return "", failure
+		}
+		return repository, nil
+	}
+}
+
+func failedCollection[T any](failure error) Collector[T] {
+	return func(context.Context, func(context.Context, *string) (Connection[T], error)) ([]T, error) {
+		return nil, failure
+	}
+}
+
+func assertInvalidShape(t *testing.T, validate func(jsonValue) bool, inputs ...string) {
+	t.Helper()
+	for _, input := range inputs {
+		value, err := parseDomainJSON([]byte(input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if validate(value) {
+			t.Fatalf("invalid observation accepted: %s", input)
+		}
+	}
+}
+
+func requireNativeRefusal(t *testing.T, err error, reason string) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), reason) {
+		t.Fatalf("expected refusal containing %q, got %v", reason, err)
+	}
+}

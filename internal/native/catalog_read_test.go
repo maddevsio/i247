@@ -74,19 +74,15 @@ func TestNativeCatalogObservationFailures(t *testing.T) {
 			t.Fatalf("unavailable catalog accepted: %s", raw)
 		}
 	}
-	client = scriptedClient(t)
-	client.Fields = func(context.Context, func(context.Context, *string) (Connection[CatalogField], error)) ([]CatalogField, error) {
-		return nil, failure
-	}
-	if _, err := client.ReadCatalog(context.Background(), "maddevsio/i247", catalogResponse(t)); !errors.Is(err, failure) {
-		t.Fatal(err)
-	}
-	client = scriptedClient(t)
-	client.Types = func(context.Context, func(context.Context, *string) (Connection[CatalogType], error)) ([]CatalogType, error) {
-		return nil, failure
-	}
-	if _, err := client.ReadCatalog(context.Background(), "maddevsio/i247", catalogResponse(t)); !errors.Is(err, failure) {
-		t.Fatal(err)
+	for _, configure := range []func(*Client){
+		func(c *Client) { c.Fields = failedCollection[CatalogField](failure) },
+		func(c *Client) { c.Types = failedCollection[CatalogType](failure) },
+	} {
+		client = scriptedClient(t)
+		configure(&client)
+		if _, err := client.ReadCatalog(context.Background(), "maddevsio/i247", catalogResponse(t)); !errors.Is(err, failure) {
+			t.Fatal(err)
+		}
 	}
 	client = scriptedClient(t, nativeStep{failure: failure})
 	client.Fields = scheduledPages[CatalogField](stringValue("next"))
@@ -112,22 +108,6 @@ func TestNativeCatalogDefinitionRefusals(t *testing.T) {
 }
 
 func TestNativeCatalogFieldSchema(t *testing.T) {
-	for _, raw := range []string{`{}`, `{"__typename":"Other","id":false}`, `{"__typename":"Other","options":null}`, `{"__typename":"Other","options":[{}]}`} {
-		value, err := parseDomainJSON([]byte(raw))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if catalogFieldShape(value) {
-			t.Fatalf("bad catalog field accepted: %s", raw)
-		}
-	}
-	for _, raw := range []string{`{}`, `{"id":"T","name":"Task"}`} {
-		value, err := parseDomainJSON([]byte(raw))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if catalogTypeShape(value) {
-			t.Fatalf("bad issue type accepted: %s", raw)
-		}
-	}
+	assertInvalidShape(t, catalogFieldShape, `{}`, `{"__typename":"Other","id":false}`, `{"__typename":"Other","options":null}`, `{"__typename":"Other","options":[{}]}`)
+	assertInvalidShape(t, catalogTypeShape, `{}`, `{"id":"T","name":"Task"}`)
 }

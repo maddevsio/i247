@@ -28,9 +28,8 @@ func TestNativeAdmission(t *testing.T) {
 		t.Fatal("missing type admitted")
 	}
 	issue.State = "CLOSED"
-	if _, err := RequireDependencies(issue); err == nil || !strings.Contains(err.Error(), "Only open") {
-		t.Fatalf("closed issue admitted: %v", err)
-	}
+	_, closedError := RequireDependencies(issue)
+	requireNativeRefusal(t, closedError, "Only open")
 }
 
 func TestNativePriorityValue(t *testing.T) {

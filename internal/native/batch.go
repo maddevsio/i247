@@ -47,11 +47,7 @@ func (client Client) PublishBatch(ctx context.Context, plan Plan) error {
 	completed := map[string]bool{}
 	for _, key := range final.keys {
 		operation := final.operations[key]
-		issue, err := client.observeTarget(ctx, plan, operation)
-		if err != nil {
-			return err
-		}
-		value, err := operationValue(issue, operation)
+		value, err := client.observeOperationValue(ctx, plan, operation)
 		if err != nil {
 			return err
 		}
@@ -77,11 +73,11 @@ func (client Client) PublishBatch(ctx context.Context, plan Plan) error {
 func (client Client) verifyBatch(ctx context.Context, plan Plan, final finalNativeOperations) error {
 	for _, key := range final.keys {
 		operation := final.operations[key]
-		issue, err := client.observeTarget(ctx, plan, operation)
+		value, err := client.observeOperationValue(ctx, plan, operation)
 		if err != nil {
 			return err
 		}
-		state, err := OperationState(issue, operation)
+		state, err := nativeOperationState(value, operation)
 		if err != nil {
 			return err
 		}
@@ -117,4 +113,12 @@ func (client Client) observeTarget(ctx context.Context, plan Plan, operation Ope
 		return Issue{}, err
 	}
 	return client.ReadIssue(ctx, target.Repository, target.Number)
+}
+
+func (client Client) observeOperationValue(ctx context.Context, plan Plan, operation Operation) (Optional[string], error) {
+	issue, err := client.observeTarget(ctx, plan, operation)
+	if err != nil {
+		return Optional[string]{}, err
+	}
+	return operationValue(issue, operation)
 }

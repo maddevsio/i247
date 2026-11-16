@@ -20,13 +20,11 @@ func TestNativeIdentityAndAliasBoundaries(t *testing.T) {
 	if got, err := client.InRepository("maddevsio/i247", reference); err != nil || !got {
 		t.Fatalf("alias identity: %v %v", got, err)
 	}
-	reference.URL = "https://github.com/maddevsio/i247/issues/2"
-	if got, err := client.InRepository("maddevsio/i247", reference); err != nil || got {
-		t.Fatalf("wrong number: %v %v", got, err)
-	}
-	reference.URL = "https://github.com/maddevsio/i247/pull/1"
-	if got, err := client.InRepository("maddevsio/i247", reference); err != nil || got {
-		t.Fatalf("wrong resource: %v %v", got, err)
+	for _, address := range []string{"https://github.com/maddevsio/i247/issues/2", "https://github.com/maddevsio/i247/pull/1"} {
+		reference.URL = address
+		if got, err := client.InRepository("maddevsio/i247", reference); err != nil || got {
+			t.Fatalf("wrong resource identity %s: %v %v", address, got, err)
+		}
 	}
 	reference = observedNativeIssue().Reference
 	if err := client.AssertIdentity("foreign/repo", 1, reference); err == nil {
@@ -37,14 +35,7 @@ func TestNativeIdentityAndAliasBoundaries(t *testing.T) {
 	if err := client.AssertIdentity("maddevsio/i247", 1, reference); !errors.Is(err, failure) {
 		t.Fatalf("observed identity error: %v", err)
 	}
-	calls := 0
-	client.CanonicalRepository = func(value string) (string, error) {
-		calls++
-		if calls == 2 {
-			return "", failure
-		}
-		return value, nil
-	}
+	client.CanonicalRepository = failCanonicalAt(2, failure)
 	if _, err := client.InRepository("maddevsio/i247", reference); !errors.Is(err, failure) {
 		t.Fatalf("expected identity error: %v", err)
 	}

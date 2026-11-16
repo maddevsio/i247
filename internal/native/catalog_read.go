@@ -35,19 +35,11 @@ func (client Client) ReadCatalog(ctx context.Context, repository string, observe
 			return Catalog{}, fmt.Errorf("observe native catalog: %w", err)
 		}
 	}
-	initialFields, err := catalogObservation[CatalogField](observed, "issueFields", catalogFieldShape)
+	fields, err := readCatalogPart(ctx, client, owner, observed, "issueFields", "__typename ... on IssueFieldSingleSelect{id name options{id name}}", client.Fields, catalogFieldShape)
 	if err != nil {
 		return Catalog{}, err
 	}
-	initialTypes, err := catalogObservation[CatalogType](observed, "issueTypes", catalogTypeShape)
-	if err != nil {
-		return Catalog{}, err
-	}
-	fields, err := catalogPages(ctx, client, owner, "issueFields", "__typename ... on IssueFieldSingleSelect{id name options{id name}}", initialFields, client.Fields, catalogFieldShape)
-	if err != nil {
-		return Catalog{}, err
-	}
-	types, err := catalogPages(ctx, client, owner, "issueTypes", "id name isEnabled", initialTypes, client.Types, catalogTypeShape)
+	types, err := readCatalogPart(ctx, client, owner, observed, "issueTypes", "id name isEnabled", client.Types, catalogTypeShape)
 	if err != nil {
 		return Catalog{}, err
 	}
@@ -88,13 +80,14 @@ func catalogObservation[T any](raw json.RawMessage, key string, validate func(js
 	return result, nil
 }
 
-func catalogPages[T any](ctx context.Context, client Client, owner, key, selection string, initial Connection[T], collect Collector[T], validate func(jsonValue) bool) ([]T, error) {
-	return collect(ctx, func(ctx context.Context, cursor *string) (Connection[T], error) {
-		if cursor == nil {
-			return initial, nil
-		}
+func readCatalogPart[T any](ctx context.Context, client Client, owner string, raw json.RawMessage, key, selection string, collect Collector[T], validate func(jsonValue) bool) ([]T, error) {
+	initial, err := catalogObservation[T](raw, key, validate)
+	if err != nil {
+		return nil, err
+	}
+	return collectContinuation(ctx, collect, initial, func(ctx context.Context, cursor string) (Connection[T], error) {
 		query := "query($owner:String!,$cursor:String!){organization(login:$owner){" + key + "(first:10,after:$cursor){nodes{" + selection + "} pageInfo{hasNextPage endCursor}}} " + rateLimitSelection + "}"
-		raw, err := client.API.GraphQL(ctx, query, map[string]any{"owner": owner, "cursor": *cursor}, false)
+		raw, err := client.API.GraphQL(ctx, query, map[string]any{"owner": owner, "cursor": cursor}, false)
 		if err != nil {
 			return Connection[T]{}, fmt.Errorf("observe native catalog page: %w", err)
 		}

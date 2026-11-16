@@ -65,14 +65,7 @@ func TestNativeBatchErrorsAndVerification(t *testing.T) {
 		t.Fatal("unbound target admitted")
 	}
 	client := scriptedClient(t, nativeTypeRead(t, "T1"))
-	calls := 0
-	client.CanonicalRepository = func(value string) (string, error) {
-		calls++
-		if calls == 5 {
-			return "", failure
-		}
-		return value, nil
-	}
+	client.CanonicalRepository = failCanonicalAt(5, failure)
 	if err := client.PublishBatch(context.Background(), plan); !errors.Is(err, failure) {
 		t.Fatalf("pre-write scope recheck failure: %v", err)
 	}

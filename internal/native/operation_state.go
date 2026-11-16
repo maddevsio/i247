@@ -8,6 +8,10 @@ func OperationState(issue Issue, operation Operation) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return nativeOperationState(current, operation)
+}
+
+func nativeOperationState(current Optional[string], operation Operation) (string, error) {
 	if sameValue(optionalPointer(current), operation.To) {
 		return "done", nil
 	}

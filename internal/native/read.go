@@ -28,18 +28,12 @@ func (client Client) issueNode(ctx context.Context, repository string, number in
 
 // ReadIssue obtains and completes all native hierarchy, dependency and field evidence.
 func (client Client) ReadIssue(ctx context.Context, repository string, number int) (Issue, error) {
-	raw, err := client.issueNode(ctx, repository, number, IssueSelection)
-	if err != nil {
-		return Issue{}, err
-	}
-	issue, err := DecodeIssue(raw)
-	if err != nil {
-		return Issue{}, err
-	}
-	if err := client.AssertIdentity(repository, number, issue.Reference); err != nil {
-		return Issue{}, err
-	}
-	return client.CompleteIssue(ctx, issue)
+	return readIssueProjection(ctx, client, repository, number, IssueSelection, DecodeIssue, func(issue Issue) (Issue, error) {
+		if err := client.AssertIdentity(repository, number, issue.Reference); err != nil {
+			return Issue{}, err
+		}
+		return client.CompleteIssue(ctx, issue)
+	})
 }
 
 // CompleteIssue follows initial snapshot continuations and rejects duplicate relations.
@@ -72,12 +66,9 @@ func (client Client) CompleteIssue(ctx context.Context, issue Issue) (Issue, err
 }
 
 func completeConnection[T any](ctx context.Context, client Client, id, key, selection string, initial Connection[T], collect Collector[T], validate func(jsonValue) bool) (Connection[T], error) {
-	nodes, err := collect(ctx, func(ctx context.Context, cursor *string) (Connection[T], error) {
-		if cursor == nil {
-			return initial, nil
-		}
+	nodes, err := collectContinuation(ctx, collect, initial, func(ctx context.Context, cursor string) (Connection[T], error) {
 		query := "query($id:ID!,$cursor:String!){node(id:$id){... on Issue{" + key + "(first:5,after:$cursor){nodes{" + selection + "} " + pageSelection + "}}} " + rateLimitSelection + "}"
-		response, err := queryNative[struct{ Node map[string]json.RawMessage }](ctx, client, query, map[string]any{"id": id, "cursor": *cursor}, false)
+		response, err := queryNative[struct{ Node map[string]json.RawMessage }](ctx, client, query, map[string]any{"id": id, "cursor": cursor}, false)
 		if err != nil {
 			return Connection[T]{}, err
 		}
@@ -98,4 +89,27 @@ func repositoryParts(repository string) (string, string, error) {
 		return "", "", fmt.Errorf("native repository must be owner/name")
 	}
 	return parts[0], parts[1], nil
+}
+
+func readIssueProjection[T any](ctx context.Context, client Client, repository string, number int, selection string, decode func(json.RawMessage) (T, error), complete func(T) (T, error)) (T, error) {
+	raw, err := client.issueNode(ctx, repository, number, selection)
+	if err != nil {
+		var empty T
+		return empty, err
+	}
+	value, err := decode(raw)
+	if err != nil {
+		var empty T
+		return empty, err
+	}
+	return complete(value)
+}
+
+func collectContinuation[T any](ctx context.Context, collect Collector[T], initial Connection[T], fetch func(context.Context, string) (Connection[T], error)) ([]T, error) {
+	return collect(ctx, func(ctx context.Context, cursor *string) (Connection[T], error) {
+		if cursor == nil {
+			return initial, nil
+		}
+		return fetch(ctx, *cursor)
+	})
 }

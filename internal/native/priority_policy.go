@@ -116,7 +116,7 @@ func DeliveryBlocker(priorities []PriorityDefinition, option Optional[string], i
 	if err != nil {
 		return Optional[string]{}, err
 	}
-	if policy.Present && enabled(policy.Value.BlocksOtherDeliveries) {
+	if blocksDelivery(policy) {
 		return Optional[string]{}, nil
 	}
 	var blockers []string
@@ -124,15 +124,11 @@ func DeliveryBlocker(priorities []PriorityDefinition, option Optional[string], i
 		if issue.State != "OPEN" {
 			continue
 		}
-		value, err := Priority(issue, fieldID)
+		observed, err := issuePriorityPolicy(issue, fieldID, priorities)
 		if err != nil {
 			return Optional[string]{}, err
 		}
-		observed, err := PriorityPolicy(priorities, value)
-		if err != nil {
-			return Optional[string]{}, err
-		}
-		if observed.Present && enabled(observed.Value.BlocksOtherDeliveries) {
+		if blocksDelivery(observed) {
 			blockers = append(blockers, "#"+strconv.Itoa(issue.Number))
 		}
 	}
@@ -143,3 +139,15 @@ func DeliveryBlocker(priorities []PriorityDefinition, option Optional[string], i
 }
 
 func enabled(value *bool) bool { return value != nil && *value }
+
+func issuePriorityPolicy(issue PriorityIssue, fieldID string, priorities []PriorityDefinition) (Optional[RankedPriority], error) {
+	option, err := Priority(issue, fieldID)
+	if err != nil {
+		return Optional[RankedPriority]{}, err
+	}
+	return PriorityPolicy(priorities, option)
+}
+
+func blocksDelivery(policy Optional[RankedPriority]) bool {
+	return policy.Present && enabled(policy.Value.BlocksOtherDeliveries)
+}

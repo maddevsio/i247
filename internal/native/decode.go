@@ -8,12 +8,9 @@ import (
 
 // DecodeIssue validates a native issue projection from a composed GraphQL snapshot.
 func DecodeIssue(raw json.RawMessage) (Issue, error) {
-	value, err := parseDomainJSON(raw)
+	value, err := validatedPriority(raw, "native issue observation invalid")
 	if err != nil {
 		return Issue{}, err
-	}
-	if !priorityShape(value) {
-		return Issue{}, fmt.Errorf("native issue observation invalid")
 	}
 	parent, parentPresent := jsonProperty(value, "parent")
 	kind, typePresent := jsonProperty(value, "issueType")
@@ -31,14 +28,21 @@ func DecodeIssue(raw json.RawMessage) (Issue, error) {
 
 // DecodePriorityIssue validates the narrow projection without unrelated collections.
 func DecodePriorityIssue(raw json.RawMessage) (PriorityIssue, error) {
-	value, err := parseDomainJSON(raw)
-	if err != nil {
+	if _, err := validatedPriority(raw, "native priority observation invalid"); err != nil {
 		return PriorityIssue{}, err
 	}
-	if !priorityShape(value) {
-		return PriorityIssue{}, fmt.Errorf("native priority observation invalid")
-	}
 	return decodeNative[PriorityIssue](raw)
+}
+
+func validatedPriority(raw json.RawMessage, reason string) (jsonValue, error) {
+	value, err := parseDomainJSON(raw)
+	if err != nil {
+		return jsonValue{}, err
+	}
+	if !priorityShape(value) {
+		return jsonValue{}, fmt.Errorf("%s", reason)
+	}
+	return value, nil
 }
 
 func priorityShape(value jsonValue) bool {

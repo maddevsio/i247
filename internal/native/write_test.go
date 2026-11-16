@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/maddevsio/i247/internal/fault"
@@ -99,9 +98,8 @@ func TestApplyNativeRelationChecksPeerScope(t *testing.T) {
 		t.Fatalf("relation mutation: %v %v", changed, err)
 	}
 	client = scriptedClient(t, issueStep(t, observedNativeIssue()), peerStep(t, "foreign/repo"))
-	if _, err := client.ApplyOperation(context.Background(), "maddevsio/i247", 1, operation); err == nil || !strings.Contains(err.Error(), "outside") {
-		t.Fatalf("foreign relation accepted: %v", err)
-	}
+	_, outsideError := client.ApplyOperation(context.Background(), "maddevsio/i247", 1, operation)
+	requireNativeRefusal(t, outsideError, "outside")
 }
 
 func TestNativePeerScopeRefusals(t *testing.T) {
@@ -125,14 +123,7 @@ func TestNativePeerScopeRefusals(t *testing.T) {
 		t.Fatal("unproven peer identity accepted")
 	}
 	client = scriptedClient(t, peerStep(t, "maddevsio/i247"))
-	calls := 0
-	client.CanonicalRepository = func(value string) (string, error) {
-		calls++
-		if calls == 2 {
-			return "", failure
-		}
-		return value, nil
-	}
+	client.CanonicalRepository = failCanonicalAt(2, failure)
 	if err := client.requireLocalPeer(context.Background(), "maddevsio/i247", operation); !errors.Is(err, failure) {
 		t.Fatal(err)
 	}

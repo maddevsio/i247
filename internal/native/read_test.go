@@ -63,16 +63,11 @@ func TestNativeReadRefusals(t *testing.T) {
 	if _, err := client.ReadIssue(context.Background(), "maddevsio/i247", 1); err == nil {
 		t.Fatal("wrong issue admitted")
 	}
-	client = scriptedClient(t, nativeStep{response: nativeResponse(t, "repository", map[string]any{"issue": nil})})
-	if _, err := client.ReadIssue(context.Background(), "maddevsio/i247", 1); err == nil {
-		t.Fatal("unavailable issue admitted")
-	}
+
 	failure := errors.New("pagination unavailable")
 	issue = observedNativeIssue()
 	client = scriptedClient(t, issueStep(t, issue))
-	client.References = func(context.Context, func(context.Context, *string) (Connection[Reference], error)) ([]Reference, error) {
-		return nil, failure
-	}
+	client.References = failedCollection[Reference](failure)
 	if _, err := client.ReadIssue(context.Background(), "maddevsio/i247", 1); !errors.Is(err, failure) {
 		t.Fatalf("collection failure: %v", err)
 	}
@@ -81,9 +76,7 @@ func TestNativeReadRefusals(t *testing.T) {
 	if _, err := client.CompleteIssue(context.Background(), issue); err == nil {
 		t.Fatal("duplicated relations admitted")
 	}
-	client.Values = func(context.Context, func(context.Context, *string) (Connection[FieldValue], error)) ([]FieldValue, error) {
-		return nil, failure
-	}
+	client.Values = failedCollection[FieldValue](failure)
 	if _, err := client.CompleteIssue(context.Background(), observedNativeIssue()); !errors.Is(err, failure) {
 		t.Fatalf("field failure: %v", err)
 	}
@@ -148,14 +141,9 @@ func TestNativePriorityReadFailures(t *testing.T) {
 	if _, err := client.ReadPriorityIssue(context.Background(), "maddevsio/i247", 1); !errors.Is(err, failure) {
 		t.Fatal(err)
 	}
-	client = scriptedClient(t, nativeStep{response: nativeResponse(t, "repository", map[string]any{"issue": nil})})
-	if _, err := client.ReadPriorityIssue(context.Background(), "maddevsio/i247", 1); err == nil {
-		t.Fatal("unavailable priority issue accepted")
-	}
+
 	client = scriptedClient(t, issueStep(t, observedNativeIssue()))
-	client.Values = func(context.Context, func(context.Context, *string) (Connection[FieldValue], error)) ([]FieldValue, error) {
-		return nil, failure
-	}
+	client.Values = failedCollection[FieldValue](failure)
 	if _, err := client.ReadPriorityIssue(context.Background(), "maddevsio/i247", 1); !errors.Is(err, failure) {
 		t.Fatal(err)
 	}
@@ -166,5 +154,18 @@ func TestNativeContinuationMissingProjection(t *testing.T) {
 	client.References = scheduledPages[Reference](stringValue("next"))
 	if _, err := client.CompleteIssue(context.Background(), observedNativeIssue()); err == nil {
 		t.Fatal("missing continuation projection accepted")
+	}
+}
+
+func TestNativeMissingIssueProjection(t *testing.T) {
+	for _, priority := range []bool{false, true} {
+		client := scriptedClient(t, nativeStep{response: nativeResponse(t, "repository", map[string]any{"issue": nil})})
+		var err error
+		if priority {
+			_, err = client.ReadPriorityIssue(context.Background(), "maddevsio/i247", 1)
+		} else {
+			_, err = client.ReadIssue(context.Background(), "maddevsio/i247", 1)
+		}
+		requireNativeRefusal(t, err, "observation invalid")
 	}
 }

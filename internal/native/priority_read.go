@@ -49,15 +49,10 @@ func (client Client) ReadPriorities(ctx context.Context, repository string) ([]P
 
 // ReadPriorityIssue preserves closed-issue observations for exact candidate checks.
 func (client Client) ReadPriorityIssue(ctx context.Context, repository string, number int) (PriorityIssue, error) {
-	raw, err := client.issueNode(ctx, repository, number, prioritySelection)
-	if err != nil {
-		return PriorityIssue{}, err
+	complete := func(issue PriorityIssue) (PriorityIssue, error) {
+		return client.completePriority(ctx, repository, number, issue)
 	}
-	issue, err := DecodePriorityIssue(raw)
-	if err != nil {
-		return PriorityIssue{}, err
-	}
-	return client.completePriority(ctx, repository, number, issue)
+	return readIssueProjection(ctx, client, repository, number, prioritySelection, DecodePriorityIssue, complete)
 }
 
 func (client Client) completePriority(ctx context.Context, repository string, number int, issue PriorityIssue) (PriorityIssue, error) {

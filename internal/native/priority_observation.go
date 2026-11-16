@@ -23,11 +23,7 @@ func (client Client) ObservePriorityPolicies(ctx context.Context, repository str
 	}
 	result := make([]PolicyIssue, 0, len(issues))
 	for _, issue := range issues {
-		option, err := Priority(issue, catalog.Field.ID)
-		if err != nil {
-			return nil, err
-		}
-		policy, err := PriorityPolicy(priorities, option)
+		policy, err := issuePriorityPolicy(issue, catalog.Field.ID, priorities)
 		if err != nil {
 			return nil, err
 		}
@@ -71,11 +67,11 @@ func (client Client) ObserveDeliveryBlocker(ctx context.Context, repository stri
 	if err != nil {
 		return Optional[string]{}, err
 	}
-	policy, err := PriorityPolicy(priorities, option)
-	if err != nil {
-		return Optional[string]{}, err
+	policy, policyError := PriorityPolicy(priorities, option)
+	if policyError != nil {
+		return Optional[string]{}, policyError
 	}
-	if policy.Present && enabled(policy.Value.BlocksOtherDeliveries) {
+	if blocksDelivery(policy) {
 		return Optional[string]{}, nil
 	}
 	issues, err := client.ReadPriorities(ctx, repository)
