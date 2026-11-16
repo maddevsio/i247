@@ -36,15 +36,15 @@ function policy(thresholds = [{ path: 'load5', above: 15 }], enabled = true) {
 }
 
 it('reads effective configured thresholds and skips unavailable load', async () => {
-  policy([{ path: 'cpus', above: 2 }, { path: 'load5', above: 15 }, { path: 'load5', above: 20 }]);
-  vi.spyOn(hostLoadSensor, 'read').mockReturnValueOnce({ load5: 16, cpus: 8 }).mockReturnValue({ load5: 15, cpus: 8 });
+  policy([{ path: 'cpuPercent', above: 1 }, { path: 'cpus', above: 2 }, { path: 'load5', above: 15 }, { path: 'load5', above: 20 }]);
+  vi.spyOn(hostLoadSensor, 'read').mockReturnValueOnce({ load5: 16, cpus: 8, cpuPercent: null, cpuIntervalMs: null }).mockReturnValue({ load5: 15, cpus: 8, cpuPercent: null, cpuIntervalMs: null });
   const log = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const waiting = waitForLocalLoad({ CONFIG: '/explicit/config.yaml' });
   await waiting;
   expect(loadConfig).toHaveBeenCalledWith('/explicit/config.yaml');
   expect(log).toHaveBeenCalledWith('waiting for host load 16/15\n');
   for (const load5 of [null, NaN]) {
-    vi.mocked(hostLoadSensor.read).mockReturnValue({ load5, cpus: 8 });
+    vi.mocked(hostLoadSensor.read).mockReturnValue({ load5, cpus: 8, cpuPercent: null, cpuIntervalMs: null });
     await waitForLocalLoad({});
   }
   vi.mocked(hostLoadSensor.read).mockImplementation(() => { throw new Error('unreadable'); });
@@ -74,7 +74,7 @@ it('uses the process environment for ordinary entry calls', async () => {
 
 it('gates both full test routes before build while targeted file runs bypass admission', async () => {
   policy();
-  vi.spyOn(hostLoadSensor, 'read').mockReturnValue({ load5: null, cpus: 8 });
+  vi.spyOn(hostLoadSensor, 'read').mockReturnValue({ load5: null, cpus: 8, cpuPercent: null, cpuIntervalMs: null });
   vi.mocked(spawnSync).mockReturnValue({ status: 0 } as ReturnType<typeof spawnSync>);
   for (const mode of ['test', 'conformance']) {
     expect(await localCheck([mode], {})).toBe(0);

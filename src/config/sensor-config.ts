@@ -8,7 +8,7 @@ export const sensorConfigSchema = z.strictObject({
   windowDays: z.number().finite().positive().optional().meta({ operational: true }).describe('Delivery-waste observation window in days (default 1).'),
   command: z.array(z.string().min(1)).min(1).optional().describe('Command argv producing a JSON object; executed without a shell in the project root.'),
   thresholds: z.array(z.strictObject({
-    path: z.string().min(1).describe('Dot-separated numeric data field.'),
+    path: z.string().min(1).describe('Dot-separated numeric data field. Host-load: load5 = five-minute runnable/waiting load (not percent), cpus = logical CPU count, cpuPercent = busy OS CPU counter delta percent (0–100) over cpuIntervalMs milliseconds; disk.availableBytes/disk.totalBytes = bytes, disk.availablePercent = percent available to the process at disk.observedAt for disk.path; null values never cross.'),
     above: z.number().finite().describe('Signal when the observed value exceeds this threshold.'),
   })).default([]).meta({ operational: true }).describe('Act-now thresholds.'),
 }).describe('Built-in overrides or a command sensor.');

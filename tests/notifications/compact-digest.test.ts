@@ -25,5 +25,5 @@ it('keeps unavailable sensors and host-load summaries in their own named section
   report.sensors[0].id = 'host-load';
   report.sensors[0].status = 'observed';
   report.sensors[0].data = { load5: 2, cpus: 4 };
-  expect(compactDigest(report)).toBe('host load 2.0 / 4 CPU\n');
+  expect(compactDigest(report)).toBe('host load 2.0 (5m) / 4 CPU; CPU: unknown\n');
 });
