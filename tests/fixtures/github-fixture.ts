@@ -24,6 +24,7 @@ export function canonicalState(number = 8): BodyState {
 }
 
 export function githubFixture() {
+  vi.spyOn(checkout, 'releaseTaskCheckouts').mockImplementation(() => {});
   vi.spyOn(checkout, 'bindTaskCheckout').mockImplementation(() => {});
   const config = configuration();
   const temp = temporaryDirectory('github-native-'); cleanupFixtures.push(temp.remove);
