@@ -10,7 +10,7 @@ export function readTrackedConfig(path: string): FactoryConfig {
     return parseConfig(parse(readFileSync(path, 'utf8')), dirname(resolve(path)));
   } catch (error) {
     if (error instanceof YAMLParseError) configProblem('$', `Invalid config: ${error.message}; fix YAML in ${path}`, 'Valid YAML configuration', 'version: 1');
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') configProblem('$', `Config file not found: ${path}; set CONFIG to an existing configuration file`, 'An existing configuration file', 'config/i247.yaml');
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') configProblem('$', `Config file not found: ${path}; set CONFIG to an existing configuration file`, 'An existing configuration file', 'i247.yaml');
     throw error;
   }
 }

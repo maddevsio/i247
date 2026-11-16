@@ -8,7 +8,7 @@ import type { BodyState } from '../../src/github/github-body.js';
 
 const later = '2026-11-10T21:00:00.000Z';
 const after = '2026-11-10T22:00:00.000Z';
-const limits = { ownReturns: 2, externalReturns: 2, ageHours: 6 };
+const limits = { ownReturns: 2, externalReturns: 2, afterHours: 6 };
 function decision(state: BodyState, id: string, verdict: 'passed' | 'failed' | 'blocked', at = later, sha = 'a'.repeat(40)) {
 state.decisions.push({ id, pr: 17, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer', sessionId: 'reviewer', sha,
   requirementsHash: state.requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict, evidence: [state.issue], reason: 'Review', at, revokedAt: null });
@@ -20,8 +20,8 @@ it('keeps unknown or inactive ownership quiet and validates thresholds', () => {
   expect(sinkingSignal(null)).toBeNull();
   const state = canonicalState(); state.assignment!.active = false;
   expect(sinkingSignal(state)).toBeNull();
-  expect(sinkingThresholds.parse({})).toEqual({ ownReturns: 3, externalReturns: 3, ageHours: 6 });
-  for (const value of [0, -1, Infinity]) expect(() => sinkingThresholds.parse({ ageHours: value })).toThrow();
+  expect(sinkingThresholds.parse({})).toEqual({ ownReturns: 3, externalReturns: 3, afterHours: 6 });
+  for (const value of [0, -1, Infinity]) expect(() => sinkingThresholds.parse({ afterHours: value })).toThrow();
 });
 it('counts published own returns separately and ignores pending/failed publications and old assignments', () => {
   const state = canonicalState();

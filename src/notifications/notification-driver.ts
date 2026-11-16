@@ -9,7 +9,8 @@ type Channel = NonNullable<FactoryConfig['projects'][string]['notifications']>['
 
 /** Channels reuse the digest send interface, so callers know no transport details. */
 export function notificationDriver(config: FactoryConfig, project: string, events: Event[],
-  driver: (channel: Channel) => SendDriver = channel => telegramDriver(channel)): SendDriver {
+  driver: (channel: Channel) => SendDriver = channel => telegramDriver(channel, fetch,
+    config.roles.supervisor?.language ?? config.projects[project].language)): SendDriver {
   const channels = Object.values(config.projects[project].notifications?.channels ?? {});
   return { async send(message) {
     for (const channel of channels.filter(channel => events.some(event => channel.events.includes(event)))) {

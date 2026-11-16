@@ -15,7 +15,7 @@ import { configuration, nativeCiEvidence, candidateSha as head, previousSha as b
 const merge = 'c'.repeat(40);
 function fixture() {
   const config = configuration();
-  config.projects.example.delivery = { freshness: 'merge-result' };
+  config.projects.example.delivery = { ...config.projects.example.delivery, freshness: 'merge-result' };
   config.projects.example.githubReadiness!.delivery = config.projects.example.delivery;
   const pull = { state: 'open', mergeable: true as boolean | null, head: { sha: head }, base: { sha: base, ref: 'main' }, merge_commit_sha: merge as string | null };
   const commit = { sha: merge, parents: [{ sha: base }, { sha: head }] };

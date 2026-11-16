@@ -115,6 +115,8 @@ notifications:
       chatIdEnv: I247_TELEGRAM_CHAT
       tokenEnv: I247_TELEGRAM_TOKEN
       events: [schedule-digest, sensor-alert, message]
+      timezone: Europe/Moscow # optional; defaults to host timezone
+      format: human # optional; Telegram default, or compact
 ```
 
 Choose exactly one credential reference: `tokenEnv` names an environment variable, or
@@ -128,10 +130,19 @@ reference, never an inline `target`. For example, replace `chatIdEnv` with
 whitespace trimming and sanitized errors as credential files.
 Provide both values through your operational secret tooling. Never place its value in config, command arguments,
 fixtures or the repository. The driver calls [Telegram Bot API sendMessage](https://core.telegram.org/bots/api#sendmessage).
-It sends plain text and has no inbound reply handler.
+It has no inbound reply handler. Telegram defaults to escaped HTML human digests;
+`format: compact` preserves the existing agent text without HTML parsing. T3
+threads use terse compact sections, one per sensor with one capacity line per
+provider. Both layouts separate sections with blank lines. Human labels follow `roles.supervisor.language`,
+falling back to the project language (Russian and English labels are supported).
+Reset times use the channel `timezone` or the host timezone. Each provider has
+one line: green for available quota, yellow at 10% or less, red for exhausted
+or disallowed usage, grey for unknown quota. All windows and remaining
+percentages are shown. GitHub budgets appear only when their status is low;
+the action line appears only when a sensor requests action.
 
 Configure a schedule with `audience: [owner]` and the desired sensors. A changed
-or rising-threshold digest uses the scheduler's automated sender marker. Channels
+or rising-threshold digest uses the channel layout. Channels
 selecting `sensor-alert` receive owner digests containing an act-now crossing;
 a channel selecting both events receives one message for that pass. Sensor
 `audience` filtering applies before delivery. `sense` remains read-only.
@@ -160,7 +171,7 @@ uses the next-interval retry policy described above.
 
 ## i247 deployment
 
-The tracked `config/i247.yaml` owns the quota digest (900 seconds, changed
+The tracked `i247.yaml` owns the quota digest (900 seconds, changed
 observations) and supervisor act-now alerts (900 seconds, threshold crossings).
 It also configures the coordinator turn-rate and startup-friction command adapters.
 Both use `t3` from PATH. Startup friction alerts above thirty matching incoming
@@ -180,7 +191,7 @@ The supervisor switches the existing `i247-schedule-trial` cron entry after this
 change lands. Replace the trial config path with the tracked config path:
 
 ```cron
-* * * * * PATH=/absolute/node/bin:/home/you/.t3/bin:/usr/bin:/bin /absolute/i247/bin/i247 schedule run --config /absolute/i247/config/i247.yaml --project i247 --format json >> /absolute/logs/i247-schedule.log 2>&1
+* * * * * PATH=/absolute/node/bin:/home/you/.t3/bin:/usr/bin:/bin /absolute/i247/bin/i247 schedule run --config /absolute/i247/i247.yaml --project i247 --format json >> /absolute/logs/i247-schedule.log 2>&1
 ```
 
 A dry run shows a supervisor alert only when a configured sensor threshold is

@@ -1,6 +1,5 @@
+import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { bootstrapLabels } from './config-labels.js';
-import { nativeCatalog } from '../native/native-catalog.js';
-import { priorityOptions } from '../native/native-priority.js';
 import type { FactoryConfig } from './config.js';
 import { renderConfigReference } from './config-reference-output.js';
 import { readTrackedConfig } from './tracked-config.js';
@@ -33,7 +32,7 @@ export function runConfigCli({ values, positionals, output, write }: CliContext)
   if (positionals[1] === 'set' || positionals[1] === 'unset') {
     effective = changeOperational(config, values, positionals[1] === 'unset', current);
   } else if (values.key || values.value !== undefined) throw new VerbRefusal('config show does not accept --key or --value');
-  const result = { project: id, values: Object.entries(operationalValues(effective, id)).map(([key, value]) => ({
+  const result = { project: id, values: Object.entries(operationalValues(effective, id)).filter(([, value]) => value !== undefined).map(([key, value]) => ({
     key, value, source: Object.hasOwn(current, key) ? project.operational!.driver : 'tracked',
   })) };
   output(result, () => result.values.map(row => `${row.key}: ${JSON.stringify(row.value)} (${row.source})`).join('\n') + '\n');
@@ -64,9 +63,9 @@ function checkConfig(path: string, output: CliContext['output'], id?: string) {
   try {
     const config = readTrackedConfig(path);
     const project = id ? config.projects[id] : undefined;
-    const catalog = project?.githubReadiness ? nativeCatalog(project.githubReadiness.repository) : null;
+    const catalog = project?.githubReadiness ? taskFieldsDriver(project.tasks.driver).catalog(project.githubReadiness.repository) : null;
     if (catalog) {
-      for (const [index, [, option]] of Object.entries(priorityOptions(project!.priorities)).entries()) {
+      for (const [index, [, option]] of Object.entries(taskFieldsDriver(project!.tasks.driver).priorityOptions(project!.priorities)).entries()) {
         if (catalog.field.options.filter(item => item.name === option).length !== 1) {
           configProblem(`projects.${id}.priorities[${index}].option`, `Native Priority option ${option} missing or ambiguous`, `Available options: ${catalog.field.options.map(item => item.name).join(', ')}`, catalog.field.options.map(item => item.name));
         }

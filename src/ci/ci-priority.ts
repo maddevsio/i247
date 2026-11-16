@@ -1,17 +1,17 @@
+import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { z } from 'zod';
 import { ciOccupancy } from './ci-occupancy.js';
 import * as aliases from '../github/repository-alias.js';
 import { githubExec } from '../github/github-process.js';
 import type { FactoryConfig } from '../config/config.js';
 import { rankedPriorities } from '../task/task-priority.js';
-import { observePriorityPolicies } from '../native/native-policy.js';
 import { github, githubPages } from '../pr/pr-observation.js';
 import { ciSnapshot } from './ci.js';
 
 function candidates(config: FactoryConfig, projectId: string) {
   const project = config.projects[projectId];
   const root = `repos/${project.githubReadiness!.repository}`;
-  const issues = observePriorityPolicies(project);
+  const issues = taskFieldsDriver(project.tasks.driver).observePriorityPolicies(project);
   const pulls = githubPages(`${root}/pulls?state=open`, z.object({ number: z.number(), body: z.string().nullable(), head: z.object({ ref: z.string(), sha: z.string() }) }));
   return pulls.map(pull => {
     const linked = issues.filter(issue => aliases.closesIssue(pull.body ?? '', project.githubReadiness!.repository, issue.number));
