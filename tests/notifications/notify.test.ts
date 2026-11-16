@@ -35,7 +35,7 @@ it('refuses missing credentials for explicit and scheduled owner sends', async (
   const config = fixture().config;
   config.projects.example.scheduling!.schedules.quota.audience = ['owner'];
   await expect(runSchedules(config, 'example')).rejects.toThrow('delivery failed; outcome unknown');
-  await expect(notify(config, 'example', 'supervisor', 'separate', 'test')).rejects.toThrow('Missing notification credential');
+  await expect(notify(config, 'example', 'supervisor', 'separate', 'test')).rejects.toThrow('stage=credential-reference');
 });
 
 

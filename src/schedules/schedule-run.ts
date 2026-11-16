@@ -1,3 +1,4 @@
+import { TelegramDeliveryFailure } from '../notifications/telegram-driver.js';
 import { compactDigest } from '../notifications/compact-digest.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { projectedThrottle } from '../throttle/throttle-runtime.js';
@@ -64,7 +65,10 @@ async function deliverDigest(driver: SendDriver, message: DigestMessage, previou
   const label = `${message.role}/${message.threadId}`;
   if (previous?.failed) process.stderr.write(`Schedule ${label}: retrying digest after uncertain delivery; duplicates possible\n`);
   try { await driver.send(message); }
-  catch { throw new VerbRefusal(`Schedule ${label}: delivery failed; outcome unknown; digest will retry at the next due interval`); }
+  catch (error) {
+    const detail = error instanceof TelegramDeliveryFailure ? `; ${error.message}` : '';
+    throw new VerbRefusal(`Schedule ${label}: delivery failed; outcome unknown; digest will retry at the next due interval${detail}`);
+  }
 }
 
 /** Own the existing lock across one pass or an entire foreground loop. */
