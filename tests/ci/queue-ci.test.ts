@@ -23,6 +23,7 @@ const run = (ref = 'feature') => queueCi(config, 'example', 17, candidateSha, re
 const requests = () => vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'gh');
 const intents = () => fs.readdirSync(temp.path + '/.state/delivery-queue');
 beforeEach(() => {
+  vi.spyOn(policy, 'cancelPriorityRuns').mockImplementation(() => {});
   vi.spyOn(contract, 'dispatchContractGuidance').mockReturnValue(null);
   vi.useFakeTimers(); vi.setSystemTime(new Date(green.observed_at));
   temp = temporaryDirectory('queue-ci-'); config = configuration(); config.projects.example.root = temp.path; vi.stubEnv('XDG_CACHE_HOME', temp.path);
@@ -99,28 +100,37 @@ it('leaves missing branch identity for owner reconciliation without polling', as
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(1); expect(requests()).toHaveLength(0);
 });
 
-it.each([2, 3])('cancels only still-queued ordinary runs before dispatch with reported count %s', async total => {
+it.each(['ordinary', 'candidate'] as const)('records queued PR displacement and retries after runner admission: %s', async lane => {
+  const total = 4;
+  let cancelled = false;
+  if (lane === 'candidate') config.projects.example.ci = { ...config.projects.example.ci, runners: 2, precedence: 'cancel-when-saturated' };
+  vi.mocked(policy.cancelPriorityRuns).mockRestore();
   config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
   const calls: string[] = [];
   const native = nativeGithubFixture('maddevsio/i247');
-  setNativePriority(native.add(8), 'High'); setNativePriority(native.add(9), 'Urgent');
+  setNativePriority(native.add(8), 'High'); setNativePriority(native.add(9), lane === 'candidate' ? 'High' : 'Urgent');
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     if (_command === 'flock') return '';
     const endpoint = String(args![1]); calls.push(endpoint);
     if (endpoint === 'graphql') { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: native.respond(request.query, request.variables) }); }
-    if (args![0] === 'workflow' || endpoint.endsWith('/cancel')) expect(intents()).toHaveLength(1);
+    if (args![0] === 'workflow' || endpoint.endsWith('/cancel')) expect(intents().filter(name => name.endsWith('.dispatch'))).toHaveLength(1);
     if (args![0] === 'workflow') return '';
     if (endpoint.includes('/issues?')) return JSON.stringify([{ number: 8, labels: [{ name: 'priority:high' }] }, { number: 9, labels: [{ name: 'priority:critical' }] }]);
     if (endpoint.includes('/pulls?')) return JSON.stringify([{ number: 18, body: 'Closes #8', head: { ref: 'ordinary', sha: candidateSha } }, { number: 17, body: 'Closes #9', head: { ref: 'feature', sha: candidateSha } }]);
-    if (endpoint.includes('/runs?')) return JSON.stringify({ total_count: total, workflow_runs: [1, 2].map(id => ({ id, head_branch: 'ordinary', head_sha: candidateSha, status: 'queued' })) });
-    if (endpoint.endsWith('/cancel')) return '';
-    return JSON.stringify({ status: endpoint.endsWith('/1') ? 'queued' : 'in_progress' });
+    if (endpoint.includes('/runs?')) return JSON.stringify({ total_count: total, workflow_runs: [1, 2, 3, 4].map(id => ({ id, head_branch: 'ordinary', head_sha: candidateSha, status: id === 4 ? 'in_progress' : 'queued', event: id === 3 ? 'push' : 'workflow_dispatch' })) });
+    if (endpoint.endsWith('/cancel')) { cancelled = true; return ''; }
+    if (endpoint.endsWith('/rerun')) return '';
+    return JSON.stringify({ status: endpoint.endsWith('/1') ? cancelled ? 'completed' : 'queued' : 'in_progress', conclusion: cancelled ? 'cancelled' : null });
   });
+  dispatchCi(config, 'example', 17, candidateSha, 'feature', missing, lane);
+  vi.mocked(ci.ciSnapshot).mockReset().mockReturnValue(green);
   const waiting = queueCi(config, 'example', 17, candidateSha, 'feature');
   await vi.advanceTimersByTimeAsync(100); expect(await waiting).toEqual(green);
   expect(calls.filter(call => call.endsWith('/cancel'))).toEqual(['repos/maddevsio/i247/actions/runs/1/cancel']);
-  expect(calls.at(-1)).toBe('run');
+  expect(calls).toContain('run');
+  expect(intents().some(name => name.endsWith('.ci-retry'))).toBe(true);
+  expect(calls.filter(call => call.endsWith('/rerun'))).toEqual(['repos/maddevsio/i247/actions/runs/1/rerun']);
 });
 
 it.each(['cancelled'] as const)('recovers %s through policy and waits past the old run without repeating an uncertain request', async status => {
@@ -253,13 +263,15 @@ it.each(['ordinary', 'candidate'] as const)('ci-dispatch requests %s CI and note
   const loader = await import('../../src/config/config-file.js');
   vi.spyOn(loader, 'loadConfig').mockReturnValue(config);
   config.projects.example.ci.precedence = 'cancel-when-saturated';
-  vi.mocked(ci.ciSnapshot).mockReturnValue(missing);
+  vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
   vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ total_count: 1, workflow_runs: [] }));
   const output: string[] = [];
-  await runCli(['ci-dispatch', '--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'feature', '--format', 'json', '--lane', lane], value => output.push(value));
+  const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'feature', '--format', 'json', '--lane', lane], value => output.push(value));
+  await vi.advanceTimersByTimeAsync(config.projects.example.policy.ciWaitInitialMs);
+  await waiting;
   expect(requests().filter(call => call[1]![0] === 'workflow')).toHaveLength(1);
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('count/list mismatch for queued (reported 1, received 0)'));
-  expect(JSON.parse(output[0]).status).toBe('no-run');
+  expect(JSON.parse(output[0]).status).toBe(lane === 'candidate' ? 'success' : 'no-run');
   expect(requests().find(call => call[1]![0] === 'workflow')![1]!.includes('runner_lane=candidate')).toBe(lane === 'candidate');
 });
 
@@ -279,4 +291,12 @@ it('surfaces GitHub dispatch stderr and explains observation-only retries', () =
   f.dispatch();
   expect(requests()).toHaveLength(1);
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('not re-sent'));
+});
+
+it.each(['ordinary', 'candidate'] as const)('promotes an existing queued run only for the candidate lane: %s', lane => {
+  vi.spyOn(policy, 'admitCiDispatch').mockReturnValue(true);
+  const queued = { ...green, status: 'pending' as const, run: { ...green.run, status: 'queued' } };
+  expect(dispatchCi(config, 'example', 17, candidateSha, 'feature', queued, lane)).toEqual(queued);
+  expect(policy.cancelPriorityRuns).toHaveBeenCalledTimes(lane === 'candidate' ? 1 : 0);
+  expect(requests()).toHaveLength(0);
 });

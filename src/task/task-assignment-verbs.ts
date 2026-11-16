@@ -1,7 +1,7 @@
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { releaseTaskCheckouts } from './task-checkout.js';
 import { requireWorkflowRole } from '../publication/workflow-admission.js';
-import * as decisionAssignment from './github-decision-assignment.js';
+import { requireDecisionAssignment } from './github-decision-assignment.js';
 import type { VerbContext } from './task-verb-context.js';
 import { githubGraphqlQuota } from '../github/github-graphql.js';
 
@@ -75,7 +75,7 @@ export function alreadyAssigned(context: VerbContext) {
   if (!assignment && [state.assignment, ...state.decisionAssignments].some(a => a.active && a.role === input.targetRole && (!input.purpose || a.scope.some(id => scope.includes(id))))) throw new VerbRefusal('Decision scope already assigned or primary ownership conflicts; next: coordinator releases the current assignment before assigning a different session or scope');
   if (!assignment || state.requests.some(r => r.publication?.status === 'pending' || r.command?.finishedAt === null)) return;
   if (assignmentLabelDrift(context, purpose)) return;
-  if (purpose) decisionAssignment.requireDecisionAssignment(settings, state, purpose);
+  if (purpose) requireDecisionAssignment(settings, state, purpose);
   releaseTaskCheckouts(settings.repository, input.issue, state);
   const alias = assignment.owner;
   return { command: input.command, requestId: assignment.id, alias,

@@ -1,3 +1,4 @@
+import { retryDisplacedRuns } from '../ci/ci-priority-retry.js';
 import { dispatchContractGuidance } from '../ci/ci-dispatch-contract.js';
 import { ciOccupancyReport } from '../ci/ci-occupancy.js';
 import { progressQuiet } from '../platform/command-progress.js';
@@ -16,8 +17,12 @@ export function dispatchCliCi(context: CliContext) {
   const { output } = context;
   const config = loadConfig(values.config);
   if (!Object.hasOwn(config.projects, values.project)) throw new VerbRefusal('Unknown project');
-  const result = dispatchCi(config, values.project, Number(values.pr), values.sha, values.ref, undefined, values.lane as 'ordinary' | 'candidate' | undefined);
-  output(result, () => `CI request observed: ${result.status}; next: i247 ci-status --project ${values.project} --pr ${values.pr} --sha ${values.sha} --ref ${values.ref} --wait\n`);
+  const initial = dispatchCi(config, values.project, Number(values.pr), values.sha, values.ref, undefined, values.lane as 'ordinary' | 'candidate' | undefined);
+  const finish = (result: ReturnType<typeof ci.ciSnapshot>) => output(result, () => `CI request observed: ${result.status}; next: i247 ci-status --project ${values.project} --pr ${values.pr} --sha ${values.sha} --ref ${values.ref} --wait\n`);
+  if (values.lane === 'candidate') return ciWait.waitForCi(config, { project: values.project, pr: values.pr, sha: values.sha }, message => { if (!progressQuiet()) process.stderr.write(message); }, {
+    initial, discover: true, untilStarted: true, onStarted: () => retryDisplacedRuns(config, values.project, values.sha),
+  }).then(finish);
+  finish(initial);
   return;
 
 }

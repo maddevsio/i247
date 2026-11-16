@@ -10,6 +10,7 @@ const workflowContract = readFileSync(new URL('../../.github/workflows/check.yml
 
 it('dispatches the single-delivery fallback with full candidate identity on the main workflow', async () => {
   batchTransport(); queue.add(1);
+  queue.queueState.config.projects.example.delivery.batch = { max: 1 };
   const pull = queue.queueState.pulls.get(1)!;
   const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
   const requests: string[][] = [];
