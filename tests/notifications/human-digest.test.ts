@@ -97,7 +97,8 @@ it('renders the exact owner screenshot fixture with unknowns, opencode windows a
 CI: 0 · Доставка: 0
 Завершено: 0
 Готовы: 3 · Ожидают: 1
-Бэклог: 22 · Открытые PR: 2`);
+Бэклог: 22 · Открытые PR: 2
+Этапы: только начатая работа · Готовы/Ожидают/Бэклог могут пересекаться`);
 });
 
 it('renders the same digest as compact T3 text and escaped Russian Telegram HTML at controlled boundaries', async () => {
