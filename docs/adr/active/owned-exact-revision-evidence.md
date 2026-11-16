@@ -5,7 +5,7 @@ status: "accepted"
 date: "2026-11-13"
 tags: ["roles", "github", language-neutral]
 decided_by: "product owner"
-issues: ["https://github.com/maddevsio/i247/issues/294"]
+issues: ["https://github.com/maddevsio/i247/issues/294", "https://github.com/maddevsio/i247/issues/744"]
 supersedes: []
 superseded_by: null
 ---
@@ -35,5 +35,10 @@ superseded_by: null
 - Command contracts — retain enforced role, ownership, transition and readback details with their implementation owners.
 - Entry instructions — keep the concise operational rules in AGENTS.
 - Migration — remove repeated decision prose; do not change existing authorization or retry behavior.
+
+- Advisory proof (#744) — keep one-off validation logs, snapshots, reports and evidence out of version control.
+- Preservation — retain useful proof in PR receipts or external/ignored storage before deleting incidental artifacts.
+- Documentation — require explicit owner request; explain needed product docs and omit boilerplate documentation deliverables from task briefs.
+- Advisory scope — agent context only; no runtime, configuration or CI enforcement.
 
 - language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.
