@@ -19,8 +19,10 @@ export const policyRegistry: Unit[] = [
   { id: 'steer-only-urgent', version: 1, kind: 'rule', applies: {}, deliver: both(['task-assign', 'board', 'task-new']),
     params: { priorities: { schema: z.array(z.string()), fromConfig: project => rankedPriorities(project.priorities).filter(p => p.urgentMessages).map(p => p.name) } },
     claim: { scope: {}, action: 'steer-nonurgent', effect: 'forbidden' },
-    render: p => `steer-only-urgent: queue running threads; steer only for owner stop, stop harm, time-critical correction, queue unclogging${(p.priorities as string[]).length ? `, or configured urgent priorities ${(p.priorities as string[]).join(', ')}` : ''}; steer interrupts in-flight tool calls.` },
+    render: p => `steer-only-urgent: queue running threads; steer only for owner stop, stop harm, time-critical correction, unloading a clogged recipient queue${(p.priorities as string[]).length ? `, or messages assigning, unblocking or reporting on tasks with configured priorities ${(p.priorities as string[]).join(', ')}` : ''}; steer interrupts in-flight tool calls.` },
   { id: 'ci-dispatch-before-wait', version: 1, kind: 'rule', applies: {}, deliver: both(['ci-status', 'ci-dispatch']), params: {},
     claim: { scope: {}, action: 'dispatch-when-ci-status-suggests', effect: 'required' },
-    render: () => 'ci-dispatch-before-wait: push; follow ci-status prerequisites and dispatch once if suggested before waiting for exact-SHA CI; status reads do not start CI.' },
+    render: (_params, context) => context.decision
+      ? 'ci-dispatch-before-wait: Reuse exact-SHA CI at its configured stage; follow task-status prerequisites for your decision.'
+      : `ci-dispatch-before-wait: ${context.submitting ? 'Push; ' : ''}follow ci-status prerequisites and dispatch once if suggested before waiting for exact-SHA CI; status reads do not start CI.` },
 ];

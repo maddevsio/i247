@@ -9,7 +9,7 @@ export type Unit = {
   id: string; version: number; kind: 'rule' | 'sensor' | 'check' | 'context';
   applies: Scope; deliver: { point: 'briefing' | 'turn'; verbs?: string[] }[];
   params: Record<string, { schema: z.ZodType; default: unknown } | { schema: z.ZodType; fromConfig: (project: Project) => unknown }>;
-  render: (params: Record<string, unknown>) => string;
+  render: (params: Record<string, unknown>, context: { decision: boolean; submitting: boolean }) => string;
   until?: { repository: string; number: number };
   claim?: Claim;
 };

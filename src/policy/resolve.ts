@@ -1,3 +1,4 @@
+import { decisionsFor } from '../config/decision-policy.js';
 import type { FactoryConfig } from '../config/config.js';
 import { configProblem } from '../config/config-diagnostics.js';
 import { policyRegistry } from './registry.js';
@@ -56,8 +57,12 @@ export function resolvePolicies(config: FactoryConfig, projectId: string, consum
     && (!unit.applies.stages || (consumer.stage !== undefined && unit.applies.stages.includes(consumer.stage)))
     && (!unit.applies.verbs || (consumer.verb !== undefined && unit.applies.verbs.includes(consumer.verb)))
     && (!unit.until || !consumer.closedIssues?.includes(`${unit.until.repository}#${unit.until.number}`));
+  const context = {
+    decision: project.githubReadiness ? Object.values(decisionsFor(project.githubReadiness)).some(policy => policy.roles.includes(consumer.role)) : false,
+    submitting: config.roles[consumer.role]?.permissions.includes('work.submit') === true,
+  };
   const selected = new Map(units.filter(matches).map(row => [`${row.unit.id}@${row.unit.version}`, row]));
-  return [...selected.values()].sort((a, b) => a.unit.id.localeCompare(b.unit.id)).map(({ unit, params }) => unit.render(params));
+  return [...selected.values()].sort((a, b) => a.unit.id.localeCompare(b.unit.id)).map(({ unit, params }) => unit.render(params, context));
 }
 
 function matchesAudience(config: FactoryConfig, role: string, scope: Scope) {

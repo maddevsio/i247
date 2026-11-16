@@ -15,10 +15,10 @@ it('renders the five migrated units from current config with deterministic golde
   project.priorities = [{ name: 'incident', urgentMessages: true }];
   const coordinator = resolvePolicies(config, 'example', { role: 'coordinator', point: 'briefing' });
   expect(coordinator).toEqual([
-    'ci-dispatch-before-wait: push; follow ci-status prerequisites and dispatch once if suggested before waiting for exact-SHA CI; status reads do not start CI.',
+    'ci-dispatch-before-wait: follow ci-status prerequisites and dispatch once if suggested before waiting for exact-SHA CI; status reads do not start CI.',
     'delivery-batching: deliver decided PRs promptly through deliver-queue, up to 4 per candidate CI; do not wait for unrelated tasks.',
     'host-load-launch: read current host load before launch; load5 above 7; advisory only.',
-    'steer-only-urgent: queue running threads; steer only for owner stop, stop harm, time-critical correction, queue unclogging, or configured urgent priorities incident; steer interrupts in-flight tool calls.',
+    'steer-only-urgent: queue running threads; steer only for owner stop, stop harm, time-critical correction, unloading a clogged recipient queue, or messages assigning, unblocking or reporting on tasks with configured priorities incident; steer interrupts in-flight tool calls.',
   ]);
   const supervisor = resolvePolicies(config, 'example', { role: 'supervisor', point: 'briefing' });
   expect(supervisor[0]).toBe('bundle-small-tasks: consider 2–5 related small tasks in one task/PR; keep one commit per original and bundled-into references; close originals on delivery.');
@@ -71,7 +71,7 @@ it('selects roles, stages, verbs and points; deduplicates; keeps unknown expiry'
   expect(resolvePolicies(config, 'example', { role: 'dispatcher', point: 'turn' })).toEqual([]);
   config.projects.example.priorities = ['ordinary'];
   expect(resolvePolicies(config, 'example', { role: 'unknown', point: 'turn', verb: 'board' })).toEqual([
-    'steer-only-urgent: queue running threads; steer only for owner stop, stop harm, time-critical correction, queue unclogging; steer interrupts in-flight tool calls.',
+    'steer-only-urgent: queue running threads; steer only for owner stop, stop harm, time-critical correction, unloading a clogged recipient queue; steer interrupts in-flight tool calls.',
   ]);
 });
 
@@ -86,4 +86,24 @@ it('delivers the same selected units in compact briefing, including disablement'
   }
   config.projects.example.policies = { overrides: { 'bundle-small-tasks': { enabled: false } } };
   expect(briefingRules(config, 'supervisor', 'example', 'config.yaml').join('\n')).not.toContain('bundle-small-tasks:');
+});
+
+it('preserves decision reuse guidance and submitting-worker push guidance in both briefing formats', async () => {
+  const { briefingRules } = await import('../../src/bootstrap/briefing-rules.js');
+  const { renderBriefing } = await import('../../src/output/briefing-compact.js');
+  const config = configuration();
+  config.roles.reviewer.permissions.push('work.submit');
+  for (const role of ['reviewer', 'acceptor', 'implementer']) {
+    const source = startupContext(config, role, 'example');
+    const compact = renderBriefing(source, briefingRules(config, role, 'example', 'config.yaml'));
+    const line = JSON.parse(source).policies.find((value: string) => value.startsWith('ci-dispatch-before-wait:'));
+    expect(compact).toContain(line);
+    if (role === 'implementer') expect(line).toContain('Push; follow ci-status prerequisites and dispatch once');
+    else {
+      expect(line).toContain('Reuse exact-SHA CI at its configured stage; follow task-status prerequisites for your decision.');
+      expect(line).not.toMatch(/push|dispatch once/i);
+    }
+  }
+  delete config.projects.example.githubReadiness;
+  expect(resolvePolicies(config, 'example', { role: 'implementer', point: 'briefing' }).join('\n')).toContain('Push; follow ci-status');
 });
