@@ -1,6 +1,6 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { add, edit, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
-import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
+import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import { readBodyState } from '../../src/publication/github-body.js';
 
@@ -75,9 +75,7 @@ it('skips an entirely conflicting batch without requesting CI', async () => {
 });
 
 function onGreenBatch(action: (value: ReturnType<typeof ci.ciSnapshot>) => void) {
-  const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
-  vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => {
-    const value = observe(config, request);
+  interceptBatchCi((value, request) => {
     if (request.mode === 'head' && value.status === 'success') action(value);
     return value;
   });
@@ -118,11 +116,9 @@ it.each(['late', 'race', 'bounded', 'none', 'full', 'conflict', 'invalid'])('fix
   const transport = batchTransport(); add(1); add(2);
   if (mode === 'full') add(3);
   else edit(2, state => { state.decisions[0].verdict = 'failed'; });
-  const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
   let waiting: string | undefined;
   let readback = false;
-  vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => {
-    const value = observe(config, request);
+  interceptBatchCi((value, request) => {
     if (request.mode !== 'head' || value.status !== 'success') return value;
     if (!waiting) {
       waiting = request.sha;

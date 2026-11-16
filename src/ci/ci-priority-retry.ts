@@ -1,4 +1,4 @@
-import { withIssueWriter } from '../github/issue-writer.js';
+import { withIssueWriter } from '../publication/issue-writer.js';
 import * as fs from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';

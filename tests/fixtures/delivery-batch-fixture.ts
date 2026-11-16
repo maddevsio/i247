@@ -66,3 +66,9 @@ function batchGit(args: Parameters<typeof execFileSync>[1], refs: Map<string, st
     if (args?.[0] === 'merge-tree' && failing.has(queueState.currentPr)) throw Object.assign(new Error('Conflict'), { status: 1 });
   return false;
 }
+
+/** Layer scenario observations over the batch transport without replacing its native boundary. */
+export function interceptBatchCi(transform: (snapshot: ReturnType<typeof ci.ciSnapshot>, request: Parameters<typeof ci.ciSnapshot>[1]) => ReturnType<typeof ci.ciSnapshot>) {
+  const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
+  vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => transform(observe(config, request), request));
+}
