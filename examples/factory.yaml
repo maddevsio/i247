@@ -19,6 +19,8 @@ projects:
     # Validate composition without changing the reviewed head; alternative: head-contains-base.
     delivery:
       freshness: merge-result
+      batch:
+        max: 3 # 1 retains single-PR candidate CI.
     # Paths resolve from this YAML file; this example points at the parent checkout.
     # handover: { driver: github, issue: 123 } # One dedicated handover issue.
     root: ..

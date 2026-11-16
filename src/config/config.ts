@@ -82,7 +82,7 @@ export const configSchema = z.strictObject({
       timeoutMs: z.number().int().min(1).max(1200000).describe("Verification timeout in milliseconds."),
     })).optional().describe("Allowed verification commands, keyed by check name."),
     capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500).meta({ operational: true }).describe("REST core reserve for ordinary assignment."), graphqlReserve: z.number().int().nonnegative().default(1500).meta({ operational: true }).describe("Independent GraphQL primary-point reserve.") }).prefault({}).describe("GitHub capacity policy."), throttle: throttleSchema.optional().describe("Optional quota admission and recovery policy.") }).prefault({}).describe("GitHub reserves and optional throttle policy."),
-    delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']).default('merge-result') }).optional().describe("Delivery freshness strategy; defaults to merge-result."),
+    delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']).default('merge-result'), batch: z.strictObject({ max: z.number().int().positive().safe().default(3).describe('Maximum decided PRs per candidate CI; 1 retains serial delivery.') }).optional() }).optional().describe("Delivery freshness strategy; defaults to merge-result."),
     deliveryQueue: z.strictObject({
       stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.number().int().positive().default(30000).describe("Git subprocess timeout in milliseconds."),
       ciPollIntervalMs: z.number().int().positive().default(60000).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.number().int().positive().default(1800000).describe("Read-only CI wait deadline in milliseconds."),
@@ -114,7 +114,7 @@ export const configSchema = z.strictObject({
       })).refine(values => unique(Object.values(values).flatMap(v => v.roles)), 'Each decision role must select one purpose').optional().describe("Independent decision policies or architecture decision directory."),
       taskDefaults: z.strictObject({ scopeLabel: text.describe("Task scope label."), outcomes: outcomeRows.describe("Shared exact-revision delivery outcome rows.") }).optional().describe("Shared issue outcomes and scope label."),
       localCheck: z.enum(['full', 'quick']).optional().describe("Inherited project local verification mode."),
-      delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']) }).optional().describe("Inherited project delivery strategy."),
+      delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']), batch: z.strictObject({ max: z.number().int().positive().safe() }).optional() }).optional().describe("Inherited project delivery strategy."),
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional().describe("GitHub publication and delivery contract."),
     supervision: z.strictObject({
       maxActiveImplementers: z.number().int().positive().safe().optional().meta({ operational: true }).describe("Owner-approved active implementer ceiling; absent means unknown."),

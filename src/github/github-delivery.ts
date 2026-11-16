@@ -23,7 +23,7 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
   const root = `repos/${settings.repository}`;
   return {
     readiness: () => prepareGithubDelivery(settings, pr, observations),
-    freshness: head => mergeVerification.prepareDeliveryMerge(settings, pr, head),
+    freshness: head => mergeVerification.prepareDeliveryMerge(settings, pr, head, observations.batchFreshness),
     merge: head => mergeGithubDelivery(settings, pr, head),
     pull: () => observeDeliveryPull(settings, pr),
     verification: pull => mergeVerification.verifyDeliveryMerge(settings, pr, pull),

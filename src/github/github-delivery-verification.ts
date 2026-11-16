@@ -9,14 +9,14 @@ const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const issueBody = (settings: ReadinessConfig) => z.object({ body: z.string() }).parse(github(`repos/${settings.repository}/issues/${settings.issue}`)).body;
 
 /** The saved observed base survives uncertain merge execution and later base movement. */
-export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head: string) {
-  const candidate = verifyDeliveryFreshness(settings, pr, head);
+export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head: string, batchFreshness?: (head: string) => { base: string; merge: string; batch?: { candidate: string; run: string; position: number } }) {
+  const candidate: ReturnType<NonNullable<typeof batchFreshness>> | undefined = batchFreshness ? batchFreshness(head) : verifyDeliveryFreshness(settings, pr, head);
   if (!candidate) return;
   writeDeliveryState(settings, issueBody(settings), (state, at) => {
     const saved = state.deliveryVerification;
     if (saved?.pr === pr && saved.head === head && saved.expectedBase === candidate.base && saved.testedMerge === candidate.merge && saved.status === 'pending') return false;
     state.deliveryVerification = { ...saved, pr, head, expectedBase: candidate.base, testedMerge: candidate.merge,
-      mergeCommit: null, actualParent: null, status: 'pending', warning: null, at };
+      batch: candidate.batch, mergeCommit: null, actualParent: null, status: 'pending', warning: null, at };
     return true;
   });
 }
