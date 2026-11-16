@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runContext } from '../../src/cli/cli-dispatch.js';
 import { cliInput } from '../../src/cli/cli-input.js';
@@ -16,6 +17,8 @@ afterEach(vi.restoreAllMocks);
 
 it('prints the same host-load brief at task-assign and in a threshold digest, only when opted in', async () => {
   const { config, directory } = scheduleFixture();
+  vi.spyOn(fs, 'statfsSync').mockReturnValue({ bsize: 4096, blocks: 100, bavail: 20, bfree: 30, files: 1, ffree: 1, type: 1 });
+  vi.spyOn(Date.prototype, 'toISOString').mockReturnValue('2026-11-16T20:00:00.000Z');
   config.projects.example.sensors = { 'host-load': sensorConfigSchema.parse({ at: ['task-assign'], thresholds: [{ path: 'load5', above: 10 }] }) };
   config.projects.example.scheduling!.schedules.quota.sensors = ['host-load'];
   config.projects.example.scheduling!.schedules.quota.audience = ['coordinator'];
@@ -32,7 +35,7 @@ it('prints the same host-load brief at task-assign and in a threshold digest, on
     await runContext(context);
     expect(action).toHaveBeenCalledOnce();
     expect(load).toHaveBeenCalledOnce();
-    expect(stderr).toHaveBeenCalledWith('NOTICE · host load 15.1 / 8 CPU (above 10)\n');
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('NOTICE · host load 15.1 (5m) / 8 CPU; CPU: unknown (load5 above 10); disk '));
     const digest = await runSchedules(config, 'example', true, { now: () => 0 });
     expect(digest.messages[0].message.split('\n').slice(1).join('\n')).toBe(stderr.mock.calls[0][0].toString().replace('NOTICE · ', ''));
     delete config.projects.example.sensors!['host-load'].at;
