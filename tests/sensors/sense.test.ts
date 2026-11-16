@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { sense, renderSense } from '../../src/sensors/sense.js';
 import { configuration } from '../fixtures/config-fixture.js';
-import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as processes from '../../src/sensors/sensor-process.js';
 
 it('ports the existing observation owners and exposes schemas', async () => {

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 const receipt = z.strictObject({ at: z.number(), data: z.string(), active: z.boolean(), failed: z.boolean(), known: z.record(z.string(), z.object({ at: z.number(), data: z.string() })).optional() });
 const stateSchema = z.record(z.string(), receipt);

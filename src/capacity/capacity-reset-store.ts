@@ -4,10 +4,10 @@ import * as fs from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { acquireLock } from '../runtime/node-lock.js';
-import { storagePath } from '../runtime/storage-path.js';
+import { acquireLock } from '../platform/node-lock.js';
+import { storagePath } from '../platform/storage-path.js';
 import { writeThrottleRecord } from '../throttle/throttle-store.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 const attempt = z.object({ key: z.string(), window: z.string(), account: z.string(), id: z.string(),
   state: z.enum(['pending', 'reset', 'nothingToReset', 'noCredit', 'alreadyRedeemed']), remaining: z.number().int().nonnegative(), grant: z.string().optional(), binding: z.string().optional(), recovered: z.boolean().default(false) });

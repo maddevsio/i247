@@ -1,6 +1,6 @@
 import { acEvidence } from '../pr/pr-body-input.js';
 import { createHash } from 'node:crypto';
-import { triageAction } from '../github/github-body.js';
+import { triageAction } from '../publication/github-body.js';
 import { z } from 'zod';
 
 const text = z.string().trim().min(1).max(4096);

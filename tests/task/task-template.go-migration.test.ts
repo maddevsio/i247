@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { z } from 'zod';
 import { schemaDocument } from '../../src/cli/command-schema.js';
 import { taskText } from '../../src/task/task-template.js';
-import { taskHeadings } from '../../src/task/task-headings.js';
+import { taskHeadings } from '../../src/config/task-headings.js';
 
 type Draft = { id: string; request: { text: string; parent: string; state: string } };
 const { issues } = JSON.parse(readFileSync('docs/go-migration-issues.json', 'utf8')) as { issues: Draft[] };

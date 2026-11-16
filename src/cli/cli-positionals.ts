@@ -1,4 +1,4 @@
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 type Values = Record<string, string | boolean | undefined>;
 

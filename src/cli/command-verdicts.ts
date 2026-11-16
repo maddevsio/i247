@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { loadConfig } from '../config/config-file.js';
-import { decisionsFor } from '../config/decisions.js';
+import { decisionsFor } from '../publication/decisions.js';
 import type { FactoryConfig } from '../config/config.js';
 
 /** Startup selectors specialize configured decisions; payloads never select identity. */

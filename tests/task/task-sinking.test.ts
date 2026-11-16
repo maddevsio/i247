@@ -4,7 +4,7 @@ import { sinkingSignal, recordTriage, triageNotification } from '../../src/task/
 import { configuration, actors } from '../fixtures/fixture.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { sinkingThresholds } from '../../src/config/config.js';
-import type { BodyState } from '../../src/github/github-body.js';
+import type { BodyState } from '../../src/publication/github-body.js';
 
 const later = '2026-11-10T21:00:00.000Z';
 const after = '2026-11-10T22:00:00.000Z';

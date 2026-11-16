@@ -1,17 +1,14 @@
-import type { Workflow } from '../config/workflow.js';
-import type { Policy } from '../config/policy.js';
 import { integrationFields } from './pr-integration.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { assertBodyBudget, githubBodyByteLimit } from '../github/body-budget.js';
-import { readBodyState, type BodyState } from '../github/github-body.js';
+import { readBodyState, type BodyState } from '../publication/github-body.js';
 import { requirementsText } from '../cli/markdown-source.js';
 import { createHash } from 'node:crypto';
 import { githubExec as execFileSync } from '../github/github-process.js';
 import { z } from 'zod';
-import type { FactoryConfig } from '../config/config.js';
 
-type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string; workflow?: Workflow; policy?: Policy; sinking?: FactoryConfig['projects'][string]['sinking'] };
-export type ReadinessConfig = ProjectReadiness & NonNullable<ProjectReadiness['taskDefaults']> & { issue: number };
+import type { ProjectReadiness, ReadinessConfig } from '../model/readiness.js';
+export type { ReadinessConfig } from '../model/readiness.js';
 
 /** Every issue uses the same configured task criteria. */
 export function readinessForIssue(config: ProjectReadiness, issue: number): ReadinessConfig {

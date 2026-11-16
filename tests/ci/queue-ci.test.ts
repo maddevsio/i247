@@ -1,6 +1,6 @@
 import * as contract from '../../src/ci/ci-dispatch-contract.js';
-import * as artifacts from '../../src/github/github-merge-result.js';
-import { withQuietProgress } from '../../src/cli/command-progress.js';
+import * as artifacts from '../../src/publication/github-merge-result.js';
+import { withQuietProgress } from '../../src/platform/command-progress.js';
 import { nativeGithubFixture } from '../fixtures/native-github-fixture.js';
 import { setNativePriority } from '../fixtures/native-fixture.js';
 import * as policy from '../../src/ci/ci-priority.js';

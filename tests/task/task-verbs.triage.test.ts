@@ -1,9 +1,9 @@
 import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { run, verbState, data } from '../fixtures/task-verb-fixture.js';
-import { readBodyState } from '../../src/github/github-body.js';
+import { readBodyState } from '../../src/publication/github-body.js';
 import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
-import { renderTask } from '../../src/output/task-status.js';
+import { renderTask } from '../../src/task/render-task-status.js';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';

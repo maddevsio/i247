@@ -1,5 +1,5 @@
 import { isMap, isScalar, parseDocument } from 'yaml';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Encoding metadata only; request validation belongs to commandSchema. */
 export function markdownEncoding(command: string) {

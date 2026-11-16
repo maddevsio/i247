@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
-vi.mock(import('../../src/github/writer-release.js'), async original => ({ ...await original(), requireReleasedWriter: vi.fn() }));
+vi.mock(import('../../src/task/writer-release.js'), async original => ({ ...await original(), requireReleasedWriter: vi.fn() }));
 import { join } from 'node:path';
 import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { configuration } from '../fixtures/config-fixture.js';
@@ -145,7 +145,7 @@ it('keeps one policy snapshot within an invocation and refreshes on the next inv
 
 it('retains shared transport refusals without repeating uncertain GitHub writes', async () => {
   const s = scenario('github-variables');
-  const { VerbRefusal } = await import('../../src/cli/verb-refusal.js');
+  const { VerbRefusal } = await import('../../src/model/verb-refusal.js');
   const failure = new VerbRefusal('retry the same command');
   vi.mocked(githubExec).mockClear().mockImplementation(() => { throw failure; });
   expect(() => store.writeOperational(s.config, 'example', s.file, 'ci.runners', 2, {})).toThrow(failure);
@@ -217,7 +217,7 @@ it('updates both operational routing keys and reports tracked and file sources t
 it('persists supervisor policy overrides and refreshes the rendered briefing without tracked writes', async () => {
   const s = scenario();
   const { startupContext } = await import('../../src/bootstrap/bootstrap.js');
-  const { renderBriefingDetails: renderBriefing } = await import('../../src/output/briefing.js');
+  const { renderBriefingDetails: renderBriefing } = await import('../../src/bootstrap/render-briefing.js');
   const tracked = fs.readFileSync(s.file, 'utf8');
   for (const [key, value] of [['supervision.maxActiveImplementers', '3'], ['supervision.featureFreeze', 'true']]) {
     runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'supervisor',

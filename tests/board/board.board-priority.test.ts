@@ -5,7 +5,7 @@ import * as ownerBoardFixture from '../fixtures/board-fixture.js';
 import { expect, it } from 'vitest';
 import * as ownerBoard from '../../src/board/board.js';
 import * as ownerCli from '../../src/cli/cli.js';
-import * as ownerOutputBoard from '../../src/output/board.js';
+import * as ownerOutputBoard from '../../src/board/render-board.js';
 import * as ownerGithubFixture from '../fixtures/github-fixture.js';
 
 const fixtureFile = scopedConfigFile();

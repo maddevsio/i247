@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { parseConfig, configSchema } from '../../src/config/config.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
-import { renderBriefingDetails as renderBriefing } from '../../src/output/briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
 it.each([false, true])('briefs shared then addressed context in list order (custom topology: %s)', custom => {

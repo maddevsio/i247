@@ -9,7 +9,7 @@ import { observeVerb } from './task-verb-context.js';
 import { verbInput } from './task-verb-input.js';
 import { requireTaskDelivery } from './task-delivery-verbs.js';
 import { runTaskVerb } from './task-verbs.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Only the explicit delivery candidate obtains current-base CI before the guarded publisher. */
 export async function deliverWithCi(config: FactoryConfig, actor: Actor, raw: unknown) {

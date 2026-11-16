@@ -617,7 +617,7 @@
   },
   {
     "verb": "owner-report",
-    "fixture": "tests/github/github-inventory.j.html-output.test.ts",
+    "fixture": "tests/cli/github-inventory.j.html-output.test.ts",
     "scenario": "saved owner report without observations",
     "REST": 0,
     "GraphQL": 0,
@@ -631,7 +631,7 @@
   },
   {
     "verb": "deliver",
-    "fixture": "tests/github/github-delivery-snapshot.test.ts",
+    "fixture": "tests/delivery/github-delivery-snapshot.test.ts",
     "scenario": "delivery readiness snapshot with native CI",
     "REST": 1,
     "GraphQL": 1,
@@ -645,7 +645,7 @@
   },
   {
     "verb": "deliver",
-    "fixture": "tests/github/github-delivery-merge-ci.test.ts",
+    "fixture": "tests/delivery/github-delivery-merge-ci.test.ts",
     "scenario": "delivery merge-result readiness snapshot",
     "REST": 3,
     "GraphQL": 1,

@@ -6,9 +6,9 @@ import * as api from '../../src/ci/ci-api.js';
 import * as artifacts from '../../src/ci/ci-brief.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { canonicalState, canonicalText, taskUrl } from '../fixtures/github-fixture.js';
-import { replaceBodyState } from '../../src/github/github-body.js';
+import { replaceBodyState } from '../../src/publication/github-body.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
-import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 
 afterEach(() => vi.restoreAllMocks());
 

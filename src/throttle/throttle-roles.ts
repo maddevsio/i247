@@ -1,6 +1,6 @@
 import type { FactoryConfig } from '../config/config.js';
 import type { ThrottleBucket } from './throttle-evaluate.js';
-import type { ThrottleStatus } from './throttle-schema.js';
+import type { ThrottleStatus } from '../config/throttle-schema.js';
 
 /** Profiles declare provider use; permissions identify implementation roles. */
 export function scopeThrottleBuckets(config: FactoryConfig, buckets: ThrottleBucket[]): void {

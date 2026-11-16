@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { prepareMergeResult } from './merge-result.js';
 import * as native from '../github/github-process.js';
 import type { QueueContext } from './delivery-queue-context.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
 import { github, liveBaseComparison, readinessForIssue } from '../pr/pr-observation.js';
 import * as queue from './delivery-queue-candidate.js';

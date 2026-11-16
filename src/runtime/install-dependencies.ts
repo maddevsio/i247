@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { commandPhase, withPhaseProgress } from '../cli/command-progress.ts';
+import { commandPhase, withPhaseProgress } from '../platform/command-progress.ts';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { waitForLock } from './node-lock.ts';
+import { waitForLock } from '../platform/node-lock.ts';
 
 const receipt = '.state/dependencies-installed.json';
 

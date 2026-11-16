@@ -3,7 +3,7 @@ import { authorize } from '../../src/config/authorization.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { commandHelp, roleCommands } from '../../src/cli/command-catalog.js';
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
-import { renderBriefingDetails as renderBriefing } from '../../src/output/briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { callTool, createGithubTools } from '../../src/tools/tools.js';
 import { targetExample } from '../fixtures/bootstrap-fixture.js';
 import { actors, configuration } from '../fixtures/fixture.js';

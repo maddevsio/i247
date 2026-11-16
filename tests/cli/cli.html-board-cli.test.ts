@@ -1,6 +1,6 @@
 import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
 import { fixtureConfigFile } from '../fixtures/fixture.js';
-import { htmlOutput } from '../../src/output/html-output.js';
+import { htmlOutput } from '../../src/bootstrap/render-html-output.js';
 import { runCli } from '../../src/cli/cli.js';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';

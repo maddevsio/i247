@@ -1,4 +1,4 @@
-import { storagePath } from '../runtime/storage-path.js';
+import { storagePath } from '../platform/storage-path.js';
 import { defaultPolicy } from '../config/policy.js';
 import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';

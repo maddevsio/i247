@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { parseConfig } from '../../src/config/config.js';
 import { resolveHumanContact } from '../../src/config/human-contact.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
-import * as briefingOutput from '../../src/output/briefing.js';
+import * as briefingOutput from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
 it.each(['config/i247.yaml', 'examples/factory.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('renders configured entry and human modes from %s without operational reads', file => {

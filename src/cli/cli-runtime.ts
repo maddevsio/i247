@@ -1,6 +1,6 @@
 import { runtimeRoot, updateRuntime } from '../runtime/harness-runtime.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 export function runCliRuntime(context: CliContext): void {
   const values = requireCliOptions(context, ['config'], ['config', 'runtime', 'ref', 'format'], 'Runtime commands require --config and accept only --runtime, --ref, --format');

@@ -3,12 +3,12 @@ import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { validateNotesLength } from '../config/decision-notes.js';
-import * as decisionPolicy from '../config/decisions.js';
-import * as bodyState from '../github/github-body.js';
+import * as decisionPolicy from '../publication/decisions.js';
+import * as bodyState from '../publication/github-body.js';
 import * as githubObservation from '../pr/pr-observation.js';
 import * as publicationState from '../publication/publication-state.js';
 import { admissionRefusal } from './task-state.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import { positive, type ActiveVerbInput } from './task-verb-input.js';
 

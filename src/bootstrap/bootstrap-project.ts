@@ -1,9 +1,9 @@
 import { resolveHumanContact } from '../config/human-contact.js';
 import { dirname, resolve } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
-import * as decisionPolicy from '../config/decisions.js';
-import { trustedLauncher } from '../github/writer-release.js';
-import { operatingRules } from '../config/operating-rules.js';
+import * as decisionPolicy from '../publication/decisions.js';
+import { trustedLauncher } from '../task/writer-release.js';
+import { operatingRules } from './operating-rules.js';
 import * as policy from '../config/policy.js';
 
 export function startupInputs(config: FactoryConfig, roleId: string, projectId: string, configPath: string) {

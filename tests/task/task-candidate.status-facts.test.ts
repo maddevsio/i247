@@ -3,7 +3,7 @@ import * as inventory from '../../src/bootstrap/handover.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { execFileSync } from 'node:child_process';
 import { runCli } from '../../src/cli/cli.js';
-import { renderTask } from '../../src/output/task-status.js';
+import { renderTask } from '../../src/task/render-task-status.js';
 import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import { projectTaskStatus } from '../../src/task/task-status.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';

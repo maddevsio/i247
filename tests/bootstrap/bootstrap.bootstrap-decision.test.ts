@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import * as bootstrapOwner from '../../src/bootstrap/bootstrap.js';
 import { runCli } from '../../src/cli/cli.js';
 import { commandHelp } from '../../src/cli/command-catalog.js';
-import * as briefingOutput from '../../src/output/briefing.js';
+import * as briefingOutput from '../../src/bootstrap/render-briefing.js';
 import { renderHelp } from '../../src/output/command-help.js';
 import { scopedConfigFile, configuration } from '../fixtures/fixture.js';
 

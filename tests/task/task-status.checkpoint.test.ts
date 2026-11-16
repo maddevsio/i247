@@ -3,7 +3,7 @@ import { githubFixture } from '../fixtures/github-fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';
-import { updateGithubTask } from '../../src/github/github-update.js';
+import { updateGithubTask } from '../../src/task/github-update.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
