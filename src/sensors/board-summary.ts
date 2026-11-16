@@ -50,5 +50,7 @@ export function boardHumanBrief(data: z.infer<typeof schema>, language = 'en') {
     ...tailPairs,
     `${ru ? 'Готовы' : 'Ready'}: ${data.ready} · ${ru ? 'Ожидают' : 'Waiting'}: ${data.waiting}`,
     `${ru ? 'Бэклог' : 'Backlog'}: ${data.backlog} · ${ru ? 'Открытые PR' : 'Open PRs'}: ${data.openPrs}`,
+    ru ? 'Этапы: только начатая работа · Готовы/Ожидают/Бэклог могут пересекаться'
+      : 'Stage counts: started work only · Ready/Waiting/Backlog may overlap',
   ].join('\n');
 }

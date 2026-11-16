@@ -43,10 +43,15 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
     readiness!.blockers.unshift({ criterion: 'Priority delivery gate', owner: context.config.topology.coordinator, next: gate });
     action.next = gate + '; implementation, review and acceptance may continue';
   }
-  return { issue: task.issue, title: task.title, priority: taskFieldsDriver(project).taskPriority(project.priorities, option), priorityPolicy: taskFieldsDriver(project).priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, decisionAssignees: decisionAssignees(task), stage: readiness?.stage ?? contract.workflow?.initial, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
+  return { issue: task.issue, title: task.title, priority: taskFieldsDriver(project).taskPriority(project.priorities, option), priorityPolicy: taskFieldsDriver(project).priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, decisionAssignees: decisionAssignees(task), stage: evidencedStage(task, readiness, contract), phase: task.phase, startedAt: task.execution?.startedAt ?? null,
     pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor: action.actor, action: action.next }, actionable: action.actionable,
     assignment: task.assignment, decisionAssignments: task.decisionAssignments, decisions: task.decisions, updatedAt: issue.updated_at, ci: pull ? rowCi(contract, pull, context.ciByHead) : null,
     sinking: task.sinking, dependencies: task.dependencies, readiness, source: task.source };
+}
+
+/** Readiness labels are a separate dimension: only a canonical execution or result record proves started work. */
+function evidencedStage(task: Task, readiness: ReturnType<typeof rowReadiness>, contract: ReturnType<typeof readinessForIssue>) {
+  return task.execution || task.progress ? readiness?.stage ?? contract.workflow?.initial : undefined;
 }
 
 function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
