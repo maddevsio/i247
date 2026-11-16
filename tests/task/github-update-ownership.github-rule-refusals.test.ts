@@ -14,7 +14,7 @@ function refusal(run: () => unknown, message: string) {
 }
 
 it('keeps publication domain rules on the refusal path', () => {
-  const files = ['ownership', 'progress', 'decision'].map(name => readFileSync(new URL(`../../src/github/github-update-${name}.ts`, import.meta.url), 'utf8'));
+  const files = ['ownership', 'progress', 'decision'].map(name => readFileSync(new URL(`../../src/task/github-update-${name}.ts`, import.meta.url), 'utf8'));
   expect(files.join('\n')).not.toMatch(/throw new Error/);
   for (const file of files) expect(file).toContain('throw new VerbRefusal');
 });
