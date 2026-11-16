@@ -1,3 +1,4 @@
+import * as cli from '../../../src/cli/cli.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { afterEach, vi } from 'vitest';
@@ -33,6 +34,8 @@ export function labelsFixture() {
   cleanup.push(() => temp.remove());
   const config = configuration();
   const project = config.projects.example;
+  project.githubReadiness!.testFixture = true;
+  delete config.capacitySource;
   project.root = temp.path;
   project.tasks.driver = 'labels';
   project.context = {};
@@ -71,15 +74,22 @@ export function labelsFixture() {
     mutateIssue(endpoint, method, args!, input, issue);
     return JSON.stringify(issue);
   });
+  const command = (verb: string, values: Record<string, string> = {}) => {
+    const output: string[] = [];
+    const flags = { config: path, project: 'example', format: 'json', ...values };
+    cli.runCli([verb, ...Object.entries(flags).flatMap(([key, value]) => [`--${key}`, value])], text => output.push(text));
+    return JSON.parse(output.join(''));
+  };
   const configure = (types: string[], priorities: typeof project.priorities) => {
     project.tasks.types = types;
     project.priorities = priorities;
     writeFileSync(path, JSON.stringify(config));
   };
-  return { config, project, path, repository, issues, labels, calls, add, gh, source, controls, configure };
+  return { config, project, path, repository, issues, labels, calls, add, gh, source, controls, configure, command };
 }
 
 function collectionResponse(endpoint: string, method: string, args: readonly string[], input: { name?: string; labels?: string[]; body?: string; title?: string }, issues: Map<number, Issue>, labels: Set<string>, add: (number: number, names?: string[]) => Issue) {
+  if (endpoint.includes('/comments?')) return '[]';
   if (endpoint.includes('/labels?')) return JSON.stringify([[...labels].map(name => ({ name }))]);
   if (endpoint.endsWith('/labels') && !endpoint.includes('/issues/')) { labels.add(input.name!); return '{}'; }
   if (endpoint.includes('/issues?')) {
