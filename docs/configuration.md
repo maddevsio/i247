@@ -112,6 +112,13 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.ci.precedence`: `"always"`
 - `projects.*.ci.runners`: `1`
 - `projects.*.ci.staleQueuedMinutes`: `60`
+- `projects.*.communication`: `{}`
+- `projects.*.communication.intents`: `{}`
+- `projects.*.communication.intents.ack`: `"ack"`
+- `projects.*.communication.intents.act`: `"act"`
+- `projects.*.communication.intents.ask`: `"ask"`
+- `projects.*.communication.intents.declined`: `"declined"`
+- `projects.*.communication.intents.fyi`: `"fyi"`
 - `projects.*.decisions`: `"docs/adr"`
 - `projects.*.delivery`: `{}`
 - `projects.*.delivery.batch.max`: `3`
@@ -152,7 +159,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.policy.taskReadyLabel`: `"ready"`
 - `projects.*.policy.taskWaitingLabel`: `"waiting"`
 - `projects.*.priorities`: `[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
-- `projects.*.scheduling.senderTag`: `"[i247 scheduler]"`
+- `projects.*.scheduling.alias`: `"[i247 scheduler · automation]"`
 - `projects.*.scheduling.threads`: `{}`
 - `projects.*.sensors.*.audience`: `[]`
 - `projects.*.sensors.*.enabled`: `true`

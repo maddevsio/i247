@@ -106,7 +106,7 @@ it('derives urgent task message guidance from priority flags for every role and 
   for (const role of Object.keys(config.roles)) {
     const source = bootstrap.startupContext(validatedConfig(config), role, 'example');
     const queue = JSON.parse(source).policies.find((line: string) => line.startsWith('steer-only-urgent:'));
-    expect(queue).toContain('messages assigning, unblocking or reporting on tasks with configured priorities incident, expedite');
+    expect(queue).toContain('steer only for act on urgent tasks (incident, expedite)');
     expect(rendered(source).split(queue)).toHaveLength(2);
   }
 });

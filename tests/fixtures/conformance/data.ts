@@ -21,6 +21,6 @@ export function readScenarios(): Scenario[] {
   return readdirSync('tests/fixtures/conformance/scenarios', { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.json')).sort()
     .flatMap(name => expand([JSON.parse(readFileSync(`tests/fixtures/conformance/scenarios/${name}`, 'utf8'))]) as Scenario[])
     .map(scenario => ({ ...scenario, transport: scenario.transport.map(step => ({ ...step,
-      args: step.args[0] === 'api' && !step.args.includes('--include') ? [...step.args, '--include'] : step.args,
+      args: step.args[0] === 'api' && step.headers !== false && !step.args.includes('--include') ? [...step.args, '--include'] : step.args,
     })) }));
 }

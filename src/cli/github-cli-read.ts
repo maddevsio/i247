@@ -21,7 +21,7 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
     if (!Object.hasOwn(config.roles, role)) throw new VerbRefusal('Unknown assignment role');
     const decision = Object.values(decisionsFor(settings)).some(policy => policy.roles.includes(role));
     if (decision && !observed.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
-    const alias = assignmentIdentity.nextAssignmentAlias(Number(selector), role, observed, decision);
+    const alias = assignmentIdentity.nextAssignmentAlias(Number(selector), role, observed, decision, config.roles[role].alias);
     write(values.format === 'json' ? `${JSON.stringify({ alias })}\n` : `${alias}\n`);
     return;
   }

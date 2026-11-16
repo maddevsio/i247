@@ -16,6 +16,8 @@ projects:
       - { name: medium, rank: 50 }
       - { name: low, rank: 20 }
     language: en
+    communication:
+      intents: { act: act, ask: ask, fyi: fyi, ack: ack, declined: declined }
     capacity:
       github:
         reserve: 200
@@ -96,7 +98,7 @@ projects:
           events: [schedule-digest, sensor-alert, message]
     scheduling:
       command: [t3]
-      senderTag: '[i247 scheduler · automated, no agent, no LLM tokens]'
+      alias: '[i247 scheduler · automation]'
       schedules:
         flow:
           intervalSeconds: 300
@@ -239,7 +241,7 @@ profiles:
 roles:
   supervisor:
     human: ask
-    senderTag: "SUPER"
+    alias: "super"
     language: ru
     agentLanguage: en
     profile: supervisor
@@ -255,7 +257,7 @@ roles:
       - supervision.read
   coordinator:
     human: inform
-    senderTag: "CRD-{N}"
+    alias: "crd"
     language: en
     profile: coordinator
     permissions:
@@ -268,7 +270,7 @@ roles:
       - capacity.snapshot
   implementer:
     human: none
-    senderTag: "IMP-{N}"
+    alias: "imp"
     context:
       - { path: docs/worker-protocol.md, why: Follow the assigned implementation and verification route. }
     language: en
@@ -283,7 +285,7 @@ roles:
       - work.submit
   reviewer:
     human: none
-    senderTag: "REV-{N}"
+    alias: "rev"
     context:
       - { path: docs/worker-protocol.md, why: Check independent review and exact revision evidence. }
       - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Publish the assigned review through the supported command. }
@@ -294,7 +296,7 @@ roles:
       - review.record
   acceptor:
     human: none
-    senderTag: "ACC-{N}"
+    alias: "acc"
     context:
       - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Verify acceptance criteria and publish product acceptance evidence. }
     language: en

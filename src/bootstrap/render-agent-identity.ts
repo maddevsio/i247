@@ -1,12 +1,10 @@
-import { assignmentAlias } from './agent-alias.js';
-
 type Identity = { role: string; workCycle: number; owner: string; sessionId: string };
 
 /** Render known identities once, without changing canonical JSON or cascading alias replacements. */
-export function aliasText(issue: number, identities: Identity[]) {
+export function aliasText(identities: Identity[]) {
   const aliases = new Map<string, string>();
   for (const identity of identities) {
-    const alias = assignmentAlias(issue, identity);
+    const alias = identity.owner;
     for (const value of [identity.owner, identity.sessionId]) if (value) aliases.set(value, alias);
   }
   if (!aliases.size) return (value: string) => value;

@@ -8,7 +8,7 @@ it('loads absent thread bindings from operational state and refreshes coordinato
   const config = configuration();
   config.projects.example.supervisor = {};
   delete config.projects.example.deliveryAuthority!.threadId;
-  config.projects.example.scheduling = { command: ['t3'], senderTag: '[scheduler]', threads: {}, schedules: {} };
+  config.projects.example.scheduling = { command: ['t3'], alias: '[scheduler]', threads: {}, schedules: {} };
   const tracked = structuredClone(config);
   const values = { 'supervisor.threadId': 'supervisor', 'deliveryAuthority.threadId': 'authority', 'scheduling.threads': { coordinator: 'current', supervisor: 'supervisor' } };
   expect(operational.operationalValues(config, 'example')).toHaveProperty('supervisor.threadId');

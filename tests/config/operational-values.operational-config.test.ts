@@ -249,7 +249,7 @@ it('uses the operational capability with renamed roles and refuses revoked autho
 
 it('allows a host command override only when scheduling is configured', () => {
   const config = configuration();
-  config.projects.example.scheduling = { command: ['t3'], threads: {}, schedules: {}, senderTag: '[test]' };
+  config.projects.example.scheduling = { command: ['t3'], threads: {}, schedules: {}, alias: '[test]' };
   expect(policy.operationalValues(config, 'example')['scheduling.command']).toEqual(['t3']);
   const overridden = policy.applyOperational(config, 'example', { 'scheduling.command': ['/opt/custom/t3', '--profile', 'factory'] });
   expect(overridden.projects.example.scheduling!.command).toEqual(['/opt/custom/t3', '--profile', 'factory']);
@@ -275,7 +275,7 @@ it('loads missing tracked bindings from the file driver and reports sources with
   s.config.projects.example.supervisor = {};
   delete s.config.projects.example.deliveryAuthority!.threadId;
   delete s.config.projects.example.tasks.maxActive;
-  s.config.projects.example.scheduling = { command: ['t3'], senderTag: '[test]', threads: {}, schedules: {} };
+  s.config.projects.example.scheduling = { command: ['t3'], alias: '[test]', threads: {}, schedules: {} };
   fs.writeFileSync(s.file, yaml.stringify(s.config));
   fs.writeFileSync(s.store, yaml.stringify({ 'supervisor.threadId': 'active-supervisor', 'scheduling.threads': { coordinator: 'replacement' } }));
   expect(configFile.loadConfig(s.file).projects.example.scheduling!.threads.coordinator).toBe('replacement');
