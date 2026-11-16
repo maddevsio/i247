@@ -1,0 +1,19 @@
+{
+  "verb": "start",
+  "kind": "refusal",
+  "name": "unknown payload field",
+  "args": [
+    "--input",
+    "-",
+    "--format",
+    "json"
+  ],
+  "input": {
+    "unexpected": "rejected"
+  },
+  "transport": [],
+  "expected": {
+    "exit": 2,
+    "stderr": "refused:"
+  }
+}

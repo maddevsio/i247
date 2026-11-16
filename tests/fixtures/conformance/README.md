@@ -91,6 +91,8 @@ observation time. Normal CLI and transport calls still execute the built binary.
 The historical repository slug in recorded fixtures is intentional synthetic
 input, isolated from the live repository by the fake transport. Do not update
 persisted evidence/digests by global text replacement after a repository rename.
+Direct `gh api` probes that consume raw JSON declare `headers: false` on their
+transport step; other API recordings retain the wrapper’s `--include` default.
 Add new recordings as data with explicit expected requests and meaningful outputs;
 never import `src` or add production test hooks to make a scenario pass.
 
