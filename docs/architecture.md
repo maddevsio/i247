@@ -253,6 +253,11 @@ invoke `gmake` if the installed `make` is not GNU Make). Locking, timestamps and
 path handling use Node built-ins without GNU-only shell flags.
 CI keeps its explicit installation flow.
 
+Task metadata consumers use `TaskFieldsDriver` in `src/task-fields/task-fields-driver.ts`.
+`projects.<project>.tasks.driver` defaults to `native`, the only supported driver.
+The adapter retains the native schemas, GraphQL selections, mutation plans and
+durable retry journals; extraction does not change observation or write behavior.
+
 ## Side-effect and identity boundaries
 
 Trusted CLI startup role/session defines identity, never operation payloads.

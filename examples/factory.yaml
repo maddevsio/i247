@@ -7,6 +7,8 @@ version: 1
 projects:
   # Replace this illustrative project id in commands.
   example:
+    # Task metadata uses native GitHub issue fields by default.
+    tasks: { driver: native }
     # Operational runner capacity and precedence; localCheck selects local verification.
     ci:
       # Available CI runner count, a positive integer.

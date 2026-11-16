@@ -157,6 +157,8 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.sinking.ageHours`: `6`
 - `projects.*.sinking.externalReturns`: `3`
 - `projects.*.sinking.ownReturns`: `3`
+- `projects.*.tasks`: `{}`
+- `projects.*.tasks.driver`: `"native"`
 - `projects.*.workflow.stages.*.criteria`: `[]`
 - `projects.*.workflow.stages.*.terminal`: `false`
 - `projects.*.workflow.stages.*.transitions`: `[]`

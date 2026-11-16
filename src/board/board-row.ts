@@ -1,20 +1,19 @@
 import { decisionAssignees } from '../task/task-decision-assignees.js';
-import { repositoryAlias, closesIssue } from '../github/repository-alias.js';
+import * as aliases from '../github/repository-alias.js';
 import { createHash } from 'node:crypto';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import type { FactoryConfig } from '../config/config.js';
 import { rowAction } from './board-action.js';
 import { prIntegration } from '../pr/pr-integration.js';
-import { pullSchema, readinessForIssue, observePull as readPull } from '../pr/pr-observation.js';
-import { observeCi, prStatus } from '../pr/pr-status.js';
+import { type pullSchema, readinessForIssue, type observePull as readPull } from '../pr/pr-observation.js';
+import { type observeCi, prStatus } from '../pr/pr-status.js';
 import { supersedePublications } from '../publication/publication-state.js';
-import * as nativeRead from '../native/native-read.js';
 import { epicAction } from './board-epic.js';
-import { boardIssue } from './board-graphql-schema.js';
-import { issueSchema, taskFromIssue } from '../task/task-observation.js';
-import * as nativePolicy from '../native/native-policy.js';
+import type { boardIssue } from './board-graphql-schema.js';
+import * as taskObservation from '../task/task-observation.js';
 import { projectTaskFacts } from '../task/task-status.js';
+import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 
 export type Task = ReturnType<typeof projectTaskFacts>;
 type BoardContext = {
@@ -30,13 +29,13 @@ type BoardContext = {
 
 export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const { project, issues, fieldId } = context;
-  const option = nativeRead.nativePriority(issue.native, fieldId);
+  const option = taskFieldsDriver(project.tasks.driver).priority(issue.native, fieldId);
   const facts = observeRow(issue, context);
   const { task, pull, readiness, contract } = facts;
   const marks = Object.fromEntries(contract.outcomes.map(outcome => [outcome.id, readiness?.rows.find(row => row.id === outcome.id)?.verdict ?? 'unknown']));
   const epic = epicAction(issue, issues, context.config.topology.coordinator);
   const action = epic ?? rowAction(facts, marks, project, context.config);
-  const gate = pull && !epic ? nativePolicy.deliveryBlocker(project.priorities, option, issues.map(issue => issue.native), fieldId) : null;
+  const gate = pull && !epic ? taskFieldsDriver(project.tasks.driver).deliveryBlocker(project.priorities, option, issues.map(issue => issue.native), fieldId) : null;
   if (gate) {
     readiness!.wait = gate;
     readiness!.next = gate;
@@ -44,7 +43,7 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
     readiness!.blockers.unshift({ criterion: 'Priority delivery gate', owner: context.config.topology.coordinator, next: gate });
     action.next = gate + '; implementation, review and acceptance may continue';
   }
-  return { issue: task.issue, title: task.title, priority: nativePolicy.taskPriority(project.priorities, option), priorityPolicy: nativePolicy.priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, decisionAssignees: decisionAssignees(task), stage: readiness?.stage ?? contract.workflow?.initial, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
+  return { issue: task.issue, title: task.title, priority: taskFieldsDriver(project.tasks.driver).taskPriority(project.priorities, option), priorityPolicy: taskFieldsDriver(project.tasks.driver).priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, decisionAssignees: decisionAssignees(task), stage: readiness?.stage ?? contract.workflow?.initial, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
     pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor: action.actor, action: action.next }, actionable: action.actionable,
     assignment: task.assignment, decisionAssignments: task.decisionAssignments, decisions: task.decisions, updatedAt: issue.updated_at, ci: pull ? rowCi(contract, pull, context.ciByHead) : null,
     sinking: task.sinking, dependencies: task.dependencies, readiness, source: task.source };
@@ -53,12 +52,12 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
 function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const { settings, pulls, now, ciByHead } = context;
   const contract = readinessForIssue(settings, issue.number);
-  const observation = taskFromIssue(issue);
+  const observation = taskObservation.taskFromIssue(issue);
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
   supersedePublications(contract, observation.metadata, observePull, issue.body ?? '');
-  const task = projectTaskFacts(contract, observation, nativeRead.nativeDependencies(issue.native), now, observePull, issue.native.issueType);
-  const candidates = pulls.filter(pull => task.progress?.refs.map(repositoryAlias).includes(repositoryAlias(pull.html_url))
-    || closesIssue(pull.body ?? '', settings.repository, issue.number));
+  const task = projectTaskFacts(contract, observation, taskFieldsDriver(context.project.tasks.driver).dependencies(issue.native), now, observePull, issue.native.issueType);
+  const candidates = pulls.filter(pull => task.progress?.refs.map(aliases.repositoryAlias).includes(aliases.repositoryAlias(pull.html_url))
+    || aliases.closesIssue(pull.body ?? '', settings.repository, issue.number));
   const listed = candidates.length === 1 ? candidates[0] : null;
   const pull = listed;
   const integration = pull ? prIntegration(pull, null, task.owner, contract.delivery.freshness) : null;
@@ -66,7 +65,7 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   return { task, candidates, pull, integration, readiness, contract };
 }
 
-function rowReadiness(contract: ReturnType<typeof readinessForIssue>, task: Task, observation: ReturnType<typeof taskFromIssue>, pull: ReturnType<typeof readPull> | null, issue: z.infer<typeof issueSchema>, ciByHead: BoardContext['ciByHead']) {
+function rowReadiness(contract: ReturnType<typeof readinessForIssue>, task: Task, observation: ReturnType<typeof taskObservation.taskFromIssue>, pull: ReturnType<typeof readPull> | null, issue: z.infer<typeof taskObservation.issueSchema>, ciByHead: BoardContext['ciByHead']) {
   if (!pull) return null;
   const facts = { pull, behind: null, checks: [], reviews: [], metadata: task.requirementsCurrent ? observation.metadata : null,
     issueBodyHash: createHash('sha256').update(issue.body ?? '').digest('hex') };
