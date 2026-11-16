@@ -1,20 +1,21 @@
-import { deliverBatchQueue } from './delivery-queue-batch.js';
-import type { QueueContext } from './delivery-queue-context.js';
-import type { QueueCandidate } from './delivery-queue-selection.js';
-import { withDeliveryMarker } from './delivery-marker.js';
+import * as queueCiOwner from '../ci/queue-ci.js';
 import type { Actor } from '../config/authorization.js';
 import { ciSnapshot } from '../ci/ci.js';
 import type { FactoryConfig } from '../config/config.js';
+import { deliverBatchQueue } from './delivery-queue-batch.js';
+import { deliveryStep, type DeliveryStep } from './delivery-step-log.js';
 import { GithubRateLimit } from '../github/github-process.js';
+import { observeWithRetry } from './delivery-ci-retry.js';
+import { queueContext, type QueueContext } from './delivery-queue-context.js';
+import * as queueSelection from './delivery-queue-selection.js';
 import { readinessForIssue } from '../pr/pr-observation.js';
-import * as queueCiOwner from '../ci/queue-ci.js';
+import { requireQueueCi } from './delivery-queue-readiness.js';
 import { runTaskVerb } from '../task/task-verbs.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-
+import { withDeliveryMarker } from './delivery-marker.js';
 import * as queuePreparation from './delivery-queue-candidate.js';
-import { queueContext } from './delivery-queue-context.js';
-import { requireQueueCi } from './delivery-queue-readiness.js';
-import * as queueSelection from './delivery-queue-selection.js';
+
+type QueueCandidate = queueSelection.QueueCandidate;
 
 /** Explicit bounded coordinator batch. Existing publishers retain ownership and retry guards. */
 export function deliverQueue(config: FactoryConfig, projectId: string, actor: Actor, max?: number) {
@@ -39,23 +40,31 @@ export function renderDeliveryQueue(result: Awaited<ReturnType<typeof deliverQue
 async function deliverSerial(context: QueueContext, candidates: QueueCandidate[], entries: ReturnType<typeof queueSelection.queueCandidates>['entries']) {
   const { config, projectId, settings, actor } = context;
   for (const item of candidates) {
+    const step = (name: string, extra: Partial<Omit<DeliveryStep, 'at' | 'pr' | 'issue' | 'sha' | 'step'>> = {}) =>
+      deliveryStep(config, projectId, { pr: item.pr, issue: item.issue, sha: item.sha, step: name, ...extra });
+    step('start');
     const contract = readinessForIssue(settings, item.issue);
     try {
       const { facts, status } = queuePreparation.prepareQueueCandidate(context, item, contract);
       await withDeliveryMarker(context.project, item.pr, facts.pull.head.sha, async () => {
         const verified = new Map<string, ReturnType<typeof ciSnapshot>>();
         if (!facts.pull.merged || contract.delivery.freshness === 'head-contains-base') {
-          const ci = facts.pull.merged ? ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha, pr: String(item.pr) })
-            : await queueCiOwner.queueCi(config, projectId, item.pr, facts.pull.head.sha, facts.pull.head.ref ?? '');
+          const observe = () => facts.pull.merged ? ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha, pr: String(item.pr) })
+            : queueCiOwner.queueCi(config, projectId, item.pr, facts.pull.head.sha, facts.pull.head.ref ?? '', run => step('candidate-dispatched', { run: run.id }));
+          const ci = await observeWithRetry(observe, value => value.status === 'unavailable', value => value.reason, reason => step('retry', { reason }));
+          step(ci.status === 'success' ? 'candidate-green' : 'candidate-red', { reason: ci.reason, run: ci.run?.id });
           requireQueueCi(context, item, ci, facts, status);
           verified.set(facts.pull.head.sha, ci);
         }
         const delivered = runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr }, undefined, { ci: verified, briefs: new Map() });
+        step('merged');
         entries.push({ issue: item.issue, pr: item.pr, status: 'delivered', next: `Verified merge and issue closure at ${facts.pull.head.sha}${delivered.verification?.warning ? '; ' + delivered.verification.warning : ''}` });
       });
     } catch (error) {
       if (error instanceof GithubRateLimit) throw error;
-      entries.push({ issue: item.issue, pr: item.pr, status: 'skipped', next: error instanceof VerbRefusal ? error.message : 'Observation or delivery outcome uncertain; inspect task-status and rerun deliver-queue explicitly' });
+      const next = error instanceof VerbRefusal ? error.message : 'Observation or delivery outcome uncertain; inspect task-status and rerun deliver-queue explicitly';
+      step('dropped', { reason: next });
+      entries.push({ issue: item.issue, pr: item.pr, status: 'skipped', next });
     }
   }
 }

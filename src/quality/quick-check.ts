@@ -3,7 +3,7 @@ import { computeCiPlan, selectedPhase } from '../ci/ci-plan.js';
 import { spawnSync } from 'node:child_process';
 
 /** Shared conservative phase plan; local code checks retain related tests without coverage. */
-export function quickCheck(execute = (command: string, args: string[]) => spawnSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), env = process.env) {
+export function quickCheck(execute = (command: string, args: string[]) => spawnSync(command, args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }), env = process.env) {
   const plan = computeCiPlan(env, true, execute);
   process.stdout.write(`CI plan: ${plan.reason}\n`);
   const files = plan.files;

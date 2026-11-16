@@ -9,11 +9,18 @@ import type { QueueContext } from './delivery-queue-context.js';
 import type { QueueCandidate, queueCandidates } from './delivery-queue-selection.js';
 import * as admission from './delivery-batch-admission.js';
 import { carryDisplacedRuns } from '../ci/ci-priority-retry.js';
+import { deliveryStep } from './delivery-step-log.js';
+import { observeWithRetry } from './delivery-ci-retry.js';
 
 type Entries = ReturnType<typeof queueCandidates>['entries'];
-function skipped(entries: Entries, item: QueueCandidate, error: unknown) {
+function reasonOf(error: unknown) {
+  return error instanceof VerbRefusal ? error.message : 'Batch outcome uncertain; inspect task-status and retry deliver-queue';
+}
+function skipped(context: QueueContext, entries: Entries, item: QueueCandidate, error: unknown) {
   if (error instanceof GithubRateLimit) throw error;
-  entries.push({ issue: item.issue, pr: item.pr, status: 'skipped', next: error instanceof VerbRefusal ? error.message : 'Batch outcome uncertain; inspect task-status and retry deliver-queue' });
+  const next = reasonOf(error);
+  deliveryStep(context.config, context.projectId, { pr: item.pr, issue: item.issue, sha: item.sha, step: 'dropped', reason: next });
+  entries.push({ issue: item.issue, pr: item.pr, status: 'skipped', next });
 }
 
 export async function deliverBatchQueue(context: QueueContext, items: QueueCandidate[], entries: Entries, serial: (items: QueueCandidate[]) => Promise<void>) {
@@ -22,15 +29,18 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
   let replacement: BatchCandidate | undefined;
   for (let offset = 0; offset < items.length; offset += size) {
     const selected = items.slice(offset, offset + size);
+    for (const item of selected) deliveryStep(context.config, context.projectId, { pr: item.pr, issue: item.issue, sha: item.sha, step: 'start' });
 
     const recovery: QueueCandidate[] = [];
     const batch = replacement ?? prepareBatch(context, selected, (item, error) => {
       if (error instanceof VerbRefusal && error.message.startsWith('Already merged:')) recovery.push(item);
-      else skipped(entries, item, error);
+      else skipped(context, entries, item, error);
     });
     replacement = undefined;
     await serial(recovery);
     if (!batch) continue;
+    deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge,
+      step: 'batch-composed', members: batch.members.map(member => member.pr) });
     if (replaced) carryDisplacedRuns(context.config, context.projectId, replaced, batch.merge);
     replaced = undefined;
     let published = false;
@@ -38,7 +48,13 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
       await markedBatch(context, batch, 0, async () => {
         batchGuard(context, batch, new Set(), batch.base);
         publishBatch(context, batch); published = true;
-        const ci = await batchCi(context, batch, snapshot => admission.expandQueuedBatch(context, batch, items, entries, size, snapshot, (item, error) => skipped(entries, item, error)));
+        const ci = await observeWithRetry(
+          () => batchCi(context, batch, snapshot => admission.expandQueuedBatch(context, batch, items, entries, size, snapshot, (item, error) => skipped(context, entries, item, error)),
+            run => deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'candidate-dispatched', run: run.id })),
+          value => value.status === 'unavailable', value => value.reason,
+          reason => deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'retry', reason }));
+        deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge,
+          step: ci.status === 'success' ? 'candidate-green' : 'candidate-red', reason: ci.reason, run: ci.run?.id });
         if (ci.status === 'failure') { await serial(batch.members); removeBatch(context, batch); return; }
         if (ci.status !== 'success') throw new VerbRefusal(`Batch CI ${ci.status}: ${ci.reason}; inspect before retry`);
         await mergeBatch(context, batch, ci, entries);
@@ -54,7 +70,7 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
       } else if (error instanceof VerbRefusal && /Batch (member|base|head)/.test(error.message)) {
         await serial(batch.members.filter(item => !entries.some(entry => entry.pr === item.pr)));
         if (published) removeBatch(context, batch);
-      } else for (const item of batch.members.filter(item => !entries.some(entry => entry.pr === item.pr))) skipped(entries, item, error);
+      } else for (const item of batch.members.filter(item => !entries.some(entry => entry.pr === item.pr))) skipped(context, entries, item, error);
     }
   }
 }
@@ -77,6 +93,7 @@ async function mergeBatch(context: QueueContext, batch: BatchCandidate, ci: Awai
       },
     });
     delivered.add(member.pr);
+    deliveryStep(context.config, context.projectId, { pr: member.pr, issue: member.issue, sha: member.head, step: 'merged' });
     entries.push({ issue: member.issue, pr: member.pr, status: 'delivered', next: result.next });
     if (result.verification?.warning) throw new VerbRefusal(result.verification.warning);
     base = nextBatchBase(context, member);

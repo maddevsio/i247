@@ -99,3 +99,24 @@ it('refuses to infer complete metrics from incomplete run collections and unmatc
   read.mockImplementation(normal);
   expect(deliveryWaste(config, 'example')).toMatchObject({ candidateRuns: 1 });
 });
+
+it('computes decided-to-start and green-to-merged gaps and alerts over configured thresholds', async () => {
+  const { config } = fixture();
+  const fs = await import('node:fs');
+  const { temporaryDirectory } = await import('../fixtures/temp-directory.js');
+  const temp = temporaryDirectory('delivery-waste-');
+  try {
+    config.projects.example.root = temp.path;
+    fs.mkdirSync(`${temp.path}/.state/logs`, { recursive: true });
+    fs.writeFileSync(`${temp.path}/.state/logs/delivery.jsonl`, [
+      JSON.stringify({ at: '2026-11-16T09:10:00Z', pr: 17, issue: 17, sha: 'a'.repeat(40), step: 'start' }),
+      JSON.stringify({ at: '2026-11-16T09:50:00Z', pr: 17, issue: 17, sha: 'a'.repeat(40), step: 'candidate-green' }),
+    ].join('\n') + '\n');
+    config.projects.example.sensors = { 'delivery-waste': sensorConfigSchema.parse({ windowDays: 1, thresholds: [
+      { path: 'maxDecidedToStartMs', above: 599999 }, { path: 'maxCandidateGreenToMergedMs', above: 599999 }] }) };
+    const result = await sense(config, 'example', 'delivery-waste');
+    expect(result.sensors[0]).toMatchObject({ actNow: true, data: { medianDecidedToStartMs: 600000, maxDecidedToStartMs: 600000,
+      medianCandidateGreenToMergedMs: 600000, maxCandidateGreenToMergedMs: 600000 } });
+    expect(renderSense(result)).toContain('decided→start median 10m, max 10m; green→merged median 10m, max 10m');
+  } finally { temp.remove(); }
+});

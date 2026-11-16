@@ -12,7 +12,7 @@ export function githubRefusal(value: unknown, request: GithubRequest, failed: bo
   const unsuccessful = failed || /^HTTP[^\n]*\b[45][0-9]{2}\b/.test(header) || typeof value !== 'string' && result?.status !== 0;
   const rate = rateLimited(errors, stderr, header, unsuccessful)
     || envelopeLimited(header, unsuccessful, body);
-  const transient = unsuccessful && /ETIMEDOUT|timeout|timed? out|TLS handshake|HTTP(?:\/\S+)?\s+5[0-9]{2}\b/i.test(header + '\n' + stderr + '\n' + String(value));
+  const transient = unsuccessful && /ETIMEDOUT|timeout|timed? out|TLS handshake|EAI_AGAIN|ENOTFOUND|getaddrinfo|Could not resolve host|Temporary failure in name resolution|HTTP(?:\/\S+)?\s+5[0-9]{2}\b/i.test(header + '\n' + stderr + '\n' + String(value));
   const success = !unsuccessful && !errors.length;
   return { rate, transient, success, header, graphql: request.transport === 'GraphQL' };
 }

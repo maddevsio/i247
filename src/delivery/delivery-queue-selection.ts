@@ -26,7 +26,7 @@ function approval(config: ReadinessConfig, state: NonNullable<ReturnType<typeof 
 export function queueCandidates(context: QueueContext) {
   const { issues, projectId, settings, project, native } = context;
   const entries: Entry[] = [];
-  const candidates: { issue: number; pr: number; priority: number; at: string }[] = [];
+  const candidates: { issue: number; pr: number; priority: number; at: string; sha: string }[] = [];
   for (const issue of issues.filter(issue => issue.pull_request === undefined)) {
     const state = readBodyState(issue.body, issue.html_url);
     if (!state?.assignment?.active) continue;
@@ -47,7 +47,7 @@ export function queueCandidates(context: QueueContext) {
     const metadata = native.get(issue.number);
     if (!metadata) throw new VerbRefusal('Delivery queue native issue inventory incomplete; re-observe before retry');
     const rank = metadata.policy ? priorities.findIndex(value => value.name === metadata.policy!.name) : -1;
-    candidates.push({ issue: issue.number, pr, at, priority: rank < 0 ? priorities.length : rank });
+    candidates.push({ issue: issue.number, pr, at, priority: rank < 0 ? priorities.length : rank, sha: state.progress.sha });
   }
   candidates.sort((a, b) => a.priority - b.priority || a.at.localeCompare(b.at) || a.issue - b.issue);
   return { entries, candidates };

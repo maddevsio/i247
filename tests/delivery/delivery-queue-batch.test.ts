@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { add, edit, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import { readBodyState } from '../../src/publication/github-body.js';
+import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
 
 it('tests three ordered merges with one candidate CI and records run and position per PR', async () => {
   const transport = batchTransport();
@@ -33,7 +34,12 @@ it.each(['failure', 'unavailable'] as const)('dissolves red CI and retains unava
   const transport = batchTransport(); add(1); add(2); add(3);
   onGreenBatch(value => { value.status = status; });
   await withQueueRoot(async () => {
-    expect((await run()).delivered).toBe(status === 'failure' ? 3 : 0);
+    vi.useFakeTimers();
+    try {
+      const pending = run();
+      await vi.runAllTimersAsync();
+      expect((await pending).delivered).toBe(status === 'failure' ? 3 : 0);
+    } finally { vi.useRealTimers(); }
     expect(transport.runs).toHaveLength(1);
     expect(transport.refs.size).toBe(status === 'failure' ? 0 : 1);
   });
@@ -141,5 +147,17 @@ it.each(['late', 'race', 'bounded', 'none', 'full', 'conflict', 'invalid'])('fix
     expect(result.delivered).toBe(expected.length);
     expect(transport.runs).toHaveLength(mode === 'late' ? 2 : 1);
     expect(transport.refs.size).toBe(mode === 'invalid' ? 1 : 0);
+  });
+});
+
+it('logs batch members, dispatch, green and per-member merges', async () => {
+  batchTransport(); add(1); add(2);
+  await withQueueRoot(async () => {
+    expect((await run()).delivered).toBe(2);
+    const steps = deliverySteps(queueState.config, 'example');
+    expect(steps.find(step => step.step === 'batch-composed')).toMatchObject({ pr: 1, issue: 1, members: [1, 2], sha: expect.any(String) });
+    expect(steps.filter(step => step.step === 'candidate-dispatched')).toHaveLength(1);
+    expect(steps.filter(step => step.step === 'candidate-green')).toHaveLength(1);
+    expect(steps.filter(step => step.step === 'merged').map(step => step.pr)).toEqual([1, 2]);
   });
 });

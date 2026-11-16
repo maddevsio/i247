@@ -12,7 +12,7 @@ export function timingBrief(id: string, data: Record<string, unknown>): string |
   const duration = (key: string) => typeof data[key] === 'number' ? durationBrief(data[key]) : 'unknown';
   if (id === 'lead-time') return `start→ready median ${duration('medianStartToReadyMs')}, max ${duration('maxStartToReadyMs')}; ready→delivered median ${duration('medianReadyToDeliveredMs')}, max ${duration('maxReadyToDeliveredMs')}; total median ${duration('medianLeadTimeMs')}, max ${duration('maxLeadTimeMs')}`;
   if (id === 'ci-times') return ciTimesBrief(data);
-  if (id === 'delivery-waste') return `runs/delivery ${data.runsPerDelivery ?? 'unknown'}; base-move reruns ${data.baseMoveReruns ?? 'unknown'}; decided→merged median ${duration('medianDecidedToMergedMs')}, max ${duration('maxDecidedToMergedMs')}; batch median ${data.medianBatchSize ?? 'unknown'}, max ${data.maxBatchSize ?? 'unknown'}`;
+  if (id === 'delivery-waste') return `runs/delivery ${data.runsPerDelivery ?? 'unknown'}; base-move reruns ${data.baseMoveReruns ?? 'unknown'}; decided→merged median ${duration('medianDecidedToMergedMs')}, max ${duration('maxDecidedToMergedMs')}; decided→start median ${duration('medianDecidedToStartMs')}, max ${duration('maxDecidedToStartMs')}; green→merged median ${duration('medianCandidateGreenToMergedMs')}, max ${duration('maxCandidateGreenToMergedMs')}; batch median ${data.medianBatchSize ?? 'unknown'}, max ${data.maxBatchSize ?? 'unknown'}`;
   return null;
 }
 
