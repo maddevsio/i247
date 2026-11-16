@@ -12,7 +12,7 @@ import { schemas as recordedSchemas } from './registry.js';
 export type Scenario = {
   verb: string; name: string; kind: 'success' | 'refusal' | 'retry';
   args: string[]; input?: unknown; files?: Record<string, unknown>;
-  transport: { args: string[]; stdout: unknown; input?: string; stderr?: string; exit?: number }[];
+  transport: { args: string[]; stdout: unknown; input?: string; stderr?: string; exit?: number; headers?: boolean }[];
   links?: Record<string, string>;
   processes?: Record<string, { args: string[]; stdout?: string; files?: Record<string, string>; exit?: number }[]>;
   attempts?: Scenario['expected'][];
