@@ -1,5 +1,5 @@
-import { readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import * as fs from 'node:fs';
+import * as paths from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as driver from '../../src/schedules/schedule-driver.js';
 import { applicationScenario } from '../fixtures/configuration/config-application.js';
@@ -39,8 +39,8 @@ it('repairs a missed announcement for a renamed configured coordinator without c
 it('keeps damaged evidence from gating unrelated actions or exposing state contents', () => {
   const s = applicationScenario();
   consumeDeliveryConfiguration(s.config, 'example', s.file);
-  const directory = join(s.config.projects.example.root, '.state/config-application');
-  writeFileSync(join(directory, readdirSync(directory)[0]), 'secret invalid state');
+  const directory = paths.join(s.config.projects.example.root, '.state/config-application');
+  fs.writeFileSync(paths.join(directory, fs.readdirSync(directory)[0]), 'secret invalid state');
   expect(configurationContext(s.config, 'example', s.file, s.config.topology.coordinator)).toMatchObject({ status: 'unavailable' });
   expect(configurationContext(s.config, 'example', s.file, s.config.topology.coordinator)!.text).not.toContain('secret');
 });

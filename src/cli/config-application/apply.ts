@@ -1,6 +1,6 @@
 import { loadConfig } from '../../config/config-file.js';
 import { authorize } from '../../config/authorization.js';
-import { applicationReport, reconcileApplication, renderApplication } from '../../config/config-application.js';
+import * as application from '../../config/config-application.js';
 import { applicationStore } from '../../config/config-application-store.js';
 import { announceConfiguration } from '../../notifications/config-change.js';
 import { requireReleasedWriter } from '../../task/writer-release.js';
@@ -25,12 +25,12 @@ export function applyConfig({ values, output }: CliContext) {
   }
   const store = applicationStore(project.root, values.config!, id);
   const result = store.update((previous, save) => {
-    const state = reconcileApplication(config, id, previous);
+    const state = application.reconcileApplication(config, id, previous);
     save(state);
     announceConfiguration(config, id, state, save);
-    return applicationReport(id, state);
+    return application.applicationReport(id, state);
   });
-  output(result, () => renderApplication(result));
+  output(result, () => application.renderApplication(result));
 }
 
 /** Diagnostic only: no scheduler instrumentation, config mutation or process action. */

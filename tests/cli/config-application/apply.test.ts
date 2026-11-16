@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as driver from '../../../src/schedules/schedule-driver.js';
 import { applicationScenario } from '../../fixtures/configuration/config-application.js';
 import { consumeDeliveryConfiguration } from '../../../src/delivery/delivery-config-consumption.js';
-import { applicationStore } from '../../../src/config/config-application-store.js';
+import * as applicationState from '../../../src/config/config-application-store.js';
 import { cliInput } from '../../../src/cli/cli-input.js';
 import { runConfigCli } from '../../../src/cli/config-cli.js';
 import { loadConfig, withConfigSnapshot } from '../../../src/config/config-file.js';
@@ -38,7 +38,7 @@ it('keeps first unknown honest, invalid input state intact, and diagnostic value
   const s = applicationScenario();
   vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send: vi.fn() });
   expect(s.apply().change.baselineStatus).toBe('unknown');
-  const store = applicationStore(s.config.projects.example.root, s.file, 'example'); const before = store.read();
+  const store = applicationState.applicationStore(s.config.projects.example.root, s.file, 'example'); const before = store.read();
   fs.writeFileSync(s.file, 'invalid: [');
   expect(() => s.apply()).toThrow(); expect(store.read()).toEqual(before);
   s.persist();
