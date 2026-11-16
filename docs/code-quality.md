@@ -177,7 +177,9 @@ Coverage is an unfinished wave-0 gate at the foundation checkpoint: `go-test`
 emits a statement profile, which does **not** prove branch coverage. Full coverage
 instrumentation, negative gate evidence and measured warm/local and ARM CI timings
 must land before #627 is reported complete. The local Go budget is approximately
-60 seconds for cached lint and tests; full CI Go gates have a five-minute budget.
+60 seconds for cached lint and tests and for warm-cache CI Go gates. A cold
+CI cache miss may include the approximately 197-second tool compilation; the
+Go step retains a five-minute timeout.
 Cold tool compilation is recorded separately from cached execution. No linter
 has been dropped at this checkpoint.
 
@@ -207,3 +209,15 @@ were left intact, and the private caches were removed after measurement.
 After disabling only G104, the repeated negative probe produced exactly one
 finding: `Error return value of os.Chdir is not checked (errcheck)`. No G104
 finding remained. This retains the unchecked-error gate under its sole owner.
+
+Hosted CI explicitly enables setup-go module and build caching, keyed on both
+`go.sum` and `scripts/go-tools/go.sum` (with setup-go's platform/toolchain key).
+The Go gate step records its elapsed seconds, exit status, exact checked-out SHA,
+runner and cache-hit observation in `go-gates.json`, retained in the check
+artifact and summarized in the run. An exact setup-go cache hit labels the run
+warm; a miss/partial restore labels it cold and does not claim the host's local
+cache directories were empty. Every successful or failed completed Go gate step
+records timing. A warm run above approximately 60 seconds emits a workflow
+warning for AC-04 reporting; cold misses do not trigger that budget warning.
+Actual cold and warm ARM CI observations remain required before closing AC-04;
+local measurements above are not substituted for CI evidence.

@@ -200,10 +200,12 @@ jobs:
           mv "$CACHE_ROOT/install-complete.next" "$CACHE_ROOT/install-complete"
           printf 'npm ci duration_seconds=%s; successful-install hint recorded, gates still required\n' "$((SECONDS-started))"
       - uses: actions/setup-go@v6
+        id: go
         if: steps.delivered.outputs.shortpass != 'true'
         timeout-minutes: 5
         with:
           go-version: '1.27.4'
+          cache: true
           cache-dependency-path: |
             go.sum
             scripts/go-tools/go.sum
@@ -239,7 +241,32 @@ jobs:
       - name: Go foundation gates
         if: steps.delivered.outputs.shortpass != 'true'
         timeout-minutes: 5
-        run: make go-build go-lint go-test go-vuln go-deadcode go-nilaway
+        shell: bash
+        env:
+          GO_CACHE_HIT: ${{ steps.go.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          started=$SECONDS
+          status=0
+          make go-build go-lint go-test go-vuln go-deadcode go-nilaway || status=$?
+          export GO_GATE_SECONDS=$((SECONDS-started)) GO_GATE_EXIT=$status
+          GO_GATE_SHA=$(git rev-parse HEAD)
+          export GO_GATE_SHA
+          node --input-type=module <<'NODE'
+          import { appendFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const cache = process.env.GO_CACHE_HIT === 'true' ? 'warm' : 'cold';
+          const durationSeconds = Number(process.env.GO_GATE_SECONDS);
+          const warmBudgetExceeded = cache === 'warm' && durationSeconds > 60;
+          const result = { sha: process.env.GO_GATE_SHA, runner: process.env.RUNNER_NAME,
+            cache, cacheHit: process.env.GO_CACHE_HIT === 'true', durationSeconds,
+            exitCode: Number(process.env.GO_GATE_EXIT), warmBudgetSeconds: 60, warmBudgetExceeded };
+          writeFileSync(join(process.env.RUNNER_TEMP, 'go-gates.json'), JSON.stringify(result, null, 2) + '\n');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            `Go gates: ${cache} cache, ${durationSeconds}s, exit ${result.exitCode}, head ${result.sha}\n`);
+          if (warmBudgetExceeded) console.log(`::warning::Warm-cache Go gates took ${durationSeconds}s (budget ~60s); report for AC-04.`);
+          NODE
+          exit "$status"
       - name: smoke
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=smoke
@@ -299,6 +326,7 @@ jobs:
             ${{ runner.temp }}/install.log
             ${{ runner.temp }}/check.log
             ${{ runner.temp }}/test-progress.json
+            ${{ runner.temp }}/go-gates.json
             dist/npm-cache-scenarios.json
             ${{ runner.temp }}/health.log
             dist/code-quality/health/
