@@ -44,7 +44,7 @@ it('provisions a handover store and verifies configured issue access before coor
   });
 });
 
-it('requires a readable coordinator, schedule configuration and a recent pass before done', () => {
+it('requires readable setup and a recent successful scheduler pass before done', () => {
   ready();
   vi.useFakeTimers().setSystemTime(1000000);
   const fixture = startupFixture();
@@ -66,10 +66,19 @@ it('requires a readable coordinator, schedule configuration and a recent pass be
     files.mkdirSync(join(fixture.root, '.state'));
     const path = join(fixture.root, '.state/schedule.json');
     for (const at of [0, 1000001, 'invalid']) {
-      files.writeFileSync(path, JSON.stringify({ [JSON.stringify(['flow', 'dispatcher', 'actual-thread'])]: { at } }));
+      files.writeFileSync(path, JSON.stringify({ [JSON.stringify(['flow', 'dispatcher', 'actual-thread'])]: { at, failed: false } }));
       expect(startupFactory(fixture.config, 'target', 'selector').step).toBe('schedules');
     }
-    files.writeFileSync(path, JSON.stringify({ [JSON.stringify(['flow', 'dispatcher', 'actual-thread'])]: { at: 999999 } }));
+    const key = JSON.stringify(['flow', 'dispatcher', 'actual-thread']);
+    const receipt = { at: 999999, data: 'digest', active: true, failed: true };
+    files.writeFileSync(path, JSON.stringify({ [key]: receipt }));
+    expect(startupFactory(fixture.config, 'target', 'selector')).toMatchObject({ step: 'schedules', next: 'i247 schedule loop selector', checked: expect.stringContaining('failed or uncertain delivery') });
+    expect(startupFactory(fixture.config, 'target', 'selector').checked).toContain('when the schedule is due');
+    vi.advanceTimersByTime(300001);
+    expect(startupFactory(fixture.config, 'target', 'selector').next).toBe('i247 schedule loop selector');
+    files.writeFileSync(path, JSON.stringify({ [key]: { ...receipt, at: Date.now(), failed: false } }));
     expect(startupFactory(fixture.config, 'target', 'selector').next).toBe('done');
+    files.writeFileSync(path, JSON.stringify({ [key]: { at: Date.now() } }));
+    expect(startupFactory(fixture.config, 'target', 'selector').step).toBe('schedules');
   } finally { fixture.remove(); }
 });

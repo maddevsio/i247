@@ -5,6 +5,9 @@ import type { FactoryConfig } from '../config/config.js';
 import { cliCommand } from '../runtime/cli-command.js';
 import { probe, quote } from './process.js';
 import { step, type StartupStep } from './start.js';
+import type { ScheduleState } from '../schedules/schedule-store.js';
+
+type Project = FactoryConfig['projects'][string];
 
 function mergedBootstrap(repo: string, root: string): boolean {
   const raw = probe('gh', ['repo', 'view', repo, '--json', 'defaultBranchRef'], root);
@@ -27,17 +30,23 @@ export function startupFactory(config: FactoryConfig, id: string, selector: stri
   const observed = probe(command[0], [...command.slice(1), 'thread', 'show', thread, '--json', '--messages', '1'], project.root);
   if (!observed || !startedThread(observed, thread)) return step('coordinator-launch', 'Configured coordinator thread could not be read; verify its actual T3 identity.', `${command.map(quote).join(' ')} thread show ${quote(thread)} --json`);
   if (!Object.keys(project.scheduling!.schedules).length) return step('scheduling', 'No sensor schedule exists; configure scheduling.schedules before starting the foreground scheduler.', 'i247 config reference');
+  return schedulerStep(project, selector);
+}
+
+function schedulerStep(project: Project, selector: string): StartupStep {
   // schedule.lock alone cannot prove a live process; the scheduler has no owner receipt.
-  let state;
-  try { state = JSON.parse(readFileSync(join(project.root, '.state/schedule.json'), 'utf8')) as Record<string, { at: number }>; }
+  let state: ScheduleState;
+  try { state = JSON.parse(readFileSync(join(project.root, '.state/schedule.json'), 'utf8')) as ScheduleState; }
   catch { state = {}; }
-  const recent = Object.entries(project.scheduling!.schedules).every(([id, schedule]) =>
-    schedule.audience.every(audience => {
-      const destination = project.scheduling!.threads[audience];
-      const receipt = state[JSON.stringify([id, audience, destination])];
-      return receipt && Number.isFinite(receipt.at) && receipt.at <= Date.now() && Date.now() - receipt.at < schedule.intervalSeconds * 1000;
-    }));
-  return step(recent ? 'done' : 'schedules', recent ? 'Coordinator thread is readable and a recent scheduler pass is recorded. This observation does not prove an active agent turn or perpetual scheduler liveness.' : 'Coordinator thread is readable; no recent scheduler pass is recorded. Run the foreground loop in a dedicated terminal/service.', recent ? 'done' : `i247 schedule loop ${selector}`);
+  const receipts = Object.entries(project.scheduling!.schedules).flatMap(([id, schedule]) =>
+    schedule.audience.map(audience => ({
+      receipt: state[JSON.stringify([id, audience, project.scheduling!.threads[audience]])],
+      intervalMs: schedule.intervalSeconds * 1000,
+    })));
+  if (receipts.some(({ receipt }) => receipt?.failed === true)) return step('schedules', 'A scheduler receipt records failed or uncertain delivery. Check the scheduler error and repair its destination/access, then run the foreground loop in a dedicated terminal/service. It retries when the schedule is due; an uncertain send may be delivered twice. Rerun start after a successful pass clears the failure.', `i247 schedule loop ${selector}`);
+  const recent = receipts.every(({ receipt, intervalMs }) =>
+    receipt && receipt.failed === false && Number.isFinite(receipt.at) && receipt.at <= Date.now() && Date.now() - receipt.at < intervalMs);
+  return step(recent ? 'done' : 'schedules', recent ? 'Coordinator thread is readable and a recent scheduler pass is recorded. This observation does not prove an active agent turn or perpetual scheduler liveness.' : 'Coordinator thread is readable; no recent successful scheduler pass is recorded. Run the foreground loop in a dedicated terminal/service.', recent ? 'done' : `i247 schedule loop ${selector}`);
 }
 
 function coordinatorStep(role: string, selector: string, command: string[], root: string): StartupStep {
