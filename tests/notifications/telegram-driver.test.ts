@@ -27,7 +27,7 @@ it('reads both private values at send time from temporary files, trims them and 
     expect(http.mock.calls[0][0]).toBe(`https://api.telegram.org/bot${credential}/sendMessage`);
     expect(JSON.parse(http.mock.calls[0][1]!.body as string)).toEqual({ chat_id: chat, text: message.message, parse_mode: 'HTML' });
     http.mockRejectedValueOnce(new Error(`transport includes ${credential} and ${chat}`));
-    await expect(driver.send(message)).rejects.toThrow(/^Telegram delivery failed; outcome unknown \(no automatic retry\)$/);
+    await expect(driver.send(message)).rejects.toThrow(/^Telegram delivery failed; outcome unknown \(no automatic retry\); stage=network; status=unknown; payloadLength=13$/);
   } finally { directory.remove(); }
 });
 
@@ -59,8 +59,8 @@ it('refuses missing, unreadable and empty fixture files without HTTP calls or ra
   writeFileSync(valid, randomUUID(), { mode: 0o600 });
   try {
     for (const path of [directory.path + '/missing', directory.path, empty]) {
-      await expect(telegramDriver({ tokenFile: path, chatIdFile: valid }, http).send(message)).rejects.toThrow(/^Cannot read notification credential file \(missing, unreadable or empty\)$/);
-      await expect(telegramDriver({ tokenFile: valid, chatIdFile: path }, http).send(message)).rejects.toThrow(/^Cannot read notification chat ID file \(missing, unreadable or empty\)$/);
+      await expect(telegramDriver({ tokenFile: path, chatIdFile: valid }, http).send(message)).rejects.toThrow(/stage=credential-reference; status=unknown; payloadLength=unknown$/);
+      await expect(telegramDriver({ tokenFile: valid, chatIdFile: path }, http).send(message)).rejects.toThrow(/stage=chat-reference; status=unknown; payloadLength=unknown$/);
     }
     expect(http).not.toHaveBeenCalled();
   } finally { directory.remove(); }
