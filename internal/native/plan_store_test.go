@@ -14,7 +14,7 @@ import (
 )
 
 type planFiles struct {
-	ports.Filesystem
+	ports.RuntimeFilesystem
 	files                             map[string][]byte
 	mkdirError, writeError, readError error
 	modes                             []fs.FileMode

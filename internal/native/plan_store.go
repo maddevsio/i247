@@ -13,7 +13,7 @@ import (
 // PlanFilesystem extends the injected filesystem with immutable intent writes.
 // WriteExclusive must preserve fs.ErrExist and flush before reporting success.
 type PlanFilesystem interface {
-	ports.Filesystem
+	ports.RuntimeFilesystem
 	MkdirAll(string, fs.FileMode) error
 	WriteExclusive(string, []byte, fs.FileMode, bool) error
 }
