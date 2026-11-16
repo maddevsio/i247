@@ -31,7 +31,7 @@ it('reports a spawn error instead of discarding it', () => {
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const error = Object.assign(new Error('spawnSync npm ENOBUFS'), { code: 'ENOBUFS' });
-  expect(quickCheck(vi.fn().mockReturnValue({ status: null, stdout: 'partial', stderr: '', error }), env)).toBe(false);
+  expect(quickCheck(vi.fn().mockReturnValue({ status: null, stdout: 'partial', stderr: 'partial error', error }), env)).toBe(false);
   expect(stderr.mock.calls.map(call => String(call[0])).join('')).toContain('ENOBUFS');
 });
 
