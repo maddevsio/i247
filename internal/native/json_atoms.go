@@ -43,26 +43,15 @@ func javascriptNumber(number json.Number) string {
 func appendJSONString(result []byte, value string) []byte {
 	result = append(result, '"')
 	const digits = "0123456789abcdef"
+	const controls = "\"\\\b\f\n\r\t"
+	const codes = "\"\\bfnrt"
 	for _, character := range value {
-		switch character {
-		case '"', '\\':
-			result = append(result, '\\', byte(character))
-		case '\b':
-			result = append(result, `\b`...)
-		case '\f':
-			result = append(result, `\f`...)
-		case '\n':
-			result = append(result, `\n`...)
-		case '\r':
-			result = append(result, `\r`...)
-		case '\t':
-			result = append(result, `\t`...)
-		default:
-			if character < 32 {
-				result = append(result, '\\', 'u', '0', '0', digits[character/16], digits[character%16])
-			} else {
-				result = append(result, string(character)...)
-			}
+		if index := strings.IndexRune(controls, character); index >= 0 {
+			result = append(result, '\\', codes[index])
+		} else if character < 32 {
+			result = append(result, '\\', 'u', '0', '0', digits[character/16], digits[character%16])
+		} else {
+			result = append(result, string(character)...)
 		}
 	}
 	return append(result, '"')

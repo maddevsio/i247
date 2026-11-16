@@ -146,14 +146,7 @@ func TestNativePlanValidation(t *testing.T) {
 	plan, _, _ := planStoreGolden(t)
 	for _, change := range []func(*Plan){
 		func(p *Plan) { p.Version = 0 }, func(p *Plan) { p.Revision = "not-a-sha" }, func(p *Plan) { p.Operations = nil }, func(p *Plan) { p.Targets = nil },
-		func(p *Plan) { p.Operations = []Operation{{Kind: "other"}} },
-		func(p *Plan) {
-			p.Operations = []Operation{{Kind: "type", From: stringValue("same"), To: stringValue("same")}}
-		},
-		func(p *Plan) {
-			p.Operations = []Operation{{Kind: "dependency", From: stringValue("a"), To: stringValue("b")}}
-		},
-		func(p *Plan) { p.Operations = []Operation{{Kind: "priority", To: stringValue("O")}} },
+
 		func(p *Plan) { p.Targets = map[string]Target{"B": {Number: 0}} },
 		func(p *Plan) { p.TargetOrder = []string{"absent"} }, func(p *Plan) { p.TargetOrder = []string{"A", "A"} },
 	} {
@@ -161,6 +154,13 @@ func TestNativePlanValidation(t *testing.T) {
 		change(&candidate)
 		if err := ValidatePlan(candidate); err == nil {
 			t.Fatalf("invalid plan admitted: %+v", candidate)
+		}
+	}
+	for _, operation := range []Operation{{Kind: "other"}, {Kind: "type", From: stringValue("same"), To: stringValue("same")}, {Kind: "dependency", From: stringValue("a"), To: stringValue("b")}, {Kind: "priority", To: stringValue("O")}} {
+		candidate := plan
+		candidate.Operations = []Operation{operation}
+		if err := ValidatePlan(candidate); err == nil {
+			t.Fatalf("invalid operation admitted: %+v", operation)
 		}
 	}
 	plan.TargetOrder = nil
