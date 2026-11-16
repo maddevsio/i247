@@ -1,3 +1,4 @@
+import { policyNotices } from '../policy/turn-notices.js';
 import { withActionSensors } from '../sensors/action-sensors.js';
 import type { CliContext } from './cli-input.js';
 import { commandRegistrations } from '../commands/registry.js';
@@ -8,5 +9,7 @@ const handlers = new Map(await Promise.all(commandRegistrations.map(async entry 
 
 export function runContext(context: CliContext): void | Promise<void> {
   if (!context.command.startsWith('harness-')) admitCliWriter(context);
-  return withActionSensors(context, () => context.command === 'github-call' ? callGithubTool(context) : handlers.get(context.command)!(context));
+  const result = withActionSensors(context, () => context.command === 'github-call' ? callGithubTool(context) : handlers.get(context.command)!(context));
+  policyNotices(context);
+  return result;
 }

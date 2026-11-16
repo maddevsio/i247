@@ -389,3 +389,16 @@ this baseline plus concurrent deltas, account for additions/removals, then add
 unit goldens. A changed source line is a reconciliation trigger, not proof a rule
 was removed. No domain may leave unexplained prose in the old startup path or
 create a second authoritative threshold/decision graph.
+
+## TypeScript v1 migrated rows (#671)
+
+| Previous source | Registry unit | Current delivery and value owner |
+| --- | --- | --- |
+| coordinator-policy delivery batch sentence | delivery-batching | briefing and task-assign/board/deliver-queue; delivery.batch.max |
+| host-load launch threshold advice | host-load-launch | briefing and task-assign/board; sensors.host-load.thresholds; existing sensor retains live collection |
+| supervisor small-task bundling practice | bundle-small-tasks | briefing and task-new/board; typed minBundle/maxBundle overrides, disableable |
+| communication-rules queue text and priority extension | steer-only-urgent | briefing and turn; priorities.urgentMessages |
+| bootstrap validation dispatch-before-wait clause | ci-dispatch-before-wait | briefing and ci-status/ci-dispatch; owning CI prerequisites |
+
+These five rows are implemented in TypeScript. Other rows above remain migration
+inventory; they do not expand #671 or introduce Go work.
