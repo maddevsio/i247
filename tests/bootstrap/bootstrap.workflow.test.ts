@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { parseConfig } from '../../src/config/config.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
-import { renderBriefingDetails as renderBriefing } from '../../src/output/briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/fixture.js';
 
 it.each([false, true])('briefs every role from the no-acceptor workflow (renamed: %s)', renamed => {

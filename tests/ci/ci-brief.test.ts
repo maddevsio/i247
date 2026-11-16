@@ -1,4 +1,4 @@
-import { renderCi } from '../../src/output/ci-status.js';
+import { renderCi } from '../../src/ci/render-ci-status.js';
 import { spawnSync } from 'node:child_process';
 import { expect, it, vi, afterEach, beforeEach } from 'vitest';
 import * as ci from '../../src/ci/ci.js';

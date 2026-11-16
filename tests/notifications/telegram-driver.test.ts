@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { telegramDriver } from '../../src/notifications/telegram-driver.js';
 import { notificationDriver } from '../../src/notifications/notification-driver.js';
-import { notificationsSchema } from '../../src/notifications/notification-config.js';
+import { notificationsSchema } from '../../src/config/notification-config.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
 vi.mock('node:os', { spy: true });

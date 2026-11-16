@@ -1,6 +1,6 @@
 import type { CliContext } from '../cli/cli-input.js';
 import { preflightExpectations } from './expectations.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import type { FactoryConfig } from '../config/config.js';
 import { checkPreflight, renderPreflightCheck } from './check.js';
 import { readFileSync } from 'node:fs';

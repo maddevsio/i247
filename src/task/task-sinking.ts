@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import type { BodyState, triageAction, triageSchema } from '../github/github-body.js';
+import type { BodyState, triageAction, triageSchema } from '../publication/github-body.js';
 import { sinkingThresholds, type FactoryConfig } from '../config/config.js';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 export const sinkingHint = 'Stalled task procedure: own returns → quality: restart or tighter review; external returns or age → scope: split or reprioritize for earlier delivery. Take exactly one task-triage action; notify the supervisor in one line (task, counters, action, reason).';
 

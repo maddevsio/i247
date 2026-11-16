@@ -2,7 +2,7 @@ import * as edits from '../fixtures/task-edit-fixture.js';
 import * as files from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as commandLifecycle from '../../src/cli/command-receipt.js';
-import * as bodyState from '../../src/github/github-body.js';
+import * as bodyState from '../../src/publication/github-body.js';
 import { projectTaskStatus } from '../../src/task/task-status.js';
 import { literalText } from '../fixtures/literal-text.js';
 

@@ -6,7 +6,7 @@ import type { prIntegration } from '../pr/pr-integration.js';
 import type { readinessForIssue, observePull as readPull } from '../pr/pr-observation.js';
 import type { prStatus } from '../pr/pr-status.js';
 import { submissionRoles } from './action-roles.js';
-import { decisionsFor } from '../config/decisions.js';
+import { decisionsFor } from '../publication/decisions.js';
 import { taskLabelEqual } from '../config/policy.js';
 
 function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, integration: ReturnType<typeof prIntegration>, marks: Record<string, string>, contract: ReturnType<typeof readinessForIssue>, config: FactoryConfig) {

@@ -1,7 +1,7 @@
 import { firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
 import { prIntegration } from './pr-integration.js';
 import { z } from 'zod';
-import { readBodyState } from '../github/github-body.js';
+import { readBodyState } from '../publication/github-body.js';
 import { github } from './pr-observation.js';
 import { githubExec } from '../github/github-process.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';

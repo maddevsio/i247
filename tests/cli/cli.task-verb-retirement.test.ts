@@ -3,11 +3,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it } from 'vitest';
 import * as ownerCli from '../../src/cli/cli.js';
-import * as ownerGithubUpdate from '../../src/github/github-update.js';
+import * as ownerGithubUpdate from '../../src/task/github-update.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
 import { prCheck, prStatus } from '../../src/pr/pr-status.js';
 import * as ownerTaskStatus from '../../src/task/task-status.js';
-import * as ownerVerbRefusal from '../../src/cli/verb-refusal.js';
+import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 

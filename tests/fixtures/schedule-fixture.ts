@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { configuration } from './config-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
-import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
-import { schedulingSchema } from '../../src/schedules/schedule-config.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
+import { schedulingSchema } from '../../src/config/schedule-config.js';
 
 export function scheduleFixture(condition = 'threshold') {
   const directory = temporaryDirectory('schedule-');

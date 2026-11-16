@@ -1,7 +1,7 @@
 import type { NativeOperation } from './native-plan.js';
 import type { NativeIssue, NativeReference } from './native-schema.js';
 import { readNativeIssue } from './native-read.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Follow existing ancestry/prerequisites too; a new edge must not close an unseen cycle. */
 export function nativeGraph(initial: NativeIssue[], operations: NativeOperation[]) {

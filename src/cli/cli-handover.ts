@@ -2,8 +2,8 @@ import { loadConfig } from '../config/config-file.js';
 import { handover, renderHandover } from '../bootstrap/handover.js';
 import { githubHandoverDriver } from '../bootstrap/handover-github.js';
 import { latestHandovers, recordHandover } from '../bootstrap/handover-records.js';
-import { requireReleasedWriter } from '../github/writer-release.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { requireReleasedWriter } from '../task/writer-release.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
 
 export function showHandover(context: CliContext) {

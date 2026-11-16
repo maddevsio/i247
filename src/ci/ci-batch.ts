@@ -3,13 +3,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import * as ci from './ci.js';
 import { candidateTitle } from './ci-identity.js';
 import { admitThrottleCi } from '../throttle/throttle-ci.js';
-import * as writers from '../github/issue-writer.js';
+import * as writers from '../publication/issue-writer.js';
 import type { QueueContext } from '../delivery/delivery-queue-context.js';
 import { resolve, join } from 'node:path';
 import { waitForCi } from './ci-wait.js';
 import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
 import * as native from '../github/github-process.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import type { BatchCandidate } from '../delivery/delivery-batch-candidate.js';
 
 /** Native exact-commit CI tests the complete merge chain on an immutable candidate branch. */

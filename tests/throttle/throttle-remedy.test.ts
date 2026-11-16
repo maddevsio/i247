@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { evaluateThrottle } from '../../src/throttle/throttle-evaluate.js';
 import { throttleBuckets } from '../../src/throttle/throttle-observation.js';
-import { throttleSchema } from '../../src/throttle/throttle-schema.js';
+import { throttleSchema } from '../../src/config/throttle-schema.js';
 import { throttleBucket, throttleNow, throttlePolicy, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 it.each([['reset', 'credits', 'narrow'], ['credits', 'reset', 'narrow']] as const)('uses strict remedy order %j', (...order) => {

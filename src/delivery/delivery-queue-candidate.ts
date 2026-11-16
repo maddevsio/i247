@@ -2,7 +2,7 @@ import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { liveBaseComparison, observePr, type ReadinessConfig } from '../pr/pr-observation.js';
 import { prStatus } from '../pr/pr-status.js';
 import { prepareQueueMerge } from '../ci/queue-merge.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import type { QueueContext } from './delivery-queue-context.js';
 import { requireQueueEvidence } from './delivery-queue-readiness.js';

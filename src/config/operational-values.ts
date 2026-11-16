@@ -2,7 +2,7 @@ import { schemaConfigError } from './config-diagnostics.js';
 import { z } from 'zod';
 import { parse } from 'yaml';
 import { configSchema, type FactoryConfig } from './config.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 type Field = { operational?: boolean; properties?: Record<string, Field>; additionalProperties?: Field };
 

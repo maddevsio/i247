@@ -1,5 +1,5 @@
 import { data, prepareDeliveryCandidate, run, verbState } from '../fixtures/task-verb-fixture.js';
-import { githubDelivery } from '../../src/github/github-delivery.js';
+import { githubDelivery } from '../../src/delivery/github-delivery.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as child from 'node:child_process';
 import { performance } from 'node:perf_hooks';

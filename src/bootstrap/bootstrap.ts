@@ -1,4 +1,4 @@
-import { resolvePolicies } from '../policy/resolve.js';
+import { resolvePolicies } from '../config/policy-resolve.js';
 import { decisionGuidance, policyGuidance, startupValidation, taskHandoffs, workflowGuidance } from './bootstrap-guidance.js';
 import { startupInputs, startupProject } from './bootstrap-project.js';
 import { communicationRules } from './communication.js';

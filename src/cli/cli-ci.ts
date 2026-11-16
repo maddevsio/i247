@@ -1,15 +1,15 @@
 import { retryDisplacedRuns } from '../ci/ci-priority-retry.js';
 import { dispatchContractGuidance } from '../ci/ci-dispatch-contract.js';
 import { ciOccupancyReport } from '../ci/ci-occupancy.js';
-import { progressQuiet } from './command-progress.js';
+import { progressQuiet } from '../platform/command-progress.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
 import * as ciBrief from '../ci/ci-brief.js';
 import * as ciWait from '../ci/ci-wait.js';
 import * as ci from '../ci/ci.js';
 import { loadConfig } from '../config/config-file.js';
-import * as cliOutput from '../output/cli.js';
+import * as cliOutput from './render-cli.js';
 import { dispatchCi } from '../ci/queue-ci.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 
 export function dispatchCliCi(context: CliContext) {

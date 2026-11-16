@@ -7,10 +7,10 @@ import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as ownerCommandReceipt from '../../src/cli/command-receipt.js';
 import { githubCore, withGithubCommand } from '../../src/github/github-process.js';
-import * as ownerGithubUpdate from '../../src/github/github-update.js';
+import * as ownerGithubUpdate from '../../src/task/github-update.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as ownerVerbPublication from '../../src/cli/verb-publication.js';
-import * as ownerVerbRefusal from '../../src/cli/verb-refusal.js';
+import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 
 
 it.each([[0, 'deliver with 0 peer PRs'], [1, 'deliver with 1 peer PRs'], [3, 'deliver with 3 peer PRs']] as const)('bounds GitHub transport calls for result, review, decide and delivery (%s other PRs)', (count, scenario) => {

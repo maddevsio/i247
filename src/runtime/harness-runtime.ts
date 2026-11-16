@@ -1,7 +1,7 @@
 import { cliCommand, nodeEnvironment } from './cli-command.js';
-import { commandPhase, commandWaiting, progressQuiet } from '../cli/command-progress.js';
+import { commandPhase, commandWaiting, progressQuiet } from '../platform/command-progress.js';
 import { fileURLToPath } from 'node:url';
-import { storagePath } from './storage-path.js';
+import { storagePath } from '../platform/storage-path.js';
 import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { homedir } from 'node:os';

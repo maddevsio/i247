@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { PublicationObservations } from '../pr/pr-status.js';
 import { issueRequirements } from './task-observation.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import { assignOperation, releaseOperation } from './task-assignment-verbs.js';
 import type { ReceiptContext } from './task-verb-receipt.js';
