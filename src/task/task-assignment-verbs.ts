@@ -17,14 +17,14 @@ type AssignmentInput = Extract<OwnedVerbInput, { command: 'task-assign' }>;
 
 function checkAssignmentReserve(context: ReceiptContext, input: AssignmentInput) {
   const { config, settings } = context;
-  const native = taskFieldsDriver(config.projects[input.projectId].tasks.driver).readIssue(settings.repository, input.issue);
-  if (!Object.values(context.policies).some(policy => policy.roles.includes(input.targetRole))) taskFieldsDriver(config.projects[input.projectId].tasks.driver).requireDependencies(native);
-  const catalog = taskFieldsDriver(config.projects[input.projectId].tasks.driver).catalog(settings.repository);
-  taskFieldsDriver(config.projects[input.projectId].tasks.driver).validatePriorityCatalog(config.projects[input.projectId].priorities, catalog);
+  const native = taskFieldsDriver(config.projects[input.projectId]).readIssue(settings.repository, input.issue);
+  if (!Object.values(context.policies).some(policy => policy.roles.includes(input.targetRole))) taskFieldsDriver(config.projects[input.projectId]).requireDependencies(native);
+  const catalog = taskFieldsDriver(config.projects[input.projectId]).catalog(settings.repository);
+  taskFieldsDriver(config.projects[input.projectId]).validatePriorityCatalog(config.projects[input.projectId].priorities, catalog);
   const core = githubProcess.githubCore();
   const { reserve, graphqlReserve } = config.projects[input.projectId].capacity.github;
   const graphql = githubGraphqlQuota();
-  const privileged = taskFieldsDriver(config.projects[input.projectId].tasks.driver).priorityPolicy(config.projects[input.projectId].priorities, taskFieldsDriver(config.projects[input.projectId].tasks.driver).priority(native, catalog.field.id))?.useCapacityReserve;
+  const privileged = taskFieldsDriver(config.projects[input.projectId]).priorityPolicy(config.projects[input.projectId].priorities, taskFieldsDriver(config.projects[input.projectId]).priority(native, catalog.field.id))?.useCapacityReserve;
   if (graphql && graphql.remaining < graphqlReserve && !privileged) throw new GithubReserve(`GitHub GraphQL reserve: ${graphql.remaining} left < ${graphqlReserve}, resets ${graphql.resets_at.slice(11, 16)}`);
   if (core && core.remaining < reserve && !privileged) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
 }

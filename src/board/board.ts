@@ -13,7 +13,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
   const settings = { ...project.githubReadiness, policy: project.policy, sinking: project.tasks.stall, workflow: readWorkflow(config, project) };
   const { issues, pulls, ciByHead, catalog } = observeBoard(project);
-  taskFieldsDriver(project.tasks.driver).validatePriorityCatalog(project.priorities, catalog);
+  taskFieldsDriver(project).validatePriorityCatalog(project.priorities, catalog);
   const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'finding')).sort((a, b) => a.number - b.number).map(issue => {
     return boardRow(issue, { config, project, settings, issues, pulls, fieldId: catalog.field.id, ciByHead, now });
   });

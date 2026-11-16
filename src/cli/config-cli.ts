@@ -63,9 +63,9 @@ function checkConfig(path: string, output: CliContext['output'], id?: string) {
   try {
     const config = readTrackedConfig(path);
     const project = id ? config.projects[id] : undefined;
-    const catalog = project?.githubReadiness ? taskFieldsDriver(project.tasks.driver).catalog(project.githubReadiness.repository) : null;
+    const catalog = project?.githubReadiness ? taskFieldsDriver(project).catalog(project.githubReadiness.repository) : null;
     if (catalog) {
-      for (const [index, [, option]] of Object.entries(taskFieldsDriver(project!.tasks.driver).priorityOptions(project!.priorities)).entries()) {
+      for (const [index, [, option]] of Object.entries(taskFieldsDriver(project!).priorityOptions(project!.priorities)).entries()) {
         if (catalog.field.options.filter(item => item.name === option).length !== 1) {
           configProblem(`projects.${id}.priorities[${index}].option`, `Native Priority option ${option} missing or ambiguous`, `Available options: ${catalog.field.options.map(item => item.name).join(', ')}`, catalog.field.options.map(item => item.name));
         }
