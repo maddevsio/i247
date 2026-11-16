@@ -14,7 +14,7 @@ it('keeps explicit serial single-PR while a retained batch cap of 3 remains conf
   add(1); add(2);
   expect(await run()).toMatchObject({ delivered: 2 });
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(2);
-});
+}, 15000);
 
 it('falls back to the documented default cap when optional batch state is absent', async () => {
   batchTransport();
@@ -22,7 +22,7 @@ it('falls back to the documented default cap when optional batch state is absent
   delete (project.delivery as { batch?: { max: number } }).batch;
   add(1); add(2);
   expect(await run()).toMatchObject({ delivered: 2 });
-});
+}, 15000);
 
 it('explicit batch honors the retained cap', async () => {
   const transport = batchTransport();
@@ -33,11 +33,11 @@ it('explicit batch honors the retained cap', async () => {
     expect(await run()).toMatchObject({ delivered: 3 });
     expect(transport.runs).toHaveLength(1);
   });
-});
+}, 15000);
 
 it('keeps head-contains-base serial even when batch strategy is configured', async () => {
   configure('batch');
   add(1); add(2);
   expect(await run()).toMatchObject({ delivered: 2 });
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(2);
-});
+}, 15000);

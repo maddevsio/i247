@@ -138,7 +138,7 @@ export const configSchema = z.strictObject({
       threadId: z.string().trim().min(1).optional().meta({ operational: true }).describe("Actual T3 thread identity."),
       scope: z.string().trim().min(1).describe("Delegated authority scope."),
     }).optional().describe("Delegated owner authority for delivery."),
-  }).transform(project => ({ ...project, githubReadiness: project.githubReadiness ? { ...project.githubReadiness, localCheck: project.ci.localCheck, delivery: { freshness: project.delivery.freshness, ...(project.delivery.batch ? { batch: project.delivery.batch } : {}) } } : undefined }))).refine(nonempty, 'At least one project is required'),
+  }).transform(project => ({ ...project, githubReadiness: project.githubReadiness ? { ...project.githubReadiness, localCheck: project.ci.localCheck, delivery: { freshness: project.delivery.freshness, batch: project.delivery.batch } as z.output<typeof contractDeliverySchema> } : undefined }))).refine(nonempty, 'At least one project is required'),
   capacitySource: z.strictObject({
     command: z.array(z.string().min(1)).min(1).max(32).describe("External observer executable and arguments."),
     cwd: z.string().trim().min(1).describe("External observer working directory."),
