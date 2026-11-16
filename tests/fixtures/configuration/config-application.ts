@@ -1,9 +1,9 @@
 import { dirname, resolve } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
-import { operationalScenario } from './operational-config-fixture.js';
-import { cliInput } from '../../src/cli/cli-input.js';
-import { runConfigCli } from '../../src/cli/config-cli.js';
+import { operationalScenario } from '../operational-config-fixture.js';
+import { cliInput } from '../../../src/cli/cli-input.js';
+import { runConfigCli } from '../../../src/cli/config-cli.js';
 
 export function applicationScenario() {
   const s = operationalScenario();

@@ -1,4 +1,4 @@
-import { applyConfig } from './config-apply.js';
+import { applyConfig } from './config-application/apply.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { bootstrapLabels } from '../bootstrap/config-labels.js';
 import type { FactoryConfig } from '../config/config.js';

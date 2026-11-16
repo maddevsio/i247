@@ -2,7 +2,7 @@ import { readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as driver from '../../src/schedules/schedule-driver.js';
-import { applicationScenario } from '../fixtures/config-application-fixture.js';
+import { applicationScenario } from '../fixtures/configuration/config-application.js';
 import { configurationContext } from '../../src/policy/config-application-context.js';
 import { consumeDeliveryConfiguration } from '../../src/delivery/delivery-config-consumption.js';
 import { applicationStore } from '../../src/config/config-application-store.js';

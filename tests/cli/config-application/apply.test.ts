@@ -1,12 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
-import * as driver from '../../src/schedules/schedule-driver.js';
-import { applicationScenario } from '../fixtures/config-application-fixture.js';
-import { consumeDeliveryConfiguration } from '../../src/delivery/delivery-config-consumption.js';
-import { applicationStore } from '../../src/config/config-application-store.js';
-import { cliInput } from '../../src/cli/cli-input.js';
-import { runConfigCli } from '../../src/cli/config-cli.js';
-import { loadConfig, withConfigSnapshot } from '../../src/config/config-file.js';
+import * as driver from '../../../src/schedules/schedule-driver.js';
+import { applicationScenario } from '../../fixtures/configuration/config-application.js';
+import { consumeDeliveryConfiguration } from '../../../src/delivery/delivery-config-consumption.js';
+import { applicationStore } from '../../../src/config/config-application-store.js';
+import { cliInput } from '../../../src/cli/cli-input.js';
+import { runConfigCli } from '../../../src/cli/config-cli.js';
+import { loadConfig, withConfigSnapshot } from '../../../src/config/config-file.js';
 
 afterEach(vi.restoreAllMocks);
 

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { applicationStore } from '../../src/config/config-application-store.js';
 import { reconcileApplication } from '../../src/config/config-application.js';
-import { applicationScenario } from '../fixtures/config-application-fixture.js';
+import { applicationScenario } from '../fixtures/configuration/config-application.js';
 
 vi.mock('node:fs', async importOriginal => ({ ...await importOriginal<typeof fs>(), writeFileSync: vi.fn((...args: Parameters<typeof fs.writeFileSync>) => fsOriginalWrite(...args)) }));
 const { writeFileSync: fsOriginalWrite } = await vi.importActual<typeof fs>('node:fs');

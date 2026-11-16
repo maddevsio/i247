@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { applicationScenario } from '../fixtures/config-application-fixture.js';
+import { applicationScenario } from '../fixtures/configuration/config-application.js';
 import { consumeDeliveryConfiguration } from '../../src/delivery/delivery-config-consumption.js';
 import { applicationStore } from '../../src/config/config-application-store.js';
 import { reconcileApplication } from '../../src/config/config-application.js';

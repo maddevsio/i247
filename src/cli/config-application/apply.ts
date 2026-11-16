@@ -1,11 +1,11 @@
-import { loadConfig } from '../config/config-file.js';
-import { authorize } from '../config/authorization.js';
-import { applicationReport, reconcileApplication, renderApplication } from '../config/config-application.js';
-import { applicationStore } from '../config/config-application-store.js';
-import { announceConfiguration } from '../notifications/config-change.js';
-import { requireReleasedWriter } from '../task/writer-release.js';
-import { VerbRefusal } from '../model/verb-refusal.js';
-import type { CliContext } from './cli-input.js';
+import { loadConfig } from '../../config/config-file.js';
+import { authorize } from '../../config/authorization.js';
+import { applicationReport, reconcileApplication, renderApplication } from '../../config/config-application.js';
+import { applicationStore } from '../../config/config-application-store.js';
+import { announceConfiguration } from '../../notifications/config-change.js';
+import { requireReleasedWriter } from '../../task/writer-release.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
+import type { CliContext } from '../cli-input.js';
 
 export function applyConfig({ values, output }: CliContext) {
   if (!values.role || !values.session || values.value !== undefined) throw new VerbRefusal('config apply requires --role --session and accepts no --value');

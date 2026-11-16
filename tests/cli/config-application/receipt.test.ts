@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { deliveryConfigReceipt } from '../../src/cli/delivery-config-receipt.js';
-import * as owner from '../../src/delivery/delivery-config-consumption.js';
-import { applicationScenario } from '../fixtures/config-application-fixture.js';
+import { deliveryConfigReceipt } from '../../../src/cli/config-application/receipt.js';
+import * as owner from '../../../src/delivery/delivery-config-consumption.js';
+import { applicationScenario } from '../../fixtures/configuration/config-application.js';
 
 afterEach(vi.restoreAllMocks);
 

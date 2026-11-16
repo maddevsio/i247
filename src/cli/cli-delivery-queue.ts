@@ -1,4 +1,4 @@
-import { deliveryConfigReceipt } from './delivery-config-receipt.js';
+import { deliveryConfigReceipt } from './config-application/receipt.js';
 import { loadConfig } from '../config/config-file.js';
 import * as deliveryQueue from '../delivery/deliver-queue.js';
 

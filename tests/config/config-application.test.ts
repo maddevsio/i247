@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { applicationReport, applicationSnapshot, reconcileApplication, renderApplication } from '../../src/config/config-application.js';
-import { applicationScenario } from '../fixtures/config-application-fixture.js';
+import { applicationScenario } from '../fixtures/configuration/config-application.js';
 
 it('keeps the observed baseline across multiple unconsumed edits, with a safe first unknown', () => {
   const s = applicationScenario();
