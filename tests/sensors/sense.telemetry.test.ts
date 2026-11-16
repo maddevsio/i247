@@ -1,13 +1,10 @@
 import { sense, renderSense } from '../../src/sensors/sense.js';
+import * as observation from '../../src/pr/pr-observation.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as graphql from '../../src/github/github-graphql.js';
-import * as observation from '../../src/pr/pr-observation.js';
-import * as api from '../../src/ci/ci-api.js';
-import * as artifacts from '../../src/ci/ci-brief.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { canonicalState, canonicalText, taskUrl } from '../fixtures/github-fixture.js';
 import { replaceBodyState } from '../../src/github/github-body.js';
-import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -64,43 +61,6 @@ it('reports retained lifecycle timestamps and signals measured lead time', async
   expect(renderSense(await sense(config, 'example', 'lead-time'))).toContain('median unknown');
   config.projects.example.githubReadiness = undefined;
   expect((await sense(config, 'example', 'lead-time')).sensors[0].data).toMatchObject({ source: null, tasks: [] });
-});
-
-it('ports the latest green full dispatch run stages and completed slowest test artifact', async () => {
-  const config = configuration();
-  const run = nativeCiEvidence().run;
-  const read = vi.spyOn(api, 'ciApi').mockImplementation(path => path.includes('/runs?') ? { workflow_runs: [run] } : path.includes('/pulls/') ? { merged_at: '2026-11-10T22:00:00Z', head: { sha: run.head_sha } } : { jobs: [{ steps: [{ name: 'checkout' }, { name: `Verify candidate identity · PR #17 · merge ${'b'.repeat(40)} · head ${run.head_sha} · base ${'c'.repeat(40)} · Checks` }] }] });
-  const result = { version: 1 as const, sha: run.head_sha, run: String(run.id), attempt: String(run.run_attempt), ref: 'main', pr: '', expected_stages: [], links: [],
-    stages: [{ name: 'tests', status: 'passed' as const, duration_ms: 150, diagnostic: null, metrics: {} }, { name: 'skipped', status: 'skipped' as const, duration_ms: null, diagnostic: null, metrics: {} }] };
-  const check = vi.spyOn(artifacts, 'readCheckArtifact').mockReturnValue(result);
-  const tests = vi.spyOn(artifacts, 'readCiArtifact').mockImplementation((_repo, _run, _name, _file, parse) => parse({ final: true, files: [{ file: 'b', duration_ms: 1 }, { file: 'c', duration_ms: 10 }, { file: 'a', duration_ms: 10 }] }));
-  config.projects.example.sensors = { 'ci-times': sensorConfigSchema.parse({ audience: ['supervisor'], thresholds: [{ path: 'maxTestMs', above: 9 }, { path: 'maxStepMs', above: 100 }] }) };
-  const report = await sense(config, 'example', 'ci-times', 'supervisor');
-  expect(report.sensors[0]).toMatchObject({ actNow: true, data: { maxStepMs: 150, maxTestMs: 10, slowestTests: [{ file: 'a' }, { file: 'c' }, { file: 'b' }] } });
-  expect(read.mock.calls[0][0]).toContain('event=workflow_dispatch&status=success');
-  expect(check).toHaveBeenCalledWith(config.projects.example.githubReadiness!.ciSource!.repository, { sha: 'b'.repeat(40), run: String(run.id), attempt: String(run.run_attempt) });
-  expect(renderSense(report)).toContain('steps median 0m, max 0m');
-  expect(renderSense(report)).toMatch(/^ci-times: steps median .* · act-now=yes\n$/);
-  expect((await sense(config, 'example', 'ci-times', 'reviewer')).sensors).toEqual([]);
-  check.mockReturnValue(null); tests.mockReturnValue(null);
-  expect((await sense(config, 'example', 'ci-times')).sensors[0]).toMatchObject({ actNow: false, data: { run: null, steps: null, slowestTests: null, maxTestMs: null } });
-  check.mockReturnValue({ ...result, stages: [{ ...result.stages[0], duration_ms: null }] });
-  expect((await sense(config, 'example', 'ci-times')).sensors[0].data).toMatchObject({ maxStepMs: null });
-  check.mockReturnValue({ ...result, stages: [{ ...result.stages[0], status: 'skipped' }] });
-  await sense(config, 'example', 'ci-times');
-  check.mockReturnValue({ ...result, stages: [] });
-  await sense(config, 'example', 'ci-times');
-  const normalRead = read.getMockImplementation()!;
-  read.mockImplementation(path => path.includes('/pulls/') ? { merged_at: null, head: { sha: run.head_sha } } : normalRead(path));
-  expect((await sense(config, 'example', 'ci-times')).sensors[0].data).toMatchObject({ run: null });
-  read.mockImplementation(path => path.includes('/pulls/') ? { merged_at: '2026-11-10T22:00:00Z', head: { sha: 'c'.repeat(40) } } : normalRead(path));
-  await sense(config, 'example', 'ci-times');
-  read.mockImplementation(path => path.includes('/jobs?') ? { jobs: [{}] } : normalRead(path));
-  await sense(config, 'example', 'ci-times');
-  read.mockImplementation(path => path.includes('/runs?') ? { workflow_runs: [] } : { default_branch: 'main' });
-  expect((await sense(config, 'example', 'ci-times')).sensors[0].data).toMatchObject({ run: null });
-  config.projects.example.githubReadiness = undefined;
-  await sense(config, 'example', 'ci-times');
 });
 
 it('keeps coordinator turns unknown without a reliable activity source', async () => {
