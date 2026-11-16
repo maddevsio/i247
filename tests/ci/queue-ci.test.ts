@@ -70,9 +70,16 @@ it('recovers cancellation-pending interruption, then bounds uncertain workflow d
   expect(JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + intents()[0], 'utf8')).phase).toBe('cancellation-pending');
   expect(requests()).toHaveLength(0);
   const resumed = run(); await vi.advanceTimersByTimeAsync(250);
-  expect(await resumed).toMatchObject({ status: 'unavailable', reason: 'wait_timeout' });
+  const timedOut = await resumed;
+  expect(timedOut).toMatchObject({ status: 'unavailable', reason: 'wait_timeout' });
+  const advice = ci.ciNext(timedOut, 'feature', '17');
+  expect(advice).toMatchObject({ state: 'unresolved', command: null });
+  expect(advice.next).toContain('does not prove a failed or successful dispatch');
+  expect(advice.next).toContain('Keep the original dispatch receipt and identity');
+  expect(JSON.stringify(advice)).not.toContain('ci-dispatch');
   expect(requests()).toHaveLength(1); expect(intents()).toHaveLength(1);
 });
+
 it('keeps rate-limit errors visible and observes an existing intent on restart', async () => {
   vi.mocked(ci.ciSnapshot).mockReturnValue(missing);
   vi.mocked(execFileSync).mockImplementation(command => { if (command === 'flock') return ''; throw new GithubRateLimit('rate limited'); });
@@ -82,7 +89,7 @@ it('keeps rate-limit errors visible and observes an existing intent on restart',
   expect(await resumed).toEqual(green); expect(requests()).toHaveLength(1);
 });
 it.each([false, true])('waits on an existing check with quiet=%s without dispatching', async quiet => {
-  vi.mocked(ci.ciSnapshot).mockReturnValueOnce({ ...green, status: 'pending', run: { ...green.run, status: 'queued' } }).mockReturnValue(green);
+  vi.mocked(ci.ciSnapshot).mockReturnValueOnce({ ...green, status: 'pending', run: { ...green.run, status: 'queued' }, jobs: [] }).mockReturnValue(green);
   const waiting = withQuietProgress(quiet, run); await vi.advanceTimersByTimeAsync(100);
   expect(await waiting).toEqual(green); expect(requests()).toHaveLength(0);
   if (quiet) expect(process.stderr.write).not.toHaveBeenCalled();

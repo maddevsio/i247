@@ -1,10 +1,11 @@
 import { setNativePriority } from '../fixtures/native-fixture.js';
-import { add, edit, queueState, run } from '../fixtures/delivery-queue-fixture.js';
+import { add, edit, queueState, run, runWithTimers, staleCi, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as configFile from '../../src/config/config-file.js';
 import { deliverQueue, renderDeliveryQueue } from '../../src/delivery/deliver-queue.js';
+import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
 import { actors } from '../fixtures/fixture.js';
 import { canonicalText } from '../fixtures/github-fixture.js';
 
@@ -74,8 +75,7 @@ it('uses numeric rank before approval age, blocks ordinary delivery and lifts th
 });
 
 
-it('reports a live blocking issue before merge preparation or CI', async () => {
-  queueState.config.projects.example.priorities = [{ name: 'critical', blocksOtherDeliveries: true }, 'high'];
+it('reports a live blocking issue before merge preparation or CI', async () => {  queueState.config.projects.example.priorities = [{ name: 'critical', blocksOtherDeliveries: true }, 'high'];
   add(1, ['priority:high']); add(2, ['priority:critical']); edit(2, state => { state.progress = null; });
   setNativePriority(queueState.native.issues.get(1)!, 'High'); setNativePriority(queueState.native.issues.get(2)!, 'Urgent');
   const result = await run();
@@ -88,4 +88,76 @@ it('reports a live blocking issue before merge preparation or CI', async () => {
     expect(process.exitCode).toBe(2);
     expect(JSON.parse(output[0]).entries[0].next).toBe('Delivery blocked by priority: #2');
   } finally { process.exitCode = 0; loader.mockRestore(); }
+});
+
+it('appends ordered step evidence for a dispatched single delivery', async () => {
+  add(1);
+  staleCi(1, 'no-run');
+  await withQueueRoot(async () => {
+    expect(await run()).toMatchObject({ delivered: 1 });
+    expect(loggedSteps()).toEqual(['start', 'candidate-dispatched', 'candidate-green', 'merged']);
+  });
+});
+
+it('records a dropped step without claiming a merge', async () => {
+  add(1); queueState.pulls.get(1)!.draft = true;
+  await withQueueRoot(async () => {
+    expect(await run()).toMatchObject({ entries: [{ status: 'skipped', next: expect.any(String) }] });
+    expect(loggedSteps()).toEqual(['start', 'dropped']);
+  });
+});
+
+it('re-reads an unavailable exact-SHA CI observation and records each retry', async () => {
+  add(1);
+  staleCi(2, 'unavailable');
+  await withQueueRoot(async () => {
+    expect(await runWithTimers(() => run())).toMatchObject({ delivered: 1, skipped: 0 });
+    expect(loggedSteps()).toEqual(['start', 'retry', 'retry', 'candidate-green', 'merged']);
+  });
+});
+
+it('reports an uncertain single observation as dropped without claiming delivery', async () => {
+  add(1);
+  vi.mocked(ci.ciSnapshot).mockImplementation(() => { throw new Error('boom'); });
+  await withQueueRoot(async () => {
+    expect(await run()).toMatchObject({ delivered: 0, skipped: 1, entries: [{ next: expect.stringContaining('uncertain') }] });
+    expect(deliverySteps(queueState.config, 'example').map(step => step.step)).toEqual(['start', 'dropped']);
+  });
+});
+
+function loggedSteps() {
+  return deliverySteps(queueState.config, 'example').map(step => step.step);
+}
+
+it('records a red candidate step for an exact failure without retrying', async () => {
+  add(1);
+  const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
+  vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => ({ ...observe(config, request), status: 'failure' }));
+  await withQueueRoot(async () => {
+    expect(await run()).toMatchObject({ delivered: 0, skipped: 1 });
+    expect(loggedSteps()).toEqual(['start', 'candidate-red', 'dropped']);
+    expect(queueState.dispatches).toEqual([]);
+  });
+});
+
+it('keeps a persistent unavailable observation unresolved without a red or green step', async () => {
+  add(1);
+  staleCi(3, 'unavailable');
+  await withQueueRoot(async () => {
+    const result = await runWithTimers(() => run());
+    expect(result).toMatchObject({ delivered: 0, skipped: 1 });
+    expect(queueState.dispatches).toEqual([]);
+    expect(loggedSteps()).toEqual(['start', 'retry', 'retry', 'dropped']);
+    expect(deliverySteps(queueState.config, 'example').find(step => step.step === 'dropped')!.reason).toContain('Observe again with');
+  });
+});
+
+it('re-reads the original observed run after an unavailable payload', async () => {
+  add(1);
+  staleCi(1, 'unavailable', true);
+  await withQueueRoot(async () => {
+    const result = await runWithTimers(() => run());
+    expect(result).toMatchObject({ delivered: 1, skipped: 0 });
+    expect(loggedSteps()).toEqual(['start', 'retry', 'candidate-green', 'merged']);
+  });
 });

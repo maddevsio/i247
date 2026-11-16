@@ -54,4 +54,6 @@ it('accepts the batch identity and reports an observed empty test artifact', asy
   read.mockImplementation(path => path.includes('/runs?') ? { workflow_runs: [{ ...run, head_branch: `i247/batch/${run.head_sha}` }] } : { jobs: [{ steps: [{ name: 'Verify candidate identity' }] }] });
   tests.mockImplementation((_repo, _run, _name, _file, parse) => parse({ final: true, files: [] }));
   expect((await sense(config, 'example', 'ci-times')).sensors[0].data).toMatchObject({ candidate: { run: { sha: run.head_sha }, maxTestMs: null } });
+  read.mockImplementation(path => path.includes('/runs?') ? { workflow_runs: [{ ...run, head_branch: `i247/batch/${run.head_sha}` }] } : { jobs: [{ steps: [{ name: 'Verify candidate identity · Batch PR #17 #18' }] }] });
+  expect((await sense(config, 'example', 'ci-times')).sensors[0].data).toMatchObject({ candidate: { run: { sha: run.head_sha } } });
 });

@@ -48,6 +48,59 @@ export async function withQueueRoot(action: () => Promise<void>) {
   finally { temp.remove(); }
 }
 
+/** Advance the controlled clock through one delivery run, then restore real timers. */
+export async function runWithTimers<T>(action: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers();
+  try {
+    const pending = action();
+    await vi.runAllTimersAsync();
+    return await pending;
+  } finally { vi.useRealTimers(); }
+}
+
+/** Force the first observations to a retained status; later reads use the fixture. */
+export function staleCi(count: number, status: 'no-run' | 'unavailable', keepRun = false) {
+  queueState.config.projects.example.delivery.queue.ciPollIntervalMs = 1;
+  const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
+  let calls = 0;
+  vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => {
+    calls++;
+    const value = observe(config, request);
+    return calls <= count
+      ? { ...value, status, reason: status === 'unavailable' ? 'github_or_payload_unavailable' : value.reason, ...(keepRun ? {} : { run: null }) }
+      : value;
+  });
+}
+
+/**
+ * Drive pending -> mid-wait unavailable -> late success, including time consumed by recovery reads.
+ * The original budget must win without another waitForCi or merge.
+ */
+export async function runDeadlineSequence(headOnly: boolean, recoveryReadMs = 0) {
+  const settings = queueState.config.projects.example.delivery.queue;
+  settings.ciWaitTimeoutMs = recoveryReadMs ? 12000 : 2000; settings.ciPollIntervalMs = 500;
+  const wait = await import('../../src/ci/ci-wait.js');
+  const waitSpy = vi.spyOn(wait, 'waitForCi');
+  const { deliverySteps } = await import('../../src/delivery/delivery-step-log.js');
+  const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
+  vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-16T09:00:00Z'));
+  const start = Date.now();
+  vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => {
+    const value = observe(config, request);
+    if (headOnly && request.mode !== 'head') return value;
+    if (request.run && Date.now() - start === 11000) vi.setSystemTime(Date.now() + recoveryReadMs);
+    const elapsed = Date.now() - start;
+    const status = value.status === 'no-run' ? 'no-run' : elapsed < 1000 ? 'pending' : elapsed < 11000 ? 'unavailable' : 'success';
+    return { ...value, status, reason: status === 'unavailable' ? 'github_or_payload_unavailable' : value.reason,
+      ...(status === 'pending' ? { run: { ...value.run!, status: 'in_progress', conclusion: null } } : {}) } as ReturnType<typeof ci.ciSnapshot>;
+  });
+  try {
+    const pending = run(); await vi.runAllTimersAsync(); const result = await pending;
+    return { ...result, elapsed: Date.now() - start, waitCalls: waitSpy.mock.calls.length,
+      steps: deliverySteps(queueState.config, 'example').map(step => step.step) };
+  } finally { vi.useRealTimers(); }
+}
+
 afterEach(() => { vi.useRealTimers(); });
 
 beforeEach(() => {
@@ -65,7 +118,6 @@ beforeEach(() => {
     return githubResponse(args, options);
   });
 });
-
 type ExecArgs = Parameters<typeof execFileSync>[1];
 type ExecOptions = Parameters<typeof execFileSync>[2];
 

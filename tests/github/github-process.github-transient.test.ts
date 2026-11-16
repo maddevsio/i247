@@ -28,3 +28,13 @@ it('refuses a long server delay instead of sleeping beyond the bounded read poli
   vi.mocked(execFileSync).mockImplementationOnce(() => { throw failure; });
   expect(() => githubExec('gh', ['api', 'repos/test'], { encoding: 'utf8' })).toThrow('after 90s');
 });
+
+it.each(['getaddrinfo EAI_AGAIN api.github.com', 'getaddrinfo ENOTFOUND api.github.com', 'Could not resolve host: api.github.com'])(
+  'treats DNS resolution failure as a transient read and retries within the bound: %s', message => {
+    const failure = Object.assign(new Error('private'), { stderr: message });
+    vi.mocked(execFileSync).mockImplementationOnce(() => { throw failure; }).mockReturnValue('{"ok":true}');
+    const wait = vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');
+    expect(githubExec('gh', ['api', 'repos/test'], { encoding: 'utf8' })).toBe('{"ok":true}');
+    expect(wait).toHaveBeenCalledWith(expect.any(Int32Array), 0, 0, 10000);
+    expect(vi.mocked(execFileSync)).toHaveBeenCalledTimes(2);
+  });
