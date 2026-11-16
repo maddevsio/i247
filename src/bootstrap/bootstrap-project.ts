@@ -35,7 +35,7 @@ export function startupProject(context: StartupInputs) {
     version: 1,
     kind: 'startup-context',
     policy: Object.fromEntries(Object.entries(project.policy).filter(([key, value]) => value !== policy.defaultPolicy[key as keyof typeof policy.defaultPolicy])),
-    operatingRules: operatingRules(project, roleId),
+    operatingRules: operatingRules(project, roleId).filter(rule => rule.state !== 'expired'),
     role: roleId,
     humanContact: resolveHumanContact(context.config, roleId),
     workflowEntry: project.workflow?.entry ?? null,
