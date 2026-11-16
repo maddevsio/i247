@@ -71,7 +71,7 @@ function providerLines({ product, quota }: CapacitySnapshot['products'][number],
     const range = span(window.window_minutes, labels);
     const percent = window.remaining_percent === null ? labels.unknown : `${window.remaining_percent}% ${labels.left}`;
     const reset = window.resets_at === null ? labels.unknown : stamp(window.resets_at);
-    return [`${range === null ? '' : `${range}: `}${percent}`, `${labels.reset}: ${reset}`];
+    return [`${range === null ? '' : `${range}: `}${percent} · ${labels.reset}: ${reset}`];
   });
   const bank = bankedResets(quota, labels, stale);
   const credit = credits(quota, labels, money);
@@ -96,11 +96,11 @@ export function capacityLines(data: Data, project: string, language: string, tim
   const format = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
   const money = (value: number) => format.format(value).replace(/\s/g, ' ');
   const lines = [`${labels.capacity}${shared === undefined ? '' : ` · ${shared}`}`];
-  for (const product of data.products) lines.push(...providerLines(product, data, project, labels, stamp, money));
+  for (const product of data.products) lines.push(providerLines(product, data, project, labels, stamp, money).join('\n'));
   const budgets: string[] = [];
   for (const [name, quota] of [['REST', data.github], ['GraphQL', data.githubGraphql]] as const) {
     if (quota?.status === 'low') budgets.push(`🟡 ${name}: ${quota.remaining}/${quota.limit}`, `${labels.reset}: ${stamp(quota.resets_at)}`);
   }
-  if (budgets.length) lines.push('GitHub', ...budgets);
-  return [lines.join('\n')];
+  if (budgets.length) lines.push(['GitHub', ...budgets].join('\n'));
+  return lines;
 }
