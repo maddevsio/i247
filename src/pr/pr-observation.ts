@@ -7,8 +7,8 @@ import { createHash } from 'node:crypto';
 import { githubExec as execFileSync } from '../github/github-process.js';
 import { z } from 'zod';
 
-import type { ProjectReadiness, ReadinessConfig } from '../model/readiness.js';
-export type { ReadinessConfig } from '../model/readiness.js';
+import type { ProjectReadiness, ReadinessConfig } from '../config/readiness.js';
+export type { ReadinessConfig } from '../config/readiness.js';
 
 /** Every issue uses the same configured task criteria. */
 export function readinessForIssue(config: ProjectReadiness, issue: number): ReadinessConfig {
