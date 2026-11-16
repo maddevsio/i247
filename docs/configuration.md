@@ -159,7 +159,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.sensors.*.thresholds`: `[]`
 - `projects.*.sensors.*.waitingMinutes`: `20`
 - `projects.*.tasks`: `{}`
-- `projects.*.tasks.driver`: `"github"`
+- `projects.*.tasks.driver`: `"native"`
 - `projects.*.tasks.stall`: `{}`
 - `projects.*.tasks.stall.afterHours`: `6`
 - `projects.*.tasks.stall.externalReturns`: `3`

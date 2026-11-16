@@ -4,7 +4,7 @@ import * as yaml from 'yaml';
 import { expect, it, vi } from 'vitest';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub access'); }) }));
 import { githubExec } from '../../src/github/github-process.js';
-import * as catalog from '../../src/native/native-catalog.js';
+import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
 import * as cli from '../../src/cli/cli.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -57,7 +57,7 @@ it('keeps unexpected filesystem failures diagnostic', () => {
 });
 
 it('checks native options online and names the missing mapping and available options', async () => {
-  const native = vi.spyOn(catalog, 'nativeCatalog').mockReturnValue({ field: { id: 'priority', options: [{ id: 'urgent', name: 'Urgent' }] }, types: [] });
+  const native = vi.spyOn(taskFieldsDriver(), 'catalog').mockReturnValue({ field: { id: 'priority', options: [{ id: 'urgent', name: 'Urgent' }] }, types: [] });
   const directory = temporaryDirectory('native-config-');
   const previous = process.exitCode;
   try {

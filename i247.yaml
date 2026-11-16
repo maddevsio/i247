@@ -8,7 +8,7 @@ projects:
     handover: { driver: github, issue: 461 }
     ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
     delivery: { freshness: merge-result, batch: { max: 3 } }
-    tasks: { driver: github, maxActive: 4, stall: { afterHours: 1, ownReturns: 2, externalReturns: 2 } }
+    tasks: { driver: native, maxActive: 4, stall: { afterHours: 1, ownReturns: 2, externalReturns: 2 } }
     root: .
     priorities:
       - { name: critical, rank: 100, urgentMessages: true, blocksOtherDeliveries: true, ciPrecedence: true, useCapacityReserve: true }

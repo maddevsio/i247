@@ -64,7 +64,7 @@ export const configSchema = z.strictObject({
     notifications: notificationsSchema.optional(),
     sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
     workflow: workflowSchema.optional(),
-    tasks: z.strictObject({ driver: z.literal('github').default('github'), maxActive: z.number().int().positive().safe().optional().meta({ operational: true }), stall: sinkingThresholds.prefault({}) }).prefault({}).describe('Task driver, active implementer ceiling and stall thresholds.'),
+    tasks: z.strictObject({ driver: z.literal('native').default('native').describe('Task metadata implementation.'), maxActive: z.number().int().positive().safe().optional().meta({ operational: true }), stall: sinkingThresholds.prefault({}) }).prefault({}).describe('Task driver, active implementer ceiling and stall thresholds.'),
     decisions: text.default('docs/adr').describe("Independent decision policies or architecture decision directory."),
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),
 
@@ -103,6 +103,7 @@ export const configSchema = z.strictObject({
         z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") })).refine(labels => unique(Object.values(labels).map(label => label.name)), 'State label names must be unique').optional().describe("Managed PR state labels."),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique').describe("Exact-head CI check names required for delivery."),
       ciSource: ciSource.optional().describe("Candidate workflow identity contract."),
+      allowSharedDecisionAgent: z.boolean().optional().describe("Allow one agent to record several decision purposes on the same candidate (default true)."),
       decisionRoles: z.strictObject({ review: z.array(identifier).min(1).describe("Independent code-review roles."), acceptance: z.array(identifier).min(1).describe("Independent product-acceptance roles.") }).optional().describe("Legacy independent decision role groups."),
       decisions: dictionary(z.strictObject({
         roles: z.array(identifier).min(1).refine(unique, 'Decision roles must be unique').describe("Role permissions and profiles, keyed by role ID."),
@@ -112,7 +113,7 @@ export const configSchema = z.strictObject({
         verdicts: z.strictObject({ positive: identifier.describe("Passing decision word."), negative: identifier.describe("Failing decision word.") }).refine(v => v.positive !== v.negative, 'Decision verdicts must differ').default({ positive: 'approve', negative: 'changes' }).describe("Positive and negative decision words."),
         required: z.enum(['all', 'any']).default('any').describe("Whether all or any assigned decisions must pass."), kind: z.enum(['agent', 'human']).default('agent').describe("Agent or reserved human decision kind."),
         guidance: z.enum(['code-review', 'product']).default('code-review').describe("Role decision guidance."), humanHandoff: z.boolean().default(false).describe("Require a For a human section in acceptance notes."),
-      })).refine(values => unique(Object.values(values).flatMap(v => v.roles)), 'Each decision role must select one purpose').optional().describe("Independent decision policies or architecture decision directory."),
+      })).optional().describe("Independent decision policies or architecture decision directory."),
       taskDefaults: z.strictObject({ scopeLabel: text.describe("Task scope label."), outcomes: outcomeRows.describe("Shared exact-revision delivery outcome rows.") }).optional().describe("Shared issue outcomes and scope label."),
       localCheck: z.enum(['full', 'quick']).optional().describe("Inherited project local verification mode."),
       delivery: deliverySchema.unwrap().omit({ queue: true }).optional().describe('Inherited delivery strategy.'),

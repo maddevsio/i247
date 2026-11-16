@@ -1,8 +1,12 @@
 import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 import { execFileSync } from 'node:child_process';
+import type { sense } from '../sensors/sense.js';
 
-export interface DigestMessage { role: string; threadId: string; message: string }
-export interface SendDriver { send(message: DigestMessage): void | Promise<void> }
+export interface DigestMessage { role: string; threadId: string; message: string; digest?: Awaited<ReturnType<typeof sense>> }
+export interface SendDriver {
+  format?(message: DigestMessage): string;
+  send(message: DigestMessage): void | Promise<void>;
+}
 
 /** Queue into an existing thread. This driver never launches an agent or retries. */
 export function t3CliDriver(command: string[]): SendDriver {

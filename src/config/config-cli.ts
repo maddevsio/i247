@@ -1,6 +1,5 @@
+import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { bootstrapLabels } from './config-labels.js';
-import { nativeCatalog } from '../native/native-catalog.js';
-import { priorityOptions } from '../native/native-priority.js';
 import type { FactoryConfig } from './config.js';
 import { renderConfigReference } from './config-reference-output.js';
 import { readTrackedConfig } from './tracked-config.js';
@@ -64,9 +63,9 @@ function checkConfig(path: string, output: CliContext['output'], id?: string) {
   try {
     const config = readTrackedConfig(path);
     const project = id ? config.projects[id] : undefined;
-    const catalog = project?.githubReadiness ? nativeCatalog(project.githubReadiness.repository) : null;
+    const catalog = project?.githubReadiness ? taskFieldsDriver(project.tasks.driver).catalog(project.githubReadiness.repository) : null;
     if (catalog) {
-      for (const [index, [, option]] of Object.entries(priorityOptions(project!.priorities)).entries()) {
+      for (const [index, [, option]] of Object.entries(taskFieldsDriver(project!.tasks.driver).priorityOptions(project!.priorities)).entries()) {
         if (catalog.field.options.filter(item => item.name === option).length !== 1) {
           configProblem(`projects.${id}.priorities[${index}].option`, `Native Priority option ${option} missing or ambiguous`, `Available options: ${catalog.field.options.map(item => item.name).join(', ')}`, catalog.field.options.map(item => item.name));
         }

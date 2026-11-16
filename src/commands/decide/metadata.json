@@ -1,6 +1,6 @@
 {
   "name": "decide",
-  "inputs": "--project id --role id --session actual-thread-id --issue N --pr N --verdict configured-verdict --notes path [--format json] [--checkout path]",
+  "inputs": "--project id --role id --session actual-thread-id --issue N --pr N --verdict configured-verdict --notes path [--purpose id] [--format json] [--checkout path]",
   "description": "Record the configured independent decision",
   "permission": "github.decision",
   "order": 21,
