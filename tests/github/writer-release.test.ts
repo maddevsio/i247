@@ -39,7 +39,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     const stdout = command === 'rev-parse HEAD' ? 'a' : command.startsWith('status') ? dirty : command.startsWith('symbolic-ref') ? branch : command === `rev-parse origin/${defaultBranch}` ? remote : common;
     return { status: 0, stdout } as ReturnType<typeof processes.spawnSync>;
   });
-  const check = () => requireReleasedWriter(false, 'config/i247.yaml', 'example');
+  const check = () => requireReleasedWriter(false, 'i247.yaml', 'example');
   const refused = () => expect(check).toThrow('Live writes require a verified release; use ');
   try {
     requireReleasedWriter(true, '', 'example'); expect(spawn).not.toHaveBeenCalled();
@@ -108,10 +108,10 @@ it('briefs an existing primary launcher until an activated verified runtime has 
     const context = JSON.parse(source);
     expect(trustedLauncher()).toBe(expected);
     expect(fs.existsSync(expected)).toBe(true);
-    expect(context.runtime).toContain(`'${expected}'`);
-    expect(context.cleanup).toContain(`'${expected}' task-cleanup`);
-    expect(context.next).toContain(`'${expected}' task-status`);
-    expect(renderBriefing(source)).toContain(`runtime: '${expected}'`);
+    expect(context.runtime).toContain("'i247'");
+    expect(context.cleanup).toContain("'i247' task-cleanup");
+    expect(context.next).toContain("'i247' task-status");
+    expect(renderBriefing(source)).toContain("runtime: 'i247'");
   };
   try {
     check(paths.join(primary, 'bin/i247'));

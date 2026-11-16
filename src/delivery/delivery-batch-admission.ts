@@ -19,7 +19,7 @@ export async function expandQueuedBatch(context: QueueContext, batch: batches.Ba
   if (!expanded || expanded.members.length <= batch.members.length) return;
   const current = ci.ciSnapshot(context.config, { project: context.projectId, sha: batch.merge, mode: 'head', run: String(snapshot.run!.id) });
   if (current.run?.status !== 'queued') return;
-  githubExec('gh', ['api', `repos/${snapshot.repository}/actions/runs/${snapshot.run!.id}/cancel`, '--method', 'POST'], { encoding: 'utf8', timeout: context.project.deliveryQueue.gitTimeoutMs });
+  githubExec('gh', ['api', `repos/${snapshot.repository}/actions/runs/${snapshot.run!.id}/cancel`, '--method', 'POST'], { encoding: 'utf8', timeout: context.project.delivery.queue.gitTimeoutMs });
   context.issues = fresh.issues; context.native = fresh.native;
   throw new ExpandedBatch(expanded);
 }

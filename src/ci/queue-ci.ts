@@ -28,7 +28,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
   }
   if (['pr_conflicts', 'pr_identity_changed'].includes(initial.reason)) throw new VerbRefusal(`CI dispatch refused: ${initial.reason}; ${initial.reason === 'pr_conflicts' ? 'resolve the actual PR conflicts; push and dispatch the new head' : 'observe the live PR head and newer run'}`);
   const project = config.projects[projectId];
-  const settings = project.deliveryQueue;
+  const settings = project.delivery.queue;
   promoteQueuedCi(config, projectId, pr, sha, initial, lane);
   const retry = initial.status === 'cancelled' || initial.status === 'failure';
   if ((initial.status === 'no-run' || retry) && ref) {
@@ -85,7 +85,7 @@ export async function queueCi(config: FactoryConfig, projectId: string, pr: numb
   if (observed.status === 'failure') return observed;
   const initial = dispatchCi(config, projectId, pr, sha, ref, observed, 'candidate');
   if (!ref && ['no-run', 'cancelled', 'failure'].includes(initial.status)) return initial;
-  const settings = config.projects[projectId].deliveryQueue;
+  const settings = config.projects[projectId].delivery.queue;
   return waitForCi(config, { project: projectId, sha, pr: String(pr) }, message => { if (!progressQuiet()) process.stderr.write(message); }, {
     discover: true, initial, onStarted: () => retryDisplacedRuns(config, projectId, sha), ignoreRun: ['cancelled', 'failure'].includes(initial.status) ? initial.run!.id : undefined, intervalMs: settings.ciPollIntervalMs, timeoutMs: settings.ciWaitTimeoutMs,
   });

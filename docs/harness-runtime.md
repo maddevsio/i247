@@ -89,7 +89,7 @@ old runtime launcher. For this installation the exact invocation is:
 ```sh
 cd /media/blitz/hdd/development/project-24-7
 /media/blitz/hdd/development/project-24-7/bin/i247 harness-update \
-  --config /media/blitz/hdd/development/project-24-7/config/i247.yaml \
+  --config /media/blitz/hdd/development/project-24-7/i247.yaml \
   --runtime /home/blitz/.local/share/project-24-7/runtime \
   --ref origin/main
 ```

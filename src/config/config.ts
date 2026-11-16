@@ -6,6 +6,8 @@ import { sensorConfigSchema } from '../sensors/sensor-config.js';
 import { labelSchema } from './label.js';
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { configProblem, schemaConfigError } from './config-diagnostics.js';
+import { deliveryBatchSchema } from './delivery-config.js';
+import { policiesSchema } from '../policy/policy-config.js';
 import { validateConfigReferences } from './config-validation.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
 import { z } from 'zod';
@@ -33,8 +35,15 @@ const outcomeRows = z.array(z.strictObject({
 export const sinkingThresholds = z.strictObject({
   ownReturns: z.number().int().positive().default(3).meta({ operational: true }),
   externalReturns: z.number().int().positive().default(3).meta({ operational: true }),
-  ageHours: z.number().positive().finite().default(6).meta({ operational: true }),
+  afterHours: z.number().positive().finite().default(6).meta({ operational: true }),
 });
+const deliverySchema = z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']).default('merge-result'), batch: deliveryBatchSchema.optional(), queue: z.strictObject({
+      stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.number().int().positive().default(30000).describe("Git subprocess timeout in milliseconds."),
+      ciPollIntervalMs: z.number().int().positive().default(60000).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.number().int().positive().default(1800000).describe("Read-only CI wait deadline in milliseconds."),
+      commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory').describe("Author name for factory-generated commits."),
+      commitAuthorEmail: z.email().default('factory@i247.invalid').describe("Author email for factory-generated commits."),
+    }).prefault({}).describe("Durable queue preparation and polling settings.") }).prefault({}).describe('Merge queue freshness, batch and operational settings.');
+
 export const configSchema = z.strictObject({
   version: z.literal(1).describe('Configuration format version.'),
   policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),
@@ -53,12 +62,12 @@ export const configSchema = z.strictObject({
       staleQueuedMinutes: z.number().int().positive().default(60).describe('Ignore queued runs without jobs older than this many minutes when counting CI occupancy.'),
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
-    tasks: z.strictObject({ driver: z.literal('native').default('native').describe("Task metadata implementation.") }).prefault({}).describe("Task fields driver; defaults to native GitHub fields."),
     scheduling: schedulingSchema.optional(),
     notifications: notificationsSchema.optional(),
     sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
     workflow: workflowSchema.optional(),
-    sinking: sinkingThresholds.optional().describe('Task return and age thresholds; defaults to 3 own returns, 3 external returns and 6 hours.'),
+    tasks: z.strictObject({ driver: z.literal('native').default('native').describe('Task metadata implementation.'), maxActive: z.number().int().positive().safe().optional().meta({ operational: true }), stall: sinkingThresholds.prefault({}) }).prefault({}).describe('Task driver, active implementer ceiling and stall thresholds.'),
+    policies: policiesSchema.optional(),
     decisions: text.default('docs/adr').describe("Independent decision policies or architecture decision directory."),
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),
 
@@ -83,13 +92,7 @@ export const configSchema = z.strictObject({
       timeoutMs: z.number().int().min(1).max(1200000).describe("Verification timeout in milliseconds."),
     })).optional().describe("Allowed verification commands, keyed by check name."),
     capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500).meta({ operational: true }).describe("REST core reserve for ordinary assignment."), graphqlReserve: z.number().int().nonnegative().default(1500).meta({ operational: true }).describe("Independent GraphQL primary-point reserve.") }).prefault({}).describe("GitHub capacity policy."), throttle: throttleSchema.optional().describe("Optional quota admission and recovery policy.") }).prefault({}).describe("GitHub reserves and optional throttle policy."),
-    delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']).default('merge-result'), batch: z.strictObject({ max: z.number().int().positive().safe().default(3).describe('Maximum decided PRs per candidate CI; 1 retains serial delivery.') }).optional() }).optional().describe("Delivery freshness strategy; defaults to merge-result."),
-    deliveryQueue: z.strictObject({
-      stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.number().int().positive().default(30000).describe("Git subprocess timeout in milliseconds."),
-      ciPollIntervalMs: z.number().int().positive().default(60000).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.number().int().positive().default(1800000).describe("Read-only CI wait deadline in milliseconds."),
-      commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory').describe("Author name for factory-generated commits."),
-      commitAuthorEmail: z.email().default('factory@i247.invalid').describe("Author email for factory-generated commits."),
-    }).prefault({}).describe("Durable queue preparation and polling settings."),
+    delivery: deliverySchema,
     githubReadiness: z.strictObject({
       taskSections: taskSectionsSchema.optional(),
       testFixture: z.boolean().default(false).describe("Isolated fixture permission boundary; never enable for live work."),
@@ -116,19 +119,18 @@ export const configSchema = z.strictObject({
       })).optional().describe("Independent decision policies or architecture decision directory."),
       taskDefaults: z.strictObject({ scopeLabel: text.describe("Task scope label."), outcomes: outcomeRows.describe("Shared exact-revision delivery outcome rows.") }).optional().describe("Shared issue outcomes and scope label."),
       localCheck: z.enum(['full', 'quick']).optional().describe("Inherited project local verification mode."),
-      delivery: z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']), batch: z.strictObject({ max: z.number().int().positive().safe() }).optional() }).optional().describe("Inherited project delivery strategy."),
+      delivery: deliverySchema.unwrap().omit({ queue: true }).optional().describe('Inherited delivery strategy.'),
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional().describe("GitHub publication and delivery contract."),
     supervision: z.strictObject({
-      maxActiveImplementers: z.number().int().positive().safe().optional().meta({ operational: true }).describe("Owner-approved active implementer ceiling; absent means unknown."),
       featureFreeze: z.boolean().optional().meta({ operational: true }).describe("Owner-approved freeze on new feature tickets; absent means unknown."),
     }).optional().describe("Supervisor briefing policy; guidance only, not assignment admission."),
-    supervisor: z.strictObject({ threadId: z.string().trim().min(1).meta({ operational: true }).describe("Actual T3 thread identity.") }).optional().describe("Supervisor communication channel."),
+    supervisor: z.strictObject({ threadId: z.string().trim().min(1).optional().meta({ operational: true }).describe("Actual T3 thread identity.") }).optional().describe("Supervisor communication channel."),
     deliveryAuthority: z.strictObject({
       kind: z.literal('delegated-product-owner').describe("Agent or reserved human decision kind."),
-      threadId: z.string().trim().min(1).meta({ operational: true }).describe("Actual T3 thread identity."),
+      threadId: z.string().trim().min(1).optional().meta({ operational: true }).describe("Actual T3 thread identity."),
       scope: z.string().trim().min(1).describe("Delegated authority scope."),
     }).optional().describe("Delegated owner authority for delivery."),
-  }).transform(project => ({ ...project, githubReadiness: project.githubReadiness ? { ...project.githubReadiness, localCheck: project.ci.localCheck, delivery: project.delivery ?? { freshness: 'merge-result' as const } } : undefined }))).refine(nonempty, 'At least one project is required'),
+  }).transform(project => ({ ...project, githubReadiness: project.githubReadiness ? { ...project.githubReadiness, localCheck: project.ci.localCheck, delivery: { freshness: project.delivery.freshness, ...(project.delivery.batch ? { batch: project.delivery.batch } : {}) } } : undefined }))).refine(nonempty, 'At least one project is required'),
   capacitySource: z.strictObject({
     command: z.array(z.string().min(1)).min(1).max(32).describe("External observer executable and arguments."),
     cwd: z.string().trim().min(1).describe("External observer working directory."),

@@ -29,7 +29,7 @@ it.each(['success', 'unavailable'] as const)('reuses observed CI or retained int
     if (status === 'unavailable') {
       const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
       vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => ({ ...observe(config, request), status: 'no-run' }));
-      context.project.deliveryQueue.ciWaitTimeoutMs = 1;
+      context.project.delivery.queue.ciWaitTimeoutMs = 1;
     }
     for (let attempt = 0; attempt < 2; attempt++) expect((await batchOwner.batchCi(context, batch)).status).toBe(status);
     expect(transport.runs).toHaveLength(1);
@@ -65,10 +65,10 @@ it('drains the batch SHA retries when queued CI fails between observations', asy
     transport.displaced.add(99);
     const waiting = batchOwner.batchCi(context, batch);
     expect(transport.retries).toEqual([]);
-    await vi.advanceTimersByTimeAsync(context.project.deliveryQueue.ciPollIntervalMs);
+    await vi.advanceTimersByTimeAsync(context.project.delivery.queue.ciPollIntervalMs);
     expect(await waiting).toMatchObject({ status: 'failure' });
     expect(batch.merge).not.toBe(batch.members[0].head);
-    const path = `${context.project.root}/${context.project.deliveryQueue.stateDirectory}/${batch.merge}-99.ci-retry`;
+    const path = `${context.project.root}/${context.project.delivery.queue.stateDirectory}/${batch.merge}-99.ci-retry`;
     expect(JSON.parse(fs.readFileSync(path, 'utf8')).phase).toBe('retry-uncertain');
     expect((await batchOwner.batchCi(context, batch)).status).toBe('failure');
     expect(transport.retries).toEqual([99]);

@@ -2,7 +2,7 @@
 
 Companion to [the design](policies.md), AC-02 for #610. Baseline: `2f1f309a8680d2dd31bcd4772899096cf6e0f751`.
 Inventory derived from all `src/bootstrap/*.ts` string/template AST nodes and both
-communication JSON catalogs, plus `config/i247.yaml`; source locations below refer
+communication JSON catalogs, plus `i247.yaml`; source locations below refer
 to that baseline. Rows identify source occurrences, not copied canonical prose.
 Templates include their computed variants. Short machine tokens, HTML headings,
 wire envelopes, aliases and punctuation remain representation details, not new
@@ -361,7 +361,7 @@ field or runtime behavior is introduced by this documentation.
 | capacity GitHub remaining-budget/reserve messages | Budget and configured reserve are distinct; copied budget ages immediately | Read current GitHub accounting/rate-limit sensor; bind reserve/thresholds from effective config | github-budget / #634, #643 | periodic: external consumption changes budget without an agent action; hard transport admission also reads its own facts |
 | flow runner counts / handover claims about idle runners | “N runners free” is an estimate, not durable environment knowledge | Read current board CI jobs and configured ci.runners; render source completeness and board-derived occupancy limitation | runner-occupancy / #643 | both: action notices and threshold flow delivery share observed occupancy |
 | bootstrap handover/report readiness summaries | Stored head/base or approval can become stale before review/delivery | Read exact current candidate/head/base tuple and evidence from owning adapters at decision time; historical report stays timestamped evidence | candidate-freshness / #632, #638, #641 | at-delivery: review/deliver must validate the current tuple |
-| sinking hints / operator task-age statements | Copied ages/return counts and thresholds drift | Sinking sensor computes age with injected delivery clock and canonical history; thresholds bind project.sinking | sinking-triage / #636, #643 | periodic: age crosses thresholds while nobody acts |
+| sinking hints / operator task-age statements | Copied ages/return counts and thresholds drift | Sinking sensor computes age with injected delivery clock and canonical history; thresholds bind project.tasks.stall | sinking-triage / #636, #643 | periodic: age crosses thresholds while nobody acts |
 | worker-protocol.md clean-main runtime assumptions / operator dirty-checkout reports | Yesterday's clean/dirty state cannot authorize today's write | Live worktree/status sensor at the selected primary checkout, with scoped filesystem/process ports | primary-checkout-state / #633, #643 | both: startup/write notices and schedule can detect changes without copied status |
 
 The sensor rows are projections of existing collectors or explicit Go migration
@@ -389,3 +389,16 @@ this baseline plus concurrent deltas, account for additions/removals, then add
 unit goldens. A changed source line is a reconciliation trigger, not proof a rule
 was removed. No domain may leave unexplained prose in the old startup path or
 create a second authoritative threshold/decision graph.
+
+## TypeScript v1 migrated rows (#671)
+
+| Previous source | Registry unit | Current delivery and value owner |
+| --- | --- | --- |
+| coordinator-policy delivery batch sentence | delivery-batching | briefing and task-assign/board/deliver-queue; delivery.batch.max |
+| host-load launch threshold advice | host-load-launch | briefing and task-assign/board; sensors.host-load.thresholds; existing sensor retains live collection |
+| supervisor small-task bundling practice | bundle-small-tasks | briefing and task-new/board; typed minBundle/maxBundle overrides, disableable |
+| communication-rules queue text and priority extension | steer-only-urgent | briefing and turn; priorities.urgentMessages |
+| bootstrap validation dispatch-before-wait clause | ci-dispatch-before-wait | briefing and ci-status/ci-dispatch; owning CI prerequisites |
+
+These five rows are implemented in TypeScript. Other rows above remain migration
+inventory; they do not expand #671 or introduce Go work.

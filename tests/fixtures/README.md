@@ -1,7 +1,7 @@
 # Owned test configuration
 
 `factory.yaml` is controlled test input, validated by the production schema. It
-is independent of the factory's operational `config/i247.yaml`; do not synchronize
+is independent of the factory's operational `i247.yaml`; do not synchronize
 it when live roles, profiles, thresholds, labels, outcomes or timing change.
 Tests should change the inputs they own and keep exact behavior assertions.
 `configuration.ts` and `config-fixture.ts` retain their scenario-specific overrides.
@@ -44,7 +44,7 @@ throwaway changes on top of the implementation:
 - `src/commands/scratch-probe/entry.ts` registers a new verb through the ordinary
   directory mechanism, with optional project input and a controlled output.
 - `docs/adr/active/scratch-registry-probe.md` adds a valid accepted CLI-tagged ADR.
-- `src/config/config.ts` adds optional string `scratchProbe`; `config/i247.yaml`
+- `src/config/config.ts` adds optional string `scratchProbe`; `i247.yaml`
   sets it to `addition`.
 
 After `make build`, `npx vitest run --coverage=false` exercised 301 files / 2,219

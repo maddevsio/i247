@@ -23,7 +23,7 @@ function fixture(overrides: Record<string, unknown> = {}) {
   };
   const execute = vi.fn((command: string, args: string[]) => {
     const path = args.at(-1)!;
-    const key = command === 'git' ? 'tree' : path.endsWith(`/commits/${merge}`) ? 'tested' : path.endsWith('/pulls') ? 'pulls' : path.includes('/issues/') ? 'issue' : path.endsWith('/jobs') ? 'jobs' : 'runs';
+    const key = path in responses ? path : command === 'git' ? 'tree' : path.endsWith(`/commits/${merge}`) ? 'tested' : path.endsWith('/pulls') ? 'pulls' : path.includes('/issues/') ? 'issue' : path.endsWith('/jobs') ? 'jobs' : 'runs';
     return { status: 0, stdout: key === 'tree' ? String(responses[key]) : JSON.stringify(responses[key]) };
   });
   return execute;
@@ -111,6 +111,9 @@ it('publishes the workflow decision and reused verification link', () => {
     expect(readFileSync(summary, 'utf8')).toContain('[merge-result run](https://github.com/owner/repo/actions/runs/123/attempts/2)');
     runMainPush({ ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_OUTPUT: output });
     expect(readFileSync(output, 'utf8')).toContain('shortpass=false\n');
+    vi.mocked(spawnSync).mockReturnValue({ status: null, stdout: '', error: new Error('ETIMEDOUT') } as ReturnType<typeof spawnSync>);
+    expect(runMainPush({ ...env, GITHUB_OUTPUT: output })).toBe(true);
+    expect(readFileSync(output, 'utf8').trim().split('\n')).toEqual(['shortpass=true', 'shortpass=false', 'shortpass=false']);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 it('keeps identity position and excludes all expensive steps on a short pass', () => {
@@ -150,4 +153,62 @@ it.each([
     expect(result.stderr).toContain(`Unsupported actionlint runner architecture: ${arch}`);
     expect(result.stdout).toBe('');
   }
+});
+
+function intermediateBatchFixture() {
+  const batch = { ...run, head_branch: `i247/batch/${merge}`, head_sha: merge,
+    display_title: `i247/batch/${merge} · eeeeeee · Checks` };
+  return fixture({ runs: { workflow_runs: Array.from({ length: 100 }, (_, id) => ({ ...batch, id })) },
+    jobs: { jobs: [{ ...job, steps: [{ name: 'Verify candidate identity', conclusion: 'success' }] }] },
+    tested: { sha: merge, commit: { tree: { sha: base } } }, pulls: [] });
+}
+it('bounds the empty-input intermediate batch search and publishes full-CI fallback', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'intermediate-push-'));
+  const execute = intermediateBatchFixture();
+  vi.mocked(spawnSync).mockImplementation(execute as unknown as typeof spawnSync);
+  try {
+    const output = join(directory, 'output');
+    expect(runMainPush({ ...env, EXPECTED_SHA: '', EXPECTED_MERGE: '', EXPECTED_BASE: '',
+      CANDIDATE_REF: '', CANDIDATE_PR: '', CANDIDATE_SHORT_SHA: '', GITHUB_OUTPUT: output })).toBe(true);
+    expect(readFileSync(output, 'utf8')).toBe('shortpass=false\n');
+    expect(execute).toHaveBeenCalledTimes(8);
+    expect(spawnSync).toHaveBeenCalledWith('gh', expect.any(Array), expect.objectContaining({
+      timeout: expect.any(Number), killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'],
+    }));
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+it('shares a ten-second deadline across subprocesses and stops before another lookup', () => {
+  let now = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const execute = intermediateBatchFixture();
+  const timed = vi.fn((command: string, args: string[], timeout: number) => {
+    expect(timeout).toBe(Math.min(3000, 10000 - now));
+    now += 2500;
+    return execute(command, args);
+  });
+  try {
+    expect(mainPushEvidence(env, timed)).toBeNull();
+    expect(timed).toHaveBeenCalledTimes(4);
+  } finally { clock.mockRestore(); }
+});
+it('covers an intermediate batch prefix only inside the verified factory merge chain', () => {
+  const batch = { ...run, head_branch: `i247/batch/${merge}`, head_sha: merge,
+    display_title: `i247/batch/${merge} · eeeeeee · Checks` };
+  const jobs = { jobs: [{ ...job, steps: [{ name: 'Verify candidate identity', conclusion: 'success' }] }] };
+  const factoryCommit = (sha: string, value: string, parent: string) => ({ sha,
+    commit: { message: 'i247 merge-result PR #10\n', tree: { sha: value } }, parents: [{ sha: parent }, { sha: head }] });
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  const settings = { runs: { workflow_runs: [batch] }, jobs, tested: factoryCommit(merge, base, head),
+    [`repos/owner/repo/commits/${head}`]: factoryCommit(head, tree, commit), pulls: [] };
+  try {
+    const execute = fixture(settings);
+    expect(mainPushEvidence(env, execute)).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
+    expect(execute).toHaveBeenCalledTimes(6);
+    expect(log).toHaveBeenCalledWith('Covered by batch candidate https://github.com/owner/repo/actions/runs/123/attempts/2');
+    for (const invalid of [factoryCommit(base, tree, commit),
+      { ...factoryCommit(head, tree, commit), commit: { message: 'ordinary merge', tree: { sha: tree } } },
+      { ...factoryCommit(head, tree, commit), parents: [{ sha: commit }] }, factoryCommit(head, base, 'bad')]) {
+      expect(mainPushEvidence(env, fixture({ ...settings, [`repos/owner/repo/commits/${head}`]: invalid }))).toBeNull();
+    }
+  } finally { log.mockRestore(); }
 });

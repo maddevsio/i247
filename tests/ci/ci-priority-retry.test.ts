@@ -14,7 +14,7 @@ let config: ReturnType<typeof configuration>;
 let directory: string;
 beforeEach(() => {
   temp = temporaryDirectory('displaced-ci-'); config = configuration(); config.projects.example.root = temp.path;
-  directory = join(temp.path, config.projects.example.deliveryQueue.stateDirectory);
+  directory = join(temp.path, config.projects.example.delivery.queue.stateDirectory);
 });
 afterEach(() => { vi.restoreAllMocks(); temp.remove(); });
 const record = (run = 17) => recordDisplacedRun(config, 'example', candidateSha, run);

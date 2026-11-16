@@ -10,7 +10,7 @@ export function githubCommandContext(values: Record<string, string | undefined>,
   if (publishing) authorize(config, { role: values.role!, sessionId: values.session! }, 'github.update');
   const project = Object.hasOwn(config.projects, values.project!) ? config.projects[values.project!] : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub readiness contract');
-  const settings = readinessForIssue({ ...project.githubReadiness, workflow: readWorkflow(config, project), root: project.root, policy: project.policy, sinking: project.sinking }, Number(values.issue));
+  const settings = readinessForIssue({ ...project.githubReadiness, workflow: readWorkflow(config, project), root: project.root, policy: project.policy, sinking: project.tasks.stall }, Number(values.issue));
   if (publishing) admitPublicationWriter(settings, { role: values.role!, sessionId: values.session! });
   return { config, settings };
 }
