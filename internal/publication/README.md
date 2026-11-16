@@ -74,3 +74,12 @@ exposes `AdmissionBusy() bool` returning true. Only `RefuseUnfinishedCommand` an
 consumer-side interface via `errors.As`, reobserving after invocation locks have
 been released. `TestBusyClassification` proves refusal exit code 2 survives
 wrapping and that publication failures/unknown effects do not carry the marker.
+
+Successor restack: platform `b5ce76d5863de535a7253afd737399238f232df0`
+includes the foundation's rich `ports.ProcessRequest`/`ProcessResult` contract.
+The controlled process returns captured stdout and an observed exit status through
+that contract; the real platform client performs request accounting and quota
+wrapping. `make go-lint go-test` passes on this restack (121 tests, 4.822s;
+publication statement coverage remains 100%). The cross-owner JSON decoder
+request remains tracked at
+https://github.com/maddevsio/i247/issues/536#issuecomment-6903763582.

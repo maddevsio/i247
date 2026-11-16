@@ -3,12 +3,12 @@ package publication
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"testing"
 	"time"
 
 	"github.com/maddevsio/i247/internal/githubtransport"
+	"github.com/maddevsio/i247/internal/ports"
 )
 
 type scriptedProcess struct {
@@ -17,22 +17,20 @@ type scriptedProcess struct {
 	commands []string
 }
 
-func (p *scriptedProcess) Run(_ context.Context, name string, _ []string, _ string, _ []string, stdin io.Reader, stdout, _ io.Writer) (int, error) {
-	payload, err := io.ReadAll(stdin)
+func (p *scriptedProcess) Run(_ context.Context, request ports.ProcessRequest) ports.ProcessResult {
+	payload, err := io.ReadAll(request.Stdin)
 	if err != nil {
-		return 0, fmt.Errorf("read test input: %w", err)
+		return ports.ProcessResult{SpawnError: err}
 	}
 	p.calls++
-	p.commands = append(p.commands, name)
+	p.commands = append(p.commands, request.Command)
 	p.input = append(p.input, string(payload))
 	body := `{"body":"old"}`
 	if p.calls == 3 {
 		body = `{"body":"$(touch INJECTED) Привет"}`
 	}
-	if _, err := io.WriteString(stdout, body); err != nil {
-		return 0, fmt.Errorf("write test response: %w", err)
-	}
-	return 0, nil
+	exit := 0
+	return ports.ProcessResult{Stdout: []byte(body), ExitStatus: &exit}
 }
 
 type admission struct{ err error }
