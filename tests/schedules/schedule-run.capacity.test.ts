@@ -25,8 +25,8 @@ it('compares compact quota briefs, ignoring observation times and ages but sendi
     expect((await pass(-10000)).messages).toHaveLength(2);
     quota.status = 'available'; quota.pools = [{ windows: [window] }]; save();
     const digest = (await pass(0, true)).messages[0].message;
-    expect(digest.split('\n').filter(Boolean)).toHaveLength(2);
-    expect(digest).toContain('capacity: codex available 7d 68% left open reset 2026-11-01T00:00Z · GitHub REST 3200/5000 · GitHub GraphQL unknown · throttle normal · act-now=no');
+    expect(digest.split('\n').filter(Boolean)).toHaveLength(5);
+    expect(digest).toContain('capacity:\ncodex available 7d 68% left open reset 2026-11-01T00:00Z\n\nGitHub REST 3200/5000; GitHub GraphQL unknown; throttle normal\nact-now=no');
     await pass(0);
     quota.observed_at = '2026-11-02T00:00:00Z'; quota.age_seconds = 60; quota.freshness = 'cache_fresh';
     window.resets_at = '2026-11-01T00:00:00.500Z'; save();
