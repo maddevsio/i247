@@ -65,6 +65,8 @@ function assignOwnership(config: FactoryConfig, actor: Actor, input: Extract<Upd
 
   if (state.assignment?.id === input.targetId || state.assignmentHistory?.some(entry => entry.assignment.id === input.targetId)) throw new VerbRefusal('Primary assignment ID already used; next: Read task-status and ask the coordinator to reconcile ownership before retrying');
 
+  state.assignmentHistory?.forEach(entry => { entry.checkoutReleasedAt ??= now; });
+
   state.assignment = { id: input.targetId, owner: input.targetOwner, role: input.targetRole, sessionId: input.targetSession, workCycle: (state.assignment?.workCycle ?? 0) + 1, scope: input.scope, reference: state.issue, at: now, active: true };
 
   state.binding = { threadId: input.targetSession, link: input.targetReference, reference: input.targetReference };

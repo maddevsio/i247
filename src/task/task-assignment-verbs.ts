@@ -1,3 +1,4 @@
+import { releaseTaskCheckouts } from './task-checkout.js';
 import { requireWorkflowRole } from '../config/workflow-admission.js';
 import * as decisionAssignment from '../github/github-decision-assignment.js';
 import type { VerbContext } from './task-verb-context.js';
@@ -77,6 +78,7 @@ export function alreadyAssigned(context: VerbContext) {
   if (!assignment || state.requests.some(r => r.publication?.status === 'pending' || r.command?.finishedAt === null)) return;
   if (assignmentLabelDrift(context, purpose)) return;
   if (purpose) decisionAssignment.requireDecisionAssignment(settings, state, purpose);
+  releaseTaskCheckouts(settings.repository, input.issue, state);
   const alias = assignmentAlias(input.issue, assignment);
   return { command: input.command, requestId: assignment.id, alias,
     result: { status: 'already assigned', changed: false, assignment },
