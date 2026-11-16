@@ -1,12 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { configReference } from '../../src/config/config-reference.ts';
 import { runCli } from '../../src/cli/cli.ts';
 import * as configFile from '../../src/config/config-file.ts';
 import * as tracked from '../../src/config/tracked-config.ts';
 import * as store from '../../src/config/operational-store.ts';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -78,6 +79,18 @@ it('renders compact text and Markdown without configuration, store reads, or raw
 
 it.each([['--format', 'json'], ['--key', 'ci.runners'], ['--value', '3'], ['--role', 'coordinator']])('rejects reference options %j', (...args) => {
   expect(() => run(...args)).toThrow('schema-valid');
+});
+
+it('rejects removed HTML reference output through flags and JSON requests', () => {
+  const directory = temporaryDirectory('config-reference-format-');
+  const file = join(directory.path, 'request.json');
+  const write = vi.fn();
+  try {
+    expect(() => run('--format', 'html')).toThrow('Output format must be');
+    writeFileSync(file, JSON.stringify({ command: 'reference', format: 'html' }));
+    expect(() => runCli(['config', '--input', file], write)).toThrow('schema-valid');
+    expect(write).not.toHaveBeenCalled();
+  } finally { directory.remove(); }
 });
 
 it('removes committed references, their launchers, and all Markdown links to them', () => {
