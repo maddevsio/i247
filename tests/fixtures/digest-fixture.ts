@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 import { capacityResultSchema } from '../../src/capacity/capacity-schema.js';
-import { renderSense } from '../../src/sensors/sense-render.js';
+import { compactDigest } from '../../src/notifications/compact-digest.js';
 import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
 
 export function digestFixture(): DigestMessage {
@@ -15,5 +15,5 @@ export function digestFixture(): DigestMessage {
   const digest = { version: 1, kind: 'sense', project: 'i247<&>', observedAt: '2026-11-20T15:00:00Z', sensors: [
     { id: 'capacity', status: 'observed', data, audience: [], schema: z.toJSONSchema(builtinSensors.capacity.schema), actNow: false, thresholds: [] },
   ] };
-  return { role: 'owner', threadId: 'owner', message: `[scheduler] ${digest.project} · quotas\n${renderSense(digest)}`, digest };
+  return { role: 'owner', threadId: 'owner', message: `[scheduler] ${digest.project} · quotas\n${compactDigest(digest)}`, digest };
 }

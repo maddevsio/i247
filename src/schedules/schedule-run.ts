@@ -1,7 +1,8 @@
+import { compactDigest } from '../notifications/compact-digest.js';
 import { scheduleThread, scheduleDriver } from './schedule-routing.js';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
-import { sense, renderSense } from '../sensors/sense.js';
+import { sense } from '../sensors/sense.js';
 import { type SendDriver, type DigestMessage } from './schedule-driver.js';
 import { scheduleComparison } from './schedule-comparison.js';
 import { scheduleStore, type ScheduleState } from './schedule-store.js';
@@ -26,7 +27,7 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const previous = state[key];
   if (previous && now - previous.at < settings.intervalSeconds * 1000) return;
   const report = await observe(config, project, settings, role);
-  const data = renderSense(report);
+  const data = compactDigest(report);
   const comparison = scheduleComparison(report, previous, now, config.projects[project].policy.capacityFreshMs);
   const active = report.sensors.some(sensor => sensor.actNow);
   const send = report.sensors.length > 0 && (previous?.failed || (settings.condition === 'threshold' ? active && !previous?.active : comparison.data !== previous?.data));

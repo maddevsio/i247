@@ -132,7 +132,8 @@ Provide both values through your operational secret tooling. Never place its val
 fixtures or the repository. The driver calls [Telegram Bot API sendMessage](https://core.telegram.org/bots/api#sendmessage).
 It has no inbound reply handler. Telegram defaults to escaped HTML human digests;
 `format: compact` preserves the existing agent text without HTML parsing. T3
-threads retain compact text. Human labels follow `roles.supervisor.language`,
+threads use terse compact sections, one per sensor with one capacity line per
+provider. Both layouts separate sections with blank lines. Human labels follow `roles.supervisor.language`,
 falling back to the project language (Russian and English labels are supported).
 Reset times use the channel `timezone` or the host timezone. Each provider has
 one line: green for available quota, yellow at 10% or less, red for exhausted

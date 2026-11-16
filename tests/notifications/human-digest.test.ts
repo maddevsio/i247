@@ -15,10 +15,10 @@ it('renders the same digest as compact T3 text and escaped Russian Telegram HTML
   vi.stubEnv('BOT_REF', 'fixture'); vi.stubEnv('CHAT_REF', 'fixture');
   try {
     t3CliDriver(['/fixture/t3']).send(message);
-    expect(execute.mock.calls[0][1]).toEqual(['thread', 'send', 'owner', '[scheduler] i247<&> · quotas\ncapacity: codex available 5h 45% left open reset 2026-11-20T15:45Z · GitHub REST 4000/5000 · GitHub GraphQL 10/5000 · act-now=no\n']);
+    expect(execute.mock.calls[0][1]).toEqual(['thread', 'send', 'owner', '[scheduler] i247<&> · quotas\ncapacity:\ncodex available 5h 45% left open reset 2026-11-20T15:45Z\n\nGitHub REST 4000/5000; GitHub GraphQL 10/5000\nact-now=no\n']);
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', timezone: 'Europe/Moscow' }, http, 'ru').send(message);
     expect(JSON.parse(http.mock.calls[0][1]!.body as string)).toEqual({ chat_id: 'fixture', parse_mode: 'HTML',
-      text: '<b>Сводка · i247&lt;&amp;&gt;</b>\n🟢 codex: 300 мин: 45% осталось (сброс: 20.11, 18:45 GMT+3)\n🟡 GitHub GraphQL: 10/5000 (сброс: 20.11, 18:45 GMT+3)' });
+      text: '<b>Сводка · i247&lt;&amp;&gt;</b>\nКвоты:\n🟢 codex: 300 мин: 45% осталось (сброс: 20.11, 18:45 GMT+3)\n\nGitHub:\n🟡 GitHub GraphQL: 10/5000 (сброс: 20.11, 18:45 GMT+3)' });
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', format: 'compact' }, http).send(message);
     expect(JSON.parse(http.mock.calls[1][1]!.body as string)).toEqual({ chat_id: 'fixture', text: message.message });
   } finally { vi.unstubAllEnvs(); execute.mockRestore(); }
@@ -33,7 +33,7 @@ it('shows low, exhausted, unknown and multiple quota windows without inventing o
   data.github = null; data.githubGraphql = null;
   window.remaining_percent = 10; window.resets_at = null; window.window_minutes = null;
   sensor.actNow = true;
-  expect(humanDigest(message, 'en', 'UTC')).toBe('<b>Digest · i247&lt;&amp;&gt;</b>\n🟡 codex: 10% left (reset: unknown)\n⚠️ Action needed');
+  expect(humanDigest(message, 'en', 'UTC')).toBe('<b>Digest · i247&lt;&amp;&gt;</b>\nQuotas:\n🟡 codex: 10% left (reset: unknown)\n\n⚠️ Action needed');
   window.state = 'exhausted';
   expect(humanDigest(message, 'ru')).toContain('🔴 codex');
   window.state = 'open'; window.remaining_percent = 0;

@@ -8,8 +8,8 @@ function escapeHtml(text: string) {
 
 function labels(language: string) {
   return language.startsWith('ru')
-    ? { title: 'Сводка', unknown: 'неизвестно', reset: 'сброс', action: 'Требуется действие', minutes: 'мин', left: 'осталось' }
-    : { title: 'Digest', unknown: 'unknown', reset: 'reset', action: 'Action needed', minutes: 'min', left: 'left' };
+    ? { title: 'Сводка', capacity: 'Квоты', unknown: 'неизвестно', reset: 'сброс', action: 'Требуется действие', minutes: 'мин', left: 'осталось' }
+    : { title: 'Digest', capacity: 'Quotas', unknown: 'unknown', reset: 'reset', action: 'Action needed', minutes: 'min', left: 'left' };
 }
 type Labels = ReturnType<typeof labels>;
 
@@ -32,10 +32,12 @@ function providerLine({ product, quota }: CapacitySnapshot['products'][number], 
 }
 
 function capacityLines(data: CapacitySnapshot, words: Labels, time: (value: string) => string) {
-  const lines = data.products.map(product => providerLine(product, words, time));
+  const lines = [`${words.capacity}:\n${data.products.map(product => providerLine(product, words, time)).join('\n')}`];
+  const budgets: string[] = [];
   for (const [name, quota] of [['REST', data.github], ['GraphQL', data.githubGraphql]] as const) {
-    if (quota?.status === 'low') lines.push(`🟡 GitHub ${name}: ${quota.remaining}/${quota.limit} (${words.reset}: ${time(quota.resets_at)})`);
+    if (quota?.status === 'low') budgets.push(`🟡 GitHub ${name}: ${quota.remaining}/${quota.limit} (${words.reset}: ${time(quota.resets_at)})`);
   }
+  if (budgets.length) lines.push(`GitHub:\n${budgets.join('\n')}`);
   return lines;
 }
 
@@ -47,7 +49,7 @@ export function humanDigest(message: DigestMessage, language: string, timezone?:
   const time = (value: string) => localTime(value, language, timezone);
   const lines = report.sensors.flatMap(sensor => sensor.id === 'capacity' && sensor.status === 'observed'
     ? capacityLines(sensor.data as CapacitySnapshot, words, time)
-    : [renderSense({ ...report, sensors: [sensor] }).trim().replace(/ · act-now=(?:no|yes|unknown)$/, '')]);
+    : [renderSense({ ...report, sensors: [sensor] }).trim().replace(/ · act-now=(?:no|yes|unknown)$/, '').replaceAll(' · ', '; ')]);
   if (report.sensors.some(sensor => sensor.actNow)) lines.push(`⚠️ ${words.action}`);
-  return `<b>${escapeHtml(`${words.title} · ${report.project}`)}</b>\n${escapeHtml(lines.join('\n'))}`;
+  return `<b>${escapeHtml(`${words.title} · ${report.project}`)}</b>\n${escapeHtml(lines.join('\n\n'))}`;
 }
