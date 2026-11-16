@@ -7,7 +7,7 @@ const text = z.string().trim().min(1).max(4096);
 export const positive = z.number().int().positive().safe();
 const base = { projectId: text, issue: positive };
 export const verbInput = z.discriminatedUnion('command', [
-  z.strictObject({ ...base, command: z.literal('task-assign'), targetRole: text, targetSession: text }),
+  z.strictObject({ ...base, command: z.literal('task-assign'), purpose: text.optional(), targetRole: text, targetSession: text }),
   z.strictObject({ ...base, command: z.literal('task-release'), targetRole: text }),
   z.strictObject({ ...base, command: z.literal('task-reconcile') }),
   z.strictObject({ ...base, command: z.literal('task-triage'), action: triageAction, reason: text }),

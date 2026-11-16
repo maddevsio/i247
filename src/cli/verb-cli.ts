@@ -22,7 +22,7 @@ function commandFields(command: string) {
 
 function meaningInput(command: string, values: Record<string, string | undefined>, positionals: string[]) {
   const fields = commandFields(command);
-  const allowed = ['config', 'project', 'role', 'session', 'issue', 'format', 'text', ...(checkoutCommands.includes(command) ? ['checkout'] : []), ...fields, ...(command === 'decide' ? ['purpose'] : []), ...(command === 'task-impl' ? ['notes', 'ac-evidence'] : [])];
+  const allowed = ['config', 'project', 'role', 'session', 'issue', 'format', 'text', ...(checkoutCommands.includes(command) ? ['checkout'] : []), ...fields, ...(['decide', 'task-assign'].includes(command) ? ['purpose'] : []), ...(command === 'task-impl' ? ['notes', 'ac-evidence'] : [])];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || ['config', 'project', 'role', 'session', 'issue', ...fields].some(key => !(key === 'notes' ? values.notes || values.text : values[key]))) throw new VerbRefusal('Verb requires configured project, trusted role/session, issue and meaning arguments only');
   const input: Record<string, unknown> = { command, projectId: values.project, issue: Number(values.issue!) };
   for (const field of fields) {
@@ -34,7 +34,7 @@ function meaningInput(command: string, values: Record<string, string | undefined
 }
 
 function optionalFields(command: string, input: Record<string, unknown>, values: Record<string, string | undefined>) {
-  if (command === 'decide' && values.purpose !== undefined) input.purpose = values.purpose;
+  if (['decide', 'task-assign'].includes(command) && values.purpose !== undefined) input.purpose = values.purpose;
   if (command !== 'task-impl') return;
   if (values.notes !== undefined) input.notes = values.notes;
   if (values['ac-evidence'] !== undefined) {

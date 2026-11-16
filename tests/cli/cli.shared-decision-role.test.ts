@@ -51,12 +51,13 @@ it('allows projects to require separate agents for different purposes', () => {
   const settings = auditorFixture();
   settings.allowSharedDecisionAgent = false;
   expect(parseConfig(verbState.f.config).projects.example.githubReadiness!.allowSharedDecisionAgent).toBe(false);
-  assign('auditor'); decision('review', 'approve');
-  expect(() => decision('acceptance')).toThrow('separate agents');
-  verbState.f.config.roles.inspector = { ...verbState.f.config.roles.auditor };
-  settings.decisions!.acceptance.roles.push('inspector');
-  assign('inspector');
-  expect(run('decide', { pr: 17, verdict: 'accept', notes: checked }, { role: 'inspector', sessionId: 'inspector' }).result).toMatchObject({ status: 'published' });
+  run('task-assign', { targetRole: 'auditor', targetSession: 'auditor', purpose: 'review' }, data.actors.coordinator);
+  decision('review', 'approve');
+  expect(() => run('task-assign', { targetRole: 'auditor', targetSession: 'second', purpose: 'unknown' }, data.actors.coordinator)).toThrow('Assignment purpose');
+  const assignment = { targetRole: 'auditor', targetSession: 'second', purpose: 'acceptance' };
+  run('task-assign', assignment, data.actors.coordinator);
+  expect(run('task-assign', assignment, data.actors.coordinator).result).toMatchObject({ status: 'already assigned' });
+  expect(run('decide', { purpose: 'acceptance', pr: 17, verdict: 'accept', notes: checked }, { role: 'auditor', sessionId: 'second' }).result).toMatchObject({ status: 'published' });
 });
 
 it('never permits the implementer session to self-decide even with decision permissions', () => {
@@ -73,8 +74,15 @@ it('keeps shared legacy decision roles scoped to review and acceptance separatel
   const settings = auditorFixture();
   delete settings.decisions;
   settings.decisionRoles = { review: ['auditor'], acceptance: ['auditor'] };
+  verbState.f.config.roles.auditor.permissions.push('acceptance.record');
   assign('auditor');
   run('review', { pr: 17, verdict: 'approve', notes: checked }, actor);
   decision('acceptance');
   expect(verbState.f.state().decisions.map(d => d.scope)).toEqual([['REVIEW'], ['ACCEPTANCE']]);
+});
+
+it('refuses a second purpose by the same agent when shared decisions are disabled', () => {
+  auditorFixture().allowSharedDecisionAgent = false;
+  assign('auditor'); decision('review', 'approve');
+  expect(() => decision('acceptance')).toThrow('separate agents');
 });

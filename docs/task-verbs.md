@@ -60,7 +60,8 @@ positive/negative verdict words, `required: all|any`, `kind` and guidance.
 A role may serve several purposes. For such roles, `decide --purpose <purpose>`
 selects the decision; `review` always selects review. Single-purpose roles may
 omit `--purpose`. Assignment covers all configured purposes for the role, while
-each decision records only its own criterion. Earlier decisions must still pass
+each decision records only its own criterion. Use `task-assign --purpose <purpose>`
+to assign just one purpose, including separate agents with the same role. Earlier decisions must still pass
 before recording later ones. By default one independent agent may record several
 purposes on the same head; set `githubReadiness.allowSharedDecisionAgent: false`
 to require separate agents. The implementer can never self-decide.
