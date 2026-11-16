@@ -3,7 +3,7 @@ import * as processes from 'node:child_process';
 import { humanDigest } from '../../src/notifications/human-digest.js';
 import { telegramDriver } from '../../src/notifications/telegram-driver.js';
 import { t3CliDriver } from '../../src/schedules/schedule-driver.js';
-import { digestFixture } from '../fixtures/digest-fixture.js';
+import { digestFixture, boardDigestData } from '../fixtures/digest-fixture.js';
 import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 
 vi.mock('node:child_process', { spy: true });
@@ -68,7 +68,7 @@ it('delivers three sensor sections in one human message and one compact T3 messa
   const template = message.digest!.sensors[0];
   message.digest!.sensors.push(
     { ...template, id: 'host-load', data: { load5: 2, cpus: 4 } as never },
-    { ...template, id: 'board', data: { tasks: 7, actionable: 3, openPrs: 2, stages: { implementation: 4, ci: 1, review: 1, delivery: 1 }, ready: 2, waiting: 1, backlog: 0 } as never },
+    { ...template, id: 'board', data: boardDigestData() as never },
   );
   const { compactDigest } = await import('../../src/notifications/compact-digest.js');
   message.message = compactDigest(message.digest!);

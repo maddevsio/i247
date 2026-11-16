@@ -39,6 +39,6 @@ it('binds the board sensor to its existing read-only observation budget', async 
   try {
     const output = vi.fn();
     await assertBudget('sense board summary', () => runCli(['sense', '--config', file.path, '--project', 'example', '--sensor', 'board', '--format', 'json'], output));
-    expect(JSON.parse(output.mock.calls[0][0]).sensors[0].data).toEqual({ tasks: 0, actionable: 0 });
+    expect(JSON.parse(output.mock.calls[0][0]).sensors[0].data).toEqual({ tasks: 0, actionable: 0, openPrs: 0, stages: { implementation: 0, ci: 0, review: 0, delivery: 0 }, ready: 0, waiting: 0, backlog: 0 });
   } finally { file.remove(); }
 });
