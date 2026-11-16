@@ -1,12 +1,12 @@
+import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { z } from 'zod';
 import { issueSchema } from '../task/task-observation.js';
 import { pullSchema } from '../pr/pr-observation.js';
 import { githubConnection } from '../github/github-graphql-pagination.js';
-import { nativeIssueSchema } from '../native/native-schema.js';
 
 export const boardLabels = githubConnection(z.object({ name: z.string() }));
-export const boardIssueSource = nativeIssueSchema.extend({ title: z.string(), body: z.string().nullable(), updatedAt: z.string(), labels: boardLabels });
-export const boardIssue = boardIssueSource.transform(row => ({ ...issueSchema.parse({ ...row, html_url: row.url, updated_at: row.updatedAt, state: row.state.toLowerCase(), labels: row.labels.nodes }), native: nativeIssueSchema.parse(row) }));
+export const boardIssueSource = taskFieldsDriver().issueSchema.extend({ title: z.string(), body: z.string().nullable(), updatedAt: z.string(), labels: boardLabels });
+export const boardIssue = boardIssueSource.transform(row => ({ ...issueSchema.parse({ ...row, html_url: row.url, updated_at: row.updatedAt, state: row.state.toLowerCase(), labels: row.labels.nodes }), native: taskFieldsDriver().issueSchema.parse(row) }));
 
 const mergeStates: Record<string, string> = { DIRTY: 'dirty', UNKNOWN: 'unknown', BEHIND: 'behind', CLEAN: 'clean', BLOCKED: 'blocked', UNSTABLE: 'unstable', HAS_HOOKS: 'has_hooks', DRAFT: 'draft' };
 export const boardPullSource = z.object({ id: z.string(), number: z.number(), body: z.string().nullable(), url: z.string(), state: z.enum(['OPEN', 'CLOSED', 'MERGED']), isDraft: z.boolean(), merged: z.boolean(),

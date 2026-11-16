@@ -2,11 +2,10 @@ import { workflowResult } from '../config/workflow-admission.js';
 import { sinkingSignal } from './task-sinking.js';
 import * as commandStorage from '../cli/command-storage.js';
 import { unmanagedIssueText, requirementsText as issueRequirements } from '../cli/markdown-source.js';
-import { readNativeIssue, nativeDependencies, nativePriority } from '../native/native-read.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { taskHeadings } from './task-headings.js';
+import { taskFieldsDriver, type TaskFieldsDriver, type TaskFieldsIssue } from '../task-fields/task-fields-driver.js';
 import { resolvedDecision, decisionsFor } from '../config/decisions.js';
-import type { NativeIssue } from '../native/native-schema.js';
 import { createHash } from 'node:crypto';
 import { github, readinessForIssue, type PrObservation } from '../pr/pr-observation.js';
 import { z } from 'zod';
@@ -60,14 +59,14 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   const config = readinessForIssue(input, number);
   const observation = observeTask(config, number, attachments);
   supersedePublications(config, observation.metadata, undefined, observation.issue.body ?? '');
-  const native = readNativeIssue(config.repository, number);
-  return { native: { parent: native.parent, type: native.issueType, priority: nativePriority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, nativeDependencies(native), now,
+  const native = taskFieldsDriver().readIssue(config.repository, number);
+  return { native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver().priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver().dependencies(native), now,
     number => z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType) };
 }
 
 /** Shared projection for single-task and project-wide observations. */
-export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, observation: TaskObservation, dependencies: ReturnType<typeof nativeDependencies>, now: number,
-  observePull: (number: number) => Pick<PrObservation['pull'], 'head' | 'base'> | null, nativeType?: NativeIssue['issueType']) {
+export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, observation: TaskObservation, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, now: number,
+  observePull: (number: number) => Pick<PrObservation['pull'], 'head' | 'base'> | null, nativeType?: TaskFieldsIssue['issueType']) {
   const parent = taskStatus({ ...observation, taskSections: config.taskSections });
   const metadata = observation.metadata;
   const publicationPr = metadata?.requests.findLast(r => r.publication)?.publication?.pr;
@@ -176,7 +175,7 @@ function taskExecution(metadata: TaskMetadata) {
   return  metadata?.assignment?.active && metadata.execution?.assignmentId === metadata.assignment.id && metadata.execution.workCycle === metadata.assignment.workCycle ? metadata.execution : null;
 }
 
-function taskAdvisory(config: StatusConfig, metadata: TaskMetadata, observation: TaskObservation, dependencies: ReturnType<typeof nativeDependencies>, now: number, execution: ReturnType<typeof taskExecution>) {
+function taskAdvisory(config: StatusConfig, metadata: TaskMetadata, observation: TaskObservation, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, now: number, execution: ReturnType<typeof taskExecution>) {
   const advisory = evaluateAdvisory({ reference: observation.issue.html_url, assignmentId: metadata?.assignment?.active ? metadata.assignment.id : null, owner: metadata?.assignment?.active ? metadata.assignment.owner : null,
     execution, progressLimitMs: config.progressLimitMs ?? null, dependencies, active: null }, now);
   // Native dependency admission is known independently of runtime resource/capacity advice.
@@ -184,7 +183,7 @@ function taskAdvisory(config: StatusConfig, metadata: TaskMetadata, observation:
   return advisory;
 }
 
-function taskDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>, nativeType?: NativeIssue['issueType']) {
+function taskDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>, nativeType?: TaskFieldsIssue['issueType']) {
   let diagnostic: string | null = null;
   // Existing canonical assignments retain their historical requirements contract.
   if (!observation.records.some(item => item.record.kind === 'assignment')) {
