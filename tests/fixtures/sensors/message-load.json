@@ -1,0 +1,20 @@
+{
+  "thread": { "threadId": "coordinator" },
+  "messages": [
+    { "role": "assistant", "at": "2026-11-16T11:58:00Z", "text": "assistant · fyi: not inbound" },
+    { "role": "user", "at": "2026-11-16T11:00:00Z", "text": "reviewer-680-c2: Review: APPROVE @ abcdef" },
+    { "role": "user", "at": "2026-11-16T11:05:00Z", "text": "super · fyi: #680 deliver merged" },
+    { "role": "user", "at": "2026-11-16T11:06:00Z", "text": "implementer-680-c2: deliver merged #680" },
+    { "role": "user", "at": "2026-11-16T11:07:00Z", "text": "super · fyi: #680 deliver merged" },
+    { "role": "user", "at": "2026-11-16T11:09:00Z", "text": "super · fyi: #680 review approved" },
+    { "role": "user", "at": "2026-11-16T11:10:00Z", "text": "implementer-680-c2: task-impl published for #680" },
+    { "role": "user", "at": "2026-11-16T11:12:00Z", "text": "super · fyi: #680 task-impl published" },
+    { "role": "user", "at": "2026-11-16T11:20:00Z", "text": "crd · ack: noted" },
+    { "role": "user", "at": "2026-11-16T11:25:00Z", "text": "imp-683 · ask: please confirm scope" },
+    { "role": "user", "at": "2026-11-16T11:30:00Z", "text": "imp-683 · act: push the fix" },
+    { "role": "user", "at": "2026-11-16T11:35:00Z", "text": "super · declined: not this cycle" },
+    { "role": "user", "at": "2026-11-16T11:40:00Z", "text": "super · unknown: no such intent" },
+    { "role": "user", "at": "2026-11-16T11:45:00Z", "text": "no header at all" },
+    { "role": "user", "at": "2026-11-16T10:50:00Z", "text": "super · fyi: #680 task-impl published" }
+  ]
+}
