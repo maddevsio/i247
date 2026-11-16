@@ -26,8 +26,8 @@ Write issues, PRs, review comments, commits and docs in the project's configured
    prerequisites. Read CI guidance from `pr-check` or `ci-status`. Reuse exact-SHA green; wait for
    pending CI. If no run exists, an authorized worker runs the suggested dispatch
    once. On failure read the `ci-status` brief, fix, run the configured local gate and push.
-   Never cancel running PR checks by hand unless hung for more than 10 minutes;
-   a new dispatch supersedes the old run automatically.
+   Never cancel running PR checks by hand, including runs that look hung: status
+   commands only observe, and configured job and step timeouts end stuck work.
    Inspect failures before retrying. Status commands do not start CI.
 6. Publish your own scoped result for the current PR head using the linked command
    reference at the point shown by briefing: before independent decisions when

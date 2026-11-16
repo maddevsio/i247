@@ -32,11 +32,13 @@ and the delivery queue require the current base. They dispatch and wait for the
 selected candidate's merge CI themselves, then recheck freshness before merging.
 Other PRs keep their head evidence and independent decisions without another run.
 
-Never cancel running PR checks by hand unless hung for more than 10 minutes;
-a new dispatch supersedes the old run automatically. GitHub does not expose the
-cancellation actor or cause. A newer run proves supersession; other cancellation
-causes stay unknown. Behind-main refusal applies to `head-contains-base` and
-conflicts; clean merge-result PRs need fresh merge CI without a branch merge.
+Never cancel running PR checks by hand, including a run that looks hung; there is
+no timeout exception. Configured job and step timeouts end stuck work. A new
+dispatch is not a substitute for cancellation: GitHub does not expose the
+cancellation actor or cause, and only a newer run on the same ref proves
+supersession while other cancellation causes stay unknown. Behind-main refusal
+applies to `head-contains-base` and conflicts; clean merge-result PRs need fresh
+merge CI without a branch merge.
 
 Status commands only observe. Suggested commands include generated SHA/ref/title
 inputs. CI validates checkout/run/expected SHA and supplied PR identity before
