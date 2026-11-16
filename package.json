@@ -13,10 +13,8 @@
     "build": "node bin/build.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "pretest": "npm run build",
-    "test": "vitest run --coverage",
-    "preconformance": "npm run build",
-    "conformance": "vitest run --config vitest.conformance.config.ts",
+    "test": "node --import tsx src/quality/local-check-main.ts test",
+    "conformance": "node --import tsx src/quality/local-check-main.ts conformance",
     "duplicates": "jscpd --config .jscpd.json --output dist/code-quality/duplicates --exit-code 1 --fail-on-empty",
     "deadcode": "jscpd . --config .jscpd.json --output dist/code-quality/deadcode --dead-code --exit-code 1 --fail-on-empty",
     "check": "npm run organisation && npm run adr && npm run typecheck && npm run lint && npm run duplicates && npm run deadcode && npm run healthgate && npm test && npm run build",
@@ -27,7 +25,9 @@
     "organisation": "node --import tsx src/quality/organisation-main.ts",
     "prepack": "npm run build",
     "docs": "node --import tsx src/quality/organisation-main.ts",
-    "docs-refresh": "node --import tsx src/quality/organisation-main.ts --refresh"
+    "docs-refresh": "node --import tsx src/quality/organisation-main.ts --refresh",
+    "prequick": "node --import tsx src/quality/local-check-main.ts",
+    "precheck": "node --import tsx src/quality/local-check-main.ts"
   },
   "dependencies": {
     "graphql": "16.13.1",
