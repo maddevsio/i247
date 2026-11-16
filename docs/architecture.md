@@ -54,8 +54,10 @@ the tracked value/source; an absent override is a no-op. See the operational con
 `deliver-queue` resolves `delivery.strategy`. Explicit `serial` sends one decided
 PR per candidate CI regardless of `delivery.batch.max`; explicit `batch` groups up
 to `delivery.batch.max` (default 3). Omitted strategy keeps legacy max-based
-behavior: a cap of 1 is serial, a larger cap batches. Freshness stays independent,
-and head-contains-base remains serial. Batch delivery builds a deterministic ordered
+behavior: a cap of 1 is serial, a larger cap batches. The strategy and cap are
+operational policy, so operators can switch them through the existing config store
+without a PR or delivery cycle. Freshness stays independent, and head-contains-base
+remains serial. Batch delivery builds a deterministic ordered
 merge chain on a temporary candidate branch and runs exact-commit CI once. Before
 each merge, it reobserves every admitted head, PR state and decision, and checks the
 live base. After a merge it verifies the actual tree against the tested prefix

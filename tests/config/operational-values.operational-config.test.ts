@@ -24,6 +24,7 @@ it('derives allowed paths from schema metadata, validates whole config and refus
     'capacity.github.reserve': 1000, 'capacity.github.graphqlReserve': 1500,
     'ci.runners': 1, 'ci.precedence': 'always', 'supervisor.threadId': config.projects.example.supervisor!.threadId,
     'deliveryAuthority.threadId': config.projects.example.deliveryAuthority!.threadId,
+    'delivery.strategy': undefined, 'delivery.batch.max': 3,
   });
   expect(() => policy.operationalValues(config, 'missing')).toThrow('Unknown project');
   expect(() => policy.applyOperational(config, 'example', { root: '/tmp' })).toThrow('Not an operational key');
@@ -231,6 +232,34 @@ it('persists supervisor policy overrides and refreshes the rendered briefing wit
   expect(text).toContain('supervision.maxActiveImplementers: 3');
   expect(text).toContain('supervision.featureFreeze: true');
   expect(fs.readFileSync(s.file, 'utf8')).toBe(tracked);
+});
+
+it('switches delivery strategy and cap through file and GitHub stores without a PR', () => {
+  for (const driver of ['file', 'github-variables'] as const) {
+    const s = scenario(driver);
+    const tracked = yaml.parse(fs.readFileSync(s.file, 'utf8'));
+    tracked.projects.example.delivery = { ...tracked.projects.example.delivery, batch: { max: 3 } };
+    fs.writeFileSync(s.file, yaml.stringify(tracked));
+    const variables: Record<string, string> = {};
+    if (driver === 'github-variables') vi.mocked(githubExec).mockImplementation((_command, args, options) => {
+      if (args.includes('--method')) {
+        const input = JSON.parse(String(options?.input)) as { name: string; value: string };
+        variables[input.name] = input.value; return '';
+      }
+      return Object.entries(variables).map(([name, value]) => JSON.stringify({ name, value })).join('\n');
+    });
+    const set = (key: string, value: string) => runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'coordinator',
+      '--session', 'actual', '--key', key, '--value', value], () => {});
+    set('delivery.strategy', 'serial'); set('delivery.batch.max', '1');
+    expect(configFile.loadConfig(s.file).projects.example.delivery).toMatchObject({ strategy: 'serial', batch: { max: 1 } });
+    let output = '';
+    runCli(['config', 'show', '--config', s.file, '--project', 'example', '--format', 'json'], text => { output = text; });
+    expect(JSON.parse(output).delivery).toEqual({ strategy: 'serial', batchMax: 1, configuredBatchMax: 1 });
+    set('delivery.strategy', 'batch'); set('delivery.batch.max', '3');
+    expect(configFile.loadConfig(s.file).projects.example.delivery).toMatchObject({ strategy: 'batch', batch: { max: 3 } });
+    runCli(['config', 'show', '--config', s.file, '--project', 'example', '--format', 'json'], text => { output = text; });
+    expect(JSON.parse(output).delivery).toEqual({ strategy: 'batch', batchMax: 3, configuredBatchMax: 3 });
+  }
 });
 
 it('uses the operational capability with renamed roles and refuses revoked authority before a write', () => {

@@ -17,7 +17,9 @@ export function queueContext(config: FactoryConfig, projectId: string, actor: Ac
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('deliver-queue requires project GitHub readiness');
   const execution = deliveryExecution(project.delivery);
-  const effective: FactoryConfig['projects'][string] = { ...project, delivery: { ...project.delivery, batch: { ...project.delivery.batch, max: execution.batchMax } } };
+  const effective: FactoryConfig['projects'][string] = execution.batchMax === execution.configuredMax
+    ? project
+    : { ...project, delivery: { ...project.delivery, batch: { ...project.delivery.batch, max: execution.batchMax } } };
   const limit = throttleQueueLimit(config, projectId, max === undefined ? Infinity : positive.parse(max));
   const settings = { ...effective.githubReadiness, tasks: effective.tasks, priorities: effective.priorities, root: effective.root, policy: effective.policy } as ProjectReadiness & { delivery: NonNullable<ProjectReadiness['delivery']> };
   const root = `repos/${settings.repository}`;

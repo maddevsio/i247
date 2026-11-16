@@ -9,7 +9,10 @@ import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { configProblem, schemaConfigError } from './config-diagnostics.js';
 import {
   deliveryBatchSchema,
+  deliveryFreshnessSchema,
   deliveryStrategySchema,
+  operationalDeliveryBatchSchema,
+  operationalDeliveryStrategySchema,
 } from './delivery-config.js';
 import { policiesSchema } from './policy-config.js';
 import { validateConfigReferences } from './config-validation.js';
@@ -41,7 +44,8 @@ export const sinkingThresholds = z.strictObject({
   externalReturns: z.number().int().positive().default(3).meta({ operational: true }),
   afterHours: z.number().positive().finite().default(6).meta({ operational: true }),
 });
-const deliverySchema = z.strictObject({ strategy: deliveryStrategySchema.optional(), freshness: z.enum(['merge-result', 'head-contains-base']).default('merge-result'), batch: deliveryBatchSchema.optional(), queue: z.strictObject({
+const contractDeliverySchema = z.strictObject({ strategy: deliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: deliveryBatchSchema.optional() });
+const deliverySchema = z.strictObject({ strategy: operationalDeliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: operationalDeliveryBatchSchema.prefault({}), queue: z.strictObject({
       stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.number().int().positive().default(30000).describe("Git subprocess timeout in milliseconds."),
       ciPollIntervalMs: z.number().int().positive().default(60000).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.number().int().positive().default(1800000).describe("Read-only CI wait deadline in milliseconds."),
       commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory').describe("Author name for factory-generated commits."),
@@ -123,7 +127,7 @@ export const configSchema = z.strictObject({
       })).optional().describe("Independent decision policies or architecture decision directory."),
       taskDefaults: z.strictObject({ scopeLabel: text.describe("Task scope label."), outcomes: outcomeRows.describe("Shared exact-revision delivery outcome rows.") }).optional().describe("Shared issue outcomes and scope label."),
       localCheck: z.enum(['full', 'quick']).optional().describe("Inherited project local verification mode."),
-      delivery: deliverySchema.unwrap().omit({ queue: true }).optional().describe('Inherited delivery strategy.'),
+      delivery: contractDeliverySchema.optional().describe('Inherited delivery strategy.'),
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional().describe("GitHub publication and delivery contract."),
     supervision: z.strictObject({
       featureFreeze: z.boolean().optional().meta({ operational: true }).describe("Owner-approved freeze on new feature tickets; absent means unknown."),

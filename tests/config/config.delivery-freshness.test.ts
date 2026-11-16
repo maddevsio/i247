@@ -6,9 +6,9 @@ import { configuration } from '../fixtures/fixture.js';
 it('defaults to merge-result and carries the selected strategy into the forge contract', () => {
   const config = configuration();
   config.projects.example.delivery = { ...config.projects.example.delivery, freshness: 'merge-result' };
-  expect(parseConfig(config).projects.example.githubReadiness!.delivery).toEqual({ freshness: 'merge-result' });
+  expect(parseConfig(config).projects.example.githubReadiness!.delivery).toEqual({ freshness: 'merge-result', batch: { max: 3 } });
   config.projects.example.delivery = { ...config.projects.example.delivery, freshness: 'head-contains-base' };
-  expect(parseConfig(config).projects.example.githubReadiness!.delivery).toEqual({ freshness: 'head-contains-base' });
+  expect(parseConfig(config).projects.example.githubReadiness!.delivery).toEqual({ freshness: 'head-contains-base', batch: { max: 3 } });
   Object.assign(config.projects.example.delivery, { freshness: 'unverified' });
   expect(() => parseConfig(config)).toThrow();
 });

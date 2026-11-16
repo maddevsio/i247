@@ -30,7 +30,8 @@ Read/write permissions for Actions repository variables are required.
 Operational keys include `capacity.github.reserve` and `capacity.github.graphqlReserve`,
 plus configured `tasks.maxActive` and
 `supervision.featureFreeze` owner policy for the supervisor briefing, plus configured `supervisor.threadId` and
-`deliveryAuthority.threadId` routing addresses, configured `scheduling.command` host argv, `ci.runners`, `ci.precedence`, each configured provider's
+`deliveryAuthority.threadId` routing addresses, configured `scheduling.command` host argv, `ci.runners`, `ci.precedence`,
+`delivery.strategy`, `delivery.batch.max`, each configured provider's
 `capacity.throttle.providers.<provider>.spendCredits` and `.windows`, plus
 `capacity.throttle.github.core.thresholds` and `.graphql.thresholds` where
 configured. Window arrays include minute selectors and entry/recovery thresholds;
@@ -46,9 +47,11 @@ i247 config set --project i247 --role coordinator --session "$T3CODE_THREAD_ID" 
 ```
 
 `config show` also reports the resolved `delivery.strategy` and its effective
-per-candidate CI cap. `delivery.strategy` itself is tracked structure, not an
-operational key: `serial` sends one decided PR per candidate CI, `batch` honors
+per-candidate CI cap. Both `delivery.strategy` and `delivery.batch.max` are
+operational keys: `serial` sends one decided PR per candidate CI, `batch` honors
 `delivery.batch.max`, and an omitted strategy keeps the legacy max-based behavior.
+Freshness, the sole-delivery guard, identity/review gates and evidence protocol
+remain structural; a composition switch needs no PR or delivery cycle.
 
 Remove an override and restore the tracked value with the same authority:
 
