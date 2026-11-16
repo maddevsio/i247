@@ -67,7 +67,7 @@ export const configSchema = z.strictObject({
     notifications: notificationsSchema.optional(),
     sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
     workflow: workflowSchema.optional(),
-    tasks: z.strictObject({ driver: z.literal('native').default('native').describe('Task metadata implementation.'), maxActive: z.number().int().positive().safe().optional().meta({ operational: true }), stall: sinkingThresholds.prefault({}) }).prefault({}).describe('Task driver, active implementer ceiling and stall thresholds.'),
+    tasks: z.strictObject({ driver: z.enum(['native', 'labels']).default('native').describe('Task metadata implementation.'), types: z.array(text).min(1).default(['Task', 'Feature', 'Bug', 'Epic']).describe('Issue type names for the labels driver.'), maxActive: z.number().int().positive().safe().optional().meta({ operational: true }), stall: sinkingThresholds.prefault({}) }).prefault({}).describe('Task driver, labels type names, active implementer ceiling and stall thresholds.'),
     policies: policiesSchema.optional(),
     decisions: text.default('docs/adr').describe("Independent decision policies or architecture decision directory."),
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),

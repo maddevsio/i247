@@ -241,9 +241,9 @@ path handling use Node built-ins without GNU-only shell flags.
 CI keeps its explicit installation flow.
 
 Task metadata consumers use `TaskFieldsDriver` in `src/task-fields/task-fields-driver.ts`.
-`projects.<project>.tasks.driver` defaults to `native`, the only supported driver.
+`projects.<project>.tasks.driver` defaults to `native`; `labels` supports repositories without native fields or types.
 The adapter retains the native schemas, GraphQL selections, mutation plans and
-durable retry journals; extraction does not change observation or write behavior.
+durable retry journals; native observation and write behavior is unchanged. The labels adapter maps configured type/priority labels and managed-body relations into the same plans.
 
 ## Side-effect and identity boundaries
 

@@ -402,3 +402,30 @@ Use `i247 config reference --format text|md|html` for a compact schema-derived
 reference, and `i247 config show` for effective operational values. Use
 `i247 <verb> --help` / `--schema` for current command inputs. No generated
 reference documents are committed or generated during delivery.
+
+## Repositories without native task fields
+
+Choose `projects.<project>.tasks.driver: labels` for a personal repository or an
+organization without GitHub issue types and the native Priority field. Keep
+`native` (the default) when those organization definitions are available. Changing
+drivers does not migrate existing tasks.
+
+```yaml
+projects:
+  example:
+    tasks:
+      driver: labels
+      types: [Task, Feature, Bug, Epic]
+    priorities:
+      - { name: high, rank: 80 }
+      - { name: low, rank: 20 }
+```
+
+The labels driver creates `type:<name>` and `priority:<name>` labels when used.
+Types come from `tasks.types`; priority names and ordering come from `priorities`
+and their ranks. Native `option` mappings are unused. The existing configured
+ready, waiting and backlog labels retain their meaning. Use `task-new` and
+`task-edit` with `--type`, `--priority`, `--depends '#N'` and `--blocks '#N'`.
+Dependencies and hierarchy live in the issue's managed metadata, with issue
+identities retained and dependency closure reobserved before admission. Preserve
+that managed block when editing requirements. No native types or fields are queried.
