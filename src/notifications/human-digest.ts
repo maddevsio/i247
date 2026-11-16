@@ -1,12 +1,17 @@
 import type { DigestMessage } from '../schedules/schedule-driver.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { boardHumanBrief } from '../sensors/board-summary.js';
-import { hostLoadHumanBrief } from '../sensors/host-load.js';
+import { hostDigest } from './host-digest.js';
 import { renderSense } from '../sensors/sense-render.js';
 import { capacityLines } from './capacity-digest.js';
 
 function escapeHtml(text: string) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function section(block: string) {
+  const [heading, ...body] = block.split('\n');
+  return [`<b>${escapeHtml(heading)}</b>`, ...body.map(escapeHtml)].join('\n');
 }
 
 function labels(language: string) {
@@ -21,13 +26,13 @@ export function humanDigest(message: DigestMessage, language: string, timezone?:
   if (!message.digest) return escapeHtml(message.message);
   const words: Labels = labels(language);
   const report = message.digest;
-  const lines = report.sensors.flatMap(sensor => sensor.id === 'capacity' && sensor.status === 'observed'
-    ? capacityLines(sensor.data as CapacitySnapshot, report.project, language, timezone)
+  const sections = report.sensors.flatMap(sensor => sensor.id === 'capacity' && sensor.status === 'observed'
+    ? capacityLines(sensor.data as CapacitySnapshot, report.project, language, timezone).map(section)
     : sensor.id === 'board' && sensor.status === 'observed'
-      ? [boardHumanBrief(sensor.data as Parameters<typeof boardHumanBrief>[0], language)]
+      ? [section(boardHumanBrief(sensor.data as Parameters<typeof boardHumanBrief>[0], language))]
       : sensor.id === 'host-load' && sensor.status === 'observed'
-        ? [hostLoadHumanBrief(sensor.data as Parameters<typeof hostLoadHumanBrief>[0], language)]
-    : [renderSense({ ...report, sensors: [sensor] }).trim().replace(/ · act-now=(?:no|yes|unknown)$/, '').replaceAll(' · ', '; ')]);
-  if (report.sensors.some(sensor => sensor.actNow)) lines.push(`⚠️ ${words.action}`);
-  return `<b>${escapeHtml(`${words.title} · ${report.project}`)}</b>\n${escapeHtml(lines.join('\n\n'))}`;
+        ? [section(hostDigest(sensor.data as Parameters<typeof hostDigest>[0], language, timezone))]
+    : [escapeHtml(renderSense({ ...report, sensors: [sensor] }).trim().replace(/ · act-now=(?:no|yes|unknown)$/, '').replaceAll(' · ', '; '))]);
+  if (report.sensors.some(sensor => sensor.actNow)) sections.push(`⚠️ ${words.action}`);
+  return `<b>${escapeHtml(`${words.title} · ${report.project}`)}</b>\n${sections.join('\n\n')}`;
 }
