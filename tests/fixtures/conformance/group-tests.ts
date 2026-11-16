@@ -11,7 +11,7 @@ export function conformanceGroup(group: keyof typeof groups) {
     const executed: string[] = [];
     afterAll(() => process.stdout.write(`${JSON.stringify({ conformance: group, duration_ms: Math.round(performance.now() - started),
       scenarios: executed })}\n`));
-    it.each(scenarios)('$verb / $kind / $name', scenario => {
+    it.concurrent.each(scenarios)('$verb / $kind / $name', scenario => {
       executed.push(`${scenario.verb} / ${scenario.kind} / ${scenario.name}`);
       return runScenario(scenario);
     }, 60000);
