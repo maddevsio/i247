@@ -29,7 +29,7 @@ it('shows crossings on board and briefing without showing uncrossed readings', a
   const config = configuration();
   config.projects.example.sensors = { board: { enabled: true, waitingMinutes: 20, audience: [], thresholds: [{ path: 'tasks', above: 0 }] } };
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
-  vi.spyOn(boardOwner, 'projectBoard').mockReturnValue({ project: 'example', repository: 'fixture/repo', tasks: [], actionable: [], findings: [] } as never);
+  vi.spyOn(boardOwner, 'projectBoard').mockReturnValue({ project: 'example', repository: 'fixture/repo', openPrs: 0, tasks: [], actionable: [], findings: [] } as never);
   try {
     const write = vi.fn();
     await showBoard(input.cliInput(['board', '--config', 'fixture', '--project', 'example'], write));

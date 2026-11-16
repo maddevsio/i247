@@ -1,0 +1,30 @@
+import { z } from 'zod';
+import { projectBoard } from '../board/board.js';
+import { taskLabelEqual } from '../config/policy.js';
+import type { FactoryConfig } from '../config/config.js';
+
+const schema = z.object({
+  tasks: z.number(), actionable: z.number(), openPrs: z.number(),
+  stages: z.record(z.string(), z.number()), ready: z.number(), waiting: z.number(), backlog: z.number(),
+});
+
+/** Aggregate the existing bulk board snapshot; never poll tasks or PRs again. */
+export const boardSensor = {
+  schema,
+  read: (config: FactoryConfig, project: string) => {
+    const board = projectBoard(config, project);
+    const policy = config.projects[project].policy;
+    const stages = Object.fromEntries((board.workflowStages ?? ['implementation', 'ci', 'review', 'delivery'])
+      .map(stage => [stage, board.tasks.filter(task => task.stage === stage).length]));
+    const labeled = (label: string) => board.tasks.filter(task => task.labels.some(name => taskLabelEqual(name, label))).length;
+    return { tasks: board.tasks.length, actionable: board.actionable.length, openPrs: board.openPrs, stages,
+      ready: labeled(policy.taskReadyLabel), waiting: labeled(policy.taskWaitingLabel), backlog: labeled(policy.taskBacklogLabel) };
+  },
+};
+
+export function boardBrief(data: z.infer<typeof schema>, language = 'en') {
+  const ru = language.startsWith('ru');
+  const names: Record<string, string> = ru ? { implementation: 'разработка', ci: 'CI', review: 'ревью', delivery: 'поставка' } : {};
+  const stages = Object.entries(data.stages).map(([stage, count]) => `${names[stage] ?? stage}=${count}`).join(' ');
+  return `${ru ? 'Открытые задачи' : 'open tasks'}=${data.tasks}; ${stages}\n${ru ? 'Готовы' : 'ready'}=${data.ready}; ${ru ? 'ожидают' : 'waiting'}=${data.waiting}; ${ru ? 'бэклог' : 'backlog'}=${data.backlog}; ${ru ? 'открытые PR' : 'open PRs'}=${data.openPrs}`;
+}

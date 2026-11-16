@@ -8,17 +8,17 @@ it('ports the existing observation owners and exposes schemas', async () => {
   const [capacity, board, conflicts] = await Promise.all([import('../../src/throttle/throttle-runtime.js'), import('../../src/board/board.js'), import('../../src/quality/conflict-hotspots.js')]);
   const config = configuration();
   vi.spyOn(capacity, 'throttleCapacity').mockResolvedValue({ products: [] } as never);
-  vi.spyOn(board, 'projectBoard').mockReturnValue({ tasks: [1, 2], actionable: [1] } as never);
+  vi.spyOn(board, 'projectBoard').mockReturnValue({ tasks: [{ labels: ['ready'], stage: 'implementation' }, { labels: [], stage: undefined }], actionable: [1], openPrs: 1 } as never);
   vi.spyOn(conflicts, 'conflictHotspots').mockReturnValue({ since: '1d', files: [] });
   try {
     config.projects.example.sensors = Object.fromEntries(['delivery-waste', 'flow', 'host-load', 'lead-time', 'ci-times', 'coordinator-turn-rate'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
     vi.spyOn(processes, 'sensorProcess').mockImplementation(async (config, project, id) => (await sense(config, project, id)).sensors[0].data);
     const report = await sense(config, 'example');
-    expect(report.sensors.filter(row => row.id !== 'startup-friction').map(row => row.data)).toEqual([{ products: [] }, { tasks: 2, actionable: 1 }, { since: '1d', files: [] }]);
+    expect(report.sensors.filter(row => row.id !== 'startup-friction').map(row => row.data)).toEqual([{ products: [] }, { tasks: 2, actionable: 1, openPrs: 1, stages: { implementation: 1, ci: 0, review: 0, delivery: 0 }, ready: 1, waiting: 0, backlog: 0 }, { since: '1d', files: [] }]);
     expect(report.sensors.every(row => row.schema.type === 'object' && !row.actNow)).toBe(true);
     expect(capacity.throttleCapacity).toHaveBeenCalledWith(config, 'example');
     expect(conflicts.conflictHotspots).toHaveBeenCalledWith('1d', config.projects.example.root);
-    expect(renderSense(report)).toContain('board: tasks=2 actionable=1 · act-now=no');
+    expect(renderSense(report)).toContain('board: open tasks=2; implementation=1 ci=0 review=0 delivery=0');
   } finally { vi.restoreAllMocks(); }
 });
 
