@@ -41,25 +41,6 @@ superseded_by: null
 - History — keep no history, log comments or service issue for now, by explicit owner decision.
 - References — use the illustrative example and on-demand schema view; reference rendering never reads live operational stores.
 
-## Why
-
-- Capacity and delivery-composition controls change in seconds without weakening reviewed delivery/verification policy.
-- Operating policy stays distinct from protocol: changing strategy or cap never edits freshness, guards, identity or review evidence rules.
-- A selected driver supports local and cloud installations through one validation boundary.
-- Whole-array validation preserves threshold ordering and recovery/strategy relationships.
-
-## Consequences
-
-- Permissions — GitHub-variable access needs repository variable permissions; failed reads refuse instead of inventing effective state.
-- Serialization — operators serialize changes to one store; atomic file replacement prevents partial YAML but does not provide distributed transactions.
-- Retry — uncertain GitHub writes require observation and an explicit same-command retry; exactly-once execution is not claimed.
-- Cutover — the coordinator performs live-path cutover and a harmless GitHub-variable change/revert after merge.
-- Isolation — branch code does not change live settings; [operator guide](../../operational-config.md) documents commands and mapping.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.
-
-## Bounded revision reporting (#734)
-
 - First slice — `delivery.strategy` reuses the loader, stores, invocation snapshots,
   delivery selector/policy rendering and existing queued configured coordinator route.
 - Compatibility — direct set/unset and next-load adoption remain; apply adds no activation gate.
@@ -77,3 +58,20 @@ superseded_by: null
   STEER; manual agent STEER remains allowed. No generic registry, event bus or rollout.
 - Portability — resolve roles, session and command from selected topology/config;
   local receipts do not certify other hosts. Natural factory acceptance follows delivery.
+
+## Why
+
+- Capacity and delivery-composition controls change in seconds without weakening reviewed delivery/verification policy.
+- Operating policy stays distinct from protocol: changing strategy or cap never edits freshness, guards, identity or review evidence rules.
+- A selected driver supports local and cloud installations through one validation boundary.
+- Whole-array validation preserves threshold ordering and recovery/strategy relationships.
+
+## Consequences
+
+- Permissions — GitHub-variable access needs repository variable permissions; failed reads refuse instead of inventing effective state.
+- Serialization — operators serialize changes to one store; atomic file replacement prevents partial YAML but does not provide distributed transactions.
+- Retry — uncertain GitHub writes require observation and an explicit same-command retry; exactly-once execution is not claimed.
+- Cutover — the coordinator performs live-path cutover and a harmless GitHub-variable change/revert after merge.
+- Isolation — branch code does not change live settings; [operator guide](../../operational-config.md) documents commands and mapping.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.
