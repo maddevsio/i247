@@ -14,15 +14,15 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
   // Read tracked structure only: no live operational store, network or T3 process.
   const config = operational.applyOperational(readTrackedConfig('i247.yaml'), 'i247', {
     'supervisor.threadId': 'test-supervisor', 'scheduling.threads': { supervisor: 'test-supervisor', coordinator: 'test-coordinator' },
-    'sensors.startup-friction.command': ['test-observer'],
   });
   const directory = temporaryDirectory('schedule-i247-');
   config.projects.i247.root = directory.path;
   const send = vi.fn();
   vi.spyOn(builtinSensors.capacity, 'read').mockResolvedValue({ source: 'builtin', status: 'unknown', reason: 'unconnected', observed_at: null, freshness: 'unknown', cached: false, products: [] });
   vi.spyOn(builtinSensors.flow, 'read').mockReturnValue({ waitingMinutes: 20, greenWaiting: 0, greenPrs: [], decidedWaiting: 0, decidedPrs: [], deliveringPrs: [], readyWaiting: 0, freeSlots: 4, idleRunners: 2, runners: 2 });
+  vi.spyOn(builtinSensors['delivery-waste'], 'read').mockReturnValue({ runsPerDelivery: 0 } as never);
   let matches = 30;
-  vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ maxGroupMessages: matches }));
+  vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ thread: { threadId: config.projects.i247.scheduling!.threads.coordinator }, messages: Array.from({ length: matches }, () => ({ role: 'user', text: 'assign' })) }));
   try {
     const pass = () => runSchedules(config, 'i247', true, { driver: { send }, now: () => 0 });
     const quiet = await pass();

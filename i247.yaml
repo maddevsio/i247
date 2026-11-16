@@ -81,6 +81,10 @@ projects:
         audience: [supervisor, owner]
         # Incoming keyword matches in the latest 100 messages, not unique agents.
         thresholds: [{ path: maxGroupMessages, above: 30 }]
+      delivery-waste:
+        at: [board]
+        audience: [supervisor, coordinator]
+        thresholds: [{ path: runsPerDelivery, above: 2 }]
       coordinator-turn-rate:
         audience: [supervisor]
     notifications:
@@ -106,7 +110,7 @@ projects:
           condition: changed
         act-now:
           intervalSeconds: 900
-          sensors: [startup-friction]
+          sensors: [startup-friction, delivery-waste]
           audience: [supervisor, owner]
           condition: threshold
     supervision: { featureFreeze: false }

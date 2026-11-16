@@ -5,7 +5,8 @@ export const sensorConfigSchema = z.strictObject({
   at: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).optional().describe('CLI verbs that print this sensor brief as a NOTICE at action time; never blocks the action.'),
   audience: z.array(z.string().min(1)).default([]).describe('Interested roles; empty means every role.'),
   waitingMinutes: z.number().finite().nonnegative().default(20).meta({ operational: true }).describe('Flow waiting age in minutes; missing timestamps remain unknown.'),
-  command: z.array(z.string().min(1)).min(1).optional().meta({ operational: true }).describe('Command argv producing a JSON object; executed without a shell in the project root.'),
+  windowDays: z.number().finite().positive().optional().meta({ operational: true }).describe('Delivery-waste observation window in days (default 1).'),
+  command: z.array(z.string().min(1)).min(1).optional().describe('Command argv producing a JSON object; executed without a shell in the project root.'),
   thresholds: z.array(z.strictObject({
     path: z.string().min(1).describe('Dot-separated numeric data field.'),
     above: z.number().finite().describe('Signal when the observed value exceeds this threshold.'),

@@ -33,3 +33,17 @@ it('distinguishes observed zero from missing CLI, failed reads and malformed act
   execute.mockImplementation(() => { throw new Error('read unavailable'); });
   expect(startupIncoming('/path/t3', 'coordinator')).toMatchObject({ groups: null });
 });
+
+it('reads the scheduling coordinator for the built-in and follows thread changes', async () => {
+  const { configuration } = await import('../fixtures/config-fixture.js');
+  const { sense } = await import('../../src/sensors/sense.js');
+  const config = configuration();
+  const { schedulingSchema } = await import('../../src/schedules/schedule-config.js');
+  config.projects.example.scheduling = schedulingSchema.parse({ command: ['/path/t3', 'prefix'], threads: { coordinator: 'first' }, schedules: {} });
+  for (const thread of ['first', 'replacement']) {
+    config.projects.example.scheduling!.threads.coordinator = thread;
+    execute.mockReturnValue(JSON.stringify({ thread: { threadId: thread }, messages: [] }));
+    expect((await sense(config, 'example', 'startup-friction')).sensors[0].data).toMatchObject({ source: thread, maxGroupMessages: 0 });
+    expect(execute).toHaveBeenLastCalledWith('/path/t3', ['prefix', 'thread', 'show', thread, '--json', '--messages', '100'], expect.anything());
+  }
+});
