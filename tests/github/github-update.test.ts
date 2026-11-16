@@ -24,8 +24,8 @@ it('publishes exact scoped worker evidence, returns ready only after current tab
   ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => {
     if (patch && endpoint.endsWith('/pulls/17')) {
       observedStart = true;
-      expect(ownerGithubUpdateFixture.updateState.f.state().requests.find(r => r.id === input.requestId)!.command).toMatchObject({ verb: 'task-impl', alias: 'implementer-8', finishedAt: null, exit: null });
-      expect(projectTaskStatus(ownerGithubUpdateFixture.settings(), 8).commands[0].summary).toBe('in flight: implementer-8 task-impl since ' + ownerGithubUpdateFixture.updateState.f.state().requests[0].command!.startedAt.slice(11, 16));
+      expect(ownerGithubUpdateFixture.updateState.f.state().requests.find(r => r.id === input.requestId)!.command).toMatchObject({ verb: 'task-impl', alias: 'worker', finishedAt: null, exit: null });
+      expect(projectTaskStatus(ownerGithubUpdateFixture.settings(), 8).commands[0].summary).toBe('in flight: worker task-impl since ' + ownerGithubUpdateFixture.updateState.f.state().requests[0].command!.startedAt.slice(11, 16));
     }
   });
   expect(ownerGithubUpdateFixture.update(input)).toMatchObject({ status: 'published', ready: true, changed: true });
@@ -128,7 +128,7 @@ it('recovers two pending publications oldest first without mutual refusal', () =
   const retry = (requestId: string) => callTool(ownerGithubUpdateFixture.tool(requestId === oldest.requestId ? ownerGithubUpdateFixture.actors.implementer : ownerGithubUpdateFixture.actors.reviewer), requestId === oldest.requestId ? 'github.update' : 'github.decision', { projectId: 'example', issue: 8, requestId, action: 'retry' });
   const writes = () => ownerGithubUpdateFixture.updateState.f.calls.filter(c => c.patch).length;
   const before = writes();
-  expect(() => retry(younger.requestId)).toThrow('wait for implementer-8 task-impl z-oldest to finish');
+  expect(() => retry(younger.requestId)).toThrow('wait for worker task-impl z-oldest to finish');
   expect(writes()).toBe(before);
   const status = projectTaskStatus(ownerGithubUpdateFixture.settings(), 8);
   expect(status.next).toContain('may retry now: z-oldest');
