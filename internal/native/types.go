@@ -101,6 +101,7 @@ type Plan struct {
 	CatalogDigest string            `json:"catalogDigest"`
 	Operations    []Operation       `json:"operations"`
 	Targets       map[string]Target `json:"targets"`
+	TargetOrder   []string          `json:"-"`
 }
 
 // Optional represents an observed value that may be absent (rather than unknown).

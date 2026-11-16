@@ -1,0 +1,35 @@
+{
+  "manifest": {
+    "version": 1,
+    "repository": "maddevsio/i247",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "configDigest": "config",
+    "catalogDigest": "catalog",
+    "operations": [
+      {
+        "kind": "priority",
+        "issue": "B",
+        "from": null,
+        "to": "O",
+        "field": "F"
+      },
+      {
+        "kind": "dependency",
+        "issue": "A",
+        "from": "B",
+        "to": null
+      }
+    ],
+    "targets": {
+      "B": {
+        "repository": "maddevsio/i247",
+        "number": 2
+      },
+      "A": {
+        "repository": "maddevsio/i247",
+        "number": 1
+      }
+    }
+  },
+  "digest": "b91d026550ce5c93b9711deb1fdb07734eb133bddfbe1c528accec4e6cb551bc"
+}
