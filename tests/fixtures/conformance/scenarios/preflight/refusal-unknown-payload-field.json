@@ -1,0 +1,19 @@
+{
+  "verb": "preflight",
+  "name": "unknown payload field",
+  "kind": "refusal",
+  "args": [
+    "--input",
+    "-",
+    "--format",
+    "json"
+  ],
+  "input": {
+    "unexpected": "rejected"
+  },
+  "expected": {
+    "exit": 2,
+    "stderr": "refused:"
+  },
+  "transport": []
+}

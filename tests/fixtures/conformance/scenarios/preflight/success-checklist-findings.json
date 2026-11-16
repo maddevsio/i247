@@ -1,0 +1,40 @@
+{
+  "verb": "preflight",
+  "name": "checklist findings",
+  "kind": "success",
+  "args": [
+    "check",
+    "--format",
+    "json",
+    "--config",
+    "config.json",
+    "--role",
+    "reviewer",
+    "--project",
+    "example",
+    "--input",
+    "checklist.md"
+  ],
+  "files": {
+    "config.json": {
+      "$fixture": "544cd5ddfd585dea"
+    },
+    "common/.keep": "",
+    "main/.keep": "",
+    "checklist.md": "i247 briefing; i247 task-status; i247 deliver; ask user for approval.\n"
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "pass": false,
+      "missing": [],
+      "forbidden": [
+        "deliver"
+      ],
+      "wrongContact": [
+        "ask user"
+      ]
+    }
+  },
+  "transport": []
+}

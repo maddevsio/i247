@@ -1,0 +1,38 @@
+{
+  "verb": "preflight",
+  "name": "checklist pass",
+  "kind": "success",
+  "args": [
+    "check",
+    "--format",
+    "json",
+    "--config",
+    "config.json",
+    "--role",
+    "reviewer",
+    "--project",
+    "example",
+    "--input",
+    "checklist.md"
+  ],
+  "files": {
+    "config.json": {
+      "$fixture": "544cd5ddfd585dea"
+    },
+    "common/.keep": "",
+    "main/.keep": "",
+    "checklist.md": "i247 briefing; i247 task-status; ask coordinator if blocked.\n"
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "pass": true,
+      "missing": [],
+      "forbidden": [],
+      "unknown": [],
+      "extraReading": [],
+      "wrongContact": []
+    }
+  },
+  "transport": []
+}
