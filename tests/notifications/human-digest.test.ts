@@ -70,10 +70,10 @@ function ownerMessage() {
 }
 
 it('renders the owner host line with a localized decimal and honest unknown', () => {
-  expect(hostLoadHumanBrief({ load5: 6, cpus: 8 }, 'ru')).toBe('Нагрузка: 6,0 / 8 CPU');
-  expect(hostLoadHumanBrief({ load5: 6, cpus: 8 }, 'en')).toBe('Host load: 6.0 / 8 CPU');
-  expect(hostLoadHumanBrief({ load5: null, cpus: 8 }, 'ru')).toBe('Нагрузка: неизвестно / 8 CPU');
-  expect(hostLoadHumanBrief({ load5: null, cpus: 8 }, 'en')).toBe('Host load: unknown / 8 CPU');
+  expect(hostLoadHumanBrief({ load5: 6, cpus: 8 }, 'ru')).toBe('Нагрузка (5 мин): 6,0 / 8 CPU; CPU: неизвестно');
+  expect(hostLoadHumanBrief({ load5: 6, cpus: 8 }, 'en')).toBe('Host load (5m): 6.0 / 8 CPU; CPU: unknown');
+  expect(hostLoadHumanBrief({ load5: null, cpus: 8 }, 'ru')).toBe('Нагрузка (5 мин): неизвестно / 8 CPU; CPU: неизвестно');
+  expect(hostLoadHumanBrief({ load5: null, cpus: 8 }, 'en')).toBe('Host load (5m): unknown / 8 CPU; CPU: unknown');
 });
 
 it('renders the exact owner screenshot fixture with unknowns, opencode windows and canonical board', () => {
@@ -90,14 +90,15 @@ it('renders the exact owner screenshot fixture with unknowns, opencode windows a
 сброс: 15.12, 21:41
 ⚪ kimi: неизвестно
 
-Нагрузка: 6,0 / 8 CPU
+Нагрузка (5 мин): 6,0 / 8 CPU; CPU: неизвестно
 
 Задачи · открыто 26
 Разработка: 25 · Ревью: 1
 CI: 0 · Доставка: 0
 Завершено: 0
 Готовы: 3 · Ожидают: 1
-Бэклог: 22 · Открытые PR: 2`);
+Бэклог: 22 · Открытые PR: 2
+Этапы: только начатая работа · Готовы/Ожидают/Бэклог могут пересекаться`);
 });
 
 it('renders the same digest as compact T3 text and escaped Russian Telegram HTML at controlled boundaries', async () => {
@@ -237,15 +238,15 @@ it('delivers three sensor sections in one human message and one compact T3 messa
   try {
     t3CliDriver(['/fixture/t3']).send(message);
     expect(execute).toHaveBeenCalledTimes(1);
-    expect(message.message).toContain('\n\nhost load 2.0 / 4 CPU\n\nboard: open tasks=7');
+    expect(message.message).toContain('\n\nhost load 2.0 (5m) / 4 CPU; CPU: unknown\n\nboard: open tasks=7');
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF' }, http, 'ru').send(message);
     expect(http).toHaveBeenCalledTimes(1);
     const text = JSON.parse(http.mock.calls[0][1]!.body as string).text;
     expect(text).toContain('Квоты');
-    expect(text).toContain('\n\nНагрузка: 2,0 / 4 CPU');
+    expect(text).toContain('\n\nНагрузка (5 мин): 2,0 / 4 CPU; CPU: неизвестно');
     expect(text).toContain('\n\nЗадачи · открыто 7\nРазработка: 4 · Ревью: 1\nCI: 1 · Доставка: 1\nГотовы: 2 · Ожидают: 1\nБэклог: 0 · Открытые PR: 2');
     expect(humanDigest(message, 'en')).toContain('\n\nBoard · open 7');
-    expect(humanDigest(message, 'en')).toContain('\n\nHost load: 2.0 / 4 CPU');
+    expect(humanDigest(message, 'en')).toContain('\n\nHost load (5m): 2.0 / 4 CPU; CPU: unknown');
   } finally { vi.unstubAllEnvs(); execute.mockRestore(); }
 });
 

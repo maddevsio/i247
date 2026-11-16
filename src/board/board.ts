@@ -7,6 +7,11 @@ import type { FactoryConfig } from '../config/config.js';
 import { findingsProjection } from '../findings/findings-projection.js';
 import { rankedPriorities } from '../config/task-priority.js';
 
+/** One shared stage count over the already classified board rows; every renderer and sensor consumes this result. */
+export function boardStageCounts(tasks: { stage?: string }[], stages: string[]) {
+  return Object.fromEntries(stages.map(stage => [stage, tasks.filter(task => task.stage === stage).length]));
+}
+
 /** One bounded issue list and PR list plus one detail per linked PR; CI is scoped to each candidate identity. No writes. */
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;

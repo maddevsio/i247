@@ -6,6 +6,18 @@ SHAs, dependencies and the existing PR readiness projection.
 
 Each open issue has a row with its labels, canonical owner, execution phase,
 linked open PR, configured criterion marks and one next action with its actor.
+Stage sections and stage counts cover only started work: an issue needs a
+recorded start, substantive execution progress, a canonical result or a linked
+candidate PR before its configured stage is shown. A wait or checkpoint record
+alone is not active work. Assigned, ready and backlog issues that have not
+started keep no stage, so the configured initial stage is never used as a
+fallback for unstarted work. The full HTML board keeps those rows in an
+`Unstaged queue` section so their priority, PR and next action stay visible.
+
+Readiness and lifecycle labels are an independent dimension. `ready`, `waiting`
+and `backlog` describe admission and queue state; `waiting` may already be
+started and keeps its evidenced stage. Label counts and stage counts can
+therefore overlap and must not be summed as disjoint totals.
 The actionable list is a projection of the current observation, not a persisted
 change history. It does not grant delivery permission: use guarded `deliver`
 with current independent evidence.

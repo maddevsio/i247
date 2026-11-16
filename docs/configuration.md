@@ -336,3 +336,36 @@ For example:
 Use names without `##`. Adoption selects these sections and preserves their text;
 a body without the configured sections is refused with the expected headings.
 `i247 config reference` documents the schema and bounds.
+
+### Host CPU measurements
+
+The `host-load` observation keeps `load5` (five-minute OS load average) and
+`cpus` (logical CPU count) separate from `cpuPercent` (0–100 percent busy CPU).
+CPU utilization is the non-idle fraction of OS CPU counter deltas across
+`cpuIntervalMs` milliseconds, averaged across logical CPUs. It works with
+supported Node OS counters on Linux, macOS and Windows; Windows load is unknown.
+One previous snapshot is retained in the account cache (`host-cpu.json`), so
+normal CLI/scheduled observations supply the interval without sleeping or extra
+audience probes. First, missing, invalid, reset, changed-CPU or unreadable samples
+produce null CPU values. Cache write failure also leaves CPU unknown.
+
+Sensor thresholds remain typed `{path: string, above: number}` entries; paths
+select the measured field and crossings use strict `>`. For example,
+`{path: cpuPercent, above: 90}` observes utilization above 90 percent over the
+reported interval. This example activates no default threshold or restriction.
+Existing `load5` thresholds retain load units and a five-minute window; the local
+check continues to use only configured `load5` thresholds. Null fields do not
+cross thresholds. Agent and human briefs reuse the structured observation.
+
+The same `host-load` observation includes `disk` for the selected project's root:
+`path`, ISO `observedAt`, `availableBytes` (`bavail × bsize`), `totalBytes`
+(`blocks × bsize`), and `availablePercent` (`100 × bavail / blocks`). Bytes use
+explicit B units; percent describes space available to the current process,
+including filesystem reservation rules, rather than `bfree` space reserved for
+other users. This is an instantaneous filesystem stat, shared by threshold and
+agent/human renderers; it does not scan files or run `du`. Unsupported/error,
+zero-size or invalid filesystem counters remain null. For example, a generic
+`{path: disk.availablePercent, above: 90}` threshold observes more than 90%
+available; `above` keeps its existing direction (it is not a low-space rule).
+No disk threshold, restriction, deletion or cleanup is enabled by this change.
+Standalone local load admission still selects only `load5`, without a disk stat.
