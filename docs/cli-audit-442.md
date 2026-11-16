@@ -35,7 +35,7 @@ Every registered verb and its advertised flags was checked against the shared sc
 | task-update | `--project id [--config path] --role id --session actual-thread-id --input-file operation.json ` | unsupported; follow-up |
 | task-decision | `--project id [--config path] --role id --session actual-thread-id --input-file decision.json ` | unsupported; follow-up |
 | verify | `--role id --session actual-thread-id --project id --revision full-sha --check quality --checkout path ` | unsupported; follow-up |
-| capacity | `[--role id --session thread] [--project id] [--config path] [--format text/json/html] ` | unsupported; follow-up |
+| capacity | `[--role id --session thread] [--project id] [--config path] [--format text/json] ` | unsupported; follow-up |
 | capacity-reset | `--project id --provider name --role id --session id [--retry] ` | unsupported; follow-up |
 | pr-status-update | `--project id --role id --session actual-thread-id [--config path] --pr N --issue N [--prose-file path --expected-body-hash sha256] ` | unsupported; follow-up |
 | task-deliver | `--project id --role id --session actual-thread-id [--config path] --pr N --issue N --sha full-sha ` | unsupported; follow-up |
@@ -54,13 +54,13 @@ Every registered verb and its advertised flags was checked against the shared sc
 | task-edit | `--project id --role coordinator/supervisor --session actual-thread-id --issue N --state auto/backlog [--input-file file.md --priority name --type name --parent #N/— --depends #N,#M/— --blocks #N/— --found-in #N --dry-run --format text/json] ` | text |
 | handover | `--project id --role id --session thread [--text text] ` | unsupported; follow-up |
 | deliver-queue | `--project id --role coordinator --session thread [--max n] ` | unsupported; follow-up |
-| board | `--project id [--config path] [--format text/json/html] ` | unsupported; follow-up |
+| board | `--project id [--config path] [--format text/json] ` | unsupported; follow-up |
 | finding | `--project id --role id --session actual-thread-id --class class --title text [--input-file file.md --problem text --row N --status fixing/verifying/closed --fixed-by #N --format json] ` | text |
 | harness-install | `[--runtime path] --config path [--ref origin/main] ` | unsupported; follow-up |
 | harness-update | `[--runtime path] --config path [--ref origin/main] ` | unsupported; follow-up |
 | harness-rollback | `[--runtime path] --config path [--ref origin/main] ` | unsupported; follow-up |
-| github-inventory | `[--format text/json/html] ` | unsupported; follow-up |
-| owner-report | `--input-file snapshot.json [--project id] [--format text/json/html] ` | unsupported; follow-up |
+| github-inventory | `[--format text/json] ` | unsupported; follow-up |
+| owner-report | `--input-file snapshot.json [--project id] [--format text/json] ` | unsupported; follow-up |
 
 ### Remaining gaps for follow-up
 

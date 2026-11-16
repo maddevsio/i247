@@ -1,15 +1,14 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { configReference } from '../../src/config/config-reference.ts';
 import { runCli } from '../../src/cli/cli.ts';
 import * as configFile from '../../src/config/config-file.ts';
 import * as tracked from '../../src/config/tracked-config.ts';
 import * as store from '../../src/config/operational-store.ts';
 
-const views: string[] = [];
-afterEach(() => { vi.restoreAllMocks(); views.splice(0).forEach(path => rmSync(dirname(path), { recursive: true, force: true })); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 function run(...args: string[]) {
   const write = vi.fn();
@@ -75,17 +74,6 @@ it('renders compact text and Markdown without configuration, store reads, or raw
   expect(load).not.toHaveBeenCalled();
   expect(read).not.toHaveBeenCalled();
   expect(operational).not.toHaveBeenCalled();
-});
-
-it('writes shared HTML tables with a working example link and compact fields', () => {
-  const path = run('--format', 'html').trim();
-  views.push(path);
-  const html = readFileSync(path, 'utf8');
-  expect(html).toContain('<!doctype html>');
-  expect(html).toContain('<th>Operational</th>');
-  expect(html).toContain('<td>projects.*.ci.runners</td><td>integer</td><td>1</td><td>yes</td>');
-  expect(html).toContain('href="https://github.com/maddevsio/i247/blob/main/examples/factory.yaml"');
-  expect(html).not.toContain('$schema');
 });
 
 it.each([['--format', 'json'], ['--key', 'ci.runners'], ['--value', '3'], ['--role', 'coordinator']])('rejects reference options %j', (...args) => {

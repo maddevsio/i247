@@ -3,8 +3,8 @@ import { vi } from 'vitest';
 import * as github from '../../src/github/github-process.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import { config, directory, execute, external } from '../fixtures/capacity-command-fixture.js';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { stringify } from 'yaml';
 import * as cli from '../../src/cli/cli.js';
@@ -57,22 +57,4 @@ it('preserves v2 recovery observations through CLI JSON and cached restart witho
     expect(output[invocation]).not.toContain('PRIVATE');
   }
   expect(execute).toHaveBeenCalledOnce();
-});
-
-it('writes HTML for the same capacity snapshot while stdout remains a single path', async () => {
-  const path = join(directory, 'factory.yaml'); writeFileSync(path, stringify(config));
-  const args = ['capacity', '--config', path, '--role', 'coordinator', '--session', 'reader', '--project', 'example'];
-  const writes: string[] = [];
-  await cli.runCli([...args, '--format', 'json'], text => writes.push(text));
-  await cli.runCli([...args, '--format', 'html'], text => writes.push(text));
-  expect(writes[1]).toMatch(/^\/[^\n]+\.html\n$/);
-  try {
-    const source = readFileSync(writes[1].trim(), 'utf8');
-    const snapshot = JSON.parse(writes[0]);
-    for (const product of snapshot.products) {
-      for (const pool of product.quota.pools) {
-        for (const window of pool.windows) expect(source).toContain(`${window.remaining_percent}% remaining`);
-      }
-    }
-  } finally { rmSync(dirname(writes[1].trim()), { recursive: true }); }
 });

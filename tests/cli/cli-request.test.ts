@@ -2,7 +2,7 @@ import { scopedConfigFile, configuration } from '../fixtures/fixture.js';
 import { z } from 'zod';
 import * as fs from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { commandCatalog } from '../../src/cli/command-catalog.js';
 import { requestValues, validatedRequest } from '../../src/cli/cli-request.js';
 import { commandFields, commandSchema, schemaDocument } from '../../src/cli/command-schema.js';
@@ -182,18 +182,16 @@ it('requires request flags to stay inside JSON while allowing global selectors',
   } finally { temp.remove(); }
 });
 
-it('keeps HTML view selection in the shared schema and accepts JSON-selected HTML output', () => {
-  expect(() => runCli(['--format', 'html'], () => {})).toThrow('HTML output supports');
-  for (const command of ['capacity', 'board', 'owner-report', 'github-inventory']) expect(commandFields(command).format.safeParse('html').success).toBe(true);
-  expect(commandFields('task-status').format.safeParse('html').success).toBe(false);
-  const temp = temporaryDirectory('json-html-output-');
-  let report: string | undefined;
+it('rejects standalone HTML formats in flags and JSON requests before output', () => {
+  const write = vi.fn();
+  for (const command of ['capacity', 'board', 'owner-report', 'github-inventory']) {
+    expect(commandFields(command).format.safeParse('html').success).toBe(false);
+    expect(() => runCli([command, '--format', 'html'], write)).toThrow('Output format must be');
+  }
+  const temp = temporaryDirectory('removed-html-output-');
   try {
     const file = join(temp.path, 'request.json'); fs.writeFileSync(file, '{"format":"html"}');
-    runCli(['github-inventory', '--input', file], text => { report = text.trim(); });
-    expect(fs.readFileSync(report!, 'utf8')).toContain('Requests per verb and transport');
-  } finally {
-    if (report) fs.rmSync(dirname(report), { recursive: true });
-    temp.remove();
-  }
+    expect(() => runCli(['github-inventory', '--input', file], write)).toThrow('schema-valid');
+    expect(write).not.toHaveBeenCalled();
+  } finally { temp.remove(); }
 });
