@@ -4,8 +4,9 @@ import { humanDigest } from '../../src/notifications/human-digest.js';
 import { telegramDriver } from '../../src/notifications/telegram-driver.js';
 import { t3CliDriver } from '../../src/schedules/schedule-driver.js';
 import { digestFixture, boardDigestData } from '../fixtures/digest-fixture.js';
-import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
+import { capacityResultSchema, type CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../../src/config/throttle-schema.js';
+import { hostLoadHumanBrief } from '../../src/sensors/host-load.js';
 
 vi.mock('node:child_process', { spy: true });
 
@@ -28,6 +29,77 @@ function capacityDigest() {
   return { message, sensor, data, quota, window };
 }
 
+function unknownProduct(product: 'codex' | 'claude' | 'kimi') {
+  return { product, quota: {
+    status: 'unknown', reason: null, source: null, observed_at: null, ordinary_usage_allowed: null,
+    freshness: 'live', age_seconds: null, pools: [],
+  } };
+}
+
+/** Exact owner screenshot: codex/claude/kimi unknown, opencode 30/69/74, resets converted from GMT+3. */
+function ownerMessage() {
+  const message = digestFixture();
+  const template = message.digest!.sensors[0];
+  message.digest!.project = 'i247';
+  const data = capacityResultSchema.parse({
+    source: 'builtin', status: 'available', reason: null, observed_at: '2026-11-16T15:00:00Z',
+    freshness: 'fresh', cached: false,
+    products: [
+      unknownProduct('codex'),
+      unknownProduct('claude'),
+      { product: 'opencode', quota: {
+        status: 'available', reason: null, source: 'opencode.zen_go_usage', observed_at: '2026-11-16T15:00:00Z',
+        ordinary_usage_allowed: true, freshness: 'live', age_seconds: 0,
+        pools: [{ windows: [
+          { window_minutes: 300, used_percent: 70, remaining_percent: 30, resets_at: '2026-11-16T19:01:00Z', state: 'open' },
+          { window_minutes: 10080, used_percent: 31, remaining_percent: 69, resets_at: '2026-11-23T00:00:00Z', state: 'open' },
+          { window_minutes: null, used_percent: 26, remaining_percent: 74, resets_at: '2026-12-15T18:41:00Z', state: 'open' },
+        ] }],
+      } },
+      unknownProduct('kimi'),
+    ],
+    github: null, githubGraphql: null,
+  });
+  message.digest!.sensors = [
+    { ...template, id: 'capacity', status: 'observed', data },
+    { ...template, id: 'host-load', status: 'observed', data: { load5: 6, cpus: 8 } as never },
+    { ...template, id: 'board', status: 'observed', data: { tasks: 26, actionable: 7, openPrs: 2,
+      stages: { implementation: 25, ci: 0, review: 1, delivery: 0, done: 0 }, ready: 3, waiting: 1, backlog: 22 } as never },
+  ] as never;
+  return message;
+}
+
+it('renders the owner host line with a localized decimal and honest unknown', () => {
+  expect(hostLoadHumanBrief({ load5: 6, cpus: 8 }, 'ru')).toBe('Нагрузка: 6,0 / 8 CPU');
+  expect(hostLoadHumanBrief({ load5: 6, cpus: 8 }, 'en')).toBe('Host load: 6.0 / 8 CPU');
+  expect(hostLoadHumanBrief({ load5: null, cpus: 8 }, 'ru')).toBe('Нагрузка: неизвестно / 8 CPU');
+  expect(hostLoadHumanBrief({ load5: null, cpus: 8 }, 'en')).toBe('Host load: unknown / 8 CPU');
+});
+
+it('renders the exact owner screenshot fixture with unknowns, opencode windows and canonical board', () => {
+  expect(humanDigest(ownerMessage(), 'ru', 'Europe/Moscow')).toBe(`<b>Сводка · i247</b>
+Квоты · GMT+3
+⚪ codex: неизвестно
+⚪ claude: неизвестно
+🟢 opencode
+5 ч: 30% осталось
+сброс: 16.11, 22:01
+7 д: 69% осталось
+сброс: 23.11, 03:00
+74% осталось
+сброс: 15.12, 21:41
+⚪ kimi: неизвестно
+
+Нагрузка: 6,0 / 8 CPU
+
+Задачи · открыто 26
+Разработка: 25 · Ревью: 1
+CI: 0 · Доставка: 0
+Завершено: 0
+Готовы: 3 · Ожидают: 1
+Бэклог: 22 · Открытые PR: 2`);
+});
+
 it('renders the same digest as compact T3 text and escaped Russian Telegram HTML at controlled boundaries', async () => {
   const message = digestFixture();
   const execute = vi.spyOn(processes, 'execFileSync').mockReturnValue('');
@@ -38,7 +110,7 @@ it('renders the same digest as compact T3 text and escaped Russian Telegram HTML
     expect(execute.mock.calls[0][1]).toEqual(['thread', 'send', 'owner', '[scheduler] i247<&> · quotas\ncapacity:\ncodex available 5h 45% left open reset 2026-11-20T15:45Z\n\nGitHub REST 4000/5000; GitHub GraphQL 10/5000\nact-now=no\n']);
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', timezone: 'Europe/Moscow' }, http, 'ru').send(message);
     expect(JSON.parse(http.mock.calls[0][1]!.body as string)).toEqual({ chat_id: 'fixture', parse_mode: 'HTML',
-      text: '<b>Сводка · i247&lt;&amp;&gt;</b>\nКвоты:\n🟢 codex: 300 мин: 45% осталось (сброс: 20.11, 18:45 GMT+3)\n\nGitHub:\n🟡 GitHub GraphQL: 10/5000 (сброс: 20.11, 18:45 GMT+3)' });
+      text: '<b>Сводка · i247&lt;&amp;&gt;</b>\nКвоты · GMT+3\n🟢 codex\n5 ч: 45% осталось\nсброс: 20.11, 18:45\nGitHub\n🟡 GraphQL: 10/5000\nсброс: 20.11, 18:45' });
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', format: 'compact' }, http).send(message);
     expect(JSON.parse(http.mock.calls[1][1]!.body as string)).toEqual({ chat_id: 'fixture', text: message.message });
   } finally { vi.unstubAllEnvs(); execute.mockRestore(); }
@@ -48,22 +120,29 @@ it('shows low, exhausted, unknown and multiple quota windows without inventing o
   const { message, sensor, quota, window } = capacityDigest();
   window.remaining_percent = 10; window.resets_at = null; window.window_minutes = null;
   sensor.actNow = true;
-  expect(humanDigest(message, 'en', 'UTC')).toBe('<b>Digest · i247&lt;&amp;&gt;</b>\nQuotas:\n🟡 codex: 10% left (reset: unknown)\n\n⚠️ Action needed');
+  expect(humanDigest(message, 'en', 'UTC')).toBe('<b>Digest · i247&lt;&amp;&gt;</b>\nQuotas\n🟡 codex\n10% left\nreset: unknown\n\n⚠️ Action needed');
   window.state = 'exhausted';
   expect(humanDigest(message, 'ru')).toContain('🔴 codex');
   window.state = 'open'; window.remaining_percent = 0;
   expect(humanDigest(message, 'en')).toContain('🔴 codex');
   window.remaining_percent = null;
-  expect(humanDigest(message, 'en')).toContain('⚪ codex: unknown (reset: unknown)');
+  expect(humanDigest(message, 'en')).toContain('⚪ codex\nunknown\nreset: unknown');
   window.remaining_percent = 50; quota.status = 'unknown';
   expect(humanDigest(message, 'en')).toContain('⚪ codex');
   quota.status = 'available'; quota.ordinary_usage_allowed = false;
   expect(humanDigest(message, 'en')).toContain('🔴 codex');
   quota.ordinary_usage_allowed = null;
   quota.pools[0].windows.push({ ...window });
-  expect(humanDigest(message, 'en')).toContain(' / 50% left');
+  expect(humanDigest(message, 'en')).toContain('50% left\nreset: unknown\n50% left');
   quota.pools = [];
   expect(humanDigest(message, 'en')).toContain('⚪ codex: unknown');
+  quota.pools = [{ windows: [], credits: { has_credits: true, unlimited: false } }];
+  const withCredit = humanDigest(message, 'en');
+  expect(withCredit).toContain('⚪ codex');
+  expect(withCredit).toContain('credits: available');
+  expect(withCredit).not.toContain('codex: unknown');
+  quota.pools = [{ windows: [{ window_minutes: 90, used_percent: 50, remaining_percent: 50, resets_at: null, state: 'open' }] }];
+  expect(humanDigest(message, 'en')).toContain('90 min: 50% left');
 });
 
 it('shows banked RESET, credit balance and selected continuation beside an exhausted quota', () => {
@@ -74,11 +153,11 @@ it('shows banked RESET, credit balance and selected continuation beside an exhau
   quota.pools[0].credits = { has_credits: true, unlimited: false, balance: 35921.130636 };
   data.throttling = { [message.digest!.project]: creditPolicy() };
   const en = humanDigest(message, 'en', 'UTC');
-  for (const fact of ['🟡 codex:', '0% left', 'banked RESET: 3 available', 'credits: balance 35921.130636',
-    'ordinary usage disallowed', 'continuation: credits']) expect(en).toContain(fact);
+  for (const fact of ['🟡 codex', '0% left', 'banked RESET: 3 available', 'credits: balance 35,921.13',
+    'ordinary usage: disallowed', 'continuation: credits']) expect(en).toContain(fact);
   expect(en).not.toContain('🔴');
   const ru = humanDigest(message, 'ru');
-  for (const fact of ['банк RESET: 3 доступно', 'кредиты: баланс 35921.130636', 'продолжение: кредиты']) expect(ru).toContain(fact);
+  for (const fact of ['банк RESET: 3 доступно', 'кредиты: баланс 35 921,13', 'продолжение: кредиты']) expect(ru).toContain(fact);
 });
 
 it('reports known, zero and unknown credit/reset facts without inventing continuation', () => {
@@ -111,14 +190,24 @@ it('keeps stale observations unknown and does not turn refusal into blocked cont
   quota.status = 'unknown'; quota.freshness = 'last_known'; data.freshness = 'stale';
   data.throttling = { [message.digest!.project]: creditPolicy() };
   let text = humanDigest(message, 'en', 'UTC');
-  for (const fact of ['⚪ codex:', 'banked RESET: 3', 'credits: balance 100', 'last known']) expect(text).toContain(fact);
+  for (const fact of ['⚪ codex', 'banked RESET: 3', 'credits: balance 100', 'last known']) expect(text).toContain(fact);
   expect(text).not.toContain('banked RESET: 3 available');
   expect(text).not.toContain('continuation');
   quota.status = 'available'; quota.freshness = 'live'; data.freshness = 'fresh';
   quota.pools[0].credits = { has_credits: false, unlimited: false };
   delete data.throttling;
   text = humanDigest(message, 'en', 'UTC');
-  for (const fact of ['🔴 codex', 'ordinary usage disallowed']) expect(text).toContain(fact);
+  for (const fact of ['🔴 codex', 'ordinary usage: disallowed']) expect(text).toContain(fact);
+});
+
+it('names the timezone once when offsets agree and per reset when they differ', () => {
+  const { message, quota, window } = capacityDigest();
+  window.resets_at = '2026-11-01T05:30:00Z';
+  quota.pools[0].windows.push({ ...window, resets_at: '2026-11-01T06:30:00Z' });
+  const text = humanDigest(message, 'en', 'America/New_York');
+  expect(text.split('\n')[1]).toBe('Quotas');
+  expect(text).toContain('11/01, 01:30 EDT');
+  expect(text).toContain('11/01, 01:30 EST');
 });
 
 it('escapes free text and non-capacity sensors, showing action only when requested', () => {
@@ -152,11 +241,11 @@ it('delivers three sensor sections in one human message and one compact T3 messa
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF' }, http, 'ru').send(message);
     expect(http).toHaveBeenCalledTimes(1);
     const text = JSON.parse(http.mock.calls[0][1]!.body as string).text;
-    expect(text).toContain('Квоты:');
-    expect(text).toContain('\n\nНагрузка хоста:\nhost load 2.0 / 4 CPU');
-    expect(text).toContain('\n\nЗадачи:\nОткрытые задачи=7; разработка=4 CI=1 ревью=1 поставка=1');
-    expect(humanDigest(message, 'en')).toContain('\n\nBoard:\nopen tasks=7');
-    expect(humanDigest(message, 'en')).toContain('\n\nHost load:\n');
+    expect(text).toContain('Квоты');
+    expect(text).toContain('\n\nНагрузка: 2,0 / 4 CPU');
+    expect(text).toContain('\n\nЗадачи · открыто 7\nРазработка: 4 · Ревью: 1\nCI: 1 · Доставка: 1\nГотовы: 2 · Ожидают: 1\nБэклог: 0 · Открытые PR: 2');
+    expect(humanDigest(message, 'en')).toContain('\n\nBoard · open 7');
+    expect(humanDigest(message, 'en')).toContain('\n\nHost load: 2.0 / 4 CPU');
   } finally { vi.unstubAllEnvs(); execute.mockRestore(); }
 });
 
