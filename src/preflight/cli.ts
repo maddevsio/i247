@@ -19,11 +19,11 @@ export function checkBriefingPlan(context: CliContext, config: FactoryConfig) {
   output({ role: values.role, ...report }, () => renderPreflightCheck(report));
 }
 
-export function renderBriefingPlan(context: CliContext, config: FactoryConfig, source: string, task: unknown) {
+export function renderBriefingPlan(context: CliContext, config: FactoryConfig, source: string, task: unknown, rules: string[]) {
   const { values, output } = context;
   const expected = preflightExpectations(config, values.role!, values.project!, values.config!);
-  const result = { role: values.role, instruction, briefing: JSON.parse(source), task: task ?? null, expected };
-  output(result, () => `${instruction}\n\n${source}\nTask stage and prerequisites:\n${JSON.stringify(result.task, null, 2)}\nStage help and expected steps (conditional on assignment and task-status):\n${JSON.stringify(expected, null, 2)}\n\n${instruction}\n`);
+  const result = { role: values.role, instruction, briefing: JSON.parse(source), rules, task: task ?? null, expected };
+  output(result, () => `${instruction}\n\n${source}\nRole rules:\n${rules.map(rule => `rule: ${rule}`).join('\n')}\nTask stage and prerequisites:\n${JSON.stringify(result.task, null, 2)}\nStage help and expected steps (conditional on assignment and task-status):\n${JSON.stringify(expected, null, 2)}\n\n${instruction}\n`);
 }
 
 function readChecklist(path: string): string {

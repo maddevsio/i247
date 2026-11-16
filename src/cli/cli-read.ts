@@ -65,10 +65,11 @@ export function showBriefing(invocation: CliContext) {
   return sensors.withSensorAlerts(config, values.project, values.role, alerts => {
     context.sensorAlerts = alerts;
     const source = JSON.stringify(context, null, 2) + '\n';
-    if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task);
+    const rules = briefingRules(config, values.role!, values.project!, values.config!);
+    if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
     const section = values.section as string | undefined;
     if (section) return write(renderBriefingSection(source, section));
-    write(values.format === 'json' ? source : cliOutput.renderBriefing(source, briefingRules(config, values.role!, values.project!, values.config!)));
+    write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules));
   });
 
 }

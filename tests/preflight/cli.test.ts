@@ -59,3 +59,20 @@ it('refuses unreadable plans and incompatible briefing modes', () => {
     expect(() => briefingCli.runCli([...args, ...mode, '--section', 'roleContext'], () => {})).toThrow('omit --section');
   }
 });
+
+it.each([
+  ['implementer', 'Create a feature branch before task-start; pass --checkout <absolute-worker-worktree>.'],
+  ['reviewer', 'Before the decision: git switch --detach <sha> in your worker worktree.'],
+])('includes the normal text briefing role rules for %s in both dry-run formats', async (role, required) => {
+  const selected = [...args.slice(0, -1), role];
+  let normal = '';
+  let dryRun = '';
+  let json = '';
+  await briefingCli.runCli(selected, text => { normal = text; });
+  await briefingCli.runCli([...selected, '--dry-run'], text => { dryRun = text; });
+  await briefingCli.runCli([...selected, '--dry-run', '--format', 'json'], text => { json = text; });
+  const normalRules = normal.match(/^rule: .+$/gm);
+  expect(normalRules).toContain(`rule: ${required}`);
+  expect(dryRun.match(/^rule: .+$/gm)).toEqual(normalRules);
+  expect(JSON.parse(json).rules).toEqual(normalRules!.map(rule => rule.slice('rule: '.length)));
+});
