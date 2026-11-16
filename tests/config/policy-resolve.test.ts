@@ -10,7 +10,7 @@ import { startupContext } from '../../src/bootstrap/bootstrap.js';
 it('renders the five migrated units from current config with deterministic goldens', () => {
   const config = configuration();
   const project = config.projects.example;
-  project.delivery = { freshness: 'merge-result', batch: { max: 4 } };
+  project.delivery = { ...project.delivery, freshness: 'merge-result', batch: { max: 4 } };
   project.sensors = { 'host-load': { enabled: true, audience: [], waitingMinutes: 20, thresholds: [{ path: 'load5', above: 7 }] } };
   project.priorities = [{ name: 'incident', urgentMessages: true }];
   const coordinator = resolvePolicies(config, 'example', { role: 'coordinator', point: 'briefing' });

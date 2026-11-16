@@ -73,7 +73,7 @@ function staleBaseCandidate(reviewed: boolean) {
   }
   f.ciSpy.mockReturnValue({ ...data.nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
   const settings = readinessForIssue({ ...f.config.projects.example.githubReadiness!, workflow: workflowApi.readWorkflow(f.config, f.config.projects.example) }, 8);
-  settings.delivery = { freshness: 'merge-result' };
+  settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
   return taskCandidate(settings, projectTaskStatus(settings, 8), f.config);
 }
 

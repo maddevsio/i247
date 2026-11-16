@@ -1,8 +1,7 @@
 import { resolveHumanContact } from '../config/human-contact.js';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
 import * as decisionPolicy from '../publication/decisions.js';
-import { trustedLauncher } from '../task/writer-release.js';
 import { operatingRules } from './operating-rules.js';
 import * as policy from '../config/policy.js';
 
@@ -16,8 +15,8 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
 
   const project = config.projects[projectId];
 
-  const launcher = trustedLauncher();
-  const configSelector = resolve(configPath) === resolve('config/i247.yaml') || resolve(configPath) === resolve(dirname(launcher), '../config/i247.yaml')
+  const launcher = 'i247';
+  const configSelector = resolve(configPath) === resolve('i247.yaml')
     ? '' : ` --config '${resolve(configPath).replaceAll("'", "'\\''")}'`;
   const selector = `--project '${projectId.replaceAll("'", "'\\''")}'${configSelector}`;
   const trusted = `'${launcher.replaceAll("'", "'\\''")}' ${selector}`;

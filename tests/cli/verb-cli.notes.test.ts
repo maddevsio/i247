@@ -1,11 +1,14 @@
 import { expect, it } from 'vitest';
-import { fixtureFile, mainProcessFixture } from '../fixtures/main-fixture.js';
+import { fixtureFile, invokeMain } from '../fixtures/main-fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-
-it.each(['review', 'decide'])('reports oversized %s notes through the real entry point without GitHub access', command => {
-  const directory = mainProcessFixture('oversize-notes-');
-  const notes = directory.file('notes.md', 'x'.repeat(16001));
-  const result = directory.run(['--quiet', '--config', fixtureFile.path, '--project', 'example', '--role', 'reviewer', '--session', 'test', '--issue', '8', '--pr', '17', '--verdict', 'approve', '--notes', notes, command], { cwd: process.cwd(), env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+it.each(['review', 'decide'])('reports oversized %s notes through the real entry point without GitHub access', async command => {
+  const directory = temporaryDirectory('oversize-notes-');
+  const notes = join(directory.path, 'notes.md');
+  writeFileSync(notes, 'x'.repeat(16001));
+  const result = await invokeMain(['--quiet', '--config', fixtureFile.path, '--project', 'example', '--role', 'reviewer', '--session', 'test', '--issue', '8', '--pr', '17', '--verdict', 'approve', '--notes', notes, command]);
   expect(result.status).toBe(2);
   expect(result.stdout).toBe('');
   expect(result.stderr).toBe('refused: NOTES limit is 16000 characters; actual length 16001; next: shorten NOTES to the limit and link detailed evidence\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n');

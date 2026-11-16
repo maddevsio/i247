@@ -5,8 +5,9 @@ import { registeredCommands, type Registration } from './registration.js';
 
 const extension = extname(fileURLToPath(import.meta.url));
 const directory = new URL('./', import.meta.url);
-for (const entry of readdirSync(directory, { withFileTypes: true })) {
-  if (entry.isDirectory()) await import(new URL(`${entry.name}/entry${extension}`, directory).href);
-}
+// Entries register independently; registeredCommands owns the public order.
+await Promise.all(readdirSync(directory, { withFileTypes: true })
+  .filter(entry => entry.isDirectory())
+  .map(entry => import(new URL(`${entry.name}/entry${extension}`, directory).href)));
 
 export const commandRegistrations: Registration[] = registeredCommands();

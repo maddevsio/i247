@@ -22,7 +22,7 @@ export function prepareQueueCandidate(context: QueueContext, item: QueueCandidat
       if (!facts.pull.head.ref) throw new VerbRefusal(`${status.owner}: PR branch unknown; reconcile before merge preparation`);
       try {
         prepareQueueMerge({ root: project.root, repository: settings.repository, pr: item.pr, head: facts.pull.head.sha,
-          base: base.sha, ref: facts.pull.head.ref, owner: status.owner }, project.deliveryQueue);
+          base: base.sha, ref: facts.pull.head.ref, owner: status.owner }, project.delivery.queue);
       } catch (error) {
         if (error instanceof VerbRefusal) throw error;
         throw new VerbRefusal(`${status.owner}: merge preparation or push rejected or uncertain for PR #${item.pr}; i247 task-status --project ${projectId} --issue ${item.issue}; reconcile the live head and retained plan before retrying deliver-queue`);

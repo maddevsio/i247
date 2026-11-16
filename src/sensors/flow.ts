@@ -32,7 +32,7 @@ export function flowFacts(config: FactoryConfig, projectId: string, board: Board
   const runningJobs = new Set(board.tasks.flatMap(task => (task.ci?.jobs ?? []).filter(job => job.status === 'in_progress').map(job => job.id)));
   const active = board.tasks.filter(task => task.assignment?.active && config.roles[task.assignment.role].permissions.includes('work.submit')).length;
   const readyWaiting = board.tasks.filter(task => !task.assignment?.active && task.labels.some(label => taskLabelEqual(label, project.policy.taskReadyLabel))).length;
-  const ceiling = project.supervision?.maxActiveImplementers;
+  const ceiling = project.tasks.maxActive;
   const freeSlots = ceiling === undefined ? null : Math.max(0, ceiling - active);
   return { deliveringPrs, waitingMinutes: settings.waitingMinutes, greenWaiting: greenPrs.length, greenPrs, decidedWaiting: decidedPrs.length, decidedPrs,
     readyWaiting: freeSlots !== null && freeSlots > 0 ? readyWaiting : 0,

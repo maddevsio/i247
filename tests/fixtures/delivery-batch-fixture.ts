@@ -6,8 +6,8 @@ import { nativeCiEvidence } from './fixture.js';
 
 export function batchTransport() {
   const project = queueState.config.projects.example;
-  project.deliveryQueue.ciPollIntervalMs = 1;
-  project.delivery = { freshness: 'merge-result', batch: { max: 3 } };
+  project.delivery.queue.ciPollIntervalMs = 1;
+  project.delivery = { ...project.delivery, freshness: 'merge-result', batch: { max: 3 } };
   project.githubReadiness!.delivery = project.delivery;
   queueState.prepareMerge = true; queueState.advanceBase = true;
   const original = vi.mocked(execFileSync).getMockImplementation()!;

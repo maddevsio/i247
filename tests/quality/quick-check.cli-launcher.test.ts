@@ -13,7 +13,7 @@ it('launches packaged dist from another cwd and npm-style symlinks, preserving l
     symlinkSync(join(temp.path, 'bin/i247'), link);
     const result = spawnSync(link, ['task-impl', '--summary', '$HOME `literal` $(value X)'], { encoding: 'utf8', cwd: '/tmp' });
     expect(result.status, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ cwd: '/tmp', launcher: link, args: ['--default-config', join(temp.path, 'config/i247.yaml'), 'task-impl', '--summary', '$HOME `literal` $(value X)'] });
+    expect(JSON.parse(result.stdout)).toEqual({ cwd: '/tmp', launcher: link, args: ['--default-config', join(temp.path, 'i247.yaml'), 'task-impl', '--summary', '$HOME `literal` $(value X)'] });
     rmSync(join(temp.path, 'dist/main.js'));
     expect(spawnSync(link, [], { encoding: 'utf8' }).status).toBe(1);
   } finally { temp.remove(); }

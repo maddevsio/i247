@@ -34,7 +34,7 @@ it('prints current matching policy notices on stderr and preserves stdout', () =
   policyNotices(cliInput(['ci-status', '--config', 'fixture', '--project', 'example'], stdout));
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining('ci-dispatch-before-wait:'));
   stderr.mockClear();
-  config.projects.example.delivery = { freshness: 'merge-result', batch: { max: 7 } };
+  config.projects.example.delivery = { ...config.projects.example.delivery, freshness: 'merge-result', batch: { max: 7 } };
   policyNotices(cliInput(['board', '--config', 'fixture', '--project', 'example'], stdout));
   expect(stderr.mock.calls.map(call => call[0]).join('')).toContain('up to 7');
   expect(stdout).not.toHaveBeenCalled();

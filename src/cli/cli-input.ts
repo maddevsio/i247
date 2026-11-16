@@ -1,3 +1,4 @@
+import { discoverConfig } from '../config/config-discovery.js';
 import { htmlOutput } from '../bootstrap/render-html-output.js';
 import { validateCliFormat } from './cli-formats.js';
 import { cliOptions } from './command-schema.js';
@@ -12,7 +13,7 @@ export function cliInput(args: string[], write: (text: string) => void, validate
   const { values: flags, positionals } = parseArgs(options);
   const [command] = positionals;
   const values = flags as CliFlags;
-  const defaultConfig = values['default-config'];
+  const defaultConfig = values['default-config'] === undefined ? undefined : discoverConfig(process.cwd(), values['default-config']);
   delete values['default-config'];
 
   validateCliFormat(command, values.format);
@@ -39,4 +40,4 @@ export function requireCliOptions<K extends keyof CliValues>(context: CliContext
 }
 
 type CliFlags = Record<string, string | boolean | undefined> & Partial<Record<
-  'lane' | 'provider' | 'key' | 'value' | 'runtime' | 'target-role' | 'target-session' | 'summary' | 'verdict' | 'notes' | 'row' | 'status' | 'problem' | 'class' | 'fixed-by' | 'found-in' | 'priority' | 'state' | 'max' | 'title' | 'parent' | 'depends' | 'blocks' | 'prose-file' | 'expected-body-hash' | 'input-file' | 'attachments' | 'format' | 'issue' | 'sha' | 'run' | 'ref' | 'mode' | 'pr' | 'config' | 'role' | 'session' | 'project' | 'revision' | 'check' | 'checkout' | 'input' | 'input-format' | 'text' | 'default-config' | 'tag' | 'tags' | 'id' | 'replacement-id' | 'type' | 'plan' | 'digest', string>> & Partial<Record<'retry' | 'quiet' | 'help' | 'schema' | 'dry-run' | 'wait' | 'apply' | 'rollback', boolean>>;
+  'lane' | 'provider' | 'key' | 'value' | 'runtime' | 'target-role' | 'target-session' | 'summary' | 'verdict' | 'notes' | 'row' | 'status' | 'problem' | 'class' | 'fixed-by' | 'found-in' | 'priority' | 'state' | 'max' | 'title' | 'parent' | 'depends' | 'blocks' | 'prose-file' | 'expected-body-hash' | 'input-file' | 'attachments' | 'format' | 'issue' | 'sha' | 'run' | 'ref' | 'mode' | 'pr' | 'config' | 'role' | 'session' | 'project' | 'revision' | 'check' | 'checkout' | 'input' | 'input-format' | 'text' | 'default-config' | 'tag' | 'tags' | 'id' | 'replacement-id' | 'type' | 'plan' | 'digest' | 'check-plan', string>> & Partial<Record<'retry' | 'quiet' | 'help' | 'schema' | 'dry-run' | 'wait' | 'apply' | 'rollback', boolean>>;

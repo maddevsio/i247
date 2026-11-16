@@ -5,7 +5,7 @@ import { authorize, type Actor } from '../config/authorization.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-export const sinkingHint = 'Sinking procedure: own returns → quality: restart or tighter review; external returns or age → scope: split or reprioritize for earlier delivery. Take exactly one task-triage action; notify the supervisor in one line (task, counters, action, reason).';
+export const sinkingHint = 'Stalled task procedure: own returns → quality: restart or tighter review; external returns or age → scope: split or reprioritize for earlier delivery. Take exactly one task-triage action; notify the supervisor in one line (task, counters, action, reason).';
 
 type Thresholds = z.infer<typeof sinkingThresholds>;
 
@@ -21,8 +21,8 @@ export function sinkingSignal(state: BodyState | null, configured?: Thresholds, 
   const ageHours = Math.max(0, (now - Date.parse(baseline)) / 3600000);
   const counts = { ownReturns, externalReturns, ageHours };
   const limits = configured ?? sinkingThresholds.parse({});
-  const active = ownReturns >= limits.ownReturns || externalReturns >= limits.externalReturns || ageHours >= limits.ageHours;
-  return { ...counts, since: baseline, line: active ? `⚠ sinking: ${ownReturns + externalReturns} returns (${ownReturns} own, ${externalReturns} external), age ${ageHours.toFixed(1)}h — triage` : null };
+  const active = ownReturns >= limits.ownReturns || externalReturns >= limits.externalReturns || ageHours >= limits.afterHours;
+  return { ...counts, since: baseline, line: active ? `⚠ stalled: ${ownReturns + externalReturns} returns (${ownReturns} own, ${externalReturns} external), age ${ageHours.toFixed(1)}h — triage` : null };
 }
 
 function published(state: BodyState, id: string) {

@@ -10,7 +10,7 @@ it('renders the same board snapshot with one path on stdout and no additional da
   const { readTrackedConfig } = await import('../../src/config/tracked-config.js');
   const file = fixtureConfigFile();
   const config = JSON.parse(readFileSync(file.path, 'utf8'));
-  const project = readTrackedConfig('config/i247.yaml').projects.i247;
+  const project = readTrackedConfig('i247.yaml').projects.i247;
   config.projects.example.workflow = project.workflow;
   config.projects.example.githubReadiness.decisions = project.githubReadiness!.decisions;
   writeFileSync(file.path, JSON.stringify(config));

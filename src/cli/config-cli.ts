@@ -32,7 +32,7 @@ export function runConfigCli({ values, positionals, output, write }: CliContext)
   if (positionals[1] === 'set' || positionals[1] === 'unset') {
     effective = changeOperational(config, values, positionals[1] === 'unset', current);
   } else if (values.key || values.value !== undefined) throw new VerbRefusal('config show does not accept --key or --value');
-  const result = { project: id, values: Object.entries(operationalValues(effective, id)).map(([key, value]) => ({
+  const result = { project: id, values: Object.entries(operationalValues(effective, id)).filter(([, value]) => value !== undefined).map(([key, value]) => ({
     key, value, source: Object.hasOwn(current, key) ? project.operational!.driver : 'tracked',
   })) };
   output(result, () => result.values.map(row => `${row.key}: ${JSON.stringify(row.value)} (${row.source})`).join('\n') + '\n');

@@ -76,6 +76,6 @@ it.each([
     expect(board.tasks[0].next.action).toContain(status.next);
     expect(board.tasks[0].next.action).toContain('--issue 1 --type <native-type> --priority <configured-priority> --state auto');
   } else expect(status.next).toBe(board.tasks[0].next.action);
-  expect(taskOutput.renderTask(status, { project: 'example', config: 'config/i247.yaml' })).toContain(expected);
+  expect(taskOutput.renderTask(status, { project: 'example', config: 'i247.yaml' })).toContain(expected);
   expect(renderBoard(board)).toContain(expected);
 });

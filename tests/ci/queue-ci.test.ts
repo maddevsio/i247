@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.spyOn(contract, 'dispatchContractGuidance').mockReturnValue(null);
   vi.useFakeTimers(); vi.setSystemTime(new Date(green.observed_at));
   temp = temporaryDirectory('queue-ci-'); config = configuration(); config.projects.example.root = temp.path; vi.stubEnv('XDG_CACHE_HOME', temp.path);
-  Object.assign(config.projects.example.deliveryQueue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 250 });
+  Object.assign(config.projects.example.delivery.queue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 250 });
   vi.mocked(fs.writeFileSync).mockImplementation(actualFs.writeFileSync);
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(green);

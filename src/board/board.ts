@@ -11,7 +11,7 @@ import { rankedPriorities } from '../config/task-priority.js';
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
   const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-  const settings = { ...project.githubReadiness, policy: project.policy, sinking: project.sinking, workflow: readWorkflow(config, project) };
+  const settings = { ...project.githubReadiness, policy: project.policy, sinking: project.tasks.stall, workflow: readWorkflow(config, project) };
   const { issues, pulls, ciByHead, catalog } = observeBoard(project);
   taskFieldsDriver(project.tasks.driver).validatePriorityCatalog(project.priorities, catalog);
   const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'finding')).sort((a, b) => a.number - b.number).map(issue => {

@@ -1,6 +1,6 @@
 # Operational configuration
 
-The live default is `config/i247.yaml`. Roles, models, workflows, gate thresholds
+The live default is `i247.yaml`. Roles, models, workflows, gate thresholds
 and the store driver remain reviewed code. The illustrative `examples/factory.yaml`
 documents a new installation. `i247 config reference` renders the current schema
 without loading live configuration or the operational store.
@@ -28,7 +28,7 @@ GitHub variable reads use the shared metered transport with pagination.
 Read/write permissions for Actions repository variables are required.
 
 Operational keys include `capacity.github.reserve` and `capacity.github.graphqlReserve`,
-plus configured `supervision.maxActiveImplementers` and
+plus configured `tasks.maxActive` and
 `supervision.featureFreeze` owner policy for the supervisor briefing, plus configured `supervisor.threadId` and
 `deliveryAuthority.threadId` routing addresses, configured `scheduling.command` host argv, `ci.runners`, `ci.precedence`, each configured provider's
 `capacity.throttle.providers.<provider>.spendCredits` and `.windows`, plus
