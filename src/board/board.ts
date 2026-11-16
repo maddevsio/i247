@@ -24,6 +24,6 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   };
   const blocked = (task: typeof tasks[number]) => !task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied);
   const ordered = tasks.sort((a, b) => rank(a) - rank(b) || Number(blocked(a)) - Number(blocked(b)) || a.issue - b.issue);
-  return { version: 1, kind: 'board', project: projectId, repository: settings.repository, ...(settings.workflow ? { workflowStages: workflowStages(settings.workflow).map(stage => stage.id) } : {}), tasks: ordered, findings: findingsProjection(now, issues),
+  return { version: 1, kind: 'board', openPrs: pulls.length, project: projectId, repository: settings.repository, ...(settings.workflow ? { workflowStages: workflowStages(settings.workflow).map(stage => stage.id) } : {}), tasks: ordered, findings: findingsProjection(now, issues),
     actionable: ordered.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
 }

@@ -62,3 +62,41 @@ it('escapes free text and non-capacity sensors, showing action only when request
   message.digest!.sensors[0].actNow = true;
   expect(humanDigest(message, 'ru')).toContain('⚠️ Требуется действие');
 });
+
+it('delivers three sensor sections in one human message and one compact T3 message', async () => {
+  const message = digestFixture();
+  const template = message.digest!.sensors[0];
+  message.digest!.sensors.push(
+    { ...template, id: 'host-load', data: { load5: 2, cpus: 4 } as never },
+    { ...template, id: 'board', data: { tasks: 7, actionable: 3, openPrs: 2, stages: { implementation: 4, ci: 1, review: 1, delivery: 1 }, ready: 2, waiting: 1, backlog: 0 } as never },
+  );
+  const { compactDigest } = await import('../../src/notifications/compact-digest.js');
+  message.message = compactDigest(message.digest!);
+  const execute = vi.spyOn(processes, 'execFileSync').mockReturnValue('');
+  const http = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"ok":true}'));
+  vi.stubEnv('BOT_REF', 'fixture'); vi.stubEnv('CHAT_REF', 'fixture');
+  try {
+    t3CliDriver(['/fixture/t3']).send(message);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(message.message).toContain('\n\nhost load 2.0 / 4 CPU\n\nboard: open tasks=7');
+    await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF' }, http, 'ru').send(message);
+    expect(http).toHaveBeenCalledTimes(1);
+    const text = JSON.parse(http.mock.calls[0][1]!.body as string).text;
+    expect(text).toContain('Квоты:');
+    expect(text).toContain('\n\nНагрузка хоста:\nhost load 2.0 / 4 CPU');
+    expect(text).toContain('\n\nЗадачи:\nОткрытые задачи=7; разработка=4 CI=1 ревью=1 поставка=1');
+    expect(humanDigest(message, 'en')).toContain('\n\nBoard:\nopen tasks=7');
+    expect(humanDigest(message, 'en')).toContain('\n\nHost load:\n');
+  } finally { vi.unstubAllEnvs(); execute.mockRestore(); }
+});
+
+it('preserves unavailable board and host observations instead of reporting zero', () => {
+  const message = digestFixture();
+  const sensor = message.digest!.sensors[0];
+  sensor.data = null as never;
+  for (const id of ['board', 'host-load']) {
+    sensor.id = id;
+    sensor.status = 'pending/slow';
+    expect(humanDigest(message, 'en')).toContain(`${id}: pending/slow`);
+  }
+});

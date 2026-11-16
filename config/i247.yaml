@@ -112,7 +112,12 @@ projects:
         quotas:
           intervalSeconds: 900
           sensors: [capacity, host-load]
-          audience: [supervisor, coordinator, owner]
+          audience: [supervisor, coordinator]
+          condition: changed
+        owner-digest:
+          intervalSeconds: 900
+          sensors: [capacity, host-load, board]
+          audience: [owner]
           condition: changed
         act-now:
           intervalSeconds: 900

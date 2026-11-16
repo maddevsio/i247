@@ -199,7 +199,9 @@ crossed; silence below threshold is expected. It does not prove live delivery.
 
 
 The tracked owner Telegram channel uses only `tokenFile` and `chatIdFile`
-references. Owner quota digests and startup-friction threshold alerts are enabled.
+references. The `owner-digest` schedule combines `capacity`, `host-load` and `board` into one
+owner message. The `quotas` schedule retains capacity and host-load for T3
+supervisor/coordinator audiences; startup-friction threshold alerts remain enabled.
 AC-02 remains pending: after landing, the supervisor runs the primary runtime
 and records receipt of one quota digest and one test alert. Fixture tests and
 dry runs never read either operational file and do not establish live delivery.
@@ -207,11 +209,15 @@ dry runs never read either operational file and do not establish live delivery.
 ## Sensor observations and configuration
 
 `i247 sense --project i247 [--sensor capacity|board|conflicts]` observes sensors
-in compact text (one line per sensor) or `--format json`. An all-sensor read
+in compact text (one section per sensor) or `--format json`. An all-sensor read
 starts independent observations with a 10-second budget each; slow readers return
 `pending/slow` with unknown act-now state. Built-ins reuse capacity, readiness board
 and conflict hotspot readers. Board observes recent workflow runs once for all PRs;
-CI outside that bounded observation remains unknown and points to `ci-status`. Each result includes its output schema, observation time, data,
+CI outside that bounded observation remains unknown and points to `ci-status`. The board sensor aggregates that snapshot without additional per-task reads:
+`tasks`, `actionable`, `openPrs` (including unlinked PRs), counts in `stages`,
+and `ready`, `waiting`, `backlog` counts using configured state labels. Stage
+counts and label counts overlap; unknown stages are not inferred.
+Each result includes its output schema, observation time, data,
 `actNow` and crossed thresholds. Unknown capacity remains unknown.
 
 Projects can configure `sensors` by ID. Omitted built-ins are enabled; `enabled:
