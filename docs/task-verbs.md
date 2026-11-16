@@ -353,6 +353,12 @@ rows without a verification timestamp; this starts a fresh quiet day. The class 
 closed, closes when the final row closes, and reopens on recurrence. Historical
 manual row evidence remains unchanged.
 
+Legacy finding issues can carry older lifecycle prose that closes a row once the
+fix is live without the current quiet day. The rule above is authoritative:
+preserve that history, and do not rewrite historical rows or change closure code
+to reconcile the prose. The supervisor updates current occurrences through
+`i247 finding`.
+
 Updates persist body and issue state together, check the original body before
 writing, and verify readback. They never post occurrence comments or automatically
 retry uncertain writes. Inspect GitHub before explicitly retrying after a failure.

@@ -27,6 +27,14 @@ it('runs conservative static gates and related tests with local changed files', 
   // Failed green-base observation selects full local phases, rather than permitting skips.
   expect(execute.mock.calls.some(call => call[1].includes('healthgate'))).toBe(true);
 });
+it('reports a spawn error instead of discarding it', () => {
+  vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const error = Object.assign(new Error('spawnSync npm ENOBUFS'), { code: 'ENOBUFS' });
+  expect(quickCheck(vi.fn().mockReturnValue({ status: null, stdout: 'partial', stderr: 'partial error', error }), env)).toBe(false);
+  expect(stderr.mock.calls.map(call => String(call[0])).join('')).toContain('ENOBUFS');
+});
+
 it('fails a local gate and defaults to conservative selection when observations fail', () => {
   const execute = vi.fn().mockReturnValue({ status: 1, stdout: '', stderr: '' });
   expect(quickCheck(execute, env)).toBe(false);

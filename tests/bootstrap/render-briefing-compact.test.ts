@@ -59,6 +59,16 @@ it('takes prose limits and gates from another project and handles absent readine
   expect(briefingRules(config, 'implementer', 'notetaker', 'i247.yaml').join('\n')).toContain('400 characters');
 });
 
+it('keeps the default supervisor brief pointing at the closed-loop guidance', () => {
+  const config = configuration();
+  const source = startupContext(config, 'supervisor', 'example');
+  const output = renderBriefing(source, briefingRules(config, 'supervisor', 'example', 'tests/fixtures/factory.yaml'));
+  budget(output);
+  expect(output).toContain('supervision.closedLoop: fresh briefing/handover/coordinator facts');
+  expect(output).toContain('supervision.findings: Discover findings');
+  expect(output).not.toContain('#147');
+});
+
 it('bounds untrusted long fields and large rule collections with detail pointers', () => {
   const context = JSON.parse(startupContext(configuration(), 'implementer', 'example'));
   context.next = 'я'.repeat(1000);
