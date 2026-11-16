@@ -36,5 +36,5 @@ it('config check refuses a conflicting registered claim and wrong parameter orde
 });
 
 it('validates the real tracked factory configuration without network access', () => {
-  expect(readTrackedConfig('config/i247.yaml').projects.i247).toBeDefined();
+  expect(readTrackedConfig('i247.yaml').projects.i247).toBeDefined();
 });

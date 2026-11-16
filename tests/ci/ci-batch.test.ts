@@ -25,7 +25,7 @@ it.each(['success', 'unavailable'] as const)('reuses observed CI or retained unc
     if (status === 'unavailable') {
       const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
       vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => ({ ...observe(config, request), status: 'no-run' }));
-      context.project.deliveryQueue.ciWaitTimeoutMs = 1;
+      context.project.delivery.queue.ciWaitTimeoutMs = 1;
     }
     for (let attempt = 0; attempt < 2; attempt++) expect((await batchOwner.batchCi(context, batch)).status).toBe(status);
     expect(transport.runs).toHaveLength(1);

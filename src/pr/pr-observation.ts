@@ -10,7 +10,7 @@ import { githubExec as execFileSync } from '../github/github-process.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 
-type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string; workflow?: Workflow; policy?: Policy; sinking?: FactoryConfig['projects'][string]['sinking'] };
+type ProjectReadiness = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string; workflow?: Workflow; policy?: Policy; sinking?: FactoryConfig['projects'][string]['tasks']['stall'] };
 export type ReadinessConfig = ProjectReadiness & NonNullable<ProjectReadiness['taskDefaults']> & { issue: number };
 
 /** Every issue uses the same configured task criteria. */

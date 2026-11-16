@@ -8,10 +8,10 @@ import { readFileSync } from 'node:fs';
 import { configuration } from '../fixtures/config-fixture.js';
 
 function current() {
-  return parseConfig(parse(readFileSync('config/i247.yaml', 'utf8')), resolve('config'));
+  return parseConfig(parse(readFileSync('i247.yaml', 'utf8')), process.cwd());
 }
 
-it.each(['config/i247.yaml', 'examples/factory.yaml'])('validates the current process in %s and resolves existing policy', file => {
+it.each(['i247.yaml', 'examples/factory.yaml'])('validates the current process in %s and resolves existing policy', file => {
   const config = parseConfig(parse(readFileSync(file, 'utf8')), dirname(resolve(file)));
   const project = Object.values(config.projects)[0];
   const model = readWorkflow(config, project)!;
@@ -20,7 +20,7 @@ it.each(['config/i247.yaml', 'examples/factory.yaml'])('validates the current pr
   expect(model.stages.review.criteria).toEqual([project.githubReadiness!.taskDefaults!.outcomes[2]]);
   expect(model.stages.done.terminal).toBe(true);
   expect(model.stages.delivery.roles).toEqual([config.topology.coordinator]);
-  if (file === 'config/i247.yaml') {
+  if (file === 'i247.yaml') {
     expect(model.stages.acceptance).toBeUndefined();
     expect(project.githubReadiness!.decisions!.acceptance).toBeUndefined();
     expect(project.githubReadiness!.taskDefaults!.outcomes.map(row => row.id)).not.toContain('TASK-ACCEPTANCE');
