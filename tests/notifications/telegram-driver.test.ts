@@ -25,7 +25,7 @@ it('reads both private values at send time from temporary files, trims them and 
   try {
     await driver.send(message);
     expect(http.mock.calls[0][0]).toBe(`https://api.telegram.org/bot${credential}/sendMessage`);
-    expect(JSON.parse(http.mock.calls[0][1]!.body as string)).toEqual({ chat_id: chat, text: message.message });
+    expect(JSON.parse(http.mock.calls[0][1]!.body as string)).toEqual({ chat_id: chat, text: message.message, parse_mode: 'HTML' });
     http.mockRejectedValueOnce(new Error(`transport includes ${credential} and ${chat}`));
     await expect(driver.send(message)).rejects.toThrow(/^Telegram delivery failed; outcome unknown \(no automatic retry\)$/);
   } finally { directory.remove(); }
@@ -74,4 +74,14 @@ it('requires exactly one reference each for credential and chat ID, with no inli
     for (const chat of [{}, { chatIdFile: '' }, { chatIdEnv: 'CHAT_REFERENCE', chatIdFile: '/fixture/chat' }, { target: 'fixture-inline-target' }]) expect(parse({ ...token, ...chat })).toBe(false);
   }
   for (const token of [{}, { tokenFile: '' }, { tokenEnv: 'REFERENCE', tokenFile: '/fixture/token' }]) expect(parse({ ...token, chatIdEnv: 'CHAT_REFERENCE' })).toBe(false);
+});
+
+it('validates layout overrides and reset timezones', () => {
+  const fixture = { driver: 'telegram', tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', events: ['schedule-digest'] };
+  for (const format of ['human', 'compact']) {
+    expect(notificationsSchema.safeParse({ channels: { fixture: { ...fixture, format, timezone: 'Europe/Moscow' } } }).success).toBe(true);
+  }
+  for (const fields of [{ format: 'raw' }, { timezone: 'invalid/timezone' }]) {
+    expect(notificationsSchema.safeParse({ channels: { fixture: { ...fixture, ...fields } } }).success).toBe(false);
+  }
 });

@@ -14,7 +14,7 @@ it('posts plain text at a controlled HTTP boundary using only an environment cre
   try {
     await telegramDriver({ tokenEnv: 'CREDENTIAL_REFERENCE', chatIdEnv: 'FIXTURE_CHAT' }, http).send(message);
     expect(http).toHaveBeenCalledWith(expect.stringContaining('/sendMessage'), expect.objectContaining({
-      method: 'POST', body: JSON.stringify({ chat_id: 'FIXTURE_CHAT', text: message.message }),
+      method: 'POST', body: JSON.stringify({ chat_id: 'FIXTURE_CHAT', text: message.message, parse_mode: 'HTML' }),
     }));
     expect(http.mock.calls[0][0]).toContain(process.env.CREDENTIAL_REFERENCE);
   } finally { environment.mockRestore(); }
@@ -63,4 +63,20 @@ it('routes owner digests and act-now alerts to selected fixture channels once pe
     await notificationDriver(config, 'example', ['message'], factory).send(message);
     expect(send).toHaveBeenCalledTimes(5);
   } finally { directory.remove(); }
+});
+
+it('uses the project language when no human reply language is configured', async () => {
+  const { config, directory } = scheduleFixture('changed');
+  const http = vi.fn<typeof fetch>().mockImplementation(async () => new Response('{"ok":true}'));
+  vi.stubGlobal('fetch', http);
+  vi.stubEnv('BOT_REF', 'fixture'); vi.stubEnv('CHAT_REF', 'fixture');
+  config.projects.example.notifications = notificationsSchema.parse({ channels: {
+    fixture: { driver: 'telegram', tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', format: 'human', events: ['schedule-digest'] },
+  } });
+  config.projects.example.scheduling!.schedules.quota.audience = ['owner'];
+  delete config.roles.supervisor;
+  try {
+    await runSchedules(config, 'example', false, { now: () => 0 });
+    expect(JSON.parse(http.mock.calls[0][1]!.body as string).text).toContain('<b>Digest · example</b>');
+  } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); directory.remove(); }
 });
