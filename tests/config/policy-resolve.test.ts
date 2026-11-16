@@ -16,7 +16,7 @@ it('renders the five migrated units from current config with deterministic golde
   const coordinator = resolvePolicies(config, 'example', { role: 'coordinator', point: 'briefing' });
   expect(coordinator).toEqual(expect.arrayContaining([
     'ci-dispatch-before-wait: follow ci-status prerequisites and dispatch once if suggested before waiting for exact-SHA CI; status reads do not start CI.',
-    'delivery-batching: deliver decided PRs promptly through deliver-queue, up to 4 per candidate CI; do not wait for unrelated tasks.',
+    'delivery-batching: deliver decided PRs promptly through deliver-queue, up to 4 per candidate CI (batch); do not wait for unrelated tasks.',
     'host-load-launch: read current host load before launch; load5 above 7; advisory only.',
     'steer-only-urgent: steer only for act on urgent tasks (incident); queue everything else; steer interrupts in-flight tool calls.',
   ]));
@@ -24,7 +24,7 @@ it('renders the five migrated units from current config with deterministic golde
   expect(supervisor[0]).toBe('bundle-small-tasks: consider 2–5 related small tasks in one task/PR; keep one commit per original and bundled-into references; close originals on delivery.');
   project.delivery.batch!.max = 1;
   project.sensors['host-load'].thresholds[0].above = 10;
-  expect(resolvePolicies(config, 'example', { role: 'coordinator', point: 'turn', verb: 'board' }).join('\n')).toContain('up to 1');
+  expect(resolvePolicies(config, 'example', { role: 'coordinator', point: 'turn', verb: 'board' }).join('\n')).toContain('one decided PR per candidate CI (serial)');
   expect(resolvePolicies(config, 'example', { role: 'coordinator', point: 'briefing' }).join('\n')).toContain('above 10');
 });
 
