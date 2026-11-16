@@ -1,3 +1,4 @@
+import { queuedCiEvidence } from '../fixtures/ci-evidence.js';
 import * as ci from '../../src/ci/ci.js';
 import * as childProcess from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -202,4 +203,19 @@ it('shows attempt 2 after a failed first attempt in ordinary status output', asy
   write.mockClear();
   await runCli(['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha], write);
   expect(write.mock.calls[0][0]).toContain('attempt 2');
+});
+
+it.each(['failure', 'cancelled', 'success'] as const)('observes queued directly to completed %s before returning', async status => {
+  vi.useFakeTimers();
+  const evidence = nativeCiEvidence();
+  const initial = queuedCiEvidence();
+  const completed = { ...evidence, status, run: { ...evidence.run, status: 'completed', conclusion: status },
+    jobs: evidence.jobs.map(job => ({ ...job, status: 'completed', conclusion: status, started_at: status === 'failure' ? job.started_at : null })) };
+  vi.spyOn(ci, 'ciSnapshot').mockReturnValue(completed);
+  const retry = vi.fn();
+  const waiting = waitForCi(waitConfig(), { project: 'example', sha: candidateSha }, vi.fn(), { initial, intervalMs: 10, onStarted: retry });
+  expect(retry).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(await waiting).toMatchObject({ status });
+  expect(retry).toHaveBeenCalledTimes(status === 'cancelled' ? 0 : 1);
 });

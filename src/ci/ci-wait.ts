@@ -66,7 +66,7 @@ function reportAttempt(snapshot: ReturnType<typeof ciSnapshot>, progress: (messa
 }
 
 function notifyStarted(snapshot: ReturnType<typeof ciSnapshot>, notify?: () => void, untilStarted = false) {
-  const started = snapshot.run !== null && (snapshot.jobs.some(job => job.status === 'in_progress') || snapshot.status === 'success');
+  const started = snapshot.run !== null && (snapshot.jobs.some(job => job.status === 'in_progress' || job.status === 'completed' && job.started_at !== null) || snapshot.status === 'success');
   if (started) notify?.();
   return started && untilStarted;
 }

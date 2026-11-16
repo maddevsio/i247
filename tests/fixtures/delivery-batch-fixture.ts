@@ -13,12 +13,13 @@ export function batchTransport() {
   const original = vi.mocked(execFileSync).getMockImplementation()!;
   const refs = new Map<string, string>();
   const runs: string[] = [];
+  const displaced = new Set<number>(), retries: number[] = [];
   const failing = new Set<number>();
   let treeMismatch = false;
   const hooks: { onMerge: (pr: number) => void; onCommit: () => void } = { onMerge: () => {}, onCommit: () => {} };
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
     if (command === 'git' && batchGit(args, refs, failing)) return '';
-    const response = batchRead(args, refs, treeMismatch, options);
+    const response = batchRead(args, refs, treeMismatch, options, displaced, retries);
     if (response !== undefined) return response;
     if (args?.[0] === 'pr' && args[1] === 'merge') {
       const parent = queueState.liveBase;
@@ -40,11 +41,16 @@ export function batchTransport() {
     const initial = !observed.has(request.sha!); observed.add(request.sha!);
     return { ...evidence, candidate_sha: request.sha!, tested_sha: request.sha!, identity: 'head', status: initial ? 'no-run' : 'success', run: initial ? null : evidence.run };
   });
-  return { refs, runs, failing, hooks, mismatch: () => { treeMismatch = true; }, root };
+  return { refs, runs, displaced, retries, failing, hooks, mismatch: () => { treeMismatch = true; }, root };
 }
 
-function batchRead(args: Parameters<typeof execFileSync>[1], refs: Map<string, string>, treeMismatch: boolean, options: Parameters<typeof execFileSync>[2]) {
+function batchRead(args: Parameters<typeof execFileSync>[1], refs: Map<string, string>, treeMismatch: boolean, options: Parameters<typeof execFileSync>[2], displaced: Set<number>, retries: number[]) {
     const endpoint = String(args?.[1]);
+    const run = /\/actions\/runs\/(\d+)(\/rerun)?$/.exec(endpoint);
+    if (run && displaced.has(Number(run[1]))) {
+      if (run[2]) { retries.push(Number(run[1])); return ''; }
+      return JSON.stringify({ status: 'completed', conclusion: 'cancelled' });
+    }
     if (endpoint === 'graphql' && JSON.parse(String(options?.input)).query.includes('behindBy}}')) return JSON.stringify({ data: { repository: { defaultBranchRef: { name: 'main', target: { oid: queueState.liveBase }, compare: { behindBy: 0 } } } } });
     if (endpoint.includes('/git/matching-refs/heads/i247/batch/')) return JSON.stringify([...refs].map(([ref, sha]) => ({ ref, object: { sha } })));
     if (endpoint.includes('/git/ref/heads/i247/batch/')) return JSON.stringify({ object: { sha: refs.get('refs/heads/' + endpoint.split('/git/ref/heads/')[1]) } });
