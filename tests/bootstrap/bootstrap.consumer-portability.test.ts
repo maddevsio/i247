@@ -12,7 +12,7 @@ function expectSelectedProjectFacts(source: string) {
   expect(context.project.context).toEqual({ entry: 'PRODUCT.md', directory: 'handbook', product: 'PRODUCT.md', architecture: 'handbook/architecture.md', reference: 'handbook/interfaces.md' });
   expect(context.role).toEqual(expect.any(String));
   expect(context.runtime).toContain(`--project 'consumer' --config '${consumerConfigPath}'`);
-  expect(context.validation.identity).toContain(`--role ${context.role}`);
+  expect(context.runtime).toContain(`--role ${context.role}`);
   expect(context.next).toContain("--project 'consumer'");
   expect(source).not.toMatch(/#147|#148/);
   expect(source).not.toContain('maddevsio/i247/issues');
