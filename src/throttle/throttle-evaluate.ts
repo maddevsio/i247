@@ -49,14 +49,16 @@ function chronological(bucket: ThrottleBucket, prior: ThrottleReason | undefined
 
 function retainReason(bucket: ThrottleBucket, prior: ThrottleReason | undefined, fresh: boolean): ThrottleReason | null {
   if (!prior) return null;
-  return { ...prior, reset: fresh ? throttleResetHorizon(prior.reset, bucket.reset) : prior.reset,
-    visibilityOnly: bucket.visibilityOnly, freshness: 'last_known' };
+  const credits = prior.selectedRemedy === 'credits';
+  return { ...prior, ...(credits ? { strategy: 'notify', cap: null } as const : {}), reset: fresh ? throttleResetHorizon(prior.reset, bucket.reset) : prior.reset,
+    visibilityOnly: bucket.visibilityOnly || prior.visibilityOnly || credits, freshness: 'last_known' };
 }
 
 function reasonRemedy(bucket: ThrottleBucket, level: ThrottleLevel) {
   const remedy = thresholdRemedy(bucket.remedy, level.strategy);
-  const cap = remedy.strategy === 'narrow' && bucket.narrowRoles?.length !== 0 ? level.maxImplementers ?? 1 : null;
-  const roles = remedy.strategy === 'narrow' ? bucket.narrowRoles : bucket.affectedRoles;
-  return { ...(roles ? { affectedRoles: roles } : {}), strategy: remedy.strategy, cap, visibilityOnly: bucket.visibilityOnly || remedy.credits,
+  const strategy = remedy.credits ? 'notify' : remedy.strategy;
+  const cap = strategy === 'narrow' && bucket.narrowRoles?.length !== 0 ? level.maxImplementers ?? 1 : null;
+  const roles = strategy === 'narrow' ? bucket.narrowRoles : bucket.affectedRoles;
+  return { ...(roles ? { affectedRoles: roles } : {}), strategy, cap, visibilityOnly: bucket.visibilityOnly || remedy.credits,
     ...(bucket.remedy ? { bankedResets: bucket.remedy.resets, selectedRemedy: remedy.selected, skippedRemedies: remedy.skipped } : {}) };
 }

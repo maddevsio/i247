@@ -8,7 +8,7 @@ it.each([['reset', 'credits', 'narrow'], ['credits', 'reset', 'narrow']] as cons
   const bucket = throttleBucket();
   bucket.remedy = { order, resets: 2, keep: 1, usable: true, credits: true };
   const evaluate = () => evaluateThrottle([bucket], [], throttleNow).reasons[0];
-  expect(evaluate()).toMatchObject({ strategy: order[0] === 'reset' ? 'reset' : 'narrow', visibilityOnly: order[0] === 'credits', bankedResets: 2 });
+  expect(evaluate()).toMatchObject({ strategy: order[0] === 'reset' ? 'reset' : 'notify', cap: null, selectedRemedy: order[0], visibilityOnly: order[0] === 'credits', bankedResets: 2 });
   bucket.remedy.credits = false;
   expect(evaluate().strategy).toBe('reset');
   for (const resets of [null, 0, 1]) {

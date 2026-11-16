@@ -53,3 +53,15 @@ it('persists notices across observations without blocking admission or reducing 
     });
   } finally { scenario.close(); }
 });
+
+it('repairs persisted credits plus stop contradictions without promoting cached credits to fresh permission', () => {
+  const bucket = throttleBucket(0);
+  bucket.remedy = { order: ['credits', 'stop'], credits: false, resets: null, keep: 1, usable: false };
+  const previous = evaluateThrottle([bucket], [], throttleNow).reasons.map(reason => ({ ...reason, selectedRemedy: 'credits' }));
+  bucket.fresh = false;
+  const retained = evaluateThrottle([bucket], previous, throttleNow);
+  expect(retained.mode).toBe('normal');
+  expect(retained.reasons.every(reason => reason.freshness === 'last_known' && reason.strategy === 'notify' && reason.cap === null && reason.visibilityOnly)).toBe(true);
+  bucket.fresh = true;
+  expect(evaluateThrottle([bucket], retained.reasons, throttleNow).mode).toBe('stop');
+});

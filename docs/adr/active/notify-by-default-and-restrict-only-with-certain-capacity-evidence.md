@@ -40,6 +40,17 @@ superseded_by: null
 - Spending — planning does not consume credits or resets; retain existing recovery and secret-handling rules.
 - Rollout — new restrictions start in notify mode and need field evidence before activation.
 
+- Observation — a crossed threshold records window, identity and freshness; it grants no action authority.
+- Effective decision — candidate selection and advice share the existing ordered remedy evaluator and selected installation policy.
+- Continuation — fresh available configured credits permit the selected profile to continue with no operator action.
+- Notification — notify requires configured coordinator notification handling, never mandatory fallback.
+- Alternatives — effective stop or applicable narrow permits the next configured ordered candidate without new owner approval.
+- Authority — unconfigured provider/model changes require explicit authority; threshold alone grants no credits or RESET consumption.
+- Retention — unknown/stale facts grant no new spending or restriction; retain supported identity and hysteresis decisions.
+- Cached credits — label last known and unresolved; never render fresh spending permission or a new stop.
+- Advice scope — true stop names provider/roles and existing recovery actor; assignment stays advisory, with no new provider CI gate.
+- Installation — no global Codex/credits assumption; retain intentional product CLI and existing integrity checks.
+
 ## Why
 
 - The owner can act on notices without speculative limits blocking work that restores capacity.
