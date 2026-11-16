@@ -24,7 +24,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
     }
     if (['implementer', 'reviewer', 'acceptor'].includes(role)) {
       for (const output of [source, renderBriefing(source)]) {
-        expect(output).toContain('/bin/i247');
+        expect(output).toContain("'i247'");
         expect(output).toContain('--checkout <absolute-worker-worktree>');
       }
       expect(context.runtime).toContain(role === 'implementer' ? 'task-start' : role === 'reviewer' ? 'review' : 'decide');
@@ -34,7 +34,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
     for (const output of [source, renderBriefing(source)]) {
       if (role === 'coordinator') expect(output).toContain('message every agent of the task: delivered — run task-cleanup and finish');
       else {
-        expect(JSON.parse(source).cleanup).toMatch(/^After the task is delivered: '.+\/bin\/i247' task-cleanup/);
+        expect(JSON.parse(source).cleanup).toMatch(/^After the task is delivered: 'i247' task-cleanup/);
         expect(output).toContain(`--role ${role} --session <actual-T3-thread-id> --issue N`);
       }
       if (!context.decisionGuidance || output === source) {
@@ -118,10 +118,8 @@ it('keeps command grants and supervisor sections with renamed roles and explicit
 
 it('uses launcher defaults safely and carries waiting and exact decision guidance', () => {
   const config = configuration();
-  const first = JSON.parse(startupContext(config, 'reviewer', 'example'));
-  const launcher = first.runtime.slice(1, first.runtime.indexOf("'", 1));
-  const defaultConfig = launcher.replace(/bin\/i247$/, 'config/i247.yaml');
-  expect(JSON.parse(startupContext(config, 'reviewer', 'example', `${process.cwd()}/config/i247.yaml`)).runtime).not.toContain('--config');
+  const defaultConfig = `${process.cwd()}/i247.yaml`;
+  expect(JSON.parse(startupContext(config, 'reviewer', 'example', `${process.cwd()}/i247.yaml`)).runtime).not.toContain('--config');
   const absolute = JSON.parse(startupContext(config, 'reviewer', 'example', defaultConfig));
   expect(absolute.runtime).not.toContain('--config');
   expect(absolute.runtime).toContain(' review --role reviewer');

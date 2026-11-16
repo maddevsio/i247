@@ -12,7 +12,7 @@ export function startupValidation(context: StartupInputs) {
   return {
     validation: role.permissions.includes('supervision.read') ? { identity: `Factory writes require explicit trusted --role ${roleId} and --session <actual-T3-thread-id>; use the clean primary CLI or verified runtime.` } : { attachments: 'When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images (signed URLs expire in about five minutes).', identity: 'Compatibility publishers pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION; Pass explicit --role and --session selectors.', ...validationChecks(context),
       ...(role.permissions.includes('work.submit') ? { checkout: 'Run from your worktree; never edit the primary checkout.', structure: structureGuidance, acEvidence: acEvidenceGuidance(context) } : {}),
-      ...(roleId === config.topology.coordinator ? { sinking: 'Sinking tasks come with a board hint; follow it once per signal.', throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, advance the configured workflow using task-status prerequisites and assigned owners, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
+      ...(roleId === config.topology.coordinator ? { sinking: 'Stalled tasks come with a board hint; follow it once per signal.', throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, advance the configured workflow using task-status prerequisites and assigned owners, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
     communication: communicationGuidance(context),
     runtime: `${trusted} ${decision ? `${decisionVerb} --role ${roleId} --session <actual-T3-thread-id> --issue N --pr N --verdict ${decision.verdicts.positive} --notes /absolute/decision.txt --checkout <absolute-worker-worktree>` : role.permissions.includes('work.submit') ? `task-start --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : `briefing --role ${roleId}`}`,
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
@@ -74,8 +74,8 @@ export function workflowGuidance(context: StartupInputs) {
     cleanup: roleId === config.topology.coordinator ? 'After deliver, message every agent of the task: delivered — run task-cleanup and finish.' : decision || role.permissions.includes('work.submit') ? `After the task is delivered: i247 task-cleanup --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : null,
     supervision: role.permissions.includes('supervision.read') ? {
       ...supervision,
-      sinking: 'Review sinking signals and triage notifications on the supervision tick; override with task-triage when needed.',
-      maxActiveImplementers: project.supervision?.maxActiveImplementers ?? supervision.maxActiveImplementers,
+      sinking: 'Review stalled signals and triage notifications on the supervision tick; override with task-triage when needed.',
+      maxActiveImplementers: project.tasks.maxActive ?? supervision.maxActiveImplementers,
       featureFreeze: project.supervision?.featureFreeze ?? supervision.featureFreeze,
     } : null,
     next: role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : roleId === config.topology.coordinator ? `On start or compaction run i247 handover ${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow docs/task-verbs.md; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow docs/task-verbs.md for meaning-only writes`,
@@ -96,7 +96,7 @@ function communicationGuidance({ roleId, role, config, project }: StartupInputs)
     ? 'Discuss product/technical questions directly with the human owner; relay owner decisions to the coordinator. Route routine work through the coordinator.'
     : 'Inform the human owner without waiting for an answer; route questions and routine work through the coordinator.';
   if (roleId !== config.topology.coordinator) return `Questions go to your ${config.topology.coordinator} via t3_thread_send (thread named in your assignment); ${human === 'none' ? 'never ask the user' : human === 'inform' ? 'you may inform the user without waiting, but cannot ask' : 'you may ask the user and wait for an answer'}. Unassigned just after launch is normal: assignment may still be in flight; end your turn and recheck task-status on the assignment event; ask only if still unassigned after the launch window.`;
-  return project.supervisor
+  return project.supervisor?.threadId
     ? `Send blocking questions to the supervisor role via t3_thread_send, threadId: ${project.supervisor.threadId}.`
     : 'Supervisor channel is not configured. Obtain projects.<project>.supervisor.threadId from the operator before routing blocking questions; never guess a thread.';
 }

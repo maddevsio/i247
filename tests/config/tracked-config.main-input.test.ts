@@ -84,6 +84,6 @@ it.each(['json', 'config'])('refuses invalid %s input with complete selectors th
     expectSingleRefusal(result);
     expect(result.stderr).toBe(failure === 'json'
       ? `refused: Invalid JSON input in ${input}; correct the file to contain valid JSON\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n`
-      : `refused: $: Config file not found: ${missing}; set CONFIG to an existing configuration file; expected: An existing configuration file; example: "config/i247.yaml"\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n`);
+      : `refused: $: Config file not found: ${missing}; set CONFIG to an existing configuration file; expected: An existing configuration file; example: "i247.yaml"\ngithub calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n`);
   } finally { directory.remove(); }
 }, 35000);

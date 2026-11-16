@@ -280,7 +280,7 @@ that commit and observe a completed push before repeating an external operation.
 Changed PR heads, forks, drafts, invalid plans and nonempty remerge diffs fail closed.
 The default branch is observed anew for each item, since every delivery can advance it.
 
-`projects.<id>.deliveryQueue` also configures `stateDirectory` (relative to
+`projects.<id>.delivery.queue` also configures `stateDirectory` (relative to
 project root), `gitTimeoutMs`, `commitAuthorName` and `commitAuthorEmail`.
 Their defaults are [generated from code](configuration.md#generated-schema-defaults). Keep the state directory across restarts and do not
 commit its files. Git credentials and the working tree stay outside the plans.
@@ -300,7 +300,7 @@ to dispatch again. Reconcile manually with the CI operator if discovery times ou
 
 Queue waits use `ciPollIntervalMs` and `ciWaitTimeoutMs`
 (see [schema defaults](configuration.md#generated-schema-defaults))
-under `projects.<id>.deliveryQueue`. The existing `gitTimeoutMs` also bounds the
+under `projects.<id>.delivery.queue`. The existing `gitTimeoutMs` also bounds the
 workflow dispatch process. Each subsequent CI observation waits the configured
 interval; polling pins the discovered run and never dispatches. Failed, stale,
 unavailable or timed-out CI is listed with the owner and exact next command while
@@ -408,9 +408,9 @@ including dry runs.
 
 See [native metadata](native-metadata.md) for option mappings and explicit relation edits.
 
-## Sinking tasks and triage
+## Stalled tasks and triage
 
-Project `sinking` threshold defaults are
+Project `tasks.stall` threshold defaults are
 [generated from the schema](configuration.md#generated-schema-defaults).
 Board and task-status derive counters from retained managed metadata without extra
 GitHub requests. Own returns count published failed review/acceptance decisions.
@@ -420,7 +420,7 @@ approximates external causes and does not prove a main merge caused the change.
 A changed head alone does not count until a re-check or revocation is recorded.
 History is bounded; missing old events are not reconstructed.
 
-On a sinking signal, the coordinator follows the board's single procedure hint:
+On a stall signal, the coordinator follows the board's single procedure hint:
 choose one action and send the printed notification to the supervisor.
 
 ```sh

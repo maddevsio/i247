@@ -44,7 +44,7 @@ it.each([false, true])('briefs every role from the no-acceptor workflow (renamed
 });
 
 it('preserves the configured i247 sequence and roles for every specialist', () => {
-  const config = readTrackedConfig('config/i247.yaml');
+  const config = readTrackedConfig('i247.yaml');
   expect(config.roles.acceptor).toBeDefined();
   for (const role of Object.keys(config.roles)) {
     const source = startupContext(config, role, 'i247');

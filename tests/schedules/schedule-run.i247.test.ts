@@ -11,7 +11,7 @@ afterEach(() => vi.restoreAllMocks());
 
 it('dry-runs tracked i247 quota digests and supervisor alerts at the configured threshold', async () => {
   // Read tracked structure only: no live operational store, network or T3 process.
-  const config = readTrackedConfig('config/i247.yaml');
+  const config = readTrackedConfig('i247.yaml');
   const directory = temporaryDirectory('schedule-i247-');
   config.projects.i247.root = directory.path;
   const send = vi.fn();

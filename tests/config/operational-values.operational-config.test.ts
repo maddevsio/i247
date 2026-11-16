@@ -19,7 +19,8 @@ const scenario = operationalFixture.operationalScenario;
 it('derives allowed paths from schema metadata, validates whole config and refuses structural keys', () => {
   const config = configuration();
   expect(policy.operationalValues(config, 'example')).toEqual({
-    'supervision.maxActiveImplementers': 4, 'supervision.featureFreeze': false,
+    'tasks.stall.afterHours': 6, 'tasks.stall.ownReturns': 3, 'tasks.stall.externalReturns': 3,
+    'tasks.maxActive': 4, 'supervision.featureFreeze': false,
     'capacity.github.reserve': 1000, 'capacity.github.graphqlReserve': 1500,
     'ci.runners': 1, 'ci.precedence': 'always', 'supervisor.threadId': config.projects.example.supervisor!.threadId,
     'deliveryAuthority.threadId': config.projects.example.deliveryAuthority!.threadId,
@@ -64,7 +65,6 @@ it('refuses invalid requests without changing the file store', () => {
   }
   expect(() => run(['set', '--role', 'implementer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow('Forbidden: config.operational');
   expect(() => run(['set', '--role', 'reviewer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow();
-  expect(() => runCli(['config', 'show', '--project', 'example'], () => {})).toThrow('requires --config');
   fs.writeFileSync(s.store, 'root: /bad\n');
   expect(() => configFile.loadConfig(s.file)).toThrow('Not an operational key');
   fs.writeFileSync(s.store, '[]');
@@ -219,12 +219,13 @@ it('persists supervisor policy overrides and refreshes the rendered briefing wit
   const { startupContext } = await import('../../src/bootstrap/bootstrap.js');
   const { renderBriefingDetails: renderBriefing } = await import('../../src/output/briefing.js');
   const tracked = fs.readFileSync(s.file, 'utf8');
-  for (const [key, value] of [['supervision.maxActiveImplementers', '3'], ['supervision.featureFreeze', 'true']]) {
+  for (const [key, value] of [['tasks.maxActive', '3'], ['supervision.featureFreeze', 'true']]) {
     runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'supervisor',
       '--session', 'actual', '--key', key, '--value', value], () => {});
   }
   const effective = configFile.loadConfig(s.file);
-  expect(effective.projects.example.supervision).toEqual({ maxActiveImplementers: 3, featureFreeze: true });
+  expect(effective.projects.example.tasks.maxActive).toBe(3);
+  expect(effective.projects.example.supervision).toEqual({ featureFreeze: true });
   const text = renderBriefing(startupContext(effective, 'supervisor', 'example'));
   expect(text).toContain('supervision.maxActiveImplementers: 3');
   expect(text).toContain('supervision.featureFreeze: true');
@@ -257,13 +258,13 @@ it('allows a host command override only when scheduling is configured', () => {
 
 it('lets the supervisor tune each configured sinking threshold without changing tracked values', () => {
   const s = scenario();
-  s.config.projects.example.sinking = { ageHours: 6, ownReturns: 3, externalReturns: 3 };
+  s.config.projects.example.tasks.stall = { afterHours: 6, ownReturns: 3, externalReturns: 3 };
   fs.writeFileSync(s.file, yaml.stringify(s.config));
   const tracked = fs.readFileSync(s.file, 'utf8');
-  for (const key of ['sinking.ageHours', 'sinking.ownReturns', 'sinking.externalReturns']) {
+  for (const key of ['tasks.stall.afterHours', 'tasks.stall.ownReturns', 'tasks.stall.externalReturns']) {
     runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'supervisor',
       '--session', 'actual', '--key', key, '--value', '2'], () => {});
   }
-  expect(configFile.loadConfig(s.file).projects.example.sinking).toEqual({ ageHours: 2, ownReturns: 2, externalReturns: 2 });
+  expect(configFile.loadConfig(s.file).projects.example.tasks.stall).toEqual({ afterHours: 2, ownReturns: 2, externalReturns: 2 });
   expect(fs.readFileSync(s.file, 'utf8')).toBe(tracked);
 });

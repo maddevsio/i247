@@ -160,7 +160,7 @@ uses the next-interval retry policy described above.
 
 ## i247 deployment
 
-The tracked `config/i247.yaml` owns the quota digest (900 seconds, changed
+The tracked `i247.yaml` owns the quota digest (900 seconds, changed
 observations) and supervisor act-now alerts (900 seconds, threshold crossings).
 It also configures the coordinator turn-rate and startup-friction command adapters.
 Both use `t3` from PATH. Startup friction alerts above thirty matching incoming
@@ -180,7 +180,7 @@ The supervisor switches the existing `i247-schedule-trial` cron entry after this
 change lands. Replace the trial config path with the tracked config path:
 
 ```cron
-* * * * * PATH=/absolute/node/bin:/home/you/.t3/bin:/usr/bin:/bin /absolute/i247/bin/i247 schedule run --config /absolute/i247/config/i247.yaml --project i247 --format json >> /absolute/logs/i247-schedule.log 2>&1
+* * * * * PATH=/absolute/node/bin:/home/you/.t3/bin:/usr/bin:/bin /absolute/i247/bin/i247 schedule run --config /absolute/i247/i247.yaml --project i247 --format json >> /absolute/logs/i247-schedule.log 2>&1
 ```
 
 A dry run shows a supervisor alert only when a configured sensor threshold is

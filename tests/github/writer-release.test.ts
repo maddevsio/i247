@@ -39,7 +39,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     const stdout = command === 'rev-parse HEAD' ? 'a' : command.startsWith('status') ? dirty : command.startsWith('symbolic-ref') ? branch : command === `rev-parse origin/${defaultBranch}` ? remote : common;
     return { status: 0, stdout } as ReturnType<typeof processes.spawnSync>;
   });
-  const check = () => requireReleasedWriter(false, 'config/i247.yaml', 'example');
+  const check = () => requireReleasedWriter(false, 'i247.yaml', 'example');
   const refused = () => expect(check).toThrow('Live writes require a verified release; use ');
   try {
     requireReleasedWriter(true, '', 'example'); expect(spawn).not.toHaveBeenCalled();

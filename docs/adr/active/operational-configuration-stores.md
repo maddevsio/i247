@@ -21,7 +21,7 @@ superseded_by: null
 
 ## Decision
 
-- Structure — roles, models, workflows, schemas, verification thresholds and driver selection stay in git; live default is `config/i247.yaml`.
+- Structure — roles, models, workflows, schemas, verification thresholds and driver selection stay in git; live default is `i247.yaml`.
 - Operational keys — schema metadata marks `ci.runners` and `ci.precedence`.
 - Provider keys — configured `capacity.throttle.providers.<provider>.spendCredits` and `.windows` are operational.
 - GitHub keys — configured `capacity.throttle.github.core.thresholds` and `.graphql.thresholds` are operational.

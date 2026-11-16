@@ -33,13 +33,13 @@ it('ignores malformed, future and expired markers without modifying crashed invo
   vi.setSystemTime(new Date('2027-01-01T00:00:00Z'));
   try {
     await markers.withDeliveryMarker(project, 17, candidateSha, async () => {
-      const state = join(directory.path, project.deliveryQueue.stateDirectory);
+      const state = join(directory.path, project.delivery.queue.stateDirectory);
       fs.writeFileSync(join(state, 'invalid.delivering'), '{');
       fs.writeFileSync(join(state, 'incomplete.delivering'), '{}');
-      fs.writeFileSync(join(state, 'future.delivering'), JSON.stringify({ pr: 18, head: candidateSha, startedAt: Date.now() + 2 * project.deliveryQueue.ciWaitTimeoutMs + 1 }));
+      fs.writeFileSync(join(state, 'future.delivering'), JSON.stringify({ pr: 18, head: candidateSha, startedAt: Date.now() + 2 * project.delivery.queue.ciWaitTimeoutMs + 1 }));
       fs.writeFileSync(join(state, 'other.dispatch'), '{}');
       expect(markers.localDeliveries(project)).toHaveLength(1);
-      vi.advanceTimersByTime(project.deliveryQueue.ciWaitTimeoutMs);
+      vi.advanceTimersByTime(project.delivery.queue.ciWaitTimeoutMs);
       expect(markers.localDeliveries(project)).toHaveLength(1);
       vi.advanceTimersByTime(1);
       expect(markers.localDeliveries(project)).toEqual([]);
