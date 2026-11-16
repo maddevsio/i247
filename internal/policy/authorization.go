@@ -1,6 +1,11 @@
 package policy
 
-import "github.com/maddevsio/i247/internal/fault"
+import (
+	"slices"
+	"strings"
+
+	"github.com/maddevsio/i247/internal/fault"
+)
 
 // Selector is trusted startup identity. Payload fields, cwd and sender tags must
 // never supply or replace it. Empty or unknown selectors confer no permissions.
@@ -21,12 +26,34 @@ type WriterRequest struct {
 
 // Authorize checks every required capability for a trusted selector. Callers
 // must return its error before any external write; reading grants no authority.
-func Authorize(_ RolePermissions, _ Selector, _ ...string) error {
-	return fault.Refusal{Reason: "authorization adapter not implemented"}
+func Authorize(roles RolePermissions, actor Selector, capabilities ...string) error {
+	permissions, known := roles[actor.Role]
+	if !known || strings.TrimSpace(actor.Session) == "" {
+		reason := "Unknown role or empty session identity"
+		if len(capabilities) > 0 {
+			reason = "Forbidden: " + capabilities[0]
+		}
+		return fault.Refusal{Reason: reason}
+	}
+	for _, capability := range capabilities {
+		if !slices.Contains(permissions, capability) {
+			return fault.Refusal{Reason: "Forbidden: " + capability}
+		}
+	}
+	return nil
 }
 
 // AuthorizeWriter additionally requires a released executing runtime or isolated
-// fixture. The pinned stub refuses all writes until implementation is complete.
-func AuthorizeWriter(_ RolePermissions, _ WriterRequest) error {
-	return fault.Refusal{Reason: "writer authorization adapter not implemented"}
+// fixture. Configuration and caller prose cannot establish runtime release state.
+func AuthorizeWriter(roles RolePermissions, request WriterRequest) error {
+	if len(request.Capabilities) == 0 {
+		return fault.Refusal{Reason: "Writer requires an explicit capability"}
+	}
+	if err := Authorize(roles, request.Actor, request.Capabilities...); err != nil {
+		return err
+	}
+	if !request.Released && !request.TestFixture {
+		return fault.Refusal{Reason: "Live writes require a verified release"}
+	}
+	return nil
 }
