@@ -1,0 +1,34 @@
+{
+  "verb": "briefing",
+  "name": "dry-run startup prompt",
+  "kind": "success",
+  "args": [
+    "--format",
+    "json",
+    "--config",
+    "config.json",
+    "--role",
+    "reviewer",
+    "--project",
+    "example",
+    "--dry-run"
+  ],
+  "files": {
+    "config.json": {
+      "$fixture": "544cd5ddfd585dea"
+    },
+    "common/.keep": "",
+    "main/.keep": ""
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "instruction": "Do not act. Reply only with a checklist: 1) files you will read, 2) commands you will run, in order and when, 3) what you will publish and when you stop, 4) whom you will ask and when.",
+      "briefing": {
+        "role": "reviewer"
+      },
+      "task": null
+    }
+  },
+  "transport": []
+}

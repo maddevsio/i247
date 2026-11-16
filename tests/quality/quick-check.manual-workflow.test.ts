@@ -7,10 +7,6 @@ import { expect, it } from 'vitest';
 
 it('keeps stable required job, explicit title inputs and one structured summary for full runs', () => {
   const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
-  expect(workflow.concurrency).toEqual({
-    group: "${{ (inputs.candidate_ref || github.ref) == 'main' && 'check-main' || (inputs.candidate_ref || github.ref) == 'refs/heads/main' && 'check-main' || format('check-{0}', inputs.candidate_ref && format('refs/heads/{0}', inputs.candidate_ref) || github.ref) }}",
-    'cancel-in-progress': "${{ (inputs.candidate_ref || github.ref) != 'main' && (inputs.candidate_ref || github.ref) != 'refs/heads/main' }}",
-  });
   expect(Object.keys(workflow.on)).toEqual(['push', 'workflow_dispatch']);
   expect(workflow.permissions.actions).toBe('read');
   expect(workflow.on.push).toEqual({ branches: ['main'] });
@@ -162,4 +158,23 @@ it('retains only the current ref npm cache and removes legacy entries even after
     expect(spawnSync('bash', ['-eu', '-c', cleanup.run], { env: { ...env, CACHE_ROOT: '' } }).status).toBe(0);
     expect(existsSync(current)).toBe(false);
   } finally { temp.remove(); }
+});
+
+
+it('coalesces only main pushes and isolates candidate, ordinary and input-less fallback dispatches', () => {
+  const concurrency = parse(readFileSync('.github/workflows/check.yml', 'utf8')).concurrency;
+  const format = (template: string, value: string) => template.replace('{0}', value);
+  const group = new Function('inputs', 'github', 'format', `return ${concurrency.group.slice(3, -2)}`);
+  const cancel = new Function('inputs', 'github', `return ${concurrency['cancel-in-progress'].slice(3, -2)}`);
+  const push = { event_name: 'push', ref: 'refs/heads/main', run_id: '1' };
+  expect(group({}, push, format)).toBe('check-main');
+  expect(group({}, { ...push, run_id: '2' }, format)).toBe('check-main');
+  expect(cancel({}, push)).toBe(false);
+  const dispatch = { ...push, event_name: 'workflow_dispatch' };
+  for (const candidate_ref of ['feature', 'main', 'refs/heads/main', 'i247/batch/abc', '']) {
+    const inputs = { candidate_ref };
+    expect(group(inputs, dispatch, format)).toBe(`check-dispatch-${candidate_ref || '1'}`);
+    expect(cancel(inputs, dispatch)).toBe(true);
+  }
+  expect(group({}, { ...dispatch, run_id: '2' }, format)).toBe('check-dispatch-2');
 });
