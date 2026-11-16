@@ -171,6 +171,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.tasks.stall.afterHours`: `6`
 - `projects.*.tasks.stall.externalReturns`: `3`
 - `projects.*.tasks.stall.ownReturns`: `3`
+- `projects.*.tasks.types`: `["Task","Feature","Bug","Epic"]`
 - `projects.*.workflow.stages.*.criteria`: `[]`
 - `projects.*.workflow.stages.*.terminal`: `false`
 - `projects.*.workflow.stages.*.transitions`: `[]`

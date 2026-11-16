@@ -12,7 +12,7 @@ import { ciSnapshot } from './ci.js';
 function candidates(config: FactoryConfig, projectId: string) {
   const project = config.projects[projectId];
   const root = `repos/${project.githubReadiness!.repository}`;
-  const issues = taskFieldsDriver(project.tasks.driver).observePriorityPolicies(project);
+  const issues = taskFieldsDriver(project).observePriorityPolicies(project);
   const pulls = githubPages(`${root}/pulls?state=open`, z.object({ number: z.number(), body: z.string().nullable(), head: z.object({ ref: z.string(), sha: z.string() }) }));
   return pulls.map(pull => {
     const linked = issues.filter(issue => aliases.closesIssue(pull.body ?? '', project.githubReadiness!.repository, issue.number));

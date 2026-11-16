@@ -33,7 +33,7 @@ projects:
     # Paths resolve from this YAML file; this example points at the parent checkout.
     # handover: { driver: github, issue: 123 } # One dedicated handover issue.
     root: ..
-    tasks: { driver: native, maxActive: 2, stall: { ownReturns: 3, externalReturns: 3, afterHours: 6 } } # Task triage thresholds.
+    tasks: { driver: native, maxActive: 2, stall: { ownReturns: 3, externalReturns: 3, afterHours: 6 } } # Task driver and triage thresholds; use labels for personal repos, see docs/onboarding.md.
     # Ordered priorities; option maps a local name to a GitHub priority option; rank controls ordering.
     # Map priorities[].option to your org's native Priority options; list them with
     # i247 config check --config /path/to/factory.yaml --project example

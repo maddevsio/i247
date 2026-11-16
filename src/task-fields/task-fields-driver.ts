@@ -1,3 +1,5 @@
+import type { FactoryConfig } from '../config/config.js';
+import { labelsDriver } from './labels-driver.js';
 import { observeDeliveryAdmission, requireNativeDependencies, requireNativeIssueType } from '../native/native-admission.js';
 import { nativeCatalog, nativeCatalogSelection, nativeOption, nativeType } from '../native/native-catalog.js';
 import { nativeGraph, resolveNativeReference } from '../native/native-graph.js';
@@ -24,8 +26,8 @@ export interface TaskFieldsDriver {
   catalogSelection: string;
   option: typeof nativeOption;
   type: typeof nativeType;
-  graph: typeof nativeGraph;
-  resolveReference: typeof resolveNativeReference;
+  graph: (initial: Parameters<typeof nativeGraph>[0], operations: Parameters<typeof nativeGraph>[1]) => ReturnType<typeof nativeGraph>;
+  resolveReference: (reference: Parameters<typeof resolveNativeReference>[0]) => ReturnType<typeof resolveNativeReference>;
   planSchema: typeof nativePlanSchema;
   plan: typeof planNative;
   requireCatalogPlan: typeof requireCatalogPlan;
@@ -80,9 +82,8 @@ const native: TaskFieldsDriver = {
   publishBatch: publishNativeBatch,
 };
 
-const drivers = { native };
-
-/** The native implementation is the only supported driver in this extraction. */
-export function taskFieldsDriver(driver: 'native' = 'native'): TaskFieldsDriver {
-  return drivers[driver];
+type Selection = { tasks?: FactoryConfig['projects'][string]['tasks']; priorities?: FactoryConfig['projects'][string]['priorities'] };
+export function taskFieldsDriver(selection: 'native' | 'labels' | Selection = 'native'): TaskFieldsDriver {
+  const driver = typeof selection === 'string' ? selection : selection.tasks?.driver;
+  return driver === 'labels' ? labelsDriver(native, typeof selection === 'string' ? {} : selection) : native;
 }

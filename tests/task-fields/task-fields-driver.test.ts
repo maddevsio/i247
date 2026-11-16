@@ -6,14 +6,14 @@ import { configuration } from '../fixtures/config-fixture.js';
 import * as fixtures from '../fixtures/native-fixture.js';
 import { nativeGithubFixture } from '../fixtures/native-github-fixture.js';
 
-it('defaults task fields to native and only accepts the extracted driver', () => {
+it('defaults task fields to native and accepts the labels driver', () => {
   const config = configuration();
   const { tasks: _tasks, ...project } = config.projects.example;
   expect(_tasks.driver).toBe('native');
   const input = { ...config, projects: { example: project } };
   expect(parseConfig(input).projects.example.tasks.driver).toBe('native');
   expect(parseConfig({ ...config, projects: { example: { ...project, tasks: {} } } }).projects.example.tasks.driver).toBe('native');
-  expect(() => parseConfig({ ...config, projects: { example: { ...project, tasks: { driver: 'labels' } } } })).toThrow();
+  expect(parseConfig({ ...config, projects: { example: { ...project, tasks: { driver: 'labels' } } } }).projects.example.tasks.driver).toBe('labels');
 });
 
 it('reads, plans and publishes metadata through the selected driver with native retry semantics', () => {
