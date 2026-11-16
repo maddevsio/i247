@@ -1,7 +1,9 @@
 package configstore
 
 import (
-	"github.com/maddevsio/i247/internal/fault"
+	"encoding/json"
+	"fmt"
+
 	"github.com/maddevsio/i247/internal/ports"
 )
 
@@ -99,10 +101,27 @@ type SmokeSelector struct {
 	PR      int    `json:"pr"`
 }
 
-// Read is the pinned typed-loading contract. Directory is the original absolute
-// cwd; override selects --config, otherwise discovery walks upward for i247.yaml.
-// Like Load, paths resolve from the selected configuration, never the binary.
-// This stub refuses before I/O until the typed projection is implemented.
-func Read(_ ports.Filesystem, _, _ string) (Config, error) {
-	return Config{}, fault.Refusal{Reason: "typed config adapter not implemented"}
+// Read loads and validates tracked configuration with cwd discovery or --config,
+// then returns a detached typed projection. Operational stores are injected at
+// the invocation boundary, independently of this tracked-file read.
+func Read(fs ports.Filesystem, directory, override string) (Config, error) {
+	document, err := Load(fs, directory, override)
+	if err != nil {
+		return Config{}, err
+	}
+	return document.Typed()
+}
+
+// Typed projects a validated document without aliasing its mutable collections.
+func (d Document) Typed() (Config, error) {
+	encoded, err := json.Marshal(d.Data)
+	if err != nil {
+		return Config{}, fmt.Errorf("encode typed config: %w", err)
+	}
+	var config Config
+	if err := json.Unmarshal(encoded, &config); err != nil {
+		return Config{}, fmt.Errorf("decode typed config: %w", err)
+	}
+	config.Location = d.Location
+	return config, nil
 }
