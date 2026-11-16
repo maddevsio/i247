@@ -1,7 +1,7 @@
 import type { NativeIssue, NativeReference } from './native-schema.js';
 import { nativePriority } from './native-read.js';
 import { nativeOption, nativeType, type nativeCatalog } from './native-catalog.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
 
 export type NativeIntent = {

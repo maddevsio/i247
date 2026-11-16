@@ -35,7 +35,7 @@ it('walks reordered individual outcomes, including multiple decision purposes an
 
 it('uses configured decision order and human hints in task-status, retaining CI as an intervening stage', () => {
   const settings = topologySettings();
-  settings.delivery = { freshness: 'merge-result' };
+  settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
   boardState.issues = [issue(1, owned(1, 1))];
   boardState.pulls = [pull(1)];
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });

@@ -19,7 +19,7 @@ afterEach(() => vi.restoreAllMocks());
 function labeled() {
   const f = githubFixture();
   const example = loadConfig(new URL('../fixtures/factory.yaml', import.meta.url).pathname).projects.i247.githubReadiness!;
-  example.delivery = { freshness: 'head-contains-base' };
+  example.delivery = { ...example.delivery, freshness: 'head-contains-base' };
   const config = observation.readinessForIssue(example, 8);
   const facts = observation.observePr(config, 17);
   facts.pull.draft = false;
@@ -223,7 +223,7 @@ it('emits JSON after verified release and keeps primary membership when a decisi
 
 it('keeps a clean behind merge-result candidate eligible without head integration', () => {
   const { config, facts, rows } = labeled();
-  config.delivery = { freshness: 'merge-result' };
+  config.delivery = { ...config.delivery, freshness: 'merge-result' };
   for (const behind of [null, 2]) {
     facts.behind = behind;
     facts.pull.mergeable_state = 'behind';
@@ -235,7 +235,7 @@ it('keeps a clean behind merge-result candidate eligible without head integratio
 
 it('uses workflow edges for labels when a decision precedes CI', () => {
   const { config, facts, rows } = labeled();
-  const installation = loadConfig(new URL('../../config/i247.yaml', import.meta.url).pathname);
+  const installation = loadConfig(new URL('../../i247.yaml', import.meta.url).pathname);
   const model = readWorkflow(installation, installation.projects.i247)!;
   model.stages.implementation.transitions = [{ to: 'review', when: 'Result' }];
   model.stages.review.transitions = [{ to: 'ci', when: 'Approved' }];

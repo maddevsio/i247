@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { AdmissionBusy } from '../../src/cli/verb-refusal.js';
+import { AdmissionBusy } from '../../src/model/verb-refusal.js';
 import { runMain } from '../../src/cli/main-entry.js';
 import { runCli } from '../../src/cli/cli.js';
 vi.mock('../../src/cli/cli.js', () => ({ runCli: vi.fn() }));

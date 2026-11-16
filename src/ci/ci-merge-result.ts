@@ -1,4 +1,4 @@
-import { githubMergeArtifacts } from '../github/github-merge-result.js';
+import { githubMergeArtifacts } from '../publication/github-merge-result.js';
 import { mergeResultRef } from '../delivery/merge-result.js';
 import { z } from 'zod';
 import { ciApi } from './ci-api.js';

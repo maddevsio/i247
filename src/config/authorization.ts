@@ -1,4 +1,4 @@
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import type { Capability, FactoryConfig } from './config.js';
 export interface Actor { role: string; sessionId: string }
 

@@ -1,4 +1,4 @@
-import type { ThrottleConfig } from '../throttle/throttle-schema.js';
+import type { ThrottleConfig } from '../config/throttle-schema.js';
 import type { ThrottleBucket } from '../throttle/throttle-evaluate.js';
 import { aggregateThrottleWindows } from '../throttle/throttle-windows.js';
 import type { CapacitySnapshot } from './capacity-schema.js';

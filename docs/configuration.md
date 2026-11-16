@@ -57,7 +57,7 @@ project's timing policy without changing provider/account identity or inventing
 model capacity. Successful external snapshots are shared by source identity;
 each read applies its selected reuse/freshness limits. Native failure fallback
 uses the selected history age and never treats last-known quota as available.
-Queue-specific polling remains governed by existing `deliveryQueue` settings.
+Queue-specific polling remains governed by existing `delivery.queue` settings.
 Input policy never relaxes GitHub's serialized-body boundary or metadata budget.
 
 The clean-primary writer guard asks GitHub for the checkout repository's default
@@ -113,15 +113,16 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.ci.runners`: `1`
 - `projects.*.ci.staleQueuedMinutes`: `60`
 - `projects.*.decisions`: `"docs/adr"`
+- `projects.*.delivery`: `{}`
 - `projects.*.delivery.batch.max`: `3`
 - `projects.*.delivery.freshness`: `"merge-result"`
-- `projects.*.deliveryQueue`: `{}`
-- `projects.*.deliveryQueue.ciPollIntervalMs`: `60000`
-- `projects.*.deliveryQueue.ciWaitTimeoutMs`: `1800000`
-- `projects.*.deliveryQueue.commitAuthorEmail`: `"factory@i247.invalid"`
-- `projects.*.deliveryQueue.commitAuthorName`: `"Project 24-7 factory"`
-- `projects.*.deliveryQueue.gitTimeoutMs`: `30000`
-- `projects.*.deliveryQueue.stateDirectory`: `".state/delivery-queue"`
+- `projects.*.delivery.queue`: `{}`
+- `projects.*.delivery.queue.ciPollIntervalMs`: `60000`
+- `projects.*.delivery.queue.ciWaitTimeoutMs`: `1800000`
+- `projects.*.delivery.queue.commitAuthorEmail`: `"factory@i247.invalid"`
+- `projects.*.delivery.queue.commitAuthorName`: `"Project 24-7 factory"`
+- `projects.*.delivery.queue.gitTimeoutMs`: `30000`
+- `projects.*.delivery.queue.stateDirectory`: `".state/delivery-queue"`
 - `projects.*.findingClasses`: `["race","stall","status-lie","contract","env","process","safety"]`
 - `projects.*.githubReadiness.decisions.*.carryOverOnBaseMerge`: `true`
 - `projects.*.githubReadiness.decisions.*.guidance`: `"code-review"`
@@ -132,6 +133,8 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.githubReadiness.decisions.*.verdicts`: `{"positive":"approve","negative":"changes"}`
 - `projects.*.githubReadiness.decisions.*.verdicts.negative`: `"changes"`
 - `projects.*.githubReadiness.decisions.*.verdicts.positive`: `"approve"`
+- `projects.*.githubReadiness.delivery.batch.max`: `3`
+- `projects.*.githubReadiness.delivery.freshness`: `"merge-result"`
 - `projects.*.githubReadiness.metadataBudgetBytes`: `60000`
 - `projects.*.githubReadiness.taskDefaults.outcomes[].requiredForDelivery`: `true`
 - `projects.*.githubReadiness.testFixture`: `false`
@@ -150,15 +153,17 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.policy.taskWaitingLabel`: `"waiting"`
 - `projects.*.priorities`: `[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
 - `projects.*.scheduling.senderTag`: `"[i247 scheduler]"`
+- `projects.*.scheduling.threads`: `{}`
 - `projects.*.sensors.*.audience`: `[]`
 - `projects.*.sensors.*.enabled`: `true`
 - `projects.*.sensors.*.thresholds`: `[]`
 - `projects.*.sensors.*.waitingMinutes`: `20`
-- `projects.*.sinking.ageHours`: `6`
-- `projects.*.sinking.externalReturns`: `3`
-- `projects.*.sinking.ownReturns`: `3`
 - `projects.*.tasks`: `{}`
 - `projects.*.tasks.driver`: `"native"`
+- `projects.*.tasks.stall`: `{}`
+- `projects.*.tasks.stall.afterHours`: `6`
+- `projects.*.tasks.stall.externalReturns`: `3`
+- `projects.*.tasks.stall.ownReturns`: `3`
 - `projects.*.workflow.stages.*.criteria`: `[]`
 - `projects.*.workflow.stages.*.terminal`: `false`
 - `projects.*.workflow.stages.*.transitions`: `[]`
@@ -208,7 +213,7 @@ including independent decision briefings.
 
 ## Project configuration and briefing context
 
-The live config at `config/i247.yaml` targets this repository. See
+The live config at `i247.yaml` targets this repository. See
 [operational stores and config commands](operational-config.md). For your own target, copy
 `examples/factory.yaml`, set its project root, GitHub repository, body writer,
 CI workflow/checks and agent profiles, then pass `--config path/to/config.yaml`
@@ -217,7 +222,7 @@ the config file; see the [two-target example](../examples/two-target.yaml).
 
 ## Shared and role-specific context
 
-The live default config is [config/i247.yaml](../config/i247.yaml). For another
+The live default config is [i247.yaml](../i247.yaml). For another
 repository, copy it and set the project root, repository, body writer, CI workflow,
 roles and profiles. Roots are relative to the config file. Pass `--config path`
 and the same `PROJECT` to each project command. The
@@ -265,7 +270,7 @@ role and channel languages.
 
 Supervisor startup and operating guidance comes from
 `i247 briefing --role supervisor --project i247`.
-Optional `projects.<project>.supervision.maxActiveImplementers` (positive integer)
+Optional `projects.<project>.tasks.maxActive` (positive integer)
 and `featureFreeze` (boolean) declare owner policy for that briefing; omitted
 values remain unknown. They guide supervision and do not add assignment enforcement.
 The [supervisor briefing decision](adr/active/supervisor-briefing-owns-startup-and-supervision-guidance.md)

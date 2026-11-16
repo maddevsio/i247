@@ -1,6 +1,6 @@
 import { loadConfig } from '../config/config-file.js';
 import { commandRegistrations } from '../commands/registry.js';
-import { requireReleasedWriter } from '../github/writer-release.js';
+import { requireReleasedWriter } from '../task/writer-release.js';
 
 import type { CliContext } from './cli-input.js';
 

@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { sessionSenderTag } from '../../src/bootstrap/session-sender-tag.js';
 import { notify } from '../../src/notifications/notify.js';
 import * as observation from '../../src/pr/pr-observation.js';
-import * as githubBody from '../../src/github/github-body.js';
+import * as githubBody from '../../src/publication/github-body.js';
 import * as fixtures from '../fixtures/github-fixture.js';
 import { notificationFixture } from '../fixtures/notification-fixture.js';
 

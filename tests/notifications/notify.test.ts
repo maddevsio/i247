@@ -1,7 +1,7 @@
 import * as files from 'node:fs';
 import { notify } from '../../src/notifications/notify.js';
 import { expect, it, vi } from 'vitest';
-import { notificationsSchema } from '../../src/notifications/notification-config.js';
+import { notificationsSchema } from '../../src/config/notification-config.js';
 import { notificationFixture as fixture } from '../fixtures/notification-fixture.js';
 import { scheduleRunner, runSchedules } from '../../src/schedules/schedule-run.js';
 

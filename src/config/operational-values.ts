@@ -2,7 +2,7 @@ import { schemaConfigError } from './config-diagnostics.js';
 import { z } from 'zod';
 import { parse } from 'yaml';
 import { configSchema, type FactoryConfig } from './config.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 type Field = { operational?: boolean; properties?: Record<string, Field>; additionalProperties?: Field };
 
@@ -14,7 +14,9 @@ export function operationalValues(config: FactoryConfig, project: string) {
   function visit(field: Field, value: unknown, path: string) {
     if (field.operational) { result[path] = value; return; }
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
-    for (const [key, child] of Object.entries(value)) {
+    const object = value as Record<string, unknown>;
+    for (const key of new Set([...Object.keys(field.properties ?? {}), ...Object.keys(object)])) {
+      const child = object[key];
       const next = field.properties?.[key] ?? field.additionalProperties;
       if (next) visit(next, child, path ? `${path}.${key}` : key);
     }

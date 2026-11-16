@@ -10,7 +10,7 @@ afterEach(() => cleanupFixtures.splice(0).forEach(cleanup => cleanup()));
 import * as ci from '../../src/ci/ci.js';
 import * as boardCi from '../../src/board/board-ci.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
-import { readBodyState, replaceBodyState, type BodyState } from '../../src/github/github-body.js';
+import { readBodyState, replaceBodyState, type BodyState } from '../../src/publication/github-body.js';
 import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
 
 export const bodyTime = '2026-11-10T20:00:00Z';

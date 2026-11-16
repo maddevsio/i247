@@ -5,8 +5,8 @@ import { readTrackedConfig } from '../../src/config/tracked-config.js';
 
 it('displays alternative stages and actions through build, inspect and ship', async () => {
   const [{ projectBoard }, { renderBoard }, { boardHtml }, ci] = await Promise.all([
-    import('../../src/board/board.js'), import('../../src/output/board.js'),
-    import('../../src/output/html-board.js'), import('../../src/ci/ci.js'),
+    import('../../src/board/board.js'), import('../../src/board/render-board.js'),
+    import('../../src/board/render-html-board.js'), import('../../src/ci/ci.js'),
   ]);
   const alternative = readTrackedConfig('tests/fixtures/workflow-no-acceptor.yaml');
   const project = boardState.config.projects.example;

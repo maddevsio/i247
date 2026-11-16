@@ -18,7 +18,15 @@
         "example": {
           "root": ".",
           "context": {},
-          "sinking": {}
+          "tasks": {
+            "stall": {}
+          },
+          "scheduling": {
+            "command": [
+              "t3"
+            ],
+            "schedules": {}
+          }
         }
       },
       "profiles": {

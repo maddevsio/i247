@@ -1,4 +1,4 @@
-import { renderCapacity } from '../../src/output/capacity.js';
+import { renderCapacity } from '../../src/capacity/render-capacity.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import { writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';

@@ -3,7 +3,7 @@ import { nativeIssueNode } from './native-pagination.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
 import { nativeValueSelection, nativeConnection, nativeCost, nativeIssueSchema, nativeReference, nativeFieldValue, type NativeIssue } from './native-schema.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { githubGraphqlPages } from '../github/github-graphql-pagination.js';
 
 const reference = 'id number url state';

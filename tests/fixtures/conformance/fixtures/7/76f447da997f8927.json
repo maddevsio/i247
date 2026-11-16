@@ -58,14 +58,6 @@
           "graphqlReserve": 1500
         }
       },
-      "deliveryQueue": {
-        "stateDirectory": ".state/delivery-queue",
-        "gitTimeoutMs": 30000,
-        "ciPollIntervalMs": 60000,
-        "ciWaitTimeoutMs": 1800000,
-        "commitAuthorName": "Project 24-7 factory",
-        "commitAuthorEmail": "factory@project-24-7.invalid"
-      },
       "githubReadiness": {
         "testFixture": true,
         "repository": "maddevsio/project-24-7",
@@ -110,7 +102,15 @@
         "scope": "Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions."
       },
       "delivery": {
-        "freshness": "head-contains-base"
+        "freshness": "head-contains-base",
+        "queue": {
+          "stateDirectory": ".state/delivery-queue",
+          "gitTimeoutMs": 30000,
+          "ciPollIntervalMs": 60000,
+          "ciWaitTimeoutMs": 1800000,
+          "commitAuthorName": "Project 24-7 factory",
+          "commitAuthorEmail": "factory@project-24-7.invalid"
+        }
       },
       "sensors": {
         "load": {

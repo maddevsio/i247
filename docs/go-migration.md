@@ -16,11 +16,21 @@ Every strongly connected component:
 
 All cycles in the top-level graph are inside the one 24-node component. Enumerating elementary paths would repeat the same architectural problem; the edge table below accounts for every internal SCC edge. The issue’s ten-domain chain was illustrative, not the complete SCC.
 
+TypeScript first cut (#675), based on `f4d60e69`: `github` now contains transport,
+accounting and request admission; publication, task and delivery adapters live with
+those domains. `config` owns the shared configuration schemas, and `output` keeps
+rendering primitives; report adapters that compose domain decisions live with their
+owners. Shared readiness types are in `model`, and process progress/locks are in
+`platform`. The organisation gate enforces downward imports for these three cut
+layers (including type imports and literal dynamic imports), without a baseline or
+exceptions. The historical graph and proposed later cuts below remain unchanged;
+this slice does not claim the remaining domains are acyclic.
+
 ## Package rules and cycle cuts
 Level 0 contains `model` (config values, task/PR/evidence DTOs; no loading or execution), `fault` (typed refusal/unknown-effect errors and exit mapping), `ports` (low-level GitHub request/response transport, process, filesystem, clock, state and output interfaces), and `command` (verb request/response and registration descriptors). These packages import only the standard library. Transport/output ports own their wire envelopes and use primitive values or byte payloads; domain DTOs stay in model and adapters perform conversion. No sibling core imports; no core package imports an adapter or CLI slice.
 From wave 0, the public executable contract is the installed `i247` resolved through PATH. Command descriptors, generated briefings, schedule invocations and process ports carry that command name, never a source-checkout executable path or runtime environment directory. Transitional TS dispatch stays private behind that installed entry point.
 
-Observed legacy assumption: both `bin/i247` and `bin/i247.mjs` currently inject the default config as `<installation>/config/i247.yaml` (the `process.argv` assignment at line 28). Replace that injection, rather than copying it into Go: the composition root parses an explicit config override and passes the invocation cwd to one `configstore` resolver. With no override, the resolver walks cwd and its parents and selects the nearest `i247.yaml`; with an override it uses that file. Missing configuration produces the configured refusal/onboarding guidance, never a fallback under the binary installation. No domain repeats this resolution or derives config/assets from the executable directory.
+Observed legacy assumption: both `bin/i247` and `bin/i247.mjs` currently inject the default config as `<installation>/i247.yaml` (the `process.argv` assignment at line 28). Replace that injection, rather than copying it into Go: the composition root parses an explicit config override and passes the invocation cwd to one `configstore` resolver. With no override, the resolver walks cwd and its parents and selects the nearest `i247.yaml`; with an override it uses that file. Missing configuration produces the configured refusal/onboarding guidance, never a fallback under the binary installation. No domain repeats this resolution or derives config/assets from the executable directory.
 
 Config discovery is a shared command bootstrap concern: `configstore` searches from cwd upwards for committed `i247.yaml`; explicit `--config` overrides discovery. Paths in the config resolve relative to its owning repository/config root, not the executable installation. Every repository owns its own config; i247’s file configures i247 only. These contracts are established in the early layout so #623 can finish installation/onboarding without rewriting every slice. The #623 default template is embedded in the binary, not copied from i247’s own operational config.
 

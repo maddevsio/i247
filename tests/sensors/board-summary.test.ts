@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
 import { boardSensor, boardBrief } from '../../src/sensors/board-summary.js';
-import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { sense, renderSense } from '../../src/sensors/sense.js';
 
 it('summarizes only open tasks, all open PRs and configured state labels from the bulk board', async () => {
@@ -9,7 +9,7 @@ it('summarizes only open tasks, all open PRs and configured state labels from th
     import('../../src/config/tracked-config.js'), import('../../src/ci/ci.js'), import('../fixtures/fixture.js'),
   ]);
   const project = boardState.config.projects.example;
-  const tracked = configOwner.readTrackedConfig('config/i247.yaml').projects.i247;
+  const tracked = configOwner.readTrackedConfig('i247.yaml').projects.i247;
   project.workflow = tracked.workflow;
   project.githubReadiness!.decisions = tracked.githubReadiness!.decisions;
   project.policy.taskReadyLabel = 'Ready-now';

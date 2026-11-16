@@ -67,7 +67,7 @@ describe('task brief', () => {
     expect(brief(input).advisory).toMatchObject({ conflicts: { state: 'unknown' }, admission: { state: 'unknown' } });
   });
   it('quotes apostrophes in the selected context', () => {
-    const output = taskBrief(status(), { project: "owner's", config: 'config/i247.yaml' });
+    const output = taskBrief(status(), { project: "owner's", config: 'i247.yaml' });
     expect(output.fullCommand).toContain("--project 'owner'\\''s'");
   });
   it('keeps full essential facts for the renderer to shorten', () => {

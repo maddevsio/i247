@@ -1,4 +1,4 @@
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 export function priorityOptions(priorities: (string | { name: string; option?: string })[]) {
   const defaults: Record<string, string> = { critical: 'Urgent', high: 'High', medium: 'Medium', low: 'Low' };

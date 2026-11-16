@@ -1,7 +1,7 @@
 import { run, verbState, data } from '../fixtures/task-verb-fixture.js';
 import { prStatus } from '../../src/pr/pr-readiness.js';
 import { observePr } from '../../src/pr/pr-observation.js';
-import { renderTask } from '../../src/output/task-status.js';
+import { renderTask } from '../../src/task/render-task-status.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as fs from 'node:fs';
 import { parse } from 'yaml';
@@ -29,7 +29,7 @@ import * as carryover from '../../src/config/decision-carryover.js';
 import * as workflowApi from '../../src/config/workflow.js';
 import { projectTaskStatus } from '../../src/task/task-status.js';
 import { taskCandidate } from '../../src/task/task-candidate.js';
-import * as decisions from '../../src/config/decisions.js';
+import * as decisions from '../../src/publication/decisions.js';
 
 it('runs the alternative installation from build through inspect to verified delivery', () => {
   const { f, builder, lead } = alternative();
@@ -73,7 +73,7 @@ function staleBaseCandidate(reviewed: boolean) {
   }
   f.ciSpy.mockReturnValue({ ...data.nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
   const settings = readinessForIssue({ ...f.config.projects.example.githubReadiness!, workflow: workflowApi.readWorkflow(f.config, f.config.projects.example) }, 8);
-  settings.delivery = { freshness: 'merge-result' };
+  settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
   return taskCandidate(settings, projectTaskStatus(settings, 8), f.config);
 }
 

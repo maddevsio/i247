@@ -1,7 +1,7 @@
 import type { FactoryConfig } from '../config/config.js';
 import type { SendDriver } from '../schedules/schedule-driver.js';
 import type { z } from 'zod';
-import type { notificationEvent } from './notification-config.js';
+import type { notificationEvent } from '../config/notification-config.js';
 import { telegramDriver } from './telegram-driver.js';
 
 type Event = z.infer<typeof notificationEvent>;

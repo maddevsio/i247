@@ -1,4 +1,4 @@
-import type { BodyState } from '../github/github-body.js';
+import type { BodyState } from '../publication/github-body.js';
 
 /** Assignment references preserve identity without repeating long session strings. */
 export function compactCommands(state: BodyState) {

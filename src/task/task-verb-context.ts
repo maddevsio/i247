@@ -3,12 +3,12 @@ import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { validateNotesLength } from '../config/decision-notes.js';
-import * as decisionPolicy from '../config/decisions.js';
-import * as bodyState from '../github/github-body.js';
+import * as decisionPolicy from '../publication/decisions.js';
+import * as bodyState from '../publication/github-body.js';
 import * as githubObservation from '../pr/pr-observation.js';
 import * as publicationState from '../publication/publication-state.js';
 import { admissionRefusal } from './task-state.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import { positive, type ActiveVerbInput } from './task-verb-input.js';
 
@@ -27,7 +27,7 @@ function verbProject(config: FactoryConfig, actor: Actor, input: ActiveVerbInput
   if (!contract) throw new Error('Project has no GitHub BODY contract');
   const project = config.projects[input.projectId];
   if (input.command === 'review' || input.command === 'decide') validateNotesLength(input.notes, project.policy.decisionNotesCharacters);
-  const settings = githubObservation.readinessForIssue({ ...contract, workflow: readWorkflow(config, project), root: project.root, policy: project.policy, sinking: project.sinking }, input.issue);
+  const settings = githubObservation.readinessForIssue({ ...contract, workflow: readWorkflow(config, project), root: project.root, policy: project.policy, sinking: project.tasks.stall }, input.issue);
   const policies = decisionPolicy.decisionsFor(settings);
   const purposes = Object.keys(policies).filter(p => policies[p].roles.includes(actor.role));
   const selected = input.command === 'review' ? 'review' : input.command === 'decide' ? input.purpose : undefined;

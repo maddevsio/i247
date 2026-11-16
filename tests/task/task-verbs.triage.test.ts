@@ -1,9 +1,9 @@
 import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { run, verbState, data } from '../fixtures/task-verb-fixture.js';
-import { readBodyState } from '../../src/github/github-body.js';
+import { readBodyState } from '../../src/publication/github-body.js';
 import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
-import { renderTask } from '../../src/output/task-status.js';
+import { renderTask } from '../../src/task/render-task-status.js';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -76,9 +76,9 @@ it('projects exactly one status signal without adding transport reads and suppre
   const second = verbState.f.calls.length;
   const sinking = projectTaskStatus(settings, 8, now + 6 * 3600000);
   expect(verbState.f.calls.length - second).toBe(count);
-  expect(renderTask(quiet, { project: 'example', config: 'fixture' })).not.toContain('⚠ sinking');
-  expect(renderTask(sinking, { project: 'example', config: 'fixture' }).match(/⚠ sinking/g)).toHaveLength(1);
-  expect(taskStatusMarkdown(sinking).split('<details>')[0].match(/⚠ sinking/g)).toHaveLength(1);
+  expect(renderTask(quiet, { project: 'example', config: 'fixture' })).not.toContain('⚠ stalled');
+  expect(renderTask(sinking, { project: 'example', config: 'fixture' }).match(/⚠ stalled/g)).toHaveLength(1);
+  expect(taskStatusMarkdown(sinking).split('<details>')[0].match(/⚠ stalled/g)).toHaveLength(1);
   verbState.f.issues.get(8)!.state = 'closed';
   expect(projectTaskStatus(settings, 8, now + 7 * 3600000).sinking).toBeNull();
 });

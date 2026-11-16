@@ -1,6 +1,6 @@
 import * as contract from '../../src/ci/ci-dispatch-contract.js';
-import * as artifacts from '../../src/github/github-merge-result.js';
-import { withQuietProgress } from '../../src/cli/command-progress.js';
+import * as artifacts from '../../src/publication/github-merge-result.js';
+import { withQuietProgress } from '../../src/platform/command-progress.js';
 import { nativeGithubFixture } from '../fixtures/native-github-fixture.js';
 import { setNativePriority } from '../fixtures/native-fixture.js';
 import * as policy from '../../src/ci/ci-priority.js';
@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.spyOn(contract, 'dispatchContractGuidance').mockReturnValue(null);
   vi.useFakeTimers(); vi.setSystemTime(new Date(green.observed_at));
   temp = temporaryDirectory('queue-ci-'); config = configuration(); config.projects.example.root = temp.path; vi.stubEnv('XDG_CACHE_HOME', temp.path);
-  Object.assign(config.projects.example.deliveryQueue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 250 });
+  Object.assign(config.projects.example.delivery.queue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 250 });
   vi.mocked(fs.writeFileSync).mockImplementation(actualFs.writeFileSync);
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(green);

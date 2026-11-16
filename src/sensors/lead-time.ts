@@ -2,7 +2,7 @@ import { leadTimeFacts } from './lead-time-facts.js';
 import { median } from './timing-summary.js';
 import { z } from 'zod';
 import { github } from '../pr/pr-observation.js';
-import { readBodyState } from '../github/github-body.js';
+import { readBodyState } from '../publication/github-body.js';
 import type { FactoryConfig } from '../config/config.js';
 
 const elapsed = (start: string | null, end: string | null) => start && end && Date.parse(end) >= Date.parse(start) ? Date.parse(end) - Date.parse(start) : null;
