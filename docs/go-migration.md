@@ -16,6 +16,16 @@ Every strongly connected component:
 
 All cycles in the top-level graph are inside the one 24-node component. Enumerating elementary paths would repeat the same architectural problem; the edge table below accounts for every internal SCC edge. The issue’s ten-domain chain was illustrative, not the complete SCC.
 
+TypeScript first cut (#675), based on `f4d60e69`: `github` now contains transport,
+accounting and request admission; publication, task and delivery adapters live with
+those domains. `config` owns the shared configuration schemas, and `output` keeps
+rendering primitives; report adapters that compose domain decisions live with their
+owners. Shared readiness types are in `model`, and process progress/locks are in
+`platform`. The organisation gate enforces downward imports for these three cut
+layers (including type imports and literal dynamic imports), without a baseline or
+exceptions. The historical graph and proposed later cuts below remain unchanged;
+this slice does not claim the remaining domains are acyclic.
+
 ## Package rules and cycle cuts
 Level 0 contains `model` (config values, task/PR/evidence DTOs; no loading or execution), `fault` (typed refusal/unknown-effect errors and exit mapping), `ports` (low-level GitHub request/response transport, process, filesystem, clock, state and output interfaces), and `command` (verb request/response and registration descriptors). These packages import only the standard library. Transport/output ports own their wire envelopes and use primitive values or byte payloads; domain DTOs stay in model and adapters perform conversion. No sibling core imports; no core package imports an adapter or CLI slice.
 From wave 0, the public executable contract is the installed `i247` resolved through PATH. Command descriptors, generated briefings, schedule invocations and process ports carry that command name, never a source-checkout executable path or runtime environment directory. Transitional TS dispatch stays private behind that installed entry point.

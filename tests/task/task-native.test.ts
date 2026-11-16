@@ -5,7 +5,7 @@ import { taskNativeIntent, taskNativeKey, publishTaskNative, prepareTaskNative, 
 import { configuration } from '../fixtures/fixture.js';
 import { catalogFixture, nativeFixture, nativePage, nativeProcess, nativeRate, nativeProjectFixture } from '../fixtures/native-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { acquireLock } from '../../src/runtime/node-lock.js';
+import { acquireLock } from '../../src/platform/node-lock.js';
 
 it('resolves only explicit native switches, including clear versus preserve, with stable retry keys', () => {
   const process = nativeProcess(query => ({ repository: { issue: nativeFixture(Number(/issue\(number:(\d+)\)/.exec(query)![1])) }, rateLimit: nativeRate }));

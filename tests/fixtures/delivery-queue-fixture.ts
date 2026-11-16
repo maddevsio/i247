@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { deliverQueue } from '../../src/delivery/deliver-queue.js';
-import { readBodyState, replaceBodyState, type BodyState } from '../../src/github/github-body.js';
+import { readBodyState, replaceBodyState, type BodyState } from '../../src/publication/github-body.js';
 import { actors, candidateSha, configuration, nativeCiEvidence } from './fixture.js';
 import { bodyTime, canonicalState, canonicalText, taskUrl } from './github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';

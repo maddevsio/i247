@@ -1,4 +1,4 @@
-import { githubUpdateInput, githubDecisionInput, updateGithubTask, recordGithubDecision } from '../github/github-update.js';
+import { githubUpdateInput, githubDecisionInput, updateGithubTask, recordGithubDecision } from '../task/github-update.js';
 import type { z } from 'zod';
 import type { Capability, FactoryConfig } from '../config/config.js';
 import type { Actor } from '../config/authorization.js';

@@ -1,7 +1,7 @@
 import type { Actor } from '../config/authorization.js';
 import { ciActionableBrief } from '../ci/ci-brief.js';
 import { ciNext, ciSnapshot } from '../ci/ci.js';
-import * as issueWriter from '../github/issue-writer.js';
+import * as issueWriter from '../publication/issue-writer.js';
 import { observeCheckedPr } from './pr-candidate-observation.js';
 import { observeCi } from './pr-ci-observation.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';

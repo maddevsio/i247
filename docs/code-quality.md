@@ -103,7 +103,12 @@ Task hierarchy and priority now use native GitHub fields; see
 
 The organisation gate runs in both `make quick` and `make check`. Source domains
 live below `src/`; `.organisation.json` lists permitted top-level entry points and
-sets the maximum immediate file count per directory (64). Tests mirror source
+sets the maximum immediate file count per directory (64). The gate also enforces import direction for the completed `github`, `config` and
+`output` cuts: transport depends on shared model/platform code, config may also use
+transport, and output may also use config. Domain report/publication adapters live
+above these layers. Static imports, re-exports, type imports and literal dynamic
+imports follow the same rule, without exceptions or a baseline.
+Tests mirror source
 paths: `tests/task/task-status.test.ts` owns `src/task/task-status.ts`, and
 `task-status.requirements.test.ts` is a named variant of that same owner. Shared
 helpers and data live in `tests/fixtures/`. Every test must name an existing source

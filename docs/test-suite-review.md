@@ -409,7 +409,7 @@ The table records the baseline population, including files merged by this change
 | `tests/task/task-new.task-native-command.test.ts` | 7 | 917 |
 | `tests/task/task-new.test.ts` | 11 | 1113 |
 | `tests/task/task-observation.task-status-requirements.test.ts` | 7 | 479 |
-| `tests/task/task-priority.test.ts` | 2 | 77 |
+| `tests/config/task-priority.test.ts` | 2 | 77 |
 | `tests/task/task-status.checkpoint.test.ts` | 5 | 874 |
 | `tests/task/task-status.test.ts` | 8 | 431 |
 | `tests/task/task-template.quick-policy.test.ts` | 1 | 80 |

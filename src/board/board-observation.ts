@@ -1,4 +1,4 @@
-import { commandPhase } from '../cli/command-progress.js';
+import { commandPhase } from '../platform/command-progress.js';
 import * as aliases from '../github/repository-alias.js';
 import { z } from 'zod';
 import { githubGraphqlRequest as observeGraphql } from '../github/github-graphql.js';

@@ -4,7 +4,7 @@ import { outputFormats } from './cli-formats.js';
 import { schemaFlags } from './command-schema.js';
 import { commandCatalog } from './command-catalog.js';
 import * as stageHelp from './stage-help.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Parameter names live with the verb catalog; execution retains owning validators. */
 export function helpCatalog(values: Record<string, string | boolean | undefined>) {

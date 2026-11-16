@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { ciSnapshot } from '../ci/ci.js';
 import { baseBehind, github, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { projectTaskStatus } from './task-status.js';
-import { decisionsFor } from '../config/decisions.js';
+import { decisionsFor } from '../publication/decisions.js';
 import { verdictText } from '../output/status-summary.js';
 
 import type { FactoryConfig } from '../config/config.js';

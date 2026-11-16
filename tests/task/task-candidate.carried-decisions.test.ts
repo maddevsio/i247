@@ -3,11 +3,11 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { githubFixture, bodyTime } from '../fixtures/github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from '../fixtures/fixture.js';
 import { taskCandidate } from '../../src/task/task-candidate.js';
-import { resolvedDecision } from '../../src/config/decisions.js';
+import { resolvedDecision } from '../../src/publication/decisions.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
 import { prStatus } from '../../src/pr/pr-status.js';
 import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
-import { renderTask } from '../../src/output/task-status.js';
+import { renderTask } from '../../src/task/render-task-status.js';
 import { deliverCandidate } from '../../src/cli/verb-publication.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
@@ -107,7 +107,7 @@ function failGit() {
 }
 it('shows current-head review and acceptance from the factory cwd even when carry-over Git fails', async () => {
   const configFile = await import('../../src/config/config-file.js');
-  const { runGithubCommand } = await import('../../src/github/github-cli.js');
+  const { runGithubCommand } = await import('../../src/cli/github-cli.js');
   const root = '/path/to/notetaker';
   expect(root).not.toBe(process.cwd());
   f.config.projects.notetaker = { ...f.config.projects.example, root };

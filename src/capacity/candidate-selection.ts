@@ -1,5 +1,5 @@
 import type { ThrottleBucket } from '../throttle/throttle-evaluate.js';
-import type { ThrottleReason } from '../throttle/throttle-schema.js';
+import type { ThrottleReason } from '../config/throttle-schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { CapacitySnapshot } from './capacity-schema.js';
 import { candidateBuckets } from './candidate-buckets.js';

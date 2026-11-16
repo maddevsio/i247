@@ -9,7 +9,7 @@ import { GithubRateLimit } from '../github/github-process.js';
 import { readinessForIssue } from '../pr/pr-observation.js';
 import * as queueCiOwner from '../ci/queue-ci.js';
 import { runTaskVerb } from '../task/task-verbs.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import * as queuePreparation from './delivery-queue-candidate.js';
 import { queueContext } from './delivery-queue-context.js';

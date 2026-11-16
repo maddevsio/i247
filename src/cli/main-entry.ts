@@ -3,7 +3,7 @@ import { GithubTransient } from '../github/github-limit-error.js';
 import { ZodError } from 'zod';
 import { withGithubCommand, GithubRateLimit } from '../github/github-process.js';
 import { runCli } from './cli.js';
-import { GithubReserve, VerbRefusal } from './verb-refusal.js';
+import { GithubReserve, VerbRefusal } from '../model/verb-refusal.js';
 
 export async function runMain(args: string[], entry: string) {
   await withGithubCommand(async () => {

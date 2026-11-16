@@ -5,7 +5,7 @@ const fixtureFile = fixtureConfigFile();
 afterAll(fixtureFile.remove);
 import { expect, it, vi, beforeEach } from 'vitest';
 import * as rendering from '../../src/output/text.js';
-import * as capacityOutput from '../../src/output/capacity.js';
+import * as capacityOutput from '../../src/capacity/render-capacity.js';
 import * as helpOutput from '../../src/output/command-help.js';
 import { commandHelp } from '../../src/cli/command-catalog.js';
 import * as childProcess from 'node:child_process';
@@ -20,7 +20,7 @@ async function taskView(fixture: ReturnType<typeof githubFixture>) {
   const observer = await import('../../src/pr/pr-observation.js');
   const settings = observer.readinessForIssue(fixture.config.projects.example.githubReadiness!, 8);
   const status = (await import('../../src/task/task-status.js')).projectTaskStatus(settings, 8);
-  const { renderTask } = await import('../../src/output/task-status.js');
+  const { renderTask } = await import('../../src/task/render-task-status.js');
   return { observer, settings, status, renderTask };
 }
 
@@ -102,14 +102,14 @@ it('keeps PR blockers and CI diagnostics plus their next actions when their fiel
   pr.rows[0].status = '❌ failed ' + long;
   pr.rows[0].next = long;
   pr.next = long;
-  const output = (await import('../../src/output/pr-status.js')).renderPr(pr, null);
+  const output = (await import('../../src/pr/render-pr-status.js')).renderPr(pr, null);
   expect(output).toContain('SCOPE: ❌ failed ');
   expect(output).toContain(' · next: ' + short);
   expect(output.trim().split('\n').at(-1)).toBe('next: ' + short);
   const snapshot = { ...nativeCiEvidence(), status: 'failure' as const };
   const next = (await import('../../src/ci/ci.js')).ciNext(snapshot, 'feature', '17');
   const brief = { ...(await import('../../src/ci/ci-brief.js')).ciActionableBrief(snapshot, next), diagnostic: long, next: long };
-  const ci = (await import('../../src/output/ci-status.js')).renderCi({ ...snapshot, brief, next });
+  const ci = (await import('../../src/ci/render-ci-status.js')).renderCi({ ...snapshot, brief, next });
   expect(ci).toContain('diagnostic: ' + long);
   expect(ci.trim().split('\n').at(-1)).toBe('next: ' + short);
   expect(pr.rows[0].next).toBe(long);
@@ -140,7 +140,7 @@ it('renders deterministic aliases for canonical, historical and reviewer identit
   const pr = (await import('../../src/pr/pr-status.js')).prStatus(settings, observer.observePr(settings, 17));
   pr.rows[0].verdict = 'blocked';
   pr.rows[0].owner = `reviewer / ${reviewer}`; pr.next = `${worker} waits for ${reviewer}; historical-thread stopped`;
-  const rendered = (await import('../../src/output/pr-status.js')).renderPr(pr, state);
+  const rendered = (await import('../../src/pr/render-pr-status.js')).renderPr(pr, state);
   for (const raw of [worker, reviewer, 'historical-thread']) expect(rendered).not.toContain(raw);
   for (const alias of ['implementer-8-c2', 'reviewer-8-c2', 'implementer-8']) expect(rendered).toContain(alias);
   expect(pr.owner).toBe(worker);
@@ -150,7 +150,7 @@ it('keeps identity aliases stable across briefing, Make defaults and verb text a
   const config = configuration();
   const context = JSON.parse((await import('../../src/bootstrap/bootstrap.js')).startupContext(config, 'coordinator', 'example'));
   expect(context.threadTitles).toContain('--issue N --next-alias <role>');
-  const briefing = (await import('../../src/output/briefing.js')).renderBriefingDetails(JSON.stringify(context));
+  const briefing = (await import('../../src/bootstrap/render-briefing.js')).renderBriefingDetails(JSON.stringify(context));
   for (const field of ['language: en', 'artifacts: Write issues', 'taskTemplate: .github/ISSUE_TEMPLATE/task.md', 'thread_titles:', 'i247 task-assign', 'taskCreation: Create tasks only with', 'i247 task-new']) expect(briefing).toContain(field);
   for (const field of ['validation.local:', 'validation.ci:', 'validation.failure:']) expect(briefing).not.toContain(field);
   expect(context.commands.map((c: {command:string}) => c.command)).toEqual(expect.arrayContaining(['i247 task-assign', 'i247 task-release', 'i247 deliver']));
@@ -160,7 +160,7 @@ it('keeps identity aliases stable across briefing, Make defaults and verb text a
   expect(new Set(outputs).size).toBe(1);
   expect(outputs[0]).not.toContain('builder');
   expect(outputs[0]).toContain('implementer-8');
-  const identities = (await import('../../src/output/agent-identity.js')).aliasText(8, [{ role: 'implementer', workCycle: 1, owner: '', sessionId: '' }]);
+  const identities = (await import('../../src/bootstrap/render-agent-identity.js')).aliasText(8, [{ role: 'implementer', workCycle: 1, owner: '', sessionId: '' }]);
   expect(identities('No known identity')).toBe('No known identity');
 });
 
@@ -189,7 +189,7 @@ it('does not invent a thread link for an unbound owner and renders unassigned PR
   const unassigned = (await import('../../src/task/task-status.js')).projectTaskStatus(settings, 8);
   expect(render(unassigned, { project: 'example', config: 'config.yaml' })).toContain('owner Unassigned');
   const pr = (await import('../../src/pr/pr-status.js')).prStatus(settings, observation.observePr(settings, 17));
-  expect((await import('../../src/output/pr-status.js')).renderPr(pr, state)).toContain('Unknown — no current canonical owner');
+  expect((await import('../../src/pr/render-pr-status.js')).renderPr(pr, state)).toContain('Unknown — no current canonical owner');
 });
 
 it('shows every quota window on one provider line with concise duration, reset and credit facts', () => {
@@ -219,7 +219,7 @@ it('shows every quota window on one provider line with concise duration, reset a
 
 it('keeps verdict distinctions and configured criterion labels without claiming unobserved task CI', async () => {
   const { verdictText } = await import('../../src/output/status-summary.js');
-  const { renderPr } = await import('../../src/output/pr-status.js');
+  const { renderPr } = await import('../../src/pr/render-pr-status.js');
   const { prStatus } = await import('../../src/pr/pr-status.js');
   expect(['passed', 'failed', 'unknown', 'blocked', 'pending'].map(verdictText)).toEqual(['✅', '❌', '❔ missing', '❔ blocked', '❔ pending']);
   const f = githubFixture();

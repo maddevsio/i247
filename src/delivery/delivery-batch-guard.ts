@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { github, observePr, readinessForIssue } from '../pr/pr-observation.js';
 import { requireQueueEvidence } from './delivery-queue-readiness.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import type { QueueContext } from './delivery-queue-context.js';
 import type { BatchCandidate } from './delivery-batch-candidate.js';
 

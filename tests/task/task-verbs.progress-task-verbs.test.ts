@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runTaskVerb } from '../../src/task/task-verbs.ts';
-import { commandWaiting } from '../../src/cli/command-progress.ts';
+import { commandWaiting } from '../../src/platform/command-progress.ts';
 import * as context from '../../src/task/task-verb-context.ts';
 import { configuration } from '../fixtures/fixture.ts';
 

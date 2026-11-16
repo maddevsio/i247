@@ -32,7 +32,7 @@ it('prints expected refusals on one stderr line with exit 2 and preserves unexpe
 
 it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 on one stderr line', async mode => {
   vi.resetModules();
-  const { readBodyState, replaceBodyState, metadataStart, metadataEnd } = await import('../../src/github/github-body.js');
+  const { readBodyState, replaceBodyState, metadataStart, metadataEnd } = await import('../../src/publication/github-body.js');
   const { runCli } = await import('../../src/cli/cli.js');
   const large = 'x'.repeat(65537);
   const state = canonicalState();
@@ -57,7 +57,7 @@ it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 o
   expect(process.exitCode).toBe(2);
 });
 async function entryFailure(expected: string) {
-  const { GithubReserve, VerbRefusal } = await import('../../src/cli/verb-refusal.js');
+  const { GithubReserve, VerbRefusal } = await import('../../src/model/verb-refusal.js');
   const { runCli } = await import('../../src/cli/cli.js');
   const { GithubRateLimit } = await import('../../src/github/github-process.js');
   const { z } = await import('zod');

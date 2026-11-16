@@ -6,7 +6,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { withResetStore, type ResetLedger } from './capacity-reset-store.js';
 import { prepareReset } from './capacity-reset-plan.js';
 import { readClaudeReset } from './claude-reset.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 const outcomeSchema = z.object({ outcome: z.enum(['reset', 'nothingToReset', 'noCredit', 'alreadyRedeemed']) });
 type Attempt = ResetLedger['attempts'][number];

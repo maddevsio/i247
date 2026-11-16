@@ -1,17 +1,17 @@
 import * as adrOwner from '../adr/adr-project.js';
 import { briefingRules } from '../bootstrap/briefing-rules.js';
-import * as githubContext from '../github/github-cli-context.js';
+import * as githubContext from './github-cli-context.js';
 import * as taskStatus from '../task/task-status.js';
-import { renderBriefingSection } from '../output/briefing.js';
+import { renderBriefingSection } from '../bootstrap/render-briefing.js';
 import * as boardOwner from '../board/board.js';
 import { throttleBoard } from '../throttle/throttle-board.js';
 import { startupContext } from '../bootstrap/bootstrap.js';
 import * as commands from './command-catalog.js';
 import { loadConfig } from '../config/config-file.js';
 export { showHandover } from './cli-handover.js';
-import { renderBoard } from '../output/board.js';
-import * as cliOutput from '../output/cli.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { renderBoard } from '../board/render-board.js';
+import * as cliOutput from './render-cli.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import * as sensors from '../sensors/sensor-alerts.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
