@@ -1,7 +1,7 @@
 import type { FactoryConfig } from '../config/config.js';
 import { resolveHumanContact } from '../config/human-contact.js';
 import { sessionAlias } from '../bootstrap/session-alias.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { scheduleStore } from '../schedules/schedule-store.js';
 import type { SendDriver } from '../schedules/schedule-driver.js';
 import { notificationDriver } from './notification-driver.js';

@@ -2,10 +2,10 @@ import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
-import { readBodyState } from '../github/github-body.js';
+import { readBodyState } from '../publication/github-body.js';
 import { github, readinessForIssue } from '../pr/pr-observation.js';
 import { taskCheckout } from './task-checkout.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Cleanup uses an ownership-bound checkout receipt and an explicitly retryable plan. */
 export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: string, issue: number, checkout?: string) {

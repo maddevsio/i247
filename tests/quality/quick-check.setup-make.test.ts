@@ -7,11 +7,11 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 it('installs once for missing or stale dependencies, keeps stdout clean and retries failed installs', () => {
   const temp = temporaryDirectory('setup-make-');
   try {
-    for (const directory of ['cli', 'runtime', 'github', 'ci', 'quality']) mkdirSync(join(temp.path, 'src', directory), { recursive: true });
+    for (const directory of ['cli', 'runtime', 'github', 'ci', 'quality', 'platform', 'model']) mkdirSync(join(temp.path, 'src', directory), { recursive: true });
     copyFileSync('Makefile', join(temp.path, 'Makefile'));
     mkdirSync(join(temp.path, 'scripts'));
     mkdirSync(join(temp.path, 'src'), { recursive: true });
-    for (const name of ['runtime/cli-command', 'runtime/progress-wait', 'cli/command-progress-context', 'cli/command-progress-wait', 'cli/command-progress', 'runtime/progress-process', 'runtime/progress-process-main', 'runtime/install-dependencies', 'runtime/install-dependencies-main', 'github/github-auth-main', 'github/github-native', 'github/github-accounting', 'github/github-request', 'github/github-limits', 'github/github-limits-state', 'runtime/storage-path', 'github/github-limits-policy', 'github/github-limit-response', 'github/github-limit-error', 'cli/verb-refusal', 'runtime/node-lock']) copyFileSync('src/' + name + '.ts', join(temp.path, 'src', name + '.ts'));
+    for (const name of ['runtime/cli-command', 'platform/progress-wait', 'platform/command-progress-context', 'platform/command-progress-wait', 'platform/command-progress', 'runtime/progress-process', 'runtime/progress-process-main', 'runtime/install-dependencies', 'runtime/install-dependencies-main', 'github/github-auth-main', 'github/github-native', 'github/github-accounting', 'github/github-request', 'github/github-limits', 'github/github-limits-state', 'platform/storage-path', 'github/github-limits-policy', 'github/github-limit-response', 'github/github-limit-error', 'model/verb-refusal', 'platform/node-lock']) copyFileSync('src/' + name + '.ts', join(temp.path, 'src', name + '.ts'));
     for (const script of ['install-dependencies', 'check-prerequisites']) copyFileSync(`scripts/${script}.sh`, join(temp.path, `scripts/${script}.sh`));
     for (const file of ['package.json', 'package-lock.json']) writeFileSync(join(temp.path, file), '{"type":"module"}');
     const bin = join(temp.path, 'bin');

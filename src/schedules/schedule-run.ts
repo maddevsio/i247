@@ -1,7 +1,7 @@
 import { compactDigest } from '../notifications/compact-digest.js';
 import { scheduleThread, scheduleDriver } from './schedule-routing.js';
 import type { FactoryConfig } from '../config/config.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { sense } from '../sensors/sense.js';
 import { type SendDriver, type DigestMessage } from './schedule-driver.js';
 import { scheduleComparison } from './schedule-comparison.js';

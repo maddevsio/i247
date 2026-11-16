@@ -4,7 +4,7 @@ import { ciOccupancy } from './ci-occupancy.js';
 import * as aliases from '../github/repository-alias.js';
 import { githubExec } from '../github/github-process.js';
 import type { FactoryConfig } from '../config/config.js';
-import { rankedPriorities } from '../task/task-priority.js';
+import { rankedPriorities } from '../config/task-priority.js';
 import { github, githubPages } from '../pr/pr-observation.js';
 import { ciSnapshot } from './ci.js';
 

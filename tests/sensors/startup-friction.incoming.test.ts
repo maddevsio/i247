@@ -38,7 +38,7 @@ it('reads the scheduling coordinator for the built-in and follows thread changes
   const { configuration } = await import('../fixtures/config-fixture.js');
   const { sense } = await import('../../src/sensors/sense.js');
   const config = configuration();
-  const { schedulingSchema } = await import('../../src/schedules/schedule-config.js');
+  const { schedulingSchema } = await import('../../src/config/schedule-config.js');
   config.projects.example.scheduling = schedulingSchema.parse({ command: ['/path/t3', 'prefix'], threads: { coordinator: 'first' }, schedules: {} });
   for (const thread of ['first', 'replacement']) {
     config.projects.example.scheduling!.threads.coordinator = thread;

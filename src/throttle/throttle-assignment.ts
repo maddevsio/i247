@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import type { Update } from '../github/github-update-input.js';
-import { currentResult, pendingPublications, readBodyState } from '../github/github-body.js';
-import { requirements } from '../github/github-requirements.js';
+import type { Update } from '../task/github-update-input.js';
+import { currentResult, pendingPublications, readBodyState } from '../publication/github-body.js';
+import { requirements } from '../publication/github-requirements.js';
 import { githubPages } from '../pr/pr-observation.js';
 import { readThrottleLedger, saveThrottleLedger, type ThrottleLedger } from './throttle-ledger.js';
 import { requireThrottle, throttleKey } from './throttle-runtime.js';

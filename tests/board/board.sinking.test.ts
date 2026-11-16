@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { boardState, issue, owned } from '../fixtures/board-fixture.js';
 import { projectBoard } from '../../src/board/board.js';
-import { renderBoard } from '../../src/output/board.js';
+import { renderBoard } from '../../src/board/render-board.js';
 import { bodyTime } from '../fixtures/github-fixture.js';
 
 it('shows one signal per sinking task and one procedure for the whole board without extra reads', () => {

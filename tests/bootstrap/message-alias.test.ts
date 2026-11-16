@@ -1,7 +1,7 @@
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { alias } from '../../src/bootstrap/message-alias.js';
 import { nextAssignmentAlias } from '../../src/bootstrap/agent-alias.js';
-import { renderBriefingDetails } from '../../src/output/briefing.js';
+import { renderBriefingDetails } from '../../src/bootstrap/render-briefing.js';
 import { parseConfig } from '../../src/config/config.js';
 import { expect, it } from 'vitest';
 import { configuration } from '../fixtures/fixture.js';

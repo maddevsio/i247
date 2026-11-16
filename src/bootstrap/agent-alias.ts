@@ -1,4 +1,4 @@
-import type { BodyState } from '../github/github-body.js';
+import type { BodyState } from '../publication/github-body.js';
 /** Public agent identity is stable within the issue's work cycle. */
 export function agentAlias(role: string, issue: number, cycle: number, ordinal = 1) {
   return `${role}-${issue}${cycle > 1 ? `-c${cycle}` : ''}${ordinal > 1 ? `-${ordinal}` : ''}`;

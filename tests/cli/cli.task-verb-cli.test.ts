@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import * as ownerCli from '../../src/cli/cli.js';
 import * as ownerTaskCheckout from '../../src/task/task-checkout.js';
 import * as ownerTaskVerbs from '../../src/task/task-verbs.js';
-import * as ownerVerbRefusal from '../../src/cli/verb-refusal.js';
+import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 

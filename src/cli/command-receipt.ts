@@ -1,8 +1,8 @@
 import { storedCommand } from './command-storage.js';
-import { AdmissionBusy } from './verb-refusal.js';
+import { AdmissionBusy } from '../model/verb-refusal.js';
 import { createHash } from 'node:crypto';
 import type { Actor } from '../config/authorization.js';
-import type { BodyState } from '../github/github-body.js';
+import type { BodyState } from '../publication/github-body.js';
 
 type Receipt = BodyState['requests'][number];
 

@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { builtinSensors } from './builtin-sensors.js';
 import { sensorProcess } from './sensor-process.js';
-import { sensorConfigSchema, type SensorConfig } from './sensor-config.js';
+import { sensorConfigSchema, type SensorConfig } from '../config/sensor-config.js';
 
 import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 

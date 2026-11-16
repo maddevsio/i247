@@ -1,14 +1,14 @@
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { releaseTaskCheckouts } from './task-checkout.js';
-import { requireWorkflowRole } from '../config/workflow-admission.js';
-import * as decisionAssignment from '../github/github-decision-assignment.js';
+import { requireWorkflowRole } from '../publication/workflow-admission.js';
+import * as decisionAssignment from './github-decision-assignment.js';
 import type { VerbContext } from './task-verb-context.js';
 import { githubGraphqlQuota } from '../github/github-graphql.js';
 
 import { nextAssignmentAlias } from '../bootstrap/agent-alias.js';
 import type { FactoryConfig } from '../config/config.js';
 import * as githubProcess from '../github/github-process.js';
-import { GithubReserve, VerbRefusal } from '../cli/verb-refusal.js';
+import { GithubReserve, VerbRefusal } from '../model/verb-refusal.js';
 
 import type { OwnedVerbInput } from './task-verb-input.js';
 import type { ReceiptContext } from './task-verb-receipt.js';

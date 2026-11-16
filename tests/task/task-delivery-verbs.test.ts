@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vitest';
 import * as ownerCli from '../../src/cli/cli.js';
 import * as ownerCommandReceipt from '../../src/cli/command-receipt.js';
 import * as ownerTaskObservation from '../../src/task/task-observation.js';
-import * as ownerVerbRefusal from '../../src/cli/verb-refusal.js';
+import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 
 const fixtureFile = scopedConfigFile();
 

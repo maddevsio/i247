@@ -1,4 +1,4 @@
-import { resolvePolicies } from '../policy/resolve.js';
+import { resolvePolicies } from '../config/policy-resolve.js';
 import { defaultPrProseLimits } from '../config/pr-prose-limits.js';
 import type { FactoryConfig } from '../config/config.js';
 import { startupInputs } from './bootstrap-project.js';

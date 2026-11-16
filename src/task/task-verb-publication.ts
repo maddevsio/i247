@@ -2,12 +2,12 @@ import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import { releaseTaskCheckouts } from './task-checkout.js';
 import { triageNotification } from './task-sinking.js';
 import { z } from 'zod';
-import { currentDecision, readBodyState } from '../github/github-body.js';
-import { finishGithubCommand, recordGithubDecision, updateGithubTask } from '../github/github-update.js';
+import { currentDecision, readBodyState } from '../publication/github-body.js';
+import { finishGithubCommand, recordGithubDecision, updateGithubTask } from './github-update.js';
 import { github, verifyBodyWriter } from '../pr/pr-observation.js';
 import { prStatus, type PublicationObservations } from '../pr/pr-status.js';
 import { publishReviewComment } from '../cli/verb-publication.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import type { OwnedVerbInput } from './task-verb-input.js';
 import type { ReceiptContext } from './task-verb-receipt.js';

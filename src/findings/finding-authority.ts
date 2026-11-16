@@ -1,4 +1,4 @@
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { authorize } from '../config/authorization.js';
 import { loadConfig } from '../config/config-file.js';
 

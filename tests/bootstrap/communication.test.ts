@@ -5,7 +5,7 @@ import catalog from '../../src/bootstrap/communication-rules.json' with { type: 
 import * as bootstrap from '../../src/bootstrap/bootstrap.js';
 import { parseConfig as validatedConfig } from '../../src/config/config.js';
 import * as configFiles from '../../src/config/tracked-config.js';
-import { renderBriefingDetails as rendered } from '../../src/output/briefing.js';
+import { renderBriefingDetails as rendered } from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/fixture.js';
 
 it('renders common and only applicable role rules in JSON and every text format', () => {

@@ -1,8 +1,8 @@
 import { ciNext, ciSnapshot } from '../ci/ci.js';
-import { decisionsFor } from '../config/decisions.js';
+import { decisionsFor } from '../publication/decisions.js';
 import { observePr, type ReadinessConfig } from '../pr/pr-observation.js';
 import { prStatus } from '../pr/pr-status.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import type { QueueContext } from './delivery-queue-context.js';
 import type { QueueCandidate } from './delivery-queue-selection.js';

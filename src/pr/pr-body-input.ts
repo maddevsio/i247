@@ -1,7 +1,7 @@
 import { markdownLines } from '../cli/markdown-source.js';
-import { english } from '../task/task-headings.js';
+import { english } from '../config/task-headings.js';
 import { z } from 'zod';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 export const acEvidence = z.array(z.strictObject({
   id: z.string().regex(/^AC-\d+$/), status: z.enum(['verified', 'in-progress', 'failed']),

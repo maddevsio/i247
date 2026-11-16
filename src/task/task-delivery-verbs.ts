@@ -2,11 +2,11 @@ import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { requireThrottle } from '../throttle/throttle-runtime.js';
 
-import { refusePendingPublication } from '../github/github-body.js';
+import { refusePendingPublication } from '../publication/github-body.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 import { readyTask } from './task-dependencies.js';
 import { deliverCandidate } from '../cli/verb-publication.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import type { VerbContext } from './task-verb-context.js';
 import type { ActiveVerbInput } from './task-verb-input.js';

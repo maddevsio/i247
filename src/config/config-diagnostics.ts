@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 type Problem = { path: string; problem: string; expected: string; example: unknown };
 type Field = { type?: string; description?: string; default?: unknown; const?: unknown; enum?: unknown[]; examples?: unknown[];

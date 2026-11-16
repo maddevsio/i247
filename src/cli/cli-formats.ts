@@ -1,4 +1,4 @@
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 const htmlCommands = ['capacity', 'board', 'owner-report', 'github-inventory', 'config'];
 

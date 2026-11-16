@@ -1,4 +1,4 @@
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { commandRegistrations } from '../commands/registry.js';
 import { z } from 'zod';
 import { capabilitySchema, type FactoryConfig } from '../config/config.js';

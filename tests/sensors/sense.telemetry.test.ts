@@ -4,8 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import * as graphql from '../../src/github/github-graphql.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { canonicalState, canonicalText, taskUrl } from '../fixtures/github-fixture.js';
-import { replaceBodyState } from '../../src/github/github-body.js';
-import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { replaceBodyState } from '../../src/publication/github-body.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 
 afterEach(() => vi.restoreAllMocks());
 

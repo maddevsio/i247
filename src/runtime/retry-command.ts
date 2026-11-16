@@ -1,5 +1,5 @@
 import { setTimeout } from 'node:timers/promises';
-import { AdmissionBusy } from '../cli/verb-refusal.js';
+import { AdmissionBusy } from '../model/verb-refusal.js';
 import { fileURLToPath } from 'node:url';
 
 /** Replay the selected installation from any cwd, preserving literal operator args. */

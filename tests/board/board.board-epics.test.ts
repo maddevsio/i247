@@ -1,7 +1,7 @@
 import { boardState, issue, native, owned, pull } from '../fixtures/board-fixture.js';
 import { expect, it } from 'vitest';
 import { projectBoard } from '../../src/board/board.js';
-import { renderBoard } from '../../src/output/board.js';
+import { renderBoard } from '../../src/board/render-board.js';
 import { nativeTaskFixture } from '../fixtures/native-fixture.js';
 
 it('lists native children in order, including closed children absent from the open inventory', () => {

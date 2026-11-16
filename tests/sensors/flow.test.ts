@@ -7,9 +7,9 @@ import * as tracked from '../../src/config/tracked-config.js';
 import { flowFacts, flowBrief } from '../../src/sensors/flow.js';
 import * as boards from '../../src/board/board.js';
 import { sense, renderSense } from '../../src/sensors/sense.js';
-import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as schedules from '../../src/schedules/schedule-run.js';
-import { schedulingSchema } from '../../src/schedules/schedule-config.js';
+import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { applyOperational } from '../../src/config/operational-values.js';
 

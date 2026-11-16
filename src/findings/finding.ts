@@ -1,5 +1,5 @@
 import * as findingRows from './finding-rows.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { issueWriter } from './finding-authority.js';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
