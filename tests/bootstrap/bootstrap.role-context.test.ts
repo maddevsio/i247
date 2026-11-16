@@ -37,6 +37,11 @@ it.each([false, true])('briefs shared then addressed context in list order (cust
       expect(text).toContain('role_context: docs/architecture.md — Review boundaries');
       expect(text).not.toContain('Implementation route');
     } else {
+      expect(json.validation).not.toHaveProperty('local');
+      expect(json.validation).not.toHaveProperty('ci');
+      expect(json.validation).not.toHaveProperty('failure');
+      expect(text).not.toContain('On CI success publish task-impl');
+      expect(text).not.toContain('Run make quick');
       expect(text).not.toContain('role_context');
     }
   }
@@ -66,9 +71,9 @@ it.each(['docs', 'missing-role-context.md', 'x'.repeat(300)])('rejects role file
   expect(() => parseConfig(config)).toThrow(path);
 });
 
-it('tells implementers their invocation cwd and forbids primary checkout edits', () => {
+it('tells implementers to use their worktree and forbids primary checkout edits', () => {
   const config = parseConfig(configuration());
   const text = renderBriefing(startupContext(config, 'implementer', 'example'));
-  expect(text).toContain(`Your cwd is ${process.cwd()}; never edit the primary checkout.`);
+  expect(text).toContain('Run from your worktree; never edit the primary checkout.');
   expect(renderBriefing(startupContext(config, 'coordinator', 'example'))).not.toContain('Your cwd is');
 });

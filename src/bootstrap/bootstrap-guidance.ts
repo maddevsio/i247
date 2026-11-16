@@ -11,7 +11,7 @@ export function startupValidation(context: StartupInputs) {
   const { roleId, config, trusted, decision, decisionVerb, role, project } = context;
   return {
     validation: role.permissions.includes('supervision.read') ? { identity: `Factory writes require explicit trusted --role ${roleId} and --session <actual-T3-thread-id>; use the clean primary CLI or verified runtime.` } : { attachments: 'When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images (signed URLs expire in about five minutes).', identity: 'Compatibility publishers pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION; Pass explicit --role and --session selectors.', ...validationChecks(context),
-      ...(role.permissions.includes('work.submit') ? { checkout: `Your cwd is ${process.cwd()}; never edit the primary checkout.`, structure: structureGuidance, acEvidence: acEvidenceGuidance(context) } : {}),
+      ...(role.permissions.includes('work.submit') ? { checkout: 'Run from your worktree; never edit the primary checkout.', structure: structureGuidance, acEvidence: acEvidenceGuidance(context) } : {}),
       ...(roleId === config.topology.coordinator ? { sinking: 'Sinking tasks come with a board hint; follow it once per signal.', throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, advance the configured workflow using task-status prerequisites and assigned owners, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
     communication: communicationGuidance(context),
     runtime: `${trusted} ${decision ? `${decisionVerb} --role ${roleId} --session <actual-T3-thread-id> --issue N --pr N --verdict ${decision.verdicts.positive} --notes /absolute/decision.txt --checkout <absolute-worker-worktree>` : role.permissions.includes('work.submit') ? `task-start --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : `briefing --role ${roleId}`}`,
@@ -102,7 +102,8 @@ function communicationGuidance({ roleId, role, config, project }: StartupInputs)
 }
 
 function validationChecks(context: StartupInputs) {
-  const { project, decision } = context;
+  const { project, decision, role } = context;
+  if (!decision && !role.permissions.includes('work.submit')) return {};
   return { local: decision ? 'Run targeted tests only; reuse the exact-SHA CI make check result.' : project.ci.localCheck === 'quick' ? 'Run make quick in the project root locally before pushing; exact-SHA CI must pass make check. Report the local result for that SHA.' : 'Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.',
       ci: decision ? 'Reuse exact-SHA CI at its configured stage; follow task-status prerequisites for your decision.' : `${resultPublication(context)} Push; dispatch once per ci-status hint when the configured CI stage is ready; i247 ci-status --sha <full-head-sha> --ref <branch> --pr N --wait. Exact-SHA CI must pass make check. Never cancel running PR checks by hand unless hung for more than 10 minutes; a new dispatch supersedes the old run automatically.`,
       failure: decision ? 'Report failing CI to the assigned implementation owner; resume the decision after current-SHA green.' : `Read ci-status brief, fix, run make ${project.ci.localCheck === 'quick' ? 'quick' : 'check'} in the project root and push.`, };
