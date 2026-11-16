@@ -64,3 +64,10 @@ a pending error, including quota errors encountered during failure recovery.
 `TestRateLimitRecovery` covers projection, recovery read/save and head observation.
 `TestRepositoryCompatibility` covers the permanent repository rename without
 rewriting retained evidence URLs or accepting similarly named repositories.
+
+Pre-effect contention uses `Busy`, which embeds and unwraps `fault.Refusal` and
+exposes `AdmissionBusy() bool` returning true. Only `RefuseUnfinishedCommand` and
+`RefusePendingPublication` produce it. The runtime consumer (#633) matches a
+consumer-side interface via `errors.As`, reobserving after invocation locks have
+been released. `TestBusyClassification` proves refusal exit code 2 survives
+wrapping and that publication failures/unknown effects do not carry the marker.

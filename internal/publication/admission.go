@@ -32,7 +32,7 @@ func RefuseUnfinishedCommand(state Record, actor Actor, now time.Time) error {
 		if len(started) >= 16 {
 			since = started[11:16]
 		}
-		return fault.Refusal{Reason: fmt.Sprintf("wait for %s %s %s to finish since %s%s", stored["alias"], stored["verb"], receipt["id"], since, stale)}
+		return Busy{Refusal: fault.Refusal{Reason: fmt.Sprintf("wait for %s %s %s to finish since %s%s", stored["alias"], stored["verb"], receipt["id"], since, stale)}}
 	}
 	return nil
 }
@@ -59,5 +59,16 @@ func RefusePendingPublication(state Record, requestID string, actor *Actor, now 
 		return nil
 	}
 	owner := Owner(state, text(pending["id"]))
-	return fault.Refusal{Reason: fmt.Sprintf("Publication pending: requestId=%s; owner=%s/%s (%s) must retry the same command; wait for %s", pending["id"], owner["role"], owner["owner"], owner["sessionId"], pending["id"])}
+	return Busy{Refusal: fault.Refusal{Reason: fmt.Sprintf("Publication pending: requestId=%s; owner=%s/%s (%s) must retry the same command; wait for %s", pending["id"], owner["role"], owner["owner"], owner["sessionId"], pending["id"])}}
 }
+
+// Busy retains admission for pre-effect contention. Consumers may reobserve only
+// this error after releasing their invocation locks; it never describes an
+// uncertain external effect or authorizes publication retries with a new id.
+type Busy struct{ fault.Refusal }
+
+// AdmissionBusy is the structural classification used by the runtime consumer.
+func (Busy) AdmissionBusy() bool { return true }
+
+// Unwrap preserves refusal exit mapping through consumer-side wrappers.
+func (b Busy) Unwrap() error { return b.Refusal }
