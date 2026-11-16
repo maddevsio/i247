@@ -71,12 +71,22 @@ it('starts a supervisor from rendered guidance without worker validation', () =>
     'replace it with a fresh coordinator or start a second one on a small task',
     'i247 sense --sensor startup-friction --role supervisor', 'resulting fixes on its task issue',
     'Whoever trips a gate fixes it', 'backlog are supervisor decisions',
-    ..."External user timers run periodic load checks|T3 ticks are self-reminders and wake-ups|i247 schedule run|coordinator turn rate since the previous load check|conflict hotspots and top files|git show --remerge-diff --name-only|last day's merges|CI step times from the latest green main run|slowest test files|Record the result through i247 handover record|append saturation facts to finding #147|through i247 finding with evidence|send the owner one reminder line".split('|'),
+    ..."External user timers run periodic load checks|T3 ticks are self-reminders and wake-ups|i247 schedule run|coordinator turn rate since the previous load check|conflict hotspots and top files|git show --remerge-diff --name-only|last day's merges|CI step times from the latest green main run|slowest test files|Record the result through i247 handover record|append saturation facts to the current project finding|send the owner one reminder line".split('|'),
     ...'When owner decisions or the process change|supervisor may change the coordinator tick and its own supervision tick|prompt, interval, on/off|through T3 schedule_task|Keep the coordinator tick consistent with the briefing|record every tick change through i247 handover record'.split('|'),
   ]) expect(text).toContain(phrase);
   for (const instruction of [...Object.values(context.supervision.loadCheck), ...Object.values(context.supervision.control)] as string[]) {
     expect(text.split(instruction)).toHaveLength(2);
   }
+  for (const instruction of [...Object.values(context.supervision.closedLoop), ...Object.values(context.supervision.findings)] as string[]) {
+    expect(text.split(instruction)).toHaveLength(2);
+  }
+  expect(JSON.stringify(context.supervision)).not.toContain('#147');
+  expect(text).not.toContain('#147');
+  expect(context.supervision.closedLoop.effect).toMatch(/sent.*consumed.*effective/);
+  expect(context.supervision.closedLoop.report).toMatch(/immediate.*systemic.*warranted/);
+  expect(context.supervision.startup.tick).toMatch(/reuse a fresh board.*instead of repeating a full-board pass.*even while the owner is busy/);
+  expect(context.supervision.findings.discovery).toMatch(/configured board and finding inventory/);
+  expect(context.supervision.findings.lifecycle).toMatch(/24-hour.*Legacy.*do not change closure code/);
   expect(context.validation).toEqual({ identity: expect.stringContaining('--role supervisor') });
   for (const phrase of ['make quick', 'ci-status --sha', 'validation.attachments', 'no decision authoring command']) {
     expect(text).not.toContain(phrase);
