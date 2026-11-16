@@ -1,3 +1,4 @@
+import { ciSnapshot } from '../ci/ci.js';
 import { resolve } from 'node:path';
 import { prepareMergeResult } from './merge-result.js';
 import * as native from '../github/github-process.js';
@@ -27,8 +28,9 @@ export function prepareBatch(context: QueueContext, items: QueueCandidate[], ski
       if (facts.pull.base?.ref !== currentBase.ref) throw new VerbRefusal('Batch requires the default PR base');
       const current = currentBase.sha;
       if (base && current !== base) throw new VerbRefusal('Batch base changed during preparation; retry delivery');
-      base = current;
       const head = facts.pull.head.sha;
+      requireBatchCi(context, item, head, current);
+      base = current;
       const next = prepareMergeResult({ pr: item.pr, base: merge || base, head }, {
         root: project.root, remote: `https://github.com/${settings.repository}.git`,
         directory: resolve(project.root, project.delivery.queue.stateDirectory), timeout: project.delivery.queue.gitTimeoutMs,
@@ -54,4 +56,12 @@ export function publishBatch(context: QueueContext, batch: BatchCandidate) {
 export function removeBatch(context: QueueContext, batch: BatchCandidate) {
   native.githubExec('git', ['push', `--force-with-lease=refs/heads/${batch.ref}:${batch.merge}`, `https://github.com/${context.settings.repository}.git`, `:refs/heads/${batch.ref}`],
     { cwd: context.project.root, encoding: 'utf8', timeout: context.project.delivery.queue.gitTimeoutMs });
+}
+
+/** A known failed member cannot borrow a peer's batch verification. Missing CI may be replaced by batch CI. */
+function requireBatchCi(context: QueueContext, item: QueueCandidate, head: string, base: string) {
+  const ci = ciSnapshot(context.config, { project: context.projectId, sha: head, pr: String(item.pr) });
+  if (ci.status === 'failure' && ci.candidate_sha === head && ci.base_sha === base) {
+    throw new VerbRefusal(`PR #${item.pr} has failed CI for current head and base; implementer: inspect ${ci.run!.html_url}, repair and publish new evidence before batch admission`);
+  }
 }

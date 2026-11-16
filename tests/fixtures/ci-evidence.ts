@@ -14,3 +14,10 @@ export function nativeCiEvidence() {
       started_at: at, completed_at: at, html_url: 'https://github.com/job/100', runner_name: 'fleet-ci-01', labels: ['linux', 'fleet-ci'] }],
     status: 'success' as const, reason: 'all_jobs_succeeded' };
 }
+
+/** A known candidate still waiting for its runner. */
+export function queuedCiEvidence() {
+  const evidence = nativeCiEvidence();
+  return { ...evidence, status: 'pending' as const, run: { ...evidence.run, status: 'queued', conclusion: null },
+    jobs: evidence.jobs.map(job => ({ ...job, status: 'queued', conclusion: null, started_at: null })) };
+}
