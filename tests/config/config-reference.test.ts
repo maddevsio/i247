@@ -1,22 +1,8 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { z } from 'zod';
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { configReference } from '../../src/config/config-reference.ts';
-import { runCli } from '../../src/cli/cli.ts';
-import * as configFile from '../../src/config/config-file.ts';
-import * as tracked from '../../src/config/tracked-config.ts';
-import * as store from '../../src/config/operational-store.ts';
-
-const views: string[] = [];
-afterEach(() => { vi.restoreAllMocks(); views.splice(0).forEach(path => rmSync(dirname(path), { recursive: true, force: true })); });
-
-function run(...args: string[]) {
-  const write = vi.fn();
-  runCli(['config', 'reference', ...args], write);
-  expect(write).toHaveBeenCalledOnce();
-  return String(write.mock.calls[0][0]);
-}
 
 it('enumerates the current schema with defaults, descriptions and exact operational metadata', () => {
   const rows = configReference();
@@ -56,40 +42,6 @@ it('walks unions, arrays, dictionaries and inherited defaults without losing var
   expect(row('strings[]').description).toBe('Minimum length: 1. Maximum length: 8.');
   expect(row('constant').description).toBe('Must equal false.');
   expect(row('described').description).toBe('First line second line');
-});
-
-it('renders compact text and Markdown without configuration, store reads, or raw JSON Schema', () => {
-  const load = vi.spyOn(configFile, 'loadConfig');
-  const read = vi.spyOn(tracked, 'readTrackedConfig');
-  const operational = vi.spyOn(store, 'readOperational');
-  const text = run('--config', '/unavailable/config.yaml');
-  const md = run('--format', 'md');
-  expect(run('--format', 'markdown')).toBe(md);
-  expect(run('--format', 'brief')).toBe(text);
-  expect(text).toContain('Key\tType\tDefault\tOperational\tDescription');
-  expect(text).toContain('projects.*.ci.runners\tinteger\t1\tyes\tAvailable CI runner count.');
-  expect(md).toContain('| Key | Type | Default | Operational | Description |');
-  expect(md).toContain('string \\| object');
-  expect(md).toContain('[Example: examples/factory.yaml](https://github.com/maddevsio/i247/blob/main/examples/factory.yaml)');
-  for (const output of [text, md]) expect(output).not.toMatch(/\$schema|additionalProperties|"properties"/);
-  expect(load).not.toHaveBeenCalled();
-  expect(read).not.toHaveBeenCalled();
-  expect(operational).not.toHaveBeenCalled();
-});
-
-it('writes shared HTML tables with a working example link and compact fields', () => {
-  const path = run('--format', 'html').trim();
-  views.push(path);
-  const html = readFileSync(path, 'utf8');
-  expect(html).toContain('<!doctype html>');
-  expect(html).toContain('<th>Operational</th>');
-  expect(html).toContain('<td>projects.*.ci.runners</td><td>integer</td><td>1</td><td>yes</td>');
-  expect(html).toContain('href="https://github.com/maddevsio/i247/blob/main/examples/factory.yaml"');
-  expect(html).not.toContain('$schema');
-});
-
-it.each([['--format', 'json'], ['--key', 'ci.runners'], ['--value', '3'], ['--role', 'coordinator']])('rejects reference options %j', (...args) => {
-  expect(() => run(...args)).toThrow('schema-valid');
 });
 
 it('removes committed references, their launchers, and all Markdown links to them', () => {

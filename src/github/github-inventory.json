@@ -617,7 +617,7 @@
   },
   {
     "verb": "owner-report",
-    "fixture": "tests/cli/github-inventory.j.html-output.test.ts",
+    "fixture": "tests/bootstrap/owner-report.test.ts",
     "scenario": "saved owner report without observations",
     "REST": 0,
     "GraphQL": 0,

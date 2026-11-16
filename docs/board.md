@@ -6,13 +6,13 @@ SHAs, dependencies and the existing PR readiness projection.
 
 Each open issue has a row with its labels, canonical owner, execution phase,
 linked open PR, configured criterion marks and one next action with its actor.
-Stage sections and stage counts cover only started work: an issue needs a
+Stage values and stage counts cover only started work: an issue needs a
 recorded start, substantive execution progress, a canonical result or a linked
 candidate PR before its configured stage is shown. A wait or checkpoint record
 alone is not active work. Assigned, ready and backlog issues that have not
 started keep no stage, so the configured initial stage is never used as a
-fallback for unstarted work. The full HTML board keeps those rows in an
-`Unstaged queue` section so their priority, PR and next action stay visible.
+fallback for unstarted work. Text and JSON output retain those tasks, their
+priority, PR and next action.
 
 Readiness and lifecycle labels are an independent dimension. `ready`, `waiting`
 and `backlog` describe admission and queue state; `waiting` may already be
@@ -37,3 +37,6 @@ The command does not publish, write project state, dispatch CI or schedule work.
 Base ancestry remains unknown in the board snapshot. Inspect `pr-status` for a
 selected candidate before delivery; guarded delivery observes current ancestry.
 The board does not add a comparison request for each open PR.
+
+Standalone `board --format html` output has been removed. Use text or JSON; see
+[CLI output compatibility](output-formats.md).

@@ -251,7 +251,6 @@ The table records the baseline population, including files merged by this change
 | `tests/cli/cli.github-inventory-reads.test.ts` | 2 | 325 |
 | `tests/cli/cli.github-publication-cli.test.ts` | 12 | 1183 |
 | `tests/cli/cli.github-tool-cli.test.ts` | 8 | 991 |
-| `tests/cli/cli.html-board-cli.test.ts` | 1 | 284 |
 | `tests/cli/cli.operational-expectations.test.ts` | 3 | 12 |
 | `tests/cli/cli.pr-transport.test.ts` | 2 | 311 |
 | `tests/cli/cli.progress-routing.test.ts` | 9 | 59 |
@@ -316,7 +315,6 @@ The table records the baseline population, including files merged by this change
 | `tests/github/github-graphql.test.ts` | 6 | 271 |
 | `tests/github/github-history.test.ts` | 11 | 72 |
 | `tests/github/github-inventory.j.github-boundary.test.ts` | 3 | 1629 |
-| `tests/github/github-inventory.j.html-output.test.ts` | 6 | 78 |
 | `tests/github/github-inventory.test.ts` | 4 | 1842 |
 | `tests/github/github-limits.test.ts` | 14 | 104 |
 | `tests/github/github-process.capacity-cli.test.ts` | 4 | 1694 |
