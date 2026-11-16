@@ -8,7 +8,7 @@ export function throttleLines(status: ThrottleStatus | undefined): string[] {
     return `${mode}: ${reason.bucket} ${reason.remaining ?? 'unknown'}% < ${reason.below}% (${reason.freshness}), ${reason.strategy}${reason.strategy === 'reset' ? ` planned; banked resets ${reason.bankedResets ?? 'unknown'}; coordinator: capacity-reset --provider ${reason.bucket.split('/')[0]}` : ''}${cap}${reason.affectedRoles ? `; roles: ${reason.affectedRoles.join(', ') || 'none'}` : ''}, until ${reason.reset ?? 'unknown'}${reason.visibilityOnly && !reason.selectedRemedy ? '; spendCredits=true, no provider throttle' : ''}`;
   });
   for (const reason of status.reasons) {
-    if (reason.selectedRemedy) reasons.push(`remedy: ${reason.bucket} selected ${reason.selectedRemedy}${(reason.skippedRemedies ?? []).map(skip => `; skipped ${skip}`).join('')}`);
+    if (reason.selectedRemedy) reasons.push(`remedy: ${reason.bucket} selected ${reason.selectedRemedy}${reason.freshness === 'last_known' ? ' (last known; availability unresolved; no new spending authorized)' : reason.selectedRemedy === 'credits' ? '; continue configured profile; no operator action' : ''}${(reason.skippedRemedies ?? []).map(skip => `; skipped ${skip}`).join('')}`);
   }
   const mode = status.mode === 'normal' ? 'normal (not throttled)' : status.mode;
   const lines = [`throttle: ${mode}`, ...reasons, ...(status.resetOperations ?? []).map(item => `reset operation: ${item.provider} ${item.outcome}`)];

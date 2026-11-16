@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { capacitySnapshot } from '../capacity/capacity.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { FactoryConfig } from '../config/config.js';
-import { evaluateThrottle } from './throttle-evaluate.js';
+import { evaluateThrottle, type ThrottleBucket } from './throttle-evaluate.js';
 import { throttleBuckets } from './throttle-observation.js';
 import { throttleLines } from './throttle-output.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
@@ -72,15 +72,20 @@ function evaluatePrepared(config: FactoryConfig, projectId: string, prepared: Pr
   return withThrottleStore(throttleKey(config, projectId), path => {
     const previous = readThrottleState(path, prepared.identity);
     const buckets = throttleBuckets(project.capacity.throttle!, prepared.snapshot, project.policy.capacityFreshMs, Date.now(), prepared.observedAt);
-    scopeThrottleBuckets(config, buckets);
-    const bindings = throttleSource(project.capacity.throttle!, prepared.snapshot);
-    for (const bucket of buckets) bucket.binding = bindings.find(binding => binding.startsWith(bucket.key.split('/')[0] + ':') && !binding.endsWith(':unbound'));
-    const resetOperations = limitResetPlans(buckets);
+    const resetOperations = prepareRemedies(config, projectId, prepared.snapshot, buckets);
     const status = evaluateThrottle(buckets, previous, Date.now());
     if (resetOperations.length) status.resetOperations = resetOperations;
     saveThrottleState(path, prepared.identity, status.reasons);
     return status;
   });
+}
+
+/** Apply the existing identity, role and recorded reset-budget facts before remedy evaluation. */
+function prepareRemedies(config: FactoryConfig, projectId: string, snapshot: CapacitySnapshot, buckets: ThrottleBucket[]) {
+  scopeThrottleBuckets(config, buckets);
+  const bindings = throttleSource(config.projects[projectId].capacity.throttle!, snapshot);
+  for (const bucket of buckets) bucket.binding = bindings.find(binding => binding.startsWith(bucket.key.split('/')[0] + ':') && !binding.endsWith(':unbound'));
+  return limitResetPlans(buckets);
 }
 
 /** Project policy from one observed snapshot for human display; no probe, state write or admission effect. */
@@ -123,8 +128,10 @@ export function candidateLaunch(config: FactoryConfig, projectId: string, role: 
     const identity = digest(config, projectId);
     const previous = readThrottleState(path + '.candidates', identity);
     const buckets = candidateBuckets(project.capacity.throttle!, snapshot, project.policy.capacityFreshMs, Date.now());
-    // Candidate cooldowns end at reset, even if a same-window sample rises again.
-    for (const bucket of buckets) bucket.levels = bucket.levels.map(level => ({ ...level, recoverPercent: 101 }));
+    prepareRemedies(config, projectId, snapshot, buckets);
+    // Only effective restrictions bind candidate cooldowns until reset.
+    for (const bucket of buckets) bucket.levels = bucket.levels.map(level => ({ ...level, recoverPercent: previous.some(reason => reason.key === bucket.key + '/' + level.id
+      && !reason.visibilityOnly && (reason.strategy === 'stop' || reason.strategy === 'narrow')) ? 101 : level.recoverPercent }));
     const restrictions = evaluateThrottle(buckets, previous, Date.now()).reasons;
     saveThrottleState(path + '.candidates', identity, restrictions);
     return selectCandidate(config, projectId, role, snapshot, Date.now(), restrictions);
