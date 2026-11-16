@@ -1,4 +1,5 @@
 import type { FactoryConfig } from './config.js';
+import { productDocumentationUrl } from './product-documentation.js';
 import { resolveHumanContact } from './human-contact.js';
 
 /** Supervising agent guidance; routine execution stays with the coordinator. */
@@ -16,7 +17,7 @@ export const supervisorGuidance = {
     report: 'WHAT IS HAPPENING — the observed state with evidence. WHAT TO DO — one immediate correction, then a systemic action only when warranted by recurrence or observed impact. Never invent tasks or report intentions as outcomes.',
     effect: 'A sent instruction is not consumed until its owner acts on it, and not effective until the intended external outcome is observed. Check the next evidence and record any gap that stays merely sent.',
   },
-  preflight: 'After changes to briefing, AGENTS.md, role context or workflow config, and during cold-start benches, have the coordinator launch one fresh agent per configured role with i247 briefing --role X --project P --issue N --dry-run. Do not let it act. Run i247 briefing --role X --project P --issue N --check-plan checklist.md and file checklists, reports and findings on the task issue. See docs/preflight.md.',
+  preflight: `After changes to briefing, AGENTS.md, role context or workflow config, and during cold-start benches, have the coordinator launch one fresh agent per configured role with i247 briefing --role X --project P --issue N --dry-run. Do not let it act. Run i247 briefing --role X --project P --issue N --check-plan checklist.md and file checklists, reports and findings on the task issue. See ${productDocumentationUrl('docs/preflight.md')}.`,
   coldStart: {
     cadence: 'The supervisor performs a deliberate fresh restart of the coordinator at least daily and after changes to briefing, AGENTS.md, worker protocol or config presentation: replace it with a fresh coordinator or start a second one on a small task.',
     review: 'After each restart, review i247 sense --sensor startup-friction --role supervisor with the same project/config selectors. Review per-agent questions and grouped texts; turn observed friction into context, command or config fixes through the coordinator.',
@@ -31,8 +32,8 @@ export const supervisorGuidance = {
   },
   findings: {
     command: 'Use i247 finding --help, then i247 finding --role supervisor --session <actual-T3-thread-id> --class <configured-class> --title <title> --text <evidence>. The board lists findings issues.',
-    input: 'Supply the same project/config selectors as this briefing. Finding evidence requires four nonempty sections: Evidence, Impact, Immediate correction, Permanent fix (docs/task-verbs.md).',
-    rows: 'Update rows with i247 finding --row N --status <state> and the same class/title; follow open → fixing → verifying → closed. See docs/task-verbs.md for live-runtime verification and closure evidence; recurrence reopens a row and linked fixes belong in the row.',
+    input: `Supply the same project/config selectors as this briefing. Finding evidence requires four nonempty sections: Evidence, Impact, Immediate correction, Permanent fix (${productDocumentationUrl('docs/task-verbs.md')}).`,
+    rows: `Update rows with i247 finding --row N --status <state> and the same class/title; follow open → fixing → verifying → closed. See ${productDocumentationUrl('docs/task-verbs.md')} for live-runtime and closure evidence; recurrence reopens a row and linked fixes belong in the row.`,
     discovery: 'Discover findings through the configured board and finding inventory; resolve the current project row from that evidence; never embed a row number.',
     lifecycle: 'The documented 24-hour closure rule is current. Legacy row prose may describe an older immediate-close lifecycle; preserve the history, do not change closure code or close rows to reconcile prose, and treat the documented rule as authoritative.',
   },
@@ -50,6 +51,11 @@ export const supervisorGuidance = {
 };
 
 
+/** Replace the default role selector only; prose and #722 behavior stay unchanged. */
+function configuredRole(text: string, roleId: string) {
+  return text.replaceAll('--role supervisor', `--role ${roleId}`);
+}
+
 /** Human contact changes guidance only; role authority stays with the trusted caller. */
 export function resolveSupervisorGuidance(config: FactoryConfig, roleId: string) {
   const human = resolveHumanContact(config, roleId);
@@ -59,6 +65,18 @@ export function resolveSupervisorGuidance(config: FactoryConfig, roleId: string)
   const contact = human === 'inform' ? '; inform the human owner without waiting for an answer' : '';
   return {
     ...supervisorGuidance,
+    startup: {
+      ...supervisorGuidance.startup,
+      start: configuredRole(supervisorGuidance.startup.start, roleId),
+    },
+    coldStart: {
+      ...supervisorGuidance.coldStart,
+      review: configuredRole(supervisorGuidance.coldStart.review, roleId),
+    },
+    findings: {
+      ...supervisorGuidance.findings,
+      command: configuredRole(supervisorGuidance.findings.command, roleId),
+    },
     duties: `Oversee the factory; ${questions}${contact}; make scope and priority decisions within delegated authority; file tasks and findings; curate ADRs; relay owner decisions to the coordinator.`,
     loadCheck: {
       ...supervisorGuidance.loadCheck,

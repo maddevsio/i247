@@ -35,6 +35,7 @@ superseded_by: null
 ## Consequences
 
 - Amendment — [Policies as code](policies-as-code.md) adds versioned behavioral units, delivery and rendering.
+- Amendment — [Consumer facts](consumer-facts-from-selected-configuration.md) separates selected-project facts from product identity.
 - Integrity — Protocol constants and mandatory checks retain the boundaries in this decision.
 
 

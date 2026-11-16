@@ -103,8 +103,13 @@ it('keeps command grants and supervisor sections with renamed roles and explicit
     const expected = JSON.parse(startupContext(original, before, 'example'));
     const actual = JSON.parse(startupContext(renamed, after, 'example'));
     expect(actual.commands).toEqual(expected.commands);
-    expect(actual.supervision).toEqual(expected.supervision);
+    expect(actual.supervision).toEqual(JSON.parse(JSON.stringify(expected.supervision).replaceAll('--role supervisor', `--role ${after}`)));
     expect(actual.communicationRules).toEqual(expected.communicationRules);
+    if (before === 'supervisor') {
+      expect(actual.supervision.startup.start).toContain(`--role ${after}`);
+      expect(actual.supervision.findings.command).toContain(`--role ${after}`);
+      expect(JSON.stringify(actual.supervision)).not.toContain('--role supervisor');
+    }
   }
   renamed.roles.supervisor = { profile: original.roles.supervisor.profile, permissions: ['github.update'] };
   const unprivileged = JSON.parse(startupContext(renamed, 'supervisor', 'example'));
