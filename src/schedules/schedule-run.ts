@@ -34,7 +34,7 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   if (!send) return;
   const message = { role, threadId, message: `${config.projects[project].scheduling!.senderTag} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
-  await deliverDigest(scheduleDriver(config, project, role, active, driver), message, previous);
+  await deliverDigest(scheduleDriver(config, project, role, active, driver), { ...message, digest: report }, previous);
   state[key].failed = false;
   store.save(state);
   return { ...message, status: 'sent' as const };
