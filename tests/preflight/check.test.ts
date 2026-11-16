@@ -28,8 +28,8 @@ it('resolves decision and coordinator steps from fixture ownership instead of ro
 });
 
 it('requires declared reading and handles installed CLI paths and duplicate findings', () => {
-  const live = readTrackedConfig('config/i247.yaml');
-  const impl = preflightExpectations(live, 'implementer', 'i247', 'config/i247.yaml');
+  const live = readTrackedConfig('i247.yaml');
+  const impl = preflightExpectations(live, 'implementer', 'i247', 'i247.yaml');
   const report = checkPreflight("'/runtime/bin/i247' task-status\ni247 deliver\ni247 deliver\ni247 nonsense\ni247 nonsense\nextra.ts\nextra.ts", impl);
   expect(report.missing).toContain('read docs/worker-protocol.md');
   expect(report.missing).not.toContain('command i247 task-status');
@@ -39,14 +39,14 @@ it('requires declared reading and handles installed CLI paths and duplicate find
 });
 
 it('uses configured decision purposes and supports projects without a workflow', () => {
-  const live = readTrackedConfig('config/i247.yaml');
-  expect(preflightExpectations(live, 'reviewer', 'i247', 'config/i247.yaml').expected).toContain('review');
-  expect(preflightExpectations(live, 'coordinator', 'i247', 'config/i247.yaml').contact).toBe('supervisor');
+  const live = readTrackedConfig('i247.yaml');
+  expect(preflightExpectations(live, 'reviewer', 'i247', 'i247.yaml').expected).toContain('review');
+  expect(preflightExpectations(live, 'coordinator', 'i247', 'i247.yaml').contact).toBe('supervisor');
   const project = live.projects.i247;
   project.workflow!.stages.review.owner = { decision: 'acceptance' };
   project.githubReadiness!.decisions!.acceptance = { ...project.githubReadiness!.decisions!.review, roles: ['acceptor'] };
-  expect(preflightExpectations(live, 'acceptor', 'i247', 'config/i247.yaml').expected).toContain('decide');
+  expect(preflightExpectations(live, 'acceptor', 'i247', 'i247.yaml').expected).toContain('decide');
   delete project.workflow;
-  expect(preflightExpectations(live, 'implementer', 'i247', 'config/i247.yaml').stages).toEqual([]);
-  expect(() => preflightExpectations(live, 'absent', 'i247', 'config/i247.yaml')).toThrow('Unknown role');
+  expect(preflightExpectations(live, 'implementer', 'i247', 'i247.yaml').stages).toEqual([]);
+  expect(() => preflightExpectations(live, 'absent', 'i247', 'i247.yaml')).toThrow('Unknown role');
 });
