@@ -57,7 +57,15 @@ i247 decide --project example --role acceptor --session acceptor-thread --issue 
 
 `githubReadiness.decisions.<purpose>` selects roles, criterion, comment marker,
 positive/negative verdict words, `required: all|any`, `kind` and guidance.
-The caller's configured role selects the purpose. `review` remains an alias for
+A role may serve several purposes. For such roles, `decide --purpose <purpose>`
+selects the decision; `review` always selects review. Single-purpose roles may
+omit `--purpose`. Assignment covers all configured purposes for the role, while
+each decision records only its own criterion. Use `task-assign --purpose <purpose>`
+to assign just one purpose, including separate agents with the same role. Earlier decisions must still pass
+before recording later ones. By default one independent agent may record several
+purposes on the same head; set `githubReadiness.allowSharedDecisionAgent: false`
+to require separate agents. The implementer can never self-decide.
+`review` remains an alias for
 review roles; old `decisionRoles` configurations still load. `kind: human` is
 reserved. With `required: all`, every active assigned role must publish a current
 positive decision before delivery; `any` requires one current positive decision.

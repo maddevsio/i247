@@ -47,6 +47,7 @@ function recordDecision(config: FactoryConfig, actor: Actor, input: Extract<Deci
   const head = observations?.candidate?.pull ?? z.object({ head: z.object({ sha }), base: z.object({ sha }).optional() }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
   if (head.head.sha !== input.sha) throw new VerbRefusal('Decision SHA differs from actual PR head; next: Read task-status and reconcile the owned decision assignment and PR head before retrying');
   requireEarlierDecisions(settings, state, input.purpose, input.sha, head.base?.sha);
+  if (settings.allowSharedDecisionAgent === false && state.decisions.some(d => d.sessionId === actor.sessionId && d.purpose !== input.purpose && d.sha === input.sha)) throw new VerbRefusal('Project requires separate agents for different decision purposes on the same candidate');
   state.decisions.push({ id: input.requestId, assignmentId: assigned.id, purpose: input.purpose, role: actor.role, sessionId: actor.sessionId,
     pr: input.pr, sha: input.sha, requirementsHash: state.requirements.hash, workCycle: input.workCycle, scope: input.scope, verdict: input.verdict, evidence: input.evidence, reason: input.reason, at: now, revokedAt: null });
 }

@@ -41,19 +41,20 @@ function threadReference(config: FactoryConfig, session: string) {
   return `t3-thread://${config.t3?.environmentId ? `v2/${encodeURIComponent(config.t3.environmentId)}/` : 'thread/'}${encodeURIComponent(session)}`;
 }
 
-function assignmentScope(context: VerbContext, purpose: string | undefined) {
+function assignmentScope(context: VerbContext, purpose: string | undefined, role: string, selected?: string) {
   const { settings, policies } = context;
-  return settings.outcomes.filter(row => !purpose || (policies[purpose].criterion ? row.id === policies[purpose].criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))).map(row => row.id);
+  const purposes = Object.keys(policies).filter(p => policies[p].roles.includes(role) && (!selected || p === selected));
+  return settings.outcomes.filter(row => !purpose || purposes.some(p => policies[p].criterion ? row.id === policies[p].criterion : row.source === (p === 'review' ? 'review' : 'decision'))).map(row => row.id);
 }
 
 export function assignOperation(context: ReceiptContext, input: AssignmentInput) {
   const { config, policies, state, common, requestId } = context;
   checkAssignmentReserve(context, input);
-  const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
+  const purpose = assignmentPurpose(policies, input);
   if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
   return { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,
     targetOwner: assignmentOwner(context, input, purpose), targetRole: input.targetRole, targetSession: input.targetSession, targetReference: threadReference(config, input.targetSession),
-    scope: assignmentScope(context, purpose) };
+    scope: assignmentScope(context, purpose, input.targetRole, input.purpose) };
 }
 
 export function releaseOperation(context: ReceiptContext, input: Extract<OwnedVerbInput, { command: 'task-release' }>) {
@@ -68,13 +69,13 @@ export function releaseOperation(context: ReceiptContext, input: Extract<OwnedVe
 export function alreadyAssigned(context: VerbContext) {
   const { input, state, policies, settings } = context;
   if (input.command !== 'task-assign' || !state?.assignment?.active) return;
-  const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
+  const purpose = assignmentPurpose(policies, input);
   if (!purpose) requireWorkflowRole(settings, input.targetRole);
-  const scope = assignmentScope(context, purpose);
+  const scope = assignmentScope(context, purpose, input.targetRole, input.purpose);
   const assignment = (purpose ? state.decisionAssignments : [state.assignment]).find(a =>
     a.active && a.workCycle === state.assignment!.workCycle && a.role === input.targetRole
     && a.sessionId === input.targetSession && a.scope.length === scope.length && scope.every(id => a.scope.includes(id)));
-  if (!assignment && [state.assignment, ...state.decisionAssignments].some(a => a.active && a.role === input.targetRole)) throw new VerbRefusal('Decision scope already assigned or primary ownership conflicts; next: coordinator releases the current assignment before assigning a different session or scope');
+  if (!assignment && [state.assignment, ...state.decisionAssignments].some(a => a.active && a.role === input.targetRole && (!input.purpose || a.scope.some(id => scope.includes(id))))) throw new VerbRefusal('Decision scope already assigned or primary ownership conflicts; next: coordinator releases the current assignment before assigning a different session or scope');
   if (!assignment || state.requests.some(r => r.publication?.status === 'pending' || r.command?.finishedAt === null)) return;
   if (assignmentLabelDrift(context, purpose)) return;
   if (purpose) decisionAssignment.requireDecisionAssignment(settings, state, purpose);
@@ -88,4 +89,10 @@ export function alreadyAssigned(context: VerbContext) {
 function assignmentLabelDrift(context: VerbContext, purpose: string | undefined) {
   const label = context.settings.issueStateLabels?.['in-progress'].name;
   return !purpose && label && context.labels.some(row => row.name === label) !== (context.nativeState !== 'closed');
+}
+
+function assignmentPurpose(policies: VerbContext['policies'], input: AssignmentInput) {
+  const purposes = Object.keys(policies).filter(p => policies[p].roles.includes(input.targetRole));
+  if (input.purpose && !purposes.includes(input.purpose)) throw new VerbRefusal('Assignment purpose must be configured for the target role');
+  return input.purpose ?? purposes[0];
 }
