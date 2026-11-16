@@ -10,6 +10,7 @@ decided_by: Product owner (#349)
 issues:
   - https://github.com/maddevsio/i247/issues/349
   - https://github.com/maddevsio/i247/issues/364
+  - https://github.com/maddevsio/i247/issues/734
 supersedes: []
 superseded_by: null
 ---
@@ -39,6 +40,22 @@ superseded_by: null
 - Sources — `config show` reports each effective operational value with its tracked or driver source.
 - History — keep no history, log comments or service issue for now, by explicit owner decision.
 - References — use the illustrative example and on-demand schema view; reference rendering never reads live operational stores.
+
+- First slice — `delivery.strategy` reuses existing loader, stores, snapshots, selector, policy renderer and queued transport.
+- Compatibility — direct set/unset and next-load adoption remain; apply adds no activation gate.
+- Evidence — retain current safe revision/projection, pending coordinator recipients and latest queue-consumed revision only.
+- History — revision recovery evidence adds no change/action/candidate history or alternate desired-config store.
+- Baseline — old effective comes from observed queue adoption, otherwise unknown.
+- Reports — readiness, queued notification and actual consumption remain separate in one shared safe report.
+- Secrets — exclude arbitrary and secret old/new values from the safe projection and all presentations.
+- Recovery — persist pending sends before transport; retry uncertain recipients with the same revision.
+- Context — restate current revision at relevant context injection to repair missed announcements.
+- Transport — queued delivery never proves adoption; exactly-once delivery is not claimed.
+- Snapshots — active actions retain their invocation configuration and candidate identity.
+- Restart — scheduler restart is diagnostic only; old effective remains unknown absent evidence; no startup instrumentation.
+- Control — no automatic restart or STEER, generic registry, event bus or rollout; manual agent STEER remains allowed.
+- Portability — roles, session and command come from selected topology/config; local receipts do not certify other hosts.
+- Acceptance — natural factory acceptance follows delivery under separate authorization.
 
 ## Why
 

@@ -3,6 +3,7 @@ import { bootstrapLabels } from '../bootstrap/config-labels.js';
 import type { FactoryConfig } from '../config/config.js';
 import { renderConfigReference } from '../output/config-reference-output.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
+import { loadConfig } from '../config/config-file.js';
 import {
   readOperational,
   writeOperational,
@@ -10,6 +11,7 @@ import {
 } from '../config/operational-store.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { CliContext } from './cli-input.js';
+import { applyConfig } from './config-application/apply.js';
 import {
   applyOperational,
   operationalValues,
@@ -20,9 +22,11 @@ import { ConfigValidationError, configProblem } from '../config/config-diagnosti
 import { authorize } from '../config/authorization.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 
-export function runConfigCli({ values, positionals, output, write }: CliContext) {
+export function runConfigCli(context: CliContext) {
+  const { values, positionals, output, write } = context;
   if (positionals[1] === 'reference') { write(renderConfigReference(values.format)); return; }
   if (!values.config) throw new VerbRefusal('config requires --config');
+  if (positionals[1] === 'apply') return applyConfig(context, configForApply(values));
   if (positionals[1] === 'check') { checkConfig(values.config, output, values.project); return; }
   const config = readTrackedConfig(values.config);
   const id = values.project!;
@@ -51,12 +55,9 @@ export function runConfigCli({ values, positionals, output, write }: CliContext)
 
 function changeOperational(config: FactoryConfig, values: CliContext['values'], unset: boolean, current: Record<string, unknown>) {
   const id = values.project!;
-  const project = config.projects[id];
   if (!values.key || !values.role || !values.session || (!unset && values.value === undefined)) throw new VerbRefusal('config set/unset requires --key --role --session; set also requires --value');
   if (unset && values.value !== undefined) throw new VerbRefusal('config unset does not accept --value');
-  authorize(config, { role: values.role, sessionId: values.session }, 'github.update');
-  authorize(config, { role: values.role, sessionId: values.session }, 'config.operational');
-  requireReleasedWriter(project.githubReadiness?.testFixture === true, values.config!, id);
+  authorizeOperationalWriter(config, values);
   // Validate eligibility even for an absent override.
   const value = unset ? operationalValues(config, id)[values.key] : parseOperationalValue(values.value!);
   applyOperational(config, id, { [values.key]: value });
@@ -68,6 +69,24 @@ function changeOperational(config: FactoryConfig, values: CliContext['values'], 
   if (unset) delete current[values.key];
   else current[values.key] = value;
   return effective;
+}
+
+function configForApply(values: CliContext['values']) {
+  if (!values.role || !values.session || values.value !== undefined) throw new VerbRefusal('config apply requires --role --session and accepts no --value');
+  let config;
+  try { config = loadConfig(values.config!); }
+  catch { throw new VerbRefusal('Invalid or unavailable configuration; application state unchanged'); }
+  operationalValues(config, values.project!);
+  authorizeOperationalWriter(config, values);
+  return config;
+}
+
+/** Apply and set/unset share the same trusted released operational-writer boundary. */
+function authorizeOperationalWriter(config: FactoryConfig, values: CliContext['values']) {
+  const actor = { role: values.role!, sessionId: values.session! };
+  authorize(config, actor, 'github.update');
+  authorize(config, actor, 'config.operational');
+  requireReleasedWriter(config.projects[values.project!].githubReadiness?.testFixture === true, values.config!, values.project!);
 }
 
 function checkConfig(path: string, output: CliContext['output'], id?: string) {

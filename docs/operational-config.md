@@ -89,3 +89,51 @@ array items. Operational flags reflect schema metadata; array policies are
 replaced as whole values by `config set`.
 The [commented example](../examples/factory.yaml) and [schema](../src/config/config.ts)
 remain the owning sources.
+
+## Delivery revision reports
+
+`i247 config apply --project example --config /selected/i247.yaml --role <configured-coordinator> --session <actual-thread>`
+validates the existing effective configuration and reports the first supported
+slice, `delivery.strategy`. It uses the existing loader and file/GitHub stores;
+`config set`/`unset` and direct edits still affect the next invocation without apply.
+Apply is reporting and notification, not an activation gate. Existing actions
+keep their invocation snapshot and candidate identity.
+
+JSON, human output and queued announcements derive from one safe report:
+old effective -> new desired, observed baseline revision (or unknown), ready for
+next invocation versus actually consumed, restart facts and a minimal next-action
+hint. `mode`/`batchMax` describe actual queue composition, including serial
+head-contains-base behavior. The existing delivery-batching rule is included;
+refresh that rule before the next queue action, not every rule or a full briefing.
+No arbitrary config, executable argv or secret values enter this projection.
+The first old effective is unknown until a real queue selection supplies evidence.
+Repeated apply cannot turn an unconsumed desired revision into an observed baseline.
+
+The configured topology coordinator and selected `scheduling.threads` mapping
+supply the recipient; existing `scheduling.command` queues into that existing
+session. Pending or uncertain delivery persists and retries on the same apply.
+Missing mapping remains pending: configure the existing session then retry apply.
+A successful send means queued, not read or consumed; uncertain sends can duplicate
+and carry the same revision. Unchanged apply does not resend confirmed recipients.
+Relevant coordinator turn/briefing context restates the revision to repair a missed
+announcement. New routing supersedes stale pending recipients. No agent is launched,
+STEERed, interrupted or restarted automatically; manual STEER remains available.
+
+Private `.state/config-application/<selected-config-and-project-key>.json` contains
+only the current safe revision/projection (including the observed baseline and
+configured recipient), pending deliveries and latest queue-consumed revision.
+There is no action/candidate history, metrics collector or alternate config store.
+Actual queue context adoption records consumption of its exact invocation snapshot;
+its result exposes the adopted revision and strategy. Recording failure reports
+unavailable evidence without blocking existing queue execution. Apply/briefing/send
+alone cannot acknowledge consumption. Remote/uninstrumented consumers remain unknown.
+
+`config apply --key scheduling.command` is diagnostic only: a foreground schedule
+loop captures configuration once, so an existing running loop would require a
+manual graceful stop/relaunch by its process owner. Old effective remains unknown
+without evidence; desired argv is redacted and status stays pending/restart-required.
+This command performs no process observation, scheduler instrumentation, config
+mutation or restart. Other settings have unknown application semantics in this
+slice; no all-configuration applied claim is made. Invalid configuration preserves
+application evidence and emits no change announcement. Live strategy trials and
+natural post-delivery acceptance require their separately authorized action.

@@ -1,3 +1,4 @@
+import { configurationContext } from '../policy/config-application-context.js';
 import * as adrOwner from '../adr/adr-project.js';
 import { briefingRules } from '../bootstrap/briefing-rules.js';
 import * as githubContext from './github-cli-context.js';
@@ -53,6 +54,7 @@ export function showBriefing(invocation: CliContext) {
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
   const alias = assignment ? assignment.owner : undefined;
   const context = JSON.parse(startupContext(config, values.role, values.project, values.config, alias));
+  context.configuration = configurationContext(config, values.project, values.config, values.role);
   if (assignment && context.validation.checkout) {
     const repository = config.projects[values.project].githubReadiness!.repository;
     context.validation.checkout = briefingCheckout({ repository, issue: Number(values.issue), assignmentId: assignment.id, role: assignment.role, sessionId: assignment.sessionId });
@@ -68,6 +70,7 @@ export function showBriefing(invocation: CliContext) {
     if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
     const section = values.section as string | undefined;
     if (section) return write(renderBriefingSection(source, section));
+    if (values.format !== 'json' && context.configuration) write(context.configuration.text);
     write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules));
   });
 
