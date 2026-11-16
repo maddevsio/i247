@@ -2,6 +2,7 @@ package publication
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"testing"
@@ -34,9 +35,14 @@ func (p *scriptedProcess) Run(_ context.Context, name string, _ []string, _ stri
 	return 0, nil
 }
 
-type admission struct{}
+type admission struct{ err error }
 
-func (admission) Acquire(context.Context, bool) (func(), error) { return func() {}, nil }
+func (a admission) Acquire(context.Context, bool) (func(), error) {
+	if a.err != nil {
+		return nil, a.err
+	}
+	return func() {}, nil
+}
 
 type accounting struct{ writes, reads int }
 
@@ -62,5 +68,20 @@ func TestWriterThroughPlatformProcess(t *testing.T) {
 	}
 	if process.input[1] != `{"body":"$(touch INJECTED) Привет"}` || process.commands[1] != "gh" {
 		t.Fatal(process)
+	}
+}
+
+func TestPlatformQuotaClassificationBeforeEffects(t *testing.T) {
+	cause := errors.New("quota exhausted")
+	transport := githubtransport.Client{Admission: admission{err: githubtransport.RateLimit{Cause: cause}}}
+	lock := &reservation{}
+	writer := Writer{Transport: transport, Reservation: lock}
+	_, err := writer.Write(context.Background(), "o/r", 8, Record{"body": "old"}, "new")
+	var classified githubtransport.RateLimit
+	if !rateLimited(err) || !errors.As(err, &classified) || !errors.Is(err, cause) {
+		t.Fatal(err)
+	}
+	if lock.acquired != 1 || lock.released != 1 {
+		t.Fatal("quota refusal retained the writer reservation", lock)
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+
+	"github.com/maddevsio/i247/internal/githubtransport"
 )
 
 type quotaError struct{ limited bool }
@@ -36,7 +38,7 @@ func TestRepositoryCompatibility(t *testing.T) {
 }
 
 func TestRateLimitRecovery(t *testing.T) {
-	limit := quotaError{true}
+	limit := githubtransport.RateLimit{Cause: errTest}
 	for _, phase := range []string{"projection", "failure read", "failure save", "head observation"} {
 		t.Run(phase, func(t *testing.T) {
 			finisher, store, project := setupFinisher()
@@ -53,8 +55,8 @@ func TestRateLimitRecovery(t *testing.T) {
 				project.headError = limit
 			}
 			_, err := finisher.Finish(context.Background(), "request", false, true)
-			var observed quotaError
-			if !errors.As(err, &observed) || !observed.limited {
+			var observed githubtransport.RateLimit
+			if !errors.As(err, &observed) || !errors.Is(err, errTest) {
 				t.Fatal(err)
 			}
 			if phase == "projection" && store.saves != 0 {

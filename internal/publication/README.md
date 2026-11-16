@@ -61,7 +61,10 @@ shared-only slice; no public verb is registered here.
 Rate-limit adapters retain a cause implementing `RateLimited() bool` through
 wrapping. `Finisher` propagates that classification before sanitizing or recording
 a pending error, including quota errors encountered during failure recovery.
-`TestRateLimitRecovery` covers projection, recovery read/save and head observation.
+`TestRateLimitRecovery` uses the real `githubtransport.RateLimit` across projection,
+recovery read/save and head observation. `TestPlatformQuotaClassificationBeforeEffects`
+proves the real platform client preserves that cause through the publication
+writer and releases the reservation before refusal.
 `TestRepositoryCompatibility` covers the permanent repository rename without
 rewriting retained evidence URLs or accepting similarly named repositories.
 
