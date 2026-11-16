@@ -187,10 +187,10 @@ func nextFence(width int, character byte, delimiter []string) (int, byte) {
 	return width, character
 }
 
-func decodeObject(payload []byte) (Record, error) {
-	var result Record
-	if err := json.Unmarshal(payload, &result); err != nil {
-		return nil, fmt.Errorf("decode publication object: %w", err)
+func decodeObject(payload []byte) (result Record, err error) {
+	err = json.Unmarshal(payload, &result)
+	if err == nil {
+		return result, nil
 	}
-	return result, nil
+	return nil, fmt.Errorf("decode publication object: %w", err)
 }

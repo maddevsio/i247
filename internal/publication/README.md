@@ -80,6 +80,8 @@ includes the foundation's rich `ports.ProcessRequest`/`ProcessResult` contract.
 The controlled process returns captured stdout and an observed exit status through
 that contract; the real platform client performs request accounting and quota
 wrapping. `make go-lint go-test` passes on this restack (121 tests, 4.822s;
-publication statement coverage remains 100%). The cross-owner JSON decoder
-request remains tracked at
-https://github.com/maddevsio/i247/issues/536#issuecomment-6903763582.
+publication statement coverage remains 100%). Per the supervisor's sequencing
+decision, the shared JSON decoder request is deferred until after #628 lands.
+`decodeObject` retains `json.Unmarshal` semantics and wrapped parse errors using
+an explicit success return. No shared contract or peer-owned code is changed.
+After #628 merges, rebase onto main before dispatching CI or publishing task-impl.
