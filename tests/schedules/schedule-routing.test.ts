@@ -63,12 +63,15 @@ it.each(['threshold', 'changed'])('retries an asynchronous owner-channel failure
   set(5);
   const environment = vi.spyOn(process, 'env', 'get').mockReturnValue(new Proxy({}, { get: (_target, name) => String(name) }));
   const log = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const http = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('{}', { status: 500 }))
+  const http = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('private response', { status: 500 }))
     .mockResolvedValueOnce(new Response('{"ok":true}'));
   vi.stubGlobal('fetch', http);
   const pass = (time: number) => runSchedules(config, 'example', false, { now: () => time });
   try {
-    await expect(pass(0)).rejects.toThrow('digest will retry at the next due interval');
+    const error = await pass(0).catch(error => error);
+    expect(error.message).toContain('digest will retry at the next due interval; Telegram delivery failed; outcome unknown');
+    expect(error.message).toContain('stage=http; status=500; payloadLength=');
+    expect(error.message).not.toContain('private response');
     expect(readFileSync(directory.path + '/.state/schedule.json', 'utf8')).toContain('"failed":true');
     expect((await pass(9999)).messages).toEqual([]);
     expect(http).toHaveBeenCalledTimes(1);
