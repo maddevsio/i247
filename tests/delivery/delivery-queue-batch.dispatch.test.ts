@@ -46,9 +46,9 @@ it('dispatches batch identity with every member PR and the recorded base', async
   await queue.withQueueRoot(async () => {
     expect(await queue.run()).toMatchObject({ delivered: 2, skipped: 0 });
     expect(requests).toHaveLength(1);
-    expect(requests[0]).toEqual(expect.arrayContaining(['--field', 'candidate_pr=', '--field', 'candidate_batch=1 2',
+    expect(requests[0]).toEqual(expect.arrayContaining(['--field', 'candidate_pr=', '--field', 'candidate_batch=#1 #2',
       '--field', `base_short_sha=${'b'.repeat(7)}`, '--field', 'runner_lane=candidate']));
-    expect(requests[0].join(' ')).toContain('candidate_batch=1 2');
+    expect(requests[0].join(' ')).toContain('candidate_batch=#1 #2');
     expect(requests[0].join(' ')).not.toContain('candidate_pr=1');
   });
 });

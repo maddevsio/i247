@@ -9,7 +9,7 @@ export function candidateTitle(sha: string, ref: string, pr = '') {
 /** The ordered batch members travel as one dispatch input and appear in the run name. */
 export function batchPrs(members: number[]) {
   if (!members.length || members.some(pr => !Number.isInteger(pr) || pr < 1) || new Set(members).size !== members.length) throw new Error('Invalid batch PR list');
-  return { candidate_batch: members.join(' ') };
+  return { candidate_batch: members.map(pr => `#${pr}`).join(' ') };
 }
 
 /** Validate generated dispatch identity against checkout and GitHub, before installation. */
@@ -35,9 +35,10 @@ function verifyGeneratedPull(env: NodeJS.ProcessEnv, gitSha: string, generated: 
 }
 
 function verifyBatchCandidate(env: NodeJS.ProcessEnv, readPr: (repository: string, pr: string) => { number: number; state: string; head: { sha: string; ref: string; repo: { full_name: string } } }) {
-  const members = String(env.CANDIDATE_BATCH).split(' ');
-  if (!members.length || members.some(pr => !/^[1-9][0-9]*$/.test(pr)) || new Set(members).size !== members.length) throw new Error('Batch PR list mismatch');
-  for (const pr of members) {
+  const refs = String(env.CANDIDATE_BATCH).split(' ');
+  if (!refs.length || refs.some(ref => !/^#[1-9][0-9]*$/.test(ref)) || new Set(refs).size !== refs.length) throw new Error('Batch PR list mismatch');
+  for (const ref of refs) {
+    const pr = ref.slice(1);
     const pull = readPr(env.GITHUB_REPOSITORY!, pr);
     if (String(pull.number) !== pr || pull.state !== 'open' || pull.head.repo.full_name !== env.GITHUB_REPOSITORY) throw new Error('Batch PR mismatch');
     const ancestor = spawnSync('git', ['merge-base', '--is-ancestor', pull.head.sha, 'HEAD'], { encoding: 'utf8', timeout: 30000, maxBuffer: 1048576 });

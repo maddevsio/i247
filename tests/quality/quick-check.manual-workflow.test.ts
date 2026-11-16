@@ -82,11 +82,11 @@ it('names a batch candidate run and identity step with every member PR', () => {
   const replace = (value: string, search: string, replacement: string) => value.split(search).join(replacement);
   const expression = workflow['run-name'].slice(3, -2);
   const title = new Function('inputs', 'github', 'format', 'replace', `return ${expression}`);
-  const inputs = { candidate_batch: '682 678 684', candidate_short_sha: 'abcdef1', base_short_sha: 'deadbee', runner_lane: 'candidate' };
+  const inputs = { candidate_batch: '#682 #678 #684', candidate_short_sha: 'abcdef1', base_short_sha: 'deadbee', runner_lane: 'candidate' };
   expect(title(inputs, { ref_name: 'main' }, format, replace)).toBe('Batch PR #682 #678 #684 · merge abcdef1 · base deadbee · Checks · delivery');
   const step = workflow.jobs.check.steps.find((item: { run?: string }) => item.run === 'make ci-check PHASE=identity');
   const name = new Function('inputs', 'format', 'replace', `return ${step.name.slice(3, -2)}`);
-  expect(name({ candidate_batch: '682 678 684' }, format, replace)).toBe('Verify candidate identity · Batch PR #682 #678 #684');
+  expect(name({ candidate_batch: '#682 #678 #684' }, format, replace)).toBe('Verify candidate identity · Batch PR #682 #678 #684');
 });
 
 it('keeps the short title and full input identity separate', async () => {
