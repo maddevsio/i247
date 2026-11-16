@@ -1,6 +1,6 @@
 {
-  "verb": "preflight",
-  "name": "startup prompt",
+  "verb": "briefing",
+  "name": "dry-run startup prompt",
   "kind": "success",
   "args": [
     "--format",
@@ -10,7 +10,8 @@
     "--role",
     "reviewer",
     "--project",
-    "example"
+    "example",
+    "--dry-run"
   ],
   "files": {
     "config.json": {

@@ -7,10 +7,6 @@ import { VerbRefusal } from './verb-refusal.js';
 type Values = Record<string, string | boolean | undefined>;
 
 export function requestValues(command: string, values: Values, positionals: string[], defaultConfig?: string): Values {
-  if (command === 'preflight' && positionals[1] === 'check' && values.input !== undefined) {
-    const { input, ...rest } = values;
-    return requestValues(command, { ...rest, 'input-file': input }, positionals, defaultConfig);
-  }
   const { input, 'input-format': inputFormat, ...flags } = values;
   if (inputFormat !== undefined && (input === undefined || !['json', 'markdown'].includes(String(inputFormat)))) throw new VerbRefusal('--input-format requires --input and json|markdown');
   if (input !== undefined && positionals.length > 1) throw new VerbRefusal('Use flags OR JSON/Markdown input; do not mix positionals');

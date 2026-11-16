@@ -647,8 +647,7 @@
       "verbs": [
         "board",
         "owner-report",
-        "briefing",
-        "preflight"
+        "briefing"
       ],
       "ownedPaths": [
         "internal/board/",

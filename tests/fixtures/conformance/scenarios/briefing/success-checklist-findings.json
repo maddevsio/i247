@@ -1,9 +1,8 @@
 {
-  "verb": "preflight",
-  "name": "checklist findings",
+  "verb": "briefing",
+  "name": "plan findings",
   "kind": "success",
   "args": [
-    "check",
     "--format",
     "json",
     "--config",
@@ -12,7 +11,7 @@
     "reviewer",
     "--project",
     "example",
-    "--input",
+    "--check-plan",
     "checklist.md"
   ],
   "files": {

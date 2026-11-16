@@ -9,13 +9,13 @@ const good = [...expected.files, ...expected.expected.map(verb => `i247 ${verb}`
 
 it('passes a configured checklist and reports every observed category', () => {
   expect(checkPreflight(good, expected).pass).toBe(true);
-  expect(renderPreflightCheck(checkPreflight(good, expected))).toContain('preflight: PASS');
+  expect(renderPreflightCheck(checkPreflight(good, expected))).toContain('plan: PASS');
   const bad = good.replace('i247 ci-status', '') + '\ni247 deliver\ni247 nonexistent\nextra.md\nask user for permission\ncontact reviewer';
   expect(checkPreflight(bad, expected)).toEqual({
     missing: ['command i247 ci-status'], forbidden: ['deliver'], unknown: ['nonexistent'],
     extraReading: ['extra.md'], wrongContact: ['ask user', 'contact reviewer'], pass: false,
   });
-  expect(renderPreflightCheck(checkPreflight(bad, expected))).toContain('preflight: FINDINGS');
+  expect(renderPreflightCheck(checkPreflight(bad, expected))).toContain('plan: FINDINGS');
 });
 
 it('resolves decision and coordinator steps from fixture ownership instead of role names', () => {

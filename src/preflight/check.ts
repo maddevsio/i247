@@ -20,5 +20,5 @@ export function checkPreflight(text: string, expected: ReturnType<typeof preflig
 }
 
 export function renderPreflightCheck(report: ReturnType<typeof checkPreflight>): string {
-  return [`preflight: ${report.pass ? 'PASS' : 'FINDINGS'}`, ...Object.entries(report).filter(([key]) => key !== 'pass').map(([key, value]) => `${key}: ${(value as string[]).join('; ') || 'none'}`)].join('\n') + '\n';
+  return [`plan: ${report.pass ? 'PASS' : 'FINDINGS'}`, ...Object.entries(report).filter(([key]) => key !== 'pass').map(([key, value]) => `${key}: ${(value as string[]).join('; ') || 'none'}`)].join('\n') + '\n';
 }

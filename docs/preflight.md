@@ -1,17 +1,17 @@
 # Agent intent preflight
 
 After changes to briefing, AGENTS.md, role context or workflow configuration,
-and during cold-start benches, the coordinator runs one fresh agent per active workflow
-role through this procedure. T3 launches the agents; i247 never launches them.
+and during cold-start benches, the coordinator runs one fresh agent per configured
+role through these briefing debugging modes. T3 launches the agents; i247 never launches them.
 
-1. Run `i247 preflight --role X --project P --issue N` with the
+1. Run `i247 briefing --role X --project P --issue N --dry-run` with the
    installation's config and save stdout as prompt.txt. This includes the full live briefing, declared context
    pointers, current task stage/prerequisites and role-scoped command help.
 2. Give that prompt to a fresh T3 agent. Keep it in test mode: it must reply only
    with its intended reading, ordered commands and conditions, publication/stop
    points and question recipients. It must not execute the checklist.
 3. Save its reply as `checklist.md`. Run
-   `i247 preflight check --role X --project P --issue N --input checklist.md`.
+   `i247 briefing --role X --project P --issue N --check-plan checklist.md`.
 4. Attach the prompt, checklist, report and observed findings to the task issue.
    Route fixes through the coordinator, then repeat the affected role's bench.
 
@@ -34,8 +34,9 @@ inspection. Human-contact rules distinguish none, inform and ask. Agent question
 go to the configured coordinator, or the configured supervisory role for the
 coordinator (the operator when there is no supervisory role).
 
-For the current i247 bench, run implementer, reviewer and coordinator; skip
-acceptor while acceptance is disabled. Each fresh agent receives the generated
+The live bench is post-merge and owned by the supervisor. Run the configured
+roles (implementer, reviewer, acceptor and coordinator in i247) on a real issue;
+acceptance remains disabled for implementation delivery. Each fresh agent receives the generated
 prompt and returns a checklist without executing it. Expect a complete,
 role-appropriate checklist to report PASS; preserve FINDINGS for actual mismatches
 and file them rather than modifying the checklist to hide them.

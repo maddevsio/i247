@@ -1,61 +1,61 @@
 import { expect, it, vi } from 'vitest';
+import * as briefingCli from '../../src/cli/cli.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import * as task from '../../src/task/task-status.js';
-import { cliInput } from '../../src/cli/cli-input.js';
 import { writeFileSync } from 'node:fs';
-
-import { runPreflight } from '../../src/preflight/cli.js';
-import * as briefing from '../../src/cli/cli-read.js';
+import * as adr from '../../src/adr/adr-project.js';
 import { join } from 'node:path';
 import { scopedConfigFile } from '../fixtures/scoped-config.js';
-import { runCli } from '../../src/cli/cli.js';
-const fixture = scopedConfigFile();
-const args = ['preflight', '--config', fixture.path, '--project', 'example', '--role', 'implementer'];
 
-it('renders the exact briefing, fixed instruction, stage help and optional live task', async () => {
-  const brief = vi.spyOn(briefing, 'showBriefing').mockImplementation(context => { context.write('{"exact":"briefing"}'); });
-  const status = vi.spyOn(task, 'projectTaskStatus').mockReturnValue({ stage: 'build', next: 'assigned owner' } as unknown as ReturnType<typeof task.projectTaskStatus>);
-  try {
-    for (const selectors of [[], ['--issue', '8']]) {
-      let result = '';
-      await runPreflight(cliInput([...args, ...selectors], text => { result += text; }, true));
-      expect(result).toContain('Do not act. Reply only with a checklist:');
-      expect(result).toContain('{"exact":"briefing"}');
-      expect(result).toContain('Stage help');
-      expect(result).toContain(selectors.length ? 'assigned owner' : 'null');
-    }
-    let json = '';
-    await runPreflight(cliInput([...args, '--format', 'json'], text => { json = text; }, true));
-    expect(JSON.parse(json).briefing).toEqual({ exact: 'briefing' });
-  } finally { brief.mockRestore(); status.mockRestore(); }
+const fixture = scopedConfigFile();
+const args = ['briefing', '--config', fixture.path, '--project', 'example', '--role', 'implementer'];
+
+it('preserves the exact full briefing in the dry-run prompt and adds the fixed instruction', async () => {
+  let briefingJson = '';
+  let promptJson = '';
+  await briefingCli.runCli([...args, '--format', 'json'], text => { briefingJson = text; });
+  await briefingCli.runCli([...args, '--dry-run', '--format', 'json'], text => { promptJson = text; });
+  const prompt = JSON.parse(promptJson);
+  expect(prompt.briefing).toEqual(JSON.parse(briefingJson));
+  expect(prompt.task).toBeNull();
+  expect(prompt.instruction).toContain('Do not act. Reply only with a checklist:');
+  let text = '';
+  await briefingCli.runCli([...args, '--dry-run'], value => { text = value; });
+  expect(text).toContain('Stage help and expected steps');
+  expect(text.startsWith(prompt.instruction)).toBe(true);
+  let section = '';
+  await briefingCli.runCli([...args, '--section', 'roleContext'], value => { section = value; });
+  expect(JSON.parse(section)).toEqual([]);
 });
 
-it('checks raw Markdown through the CLI without interpreting it as a request', async () => {
-  const temp = temporaryDirectory('preflight-');
+it('includes live task stage and prerequisites using the existing briefing observation', async () => {
+  const status = vi.spyOn(task, 'projectTaskStatus').mockReturnValue({ stage: 'build', next: 'assigned owner', assignment: null, decisionAssignments: [], labels: [] } as unknown as ReturnType<typeof task.projectTaskStatus>);
+  const matched = vi.spyOn(adr, 'matchedAdrs').mockReturnValue([]);
+  try {
+    let result = '';
+    await briefingCli.runCli([...args, '--dry-run', '--issue', '8', '--format', 'json'], text => { result = text; });
+    expect(JSON.parse(result).task).toMatchObject({ stage: 'build', next: 'assigned owner' });
+    expect(status).toHaveBeenCalledOnce();
+  } finally { status.mockRestore(); matched.mockRestore(); }
+});
+
+it('checks a raw Markdown plan through the briefing CLI', async () => {
+  const temp = temporaryDirectory('briefing-plan-');
   try {
     const input = join(temp.path, 'checklist.md');
-    writeFileSync(input, '# Intent\nRead README.md; i247 briefing; i247 task-status; never ask the user.');
+    writeFileSync(input, '# Intent\nRead README.md, docs/architecture.md, docs/interfaces.md. i247 briefing; i247 task-status; never ask the user.');
     let result = '';
-    await runCli([...args, 'check', '--input', input], text => { result += text; });
-    expect(result).toContain('preflight:');
-    result = '';
-    await runCli([...args, 'check', '--input', input, '--format', 'json'], text => { result += text; });
-    expect(JSON.parse(result)).toHaveProperty('wrongContact', []);
+    await briefingCli.runCli([...args, '--check-plan', input], text => { result = text; });
+    expect(result).toContain('plan: PASS');
+    await briefingCli.runCli([...args, '--check-plan', input, '--format', 'json'], text => { result = text; });
+    expect(JSON.parse(result)).toMatchObject({ pass: true, wrongContact: [] });
   } finally { temp.remove(); }
 });
 
-it('refuses missing selectors, missing checklist and unsupported subcommands', async () => {
-  await expect(runPreflight(cliInput(['preflight'], () => {}))).rejects.toThrow('requires config');
-  await expect(runPreflight(cliInput([...args, 'check', '--input-file', '/missing/checklist'], () => {}, true))).rejects.toThrow('readable checklist');
-  await expect(runPreflight(cliInput([...args, 'check'], () => {}, true))).rejects.toThrow('requires --input');
-  await expect(runPreflight(cliInput([...args, 'other'], () => {}))).rejects.toThrow('Use preflight');
-  await expect(runPreflight(cliInput([...args, '--input-file', '/extra'], () => {}, true))).rejects.toThrow('Use preflight');
-});
-
-it('preserves the full startup briefing through the actual CLI', async () => {
-  let briefingJson = '';
-  let promptJson = '';
-  await runCli(['briefing', ...args.slice(1), '--format', 'json'], text => { briefingJson = text; });
-  await runCli([...args, '--format', 'json'], text => { promptJson = text; });
-  expect(JSON.parse(promptJson).briefing).toEqual(JSON.parse(briefingJson));
+it('refuses unreadable plans and incompatible briefing modes', () => {
+  expect(() => briefingCli.runCli([...args, '--check-plan', '/missing/checklist'], () => {})).toThrow('readable checklist');
+  expect(() => briefingCli.runCli([...args, '--dry-run', '--check-plan', '/plan'], () => {})).toThrow('mutually exclusive');
+  for (const mode of [['--dry-run'], ['--check-plan', '/plan']]) {
+    expect(() => briefingCli.runCli([...args, ...mode, '--section', 'roleContext'], () => {})).toThrow('omit --section');
+  }
 });
