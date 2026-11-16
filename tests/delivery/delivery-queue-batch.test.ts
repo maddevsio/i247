@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
-import { add, edit, queueState, run, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, edit, midWaitRun, queueState, run, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import { readBodyState } from '../../src/publication/github-body.js';
@@ -193,5 +193,16 @@ it('re-reads an unavailable batch observation without inventing a run identity',
     expect(transport.runs).toHaveLength(1);
     const steps = deliverySteps(queueState.config, 'example').map(step => step.step);
     expect(steps).toContain('retry'); expect(steps).not.toContain('candidate-red');
+  });
+});
+
+it('re-reads a mid-wait transient without restarting the batch discovery deadline', async () => {
+  const transport = batchTransport(); add(1); add(2);
+  const waitSpy = await midWaitRun(true, false);
+  await withQueueRoot(async () => {
+    const result = await runWithTimers(() => run());
+    expect(result).toMatchObject({ delivered: 2 });
+    expect(waitSpy).toHaveBeenCalledTimes(1);
+    expect(transport.runs).toHaveLength(1);
   });
 });

@@ -1,5 +1,5 @@
 import { setNativePriority } from '../fixtures/native-fixture.js';
-import { add, edit, queueState, run, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, edit, midWaitRun, queueState, run, runWithTimers, staleCi, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { runCli } from '../../src/cli/cli.js';
@@ -125,17 +125,6 @@ it('reports an uncertain single observation as dropped without claiming delivery
   });
 });
 
-function staleCi(count: number, status: 'no-run' | 'unavailable', keepRun = false) {
-  queueState.config.projects.example.delivery.queue.ciPollIntervalMs = 1;
-  const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
-  let calls = 0;
-  vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => {
-    calls++;
-    const value = observe(config, request);
-    return calls <= count ? { ...value, status, reason: status === 'unavailable' ? 'github_or_payload_unavailable' : value.reason, ...(keepRun ? {} : { run: null }) } : value;
-  });
-}
-
 function loggedSteps() {
   return deliverySteps(queueState.config, 'example').map(step => step.step);
 }
@@ -167,7 +156,18 @@ it('re-reads the original observed run after an unavailable payload', async () =
   add(1);
   staleCi(1, 'unavailable', true);
   await withQueueRoot(async () => {
-    expect(await runWithTimers(() => run())).toMatchObject({ delivered: 1, skipped: 0 });
+    const result = await runWithTimers(() => run());
+    expect(result).toMatchObject({ delivered: 1, skipped: 0 });
     expect(loggedSteps()).toEqual(['start', 'retry', 'candidate-green', 'merged']);
+  });
+});
+
+it('re-reads a mid-wait serial transient without restarting the discovery deadline', async () => {
+  add(1);
+  const waitSpy = await midWaitRun(false, true);
+  await withQueueRoot(async () => {
+    expect((await runWithTimers(() => run())).delivered).toBe(1);
+    expect(waitSpy).toHaveBeenCalledTimes(1);
+    expect(queueState.dispatches).toHaveLength(1);
   });
 });
