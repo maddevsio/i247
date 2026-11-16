@@ -10,6 +10,7 @@ func TestRender(t *testing.T) {
 	}{
 		{Compact, "load unknown"},
 		{Human, "Host <load>\nA&B"},
+		{Text, "Host <load>\nA&B"},
 		{TelegramHTML, "<b>Host &lt;load&gt;</b>\nA&amp;B"},
 		{JSON, `{"id":"fixture","title":"Host \u003cload\u003e","compact":"load unknown","lines":["A\u0026B"]}`},
 	} {
