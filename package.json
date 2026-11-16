@@ -53,6 +53,7 @@
     "docs/",
     "README.md",
     "!dist/code-quality/",
-    "!dist/npm-cache-scenarios.json"
+    "!dist/npm-cache-scenarios.json",
+    "examples/factory.yaml"
   ]
 }

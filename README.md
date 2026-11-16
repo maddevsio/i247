@@ -1,5 +1,8 @@
 # Изделие 247
 
+If you are an agent asked to start i247: run `i247 start` and follow its
+`next:` until it says done. See [the short startup route](docs/start.md).
+
 **Изделие 247** (*Izdeliye 247*, “Product No. 247”) is an agent factory that works 24/7.
 It turns approved GitHub issues into pull requests with tests, independent review
 and product acceptance. The aim is to let people set direction while agents carry
