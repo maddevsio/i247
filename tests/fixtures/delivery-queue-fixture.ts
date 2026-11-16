@@ -48,6 +48,16 @@ export async function withQueueRoot(action: () => Promise<void>) {
   finally { temp.remove(); }
 }
 
+/** Advance the controlled clock through one delivery run, then restore real timers. */
+export async function runWithTimers<T>(action: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers();
+  try {
+    const pending = action();
+    await vi.runAllTimersAsync();
+    return await pending;
+  } finally { vi.useRealTimers(); }
+}
+
 afterEach(() => { vi.useRealTimers(); });
 
 beforeEach(() => {

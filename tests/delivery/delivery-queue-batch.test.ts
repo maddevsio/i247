@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
-import { add, edit, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, edit, queueState, run, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import { readBodyState } from '../../src/publication/github-body.js';
@@ -35,12 +35,7 @@ it.each(['failure', 'unavailable'] as const)('dissolves red CI and retains unava
   const transport = batchTransport(); add(1); add(2); add(3);
   onGreenBatch(value => { value.status = status; });
   await withQueueRoot(async () => {
-    vi.useFakeTimers();
-    try {
-      const pending = run();
-      await vi.runAllTimersAsync();
-      expect((await pending).delivered).toBe(status === 'failure' ? 3 : 0);
-    } finally { vi.useRealTimers(); }
+    expect((await runWithTimers(() => run())).delivered).toBe(status === 'failure' ? 3 : 0);
     expect(transport.runs).toHaveLength(1);
     expect(transport.refs.size).toBe(status === 'failure' ? 0 : 1);
   });
@@ -173,11 +168,8 @@ it('keeps a jobless batch unresolved without replaying the original dispatch', a
     return request.mode === 'head' && value.status !== 'no-run' ? { ...value, status: 'pending', run: { ...value.run!, status: 'queued' }, jobs: [] } : value;
   });
   await withQueueRoot(async () => {
-    vi.useFakeTimers();
-    const pending = run();
-    await vi.runAllTimersAsync();
-    vi.useRealTimers();
-    expect(await pending).toMatchObject({ delivered: 0, skipped: 2 });
+    const result = await runWithTimers(() => run());
+    expect(result).toMatchObject({ delivered: 0, skipped: 2 });
     expect(transport.runs).toHaveLength(1);
     expect(fs.readdirSync(`${queueState.config.projects.example.root}/.state/delivery-queue`).some(name => name.endsWith('.batch-dispatch'))).toBe(true);
     const steps = deliverySteps(queueState.config, 'example').map(step => step.step);
@@ -185,5 +177,21 @@ it('keeps a jobless batch unresolved without replaying the original dispatch', a
     expect(steps).not.toContain('candidate-red');
     expect(steps).not.toContain('retry');
     expect(deliverySteps(queueState.config, 'example').find(step => step.step === 'dropped')!.reason).toContain('original dispatch receipt');
+  });
+});
+
+it('re-reads an unavailable batch observation without inventing a run identity', async () => {
+  const transport = batchTransport(); add(1); add(2);
+  const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
+  vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => {
+    const value = observe(config, request);
+    return request.mode === 'head' && value.status !== 'no-run'
+      ? { ...value, status: 'unavailable', reason: 'github_or_payload_unavailable', run: null, jobs: [] } : value;
+  });
+  await withQueueRoot(async () => {
+    expect(await runWithTimers(() => run())).toMatchObject({ delivered: 0, skipped: 2 });
+    expect(transport.runs).toHaveLength(1);
+    const steps = deliverySteps(queueState.config, 'example').map(step => step.step);
+    expect(steps).toContain('retry'); expect(steps).not.toContain('candidate-red');
   });
 });

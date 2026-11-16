@@ -1,5 +1,5 @@
 import { setNativePriority } from '../fixtures/native-fixture.js';
-import { add, edit, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, edit, queueState, run, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { runCli } from '../../src/cli/cli.js';
@@ -102,7 +102,7 @@ it('appends ordered step evidence for a dispatched single delivery', async () =>
 it('records a dropped step without claiming a merge', async () => {
   add(1); queueState.pulls.get(1)!.draft = true;
   await withQueueRoot(async () => {
-    expect(await run()).toMatchObject({ delivered: 0, skipped: 1 });
+    expect(await run()).toMatchObject({ entries: [{ status: 'skipped', next: expect.any(String) }] });
     expect(loggedSteps()).toEqual(['start', 'dropped']);
   });
 });
@@ -111,12 +111,7 @@ it('re-reads an unavailable exact-SHA CI observation and records each retry', as
   add(1);
   staleCi(2, 'unavailable');
   await withQueueRoot(async () => {
-    vi.useFakeTimers();
-    try {
-      const pending = run();
-      await vi.runAllTimersAsync();
-      expect(await pending).toMatchObject({ delivered: 1, skipped: 0 });
-    } finally { vi.useRealTimers(); }
+    expect(await runWithTimers(() => run())).toMatchObject({ delivered: 1, skipped: 0 });
     expect(loggedSteps()).toEqual(['start', 'retry', 'retry', 'candidate-green', 'merged']);
   });
 });
@@ -130,14 +125,14 @@ it('reports an uncertain single observation as dropped without claiming delivery
   });
 });
 
-function staleCi(count: number, status: 'no-run' | 'unavailable') {
+function staleCi(count: number, status: 'no-run' | 'unavailable', keepRun = false) {
   queueState.config.projects.example.delivery.queue.ciPollIntervalMs = 1;
   const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
   let calls = 0;
   vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => {
     calls++;
     const value = observe(config, request);
-    return calls <= count ? { ...value, status, reason: status === 'unavailable' ? 'github_or_payload_unavailable' : value.reason, run: null } : value;
+    return calls <= count ? { ...value, status, reason: status === 'unavailable' ? 'github_or_payload_unavailable' : value.reason, ...(keepRun ? {} : { run: null }) } : value;
   });
 }
 
@@ -160,13 +155,19 @@ it('keeps a persistent unavailable observation unresolved without a red or green
   add(1);
   staleCi(3, 'unavailable');
   await withQueueRoot(async () => {
-    vi.useFakeTimers();
-    const pending = run();
+    const result = await runWithTimers(() => run());
+    expect(result).toMatchObject({ delivered: 0, skipped: 1 });
     expect(queueState.dispatches).toEqual([]);
-    await vi.runAllTimersAsync();
-    vi.useRealTimers();
-    expect(await pending).toMatchObject({ delivered: 0, skipped: 1 });
     expect(loggedSteps()).toEqual(['start', 'retry', 'retry', 'dropped']);
     expect(deliverySteps(queueState.config, 'example').find(step => step.step === 'dropped')!.reason).toContain('Observe again with');
+  });
+});
+
+it('re-reads the original observed run after an unavailable payload', async () => {
+  add(1);
+  staleCi(1, 'unavailable', true);
+  await withQueueRoot(async () => {
+    expect(await runWithTimers(() => run())).toMatchObject({ delivered: 1, skipped: 0 });
+    expect(loggedSteps()).toEqual(['start', 'retry', 'candidate-green', 'merged']);
   });
 });
