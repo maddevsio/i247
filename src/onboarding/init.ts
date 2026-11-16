@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { probe } from './process.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 function repositoryFacts(root: string) {
   const raw = probe('gh', ['repo', 'view', '--json', 'nameWithOwner,defaultBranchRef,primaryLanguage'], root);
