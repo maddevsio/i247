@@ -9,11 +9,20 @@ export function median(values: number[]) {
 
 export function timingBrief(id: string, data: Record<string, unknown>): string | null {
   if (id === 'coordinator-turn-rate') return typeof data.turnsPerHour === 'number' ? `${data.turnsPerHour} turns/h${data.window === 'lifetime' ? ' (lifetime)' : ''}` : `unknown turns/h (${data.reason})`;
+  if (id === 'message-load') return messageLoadBrief(data);
   const duration = (key: string) => typeof data[key] === 'number' ? durationBrief(data[key]) : 'unknown';
   if (id === 'lead-time') return `start→ready median ${duration('medianStartToReadyMs')}, max ${duration('maxStartToReadyMs')}; ready→delivered median ${duration('medianReadyToDeliveredMs')}, max ${duration('maxReadyToDeliveredMs')}; total median ${duration('medianLeadTimeMs')}, max ${duration('maxLeadTimeMs')}`;
   if (id === 'ci-times') return ciTimesBrief(data);
   if (id === 'delivery-waste') return `runs/delivery ${data.runsPerDelivery ?? 'unknown'}; base-move reruns ${data.baseMoveReruns ?? 'unknown'}; decided→merged median ${duration('medianDecidedToMergedMs')}, max ${duration('maxDecidedToMergedMs')}; batch median ${data.medianBatchSize ?? 'unknown'}, max ${data.maxBatchSize ?? 'unknown'}`;
   return null;
+}
+
+function messageLoadBrief(data: Record<string, unknown>) {
+  const byIntent = data.byIntent && typeof data.byIntent === 'object'
+    ? Object.entries(data.byIntent as Record<string, number>).map(([intent, count]) => `${intent} ${count}`).join(', ')
+    : 'unknown';
+  const perHour = typeof data.perHour === 'number' ? `${data.perHour}/h` : 'unknown/h';
+  return `inbound ${data.inbound ?? 'unknown'} (${perHour}); no-intent ${data.noIntent ?? 'unknown'}; ${byIntent}; duplicate fyi ${data.duplicateFyi ?? 'unknown'}`;
 }
 
 function ciTimesBrief(data: Record<string, unknown>) {

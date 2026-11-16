@@ -89,6 +89,13 @@ projects:
         thresholds: [{ path: runsPerDelivery, above: 2 }]
       coordinator-turn-rate:
         audience: [supervisor]
+      message-load:
+        at: [board]
+        audience: [supervisor]
+        # Header compliance and inbound volume in the sampled coordinator thread.
+        thresholds:
+          - { path: noIntent, above: 10 }
+          - { path: perHour, above: 20 }
     notifications:
       channels:
         owner-telegram:
@@ -117,7 +124,7 @@ projects:
           condition: changed
         act-now:
           intervalSeconds: 900
-          sensors: [startup-friction, delivery-waste]
+          sensors: [startup-friction, delivery-waste, message-load]
           audience: [supervisor, owner]
           condition: threshold
     supervision: { featureFreeze: false }

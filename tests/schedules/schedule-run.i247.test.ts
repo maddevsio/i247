@@ -24,7 +24,7 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
   vi.spyOn(builtinSensors.board, 'read').mockReturnValue(boardDigestData());
   vi.spyOn(builtinSensors['delivery-waste'], 'read').mockReturnValue({ runsPerDelivery: 0 } as never);
   let matches = 30;
-  vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ thread: { threadId: config.projects.i247.scheduling!.threads.coordinator }, messages: Array.from({ length: matches }, () => ({ role: 'user', text: 'assign' })) }));
+  vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ thread: { threadId: config.projects.i247.scheduling!.threads.coordinator }, messages: Array.from({ length: matches }, () => ({ role: 'user', text: 'super · fyi: assign' })) }));
   try {
     const pass = () => runSchedules(config, 'i247', true, { driver: { send }, now: () => 0 });
     const quiet = await pass();
