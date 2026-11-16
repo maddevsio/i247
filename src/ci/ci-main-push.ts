@@ -7,7 +7,8 @@ type Verification = { pr: number; head: string; expectedBase: string; testedMerg
   status: string; actualTree: string; testedTree: string };
 
 type Api = (path: string) => unknown;
-type GreenMerge = { pr: number; head: string; base: string; merge: string; link: string; tree: string | null };
+type GreenMerge = { pr?: number; head?: string; base?: string; merge: string; link: string; tree: string | null };
+type CandidateRun = { id: number; run_attempt: number; display_title: string; conclusion: string; head_branch?: string; head_sha?: string };
 type Job = { name: string; conclusion: string; steps: { name: string; conclusion: string }[] };
 
 /** The green run exists before delivery; missing commit observations can reuse recorded delivery evidence. */
@@ -33,23 +34,33 @@ export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (com
 
 function greenMerges(api: Api, root: string, repository: string, tree: string): GreenMerge[] {
   const runs = api(`${root}/actions/workflows/check.yml/runs?event=workflow_dispatch&status=success&per_page=100`) as {
-    workflow_runs: { id: number; run_attempt: number; display_title: string; conclusion: string }[] };
+    workflow_runs: CandidateRun[] };
   const result: GreenMerge[] = [];
   for (const run of runs.workflow_runs) {
-    if (run.conclusion !== 'success' || !/^PR #[1-9][0-9]* · merge /.test(run.display_title)) continue;
+    if (run.conclusion !== 'success' || !/^(PR #[1-9][0-9]* · merge |i247\/batch\/)/.test(run.display_title)) continue;
     const jobs = api(`${root}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`) as { jobs: Job[] };
     for (const job of jobs.jobs.filter(job => job.name === 'check' && job.conclusion === 'success')) {
       for (const step of job.steps) {
-        const claim = /^Verify candidate identity · PR #([1-9][0-9]*) · merge ([a-f0-9]{40}) · head ([a-f0-9]{40}) · base ([a-f0-9]{40}) · Checks$/.exec(step.name);
+        const claim = candidateClaim(run, step.name);
         if (step.conclusion !== 'success' || !claim) continue;
-        const [, pr, merge, head, base] = claim;
-        result.push({ pr: Number(pr), merge, head, base, tree: observedTree(api, root, merge),
+        result.push({ ...claim, tree: observedTree(api, root, claim.merge),
           link: `https://github.com/${repository}/actions/runs/${run.id}/attempts/${run.run_attempt}` });
         if (result.at(-1)!.tree === tree) return result;
       }
     }
   }
   return result;
+}
+
+function candidateClaim(run: CandidateRun, name: string): Pick<GreenMerge, 'pr' | 'merge' | 'head' | 'base'> | null {
+  const claim = /^Verify candidate identity · PR #([1-9][0-9]*) · merge ([a-f0-9]{40}) · head ([a-f0-9]{40}) · base ([a-f0-9]{40}) · Checks$/.exec(name);
+  if (claim) {
+    const [, pr, merge, head, base] = claim;
+    return { pr: Number(pr), merge, head, base };
+  }
+  if (name === 'Verify candidate identity' && /^[a-f0-9]{40}$/.test(run.head_sha ?? '')
+    && run.head_branch === `i247/batch/${run.head_sha}`) return { merge: run.head_sha! };
+  return null;
 }
 
 function observedTree(api: Api, root: string, merge: string): string | null {
