@@ -12,6 +12,8 @@ import * as boardCi from '../../src/board/board-ci.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import { readBodyState, replaceBodyState, type BodyState } from '../../src/publication/github-body.js';
 import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
+import { applyWorkerUpdate } from '../../src/task/github-update-progress.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
 
 export const bodyTime = '2026-11-10T20:00:00Z';
 export const canonicalText = '## Outcome and problem\n\nA bounded, verifiable result.\n';
@@ -79,6 +81,14 @@ export function sizedHistoryBody(requests: BodyState['requests'], render: () => 
 export function checkpointRequest(state: BodyState, requestId: string) {
   return { projectId: 'example', issue: Number(state.issue.split('/').at(-1)), expectedVersion: state.version, requestId, action: 'checkpoint', assignmentId: state.assignment!.id, workCycle: state.assignment!.workCycle, progress: null,
     facts: { input: 'Current requirements', output: 'Candidate', resources: ['schema'], checkpointDue: null, wait: null, next: 'Review' } };
+}
+
+export function checkpointState(config: ReturnType<typeof configuration>, state: BodyState) {
+  vi.spyOn(checkout, 'bindTaskCheckout').mockImplementation(() => {});
+  applyWorkerUpdate(config, { role: state.assignment!.role, sessionId: state.assignment!.sessionId },
+    { ...checkpointRequest(state, 'checkpoint'), action: 'checkpoint' }, state,
+    readinessForIssue(config.projects.example.githubReadiness!, Number(state.issue.split('/').at(-1))), bodyTime);
+  return state;
 }
 
 type FixtureControls = {

@@ -3,6 +3,7 @@ import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
 import { boardSensor, boardBrief, boardHumanBrief } from '../../src/sensors/board-summary.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { sense, renderSense } from '../../src/sensors/sense.js';
+import { checkpointState } from '../fixtures/github-fixture.js';
 
 it('summarizes only open tasks, all open PRs and configured state labels from the bulk board', async () => {
   const [configOwner, ci, fixtures] = await Promise.all([
@@ -53,7 +54,7 @@ it('counts only evidenced work stages while readiness labels remain independent'
       input: null, output: null, resources: null, checkpointDue: null, wait: null, next: 'Implement candidate' };
     return state;
   };
-  const assigned = owned(12);
+  const assigned = checkpointState(boardState.config, owned(12));
   const waitingStarted = start(owned(16), '2026-01-01T01:00:00Z');
   const ciHead = 'c'.repeat(40);
   const ciState = owned(14, 1);
@@ -84,6 +85,8 @@ it('counts only evidenced work stages while readiness labels remain independent'
   expect(renderBoard(board)).toContain('stage: ci');
   expect(boardHtml(board)).toContain('implementation · 2 tasks');
   expect(boardHtml(board)).toContain('ci · 1 tasks');
+  expect(boardHtml(board)).toContain('Unstaged queue · 4 tasks');
+  for (const number of [10, 11, 12, 13, 14, 15, 16, 17]) expect(boardHtml(board)).toContain(`#${number} Task ${number}`);
   expect(boardHumanBrief(data, 'en')).toContain('Implementation: 2 · Review: 1');
   expect(boardHumanBrief(data, 'en')).toContain('Stage counts: started work only · Ready/Waiting/Backlog may overlap');
 });

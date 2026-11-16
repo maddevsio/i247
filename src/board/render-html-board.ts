@@ -10,10 +10,12 @@ export function boardHtml(board: Board, summary = false): string {
     return { label, value: board.tasks.length ? count / board.tasks.length * 100 : 0, detail: `${count} tasks` };
   }));
   if (!stages.length) return taskTable(board, board.tasks);
+  const unstaged = board.tasks.filter(task => !task.stage);
+  const queue = unstaged.length ? `<section><h2>Unstaged queue · ${unstaged.length} tasks</h2>${taskTable(board, unstaged)}</section>` : '';
   return stages.map(label => {
     const tasks = board.tasks.filter(task => task.stage === label);
     return `<section><h2>${escapeHtml(label)} · ${counts[label]} tasks</h2>${taskTable(board, tasks)}</section>`;
-  }).join('');
+  }).join('') + queue;
 }
 
 function taskTable(board: Board, tasks: Board['tasks']) {

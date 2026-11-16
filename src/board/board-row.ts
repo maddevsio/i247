@@ -49,9 +49,11 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
     sinking: task.sinking, dependencies: task.dependencies, readiness, source: task.source };
 }
 
-/** Readiness labels are a separate dimension: a linked candidate, canonical execution or result must exist before work is staged. */
+/** Readiness labels are a separate dimension: only a recorded start, substantive progress, result or linked candidate proves active work. */
 function evidencedStage(task: Task, readiness: ReturnType<typeof rowReadiness>, contract: ReturnType<typeof readinessForIssue>) {
-  return task.execution || task.progress || readiness ? readiness?.stage ?? contract.workflow?.initial : undefined;
+  const execution = task.execution;
+  const active = execution?.startedAt || execution?.progressedAt || execution?.progress || task.progress || readiness;
+  return active ? readiness?.stage ?? contract.workflow?.initial : undefined;
 }
 
 function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
