@@ -1,3 +1,6 @@
+import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { adoptLabelsPublication, ensureLabel } from '../task-fields/labels-write.js';
+import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import * as nativeTasks from './task-native.js';
 import { taskLabelEqual } from '../config/policy.js';
 import { z } from 'zod';
@@ -45,7 +48,7 @@ function editInputs(values: EditValues, positionals: string[]) {
   const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub repository');
   const priority = values.priority === undefined ? undefined : requestedTaskPriority(project.priorities, values.priority);
-  const settings = readinessForIssue({ ...project.githubReadiness, root: project.root, policy: project.policy }, number);
+  const settings = readinessForIssue({ ...project.githubReadiness, tasks: project.tasks, priorities: project.priorities, root: project.root, policy: project.policy }, number);
   return { config, values, requestedState, number, actor, project, priority, settings };
 }
 
@@ -81,7 +84,7 @@ function editRequirements(context: ReturnType<typeof editInputs>, input: string,
   const validated = template.taskText(input, locale, project.policy.taskInputBytes, project.ci.localCheck);
   const replacing = Boolean(values.text || values['input-file']);
   const previous = (replacing ? replacementContext(body, settings.taskSections) : requirementsText(body, settings.taskSections)).replaceAll('\r\n', '\n').trim();
-  const requirements = provenance.taskProvenance(settings.repository, values.text || values['input-file'] ? validated : undefined, values['found-in'] as string | undefined, previous);
+  const requirements = provenance.taskProvenance(settings.repository, values.text || values['input-file'] ? validated : undefined, values['found-in'] as string | undefined, previous, taskFieldsDriver(project));
   return requirements + '\n';
 }
 
@@ -95,13 +98,14 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   const { values, settings, schema, endpoint, original, source, actor, number, requirements, priority, requestedState, labels, intent, nativeChanges } = edit;
   let { state, body } = edit;
   verifyBodyWriter(settings);
+  if (edit.project.tasks.driver === 'labels') for (const name of labels) ensureLabel(settings.repository, name);
   if (JSON.stringify(schema.parse(github(endpoint))) !== JSON.stringify(original)) throw new VerbRefusal('Issue changed before edit; read again before retry');
   const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
   const recovery = 'i247 task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks', 'found-in'].filter(key => values[key] !== undefined).map(key => `--${key} ${quote(values[key]!)}`).join(' ');
   const now = new Date().toISOString();
   state ??= newTaskState(original.html_url, requirementsText(source, settings.taskSections), now);
   const protection = historyProtection(settings, state);
-  const details = { verb: 'task-edit', issue: number, pr: null, head: null, alias: actor.role, recovery };
+  const details = { verb: 'task-edit', issue: number, pr: null, head: null, alias: roleAlias(edit.config, actor.role), recovery };
   const semantic = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), native: nativeTasks.taskNativeKey(intent) }, now);
   const legacyId = Object.values(nativeTasks.taskNativeKey(intent)).every(value => value === undefined) ? commandLifecycle.commandReceipt(actor, details, { requirements }, now).id : undefined;
   const proposed = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), native: nativeTasks.taskNativeKey(intent), state: requestedState, version: state.version }, now);
@@ -131,9 +135,10 @@ function completeEdit(edit: ReturnType<typeof prepareEdit>) {
   const latest = schema.parse(github(endpoint));
   if (latest.body !== bodyState.replaceBodyState(source, state, settings.metadataBudgetBytes, undefined, protection) || JSON.stringify(latest.labels) !== JSON.stringify(original.labels)) throw new VerbRefusal('Issue changed before edit completion; inspect before retry');
   const publication = nativeTasks.publishTaskNative(edit.project, edit.number, edit.intent, receipt.id, edit.actor.sessionId);
-  const labels = nativeTasks.taskAdmissionLabels(edit.project, edit.number, latest.labels, edit.requestedState, publication.native);
   const refreshed = schema.parse(github(endpoint));
-  if (refreshed.body !== latest.body || JSON.stringify(refreshed.labels) !== JSON.stringify(latest.labels)) throw new VerbRefusal('Issue changed during native edit; inspect before retry');
+  if (edit.project.tasks.driver === 'labels') adoptLabelsPublication(latest, refreshed, state);
+  const labels = nativeTasks.taskAdmissionLabels(edit.project, edit.number, refreshed.labels, edit.requestedState, publication.native);
+  if (edit.project.tasks.driver !== 'labels' && (refreshed.body !== latest.body || JSON.stringify(refreshed.labels) !== JSON.stringify(latest.labels))) throw new VerbRefusal('Issue changed during native edit; inspect before retry');
   body = bodyState.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
   github(endpoint, { body, labels });
   const after = schema.parse(github(endpoint));

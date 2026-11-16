@@ -1,11 +1,11 @@
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { releaseTaskCheckouts } from './task-checkout.js';
 import { requireWorkflowRole } from '../publication/workflow-admission.js';
-import * as decisionAssignment from './github-decision-assignment.js';
+import { requireDecisionAssignment } from './github-decision-assignment.js';
 import type { VerbContext } from './task-verb-context.js';
 import { githubGraphqlQuota } from '../github/github-graphql.js';
 
-import { nextAssignmentAlias, assignmentAlias } from '../bootstrap/agent-alias.js';
+import { nextAssignmentAlias } from '../bootstrap/agent-alias.js';
 import type { FactoryConfig } from '../config/config.js';
 import * as githubProcess from '../github/github-process.js';
 import { GithubReserve, VerbRefusal } from '../model/verb-refusal.js';
@@ -17,21 +17,21 @@ type AssignmentInput = Extract<OwnedVerbInput, { command: 'task-assign' }>;
 
 function checkAssignmentReserve(context: ReceiptContext, input: AssignmentInput) {
   const { config, settings } = context;
-  const native = taskFieldsDriver(config.projects[input.projectId].tasks.driver).readIssue(settings.repository, input.issue);
-  if (!Object.values(context.policies).some(policy => policy.roles.includes(input.targetRole))) taskFieldsDriver(config.projects[input.projectId].tasks.driver).requireDependencies(native);
-  const catalog = taskFieldsDriver(config.projects[input.projectId].tasks.driver).catalog(settings.repository);
-  taskFieldsDriver(config.projects[input.projectId].tasks.driver).validatePriorityCatalog(config.projects[input.projectId].priorities, catalog);
+  const native = taskFieldsDriver(config.projects[input.projectId]).readIssue(settings.repository, input.issue);
+  if (!Object.values(context.policies).some(policy => policy.roles.includes(input.targetRole))) taskFieldsDriver(config.projects[input.projectId]).requireDependencies(native);
+  const catalog = taskFieldsDriver(config.projects[input.projectId]).catalog(settings.repository);
+  taskFieldsDriver(config.projects[input.projectId]).validatePriorityCatalog(config.projects[input.projectId].priorities, catalog);
   const core = githubProcess.githubCore();
   const { reserve, graphqlReserve } = config.projects[input.projectId].capacity.github;
   const graphql = githubGraphqlQuota();
-  const privileged = taskFieldsDriver(config.projects[input.projectId].tasks.driver).priorityPolicy(config.projects[input.projectId].priorities, taskFieldsDriver(config.projects[input.projectId].tasks.driver).priority(native, catalog.field.id))?.useCapacityReserve;
+  const privileged = taskFieldsDriver(config.projects[input.projectId]).priorityPolicy(config.projects[input.projectId].priorities, taskFieldsDriver(config.projects[input.projectId]).priority(native, catalog.field.id))?.useCapacityReserve;
   if (graphql && graphql.remaining < graphqlReserve && !privileged) throw new GithubReserve(`GitHub GraphQL reserve: ${graphql.remaining} left < ${graphqlReserve}, resets ${graphql.resets_at.slice(11, 16)}`);
   if (core && core.remaining < reserve && !privileged) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
 }
 
 function assignmentOwner(context: ReceiptContext, input: AssignmentInput, purpose: string | undefined) {
   const { state } = context;
-  return nextAssignmentAlias(input.issue, input.targetRole, state, Boolean(purpose));
+  return nextAssignmentAlias(input.issue, input.targetRole, state, Boolean(purpose), context.config.roles[input.targetRole]?.alias);
 }
 
 function threadReference(config: FactoryConfig, session: string) {
@@ -75,9 +75,9 @@ export function alreadyAssigned(context: VerbContext) {
   if (!assignment && [state.assignment, ...state.decisionAssignments].some(a => a.active && a.role === input.targetRole && (!input.purpose || a.scope.some(id => scope.includes(id))))) throw new VerbRefusal('Decision scope already assigned or primary ownership conflicts; next: coordinator releases the current assignment before assigning a different session or scope');
   if (!assignment || state.requests.some(r => r.publication?.status === 'pending' || r.command?.finishedAt === null)) return;
   if (assignmentLabelDrift(context, purpose)) return;
-  if (purpose) decisionAssignment.requireDecisionAssignment(settings, state, purpose);
+  if (purpose) requireDecisionAssignment(settings, state, purpose);
   releaseTaskCheckouts(settings.repository, input.issue, state);
-  const alias = assignmentAlias(input.issue, assignment);
+  const alias = assignment.owner;
   return { command: input.command, requestId: assignment.id, alias,
     result: { status: 'already assigned', changed: false, assignment },
     next: `already assigned; Title the assigned thread: ${alias}` };

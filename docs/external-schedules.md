@@ -9,7 +9,7 @@ Configure one trial first. Add this under `projects.<project>` in your config:
 ```yaml config=projects.example
 scheduling:
   command: [t3]
-  senderTag: '[i247 scheduler]'
+  alias: '[i247 scheduler · automation]'
   threads:
     supervisor: actual-supervisor-thread-id
     coordinator: actual-coordinator-thread-id
@@ -36,7 +36,7 @@ interval is the minimum between observations, not an internal timer.
 Run `i247 schedule run --config /absolute/factory.yaml --project example
 --dry-run --format json` first. Dry-run prints the intended queue messages and
 leaves observation/delivery state unchanged. Then run without `--dry-run`.
-The configurable `senderTag` prefixes each digest; its default is `[i247 scheduler]`.
+The configurable `alias` prefixes each digest; its default is `[i247 scheduler · automation]`.
 The message also names the project and schedule.
 `t3 thread send <thread> <message>` queues by default (no `--wait`); this sends to existing threads only; it never launches agents.
 
@@ -149,10 +149,10 @@ a channel selecting both events receives one message for that pass. Sensor
 
 `i247 notify --project example --role supervisor --session actual-thread-id
 --to owner --text 'Operator attention requested'` sends an explicit message with
-the configured role sender tag. The tag resolves active canonical assignments by
-trusted role/session, preserves cycle and replacement suffixes, and applies
-`senderNames`. Without a task alias, briefing and notifications share the same
-formatter fallback (`CRD-{N}` becomes `CRD`). No message payload supplies an alias.
+the configured role alias. The prefix resolves active canonical assignments by
+trusted role/session and uses the canonical assignment owner, or the configured role
+alias when no task is assigned. No message payload supplies an alias.
+
 The trusted startup role controls human contact:
 `human: none` (including an omitted rule) refuses before saving intent or sending;
 `human: inform` and `human: ask` permit this outbound notification.
@@ -199,7 +199,9 @@ crossed; silence below threshold is expected. It does not prove live delivery.
 
 
 The tracked owner Telegram channel uses only `tokenFile` and `chatIdFile`
-references. Owner quota digests and startup-friction threshold alerts are enabled.
+references. The `owner-digest` schedule combines `capacity`, `host-load` and `board` into one
+owner message. The `quotas` schedule retains capacity and host-load for T3
+supervisor/coordinator audiences; startup-friction threshold alerts remain enabled.
 AC-02 remains pending: after landing, the supervisor runs the primary runtime
 and records receipt of one quota digest and one test alert. Fixture tests and
 dry runs never read either operational file and do not establish live delivery.
@@ -207,11 +209,15 @@ dry runs never read either operational file and do not establish live delivery.
 ## Sensor observations and configuration
 
 `i247 sense --project i247 [--sensor capacity|board|conflicts]` observes sensors
-in compact text (one line per sensor) or `--format json`. An all-sensor read
+in compact text (one section per sensor) or `--format json`. An all-sensor read
 starts independent observations with a 10-second budget each; slow readers return
 `pending/slow` with unknown act-now state. Built-ins reuse capacity, readiness board
 and conflict hotspot readers. Board observes recent workflow runs once for all PRs;
-CI outside that bounded observation remains unknown and points to `ci-status`. Each result includes its output schema, observation time, data,
+CI outside that bounded observation remains unknown and points to `ci-status`. The board sensor aggregates that snapshot without additional per-task reads:
+`tasks`, `actionable`, `openPrs` (including unlinked PRs), counts in `stages`,
+and `ready`, `waiting`, `backlog` counts using configured state labels. Stage
+counts and label counts overlap; unknown stages are not inferred.
+Each result includes its output schema, observation time, data,
 `actNow` and crossed thresholds. Unknown capacity remains unknown.
 
 Projects can configure `sensors` by ID. Omitted built-ins are enabled; `enabled:

@@ -1,7 +1,7 @@
 import { githubCommitResponse } from '../fixtures/github-commit-response.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as child from 'node:child_process';
-import { githubFixture } from '../fixtures/github-fixture.js';
+import { canonicalState, githubFixture } from '../fixtures/github-fixture.js';
 import { candidateSha as head, nativeCiEvidence } from '../fixtures/fixture.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as verification from '../../src/delivery/github-delivery-verification.js';
@@ -135,10 +135,28 @@ it('reports a delivered tree mismatch as a safety occurrence even when the base 
   });
   const result = verify();
   expect(result).toMatchObject({ status: 'mismatch', actualParent: head, testedTree: head, actualTree: commit });
-  expect(result.warning).toContain('#148');
+  expect(result.warning).toContain('finding in maddevsio/i247');
+  expect(result.warning).toContain('https://github.com/maddevsio/i247/issues?q=label%3Afinding');
+  expect(result.warning).not.toContain('#148');
   expect(result.warning).toContain(`delivered tree ${commit}, tested tree ${head}`);
   expect(result.warning).toContain('no auto-revert');
   expect(verify()).toEqual(result);
+});
+
+it('routes a safety occurrence to the selected project finding inventory, not this installation', () => {
+  f.config.projects.example.githubReadiness!.repository = 'acme/warehouse';
+  f.config.projects.example.githubReadiness!.ciSource!.repository = 'acme/warehouse';
+  const state = canonicalState();
+  state.issue = 'https://github.com/acme/warehouse/issues/8';
+  state.requests = [];
+  f.setState(state);
+  prepare(); parent = 'd'.repeat(40);
+  const result = verify();
+  expect(result).toMatchObject({ status: 'mismatch', expectedBase: head, actualParent: parent });
+  expect(result.warning).toContain('finding in acme/warehouse');
+  expect(result.warning).toContain('https://github.com/acme/warehouse/issues?q=label%3Afinding');
+  expect(result.warning).not.toContain('maddevsio/i247');
+  expect(result.warning).not.toMatch(/#14[78]/);
 });
 
 it('reobserves legacy matched records that lack tree proof and keeps missing tested objects unknown', () => {

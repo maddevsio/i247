@@ -10,7 +10,7 @@ import type { QueueCandidate } from './delivery-queue-selection.js';
 
 export function prepareQueueCandidate(context: QueueContext, item: QueueCandidate, contract: ReadinessConfig) {
   const { project, settings, projectId } = context;
-  const blocker = taskFieldsDriver(project.tasks.driver).observeDeliveryAdmission(project, item.issue);
+  const blocker = taskFieldsDriver(project).observeDeliveryAdmission(project, item.issue);
   if (blocker) throw new VerbRefusal(blocker);
   let facts = observePr(contract, item.pr);
   const status = prStatus(contract, facts);

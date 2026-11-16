@@ -7,7 +7,7 @@ projects:
     operational: { driver: github-variables }
     handover: { driver: github, issue: 461 }
     ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
-    delivery: { freshness: merge-result, batch: { max: 3 } }
+    delivery: { strategy: serial, freshness: merge-result, batch: { max: 3 } }
     tasks: { driver: native, maxActive: 4, stall: { afterHours: 1, ownReturns: 2, externalReturns: 2 } }
     root: .
     priorities:
@@ -16,6 +16,8 @@ projects:
       - { name: medium, rank: 50 }
       - { name: low, rank: 20 }
     language: en
+    communication:
+      intents: { act: act, ask: ask, fyi: fyi, ack: ack, declined: declined }
     capacity:
       github:
         reserve: 200
@@ -87,6 +89,13 @@ projects:
         thresholds: [{ path: runsPerDelivery, above: 2 }]
       coordinator-turn-rate:
         audience: [supervisor]
+      message-load:
+        at: [board]
+        audience: [supervisor]
+        # Header compliance and inbound volume in the sampled coordinator thread.
+        thresholds:
+          - { path: noIntent, above: 10 }
+          - { path: perHour, above: 20 }
     notifications:
       channels:
         owner-telegram:
@@ -96,7 +105,7 @@ projects:
           events: [schedule-digest, sensor-alert, message]
     scheduling:
       command: [t3]
-      senderTag: '[i247 scheduler · automated, no agent, no LLM tokens]'
+      alias: '[i247 scheduler · automation]'
       schedules:
         flow:
           intervalSeconds: 300
@@ -106,11 +115,16 @@ projects:
         quotas:
           intervalSeconds: 900
           sensors: [capacity, host-load]
-          audience: [supervisor, coordinator, owner]
+          audience: [supervisor, coordinator]
+          condition: changed
+        owner-digest:
+          intervalSeconds: 900
+          sensors: [capacity, host-load, board]
+          audience: [owner]
           condition: changed
         act-now:
           intervalSeconds: 900
-          sensors: [startup-friction, delivery-waste]
+          sensors: [startup-friction, delivery-waste, message-load]
           audience: [supervisor, owner]
           condition: threshold
     supervision: { featureFreeze: false }
@@ -224,7 +238,7 @@ profiles:
     effort: medium
   coordinator:
     provider: codex
-    model: gpt-6-astra
+    model: gpt-6.1-sol
     effort: low
     options: { serviceTier: priority }
   default:
@@ -239,7 +253,7 @@ profiles:
 roles:
   supervisor:
     human: ask
-    senderTag: "SUPER"
+    alias: "super"
     language: ru
     agentLanguage: en
     profile: supervisor
@@ -255,7 +269,7 @@ roles:
       - supervision.read
   coordinator:
     human: inform
-    senderTag: "CRD-{N}"
+    alias: "crd"
     language: en
     profile: coordinator
     permissions:
@@ -268,7 +282,7 @@ roles:
       - capacity.snapshot
   implementer:
     human: none
-    senderTag: "IMP-{N}"
+    alias: "imp"
     context:
       - { path: docs/worker-protocol.md, why: Follow the assigned implementation and verification route. }
     language: en
@@ -283,7 +297,7 @@ roles:
       - work.submit
   reviewer:
     human: none
-    senderTag: "REV-{N}"
+    alias: "rev"
     context:
       - { path: docs/worker-protocol.md, why: Check independent review and exact revision evidence. }
       - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Publish the assigned review through the supported command. }
@@ -294,7 +308,7 @@ roles:
       - review.record
   acceptor:
     human: none
-    senderTag: "ACC-{N}"
+    alias: "acc"
     context:
       - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Verify acceptance criteria and publish product acceptance evidence. }
     language: en

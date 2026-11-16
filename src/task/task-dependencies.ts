@@ -1,3 +1,4 @@
+import { ensureLabel } from '../task-fields/labels-write.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { defaultPolicy, taskLabelEqual } from '../config/policy.js';
 import { retirePublications, supersedePublications } from '../publication/publication-state.js';
@@ -20,10 +21,11 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   supersedePublications(settings, metadata, undefined, issue.body ?? '');
   refusePendingPublication(metadata);
   if (issue.state !== 'open') throw new VerbRefusal('Only open tasks may become ready');
-  const dependencies = taskFieldsDriver().requireDependencies(taskFieldsDriver().readIssue(settings.repository, number));
+  const dependencies = taskFieldsDriver(settings).requireDependencies(taskFieldsDriver(settings).readIssue(settings.repository, number));
   const retired = retirePublications(settings, number);
   const labels = issue.labels.map(label => label.name);
   const mutate = (args: string[]) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
+  if (settings.tasks?.driver === 'labels') ensureLabel(settings.repository, policy.taskReadyLabel);
   if (!labels.some(name => taskLabelEqual(name, policy.taskReadyLabel))) mutate([`${endpoint}/labels`, '--method', 'POST', '-f', `labels[]=${policy.taskReadyLabel}`]);
   if (!observe().labels.some(label => taskLabelEqual(label.name, policy.taskReadyLabel))) throw new Error('Ready label readback failed; retry task-ready');
   if (labels.some(name => taskLabelEqual(name, policy.taskWaitingLabel))) mutate([`${endpoint}/labels/${encodeURIComponent(policy.taskWaitingLabel)}`, '--method', 'DELETE']);
@@ -39,8 +41,8 @@ export function readyDependents(settings: ReadinessConfig) {
   const policy = settings.policy ?? defaultPolicy;
   let issues: z.infer<typeof issueSchema>[];
   try {
-    const native = taskFieldsDriver().readIssue(settings.repository, settings.issue);
-    const dependents = native.blocking.nodes.filter(issue => issue.state === 'OPEN' && taskFieldsDriver().inRepository(settings.repository, issue));
+    const native = taskFieldsDriver(settings).readIssue(settings.repository, settings.issue);
+    const dependents = native.blocking.nodes.filter(issue => issue.state === 'OPEN' && taskFieldsDriver(settings).inRepository(settings.repository, issue));
     issues = dependents.map(issue => issueSchema.extend({ number: z.literal(issue.number) }).parse(github(`repos/${settings.repository}/issues/${issue.number}`)));
   } catch (error) {
     return { promoted: [], deferred: [], discoveryError: promotionError(error) };
@@ -49,7 +51,7 @@ export function readyDependents(settings: ReadinessConfig) {
   const deferred: { issue: number; reason: string }[] = [];
   for (const issue of issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => taskLabelEqual(label.name, policy.taskBacklogLabel)) && issue.labels.some(label => taskLabelEqual(label.name, policy.taskWaitingLabel)))) {
     try {
-      if (taskFieldsDriver().dependencies(taskFieldsDriver().readIssue(settings.repository, issue.number)).items.every(item => item.satisfied)) promoted.push(readyTask(settings, issue.number).issue);
+      if (taskFieldsDriver(settings).dependencies(taskFieldsDriver(settings).readIssue(settings.repository, issue.number)).items.every(item => item.satisfied)) promoted.push(readyTask(settings, issue.number).issue);
     } catch (error) {
       const reason = promotionError(error);
       const pending = /^Publication pending: requestId=([^;]+)/.exec(reason);

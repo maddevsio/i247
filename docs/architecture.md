@@ -51,15 +51,20 @@ trusted coordinator/supervisor identity and released code; invalid keys and
 values refuse before any store write. Unset removes one override and restores
 the tracked value/source; an absent override is a no-op. See the operational configuration ADR.
 
-`deliver-queue` groups up to `delivery.batch.max` decided PRs (default 3).
-It builds a deterministic ordered merge chain on a temporary candidate branch and
-runs exact-commit CI once. Before each merge, it reobserves every admitted head,
-PR state and decision, and checks the live base. After a merge it verifies the
-actual tree against the tested prefix before continuing. Each issue retains the
-batch candidate, CI run and position in its delivery verification record.
-Conflicts are skipped. Invalidated batches and red CI fall back to ordinary
-single delivery; there is no bisect. Unknown CI or uncertain writes stop the batch
-for explicit recovery. `batch.max: 1` and head-contains-base retain serial delivery.
+`deliver-queue` resolves `delivery.strategy`. Explicit `serial` sends one decided
+PR per candidate CI regardless of `delivery.batch.max`; explicit `batch` groups up
+to `delivery.batch.max` (default 3). Omitted strategy keeps legacy max-based
+behavior: a cap of 1 is serial, a larger cap batches. The strategy and cap are
+operational policy, so operators can switch them through the existing config store
+without a PR or delivery cycle. Freshness stays independent, and head-contains-base
+remains serial. Batch delivery builds a deterministic ordered
+merge chain on a temporary candidate branch and runs exact-commit CI once. Before
+each merge, it reobserves every admitted head, PR state and decision, and checks the
+live base. After a merge it verifies the actual tree against the tested prefix
+before continuing. Each issue retains the batch candidate, CI run and position in
+its delivery verification record. Conflicts are skipped. Invalidated batches and
+red CI fall back to ordinary single delivery; there is no bisect. Unknown CI or
+uncertain writes stop the batch for explicit recovery.
 
 Delivery ordering is owned by `delivery.ts` through the narrow `DeliveryForge`
 interface. The GitHub adapter persists the observed merge/base tuple before the merge,
@@ -182,6 +187,21 @@ launch-period selection, command-exit counts and first-output boundaries remain
 unknown with a reason. A failed/malformed read returns unknown counts; an empty
 sample returns observed zero. Missing scheduling settings keep counts unknown. No sender or meaning is inferred.
 
+The built-in `message-load` sensor reads the same `role=user` messages from
+`scheduling.command` and `scheduling.threads.coordinator`. It parses the configured
+`communication.intents` header `<alias> · <intent>: <text>` and reports the inbound
+count, counts per configured intent, messages with no or unknown intent
+(`noIntent`), and `fyi` messages that repeat a verb publication (`task-impl`,
+`review`, `deliver`) for the same issue. Publication evidence is a literal verb plus
+a publication result word in an earlier inbound message; duplicate detection uses
+the publication's issue from the sender alias first, then the text. The CLI omits
+message timestamps, so live readings sample the latest 100 messages and keep
+`perHour` unknown; duplicate recency falls back to transcript order. Recorded
+messages that all carry `at` timestamps use the last hour and a five-minute
+duplicate window. `noIntent`, `perHour`, `duplicateFyi` and `inbound` support the
+existing threshold settings; board and schedule hooks use the existing sensor
+settings, with no message blocking or rewriting.
+
 For complete recorded evidence, `startupFriction` accepts an explicit snapshot.
 Use a command script importing `readFileSync` from `node:fs` and `startupFriction`
 from `./dist/sensors/startup-friction.js`, then print
@@ -241,9 +261,9 @@ path handling use Node built-ins without GNU-only shell flags.
 CI keeps its explicit installation flow.
 
 Task metadata consumers use `TaskFieldsDriver` in `src/task-fields/task-fields-driver.ts`.
-`projects.<project>.tasks.driver` defaults to `native`, the only supported driver.
+`projects.<project>.tasks.driver` defaults to `native`; `labels` supports repositories without native fields or types.
 The adapter retains the native schemas, GraphQL selections, mutation plans and
-durable retry journals; extraction does not change observation or write behavior.
+durable retry journals; native observation and write behavior is unchanged. The labels adapter maps configured type/priority labels and managed-body relations into the same plans.
 
 ## Side-effect and identity boundaries
 

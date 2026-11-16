@@ -1,12 +1,19 @@
 import { taskSectionsSchema } from './task-headings.js';
 import { notificationsSchema } from './notification-config.js';
 import { schedulingSchema } from './schedule-config.js';
+import communicationSchema from './communication.js';
 import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from './sensor-config.js';
 import { labelSchema } from './label.js';
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { configProblem, schemaConfigError } from './config-diagnostics.js';
-import { deliveryBatchSchema } from './delivery-config.js';
+import {
+  deliveryBatchSchema,
+  deliveryFreshnessSchema,
+  deliveryStrategySchema,
+  operationalDeliveryBatchSchema,
+  operationalDeliveryStrategySchema,
+} from './delivery-config.js';
 import { policiesSchema } from './policy-config.js';
 import { validateConfigReferences } from './config-validation.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
@@ -37,7 +44,8 @@ export const sinkingThresholds = z.strictObject({
   externalReturns: z.number().int().positive().default(3).meta({ operational: true }),
   afterHours: z.number().positive().finite().default(6).meta({ operational: true }),
 });
-const deliverySchema = z.strictObject({ freshness: z.enum(['merge-result', 'head-contains-base']).default('merge-result'), batch: deliveryBatchSchema.optional(), queue: z.strictObject({
+const contractDeliverySchema = z.strictObject({ strategy: deliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: deliveryBatchSchema.optional() });
+const deliverySchema = z.strictObject({ strategy: operationalDeliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: operationalDeliveryBatchSchema.prefault({}), queue: z.strictObject({
       stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.number().int().positive().default(30000).describe("Git subprocess timeout in milliseconds."),
       ciPollIntervalMs: z.number().int().positive().default(60000).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.number().int().positive().default(1800000).describe("Read-only CI wait deadline in milliseconds."),
       commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory').describe("Author name for factory-generated commits."),
@@ -66,7 +74,7 @@ export const configSchema = z.strictObject({
     notifications: notificationsSchema.optional(),
     sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
     workflow: workflowSchema.optional(),
-    tasks: z.strictObject({ driver: z.literal('native').default('native').describe('Task metadata implementation.'), maxActive: z.number().int().positive().safe().optional().meta({ operational: true }), stall: sinkingThresholds.prefault({}) }).prefault({}).describe('Task driver, active implementer ceiling and stall thresholds.'),
+    tasks: z.strictObject({ driver: z.enum(['native', 'labels']).default('native').describe('Task metadata implementation.'), types: z.array(text).min(1).default(['Task', 'Feature', 'Bug', 'Epic']).describe('Issue type names for the labels driver.'), maxActive: z.number().int().positive().safe().optional().meta({ operational: true }), stall: sinkingThresholds.prefault({}) }).prefault({}).describe('Task driver, labels type names, active implementer ceiling and stall thresholds.'),
     policies: policiesSchema.optional(),
     decisions: text.default('docs/adr').describe("Independent decision policies or architecture decision directory."),
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),
@@ -84,8 +92,8 @@ export const configSchema = z.strictObject({
       until: z.string().regex(/^(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#[1-9][0-9]*$/).nullable().describe("Issue reference ending the temporary rule, or null."),
       source: z.string().trim().min(1).describe("Evidence or value source."),
     })).refine(rows => unique(rows.map(row => row.id)), 'Rule IDs must be unique').optional().describe("Bounded owner-approved operating rules."),
-    senderNames: z.record(z.string(), text).optional().describe('Sender tag overrides keyed by full assignment alias.'),
     language: language.default('en').describe("Artifact language code."),
+    communication: communicationSchema.prefault({}).describe('Message intent names.'),
     context: dictionary(text).describe("Context documents, keyed by purpose."),
     verification: dictionary(z.strictObject({
       target: identifier.describe("Allowed repository Make target."),
@@ -119,7 +127,7 @@ export const configSchema = z.strictObject({
       })).optional().describe("Independent decision policies or architecture decision directory."),
       taskDefaults: z.strictObject({ scopeLabel: text.describe("Task scope label."), outcomes: outcomeRows.describe("Shared exact-revision delivery outcome rows.") }).optional().describe("Shared issue outcomes and scope label."),
       localCheck: z.enum(['full', 'quick']).optional().describe("Inherited project local verification mode."),
-      delivery: deliverySchema.unwrap().omit({ queue: true }).optional().describe('Inherited delivery strategy.'),
+      delivery: contractDeliverySchema.optional().describe('Inherited delivery strategy.'),
     }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional().describe("GitHub publication and delivery contract."),
     supervision: z.strictObject({
       featureFreeze: z.boolean().optional().meta({ operational: true }).describe("Owner-approved freeze on new feature tickets; absent means unknown."),
@@ -130,7 +138,7 @@ export const configSchema = z.strictObject({
       threadId: z.string().trim().min(1).optional().meta({ operational: true }).describe("Actual T3 thread identity."),
       scope: z.string().trim().min(1).describe("Delegated authority scope."),
     }).optional().describe("Delegated owner authority for delivery."),
-  }).transform(project => ({ ...project, githubReadiness: project.githubReadiness ? { ...project.githubReadiness, localCheck: project.ci.localCheck, delivery: { freshness: project.delivery.freshness, ...(project.delivery.batch ? { batch: project.delivery.batch } : {}) } } : undefined }))).refine(nonempty, 'At least one project is required'),
+  }).transform(project => ({ ...project, githubReadiness: project.githubReadiness ? { ...project.githubReadiness, localCheck: project.ci.localCheck, delivery: { freshness: project.delivery.freshness, batch: project.delivery.batch } as z.output<typeof contractDeliverySchema> } : undefined }))).refine(nonempty, 'At least one project is required'),
   capacitySource: z.strictObject({
     command: z.array(z.string().min(1)).min(1).max(32).describe("External observer executable and arguments."),
     cwd: z.string().trim().min(1).describe("External observer working directory."),
@@ -143,7 +151,7 @@ export const configSchema = z.strictObject({
     language: language.optional(),
     agentLanguage: language.optional(),
     human: z.enum(['none', 'inform', 'ask']).optional().describe("Human contact: none (default) forbids contact; inform permits notifications without waiting; ask permits questions and waiting."),
-    senderTag: text.optional().describe('Message sender tag template; {N} is the assignment alias suffix, including cycle and replacement.'),
+    alias: z.string().regex(/^[A-Za-z][A-Za-z0-9]*$/).max(32).optional().describe('Short agent name prefix; defaults to the role ID.'),
     context: z.array(z.strictObject({
       path: z.string().trim().min(1).max(1024).describe("File relative to each project root."),
       section: z.string().trim().min(1).max(120).optional().describe("Section to read within the file."),

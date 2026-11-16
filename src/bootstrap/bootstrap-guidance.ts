@@ -4,6 +4,7 @@ import type { StartupInputs } from './bootstrap-project.js';
 import { decisionNotesGuidance, roleCommands } from '../cli/command-catalog.js';
 import { resolveSupervisorGuidance } from '../config/supervisor-guidance.js';
 import { coordinatorPolicy } from '../config/coordinator-policy.js';
+import { productDocumentationUrl } from '../config/product-documentation.js';
 
 const structureGuidance = 'Structure limits: complexity 15; function 60 lines; depth 4; module 300 lines (blank lines and comments excluded). Extract a module rather than grow a function.';
 
@@ -78,7 +79,7 @@ export function workflowGuidance(context: StartupInputs) {
       maxActiveImplementers: project.tasks.maxActive ?? supervision.maxActiveImplementers,
       featureFreeze: project.supervision?.featureFreeze ?? supervision.featureFreeze,
     } : null,
-    next: role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : roleId === config.topology.coordinator ? `On start or compaction run i247 handover ${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow docs/task-verbs.md; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow docs/task-verbs.md for meaning-only writes`,
+    next: role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : roleId === config.topology.coordinator ? `On start or compaction run i247 handover ${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow ${productDocumentationUrl('docs/task-verbs.md')}; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow ${productDocumentationUrl('docs/task-verbs.md')} for meaning-only writes`,
     prReadiness: readinessHandoff(context),
     coordinationPolicy: roleId === config.topology.coordinator ? coordinatorPolicy : null,
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity ${selector} --role ${roleId} --session <actual-T3-thread-id>`, routing: 'i247 capacity shows current advisory provider observations'  },
@@ -87,7 +88,7 @@ export function workflowGuidance(context: StartupInputs) {
 
 function readinessHandoff(context: StartupInputs) {
   const { project, decision, role, roleId, config, decisionVerb } = context;
-  return project.githubReadiness ? { protocol: 'docs/worker-protocol.md', start: 'i247 task-status --issue N', completion: decision ? `i247 ${decisionVerb} --role ${roleId} --session <bound-session> --issue N --pr N --verdict ${decision.verdicts.positive}|${decision.verdicts.negative} --notes decision.txt` : role.permissions.includes('work.submit') ? 'i247 task-impl --role <role> --session <bound-session> --issue N --pr N --summary <verified-result>' : null, check: 'i247 pr-status --pr N --issue N', delivery: roleId === config.topology.coordinator && role.permissions.includes('github.update') ? 'i247 deliver --role <role> --session <bound-session> --pr N --issue N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' } : null;
+  return project.githubReadiness ? { protocol: productDocumentationUrl('docs/worker-protocol.md'), start: 'i247 task-status --issue N', completion: decision ? `i247 ${decisionVerb} --role ${roleId} --session <bound-session> --issue N --pr N --verdict ${decision.verdicts.positive}|${decision.verdicts.negative} --notes decision.txt` : role.permissions.includes('work.submit') ? 'i247 task-impl --role <role> --session <bound-session> --issue N --pr N --summary <verified-result>' : null, check: 'i247 pr-status --pr N --issue N', delivery: roleId === config.topology.coordinator && role.permissions.includes('github.update') ? 'i247 deliver --role <role> --session <bound-session> --pr N --issue N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' } : null;
 }
 
 function communicationGuidance({ roleId, role, config, project }: StartupInputs): string {
@@ -105,6 +106,6 @@ function validationChecks(context: StartupInputs) {
   const { project, decision, role } = context;
   if (!decision && !role.permissions.includes('work.submit')) return {};
   return { local: decision ? 'Run targeted tests only; reuse the exact-SHA CI make check result.' : project.ci.localCheck === 'quick' ? 'Run make quick in the project root locally before pushing; exact-SHA CI must pass make check. Report the local result for that SHA.' : 'Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.',
-      ci: decision ? 'Reuse exact-SHA CI at its configured stage; follow task-status prerequisites for your decision.' : `${resultPublication(context)} Push; i247 ci-status --sha <full-head-sha> --ref <branch> --pr N --wait. Exact-SHA CI must pass make check. Never cancel running PR checks by hand unless hung for more than 10 minutes; a new dispatch supersedes the old run automatically.`,
+      ci: decision ? 'Reuse exact-SHA CI at its configured stage; follow task-status prerequisites for your decision.' : `${resultPublication(context)} Push; i247 ci-status --sha <full-head-sha> --ref <branch> --pr N --wait. Exact-SHA CI must pass make check. Never cancel running PR checks by hand, including runs that look hung: status reads only observe, and configured job and step timeouts end stuck work. Read the ci-status brief before an explicit retry.`,
       failure: decision ? 'Report failing CI to the assigned implementation owner; resume the decision after current-SHA green.' : `Read ci-status brief, fix, run make ${project.ci.localCheck === 'quick' ? 'quick' : 'check'} in the project root and push.`, };
 }

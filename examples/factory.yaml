@@ -19,9 +19,11 @@ projects:
       localCheck: full
     # Validate composition without changing the reviewed head; alternative: head-contains-base.
     delivery:
+      # serial sends one decided PR per candidate CI; batch groups up to batch.max.
+      strategy: serial
       freshness: merge-result
       batch:
-        max: 3 # 1 retains single-PR candidate CI.
+        max: 3 # Applies to explicit batch; omitted strategy uses legacy max-based behavior.
       # Durable queue location, polling limits and merge author identity.
       queue:
         stateDirectory: .state/delivery-queue
@@ -33,7 +35,7 @@ projects:
     # Paths resolve from this YAML file; this example points at the parent checkout.
     # handover: { driver: github, issue: 123 } # One dedicated handover issue.
     root: ..
-    tasks: { driver: native, maxActive: 2, stall: { ownReturns: 3, externalReturns: 3, afterHours: 6 } } # Task triage thresholds.
+    tasks: { driver: native, maxActive: 2, stall: { ownReturns: 3, externalReturns: 3, afterHours: 6 } } # Task driver and triage thresholds; use labels for personal repos, see docs/onboarding.md.
     # Ordered priorities; option maps a local name to a GitHub priority option; rank controls ordering.
     # Map priorities[].option to your org's native Priority options; list them with
     # i247 config check --config /path/to/factory.yaml --project example
@@ -54,6 +56,8 @@ projects:
       - name: low
         rank: 20
     language: en
+    communication:
+      intents: { act: act, ask: ask, fyi: fyi, ack: ack, declined: declined }
     # Allowed finding categories; choose stable ids for recurring operational defects.
     findingClasses: [race, stall, status-lie, contract, env, process, safety]
     # GitHub reserves and opt-in throttle policy.
@@ -365,11 +369,11 @@ profiles:
 # Profile selection, optional ordered candidates and allowed capabilities.
 
 roles:
-# Sender tags prefix agent messages; {N} preserves the assignment alias suffix.
+# Short role aliases name agents in assignments, thread titles and messages.
   # T3 destination for coordinator questions.
   supervisor:
     human: ask
-    senderTag: "SUPER"
+    alias: "super"
     language: ru
     agentLanguage: en
     profile: supervisor
@@ -385,7 +389,7 @@ roles:
       - supervision.read
   coordinator:
     human: inform
-    senderTag: "CRD-{N}"
+    alias: "crd"
     language: en
     profile: coordinator
     permissions:
@@ -398,7 +402,7 @@ roles:
       - capacity.snapshot
   implementer:
     human: none
-    senderTag: "IMP-{N}"
+    alias: "imp"
     context:
       - { path: docs/worker-protocol.md, why: Follow the assigned implementation and verification route. }
     language: en
@@ -413,7 +417,7 @@ roles:
       - work.submit
   reviewer:
     human: none
-    senderTag: "REV-{N}"
+    alias: "rev"
     context:
       - { path: docs/worker-protocol.md, why: Check independent review and exact revision evidence. }
       - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Publish the assigned review through the supported command. }
@@ -424,7 +428,7 @@ roles:
       - review.record
   acceptor:
     human: none
-    senderTag: "ACC-{N}"
+    alias: "acc"
     context:
       - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Verify acceptance criteria and publish product acceptance evidence. }
     language: en

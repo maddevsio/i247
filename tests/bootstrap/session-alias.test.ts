@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { sessionSenderTag } from '../../src/bootstrap/session-sender-tag.js';
+import { sessionAlias } from '../../src/bootstrap/session-alias.js';
 import { notify } from '../../src/notifications/notify.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import * as githubBody from '../../src/publication/github-body.js';
@@ -21,15 +21,12 @@ it('renders the trusted assignment cycle/replacement tag and configured name thr
   vi.mocked(observation.githubPages).mockReturnValue([assigned.row()]);
   const driver = { send: vi.fn() };
   await notify(config, 'example', 'coordinator', 'trusted-session', 'Attention', driver);
-  expect(driver.send.mock.calls[0][0].message).toBe('CRD-8-c2-3 Attention');
-  config.projects.example.senderNames = { 'coordinator-8-c2-3': 'Ada' };
-  await notify(config, 'example', 'coordinator', 'trusted-session', 'Again', driver);
-  expect(driver.send.mock.calls[1][0].message).toBe('Ada Again');
+  expect(driver.send.mock.calls[0][0].message).toBe('coordinator-8-c2-3 Attention');
   vi.mocked(observation.githubPages).mockReturnValue([]);
   await notify(config, 'example', 'coordinator', 'global-coordinator', 'Fallback', driver);
-  expect(driver.send.mock.calls[2][0].message).toBe('CRD Fallback');
+  expect(driver.send.mock.calls[1][0].message).toBe('coordinator Fallback');
   await notify(config, 'example', 'supervisor', 'global-supervisor', 'Operator', driver);
-  expect(driver.send.mock.calls[3][0].message).toBe('SUPER Operator');
+  expect(driver.send.mock.calls[2][0].message).toBe('supervisor Operator');
   expect(observation.githubPages).toHaveBeenCalledWith('repos/maddevsio/i247/issues?state=open', expect.anything());
 });
 
@@ -44,22 +41,22 @@ it('matches active decision assignments and ignores PRs, unassigned issues, rele
     { ...assigned.row(), pull_request: {} }, { number: 1, html_url: 'https://github.com/maddevsio/i247/issues/1', body: null },
     released.row(), foreign.row(), assigned.row(),
   ]);
-  expect(sessionSenderTag(config, 'example', 'reviewer', 'review-session')).toBe('REV-8-c2-3');
+  expect(sessionAlias(config, 'example', 'reviewer', 'review-session')).toBe('reviewer-8-c2-3');
 });
 
 it('uses the same configured no-task label as briefing and supports projects without a GitHub contract', () => {
   const { config } = notificationFixture();
-  config.roles.coordinator.senderTag = 'ONCALL';
+  config.roles.coordinator.alias = 'ONCALL';
   vi.mocked(observation.githubPages).mockReturnValue([]);
-  expect(sessionSenderTag(config, 'example', 'coordinator', 'unassigned')).toBe('ONCALL');
+  expect(sessionAlias(config, 'example', 'coordinator', 'unassigned')).toBe('ONCALL');
   delete config.projects.example.githubReadiness;
   vi.mocked(observation.githubPages).mockClear();
-  expect(sessionSenderTag(config, 'example', 'coordinator', 'unassigned')).toBe('ONCALL');
+  expect(sessionAlias(config, 'example', 'coordinator', 'unassigned')).toBe('ONCALL');
   expect(observation.githubPages).not.toHaveBeenCalled();
 });
 
 it('refuses an ambiguous sending session rather than choosing another task identity', () => {
   const { config } = notificationFixture();
   vi.mocked(observation.githubPages).mockReturnValue([issue().row(), issue(9).row()]);
-  expect(() => sessionSenderTag(config, 'example', 'implementer', 'trusted-session')).toThrow('Multiple active assignments');
+  expect(() => sessionAlias(config, 'example', 'implementer', 'trusted-session')).toThrow('Multiple active assignments');
 });

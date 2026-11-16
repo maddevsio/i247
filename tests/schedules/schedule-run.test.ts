@@ -4,7 +4,7 @@ import { runSchedules } from '../../src/schedules/schedule-run.js';
 import * as files from 'node:fs';
 it('sends only rising thresholds, respects intervals, and persists across passes for both roles', async () => {
   const { config, directory, set } = scheduleFixture();
-  config.projects.example.scheduling!.senderTag = '[quota timer]';
+  config.projects.example.scheduling!.alias = '[quota timer]';
   const driver = { send: vi.fn() };
   const pass = (time: number) => runSchedules(config, 'example', false, { driver, now: () => time });
   try {

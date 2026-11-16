@@ -1,3 +1,4 @@
+import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import * as nativeTasks from './task-native.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { newTaskState } from './task-metadata.js';
@@ -12,18 +13,21 @@ import { taskProvenance } from './task-provenance.js';
 import { renderTaskNew } from '../output/task-new.js';
 import { type TaskCommand, taskText } from './task-template.js';
 import { taskHeadings } from '../config/task-headings.js';
+import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { adoptLabelsPublication, ensureLabel } from '../task-fields/labels-write.js';
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
 export const runTaskNew: TaskCommand = (values, positionals, write) => {
-  const { role, project, readiness, title, repository, body, label, payload, intent, requestedState } = prepareCreation(values, positionals);
+  const { config, role, project, readiness, title, repository, body, label, payload, intent, requestedState } = prepareCreation(values, positionals);
   if (values['dry-run']) {
     const preview = { dryRun: true, repository, language: project.language, native: nativeTasks.taskNativeKey(intent), ...payload, labels: [label] };
     write(values.format === 'json' ? `${JSON.stringify({ dryRun: true, label, repository, body, native: nativeTasks.taskNativeKey(intent), next: 'Inspect the body below; run without --dry-run to create the issue.' })}\n` : renderTaskNew(preview));
     return;
   }
+  ensureCreationLabels(project, repository, label);
   const now = new Date().toISOString();
   let command = commandReceipt({ role, sessionId: String(values.session) }, {
-    verb: 'task-new', issue: 0, pr: null, head: null, alias: role,
+    verb: 'task-new', issue: 0, pr: null, head: null, alias: roleAlias(config, role),
     recovery: `Inspect GitHub for the created issue before explicitly repeating the original task-new request (--input-file ${String(values['input-file'])})`,
   }, { title, body, requestedState, native: nativeTasks.taskNativeKey(intent) }, now);
   let state = newTaskState(`https://github.com/${repository}/issues/0`, body, now);
@@ -42,12 +46,13 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   }
   if (!found || command.command!.finishedAt === null) {
     const publication = nativeTasks.publishTaskNative(project, result.number, intent, command.id, String(values.session));
+    const latest = project.tasks.driver === 'labels' ? JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8' })) as { body: string; labels: { name: string }[] } : creationPreflight(endpoint, preflight.body);
+    if (project.tasks.driver === 'labels') adoptLabelsPublication(preflight, latest, state);
     state.issue = result.html_url;
     command.command!.issue = result.number;
     finishCommand(command, new Date().toISOString(), 0);
     state.updatedAt = command.command!.finishedAt!;
     state.version++;
-    const latest = creationPreflight(endpoint, preflight.body);
     const labels = nativeTasks.taskAdmissionLabels(project, result.number, latest.labels, requestedState, publication.native);
     const completedBody = replaceBodyState(preflight.body, state, readiness.metadataBudgetBytes);
     execFileSync('gh', ['api', '--method', 'PATCH', endpoint, '--input', '-'], { encoding: 'utf8', input: JSON.stringify({ body: completedBody, labels }) });
@@ -67,7 +72,7 @@ function requireCreationFields(values: Parameters<TaskCommand>[0], positionals: 
 function prepareCreation(values: Parameters<TaskCommand>[0], positionals: string[]) {
   requireCreationFields(values, positionals);
   const requestedState = creationState(values.state);
-  const { role, project, readiness } = issueWriter(values, 'task.create');
+  const { config, role, project, readiness } = issueWriter(values, 'task.create');
   const priority = requestedState === 'backlog' && values.priority === undefined ? null : requestedPriority(project.priorities, values.priority ?? '');
   const title = String(values.title).trim();
   if (!title || title.length > 256 || Array.from(title).some(character => character.charCodeAt(0) < 32)) throw new VerbRefusal('Title must be non-empty, single-line and at most 256 characters');
@@ -77,7 +82,7 @@ function prepareCreation(values: Parameters<TaskCommand>[0], positionals: string
   const { intent, ready } = nativeTasks.prepareTaskNative(project, { ...values, ...(priority === null ? {} : { priority }) });
   const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
   const payload = { title, body, labels: [requestedState === 'backlog' ? project.policy.taskBacklogLabel : project.policy.taskWaitingLabel] };
-  return { role, project, readiness, title, repository, body, label, payload, intent, requestedState };
+  return { config, role, project, readiness, title, repository, body, label, payload, intent, requestedState };
 }
 
 function creationState(value: string | boolean | undefined) {
@@ -87,11 +92,17 @@ function creationState(value: string | boolean | undefined) {
 
 function creationBody(project: Parameters<typeof nativeTasks.publishTaskNative>[0], values: Parameters<TaskCommand>[0], repository: string, locale: { sections: string[] }) {
   const input = taskText((values.text as string | undefined) ?? readFileSync(String(values['input-file']), 'utf8'), locale, project.policy.taskInputBytes, project.ci.localCheck);
-  return taskProvenance(repository, input, values['found-in'] as string | undefined);
+  return taskProvenance(repository, input, values['found-in'] as string | undefined, '', taskFieldsDriver(project));
 }
 
 function creationPreflight(endpoint: string, body: string) {
   const latest = JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8' })) as { body: string; labels: { name: string }[] };
   if (latest.body !== body) throw new VerbRefusal('Created issue changed during native publication; inspect before retry');
   return latest;
+}
+
+function ensureCreationLabels(project: Parameters<typeof nativeTasks.publishTaskNative>[0], repository: string, label: string) {
+  if (project.tasks.driver !== 'labels') return;
+  ensureLabel(repository, project.policy.taskWaitingLabel);
+  ensureLabel(repository, label);
 }

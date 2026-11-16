@@ -1,4 +1,6 @@
 import { compactDigest } from '../notifications/compact-digest.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import { projectedThrottle } from '../throttle/throttle-runtime.js';
 import { scheduleThread, scheduleDriver } from './schedule-routing.js';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -9,13 +11,29 @@ import { scheduleStore, type ScheduleState } from './schedule-store.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
+type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
 type Schedule = NonNullable<FactoryConfig['projects'][string]['scheduling']>['schedules'][string];
 
 async function observe(config: FactoryConfig, project: string, settings: Schedule, role: string) {
-  const reports = await Promise.all(settings.sensors.map(id => sense(config, project, id, role)));
+  // Sequential: a later synchronous reader such as the board must not block an earlier asynchronous collector's deadline callbacks.
+  const reports: Awaited<ReturnType<typeof sense>>[] = [];
+  for (const id of settings.sensors) reports.push(await sense(config, project, id, role));
   const sensors = reports.flatMap(report => report.sensors);
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
+}
+
+/** Enrich only human delivery; compact comparison stays the stable sensor brief. */
+function withCapacityPolicy(config: FactoryConfig, project: string, report: Report): Report {
+  const sensor = report.sensors.find(item => item.id === 'capacity' && item.status === 'observed');
+  if (!sensor) return report;
+  const data = sensor.data as CapacitySnapshot & { throttling?: unknown };
+  if (data.throttling !== undefined) return report;
+  const throttling = projectedThrottle(config, project, data);
+  if (!throttling) return report;
+  return { ...report, sensors: report.sensors.map(item => item === sensor
+    ? { ...item, data: { ...(item.data as CapacitySnapshot), throttling: { [project]: throttling } } }
+    : item) } as Report;
 }
 
 async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,
@@ -33,9 +51,10 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const send = report.sensors.length > 0 && (previous?.failed || (settings.condition === 'threshold' ? active && !previous?.active : comparison.data !== previous?.data));
   if (!dryRun) { state[key] = { at: now, ...comparison, active, failed: send }; store.save(state); }
   if (!send) return;
-  const message = { role, threadId, message: `${config.projects[project].scheduling!.senderTag} ${project} · ${id}\n${data}` };
+  const message = { role, threadId, message: `${config.projects[project].scheduling!.alias} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
-  await deliverDigest(scheduleDriver(config, project, role, active, driver), { ...message, digest: report }, previous);
+  await deliverDigest(scheduleDriver(config, project, role, active, driver),
+    { ...message, digest: withCapacityPolicy(config, project, report) }, previous);
   state[key].failed = false;
   store.save(state);
   return { ...message, status: 'sent' as const };

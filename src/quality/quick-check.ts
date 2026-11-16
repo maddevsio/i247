@@ -1,9 +1,15 @@
 import { checkDocumentation } from '../ci/ci-documentation.js';
 import { computeCiPlan, selectedPhase } from '../ci/ci-plan.js';
 import { spawnSync } from 'node:child_process';
+import { boundedDiagnostic } from './check-execution.js';
+
+/** Capture enough child output for a full local suite without changing the gate. */
+export function quickExecute(command: string, args: string[]) {
+  return spawnSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 * 1024 * 1024, timeout: 1200000 });
+}
 
 /** Shared conservative phase plan; local code checks retain related tests without coverage. */
-export function quickCheck(execute = (command: string, args: string[]) => spawnSync(command, args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }), env = process.env) {
+export function quickCheck(execute: typeof quickExecute = quickExecute, env = process.env) {
   const plan = computeCiPlan(env, true, execute);
   process.stdout.write(`CI plan: ${plan.reason}\n`);
   const files = plan.files;
@@ -14,8 +20,12 @@ export function quickCheck(execute = (command: string, args: string[]) => spawnS
     : ['exec', '--', 'vitest', 'run', '--coverage=false']);
   for (const args of commands) {
     const result = execute('npm', args);
-    process.stdout.write(result.stdout);
-    process.stderr.write(result.stderr);
+    if (result.stdout) process.stdout.write(result.stdout);
+    if (result.stderr) process.stderr.write(result.stderr);
+    if (result.error) {
+      process.stderr.write(`quick-check: ${boundedDiagnostic(result.error.message)}\n`);
+      return false;
+    }
     if (result.status !== 0) return false;
   }
   return true;

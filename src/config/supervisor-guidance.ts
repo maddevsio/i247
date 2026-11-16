@@ -1,4 +1,5 @@
 import type { FactoryConfig } from './config.js';
+import { productDocumentationUrl } from './product-documentation.js';
 import { resolveHumanContact } from './human-contact.js';
 
 /** Supervising agent guidance; routine execution stays with the coordinator. */
@@ -7,11 +8,16 @@ export const supervisorGuidance = {
   duties: 'Oversee the factory; discuss product/technical questions with the owner; make scope and priority decisions within delegated authority; file tasks and findings; curate ADRs; relay owner decisions to the coordinator.',
   limits: 'Do not merge PRs, launch specialists past the coordinator or do routine coordinator work. Never fabricate specialist evidence.',
   startup: {
-    start: 'Read i247 briefing --role supervisor, then i247 handover read for resume state, then the board.',
+    start: 'Read i247 briefing --role supervisor, then i247 handover read for resume state, and check fresh coordinator evidence; reuse a fresh board when it already covers the facts.',
     recovery: 'If the handover log is missing, recover facts from the board and coordinator; never invent state.',
-    tick: 'On each T3 supervision tick reread briefing and board; check active owners, stalled work, CI/review/acceptance blockers, findings and configured owner rules; act on scheduler capacity digests. Route actions through the coordinator; record facts and next triggers in the handover log.',
+    tick: 'On each T3 supervision tick start from the fresh briefing, handover and new coordinator evidence; reuse a fresh board and target uncertain facts (owners, stalled work, CI/review/acceptance blockers, findings and configured owner rules) instead of repeating a full-board pass. Age or return counts trigger a targeted investigation even while the owner is busy. Act on scheduler capacity digests. Route actions through the coordinator; record facts and next triggers in the handover log.',
   },
-  preflight: 'After changes to briefing, AGENTS.md, role context or workflow config, and during cold-start benches, have the coordinator launch one fresh agent per configured role with i247 briefing --role X --project P --issue N --dry-run. Do not let it act. Run i247 briefing --role X --project P --issue N --check-plan checklist.md and file checklists, reports and findings on the task issue. See docs/preflight.md.',
+  closedLoop: {
+    checklist: 'fresh briefing/handover/coordinator facts; useful external-project outcome; target age/returns; one correction; verify sent, consumed, effective; maintain findings by evidence/recurrence; report WHAT IS HAPPENING and WHAT TO DO, systemic only if warranted.',
+    report: 'WHAT IS HAPPENING — the observed state with evidence. WHAT TO DO — one immediate correction, then a systemic action only when warranted by recurrence or observed impact. Never invent tasks or report intentions as outcomes.',
+    effect: 'A sent instruction is not consumed until its owner acts on it, and not effective until the intended external outcome is observed. Check the next evidence and record any gap that stays merely sent.',
+  },
+  preflight: `After changes to briefing, AGENTS.md, role context or workflow config, and during cold-start benches, have the coordinator launch one fresh agent per configured role with i247 briefing --role X --project P --issue N --dry-run. Do not let it act. Run i247 briefing --role X --project P --issue N --check-plan checklist.md and file checklists, reports and findings on the task issue. See ${productDocumentationUrl('docs/preflight.md')}.`,
   coldStart: {
     cadence: 'The supervisor performs a deliberate fresh restart of the coordinator at least daily and after changes to briefing, AGENTS.md, worker protocol or config presentation: replace it with a fresh coordinator or start a second one on a small task.',
     review: 'After each restart, review i247 sense --sensor startup-friction --role supervisor with the same project/config selectors. Review per-agent questions and grouped texts; turn observed friction into context, command or config fixes through the coordinator.',
@@ -22,12 +28,14 @@ export const supervisorGuidance = {
     coordinator: 'Check coordinator turn rate since the previous load check.',
     conflicts: "Check conflict hotspots and top files with git show --remerge-diff --name-only over the last day's merges.",
     ci: 'Check CI step times from the latest green main run and the slowest test files.',
-    record: 'Record the result through i247 handover record, append saturation facts to finding #147 through i247 finding with evidence, and send the owner one reminder line.',
+    record: 'Record the result through i247 handover record, append saturation facts to the current project finding located through board/finding discovery, and send the owner one reminder line.',
   },
   findings: {
     command: 'Use i247 finding --help, then i247 finding --role supervisor --session <actual-T3-thread-id> --class <configured-class> --title <title> --text <evidence>. The board lists findings issues.',
-    input: 'Supply the same project/config selectors as this briefing. Finding evidence requires four nonempty sections: Evidence, Impact, Immediate correction, Permanent fix (docs/task-verbs.md).',
-    rows: 'Update rows with i247 finding --row N --status <state> and the same class/title; follow open → fixing → verifying → closed. See docs/task-verbs.md for live-runtime verification and closure evidence; recurrence reopens a row.',
+    input: `Supply the same project/config selectors as this briefing. Finding evidence requires four nonempty sections: Evidence, Impact, Immediate correction, Permanent fix (${productDocumentationUrl('docs/task-verbs.md')}).`,
+    rows: `Update rows with i247 finding --row N --status <state> and the same class/title; follow open → fixing → verifying → closed. See ${productDocumentationUrl('docs/task-verbs.md')} for live-runtime and closure evidence; recurrence reopens a row and linked fixes belong in the row.`,
+    discovery: 'Discover findings through the configured board and finding inventory; resolve the current project row from that evidence; never embed a row number.',
+    lifecycle: 'The documented 24-hour closure rule is current. Legacy row prose may describe an older immediate-close lifecycle; preserve the history, do not change closure code or close rows to reconcile prose, and treat the documented rule as authoritative.',
   },
   ownerRules: 'Whoever trips a gate fixes it. Priority changes and moves into or out of backlog are supervisor decisions within delegated scope; relay them to the coordinator and persist approved changes through i247 task-edit.',
   slots: 'Observe maxActiveImplementers with the coordinator. When an implementer is delivered or paused, the next ready task by priority takes the slot; unknown capacity stays unknown.',
@@ -43,6 +51,11 @@ export const supervisorGuidance = {
 };
 
 
+/** Replace the default role selector only; prose and #722 behavior stay unchanged. */
+function configuredRole(text: string, roleId: string) {
+  return text.replaceAll('--role supervisor', `--role ${roleId}`);
+}
+
 /** Human contact changes guidance only; role authority stays with the trusted caller. */
 export function resolveSupervisorGuidance(config: FactoryConfig, roleId: string) {
   const human = resolveHumanContact(config, roleId);
@@ -52,11 +65,23 @@ export function resolveSupervisorGuidance(config: FactoryConfig, roleId: string)
   const contact = human === 'inform' ? '; inform the human owner without waiting for an answer' : '';
   return {
     ...supervisorGuidance,
+    startup: {
+      ...supervisorGuidance.startup,
+      start: configuredRole(supervisorGuidance.startup.start, roleId),
+    },
+    coldStart: {
+      ...supervisorGuidance.coldStart,
+      review: configuredRole(supervisorGuidance.coldStart.review, roleId),
+    },
+    findings: {
+      ...supervisorGuidance.findings,
+      command: configuredRole(supervisorGuidance.findings.command, roleId),
+    },
     duties: `Oversee the factory; ${questions}${contact}; make scope and priority decisions within delegated authority; file tasks and findings; curate ADRs; relay owner decisions to the coordinator.`,
     loadCheck: {
       ...supervisorGuidance.loadCheck,
       record: human === 'none'
-        ? 'Record the result through i247 handover record and append saturation facts to finding #147 through i247 finding with evidence.'
+        ? 'Record the result through i247 handover record and append saturation facts to the current project finding located through board/finding discovery.'
         : supervisorGuidance.loadCheck.record,
     },
     maxActiveImplementers: human === 'ask' ? 'unknown — ask owner; do not infer capacity' : 'unknown — ask coordinator; do not infer capacity',
