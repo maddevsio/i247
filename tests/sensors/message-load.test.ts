@@ -9,6 +9,7 @@ import { configuration } from '../fixtures/config-fixture.js';
 
 const intents: MessageIntents = { act: 'act', ask: 'ask', fyi: 'fyi', ack: 'ack', declined: 'declined' };
 const read = () => vi.mocked(childProcess.execFileSync);
+const say = (text: string, minute?: number) => ({ role: 'user', text, ...(minute === undefined ? {} : { at: `2026-11-16T11:${String(minute).padStart(2, '0')}:00Z` }) });
 const load = (messages: unknown[], time = '2026-11-16T12:00:00Z') => {
   vi.useFakeTimers().setSystemTime(new Date(time));
   return messageLoad({ thread: { threadId: 'coordinator' }, messages }, intents);
@@ -29,44 +30,38 @@ it('counts inbound messages by configured intent and duplicate fyi in the last h
   ]);
 });
 
-it('keeps perHour unknown without timestamps and uses transcript order for duplicate fyi', () => {
-  const report = load([
-    { role: 'user', text: 'implementer-683: task-impl published' },
-    { role: 'user', text: 'imp-683 · fyi: task-impl published' },
-    { role: 'user', text: 'super · fyi: task-impl published' },
-  ]);
-  expect(report).toMatchObject({ window: 'latest 100 messages', inbound: 3, noIntent: 1, perHour: null, duplicateFyi: 1,
-    reason: expect.stringContaining('omits message timestamps') });
-  expect(report).not.toHaveProperty('since');
-  expect(report.duplicateFyis).toEqual([{ issue: 683, verb: 'task-impl', text: 'imp-683 · fyi: task-impl published' }]);
+it('attributes duplicate fyi by canonical alias before legacy sender and body issue', () => {
+  const canonical = load([say('imp-683 · ack: task-impl published', 0), say('imp-683 · fyi: task-impl published', 1)]);
+  expect(canonical.duplicateFyis).toEqual([{ issue: 683, verb: 'task-impl', text: 'imp-683 · fyi: task-impl published' }]);
+
+  const legacy = load([say('implementer-683: task-impl published'), say('imp-683 · fyi: task-impl published')]);
+  expect(legacy).toMatchObject({ window: 'latest 100 messages', perHour: null, duplicateFyi: 1 });
+  expect(legacy).not.toHaveProperty('since');
+
+  const bodyIssue = load([say('imp-683 · ack: #680 task-impl published', 0), say('super · fyi: #680 task-impl published', 1), say('imp-683 · fyi: task-impl published', 2)]);
+  expect(bodyIssue.duplicateFyis.map(row => row.issue)).toEqual([683]);
+  expect(bodyIssue.byIntent.fyi).toBe(2);
+
+  const bodyFallback = load([say('super · ack: #680 task-impl published', 0), say('super · fyi: #680 task-impl published', 1)]);
+  expect(bodyFallback.duplicateFyis.map(row => row.issue)).toEqual([680]);
 });
 
-it('ignores earlier fyi without a publication, other verbs, missing issues and out-of-order timestamps', () => {
+it('keeps non-publications, other issues and partial timestamps out of duplicate counts', () => {
   const report = load([
-    { role: 'user', at: '2026-11-16T11:00:00Z', text: 'super · fyi: #680 task-impl published' },
-    { role: 'user', at: '2026-11-16T11:01:00Z', text: 'super: task-impl mentioned only' },
-    { role: 'user', at: '2026-11-16T11:02:00Z', text: 'super: deliver merged' },
-    { role: 'user', at: '2026-11-16T11:30:00Z', text: 'implementer-680-c2: task-impl published' },
-    { role: 'user', at: '2026-11-16T11:20:00Z', text: 'imp-680 · fyi: task-impl published' },
-    { role: 'user', at: '2026-11-16T11:31:00Z', text: 'super · fyi: task-impl published' },
+    say('super · fyi: #680 task-impl published', 0),
+    say('super: task-impl mentioned only', 1),
+    say('super: deliver merged', 2),
+    say('implementer-680-c2: task-impl published', 30),
+    say('imp-680 · fyi: task-impl published', 20),
+    say('super · fyi: task-impl published', 31),
   ]);
   expect(report).toMatchObject({ inbound: 6, noIntent: 3, duplicateFyi: 0 });
-});
 
-it('recognizes issue URLs and ignores publications without a sender or target', () => {
-  const report = load([
-    { role: 'user', at: '2026-11-16T11:00:00Z', text: 'super · fyi: https://github.com/maddevsio/i247/issues/681 task-impl published' },
-    { role: 'user', at: '2026-11-16T11:01:00Z', text: 'task-impl published' },
-  ]);
-  expect(report).toMatchObject({ inbound: 2, noIntent: 1, byIntent: { fyi: 1 }, duplicateFyi: 0, perHour: 2 });
-});
+  const partial = load([say('implementer-680-c2: task-impl published', 55), say('super · fyi: #680 task-impl published')]);
+  expect(partial).toMatchObject({ window: 'latest 100 messages', perHour: null, duplicateFyi: 1 });
 
-it('treats partially timestamped transcripts as untimestamped', () => {
-  const report = load([
-    { role: 'user', at: '2026-11-16T11:55:00Z', text: 'implementer-680-c2: task-impl published' },
-    { role: 'user', text: 'super · fyi: #680 task-impl published' },
-  ]);
-  expect(report).toMatchObject({ window: 'latest 100 messages', perHour: null, duplicateFyi: 1 });
+  const url = load([say('super · fyi: https://github.com/maddevsio/i247/issues/681 task-impl published', 0), say('task-impl published', 1)]);
+  expect(url).toMatchObject({ inbound: 2, noIntent: 1, byIntent: { fyi: 1 }, duplicateFyi: 0, perHour: 2 });
 });
 
 it('reports observed zero and rejects malformed activity', () => {

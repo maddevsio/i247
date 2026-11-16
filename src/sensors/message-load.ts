@@ -69,7 +69,8 @@ function duplicateFyi(message: Message, header: Header, publications: Map<string
 function recordPublication(message: Message, header: Header, publications: Map<string, number | null>) {
   const verb = publicationVerb(header.body);
   if (!verb || !publicationResult.test(header.body)) return;
-  const issue = senderIssue(message.text) ?? issuesIn(header.body)[0];
+  const identity = header.alias === null ? senderIssue(message.text) : aliasIssue(header.alias);
+  const issue = identity ?? issuesIn(header.body)[0];
   if (issue !== undefined) publications.set(`${issue}:${verb}`, message.at === undefined ? null : Date.parse(message.at));
 }
 
