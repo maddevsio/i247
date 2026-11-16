@@ -19,9 +19,11 @@ projects:
       localCheck: full
     # Validate composition without changing the reviewed head; alternative: head-contains-base.
     delivery:
+      # serial sends one decided PR per candidate CI; batch groups up to batch.max.
+      strategy: serial
       freshness: merge-result
       batch:
-        max: 3 # 1 retains single-PR candidate CI.
+        max: 3 # Applies to explicit batch; omitted strategy uses legacy max-based behavior.
       # Durable queue location, polling limits and merge author identity.
       queue:
         stateDirectory: .state/delivery-queue

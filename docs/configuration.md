@@ -121,6 +121,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.communication.intents.fyi`: `"fyi"`
 - `projects.*.decisions`: `"docs/adr"`
 - `projects.*.delivery`: `{}`
+- `projects.*.delivery.batch`: `{}`
 - `projects.*.delivery.batch.max`: `3`
 - `projects.*.delivery.freshness`: `"merge-result"`
 - `projects.*.delivery.queue`: `{}`
