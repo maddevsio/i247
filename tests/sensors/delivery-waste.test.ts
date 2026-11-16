@@ -20,7 +20,7 @@ function fixture() {
   const run = nativeCiEvidence().run;
   const runs = [1, 2, 3].map(id => ({ ...run, id, display_title: `PR #17 · merge ${'d'.repeat(7)} · head ${head.slice(0, 7)} · base ${(id === 3 ? 'c' : 'b').repeat(7)} · Checks`, created_at: `2026-11-16T0${id}:00:00Z` }));
   runs[1].created_at = runs[0].created_at;
-  vi.spyOn(observation, 'github').mockImplementation(() => [
+  vi.spyOn(observation, 'githubPages').mockImplementation(() => [
     { id: 8, html_url: receipts.taskUrl(), body: replaceBodyState(receipts.canonicalText, state) },
     { id: 9, html_url: receipts.taskUrl(9), body: null }, { id: 10, html_url: receipts.taskUrl(10), body: null, pull_request: {} }]);
   const read = vi.spyOn(api, 'ciApi').mockImplementation(path => {
@@ -94,6 +94,7 @@ it('refuses to infer complete metrics from incomplete run collections and unmatc
   expect(deliveryWaste(config, 'example')).toMatchObject({ candidateRuns: 1, baseMoveReruns: 0 });
   runs[2].display_title = 'PR #17 · merge ddddddd · head aaaaaaa · base ccccccc · Checks';
   delete (runs[0] as { display_title?: string }).display_title;
+  runs[1].display_title = runs[2].display_title;
   runs[1].created_at = '2026-11-16T11:00:00Z';
   read.mockImplementation(normal);
   expect(deliveryWaste(config, 'example')).toMatchObject({ candidateRuns: 1 });
