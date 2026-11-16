@@ -16,6 +16,7 @@ import { VerbRefusal } from './verb-refusal.js';
 import * as sensors from '../sensors/sensor-alerts.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
 
+import { taskCheckout } from '../task/task-checkout.js';
 import { assignmentAlias } from '../bootstrap/agent-alias.js';
 
 export function showCommandHelp(context: CliContext) {
@@ -50,6 +51,10 @@ export function showBriefing(invocation: CliContext) {
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
   const alias = assignment ? assignmentAlias(Number(values.issue), assignment) : undefined;
   const context = JSON.parse(startupContext(config, values.role, values.project, values.config, alias));
+  if (assignment && context.validation.checkout) {
+    const repository = config.projects[values.project].githubReadiness!.repository;
+    context.validation.checkout = briefingCheckout({ repository, issue: Number(values.issue), assignmentId: assignment.id, role: assignment.role, sessionId: assignment.sessionId });
+  }
   if (values.role === config.topology.coordinator && config.projects[values.project].githubReadiness) context.board = throttleBoard(config, values.project, boardOwner.projectBoard(config, values.project));
   if (values.issue) {
     context.adrs = adrOwner.matchedAdrs(config.projects[values.project], task!.labels);
@@ -62,4 +67,12 @@ export function showBriefing(invocation: CliContext) {
     write(values.format === 'json' ? source : cliOutput.renderBriefing(source, briefingRules(config, values.role!, values.project!, values.config!)));
   });
 
+}
+
+function briefingCheckout(identity: Parameters<typeof taskCheckout>[0]): string {
+  try {
+    const { record } = taskCheckout(identity);
+    if (record && !record.plan) return `Your bound worktree is ${record.path}; never edit the primary checkout.`;
+  } catch { /* Unavailable local binding keeps the neutral worktree instruction. */ }
+  return 'Run from your worktree; never edit the primary checkout.';
 }

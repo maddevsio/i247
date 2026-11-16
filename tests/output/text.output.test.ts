@@ -151,7 +151,8 @@ it('keeps identity aliases stable across briefing, Make defaults and verb text a
   const context = JSON.parse((await import('../../src/bootstrap/bootstrap.js')).startupContext(config, 'coordinator', 'example'));
   expect(context.threadTitles).toContain('--issue N --next-alias <role>');
   const briefing = (await import('../../src/output/briefing.js')).renderBriefingDetails(JSON.stringify(context));
-  for (const field of ['language: en', 'artifacts: Write issues', 'taskTemplate: .github/ISSUE_TEMPLATE/task.md', 'thread_titles:', 'i247 task-assign', 'taskCreation: Create tasks only with', 'i247 task-new', 'validation.local: Run make check', 'validation.ci:', 'validation.failure:']) expect(briefing).toContain(field);
+  for (const field of ['language: en', 'artifacts: Write issues', 'taskTemplate: .github/ISSUE_TEMPLATE/task.md', 'thread_titles:', 'i247 task-assign', 'taskCreation: Create tasks only with', 'i247 task-new']) expect(briefing).toContain(field);
+  for (const field of ['validation.local:', 'validation.ci:', 'validation.failure:']) expect(briefing).not.toContain(field);
   expect(context.commands.map((c: {command:string}) => c.command)).toEqual(expect.arrayContaining(['i247 task-assign', 'i247 task-release', 'i247 deliver']));
   const outputs: string[] = [];
   const args = ['--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-start'];

@@ -32,15 +32,16 @@ it('observes local and cross-repository expiry without assuming failed reads exp
   delete project.githubReadiness;
   expect(operatingRules(project, 'coordinator')[0].state).toBe('unknown');
 });
-it('shows role rules in both briefing formats including specialist guidance', async () => {
+it('omits expired role rules from JSON, full and compact briefings', async () => {
   const { startupContext } = await import('../../src/bootstrap/bootstrap.js');
-  const { renderBriefingDetails: renderBriefing } = await import('../../src/output/briefing.js');
+  const { renderBriefingDetails: renderBriefing, renderBriefing: compactBriefing } = await import('../../src/output/briefing.js');
   const config = configuration();
   config.projects.example.operatingRules = [{ ...rule, appliesTo: ['coordinator', 'reviewer'] }];
   vi.mocked(observation.github).mockReturnValue({ state: 'closed' });
   for (const role of ['coordinator', 'reviewer']) {
     const source = startupContext(config, role, 'example');
-    expect(JSON.parse(source).operatingRules[0].state).toBe('expired');
-    expect(renderBriefing(source)).toContain('remove from config');
+    expect(JSON.parse(source).operatingRules).toEqual([]);
+    expect(renderBriefing(source)).not.toContain('temporary');
+    expect(compactBriefing(source)).not.toContain('temporary');
   }
 });

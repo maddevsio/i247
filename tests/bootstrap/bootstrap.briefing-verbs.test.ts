@@ -40,7 +40,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
       if (!context.decisionGuidance || output === source) {
         expect(output).toContain('pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION');
         if (context.decisionGuidance) expect(output).toContain('Run targeted tests only; reuse');
-        else {
+        else if (role === 'implementer') {
           expect(output).toContain('CI runs the same make check on the exact SHA');
           expect(output).toContain('Report the local result for that SHA');
         }
