@@ -182,6 +182,21 @@ launch-period selection, command-exit counts and first-output boundaries remain
 unknown with a reason. A failed/malformed read returns unknown counts; an empty
 sample returns observed zero. Missing scheduling settings keep counts unknown. No sender or meaning is inferred.
 
+The built-in `message-load` sensor reads the same `role=user` messages from
+`scheduling.command` and `scheduling.threads.coordinator`. It parses the configured
+`communication.intents` header `<alias> · <intent>: <text>` and reports the inbound
+count, counts per configured intent, messages with no or unknown intent
+(`noIntent`), and `fyi` messages that repeat a verb publication (`task-impl`,
+`review`, `deliver`) for the same issue. Publication evidence is a literal verb plus
+a publication result word in an earlier inbound message; duplicate detection uses
+the publication's issue from the sender alias first, then the text. The CLI omits
+message timestamps, so live readings sample the latest 100 messages and keep
+`perHour` unknown; duplicate recency falls back to transcript order. Recorded
+messages that all carry `at` timestamps use the last hour and a five-minute
+duplicate window. `noIntent`, `perHour`, `duplicateFyi` and `inbound` support the
+existing threshold settings; board and schedule hooks use the existing sensor
+settings, with no message blocking or rewriting.
+
 For complete recorded evidence, `startupFriction` accepts an explicit snapshot.
 Use a command script importing `readFileSync` from `node:fs` and `startupFriction`
 from `./dist/sensors/startup-friction.js`, then print

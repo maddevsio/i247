@@ -5,6 +5,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { leadTime } from './lead-time.js';
 import { ciTimes } from './ci-times.js';
 import * as delivery from './delivery-waste.js';
+import { messageLoadIncoming } from './message-load.js';
 
 const telemetry = z.record(z.string(), z.json());
 
@@ -20,5 +21,9 @@ export const telemetrySensors = {
   'coordinator-turn-rate': { schema: telemetry, read: (config: FactoryConfig, project: string) => {
     const scheduling = config.projects[project].scheduling;
     return coordinatorTurnRate(scheduling?.command, scheduling?.threads.coordinator);
+  } },
+  'message-load': { schema: telemetry, read: (config: FactoryConfig, project: string) => {
+    const scheduling = config.projects[project].scheduling;
+    return messageLoadIncoming(scheduling?.command, scheduling?.threads.coordinator, config.projects[project].communication.intents);
   } },
 };
